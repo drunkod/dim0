@@ -2,6 +2,17 @@
 
 In-flight work, phased plans, and durable engineering follow-ups. Sourced from code markers, recent PR reviews, and design drafts — this **drifts**; verify against the codebase. Terminology is in [`architecture.md`](./architecture.md).
 
+## Strategic workstream — native AI chat and external MCP parity
+
+**North star — one board capability contract, two AI entry points.** Every supported board-facing operation available through the embedded AI chat must also be reachable by an authorized external MCP client, with equivalent observable results, validation and canonical Jazz persistence. The browser agent remains the conversational runtime; an external client can use its own LLM. No separate persistent model, raw provider-key export, or revival of the retiring server agent merely for parity.
+
+- **P0: complete a whole-repository CodeGraph capability audit** of chat input, active tool registration, UI actions, service adapters, native routes and persistence. Inventory each logical capability against the live external MCP profiles; record exact source anchors, evidence, scope, missing behavior and issue. No unclassified capabilities.
+- **P0: establish the supported native Jazz chat path.** Current `BoardView` hides the floating assistant and drawer under Jazz mode; trace and adapt context, mutation and persistence rather than simply removing the gate.
+- **P0/P1: close functional gaps** using shared typed operations for folders, discovery, layout, note/applet authoring, document grounding, execution and results. Start with #50–54 and track related UX/runtime issues #48, #49, #55. Preserve scope, role, versions, attribution and retry guarantees; explicitly review client-owned/retired/unavailable or intentionally excluded capabilities.
+- **Acceptance and continuous parity:** compare the same synthetic board workflows through embedded chat and the installed external MCP client. New or changed chat-facing board functionality must include MCP parity evidence or an approved exception. Update the inventory and create focused English GitHub issues for newly confirmed gaps.
+
+[Detailed architecture, source examples, initial tool inventory and audit procedure](./mcp/chat-capability-parity.md) · [Tracking issue #57](https://github.com/drunkod/dim0/issues/57)
+
 ## In-flight cutovers / migrations
 
 **North star — one agent runtime, in the browser.** The agent is migrating *entirely* to the client-side (local) engine; the server-side OpenAI-Agents runtime is being retired. End state: every chat runs the in-browser tool-calling loop against BYOK-or-managed models, and the backend keeps only the thin metered `/ai/*` proxies — no in-process agent, no `AssistantManager`/`Plan`, no server-side board writes via `AgentBoardBridge`. This is the single largest planned change in the agent domain.
