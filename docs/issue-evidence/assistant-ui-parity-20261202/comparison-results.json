@@ -1,0 +1,276 @@
+{
+  "captures": [
+    {
+      "name": "original-ui-no-model",
+      "viewport": {
+        "w": 1432,
+        "h": 800
+      },
+      "theme": "noir",
+      "mode": "dark",
+      "composer": {
+        "x": 426,
+        "y": 719.5,
+        "w": 580,
+        "h": 76.5
+      },
+      "controls": [
+        {
+          "aria": "Open full chat",
+          "text": "",
+          "title": "Open full chat"
+        },
+        {
+          "aria": "Attach a PDF",
+          "text": "",
+          "title": "Sign in or add a Mistral key to attach documents"
+        },
+        {
+          "aria": "Agent settings",
+          "text": "",
+          "title": "Set a model to start"
+        }
+      ],
+      "textareaCount": 1,
+      "log": null,
+      "answer": null
+    },
+    {
+      "name": "original-ui-settings",
+      "viewport": {
+        "w": 1432,
+        "h": 800
+      },
+      "theme": "noir",
+      "mode": "dark",
+      "composer": {
+        "x": 426,
+        "y": 719.5,
+        "w": 580,
+        "h": 76.5
+      },
+      "controls": [
+        {
+          "aria": "Open full chat",
+          "text": "",
+          "title": "Open full chat"
+        },
+        {
+          "aria": "Attach a PDF",
+          "text": "",
+          "title": "Sign in or add a Mistral key to attach documents"
+        },
+        {
+          "aria": "Agent settings",
+          "text": "",
+          "title": "Set a model to start"
+        }
+      ],
+      "textareaCount": 1,
+      "log": null,
+      "answer": null
+    },
+    {
+      "name": "original-ui-answer",
+      "viewport": {
+        "w": 1432,
+        "h": 800
+      },
+      "theme": "noir",
+      "mode": "dark",
+      "composer": {
+        "x": 426,
+        "y": 717.5,
+        "w": 580,
+        "h": 78.5
+      },
+      "controls": [
+        {
+          "aria": "Open full chat",
+          "text": "",
+          "title": "Open full chat"
+        },
+        {
+          "aria": "Attach a PDF",
+          "text": "",
+          "title": "Sign in or add a Mistral key to attach documents"
+        },
+        {
+          "aria": "Agent settings",
+          "text": "",
+          "title": "Settings"
+        }
+      ],
+      "textareaCount": 1,
+      "log": null,
+      "answer": {
+        "x": 1036,
+        "y": 80,
+        "w": 380,
+        "h": 315
+      }
+    },
+    {
+      "name": "original-ui-full-chat",
+      "viewport": {
+        "w": 1432,
+        "h": 800
+      },
+      "theme": "noir",
+      "mode": "dark",
+      "composer": null,
+      "controls": [],
+      "textareaCount": 0,
+      "log": null,
+      "answer": null
+    },
+    {
+      "name": "jazz-ui-no-model",
+      "viewport": {
+        "w": 1432,
+        "h": 800
+      },
+      "theme": "noir",
+      "mode": "dark",
+      "composer": {
+        "x": 444,
+        "y": 638,
+        "w": 544,
+        "h": 106
+      },
+      "controls": [
+        {
+          "aria": null,
+          "text": "Board assistant",
+          "title": ""
+        },
+        {
+          "aria": null,
+          "text": "Model settings",
+          "title": ""
+        },
+        {
+          "aria": "Send",
+          "text": "",
+          "title": ""
+        }
+      ],
+      "textareaCount": 0,
+      "log": null,
+      "answer": null
+    },
+    {
+      "name": "jazz-ui-settings",
+      "viewport": {
+        "w": 1432,
+        "h": 800
+      },
+      "theme": "noir",
+      "mode": "dark",
+      "composer": {
+        "x": 444,
+        "y": 537,
+        "w": 544,
+        "h": 207
+      },
+      "controls": [
+        {
+          "aria": null,
+          "text": "Board assistant",
+          "title": ""
+        },
+        {
+          "aria": null,
+          "text": "Model settings",
+          "title": ""
+        },
+        {
+          "aria": "Send",
+          "text": "",
+          "title": ""
+        }
+      ],
+      "textareaCount": 0,
+      "log": null,
+      "answer": null
+    },
+    {
+      "name": "jazz-ui-answer",
+      "viewport": {
+        "w": 1432,
+        "h": 800
+      },
+      "theme": "noir",
+      "mode": "dark",
+      "composer": {
+        "x": 444,
+        "y": 454,
+        "w": 544,
+        "h": 290
+      },
+      "controls": [
+        {
+          "aria": null,
+          "text": "Board assistant",
+          "title": ""
+        },
+        {
+          "aria": null,
+          "text": "Model settings",
+          "title": ""
+        },
+        {
+          "aria": "Send",
+          "text": "",
+          "title": ""
+        }
+      ],
+      "textareaCount": 0,
+      "log": {
+        "x": 445,
+        "y": 483,
+        "w": 542,
+        "h": 208
+      },
+      "answer": null
+    },
+    {
+      "name": "jazz-ui-answer-collapsed",
+      "viewport": {
+        "w": 1432,
+        "h": 800
+      },
+      "theme": "noir",
+      "mode": "dark",
+      "composer": {
+        "x": 444,
+        "y": 662,
+        "w": 544,
+        "h": 82
+      },
+      "controls": [
+        {
+          "aria": null,
+          "text": "Board assistant",
+          "title": ""
+        },
+        {
+          "aria": null,
+          "text": "Model settings",
+          "title": ""
+        },
+        {
+          "aria": "Send",
+          "text": "",
+          "title": ""
+        }
+      ],
+      "textareaCount": 0,
+      "log": null,
+      "answer": null
+    }
+  ],
+  "issues": [],
+  "providerCalls": 4,
+  "source": "actual current build, unchanged original local route vs native Jazz; synthetic model text only, all external network blocked"
+}
