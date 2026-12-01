@@ -1181,7 +1181,7 @@ let stage="startup";
 try{
   await execute("pnpm",["auth:migrate:private"],patchboard);
   await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();browser=await chromium.launch(helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",args:["--no-first-run","--no-default-browser-check","--disable-background-networking"]}:{headless:true});
-  const owner=await account("Owner"),other=narrowChrome||canvasLayout?null:await account(passiveNote||rowEditing?"Editor":"Second account"),op=owner.page,np=other?.page;
+  const owner=await account("Owner"),other=narrowChrome?null:await account(canvasLayout?"Viewer":passiveNote||rowEditing?"Editor":"Second account"),op=owner.page,np=other?.page;
   if(other)assert.notEqual(owner.identity.id,other.identity.id);
   stage="create native board; default off";
   const createdBoard=op.waitForResponse(r=>r.url().endsWith("/api/boards")&&r.request().method()==="POST");

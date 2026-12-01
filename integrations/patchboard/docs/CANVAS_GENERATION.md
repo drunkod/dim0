@@ -18,16 +18,28 @@ admission/lease checks. Only one generation may be active on a board.
 The current generation is bound to the initiating grant. Retrying its
 identical begin or terminal phase is idempotent; another grant cannot
 complete or cancel it. A revoked grant or 30-minute expiry releases an
-abandoned barrier. Use a fresh generation UUID for each new run.
+abandoned barrier. When a terminal or abandoned slot is replaced, its ID
+is retained in a durable, board-scoped retry fence for 24 hours from
+replacement. Within that window, a delayed begin is rejected even if a
+later generation has already finished. The current slot remains fenced
+until replacement; expired retired IDs are pruned on a successful new begin.
+Use a fresh generation UUID for each new run.
 
 The board's authenticated REST snapshot carries the active flag and
 coordination revision (not the grant identity or manifest). SQLite stores
-only the bounded coordination row; Jazz remains the entity authority.
+the current coordination row and retired IDs (without manifests); Jazz remains
+the entity authority.
 The server brackets its Jazz snapshot read with that revision, repeating
 the read if the boundary changed during it. A continuously changing
 boundary conservatively holds the barrier. The frontend treats SSE as
 an invalidation to fetch the coherent REST snapshot, with the existing
-1.5-second polling fallback. It pauses automatic fit before applying a
+1.5-second polling fallback. Poll, SSE invalidation, post-write refresh
+and access checks share one ordered path. Scope-local request sequence
+and write-epoch fences reject responses superseded by a newer accepted
+read or issued before a local write drain. A generation revision guard
+also rejects older generation snapshots. Two ordinary reads may overlap;
+a post-write refresh is not blocked by a held ordinary read. It pauses
+automatic fit before applying a
 partial generation snapshot and releases it after applying the terminal
 snapshot. A user who takes manual camera control or enters editing is
 not moved by the terminal signal. Explicit Fit board is still available.
@@ -42,7 +54,9 @@ Jazz-backed mini-app cards preserve their authored shared rectangle
 and scroll overflowing iframe content. No iframe measurement writes
 a collaborative card's geometry, including before a neighboring row
 arrives. Deliberate user resizes remain authoritative. Local/legacy
-boards retain the previous content-driven growth behavior.
+boards retain the previous content-driven growth calculation (including
+rotated cards and neighboring rows), with the editable/finite-height
+guards retained.
 
 ## Rehearsal
 
@@ -52,6 +66,9 @@ records all distinct camera transforms throughout slow writes, rejects
 early completion, checks a single final fit, editing during a second
 generation, both caption arrival orders with a 700px iframe, 12px
 minimum row separation, and overview/manual presentation restore across
-resize and reload. The committed fixtures use synthetic mini-app content;
+resize and reload. A separate authenticated Viewer session holds a real
+partial REST response, receives terminal state first, and releases the
+partial response while later reads are gated. The terminal cards and
+automatic resize fit must survive. The committed fixtures use synthetic mini-app content;
 the optional local original nine-card fixture can be passed via
 `DIM0_CANVAS_LAYOUT_FIXTURE`.

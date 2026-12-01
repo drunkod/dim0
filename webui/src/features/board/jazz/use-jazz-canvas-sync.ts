@@ -50,9 +50,12 @@ export function useJazzCanvasSync(
     let accessClosed = false
     let busy = false
     let debounce: ReturnType<typeof setTimeout> | null = null
-    let lastSnapshot: JazzCanvasSnapshot | null = null
     let appliedSignature: string | null = null
-    let refreshing = false
+    let readSequence = 0
+    let acceptedRead = 0
+    let writeEpoch = 0
+    let appliedGenerationRevision = -1
+    const inFlight = new Set<number>()
     let lastReadError = ""
     const dirty = new Set<string>()
     const versions = new Map<string, JazzCanvasRecord>()
@@ -134,6 +137,9 @@ export function useJazzCanvasSync(
     const flush = async (): Promise<void> => {
       if (disposed || !hydrated || busy || blocked || dirty.size === 0) return
       busy = true
+      // Any read issued before this local write drain may contain the old
+      // record versions, even if it returns after the drain has committed.
+      writeEpoch++
       try {
         while (dirty.size > 0 && !disposed && !blocked) {
           const ids = [...dirty]
@@ -170,8 +176,8 @@ export function useJazzCanvasSync(
               // mean an editor was downgraded to a viewer.
               if (error instanceof JazzCanvasApiError &&
                   (error.status === 401 || error.status === 403)) {
-                try { await loadJazzCanvas(boardId) }
-                catch (readError) { if (closeRevokedBoard(readError)) return }
+                await refresh("access-check")
+                if (disposed || accessClosed) return
               }
               dirty.add(id)
               blocked = true
@@ -194,16 +200,7 @@ export function useJazzCanvasSync(
         if (!disposed && !blocked && dirty.size === 0) {
           // Read-after-write avoids regressing on an SSE snapshot captured
           // before this client finished its serial transaction(s).
-          try {
-            lastSnapshot = await loadJazzCanvas(boardId)
-            applySnapshot(lastSnapshot)
-          } catch (error) {
-            if (!closeRevokedBoard(error)) {
-              callbacksRef.current.onError(
-              `Jazz refresh failed: ${error instanceof Error ? error.message : "unknown error"}`,
-            )
-            }
-          }
+          await refresh("after-write")
         }
       }
     }
@@ -237,26 +234,40 @@ export function useJazzCanvasSync(
     // An initial REST load prevents an upstream SSE proxy from blocking the
     // canvas entirely. Polling is a bounded fallback for edge proxies that
     // buffer event streams (the server still uses native Jazz Db.subscribe).
-    const refresh = async (): Promise<void> => {
-      if (disposed || refreshing || busy || accessClosed) return
-      refreshing = true
+    // One ordered path for initial load, poll/SSE, read-after-write and
+    // authorization probes. Two ordinary reads may overlap so a stalled
+    // response cannot indefinitely block a newer projection. A post-write
+    // refresh is never suppressed by an older outstanding read.
+    async function refresh(reason: "normal" | "after-write" | "access-check" = "normal"): Promise<void> {
+      if (disposed || accessClosed || (busy && reason !== "access-check") ||
+          (reason === "normal" && inFlight.size >= 2)) return
+      const sequence = ++readSequence
+      const epoch = writeEpoch
+      inFlight.add(sequence)
+      const stale = () => disposed || accessClosed || epoch !== writeEpoch || sequence <= acceptedRead
       try {
-        // Even when a conflict leaves a local draft blocked, continue checking
-        // the canonical READ grant. Never paint a remote snapshot over a dirty
-        // or conflicted draft, but do evict the board when access is withdrawn.
-        const snapshot = await loadJazzCanvas(boardId)
-        if (!blocked && dirty.size === 0) {
-          lastSnapshot = snapshot
+        const snapshot = await loadJazzCanvas(boardId!)
+        if (stale()) return
+        if (snapshot.board_id !== boardId) throw new Error("Jazz snapshot board mismatch")
+        const revision = snapshot.generation?.revision ?? -1
+        // Protect the entire snapshot, not only the barrier. Sequence order
+        // also fences equal-revision edits/deletions and status changes.
+        if (revision < appliedGenerationRevision) return
+        if (!busy && !blocked && dirty.size === 0 && reason !== "access-check") {
           applySnapshot(snapshot)
+          appliedGenerationRevision = revision
         }
+        acceptedRead = sequence
         lastReadError = ""
       } catch (error) {
+        if (stale()) return
         if (closeRevokedBoard(error)) return
+        if (reason === "access-check") return
         const message = error instanceof Error ? error.message : "Jazz canvas unavailable"
         if (message !== lastReadError) callbacksRef.current.onError(message)
         lastReadError = message
       } finally {
-        refreshing = false
+        inFlight.delete(sequence)
       }
     }
     void refresh()

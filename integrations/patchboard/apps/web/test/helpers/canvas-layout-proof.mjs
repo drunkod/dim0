@@ -318,6 +318,95 @@ export async function runCanvasLayoutProof({board,origin,owner,other,api,authori
     assert.equal((await record(right)).payload.properties.nodeSize.size.height,284);
     await page.screenshot({path:join(shots,"captions-after-both-arrival-orders.png")});
     console.log("CANVAS_CAPTION_REVERSE_PASS");
+    await diagnostics.step(other.page,"independent Viewer: deliver held partial response after terminal snapshot",null,async()=>{
+      assert.ok(other && other.identity.id!==owner.identity.id);
+      const viewer=other.page;
+      const invite=await api(page,"invite",{board_id:captionBoard,role:"viewer"});
+      assert.equal(invite.status,201);
+      const joined=await api(viewer,"join",{board_id:captionBoard,
+        token:new URL(invite.body.invite_url).searchParams.get("invite")});
+      assert.equal(joined.status,200);
+      await viewer.setViewportSize({width:1192,height:756});
+      await viewer.goto(captionUrl);
+      await expect(viewer.getByText("Read-only",{exact:true})).toBeVisible({timeout:30000});
+      await expect(viewer.getByRole("button",{name:left.payload.label.markdown,exact:true})).toBeVisible({timeout:30000});
+      await pause(500);
+      const before=await geometry(viewer);
+      const makeCard=(name,x)=>({kind:"node",payload:{...left.payload,id:randomUUID(),
+        label:{markdown:name},content:{markdown:""},
+        properties:{...left.payload.properties,nodePosition:{type:"position",position:{x,y:158}}}}});
+      const a=makeCard("Viewer race A",910),b=makeCard("Viewer race B",1480);
+      const id=randomUUID();
+      const generationArgs={generation_id:id,entity_ids:[a.payload.id,b.payload.id]};
+      const endpoint=url=>url.pathname==="/patchboard-private/api/canvas"&&url.searchParams.get("board_id")===captionBoard;
+      let held,terminal,lateDelivered=false,terminalDelivered=false;
+      let releasePartial,releaseFresh;
+      const partialGate=new Promise(resolve=>{releasePartial=resolve;});
+      const freshGate=new Promise(resolve=>{releaseFresh=resolve;});
+      const handler=async route=>{
+        const reply=await route.fetch();
+        if(reply.status()!==200){await route.fulfill({response:reply});return;}
+        const body=await reply.json();
+        const has=entity=>body.entities.some(row=>row.id===entity.payload.id);
+        if(!held&&body.generation.active&&has(a)&&!has(b)){
+          held={revision:body.generation.revision,active:body.generation.active,entities:body.entities.length};
+          await partialGate;
+          await route.fulfill({response:reply});
+          lateDelivered=true;
+          return;
+        }
+        // Freeze subsequent reads after delivery of the terminal response.
+        // No poll can repair the scene before we inspect the late response.
+        if(terminalDelivered){await freshGate;await route.fulfill({response:reply});return;}
+        if(!body.generation.active&&has(a)&&has(b)){
+          terminal={revision:body.generation.revision,active:body.generation.active,entities:body.entities.length};
+          terminalDelivered=true;
+        }
+        await route.fulfill({response:reply});
+      };
+      await viewer.route(endpoint,handler);
+      try{
+        await startCameraTrace(viewer);
+        await call2("canvas_generation",{...generationArgs,phase:"begin"});
+        await create(a);
+        await expect.poll(()=>!!held,{timeout:30000,message:"capture genuine partial REST response"}).toBe(true);
+        assert.equal(held.active,true);
+        await create(b);
+        await call2("canvas_generation",{generation_id:id,phase:"complete"});
+        await expect.poll(()=>terminalDelivered,{timeout:30000,message:"terminal response while partial is held"}).toBe(true);
+        assert.ok(terminal.revision>held.revision);
+        const title=viewer.getByRole("button",{name:b.payload.label.markdown,exact:true});
+        await expect(title).toBeVisible({timeout:30000});
+        await expect.poll(async()=>{
+          const g=await geometry(viewer);
+          return g.z<before.z&&inside(g,a.payload)&&inside(g,b.payload);
+        },{timeout:30000}).toBe(true);
+        const committed=await geometry(viewer);
+        releasePartial();
+        await expect.poll(()=>lateDelivered,{timeout:10000}).toBe(true);
+        await pause(650);
+        await expect(title).toBeVisible();
+        assert.ok(cameraEqual(await geometry(viewer),committed),"late partial response moved Viewer camera");
+        // Resize while all fresh reads remain gated. If the delayed partial
+        // response reactivated the barrier, the overview would not refit.
+        await viewer.setViewportSize({width:900,height:756});
+        await expect.poll(async()=>{
+          const g=await geometry(viewer);
+          return g.z<committed.z&&inside(g,a.payload)&&inside(g,b.payload);
+        },{timeout:10000,message:"inactive generation permits automatic resize fit"}).toBe(true);
+        await expect(title).toBeVisible();
+        const after=await geometry(viewer);
+        trace.push({label:"viewer-out-of-order-response",held,terminal,lateDelivered,
+          before,committed,after,camera:await cameraTrace(viewer),role:"viewer"});
+        await viewer.screenshot({path:join(shots,"viewer-after-late-response.png")});
+        console.log("CANVAS_VIEWER_ORDER_PASS",JSON.stringify({held,terminal,lateDelivered,committed,after}));
+      }finally{
+        releasePartial();releaseFresh();
+        // Drain released route handlers before the enclosing harness closes
+        // the page/context. unroute() alone does not await active handlers.
+        await viewer.unrouteAll({behavior:"wait"});
+      }
+    });
   });
   await writeFile(join(shots,"canvas-layout-trace.json"),JSON.stringify({initial,trace,originalFixture:!!process.env.DIM0_CANVAS_LAYOUT_FIXTURE},null,2));
 }

@@ -7,6 +7,11 @@ import { CanvasConflict, CanvasInvalid } from "./canvas-entity-service.ts";
  * that generation succeeded. Canvas entities remain authoritative in Jazz.
  */
 const MAX_GENERATION_MS = 30 * 60 * 1000;
+/** After a terminal/abandoned generation leaves the board slot, keep its
+ * identifier for at least 24 hours. Current-slot IDs are fenced indefinitely
+ * until retirement. No manifest or credentials are kept in the retry fence.
+ */
+export const GENERATION_RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
 type Phase = "begin" | "complete" | "cancel";
 type GenerationRow = {
   board_id: string; grant_id: string; generation_id: string;
@@ -21,7 +26,14 @@ export function installCanvasGenerationTable(db: DatabaseSync) {
     board_id TEXT PRIMARY KEY, grant_id TEXT NOT NULL, generation_id TEXT NOT NULL,
     revision INTEGER NOT NULL, phase TEXT NOT NULL CHECK(phase IN ('running','complete','cancel')),
     entity_ids TEXT NOT NULL, expires_at_ms INTEGER NOT NULL
-  )`);
+  );
+  CREATE TABLE IF NOT EXISTS patchboard_canvas_generation_retired (
+    board_id TEXT NOT NULL, generation_id TEXT NOT NULL,
+    forget_after_ms INTEGER NOT NULL,
+    PRIMARY KEY (board_id,generation_id)
+  );
+  CREATE INDEX IF NOT EXISTS patchboard_canvas_generation_retired_expiry
+    ON patchboard_canvas_generation_retired(forget_after_ms)`);
 }
 const rowFor = (db: DatabaseSync, boardId: string) => db.prepare(`
   SELECT c.*,g.id AS live_grant_id,g.revoked_at_ms FROM patchboard_canvas_generation c
@@ -55,8 +67,17 @@ export function changeCanvasGeneration(db: DatabaseSync, input: {
         if(row!.grant_id!==input.grantId || row!.generation_id!==input.generationId ||
             row!.entity_ids!==manifest)throw new CanvasConflict();
       }else{
-        // Replaying the same completed/expired ID cannot reopen a generation.
-        if(row?.generation_id===input.generationId)throw new CanvasConflict();
+        // Retire the previous slot and install its replacement under the
+        // same SQL lock. A retry of A after B has finished must not acquire
+        // the slot or advance the revision. This also fences cancelled,
+        // expired and revoked generations, including across worker restarts.
+        db.prepare("DELETE FROM patchboard_canvas_generation_retired WHERE forget_after_ms<=?").run(now);
+        const retired = db.prepare(`SELECT 1 FROM patchboard_canvas_generation_retired
+          WHERE board_id=? AND generation_id=?`).get(input.boardId,input.generationId);
+        if(row?.generation_id===input.generationId || retired)throw new CanvasConflict();
+        if(row)db.prepare(`INSERT OR REPLACE INTO patchboard_canvas_generation_retired
+          (board_id,generation_id,forget_after_ms) VALUES(?,?,?)`).run(
+            input.boardId,row.generation_id,now+GENERATION_RETRY_WINDOW_MS);
         db.prepare(`INSERT INTO patchboard_canvas_generation
           (board_id,grant_id,generation_id,revision,phase,entity_ids,expires_at_ms)
           VALUES(?,?,?,?,'running',?,?) ON CONFLICT(board_id) DO UPDATE SET
