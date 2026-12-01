@@ -259,7 +259,7 @@ export function HarnessCanvas({ local = false }: { local?: boolean } = {}) {
     theme.minimap,
     local ? saveLocalThumbnail : undefined,
   )
-  usePresentationMode(store, wrapRef, rendererRef)
+  usePresentationMode(store, wrapRef, rendererRef, overview.restorePresentation)
 
   // A synced board runs EITHER the legacy WS adapter OR the offline-first
   // coordinator (v2), gated per-board by `BoardMeta.syncEngine` (dev flag as an

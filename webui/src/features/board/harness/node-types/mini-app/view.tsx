@@ -21,6 +21,7 @@ import { nodeAABB, type NodeId } from "@canvas-harness/core"
 import { useCanvasStore, useNode, useSelection } from "@canvas-harness/react"
 import { removeNodeSubtree } from "@/features/board/harness/graph/subtree"
 
+import { useIsLocalBoard } from "@/features/board/lib/use-is-local-board"
 import { MiniAppMount, prefetchMiniAppRuntime } from "@/features/mini-app"
 import { cn } from "@/lib/utils"
 
@@ -66,6 +67,14 @@ export function MiniAppView({ id }: MiniAppViewProps) {
   const store = useCanvasStore()
   const openNodeSurface = useBoardAppStore((s) => s.openNodeSurface)
   const canEdit = useBoardAppStore((s) => s.canEdit)
+  const isLocal = useIsLocalBoard()
+  // On Jazz boards the authored rectangle is shared, authoritative layout.
+  // Reserve it from the first entity arrival: iframe measurements are local
+  // presentation data and must not grow shared cards into not-yet-arrived rows
+  // or make a passive editor overwrite another client's manual resize.
+  // The iframe document scrolls within this slot. Local/legacy boards keep
+  // their existing content-driven sizing behavior.
+  const reserveAuthoredSize = !isLocal && import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1"
   const wrapRef = useRef<HTMLDivElement>(null)
   // Defer the heavy iframe mount until the node is in view AND the camera is at
   // rest; keep it while visible or recently-retained. See createDeferredMount.
@@ -109,7 +118,7 @@ export function MiniAppView({ id }: MiniAppViewProps) {
   const applyHeight = useCallback(
     (widgetH: number) => {
       const own = store.getNode(id)
-      if (!own || !canEdit || own.angle !== 0 || !Number.isFinite(widgetH)) return
+      if (reserveAuthoredSize || !own || !canEdit || own.angle !== 0 || !Number.isFinite(widgetH)) return
       let ceiling = MAX_AUTO_GROW_PX
       for (const other of store.getAllNodes()) {
         if (other.id === id || other.hidden || other.type === "frame") continue
@@ -126,7 +135,7 @@ export function MiniAppView({ id }: MiniAppViewProps) {
       lastAppliedHRef.current = target
       store.updateNode(id, { h: target })
     },
-    [id, store, canEdit],
+    [id, store, canEdit, reserveAuthoredSize],
   )
 
   const onContentHeightChange = useCallback(
@@ -189,7 +198,7 @@ export function MiniAppView({ id }: MiniAppViewProps) {
                 "h-full w-full bg-transparent",
                 isSelected ? "pointer-events-auto" : "pointer-events-none",
               )}
-              onContentHeightChange={onContentHeightChange}
+              onContentHeightChange={reserveAuthoredSize ? undefined : onContentHeightChange}
             />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center text-sm text-muted-foreground">

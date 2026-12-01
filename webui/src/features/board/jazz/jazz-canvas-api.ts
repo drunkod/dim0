@@ -18,6 +18,7 @@ export type JazzCanvasSnapshot = {
   board_id: string
   role?: "owner" | "member" | "viewer"
   entities: JazzCanvasRecord[]
+  generation?: { active: boolean; revision: number }
 }
 
 export class JazzCanvasApiError extends Error {

@@ -4,6 +4,7 @@ import type { BoardRole } from "@/features/board/api/get-board"
 import type { Graph } from "@/features/board/types/board"
 import { nodeToNote } from "../harness/convert/node-to-note"
 import { edgeToLink } from "../harness/convert/edge-to-link"
+import { setGenerationActive } from "../harness/canvas/generation-barrier"
 import { applyGraphToStore } from "../harness/persist/snapshot-load"
 import {
   JazzCanvasApiError,
@@ -56,6 +57,7 @@ export function useJazzCanvasSync(
     const dirty = new Set<string>()
     const versions = new Map<string, JazzCanvasRecord>()
 
+    setGenerationActive(store, false)
     callbacksRef.current.onRole(null)
 
     // Loss of CANONICAL READ access is final. Clear old private data before
@@ -84,7 +86,14 @@ export function useJazzCanvasSync(
       if (disposed || busy || dirty.size > 0 || blocked) return
       const signature = snapshot.role + ":" + snapshot.entities
         .map(({ id, version }) => `${id}:${version}`).sort().join("|")
-      if (hydrated && signature === appliedSignature) return
+      // REST brackets its Jazz read with a durable generation revision.
+      // Pause BEFORE any partial scene mutation; release AFTER the final one.
+      const generating = snapshot.generation?.active === true
+      if (generating) setGenerationActive(store, true)
+      if (hydrated && signature === appliedSignature) {
+        if (!generating) setGenerationActive(store, false)
+        return
+      }
       const { notes, links } = splitJazzCanvasEntities(snapshot)
       const inLayer = (item: Record<string, unknown>) =>
         (item.parentId ?? null) === rootId
@@ -111,6 +120,7 @@ export function useJazzCanvasSync(
       const mode = !hydrated || removed || incoming.size === 0 ? "replace" : "merge"
       applyGraphToStore(store, graph, { mode })
       appliedSignature = signature
+      if (!generating) setGenerationActive(store, false)
       versions.clear()
       for (const record of snapshot.entities) versions.set(record.id, record)
       callbacksRef.current.onRole(snapshot.role ?? "viewer")
@@ -254,10 +264,11 @@ export function useJazzCanvasSync(
 
     // Jazz Db.subscribe drives this authenticated SSE stream. Stream initial
     // events are full snapshots; on reconnection the same projection converges.
-    const unsubscribe = subscribeJazzCanvas(boardId, (snapshot) => {
-      if (disposed) return
-      lastSnapshot = snapshot
-      applySnapshot(snapshot)
+    // SSE is an invalidation, not an independently ordered source of
+    // generation status. Read the canonical coherent REST projection so
+    // a queued SSE entity snapshot cannot carry a premature completion.
+    const unsubscribe = subscribeJazzCanvas(boardId, () => {
+      if (!disposed) void refresh()
     }, (error) => {
       // A transient SSE disconnection is not fatal while authenticated REST
       // refresh is still available. The polling fallback keeps peers current.
@@ -270,6 +281,7 @@ export function useJazzCanvasSync(
       if (debounce) clearTimeout(debounce)
       unsubscribe()
       onLocalChange()
+      setGenerationActive(store, false)
     }
   }, [store, boardId, enabled, rootId])
 }

@@ -1,22 +1,30 @@
 diff --git a/packages/core/src/edges/draw.ts b/packages/core/src/edges/draw.ts
-index 1f36773..0ae7dcc 100644
+index 1f36773..7b4c51d 100644
 --- a/packages/core/src/edges/draw.ts
 +++ b/packages/core/src/edges/draw.ts
-@@ -83,7 +83,12 @@ export const drawEdge = (
+@@ -37,8 +37,6 @@ const DEFAULT_EDGE_STYLE: Required<
+   targetArrowhead: 'arrow-filled',
+ }
+ 
+-const STROKE_VISIBILITY_THRESHOLD_PX = 0.5
+-
+ /** Below this on-screen length, an arrowhead is invisible noise; skip it. */
+ const ARROWHEAD_VISIBILITY_THRESHOLD_PX = 2
+ 
+@@ -83,7 +81,11 @@ export const drawEdge = (
      typeof style?.strokeWidth === 'number'
        ? style.strokeWidth
        : ((theme?.('strokeWidth') as number | undefined) ?? DEFAULT_EDGE_STYLE.strokeWidth)
 -  if (strokeWidth * scale < STROKE_VISIBILITY_THRESHOLD_PX) return
-+  if (strokeWidth <= 0 || !Number.isFinite(scale) || scale <= 0) return
-+  // At overview zoom, keep real connectors visible with a one-CSS-pixel
-+  // body. Never inflate arrowheads, the stored style or hit geometry.
++  if (!Number.isFinite(strokeWidth) || strokeWidth <= 0 || !Number.isFinite(scale) || scale <= 0) return
++  // A continuous floor for every positive-width connector, at every zoom.
++  // Never inflate arrowheads, the stored style or hit geometry.
 +  const zoom = opts?.zoom ?? scale
-+  const bodyWidth = zoom < 0.35 && zoom > 0 ? Math.max(strokeWidth, 1 / zoom) : strokeWidth
-+  if (bodyWidth * scale < STROKE_VISIBILITY_THRESHOLD_PX) return
++  const bodyWidth = Math.max(strokeWidth, 1 / (Number.isFinite(zoom) && zoom > 0 ? zoom : scale))
  
    const strokeColor =
      typeof style?.strokeColor === 'string'
-@@ -137,7 +142,7 @@ export const drawEdge = (
+@@ -137,7 +139,7 @@ export const drawEdge = (
      clipped.push(lineEnd)
  
      const seed = edge.id ? (seedFromId(edge.id) % 2147483646) + 1 : 1337
@@ -25,7 +33,7 @@ index 1f36773..0ae7dcc 100644
      if (path) {
        ctx.save()
        ctx.fillStyle = strokeColor
-@@ -162,10 +167,10 @@ export const drawEdge = (
+@@ -162,10 +164,10 @@ export const drawEdge = (
  
    ctx.save()
    ctx.strokeStyle = strokeColor
@@ -306,10 +314,10 @@ index 0000000..2abb801
 +})
 diff --git a/packages/core/tests/shape-text-insets.browser.test.ts b/packages/core/tests/shape-text-insets.browser.test.ts
 new file mode 100644
-index 0000000..f919632
+index 0000000..80d3c5e
 --- /dev/null
 +++ b/packages/core/tests/shape-text-insets.browser.test.ts
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,59 @@
 +import { expect, test } from 'vitest'
 +import { asEdgeId, asNodeId, type Node } from '../src/types'
 +import { createCanvasStore } from '../src/store'
@@ -350,16 +358,22 @@ index 0000000..f919632
 +  expect(computeAutoFitHeight({...node,w:85,h:35,type:'tag'})).toBeGreaterThan(35)
 +})
 +
-+test('thin but nonzero connectors remain visible at overview zoom', () => {
++test('positive-width connectors remain visible continuously across both old thresholds at DPR 1', () => {
 +  const store=createCanvasStore()
-+  const edge={id:asEdgeId('overview'),source:{worldPoint:{x:10,y:50}},target:{worldPoint:{x:300,y:50}},pathStyle:'straight' as const,z:0,groups:[],style:{strokeWidth:1.5,strokeColor:'#000000'}}
++  const edge={id:asEdgeId('overview'),source:{worldPoint:{x:10,y:50}},target:{worldPoint:{x:300,y:50}},pathStyle:'straight' as const,z:0,groups:[],style:{strokeWidth:1,strokeColor:'#000000'}}
 +  store.addEdge(edge)
 +  const geom=store.getEdgeGeometry(edge.id)!
 +  const canvas=document.createElement('canvas')
-+  canvas.width=100; canvas.height=30
++  canvas.width=400; canvas.height=120
 +  const ctx=canvas.getContext('2d')!
-+  ctx.scale(0.23,0.23)
-+  drawEdge(ctx,edge,geom,null,null,0.23,undefined,{zoom:0.23,dpr:1})
-+  const alpha=ctx.getImageData(20,10,1,3).data
-+  expect([alpha[3],alpha[7],alpha[11]].some(x=>x>0)).toBe(true)
++  for(const zoom of [0.05,0.23,0.34,0.349,0.35,0.351,0.4,0.49,0.499,0.5,0.501,0.75,1,1.5]){
++    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,400,120)
++    ctx.scale(zoom,zoom)
++    drawEdge(ctx,edge,geom,null,null,zoom,undefined,{zoom,dpr:1})
++    const pixels=ctx.getImageData(Math.floor(100*zoom),Math.max(0,Math.floor(50*zoom)-2),1,5).data
++    expect(Array.from(pixels).some((a,i)=>i%4===3&&a>0),String(zoom)).toBe(true)
++  }
++  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,400,120)
++  drawEdge(ctx,{...edge,style:{strokeWidth:0}},geom,null,null,1)
++  expect(ctx.getImageData(100,50,1,1).data[3]).toBe(0)
 +})

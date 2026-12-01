@@ -401,7 +401,7 @@ try {
   try {
     await connectWriter();
     assert.deepEqual((await writer.listTools()).tools.map(t => t.name).sort(),
-      ["create_canvas_entity", "create_note", "delete_canvas_entity", "get_applet_state",
+      ["canvas_generation", "create_canvas_entity", "create_note", "delete_canvas_entity", "get_applet_state",
        "get_canvas_entity", "list_boards", "list_canvas_entities", "patch_canvas_entity",
        ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1" ? ["patch_typed_record"] : []),
        "read_board", ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["read_typed_view"]:[]),
@@ -513,6 +513,7 @@ try {
         ["get_canvas_entity", { board_id: boardId, entity_id: canvasId }],
         ["get_applet_state", { board_id: boardId, note_id: canvasId }],
         ["create_note", { board_id: boardId, text: "Denied callback fixture", request_id: randomUUID() }],
+        ["canvas_generation", { board_id: boardId, generation_id: randomUUID(), phase:"begin", entity_ids:[randomUUID()] }],
         ["create_canvas_entity", { board_id: boardId, kind: "node", payload: { ...baseEntity, id: randomUUID() } }],
         ["update_canvas_entity", { board_id: boardId, entity_id: canvasId, expected_version: 2,
           payload: { ...baseEntity, label: { markdown: "Denied callback update" } } }],

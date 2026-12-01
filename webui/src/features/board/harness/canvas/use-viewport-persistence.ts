@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback, useState, type RefObject } from "react"
 import type { CameraState, CanvasStore } from "@canvas-harness/core"
 import { clearViewport, loadViewport, saveViewport, viewportScopeKey } from "./viewport-storage"
+import { isGenerationActive, subscribeGeneration } from "./generation-barrier"
 import { contentExtent, overviewCamera, usableScreen } from "./board-overview"
 import { useBoardAppStore } from "../store/board-app-store"
 import { isTypingTarget } from "@/lib/dom/is-typing-target"
@@ -8,6 +9,7 @@ import { isTypingTarget } from "@/lib/dom/is-typing-target"
 export function useViewportPersistence(store: CanvasStore, boardId: string | null,
   rootId: string | null, ready: boolean, wrap: RefObject<HTMLElement | null>) {
   const action = useRef<() => void>(() => {})
+  const restoreAction = useRef<(camera: CameraState) => void>(() => {})
   const [limited, setLimited] = useState(false)
   const board = useBoardAppStore(s => s.viewMode === "board")
   useEffect(() => {
@@ -22,17 +24,34 @@ export function useViewportPersistence(store: CanvasStore, boardId: string | nul
     let pending: CameraState | undefined
     setLimited(false)
     if (saved) store.setCamera(saved)
-    const cancelFit = () => { overview = false; clearTimeout(fitTimer); setLimited(false) }
+    const cancelFit = () => {
+      if (useBoardAppStore.getState().presentationMode) return
+      if (overview) {
+        overview = false
+        // Taking control without moving the camera (e.g. entering an editor)
+        // is still a manual view. Do not lose that mode on reload.
+        pending = { ...store.getCamera() }
+        clearTimeout(saveTimer)
+        saveTimer = setTimeout(flush, 200)
+      }
+      clearTimeout(fitTimer)
+      setLimited(false)
+    }
     const onFocus = (e: FocusEvent) => {
       if (isTypingTarget(e.target) || e.target instanceof HTMLIFrameElement) cancelFit()
+    }
+    const onPointer = (e: Event) => {
+      // Chrome (including the Present button) isn't a manual camera gesture.
+      // Canvas gestures, selection and editing are.
+      if (e.target instanceof Element && e.target.closest("[data-canvas-host]")) cancelFit()
     }
     const flush = () => {
       if (pending) saveViewport(key, pending)
       pending = undefined
     }
-    const fit = () => {
+    const fit = (explicit = false) => {
       const ui = useBoardAppStore.getState()
-      if (!overview || ui.presentationMode || ui.activeNodeSurface ||
+      if (!overview || (!explicit && isGenerationActive(store)) || ui.presentationMode || ui.activeNodeSurface ||
           store.getInteractionState().mode !== "idle") return
       const extent = contentExtent(store)
       if (!extent) return
@@ -47,18 +66,34 @@ export function useViewportPersistence(store: CanvasStore, boardId: string | nul
       try { store.setCamera(next) } finally { applying = false }
     }
     const settle = () => {
-      if (!overview) return
       clearTimeout(fitTimer)
-      fitTimer = setTimeout(fit, 220)
+      if (!overview || isGenerationActive(store) || useBoardAppStore.getState().presentationMode) return
+      fitTimer = setTimeout(() => fit(), 220)
     }
     const request = () => {
       clearTimeout(saveTimer)
       pending = undefined
       clearViewport(key)
       overview = true
-      fit()
+      fit(true)
     }
     action.current = request
+    // Restore the presentation snapshot WITHOUT converting overview to manual
+    // or saving the temporary slide camera. Overview recomputes for current
+    // bounds after chrome remounts; manual restores exact coordinates.
+    restoreAction.current = camera => {
+      applying = true
+      try { store.setCamera(camera) } finally { applying = false }
+      settle()
+    }
+    const offGeneration = subscribeGeneration(store, active => {
+      clearTimeout(fitTimer)
+      if (!active) settle()
+    })
+    const offUI = useBoardAppStore.subscribe((next, prev) => {
+      if (next.presentationMode) clearTimeout(fitTimer)
+      else if (next.activeNodeSurface && next.activeNodeSurface !== prev.activeNodeSurface) cancelFit()
+    })
     const onKey = (e: KeyboardEvent) => {
       const ui = useBoardAppStore.getState()
       if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey ||
@@ -83,19 +118,20 @@ export function useViewportPersistence(store: CanvasStore, boardId: string | nul
     observer.observe(host)
     for (const el of host.querySelectorAll("[data-fit-edge]")) observer.observe(el)
     host.addEventListener("focusin", onFocus, true)
-    host.addEventListener("pointerdown", cancelFit, true)
-    host.addEventListener("wheel", cancelFit, {capture:true, passive:true})
+    host.addEventListener("pointerdown", onPointer, true)
+    host.addEventListener("wheel", onPointer, {capture:true, passive:true})
     window.addEventListener("keydown", onKey)
     settle()
     return () => {
       clearTimeout(fitTimer); clearTimeout(saveTimer); flush()
       action.current = () => {}
-      offMode(); offChange(); offCamera(); observer.disconnect()
+      restoreAction.current = () => {}
+      offGeneration(); offUI(); offMode(); offChange(); offCamera(); observer.disconnect()
       host.removeEventListener("focusin", onFocus, true)
-      host.removeEventListener("pointerdown", cancelFit, true)
-      host.removeEventListener("wheel", cancelFit, true)
+      host.removeEventListener("pointerdown", onPointer, true)
+      host.removeEventListener("wheel", onPointer, true)
       window.removeEventListener("keydown", onKey)
     }
   }, [store, boardId, rootId, ready, wrap, board])
-  return { fit: useCallback(() => action.current(), []), limited }
+  return { fit: useCallback(() => action.current(), []), restorePresentation: useCallback((camera: CameraState) => restoreAction.current(camera), []), limited }
 }

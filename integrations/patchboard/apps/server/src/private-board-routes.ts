@@ -1,3 +1,4 @@
+import { readGenerationSnapshot } from "./canvas-generation.ts";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Effect } from "effect";
 import { z } from "zod";
@@ -423,7 +424,7 @@ export async function privateBoardRequest(
     if (pathname === "/patchboard-private/api/canvas" && request.method === "GET") {
       const boardId = boardIdSchema.parse(url.searchParams.get("board_id"));
       const role = await canvasBoardRole(db, boardId, accountId);
-      return json({ board_id: boardId, role, entities: await listCanvasEntities(db, boardId, accountId) });
+      return json({ board_id: boardId, role, ...await readGenerationSnapshot(privateAuthDatabase(), boardId, () => listCanvasEntities(db, boardId, accountId)) });
     }
     if (pathname === "/patchboard-private/api/canvas/entity" && request.method === "GET") {
       const boardId = boardIdSchema.parse(url.searchParams.get("board_id"));
