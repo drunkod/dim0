@@ -1,3 +1,4 @@
+import { useCopy } from "@/i18n"
 import { useCallback } from "react"
 import {
   ArrowClockwiseIcon,
@@ -7,6 +8,7 @@ import {
 } from "@phosphor-icons/react"
 import {
   useCamera,
+  useNodes,
   useCanRedo,
   useCanUndo,
   useCanvasStore,
@@ -56,8 +58,10 @@ const BTN_CLASS =
  * row. Reads / writes through the canvas-harness store +
  * board-app-store instead of react-flow + graph-store.
  */
-export function HarnessViewportControls() {
+export function HarnessViewportControls({fit, limited}: {fit: () => void; limited: boolean}) {
+  const { t } = useCopy()
   const camera = useCamera()
+  const nodes = useNodes()
   const store = useCanvasStore()
   const canUndo = useCanUndo()
   const canRedo = useCanRedo()
@@ -96,7 +100,20 @@ export function HarnessViewportControls() {
   )
 
   return (
-    <div className="absolute bottom-3 left-3 z-50">
+    <div data-fit-edge="bottom" className="absolute bottom-3 left-3 z-50">
+      {limited && <span role="status">{t("Overview reached minimum zoom")}</span>}
+      {camera.z < 0.35 && (
+        <details className="relative w-max bg-background text-sm">
+          <summary>{t("Board contents")}</summary>
+          <ul className="absolute bottom-full max-h-48 w-52 overflow-auto bg-background p-2">
+            {nodes.filter(n => !n.hidden).map(n => {
+              const data = n.data as {label?: {markdown?: string}} | undefined
+              const title = data?.label?.markdown || n.type
+              return <li key={n.id} title={title} className="truncate">{title}</li>
+            })}
+          </ul>
+        </details>
+      )}
       {/*
         Container is intentionally chrome-less — transparent, no border
         or shadow. Each button keeps its own hover state for affordance;
@@ -105,18 +122,25 @@ export function HarnessViewportControls() {
       <div className="flex items-center gap-0.5">
         <Tooltip>
           <TooltipTrigger asChild>
+            <button type="button" onClick={fit} className={BTN_CLASS}
+              aria-label={t("Fit board")} aria-keyshortcuts="Shift+1">⛶</button>
+          </TooltipTrigger>
+          <TooltipContent>{t("Fit board")} (Shift+1)</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
             <button
               type="button"
               onClick={handleResetZoom}
               className={BTN_CLASS}
-              aria-label="Reset zoom to 100%"
+              aria-label={t("Reset zoom to 100%")}
             >
               <span className="min-w-[2.4rem] text-center text-xs font-medium text-secondary-foreground">
                 {zoomPercent}%
               </span>
             </button>
           </TooltipTrigger>
-          <TooltipContent side="top">Reset zoom</TooltipContent>
+          <TooltipContent side="top">{t("Reset zoom to 100%")}</TooltipContent>
         </Tooltip>
 
         <Tooltip>

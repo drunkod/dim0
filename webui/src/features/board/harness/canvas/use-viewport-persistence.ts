@@ -1,75 +1,101 @@
-import { useEffect, useRef } from "react"
-import type { CanvasStore } from "@canvas-harness/core"
-import { loadViewport, saveViewport, viewportScopeKey } from "./viewport-storage"
+import { useEffect, useRef, useCallback, useState, type RefObject } from "react"
+import type { CameraState, CanvasStore } from "@canvas-harness/core"
+import { clearViewport, loadViewport, saveViewport, viewportScopeKey } from "./viewport-storage"
+import { contentExtent, overviewCamera, usableScreen } from "./board-overview"
+import { useBoardAppStore } from "../store/board-app-store"
+import { isTypingTarget } from "@/lib/dom/is-typing-target"
 
-
-/**
- * Time to wait after the last camera change before persisting. Picks up
- * where the lib's 150ms motion-end deadline leaves off; long enough to
- * coalesce a multi-burst trackpad pan into one write, short enough that
- * tab-close-after-pan rarely loses the last move.
- */
-const DEBOUNCE_MS = 200
-
-
-/**
- * Per-board camera persistence with near-zero per-frame cost.
- *
- * Strategy: subscribe to the lib's `'camera'` event and debounce-save
- * 200ms after the camera stops moving. Catches pan + zoom + any
- * programmatic `setCamera` (URL deep-link, presentation-mode exit,
- * zoom-reset button) uniformly. Replaces a prior interaction-mode
- * gating approach that missed the Windows / mouse pan path
- * (`panning → marqueeing → idle`) because the marquee gesture
- * intercepts the gesture end before idle.
- *
- * Restore: read the saved camera once after the caller signals
- * `ready` (i.e., after the scene has hydrated) and call
- * `store.setCamera` with the stored value. Skipped silently if no
- * entry exists for this scope.
- *
- * Cleanup flushes any pending save before unsubscribing — covers the
- * pan-then-navigate-fast race where the user moves to another board
- * within the debounce window.
- *
- * Pass `boardId = null` (e.g., between routes) to suspend both restore
- * and save without unmounting.
- */
-export const useViewportPersistence = (
-  store: CanvasStore,
-  boardId: string | null,
-  rootId: string | null,
-  ready: boolean,
-): void => {
-  const restoredKeyRef = useRef<string | null>(null)
-
-  // Restore once per scope, after hydration completes.
+export function useViewportPersistence(store: CanvasStore, boardId: string | null,
+  rootId: string | null, ready: boolean, wrap: RefObject<HTMLElement | null>) {
+  const action = useRef<() => void>(() => {})
+  const [limited, setLimited] = useState(false)
+  const board = useBoardAppStore(s => s.viewMode === "board")
   useEffect(() => {
-    if (!boardId || !ready) return
+    const host = wrap.current
+    if (!host || !boardId || !ready || !board) return
     const key = viewportScopeKey(boardId, rootId)
-    if (restoredKeyRef.current === key) return
     const saved = loadViewport(key)
+    let overview = !saved && !new URLSearchParams(location.search).has("center")
+    let applying = false
+    let fitTimer: ReturnType<typeof setTimeout> | undefined
+    let saveTimer: ReturnType<typeof setTimeout> | undefined
+    let pending: CameraState | undefined
+    setLimited(false)
     if (saved) store.setCamera(saved)
-    restoredKeyRef.current = key
-  }, [store, boardId, rootId, ready])
-
-  // Save the camera after it's been stable for DEBOUNCE_MS.
-  useEffect(() => {
-    if (!boardId) return
-    const key = viewportScopeKey(boardId, rootId)
-    let timer: ReturnType<typeof setTimeout> | null = null
-
-    const unsub = store.subscribe("camera", (camera) => {
-      if (timer) clearTimeout(timer)
-      timer = setTimeout(() => saveViewport(key, camera), DEBOUNCE_MS)
-    })
-
-    return () => {
-      if (timer) {
-        clearTimeout(timer)
-        saveViewport(key, store.getCamera())
-      }
-      unsub()
+    const cancelFit = () => { overview = false; clearTimeout(fitTimer); setLimited(false) }
+    const onFocus = (e: FocusEvent) => {
+      if (isTypingTarget(e.target) || e.target instanceof HTMLIFrameElement) cancelFit()
     }
-  }, [store, boardId, rootId])
+    const flush = () => {
+      if (pending) saveViewport(key, pending)
+      pending = undefined
+    }
+    const fit = () => {
+      const ui = useBoardAppStore.getState()
+      if (!overview || ui.presentationMode || ui.activeNodeSurface ||
+          store.getInteractionState().mode !== "idle") return
+      const extent = contentExtent(store)
+      if (!extent) return
+      const result = overviewCamera(extent, usableScreen(host))
+      if (!result) return
+      const old = store.getCamera()
+      const next = result.camera
+      setLimited(result.limited)
+      if (Math.abs(old.x-next.x) + Math.abs(old.y-next.y) +
+          Math.abs(old.z-next.z) < 0.00001) return
+      applying = true
+      try { store.setCamera(next) } finally { applying = false }
+    }
+    const settle = () => {
+      if (!overview) return
+      clearTimeout(fitTimer)
+      fitTimer = setTimeout(fit, 220)
+    }
+    const request = () => {
+      clearTimeout(saveTimer)
+      pending = undefined
+      clearViewport(key)
+      overview = true
+      fit()
+    }
+    action.current = request
+    const onKey = (e: KeyboardEvent) => {
+      const ui = useBoardAppStore.getState()
+      if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey ||
+          !e.shiftKey || e.code !== "Digit1" || isTypingTarget(e.target) ||
+          ui.chromeDialog || ui.chatSheetOpen || ui.activeNodeSurface || ui.presentationMode ||
+          document.querySelector('[role="dialog"], [role="menu"]')) return
+      e.preventDefault()
+      request()
+    }
+    const offChange = store.subscribe("change", settle)
+    const offCamera = store.subscribe("camera", camera => {
+      if (applying || useBoardAppStore.getState().presentationMode) return
+      cancelFit()
+      pending = { ...camera }
+      clearTimeout(saveTimer)
+      saveTimer = setTimeout(flush, 200)
+    })
+    const offMode = store.subscribe("interaction", s => {
+      if (s.mode !== "idle") cancelFit()
+    })
+    const observer = new ResizeObserver(settle)
+    observer.observe(host)
+    for (const el of host.querySelectorAll("[data-fit-edge]")) observer.observe(el)
+    host.addEventListener("focusin", onFocus, true)
+    host.addEventListener("pointerdown", cancelFit, true)
+    host.addEventListener("wheel", cancelFit, {capture:true, passive:true})
+    window.addEventListener("keydown", onKey)
+    settle()
+    return () => {
+      clearTimeout(fitTimer); clearTimeout(saveTimer); flush()
+      action.current = () => {}
+      offMode(); offChange(); offCamera(); observer.disconnect()
+      host.removeEventListener("focusin", onFocus, true)
+      host.removeEventListener("pointerdown", cancelFit, true)
+      host.removeEventListener("wheel", cancelFit, true)
+      window.removeEventListener("keydown", onKey)
+    }
+  }, [store, boardId, rootId, ready, wrap, board])
+  return { fit: useCallback(() => action.current(), []), limited }
 }

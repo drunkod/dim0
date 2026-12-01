@@ -19,6 +19,7 @@ import {createJazz,sqlite} from "jazz-tools/backend";
 import {app} from "@patchboard/jazz-schema";
 import permissions from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
 import {chromium,expect} from "@playwright/test";
+import {runCanvasLayoutProof} from "./helpers/canvas-layout-proof.mjs";
 import {runPassiveNoteProof} from "./helpers/passive-note-proof.mjs";
 import {createBrowserDiagnostics,safeRequestPath} from "./helpers/browser-diagnostics.mjs";
 
@@ -27,7 +28,8 @@ const presentation=process.argv.includes("--presentation");
 const narrowChrome=process.argv.includes("--narrow-chrome");
 const passiveNote=process.argv.includes("--passive-note");
 const rowEditing=process.argv.includes("--row-editing");
-const helium=(passiveNote||narrowChrome||rowEditing)&&process.argv.includes("--helium");
+const canvasLayout=process.argv.includes("--canvas-layout");
+const helium=(canvasLayout||passiveNote||narrowChrome||rowEditing)&&process.argv.includes("--helium");
 const persistentMcp=process.argv.includes("--persistent-mcp");
 const filteredSharing=process.argv.includes("--filtered-sharing");
 const patchboard=resolve(fileURLToPath(new URL("../../../",import.meta.url)));
@@ -117,6 +119,7 @@ async function startBackend(enabled=backendMode,sharing=sharingMode,mcp=mcpMode)
 }
 async function startFrontend(sharing=filteredSharing||presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0"){
   const buildDir=join(root,"native-persistent-"+sharing);
+  if(canvasLayout)await execute(vite,["build","--config","vite.mini-app.config.ts"],webui);
   await execute(vite,["build","--outDir",buildDir],webui,{VITE_DIM0_PERSISTENT_FILTERED_SHARING:sharing});
   frontend=launch(vite,["preview","--outDir",buildDir,"--host","127.0.0.1","--port",String(uiPort),"--strictPort"],webui,{PATCHBOARD_PERSISTENT_TEXT_CATALOG:"1"});
   await ready(frontend,origin+"/signup");
@@ -1178,7 +1181,7 @@ let stage="startup";
 try{
   await execute("pnpm",["auth:migrate:private"],patchboard);
   await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();browser=await chromium.launch(helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",args:["--no-first-run","--no-default-browser-check","--disable-background-networking"]}:{headless:true});
-  const owner=await account("Owner"),other=narrowChrome?null:await account(passiveNote||rowEditing?"Editor":"Second account"),op=owner.page,np=other?.page;
+  const owner=await account("Owner"),other=narrowChrome||canvasLayout?null:await account(passiveNote||rowEditing?"Editor":"Second account"),op=owner.page,np=other?.page;
   if(other)assert.notEqual(owner.identity.id,other.identity.id);
   stage="create native board; default off";
   const createdBoard=op.waitForResponse(r=>r.url().endsWith("/api/boards")&&r.request().method()==="POST");
@@ -1188,15 +1191,18 @@ try{
   const board=(await response.json()).board_id;
   await op.goto(origin+"/boards/"+board);
   await expect(op.getByRole("button",{name:"Share this board"})).toBeVisible(options);
-  if(!presentation&&!restoreRehearsal&&!narrowChrome&&!passiveNote&&!rowEditing){
+  if(!canvasLayout&&!presentation&&!restoreRehearsal&&!narrowChrome&&!passiveNote&&!rowEditing){
   const create={board_id:board,request_id:randomUUID(),name:"Persistent table",primary_field_name:"Title",default_view_name:"All rows"};
   assert.equal((await api(op,"records/tables/create",create)).status,404);
   assert.equal((await api(op,"records/views?board_id="+board)).status,404);
   await expect(op.getByRole("button",{name:"Open board Data"})).toHaveCount(0);
   }
-  if(!narrowChrome&&!passiveNote)assert.deepEqual(counts(await snapshot(board,op)),zero);
+  if(!canvasLayout&&!narrowChrome&&!passiveNote)assert.deepEqual(counts(await snapshot(board,op)),zero);
 
-  if(rowEditing){
+  if(canvasLayout){
+    stage="canvas layout";
+    await runCanvasLayoutProof({board,origin,owner,other,api,authorize,connect,success,evidence,diagnostics});
+  }else if(rowEditing){
     await runNativeRowEditing(board,owner,other,await account("Viewer"));
   }else if(passiveNote){
     stage="three-client passive note";

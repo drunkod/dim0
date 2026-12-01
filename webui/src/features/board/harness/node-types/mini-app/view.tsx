@@ -2,7 +2,7 @@
 //
 // Wraps the host-side MiniAppMount (which owns the sandboxed iframe,
 // state hydration, and RPC routing) with the standard canvas chrome:
-// traffic lights for delete/expand, a label caption below the card.
+// traffic lights for delete/expand, a label contained in the card header.
 // Iframe lifecycle: the iframe boots only when the node is in view AND the board
 // camera is at rest — panning/scrolling at any speed mounts nothing new, so nodes
 // crossed mid-scroll aren't booted — or immediately if it's kept alive from a
@@ -17,7 +17,7 @@
 import { useCallback, useEffect, useRef } from "react"
 
 import { CursorClickIcon } from "@phosphor-icons/react"
-import { type NodeId } from "@canvas-harness/core"
+import { nodeAABB, type NodeId } from "@canvas-harness/core"
 import { useCanvasStore, useNode, useSelection } from "@canvas-harness/react"
 import { removeNodeSubtree } from "@/features/board/harness/graph/subtree"
 
@@ -108,8 +108,17 @@ export function MiniAppView({ id }: MiniAppViewProps) {
 
   const applyHeight = useCallback(
     (widgetH: number) => {
-      const target = Math.min(widgetH + CARD_CHROME_PX, MAX_AUTO_GROW_PX)
-      const current = store.getNode(id)?.h ?? 0
+      const own = store.getNode(id)
+      if (!own || !canEdit || own.angle !== 0 || !Number.isFinite(widgetH)) return
+      let ceiling = MAX_AUTO_GROW_PX
+      for (const other of store.getAllNodes()) {
+        if (other.id === id || other.hidden || other.type === "frame") continue
+        const rect = nodeAABB(other)
+        if (rect.y > own.y && rect.x < own.x + own.w && rect.x + rect.w > own.x)
+          ceiling = Math.min(ceiling, rect.y - own.y - 12)
+      }
+      const target = Math.min(widgetH + CARD_CHROME_PX, ceiling)
+      const current = own.h
       // Grow only, and only by a meaningful delta (avoid storms from
       // sub-pixel oscillation).
       if (target <= current + 1) return
@@ -117,7 +126,7 @@ export function MiniAppView({ id }: MiniAppViewProps) {
       lastAppliedHRef.current = target
       store.updateNode(id, { h: target })
     },
-    [id, store],
+    [id, store, canEdit],
   )
 
   const onContentHeightChange = useCallback(
@@ -196,8 +205,9 @@ export function MiniAppView({ id }: MiniAppViewProps) {
         onExpand={canEdit ? () => openNodeSurface(id as unknown as string, "mini-app") : undefined}
       />
 
-      <div className="pointer-events-auto absolute left-1/2 top-full z-20 mt-2 w-full -translate-x-1/2">
+      <div className="pointer-events-auto absolute left-20 right-4 top-2 z-40 h-6 overflow-hidden">
         <NodeTitleCaption
+          maxLines={1}
           nodeId={id}
           label={label}
           placeholder="Untitled mini-app"

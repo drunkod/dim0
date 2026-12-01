@@ -1,7 +1,8 @@
 import {
-  FONT_FAMILY_MAP,
-  FONT_SIZE_MAP,
-  LINE_HEIGHT_MAP,
+  contentBounds,
+  getFontStack,
+  getFontSizePx,
+  getLineHeightPx,
   handleEnter,
   insertLink,
   toggleBold,
@@ -55,13 +56,14 @@ export const createHarnessTextareaEditor: EditorAdapterFactory = ({
     ? style.textColor
     : "var(--card-foreground)"
 
-  const fontPx = FONT_SIZE_MAP[fontSize]
-  const lineHeightPx = LINE_HEIGHT_MAP[fontSize]
+  const fontPx = getFontSizePx(fontSize)
+  const lineHeightPx = getLineHeightPx(fontSize)
 
-  const screenX = (node.x - camera.x) * camera.z
-  const screenY = (node.y - camera.y) * camera.z
-  const screenW = node.w * camera.z
-  const screenH = node.h * camera.z
+  const b = contentBounds(node)
+  const screenX = (node.x + b.x - camera.x) * camera.z
+  const screenY = (node.y + b.y - camera.y) * camera.z
+  const screenW = b.w * camera.z
+  const screenH = b.h * camera.z
 
   const alignToFlex: Record<string, string> = {
     left: "flex-start",
@@ -88,7 +90,9 @@ export const createHarnessTextareaEditor: EditorAdapterFactory = ({
   wrap.style.justifyContent = "center"
   wrap.style.alignItems = alignToFlex[align] ?? "center"
   wrap.style.boxSizing = "border-box"
-  wrap.style.border = "1px solid var(--ring, #3b82f6)"
+  wrap.style.outline = "1px solid var(--ring, #3b82f6)"
+  wrap.style.transformOrigin = `${(node.w / 2 - b.x) * camera.z}px ${(node.h / 2 - b.y) * camera.z}px`
+  wrap.style.transform = `rotate(${node.angle}rad)`
   wrap.style.borderRadius = "4px"
   wrap.style.background = wrapBg ?? "var(--card)"
   wrap.style.zIndex = "20"
@@ -104,7 +108,7 @@ export const createHarnessTextareaEditor: EditorAdapterFactory = ({
   ta.value = node.content ?? ""
   ta.spellcheck = false
   ta.style.width = "100%"
-  ta.style.padding = "6px"
+  ta.style.padding = "0"
   ta.style.margin = "0"
   ta.style.boxSizing = "border-box"
   ta.style.border = "none"
@@ -113,7 +117,7 @@ export const createHarnessTextareaEditor: EditorAdapterFactory = ({
   ta.style.overflow = "hidden"
   ta.style.background = "transparent"
   ta.style.color = color
-  ta.style.fontFamily = FONT_FAMILY_MAP[fontFamily]
+  ta.style.fontFamily = getFontStack(fontFamily)
   ta.style.fontSize = `${fontPx * camera.z}px`
   ta.style.lineHeight = `${lineHeightPx * camera.z}px`
   ta.style.textAlign = align

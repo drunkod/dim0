@@ -1,4 +1,8 @@
 {
+  "Fit board": "Показать всю доску",
+  "Reset zoom to 100%": "Сбросить масштаб до 100%",
+  "Board contents": "Содержимое доски",
+  "Overview reached minimum zoom": "Достигнут минимальный масштаб. Часть доски за пределами экрана.",
   "Profile": "Профиль",
   "Passkey account and preferences": "Аккаунт с ключом доступа и настройки",
   "Your account signs in with a passkey. An email address is not required.": "Для входа используется ключ доступа. Электронная почта не требуется.",
