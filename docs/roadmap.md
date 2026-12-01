@@ -13,6 +13,8 @@ In-flight work, phased plans, and durable engineering follow-ups. Sourced from c
 
 [Detailed architecture, source examples, initial tool inventory and audit procedure](./mcp/chat-capability-parity.md) · [Tracking issue #57](https://github.com/drunkod/dim0/issues/57)
 
+Sprint delivery plan: [Native assistant recovery and external MCP control](./mcp/native-assistant-mcp-control-sprint.md). P0 #59 restores the actual native assistant; parallel, opt-in #60 adds a local observation mode followed by real authorized MCP write activity. No board-wide lock or automatic grant changes. Both remain implementation tasks.
+
 ## In-flight cutovers / migrations
 
 **North star — one agent runtime, in the browser.** The agent is migrating *entirely* to the client-side (local) engine; the server-side OpenAI-Agents runtime is being retired. End state: every chat runs the in-browser tool-calling loop against BYOK-or-managed models, and the backend keeps only the thin metered `/ai/*` proxies — no in-process agent, no `AssistantManager`/`Plan`, no server-side board writes via `AgentBoardBridge`. This is the single largest planned change in the agent domain.

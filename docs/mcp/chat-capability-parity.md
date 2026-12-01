@@ -53,6 +53,8 @@ Tracked implementation task: [#59](https://github.com/drunkod/dim0/issues/59), a
 
 No application files, credentials, running processes, board content or data stores were changed by this audit. CodeGraph traces, a screenshot and DOM summary are retained on the authorized MacBook; no real model call, new build, or test suite was run.
 
+[Sprint handoff: native assistant recovery (#59) and experimental external MCP control (#60)](./native-assistant-mcp-control-sprint.md) — proposed default-visible composer, actual native agent integration, opt-in observation mode and server-observed activity.
+
 ### Existing code example 1 — shared prompt dispatch
 
 Actual excerpt from [InputBar](https://github.com/drunkod/dim0/blob/9e56d47dd25f2d3b53ba4311e844ad832439940f/webui/src/features/agent/components/chat/input.tsx#L198-L205):
