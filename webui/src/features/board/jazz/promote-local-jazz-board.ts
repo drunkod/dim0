@@ -1,0 +1,151 @@
+import { getLocalStores, type LocalStores } from "@/features/local-stores"
+import { isTauri } from "@/platform"
+import { BoardPersistence } from "../persist/local/board-persistence"
+import { withExclusiveLocalBoardWriter } from "../persist/local/local-writer-fence"
+import { currentJazzIdentity, type JazzIdentity } from "./jazz-auth-client"
+import { jazzAdoptionPayload, reconcileCapturedJazzBoardTail, type JazzAdoptionCommand,
+  type JazzAdoptionReceipt, type JazzAdoptionReconcileJournal, type JazzAdoptionReconcileCommand } from "./jazz-board-adoption"
+import { loadJazzCanvas } from "./jazz-canvas-api"
+
+type Entry = JazzAdoptionReconcileCommand["previous"][number]
+type PromotionJournal = {
+  initial: JazzAdoptionCommand
+  acknowledgedSeq: number
+  baseline: Entry[]
+  pending?: JazzAdoptionReconcileJournal
+}
+type SyncMeta = { boardId:string; syncedSeq:number; jazzAdoption?:PromotionJournal }
+const ordinaryNote = ({kind,payload:p}:JazzAdoptionCommand["entities"][number]) => {
+  const style=p.style
+  return kind==="node" && p.type==="note" && p.parentId==null && !Object.hasOwn(p,"sheetParentId") &&
+    !!style && typeof style==="object" && !Array.isArray(style) &&
+    ["rectangle","ellipse","diamond","text","sticky","note","sheet"].includes(String((style as Record<string,unknown>).type)) &&
+    !(Array.isArray((style as Record<string,unknown>).groupIds)&&(style as {groupIds:unknown[]}).groupIds.length) &&
+    !/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(p))
+}
+const canonical = (value:unknown):unknown => Array.isArray(value)?value.map(canonical):
+  value!==null&&typeof value==="object"?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,canonical(v)])):value
+const stable = (value:unknown) => JSON.stringify(canonical(value))
+const normalize = (rows:Entry[]) => rows.slice().sort((a,b)=>String(a.payload.id).localeCompare(String(b.payload.id)))
+export async function adoptionSnapshotHash(rows:Entry[]):Promise<string>{
+  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(stable(normalize(rows))))
+  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("")
+}
+export function expectedAdoptionTail(previous:Entry[],desired:JazzAdoptionCommand["entities"]):Entry[]{
+  const byId=new Map(previous.map(row=>[String(row.payload.id),row]))
+  const ids=new Set(desired.map(row=>String(row.payload.id)))
+  if(ids.size!==desired.length||previous.some(row=>!ids.has(String(row.payload.id))))throw new Error("Deleted local notes cannot be reconciled yet. Your board is still local.")
+  return desired.map(row=>{
+    const old=byId.get(String(row.payload.id))
+    const payload={...row.payload,version:old?.version??1}
+    const version=old?old.version+(stable(old.payload)===stable(payload)?0:1):1
+    return {kind:row.kind,version,payload:{...payload,version}}
+  })
+}
+async function assertAccount(identity:JazzIdentity){
+  const current=await currentJazzIdentity()
+  if(!current||current.id!==identity.id||current.accountId!==identity.accountId)throw new Error("Account changed during adoption. Sign in to the original account to retry.")
+}
+async function post<T>(path:string,command:unknown):Promise<T>{
+  const response=await fetch("/patchboard-private/api/boards/adopt"+path,{method:"POST",credentials:"same-origin",cache:"no-store",
+    headers:{"content-type":"application/json"},body:JSON.stringify(command)})
+  if(!response.ok)throw new Error("Sync not confirmed (HTTP "+response.status+"). Your local data is retained. Retry with the same account.")
+  return response.json() as Promise<T>
+}
+async function assertSupportedExtras(stores:LocalStores,id:string){
+  if((await stores.docs.listDocuments(id)).length)throw new Error("This board contains documents that cannot be synced yet. Your board is still local.")
+  for(const chat of await stores.chats.listByBoard(id)){
+    if((await stores.chats.getMessages(chat.id)).length)throw new Error("This board contains local conversations that cannot be synced yet. Your board is still local.")
+  }
+}
+function captureEntities(content:Awaited<ReturnType<BoardPersistence["capture"]>>["content"],id:string){
+  const entities=jazzAdoptionPayload(content,id)
+  if(entities.some(entry=>!ordinaryNote(entry)))throw new Error("Only ordinary root notes can be synced in this version. Your board is still local.")
+  if(entities.length>500||new TextEncoder().encode(JSON.stringify(entities)).byteLength>2*1024*1024)
+    throw new Error("This board exceeds the supported sync size. Your board is still local.")
+  return entities
+}
+export const canPromoteLocalJazzBoard=()=>!isTauri()&&typeof navigator!=="undefined"&&!!navigator.locks&&!!globalThis.crypto?.subtle
+
+/** Two independent locks: one serializes promotion attempts; the second fences
+ * active local canvas writers only during final reconciliation and registry CAS.
+ * The initial snapshot is atomic but not a freeze, so another tab can keep saving.
+ */
+export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity){
+  if(!canPromoteLocalJazzBoard())throw new Error("Safe sync is unavailable in this browser.")
+  return navigator.locks.request("dim0-jazz-adoption:"+boardId,{mode:"exclusive",ifAvailable:true},async promotion=>{
+    if(!promotion)throw new Error("Another sync attempt is in progress.")
+    await assertAccount(identity)
+    const stores=await getLocalStores(),persistence=new BoardPersistence(boardId,{engine:stores.engine})
+    const meta=await stores.boards.getBoard(boardId)
+    if(!meta||meta.kind!=="local-only")throw new Error("Local board unavailable.")
+    await assertSupportedExtras(stores,boardId)
+    const read=()=>stores.engine.get<SyncMeta>("sync_meta",boardId)
+    const save=async (journal:PromotionJournal)=>{
+      await stores.engine.tx(["boards","sync_meta"],async tx=>{
+        const current=await tx.get<typeof meta>("boards",boardId)
+        if(!current||current.kind!=="local-only"||current.title!==journal.initial.title)throw new Error("Local board metadata changed. Your board is still local.")
+        const old=await tx.get<SyncMeta>("sync_meta",boardId)
+        await tx.put<SyncMeta>("sync_meta",{...old,boardId,syncedSeq:old?.syncedSeq??0,jazzAdoption:structuredClone(journal)})
+      })
+    }
+    let journal=(await read())?.jazzAdoption
+    if(!journal){
+      const capture=await persistence.capture(),entities=captureEntities(capture.content,boardId)
+      const initial:JazzAdoptionCommand={boardId,actorId:identity.accountId,title:meta.title.trim(),requestId:crypto.randomUUID(),capturedSeq:capture.seq,entities}
+      journal={initial,acknowledgedSeq:capture.seq,baseline:entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))}
+      await save(journal)
+    }
+    if(journal.initial.boardId!==boardId||journal.initial.actorId!==identity.accountId||journal.initial.title!==meta.title)
+      throw new Error("The pending sync belongs to another account or title. Your board is still local.")
+    await assertAccount(identity)
+    const receipt=await post<JazzAdoptionReceipt>("",journal.initial)
+    if(receipt.adopted!==true||receipt.boardId!==boardId||receipt.capturedSeq!==journal.initial.capturedSeq||
+      receipt.entityCount!==journal.initial.entities.length)throw new Error("Unexpected adoption receipt.")
+    await assertAccount(identity)
+    // Only the final phase blocks new local writers. A currently open local
+    // board must be closed before cutover, allowing its asynchronous flush to finish.
+    return withExclusiveLocalBoardWriter(boardId,async()=>{
+      let held=true
+      try{
+        await assertAccount(identity)
+        await assertSupportedExtras(stores,boardId)
+        let active=journal
+        if(!active)throw new Error("Missing adoption journal")
+        const capture=await persistence.capture()
+        const desired=captureEntities(capture.content,boardId)
+        // Replay an already frozen tail first, then reconcile any newer saved
+        // changes. The journal's baseline advances only after its digest matches.
+        for(let i=0;i<2&&(active.pending||capture.seq>active.acknowledgedSeq);i++){
+          const base=active
+          const outcome=await reconcileCapturedJazzBoardTail({
+            boardId,actorId:identity.accountId,hasExclusiveWriterFence:()=>held,
+            withWriterFence:async run=>run(),flushPersistence:()=>persistence.flush(),
+            capture:async()=>capture,requestId:()=>crypto.randomUUID(),initial:base.initial,
+            previousCapturedSeq:base.acknowledgedSeq,previous:base.baseline,
+            loadReconcileJournal:async()=>active?.pending,
+            saveReconcileJournal:async pending=>{active={...base,pending};await save(active)},
+            sendReconcile:async command=>{await assertAccount(identity);return post("/reconcile",command)}
+          })
+          if(outcome.status!=="reconciled"){if(outcome.status==="failed")throw outcome.error;throw new Error("Local writer fence unavailable.")}
+          const pending=active.pending
+          if(!pending)throw new Error("Missing reconciliation command.")
+          const baseline=expectedAdoptionTail(base.baseline,pending.command.entities)
+          if(await adoptionSnapshotHash(baseline)!==outcome.receipt.snapshotHash)throw new Error("Reconciliation receipt does not match the canonical snapshot.")
+          active={initial:base.initial,acknowledgedSeq:pending.command.capturedSeq,baseline}
+          await save(active)
+        }
+        if(active.pending||active.acknowledgedSeq!==capture.seq)throw new Error("New local edits need another sync attempt.")
+        if(stable(normalize(expectedAdoptionTail(active.baseline,desired)))!==stable(normalize(active.baseline)))
+          throw new Error("Local content changed outside the acknowledged sequence.")
+        const canonicalSnapshot=await loadJazzCanvas(boardId)
+        const rows=canonicalSnapshot.entities.map(({kind,version,payload})=>({kind,version,payload}))
+        if(canonicalSnapshot.board_id!==boardId||canonicalSnapshot.role!=="owner"||
+          stable(normalize(rows))!==stable(normalize(active.baseline)))throw new Error("The Jazz board changed independently. Local data was not switched.")
+        await assertAccount(identity)
+        await stores.boards.markJazzAdopted(boardId,{actorId:identity.accountId,title:active.initial.title,expectedSeq:active.acknowledgedSeq})
+        return {boardId,capturedSeq:active.acknowledgedSeq}
+      }finally{held=false;persistence.close()}
+    })
+  })
+}

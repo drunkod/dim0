@@ -60,6 +60,18 @@ export function useLocalBoards() {
     if (registry) setBoards(await registry.listBoards())
   }, [])
 
+  useEffect(() => {
+    const refreshBoards = () => { void refresh() }
+    window.addEventListener("focus", refreshBoards)
+    window.addEventListener("sashai:local-board-adopted", refreshBoards)
+    window.addEventListener("storage", refreshBoards)
+    return () => {
+      window.removeEventListener("focus", refreshBoards)
+      window.removeEventListener("sashai:local-board-adopted", refreshBoards)
+      window.removeEventListener("storage", refreshBoards)
+    }
+  }, [refresh])
+
   const createBoard = useCallback(
     async (title: string): Promise<BoardMeta | null> => {
       const registry = registryRef.current
