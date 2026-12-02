@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { useIsLocalBoard } from "@/features/board/lib/use-is-local-board"
 import { useCopy } from "@/i18n"
 import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog"
 import { toast } from "sonner"
@@ -15,6 +16,7 @@ import { isNodeTypeAtLimit, nodeLimitFor } from "@/features/board/lib/board-limi
 import { useAppStore } from "@/store"
 import { useHarnessParseDocument } from "../canvas/use-parse-document"
 import { useBoardAppStore } from "../store/board-app-store"
+import { getJazzDocumentParserCapabilities, type JazzDocumentParserCapabilities } from "@/features/agent/jazz/jazz-document-parser"
 
 
 export type DocumentUploadDialogProps = {
@@ -49,16 +51,29 @@ const DocumentUploadDialogBody = ({
   const store = useCanvasStore()
   const boardId = useBoardAppStore((s) => s.boardId)
   const rootId = useBoardAppStore((s) => s.rootId)
-  const parseDocument = useHarnessParseDocument(store, boardId, rootId, confirmReplace)
   const userPlan = useAppStore((s) => s.userPlan)
 
-  const jazz=import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"
+  const local=useIsLocalBoard()
+  const jazz=!local&&import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"
   const [file, setFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [capabilities, setCapabilities] = useState<JazzDocumentParserCapabilities | null>(null)
+  const [providerKey, setProviderKey] = useState("")
+  const parseDocument = useHarnessParseDocument(store, boardId, rootId, confirmReplace, providerKey)
+  useEffect(() => {
+    if (!jazz || !boardId) { setCapabilities(null); return }
+    let active = true
+    void getJazzDocumentParserCapabilities(boardId).then(value => { if (active) setCapabilities(value) }).catch(() => { if (active) setCapabilities(null) })
+    return () => { active = false }
+  }, [jazz, boardId])
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!file || !boardId || submitting) return
+    if (jazz && /\.pdf$/i.test(file.name) && !capabilities?.managed && !providerKey.trim()) {
+      toast.error("Add a Mistral API key for this upload, or configure the server parser.")
+      return
+    }
 
     const documentCount = store.getAllNodes().filter((n) => n.type === "document").length
     if (isNodeTypeAtLimit("document", userPlan, documentCount)) {
@@ -95,8 +110,9 @@ const DocumentUploadDialogBody = ({
         duration: 3000,
       })
       setFile(null)
+      setProviderKey("")
     } catch (err) {
-      console.error("[harness] document parse failed", err)
+      // Do not log provider credentials or document text.
       window.clearInterval(timer)
       toast.dismiss(id)
       toast.error(jazz && err instanceof Error ? err.message : `Failed to parse document. (${formatElapsed()})`, {
@@ -106,6 +122,7 @@ const DocumentUploadDialogBody = ({
     } finally {
       window.clearInterval(timer)
       setSubmitting(false)
+      setProviderKey("")
     }
   }
 
@@ -121,6 +138,12 @@ const DocumentUploadDialogBody = ({
         <p className="text-xs text-muted-foreground">
           Document must stay within both limits: 30 pages max and 5 MB max.
         </p>
+        {jazz && file && /\.pdf$/i.test(file.name) && <>
+          <p className="text-xs text-muted-foreground">PDF pages are sent to Mistral OCR to extract searchable text. No OCR text is generated locally.</p>
+          {!capabilities?.managed && <Input type="password" autoComplete="off" value={providerKey} onChange={event => setProviderKey(event.target.value)} placeholder="Mistral API key for this upload" aria-label="Mistral API key for this upload" />}
+          {capabilities?.managed && <p className="text-xs text-muted-foreground">Managed Mistral OCR is available. You may also provide a key for this upload only.</p>}
+          {capabilities?.managed && <Input type="password" autoComplete="off" value={providerKey} onChange={event => setProviderKey(event.target.value)} placeholder="Optional Mistral key for this upload" aria-label="Optional Mistral key for this upload" />}
+        </>}
       </div>
       <div className="flex justify-end gap-2">
         <Button
@@ -131,7 +154,7 @@ const DocumentUploadDialogBody = ({
         >
           {t("Cancel")}
         </Button>
-        <Button type="submit" disabled={!file || !boardId || submitting}>
+        <Button type="submit" disabled={!file || !boardId || submitting || (jazz && /\.pdf$/i.test(file?.name ?? "") && !capabilities?.managed && !providerKey.trim())}>
           {t(submitting ? "Parsing…" : "Upload & Parse")}
         </Button>
       </div>

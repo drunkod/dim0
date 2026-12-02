@@ -15,6 +15,12 @@ import { parseDocument } from "@/features/board/api/parse-document"
 import { makeBatch } from "@/features/board/harness/make-batch"
 import { linkToEdge } from "../convert/link-to-edge"
 import { noteToNode } from "../convert/note-to-node"
+import { useIsLocalBoard } from "@/features/board/lib/use-is-local-board"
+import { ingestDocument } from "@/features/agent/local/ingest-doc"
+import { addDocumentNode } from "@/features/board/harness/agent/doc-node"
+import { getLocalStores } from "@/features/local-stores"
+import { getCanvasStoreRef } from "@/features/board/harness/canvas-store-ref"
+import { useBoardAppStore } from "../store/board-app-store"
 
 
 /**
@@ -44,16 +50,36 @@ export const useHarnessParseDocument = (
   boardId: string | null,
   rootId: string | null,
   confirmReplace: (title: string) => Promise<boolean>,
+  providerKey?: string,
 ) => {
   const signedIn=useIsSignedIn()
   const byokKey=useByokStore(s=>s.parseKey)
   const jazz=import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"
+  const isLocal=useIsLocalBoard()
   return useCallback(
     async (file: File): Promise<ParseDocumentResult | null> => {
       if (!boardId) return null
+      if(isLocal){
+        if(file.size>5*1024*1024)throw new Error("Document must be under 5 MB")
+        const {docs}=await getLocalStores()
+        const existing=await docs.findByTitle(boardId,file.name)
+        if(existing&&!(await confirmReplace(file.name)))return null
+        let parsed:{markdown:string;pages:number}
+        if(/\.(md|markdown|txt)$/i.test(file.name))parsed={markdown:await file.text(),pages:1}
+        else{
+          const client=resolveParseClient({signedIn,byokKey,runId:generateUuid()})
+          if(!client)throw new Error("Sign in or configure a Mistral key to parse PDFs")
+          parsed=await client.parse(file)
+        }
+        if(!parsed.markdown.trim())throw new Error("No readable text found")
+        if(parsed.markdown.length>200000||parsed.pages<1||parsed.pages>30)throw new Error("Document must have at most 30 pages and 200,000 extracted characters")
+        const result=await ingestDocument({boardId,title:file.name,...parsed})
+        if(result.docId&&!existing&&useBoardAppStore.getState().boardId===boardId&&useBoardAppStore.getState().rootId===rootId){const canvas=getCanvasStoreRef();if(canvas)addDocumentNode(canvas,{docId:result.docId,title:file.name,boardId,rootId})}
+        return result.docId?{nodesAdded:existing?0:1,edgesAdded:0}:null
+      }
       if(jazz){
         const result=await ingestJazzDocument({boardId,rootId,position:beneathBorderOrigin(store),file,
-          parser:resolveParseClient({signedIn,byokKey,runId:generateUuid()}),
+          providerKey,
           confirmReplace,
         })
         return result?{nodesAdded:1,edgesAdded:0}:null
@@ -91,6 +117,6 @@ export const useHarnessParseDocument = (
 
       return { nodesAdded: nodes.length, edgesAdded: edges.length }
     },
-    [store, boardId, rootId, jazz, signedIn, byokKey, confirmReplace],
+    [store, boardId, rootId, jazz, isLocal, signedIn, byokKey, confirmReplace, providerKey],
   )
 }
