@@ -3,6 +3,7 @@ import { asNodeId } from "@canvas-harness/core"
 import { engineCases } from "@/test/engines"
 import { freshStore } from "@/test/canvas"
 import { createLocalStores,getLocalStores } from "@/features/local-stores"
+import { installHistoryBatchIds } from "@/features/board/harness/canvas/use-history-batch-ids"
 import { addDocumentNode } from "@/features/board/harness/agent/doc-node"
 import { setCanvasStoreRef } from "@/features/board/harness/canvas-store-ref"
 import { useBoardAppStore } from "@/features/board/harness/store/board-app-store"
@@ -25,11 +26,12 @@ async function prepare(engine:StorageEngine) {
   const board=newLocalBoard("Local document fixture",1)
   await local.boards.createBoard(board)
   const store=freshStore(),p=new BoardPersistence(board.id,{engine,debounceMs:60000})
+  const removeHistoryIds=installHistoryBatchIds(store)
   const detach=p.attach(store)
   setCanvasStoreRef(store);setBoardPersistenceRef(p)
   useBoardAppStore.getState().setBoardScope({boardId:board.id,rootId:null})
   const input={store,boardId:board.id,rootId:null,title,markdown,pages:1,expectedExistingId:null}
-  const close=()=>{detach();p.close();setBoardPersistenceRef(null);setCanvasStoreRef(null);useBoardAppStore.getState().setBoardScope({})}
+  const close=()=>{detach();removeHistoryIds();p.close();setBoardPersistenceRef(null);setCanvasStoreRef(null);useBoardAppStore.getState().setBoardScope({})}
   return {local,board,store,p,input,close}
 }
 
@@ -62,7 +64,12 @@ for(const {label,make} of engineCases)describe("atomic canvas document import "+
     expect(jazzAdoptionPayload(capture.content,f.board.id,capture.documents)).toHaveLength(1)
     // Attachment must not append the same already committed batch a second time.
     await f.p.flush()
-    expect((await f.p.captureWithDocuments()).seq).toBe(capture.seq)
+    const after=await f.p.captureWithDocuments()
+    expect(after.seq).toBe(capture.seq)
+    expect(after.content.nodes.map(node=>node.id)).toEqual([result.docId])
+    expect(jazzAdoptionPayload(after.content,f.board.id,after.documents)).toHaveLength(1)
+    f.store.undo()
+    expect(f.store.getAllNodes().map(node=>node.id)).toEqual([result.docId])
   })
 
   it("confirmed same-title replacement preserves exactly one node and geometry",async()=>{
