@@ -37,10 +37,12 @@ export async function canvasContainmentProof({owner,board,origin,authorize,conne
       await navigateStyled(page,url+"?center="+note);
       const host=page.locator("[data-canvas-host]");
       await expect(host).toBeVisible(opt);
+      const current=await call("get_canvas_entity",{entity_id:note});
+      const shape={...current.payload.properties.nodePosition.position,...current.payload.properties.nodeSize.size};
       const center=()=>host.evaluate((host,shape)=>{
         const r=host.getBoundingClientRect(),m=new DOMMatrix(getComputedStyle(host.children[1]).transform);
-        return {x:r.left+m.e+(shape.x+90)*m.a,y:r.top+m.f+(shape.y+45)*m.d,z:m.a,cx:r.left+r.width/2,cy:r.top+r.height/2};
-      },text.properties.nodePosition.position);
+        return {x:r.left+m.e+(shape.x+shape.width/2)*m.a,y:r.top+m.f+(shape.y+shape.height/2)*m.d,z:m.a,cx:r.left+r.width/2,cy:r.top+r.height/2};
+      },shape);
       await expect.poll(async()=>{const p=await center();return p.z>0&&Math.abs(p.x-p.cx)<3&&Math.abs(p.y-p.cy)<3;},opt).toBe(true);
       const pos=await center();await page.mouse.dblclick(pos.x,pos.y);
       const edit=host.locator("textarea").filter({visible:true});
@@ -48,8 +50,8 @@ export async function canvasContainmentProof({owner,board,origin,authorize,conne
       const before=(await call("get_canvas_entity",{entity_id:note})).payload.content.markdown;
       await expect(edit).toHaveValue(before,opt);
       const metrics=await edit.evaluate(el=>({width:parseFloat(el.parentElement.style.width),minHeight:parseFloat(el.parentElement.style.minHeight),rotation:el.parentElement.style.transform,padding:getComputedStyle(el).padding}));
-      assert.ok(Math.abs(metrics.width/pos.z-154)<1,JSON.stringify(metrics));
-      assert.ok(Math.abs(metrics.minHeight/pos.z-64)<1,JSON.stringify(metrics));
+      assert.ok(Math.abs(metrics.width/pos.z-(shape.width-2*Math.min(13,shape.width/4)))<1,JSON.stringify(metrics));
+      assert.ok(Math.abs(metrics.minHeight/pos.z-(shape.height-2*Math.min(13,shape.height/4)))<1,JSON.stringify(metrics));
       assert.ok(metrics.rotation.startsWith("rotate(")&&metrics.rotation!=="rotate(0rad)");
       assert.equal(metrics.padding,"0px");
       const next="Contained "+width;

@@ -26,6 +26,8 @@ import type { ByokProvider } from "../engine/byok-client"
 import { emptyJazzModelSettings, jazzModelCredential, jazzModelStorageKey, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
 import { createJazzWebTools, discoverJazzWebCapabilities, disabledJazzWebCapabilities, emptyJazzWebSettings, loadJazzWebSettings, saveJazzWebSettings, type JazzWebSettings } from "./jazz-web-services"
 import { jazzPublicModelCatalog } from "./jazz-model-catalog"
+import { captureJazzViewportImage } from "./jazz-viewport-vision"
+import { isVisionBoardContextEnabled } from "../local/vision-context-flag"
 import { byokModelForId } from "../types/model-catalog"
 import { runAgent } from "../engine/agent-loop"
 import type { ChatMessage } from "../types/chat"
@@ -212,6 +214,10 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         checkScope()
       }
       await verifyAccount()
+      const viewportImages = await captureJazzViewportImage(store, modelSettings.provider,
+        modelSettings.models[modelSettings.provider]?.trim() ?? "",
+        modelSettings.visionEnabled && isVisionBoardContextEnabled(), verifyAccount)
+      checkScope()
       const llm = resolveJazzModel(modelSettings)
       if (!llm) throw new Error("Model settings unavailable")
       const repoMessages = await loadJazzChat(conversation)
@@ -258,7 +264,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       let toolArgs: unknown = {}
       await verifyAccount()
       for await (const event of runAgent({ llm, tools, ctx: { store, boardId, rootId: scope.rootId, confirmTool: useToolConfirm.getState().request },
-        history: turnContext.history, userMessage: turnContext.userMessage, maxTurns: 8,
+        history: turnContext.history, userMessage: turnContext.userMessage + (viewportImages?.length
+          ? "\n\n<board_screenshot>The attached image is a screenshot of the user's current board — read-only context showing what they've drawn or arranged. It is NOT a task to reproduce or redraw; use it to understand and answer.</board_screenshot>"
+          : ""), ...(viewportImages?.length ? { images:viewportImages } : {}), maxTurns: 8,
         system: turnContext.system,
       })) {
         checkScope()
@@ -528,6 +536,10 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
                 onChange={e => updateModelSettings(current => ({ ...current, rememberKey: e.target.checked }))} />
                 {t("Remember provider keys on this device")}
               </label>
+              <label className="grid gap-1"><span className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady} checked={modelSettings.visionEnabled}
+                onChange={e => updateModelSettings(current => ({ ...current, visionEnabled: e.target.checked }))} />
+                {t("Send board screenshots to the selected provider")}
+              </span><span className="text-xs text-muted-foreground">{t("When enabled, screenshots are sent only for supported public models and are not saved in chat history.")}</span></label>
               <Button type="button" variant="outline" disabled={!historyReady} onClick={() => updateModelSettings(current => ({ ...current, keys: {}, rememberKey: false }))}>{t("Forget keys on this device")}</Button>
               {typedData.sharedView && <label className="grid gap-1">
                 {t("Shared view link (not sent to model)")}
