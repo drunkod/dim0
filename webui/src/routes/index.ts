@@ -32,6 +32,7 @@ import { ShareLandingScreen } from "@/features/sharing/screens/share-landing"
 import { LocalBoardScreen } from "@/features/board/local/local-board-screen"
 import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 import { JazzSessionUnavailable, JazzSessionCheckError } from "@/features/board/jazz/jazz-session-unavailable"
+import { JazzOfflineReader } from "@/features/board/jazz/jazz-offline-reader"
 import { JazzBoardsPage } from "@/features/board/jazz/jazz-boards-page"
 import { JazzDeviceBoardsPage } from "@/features/board/jazz/jazz-device-boards-page"
 import { JazzInviteLandingPage } from "@/features/board/jazz/jazz-invite-landing-page"
@@ -407,7 +408,20 @@ const localAppletRoute = createRoute({
   component: () => null,
 })
 
+const offlineBoardsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/offline",
+  component: JazzOfflineReader,
+})
+const offlineBoardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/offline/$id",
+  validateSearch: (search:Record<string,unknown>)=>({root_id:typeof search.root_id==="string"?search.root_id:undefined}),
+  component: JazzOfflineReader,
+})
+
 const routeTree = rootRoute.addChildren([
+  ...(import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1" ? [offlineBoardsRoute,offlineBoardRoute] : []),
   localDashboardRoute,
   localBoardRoute.addChildren([
     localSheetRoute,
