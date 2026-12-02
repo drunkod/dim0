@@ -1,3 +1,4 @@
+import {selectionActionProof} from "./helpers/selection-action-proof.mjs";
 import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
 import {profileCutoverProof} from "./helpers/profile-cutover-proof.mjs";
 import {canvasGenerationProof} from "./helpers/canvas-generation-proof.mjs";
@@ -1369,6 +1370,7 @@ try{
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
     if(process.argv.includes("--selection-draw"))await selectionDrawProof({owner,viewer:await account("Drawing Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
+    else if(process.argv.includes("--selection-actions")||process.argv.includes("--selection-undo"))await selectionActionProof({owner,editor:await account("Selection Editor"),board,origin,api,authorize,connect,success,save,evidence,diagnostics,checkUndo:process.argv.includes("--selection-undo")});
     else if(process.argv.includes("--local-board-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});
     else if(process.argv.includes("--board-deletion"))await boardDeletionProof({owner,editor:await account("Deletion Editor"),viewer:await account("Deletion Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--note-revision"))await noteRevisionProof({owner,viewer:await account("Revision Viewer"),board,origin,api,authorize,connect,success,save});
