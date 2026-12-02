@@ -8,7 +8,7 @@ import {createProductionProfilePreferences} from "./account-adapters/production-
 import {importCanvasAsset,readCanvasAsset,readBoundedAssetBytes} from "./canvas-assets.ts";
 import {documentParserCapabilities,parseConfiguredDocument,readBoundedPdf,DocumentParserError} from "./assistant-document-parser.ts";
 import { checkAccess } from "./canvas-entity-service.ts";
-import { webServiceCapabilities, searchConfiguredWeb, fetchConfiguredWeb, WebServiceError } from "./assistant-web-services.ts";
+import { webServiceCapabilities, searchConfiguredWeb, fetchConfiguredWeb, previewConfiguredWeb, WebServiceError } from "./assistant-web-services.ts";
 import { readBoardTitle, renameBoardTitle, BoardTitleConflict } from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
 import {formatCanvasEntity,formatCanvasInput} from "./canvas-format.ts";
@@ -135,7 +135,7 @@ export async function privateBoardRequest(
   if (!session) return json({ error: "Sign in required" }, 401);
   if (pathname === "/patchboard-private/api/assistant-web/capabilities" && request.method === "GET")
     return json(webServiceCapabilities());
-  if (pathname === "/patchboard-private/api/assistant-web/search" || pathname === "/patchboard-private/api/assistant-web/fetch") {
+  if (pathname === "/patchboard-private/api/assistant-web/search" || pathname === "/patchboard-private/api/assistant-web/fetch" || pathname === "/patchboard-private/api/assistant-web/preview") {
     if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
     if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
     try {
@@ -145,6 +145,7 @@ export async function privateBoardRequest(
         return json(await searchConfiguredWeb(parsed.query,parsed.engine));
       }
       const parsed=z.object({url:z.string().max(2048)}).strict().parse(body);
+      if(pathname.endsWith("/preview"))return json(await previewConfiguredWeb(parsed.url));
       return json(await fetchConfiguredWeb(parsed.url));
     } catch(error) {
       if(error instanceof WebServiceError)return json({error:error.message},error.status);

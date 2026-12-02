@@ -19,7 +19,7 @@ import type { LocalSearchIndex } from "@/features/board/search/local-index"
  * The single source of truth: the loop's gate (`CONFIRM_TOOLS`) and the settings
  * trust store both derive from this, so a new gated tool is added in one place.
  */
-export const CONFIRM_TOOL_NAMES = ["web_search", "fetch", "code_interpreter"] as const
+export const CONFIRM_TOOL_NAMES = ["web_search", "fetch", "preview_link", "code_interpreter"] as const
 
 
 /** A gated off-board tool name. */

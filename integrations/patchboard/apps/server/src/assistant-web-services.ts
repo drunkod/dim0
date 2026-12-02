@@ -22,7 +22,7 @@ const KEYS: Record<Engine, string> = {
 export const webServiceCapabilities = (env: Env = process.env): { search: Engine[]; fetch: boolean; preview: boolean } => ({
   search: (Object.keys(KEYS) as Engine[]).filter((engine) => Boolean(env[KEYS[engine]]?.trim())),
   fetch: Boolean(env.TAVILY_API_KEY?.trim()),
-  preview: false,
+  preview: Boolean(env.TAVILY_API_KEY?.trim()),
 })
 
 const safeUrl = (value: unknown): string | null => {
@@ -147,4 +147,13 @@ export const fetchConfiguredWeb = async (
   const raw = item?.raw_content
   if (!item || typeof raw !== "string" || !raw.trim()) throw new WebServiceError(502, "Provider response was invalid")
   return { url: normalized, title: typeof item.title === "string" ? item.title.slice(0, 500) : null, text: raw.slice(0, 20000) }
+}
+
+/** Bounded, explicitly configured preview. Never fetch the requested URL directly. */
+export const previewConfiguredWeb = async (
+  requestedUrl: string,
+  options: { env?: Env; fetcher?: Fetcher } = {},
+): Promise<{ url: string; title: string | null; description: string }> => {
+  const page = await fetchConfiguredWeb(requestedUrl, options)
+  return { url: page.url, title: page.title, description: page.text.slice(0, 500) }
 }
