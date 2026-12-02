@@ -27,6 +27,7 @@ export type JazzTurnContextInput = {
   selectedIds: readonly string[]
   activePage: { nodeId: string; kind: string } | null
   boardTitle: string
+  sharedView?: { dataset_id: string; view_id: string }
   priorMessages: ChatMessage[]
   question: string
   system: string
@@ -123,7 +124,7 @@ const historyForTurn=async(scope:JazzChatScope,messages:ChatMessage[],system:str
 
 /** Build fenced Jazz board and account-scoped conversation context for one turn. */
 export async function buildJazzTurnContext(input: JazzTurnContextInput): Promise<JazzTurnContext> {
-  const { scope, rootId, selectedIds, activePage, boardTitle, priorMessages, question, system, llm, verify } = input
+  const { scope, rootId, selectedIds, activePage, boardTitle, sharedView, priorMessages, question, system, llm, verify } = input
   await verify()
   let snapshotText: string | null = null
   let selectedText = ""
@@ -154,7 +155,7 @@ export async function buildJazzTurnContext(input: JazzTurnContextInput): Promise
   const contextObject = JSON.parse(fallback) as Record<string, unknown>
   const safeSnapshot = snapshotText === null ? "Current board snapshot unavailable; use the current board and entity IDs in MessageContext." : snapshotText
   const inventory = short([selectedText, safeSnapshot].filter(Boolean).join("\n\n"), MAX_INVENTORY_CHARS)
-  const messageContext = escapeData(JSON.stringify({ ...contextObject, board_snapshot: inventory }))
+  const messageContext = escapeData(JSON.stringify({ ...contextObject, ...(sharedView ? { shared_view: sharedView } : {}), board_snapshot: inventory }))
   const boardBlock = `## BOARD\n<board>\n${escapeData(inventory)}\n</board>`
   const composed= `${system}\n\n${boardBlock}`
   const userMessage=wrapWithMessageContext(question,messageContext)
