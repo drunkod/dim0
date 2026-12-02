@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "87ed48f3ab31e8d24b941fbcacbf851906dcead2fb2f69dfd6a6923c30df4a83"
+    "sha256": "181f9ae3d918075612ebea1b84567131bccf587e261180a52b4000f5889cd9bd"
   },
   "tables": {
     "accountPreferenceActivity": {
@@ -117,6 +117,13 @@
       "update": "ownerId = session.user",
       "delete": "ownerId = session.user"
     },
+    "canvasAssetChunks": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasAssets": { "read": "false", "insert": "false", "update": "false", "delete": "false" },
     "canvasBatchReceipts": {
       "read": "false",
       "insert": "false",

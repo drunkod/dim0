@@ -1,9 +1,10 @@
+import {boardTitleOperationIdentity,readBoardTitle,renameBoardTitle,BoardTitleConflict} from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
 import {describeCanvasBoard} from "./canvas-entity-service.ts";
 import {formatCanvasEntity,formatCanvasInput,canvasFormatIdentity} from "./canvas-format.ts";
 import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchInput,canvasDocumentIdentity} from "./canvas-document.ts";
 import { CanvasAppletInvalid } from "./canvas-applet-source.ts";
-import { learnCanvasDiagram, learnCanvasApplet } from "./canvas-authoring-guide.ts";
+import { learnCanvasDiagram, learnCanvasApplet, learnCanvasHtmlWidget } from "./canvas-authoring-guide.ts";
 import { arrangeCanvasNotes, arrangeNotesInput, canvasArrangeIdentity } from "./canvas-layout.ts";
 import { createAnswerDiagram, createAnswerDiagramInput, canvasAnswerDiagramIdentity, CanvasDiagramCanceled } from "./canvas-answer-diagram.ts";
 import { searchCanvasNotes, searchInput } from "./canvas-note-search.ts";
@@ -300,6 +301,34 @@ async function executePrivateMcp(
   const canvasEntity = z.record(z.string(), z.unknown()).transform((value): CanvasPayload => value as CanvasPayload);
   const canvasId = z.string().regex(canvasEntityIdPattern);
 
+  if(canRead())mcpServer.registerTool("get_board_title",{
+    description:"Read the approved board title, its current metadata version and origin.",
+    annotations:{readOnlyHint:true},inputSchema:z.object({board_id:boardId}).strict(),
+  },async({board_id})=>{
+    if(!admitted("board:read"))return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
+    if(board_id!==grant.boardId)return errorText("BOARD_ACCESS_DENIED");
+    try{return output(await readBoardTitle(db,board_id,actorId));}catch(error){return canvasFailure(error);}
+  });
+
+  if(canWrite())mcpServer.registerTool("rename_board_title",{
+    description:"Rename the approved board with its observed metadata version and a stable request_id. This is a manual title and prevents delayed automatic naming from replacing it.",
+    annotations:{readOnlyHint:false,destructiveHint:false},
+    inputSchema:z.object({board_id:boardId,title:z.string().trim().min(1).max(80),
+      expected_version:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER-1),
+      request_id:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)}).strict(),
+  },async({board_id,title,expected_version,request_id})=>{
+    const input={boardId:board_id,title,expectedVersion:expected_version,requestId:request_id,origin:"user" as const};
+    return withWriteLease(async()=>{
+      if(!admitted("board:write"))return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
+      if(board_id!==grant.boardId)return errorText("BOARD_ACCESS_DENIED");
+      try{return output(await renameBoardTitle(db,actorId,input,{beforeWriteSubmit}));}
+      catch(error){
+        if(error instanceof BoardTitleConflict)return errorText(error.code==="REQUEST_ID_CONFLICT"?"REQUEST_ID_CONFLICT":"VERSION_CONFLICT");
+        return canvasFailure(error);
+      }
+    },request_id,{tool:"rename_board_title",...(board_id===grant.boardId?{identity:boardTitleOperationIdentity(actorId,input)}:{})});
+  });
+
   if(canRead())mcpServer.registerTool("doc_search",{
     description:"Search committed document text on the authorized board. Returns ranked passages with document title, document ID, chunk ID and content/entity versions for citations.",
     annotations:{readOnlyHint:true},
@@ -330,6 +359,17 @@ async function executePrivateMcp(
     if (!admitted("board:read")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
     if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
     try { return output(await learnCanvasApplet(db,board_id,actorId)); }
+    catch (error) { return canvasFailure(error); }
+  });
+
+  if (canRead()) mcpServer.registerTool("learn_generate_html_widget", {
+    description: "Read legacy HTML widget style guidance and current authoring limits; raw widget creation and source patching are not supported.",
+    annotations: { readOnlyHint: true },
+    inputSchema: z.object({board_id:boardId}).strict(),
+  }, async ({board_id}) => {
+    if (!admitted("board:read")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
+    if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
+    try { return output(await learnCanvasHtmlWidget(db,board_id,actorId)); }
     catch (error) { return canvasFailure(error); }
   });
 

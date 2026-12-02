@@ -3,6 +3,9 @@ import type { Editor } from "@tiptap/core"
 import { downscaleImage } from "@/features/board/components/flow/utils/downscale-image"
 import { uploadImage } from "@/features/board/api/upload-image"
 import { primeImageCache } from "./image-cache"
+import { useBoardAppStore } from "@/features/board/harness/store/board-app-store"
+import { useAppStore } from "@/store"
+import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 
 
 /**
@@ -21,17 +24,36 @@ export async function insertImageFromFile(
     return false
   }
 
+  const path = window.location.pathname
+  const local = path.startsWith("/local/")
+  const boardId = useBoardAppStore.getState().boardId
+  const rootId = useBoardAppStore.getState().rootId
+  const userId = useAppStore.getState().userId
+  const jazz = !local && import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1"
+  if ((!local && !useBoardAppStore.getState().canEdit) || !editor.isEditable || (jazz && !boardId)) return false
+
   try {
+    const identity=jazz?await currentJazzIdentity():null
+    if(jazz&&!identity)return false
     const { blob, mimeType } = await downscaleImage(file)
     const ext = mimeType === "image/png" ? "png" : "jpg"
     const base = file.name?.replace(/\.[^.]+$/, "") || "image"
-    const { dataUrl, filePath } = await uploadImage(blob, `${base}.${ext}`)
+    const { dataUrl, filePath } = await uploadImage(blob, `${base}.${ext}`, {
+      mode: local ? "local" : jazz ? "jazz" : "legacy",
+      boardId: jazz ? boardId ?? undefined : undefined,
+    })
+
+    const actual=jazz?await currentJazzIdentity():null
+    if(jazz&&(!actual||actual.id!==identity?.id||actual.accountId!==identity.accountId))return false
+    const current = useBoardAppStore.getState()
+    if (editor.isDestroyed || !editor.isEditable || current.boardId !== boardId || current.rootId !== rootId ||
+        (!local && (!current.canEdit || (!jazz&&useAppStore.getState().userId !== userId)))) return false
 
     // Persist the short server `filePath` as `src` so the markdown stays
     // compact (a base64 dataUrl would blow past backend embedding limits).
     // The NodeView resolves filePath → dataUrl for rendering, with a cache
     // pre-warmed here so the freshly-inserted image renders immediately.
-    primeImageCache(filePath, dataUrl)
+    if (!jazz) primeImageCache(filePath, dataUrl)
 
     const insertAt = pos ?? editor.state.selection.from
     editor
