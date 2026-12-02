@@ -271,7 +271,9 @@ export const drawDiagramNode=plainDiagramNode.extend({
   node_type:z.enum(["rectangle","ellipse","diamond","text"]),style:drawNodeStyle,
 }).strict()
 const drawDiagramLink=plainDiagramLink.extend({style:drawLinkStyle}).strict()
-const diagramBase={request_id:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),parent_id:z.string().regex(/^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i).nullable()}
+const diagramEntityId=z.string().regex(/^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i)
+const diagramBase={request_id:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),parent_id:diagramEntityId.nullable(),
+  source_versions:z.array(z.object({entity_id:diagramEntityId,expected_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER)}).strict()).min(1).max(100).optional()}
 export const jazzDrawifyCommandSchema=z.object({...diagramBase,kind:z.literal("Drawify"),nodes:z.array(drawDiagramNode).min(1).max(12),links:z.array(drawDiagramLink).max(30)}).strict()
 const jazzPlainDiagramCommandSchema=z.object({...diagramBase,kind:z.enum(["Mapify","Schemify"]),nodes:z.array(plainDiagramNode).min(2).max(12),links:z.array(plainDiagramLink).min(1).max(30)}).strict()
 export const jazzAnswerDiagramCommandSchema=z.discriminatedUnion("kind",[jazzPlainDiagramCommandSchema,jazzDrawifyCommandSchema])

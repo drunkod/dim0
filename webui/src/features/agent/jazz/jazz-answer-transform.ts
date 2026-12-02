@@ -1,7 +1,7 @@
 import { z } from "zod"
 import type { CanvasStore } from "@canvas-harness/core"
 import { beneathBorderOrigin } from "@/features/board/harness/agent/beneath-border"
-import { drawDiagramNode, drawLinkStyle, jazzAnswerDiagramCommandSchema, writeJazzNote, createJazzAnswerDiagram, resolveJazzAnswerDiagram, type JazzAnswerDiagramCommand, type JazzAnswerDiagramReceipt, type JazzDrawifyCommand } from "@/features/board/jazz/jazz-canvas-api"
+import { drawDiagramNode, drawLinkStyle, jazzAnswerDiagramCommandSchema, writeJazzNote, createJazzAnswerDiagram, resolveJazzAnswerDiagram, JazzCanvasApiError, type JazzAnswerDiagramCommand, type JazzAnswerDiagramReceipt, type JazzDrawifyCommand } from "@/features/board/jazz/jazz-canvas-api"
 import { runAgent } from "../engine/agent-loop"
 import { defineTool, type LlmClient } from "../engine/types"
 
@@ -71,9 +71,10 @@ function retargetDiagram(command:JazzAnswerDiagramCommand,rootId:string|null):Ja
  */
 export async function runJazzAnswerTransform(input:{
   kind:JazzAnswerAction;answer:string;boardId:string;rootId:string|null;store:CanvasStore;
-  llm?:LlmClient;verify:()=>Promise<void>;onCreated:(id:string)=>void;pendingKey?:string;retargetRequestId?:string;systemGuidance?:string
+  llm?:LlmClient;verify:()=>Promise<void>;onCreated:(id:string)=>void;pendingKey?:string;retargetRequestId?:string;systemGuidance?:string;
+  sourceVersions?:{entity_id:string;expected_version:number}[]
 }):Promise<JazzAnswerTransformResult> {
-  const {kind,answer,boardId,rootId,store,llm,verify,onCreated,pendingKey,retargetRequestId,systemGuidance}=input
+  const {kind,answer,boardId,rootId,store,llm,verify,onCreated,pendingKey,retargetRequestId,systemGuidance,sourceVersions}=input
   if(!answer.trim())throw new Error("Empty answer")
   await verify()
   const origin=beneathBorderOrigin(store)
@@ -106,6 +107,12 @@ export async function runJazzAnswerTransform(input:{
       if(resolution.status==="committed")return finish(resolution.receipt,command,false)
       if(resolution.status==="pending_original_folder")return {status:"pending_original_folder"}
       if(resolution.status!=="canceled"||resolution.requestId!==command.request_id)throw new Error("Diagram resolution mismatch")
+      if(command.source_versions!==undefined){
+        if(retargetRequestId!==undefined)throw new Error("Selection changed; select the notes again")
+        const pending=sessionStorage.getItem(pendingKey)
+        if(pending&&JSON.parse(pending).request_id===command.request_id)sessionStorage.removeItem(pendingKey)
+        throw new Error("Selection changed; select the notes again")
+      }
       if(retargetRequestId!==command.request_id)return {status:"retarget_available",requestId:command.request_id}
       // Re-resolved immediately before confirmation. The old request is
       // terminal, including delayed submissions and a recreated folder ID.
@@ -149,17 +156,33 @@ export async function runJazzAnswerTransform(input:{
       const ids=new Map(drawing.nodes.map(n=>[n.id,crypto.randomUUID()]))
       command={kind,parent_id:rootId,request_id:crypto.randomUUID(),
         nodes:drawing.nodes.map(n=>({...n,id:ids.get(n.id)!})),
-        links:drawing.links.map(l=>({id:crypto.randomUUID(),source_id:ids.get(l.source)!,target_id:ids.get(l.target)!,label:l.label,style:l.style}))} satisfies JazzDrawifyCommand
+        links:drawing.links.map(l=>({id:crypto.randomUUID(),source_id:ids.get(l.source)!,target_id:ids.get(l.target)!,label:l.label,style:l.style})),
+        ...(sourceVersions===undefined?{}:{source_versions:sourceVersions})} satisfies JazzDrawifyCommand
     }else{
       const ids=new Map(diagram!.nodes.map(n=>[n.id,crypto.randomUUID()]))
       command={kind,parent_id:rootId,request_id:crypto.randomUUID(),
         nodes:diagram!.nodes.map(n=>({...n,id:ids.get(n.id)!})),
-        links:diagram!.links.map(l=>({id:crypto.randomUUID(),source_id:ids.get(l.source)!,target_id:ids.get(l.target)!,label:l.label}))}
+        links:diagram!.links.map(l=>({id:crypto.randomUUID(),source_id:ids.get(l.source)!,target_id:ids.get(l.target)!,label:l.label})),
+        ...(sourceVersions===undefined?{}:{source_versions:sourceVersions})}
     }
     sessionStorage.setItem(pendingKey,JSON.stringify(command))
   }
   await verify()
-  const receipt=await createJazzAnswerDiagram(boardId,command)
+  let receipt:JazzAnswerDiagramReceipt
+  try{receipt=await createJazzAnswerDiagram(boardId,command)}
+  catch(error){
+    if(command.source_versions!==undefined&&error instanceof JazzCanvasApiError&&error.code==="DIAGRAM_REQUEST_CANCELED"){
+      const resolution=await resolveJazzAnswerDiagram(boardId,command)
+      await verify()
+      if(resolution.status==="committed")return finish(resolution.receipt,command,false)
+      if(resolution.status==="canceled"&&resolution.requestId===command.request_id){
+        const pending=sessionStorage.getItem(pendingKey)
+        if(pending&&JSON.parse(pending).request_id===command.request_id)sessionStorage.removeItem(pendingKey)
+        throw new Error("Selection changed; select the notes again")
+      }
+    }
+    throw error
+  }
   await verify()
   return finish(receipt,command,true)
 }
