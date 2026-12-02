@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { JazzTradingAttachment, getJazzTradingSymbols, makeJazzTradingTool } from "./jazz-trading-attachment"
+import { JazzTradingAttachment } from "./jazz-trading-attachment"
+import { getJazzTradingSymbols, makeJazzTradingTool } from "./jazz-trading-tool"
 import type { ToolContext } from "../engine/types"
 import type { ToolCallStep } from "../types/stream"
 
