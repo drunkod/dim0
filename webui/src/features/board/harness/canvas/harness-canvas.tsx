@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { LocalBoardUrl } from "@/routes"
-import { isTauri } from "@/platform"
 import { useQueryClient } from "@tanstack/react-query"
 import { hitTestAny, viewportWorldRect, type CanvasStore, type NodeId, type Renderer } from "@canvas-harness/core"
 import { createDefaultNote } from "@/features/board/types/note"
@@ -55,6 +54,10 @@ import { applyContentToStore } from "@/features/board/persist/local/apply-conten
 import { getLocalStores } from "@/features/local-stores"
 import { saveLocalThumbnail } from "@/features/board/local/save-local-thumbnail"
 import { setBoardPersistenceRef } from "@/features/board/persist/local/board-persistence-ref"
+import { acquireLocalBoardWriter } from "@/features/board/persist/local/local-writer-fence"
+import { BoardRegistry } from "@/features/board/persist/local/board-registry"
+import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
+import { isTauri } from "@/platform"
 import { NativeBoardDataControl } from "@/features/board/data/native-board-data"
 import { ShareButton } from "@/features/sharing/share-button"
 import { BoardKindBadge } from "@/features/board/components/board-kind-badge"
@@ -119,7 +122,7 @@ const MAX_VIEWPORT_CAPTURE_DIM = 1568
 const VIEWPORT_CAPTURE_MARGIN = 0.12
 
 
-export function HarnessCanvas({ local = false }: { local?: boolean } = {}) {
+export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoardBlocked }: { local?: boolean; onLocalBoardChecked?: () => void; onLocalBoardBlocked?: (message: string) => void } = {}) {
   const boardId = useBoardAppStore((s) => s.boardId)
   const rootId = useBoardAppStore((s) => s.rootId)
   const canEdit = useBoardAppStore((s) => s.canEdit)
@@ -144,6 +147,8 @@ export function HarnessCanvas({ local = false }: { local?: boolean } = {}) {
   const inkSize = useBoardAppStore((s) => s.inkSize)
   const theme = useBoardTheme()
   const [ready, setReady] = useState(false)
+  const [localHydratedScope, setLocalHydratedScope] = useState<string | null>(null)
+  const localScopeKey = JSON.stringify([boardId, rootId ?? null])
   const wrapRef = useRef<HTMLDivElement>(null)
   // Captured via `<Canvas onRenderer>`; presentation mode toggles
   // `setHideFrames` on this so slide chrome (border + label) drops out
@@ -533,40 +538,85 @@ export function HarnessCanvas({ local = false }: { local?: boolean } = {}) {
     // Local-only board: load from IndexedDB + attach local persistence. The
     // analog of the backend hydrate below — it fills the same empty store.
     if (local) {
+      setCanEdit(false)
       let detach: (() => void) | null = null
       let persistence: BoardPersistence | null = null
-      void getLocalStores()
-        .then((stores) => {
-          if (cancelled) return undefined
-          // Share the app-wide engine (a desktop build injects SQLite here).
-          persistence = new BoardPersistence(boardId, { engine: stores.engine })
-          setBoardPersistenceRef(persistence)
-          return persistence.load()
-        })
-        .then((content) => {
-          if (cancelled || !content || !persistence) return
-          // Project only the current layer into the store (root layer when null);
-          // persistence stays whole-board, so other layers are never dropped.
-          applyContentToStore(store, content, rootId ?? null)
-          detach = persistence.attach(store)
-          setCanEdit(true)
-          setBoardRole("owner")
-          setBoardVisibility("private")
-        })
-        .catch((err) => {
-          if (!cancelled) console.error("[harness] local load failed", err)
-        })
-        .finally(() => {
-          if (cancelled) return
-          setIsLoading(false)
-          setReady(true)
-        })
+      let releaseWriter: (() => void) | null = null
+      let registry: BoardRegistry | null = null
+      let acquisition: Promise<void> = Promise.resolve()
+      let blocked = false
+      acquisition = acquireLocalBoardWriter(boardId).then(async (writer) => {
+        if (cancelled) { writer?.release(); return }
+        releaseWriter = writer?.release ?? null
+        const stores = await getLocalStores()
+        if (cancelled) return
+        registry = new BoardRegistry({ engine: stores.engine })
+        await registry.init()
+        const meta = await registry.getBoard(boardId)
+        if (cancelled) return
+        if (!meta || meta.kind !== "local-only" || meta.jazzAdoptedAccountId) {
+          blocked = true
+          if (meta?.jazzAdoptedAccountId && !isTauri()) {
+            const identity = await currentJazzIdentity().catch(() => null)
+            if (!cancelled && identity?.accountId === meta.jazzAdoptedAccountId) {
+              navigate({ to: "/boards/$id", params: { id: boardId }, replace: true })
+            } else if (!cancelled) navigate({ to: "/signin", replace: true })
+          } else if (!cancelled && meta?.jazzAdoptedAccountId) {
+            onLocalBoardBlocked?.("This board was adopted by a Jazz account and cannot be opened in local mode.")
+          }
+          if (!cancelled && !meta?.jazzAdoptedAccountId) onLocalBoardBlocked?.("This board is no longer available as a local board.")
+          registry.close()
+          registry = null
+          releaseWriter?.()
+          releaseWriter = null
+          return
+        }
+        if (cancelled) return
+        persistence = new BoardPersistence(boardId, { engine: stores.engine })
+        setBoardPersistenceRef(persistence)
+        const content = await persistence.load()
+        if (cancelled) return
+        applyContentToStore(store, content, rootId ?? null)
+        if (cancelled) return
+        detach = persistence.attach(store)
+        setCanEdit(true)
+        setBoardRole("owner")
+        setBoardVisibility("private")
+        setLocalHydratedScope(localScopeKey)
+        onLocalBoardChecked?.()
+      }).catch((err) => {
+        blocked = true
+        if (!cancelled) {
+          console.error("[harness] local load failed", err)
+          onLocalBoardBlocked?.("The local board could not be loaded. Reload the page and try again.")
+        }
+        persistence?.close()
+        persistence = null
+        registry?.close()
+        releaseWriter?.()
+        releaseWriter = null
+      }).finally(() => {
+        if (cancelled) return
+        setIsLoading(false)
+        setReady(!blocked)
+      })
       return () => {
         cancelled = true
         detach?.()
         setBoardPersistenceRef(null)
-        const p = persistence
-        if (p) void p.flush().finally(() => p.close())
+        void (async () => {
+          await acquisition
+          try {
+            await persistence?.flush()
+          } catch (err) {
+            // Do not release the writer fence when unsaved edits remain.
+            console.error("[harness] local flush failed; promotion remains blocked", err)
+            return
+          }
+          persistence?.close()
+          registry?.close()
+          releaseWriter?.()
+        })()
       }
     }
 
@@ -595,7 +645,7 @@ export function HarnessCanvas({ local = false }: { local?: boolean } = {}) {
     return () => {
       cancelled = true
     }
-  }, [boardId, rootId, store, local, jazzEnabled, v2, syncEngine, setIsLoading, setCanEdit, setBoardRole, setBoardLabel, setBoardVisibility])
+  }, [boardId, rootId, localScopeKey, store, local, jazzEnabled, v2, syncEngine, setIsLoading, setCanEdit, setBoardRole, setBoardLabel, setBoardVisibility, onLocalBoardChecked, onLocalBoardBlocked, navigate])
 
   return (
     <CanvasProvider store={store}>
@@ -615,7 +665,7 @@ export function HarnessCanvas({ local = false }: { local?: boolean } = {}) {
           onDragOver={onDragOver}
           onDrop={onDrop}
         >
-          <HarnessCanvasInner
+          {(!local || localHydratedScope === localScopeKey) && <HarnessCanvasInner
             theme={theme}
             tool={tool}
             ready={ready}
@@ -626,8 +676,8 @@ export function HarnessCanvas({ local = false }: { local?: boolean } = {}) {
             onCreateDrag={handleCreateDrag}
             onDoubleClick={handleDoubleClick}
             onRenderer={handleRenderer}
-          />
-          <CanvasContextMenu wrapRef={wrapRef} store={store} rendererRef={rendererRef} />
+          />}
+          {(!local || localHydratedScope === localScopeKey) && <CanvasContextMenu wrapRef={wrapRef} store={store} rendererRef={rendererRef} />}
         </div>
       </HarnessWrapRefProvider>
     </CanvasProvider>

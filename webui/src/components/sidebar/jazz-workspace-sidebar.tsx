@@ -98,7 +98,7 @@ export function JazzWorkspaceSidebar() {
         <SidebarGroup>
           <SidebarGroupLabel>{t("Synced")}</SidebarGroupLabel>
           <SidebarGroupContent><SidebarMenu>
-            {boards.map(board => <SidebarMenuItem key={board.board_id}><SidebarMenuButton onClick={() => goJazz(board.board_id)}
+            {boards.filter(board => !local.boards.some(localBoard => localBoard.kind === "local-only" && localBoard.id === board.board_id)).map(board => <SidebarMenuItem key={board.board_id}><SidebarMenuButton onClick={() => goJazz(board.board_id)}
               isActive={pathname==="/boards/"+board.board_id || pathname.startsWith("/boards/"+board.board_id+"/")}>
               <CloudCheckIcon /><span className="truncate">{board.title}</span>
             </SidebarMenuButton></SidebarMenuItem>)}

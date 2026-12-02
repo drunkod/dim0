@@ -1,3 +1,5 @@
+import {adoptCapturedBoard,BoardAdoptionConflict} from "./board-adoption.ts";
+import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
 import {restoreLatestNoteRevision,CanvasRevisionNotFound} from "./canvas-note-revisions.ts";
 import {createProductionProfilePreferences} from "./account-adapters/production-profile-preferences.ts";
 import {importCanvasAsset,readCanvasAsset,readBoundedAssetBytes} from "./canvas-assets.ts";
@@ -252,6 +254,43 @@ export async function privateBoardRequest(
         return json(await renameBoardTitle(db,accountId,{boardId,title:parsed.title,expectedVersion:parsed.expected_version,requestId:parsed.request_id,origin:parsed.origin}));
       }catch(error){
         if(error instanceof BoardTitleConflict)return json({error:error.code},409);
+        throw error;
+      }
+    }
+    // A frozen local snapshot, not an arbitrary account ID, is the adoption command.
+    // The local writer fence controls catalogue cutover; Jazz receipts control retries.
+    if(pathname==="/patchboard-private/api/boards/adopt"||pathname==="/patchboard-private/api/boards/adopt/reconcile"){
+      if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
+      if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+      const entity=z.object({kind:z.enum(["node","link"]),payload:canvasPayloadSchema}).strict();
+      const seq=z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+      const requestId=z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
+      const initial=z.object({boardId:boardIdSchema,actorId:boardIdSchema,title:z.string().trim().min(1).max(80),
+        requestId,capturedSeq:seq,entities:z.array(entity).max(500)}).strict();
+      try{
+        if(pathname.endsWith("/reconcile")){
+          const command=z.object({initial,previousCapturedSeq:seq,previous:z.array(entity.extend({version:z.number().int().positive()})).max(500),
+            capturedSeq:seq,requestId,entities:z.array(entity).max(500)}).strict().parse(await safeJson(request,7*1024*1024));
+          if(command.initial.actorId!==accountId)return json({error:"ACCOUNT_SCOPE_CHANGED"},403);
+          return json(await reconcileBoardAdoptionTail(db,{...command,initial:{...command.initial,actorId:accountId}}));
+        }
+        const command=initial.parse(await safeJson(request,2300000));
+        if(command.actorId!==accountId)return json({error:"ACCOUNT_SCOPE_CHANGED"},403);
+        // Only ordinary root notes can have their local tail reconciled today.
+        // Fail before creating any Jazz board for unsupported local captures.
+        for(const entry of command.entities){
+          const p=entry.payload,style=p.style;
+          if(entry.kind!=="node"||p.type!=="note"||p.parentId!=null||Object.hasOwn(p,"sheetParentId")||
+            !style||typeof style!=="object"||Array.isArray(style)||
+            !["rectangle","ellipse","diamond","text","sticky","note","sheet"].includes(String(style.type))||
+            (Array.isArray(style.groupIds)&&style.groupIds.length)||
+            /(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(p)))
+            return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);
+        }
+        return json(await adoptCapturedBoard(db,{...command,actorId:accountId}));
+      }catch(error){
+        if(error instanceof BoardAdoptionConflict)return json({error:"ADOPTION_REQUEST_CONFLICT"},409);
+        if(error instanceof Error&&error.message==="Request too large")return json({error:"ADOPTION_SNAPSHOT_TOO_LARGE"},413);
         throw error;
       }
     }
