@@ -197,7 +197,9 @@ export class BoardPersistence {
    * tests can simulate a crash before commit. Protected, not for app code.
    */
   protected async writeSnapshot(content: BoardContent, seq: number): Promise<void> {
-    await this.requireEngine().tx(["snapshots", "oplog"], async (t) => {
+    await this.requireEngine().tx(["boards", "snapshots", "oplog"], async (t) => {
+      const meta = await t.get<{ jazzAdoptedAccountId?: string }>("boards", this.boardId)
+      if (meta?.jazzAdoptedAccountId) throw new Error("This board was adopted by a Jazz account and is read-only in local storage")
       const current=await t.get<SnapshotRecord>("snapshots",this.boardId)
       if(current && current.seq>seq)throw new Error("Cannot replace a newer board snapshot")
       await t.put<SnapshotRecord>("snapshots", { content, seq }, this.boardId)
@@ -209,7 +211,9 @@ export class BoardPersistence {
   /** Append one batch to the oplog (assigns next seq; de-dupes by batch id). */
   private async append(batch: OpBatch, serverSeq?: number): Promise<void> {
     if(this.seen.has(batch.id))return
-    const seq = await this.requireEngine().tx(["snapshots", "oplog"], async (t) => {
+    const seq = await this.requireEngine().tx(["boards", "snapshots", "oplog"], async (t) => {
+      const meta = await t.get<{ jazzAdoptedAccountId?: string }>("boards", this.boardId)
+      if (meta?.jazzAdoptedAccountId) throw new Error("This board was adopted by a Jazz account and is read-only in local storage")
       const snap = await t.get<SnapshotRecord>("snapshots", this.boardId)
       const records = await t.list<OplogRecord>("oplog", {
         range: { lower: [this.boardId, (snap?.seq ?? 0) + 1], upper: [this.boardId, Number.MAX_SAFE_INTEGER] },
