@@ -115,6 +115,7 @@ export async function patchCanvasMarkdown(
   const {entityId:storageId,receiptId,eventId,fingerprint:inputHash}=canvasPatchOperationIdentity(input);
   await options.beforeTransaction?.();
   options.beforeWriteSubmit?.();
+  try {
   const result=await db.serializableTransaction(async tx=>{
     // No stored receipt can revive a demoted or removed member.
     await checkAccess(tx,input.boardId,input.actorId,true);
@@ -176,7 +177,6 @@ export async function patchCanvasMarkdown(
     return {...old,payload,version:nextVersion,updatedBy:input.actorId,
       previousVersion:entity.version,receiptId,eventId,replayed:false};
   });
-  try {
     await result.wait({timeoutMs:10000});
     return result.value;
   } catch(error) {
