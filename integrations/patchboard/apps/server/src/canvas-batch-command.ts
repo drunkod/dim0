@@ -1,3 +1,4 @@
+import {recordNoteRevision} from "./canvas-note-revisions.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
@@ -55,7 +56,7 @@ export async function executeCanvasBatch<R extends Record<string, JsonValue>>(
     options.beforeWriteSubmit?.();
     const prior = await tx.one(app.canvasBatchReceipts.where({id:op.receiptId}));
     if (prior) return replay(prior);
-    const all = await tx.all(app.canvasEntities.where({boardId:op.boardId}));
+    const all = await tx.all(app.canvasEntities.where({boardId:op.boardId,deleted:false }));
     const rows = new Map(all.map(row=>[row.id,projectCanvasEntity(row)]));
     const selected = targets.map(target=>{
       const entity=rows.get(target.entity_id);
@@ -72,6 +73,8 @@ export async function executeCanvasBatch<R extends Record<string, JsonValue>>(
       const next: CanvasPayload={...payload,version};
       validateCanvasPayload(op.boardId,entity.kind,next);
       if(next.id!==entity.id)throw new CanvasInvalid("Cannot change entity ID");
+      await recordNoteRevision(tx,entity,op.actorId,false,next);
+      options.beforeWriteSubmit?.();
       tx.update(app.canvasEntities,key,{payload:next,version,updatedBy:op.actorId});
       rows.set(key,{...entity,payload:next,version,updatedBy:op.actorId});
     }
@@ -87,7 +90,7 @@ export async function executeCanvasBatch<R extends Record<string, JsonValue>>(
       const prior=await db.one(app.canvasBatchReceipts.where({id:op.receiptId}),{tier:"remote"});
       if(prior)return replay(prior);
       for(const target of targets){
-        const current=await db.one(app.canvasEntities.where({id:target.entity_id}),{tier:"remote"});
+        const current=await db.one(app.canvasEntities.where({id:target.entity_id,deleted:false }),{tier:"remote"});
         if(current?.boardId===op.boardId && current.version!==target.expected_version)throw new CanvasConflict();
       }
     }

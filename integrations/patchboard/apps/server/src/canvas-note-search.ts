@@ -20,7 +20,7 @@ export async function searchCanvasNotes(db: Db, actorId: string, input: z.infer<
   await checkAccess(db, input.board_id, actorId, false);
   const offset = input.offset ?? 0;
   const size = 24;
-  const rows = await db.all(app.canvasEntities.where({boardId: input.board_id, kind: "node"})
+  const rows = await db.all(app.canvasEntities.where({boardId: input.board_id, kind: "node",deleted:false })
     .orderBy("id", "asc").offset(offset).limit(size + 1));
   const needle = input.query.toLowerCase();
   const matches = rows.slice(0, size).flatMap(row => {

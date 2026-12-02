@@ -36,7 +36,31 @@
       "update": "false",
       "delete": "false"
     },
+    "assistantChatMessages": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "assistantChatReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "assistantChatThreads": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "baseMemberships": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "boardAdoptionReceipts": {
       "read": "false",
       "insert": "false",
       "update": "false",
@@ -114,11 +138,34 @@
     },
     "canvasEntities": {
       "read": {
-        "anyOf": [
-          "exists boards(id = this.boardId, ownerId = session.user)",
-          "exists boardMembers(boardId = this.boardId, userId = session.user)"
+        "allOf": [
+          {
+            "anyOf": [
+              "exists boards(id = this.boardId, ownerId = session.user)",
+              "exists boardMembers(boardId = this.boardId, userId = session.user)"
+            ]
+          },
+          "deleted = false"
         ]
       },
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasNoteRestoreReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasNoteRevisionHeads": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasNoteRevisions": {
+      "read": "false",
       "insert": "false",
       "update": "false",
       "delete": "false"

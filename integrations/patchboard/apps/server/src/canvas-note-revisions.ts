@@ -1,0 +1,136 @@
+import { createHash } from "node:crypto";
+import {PersistedWriteRejectedError,WriteWaitTimeoutError,type Db} from "jazz-tools";
+import { app } from "@patchboard/jazz-schema";
+import { uuidFromHash,CanvasPatchCommitUnknown } from "./canvas-commit-identity.ts";
+import {
+  checkAccess, jazzCanvasStorageId, projectCanvasEntity, validateCanvasPayload,
+  CanvasConflict, CanvasInvalid, CanvasPermissionDenied,
+  validateCanvasCreatePlacement,type CanvasEntity,type CanvasPayload,
+} from "./canvas-entity-service.ts";
+
+const HISTORY_LIMIT = 20;
+
+/** Ordinary notes can be restored without fabricating runtime or document state. */
+function isRevisionNote(entity: CanvasEntity): boolean {
+  if (entity.kind !== "node" || entity.payload.type !== "note") return false;
+  const style = entity.payload.style;
+  if (!style || typeof style !== "object" || Array.isArray(style)) return false;
+  // This first slice restores ordinary Markdown/shape notes only. Stateful
+  // runtimes, nested pages and grouped notes need a multi-entity restoration.
+  return !["folder","sheet","applet","mini-app","document","widget","image","ink","icon","code-sandbox","slide"].includes(String(style.type)) &&
+    !Object.hasOwn(entity.payload, "sheetParentId") &&
+    (!Array.isArray(style.groupIds)||style.groupIds.length===0);
+}
+type RevisionTx=Parameters<Parameters<Db["serializableTransaction"]>[0]>[0];
+async function clearHistory(tx:RevisionTx,boardId:string,entityId:string){
+  for(const row of await tx.all(app.canvasNoteRevisions.where({boardId,entityId})))tx.delete(app.canvasNoteRevisions,row.id);
+}
+/** Direct insertion paths must not reuse a retired note identity. */
+export async function assertUnreservedCanvasId(tx:Pick<Db,"one">,id:string){
+  if(await tx.one(app.canvasNoteRevisionHeads.where({id:jazzCanvasStorageId(id)})))throw new CanvasConflict();
+}
+/** The normal same-board undo/recreate path preserves the version fence. */
+export async function reserveRecreatedCanvasId(tx:RevisionTx,boardId:string,kind:CanvasEntity["kind"],payload:CanvasPayload):Promise<number>{
+  const id=jazzCanvasStorageId(String(payload.id));
+  const head=await tx.one(app.canvasNoteRevisionHeads.where({id}));
+  if(!head)return 1;
+  if(head.boardId!==boardId)throw new CanvasPermissionDenied();
+  if(!head.deleted||kind!=="node"||payload.type!=="note")throw new CanvasConflict();
+  const version=head.lastVersion+1;
+  await clearHistory(tx,boardId,id);
+  // Never reuse a snapshot sequence or old restore receipt after an incarnation.
+  tx.update(app.canvasNoteRevisionHeads,id,{lastVersion:version,deleted:false});
+  return version;
+}
+/** Append a pre-mutation snapshot in the same transaction, or fence a type or
+ * hierarchy transition which cannot be restored by a single-note operation. */
+export async function recordNoteRevision(
+  tx:RevisionTx, entity:CanvasEntity, actorId:string, deleted:boolean,nextPayload?:CanvasPayload,
+):Promise<boolean>{
+  const entityId=jazzCanvasStorageId(entity.id);
+  const head=await tx.one(app.canvasNoteRevisionHeads.where({id:entityId}));
+  if(head&&(head.boardId!==entity.boardId||head.deleted))throw new CanvasPermissionDenied();
+  if(head&&head.lastVersion!==entity.version)throw new CanvasConflict();
+  const supported=isRevisionNote(entity);
+  const compatible=deleted||!nextPayload||(isRevisionNote({...entity,payload:nextPayload})&&
+    (entity.payload.parentId??null)===(nextPayload.parentId??null));
+  if(!supported&&!head)return false;
+  const sequence=head?.nextSequence??1;
+  if(supported&&compatible){
+    tx.insert(app.canvasNoteRevisions,{boardId:entity.boardId,entityId,sequence,snapshotVersion:entity.version,
+      snapshot:entity.payload,previousWriter:entity.updatedBy,savedBy:actorId,consumed:false},
+      {id:uuidFromHash("dim0:note-revision:v1",entity.boardId,entityId,String(sequence))});
+    for(const row of await tx.all(app.canvasNoteRevisions.where({boardId:entity.boardId,entityId})))
+      if(row.sequence<=sequence-HISTORY_LIMIT)tx.delete(app.canvasNoteRevisions,row.id);
+  }else if(head)await clearHistory(tx,entity.boardId,entityId);
+  const next={boardId:entity.boardId,entityId,lastVersion:entity.version+1,
+    nextSequence:supported&&compatible?sequence+1:sequence,deleted};
+  if(head)tx.update(app.canvasNoteRevisionHeads,entityId,next);
+  else tx.insert(app.canvasNoteRevisionHeads,next,{id:entityId});
+  return true;
+}
+
+export class CanvasRevisionNotFound extends Error {
+  constructor() { super("NOTE_REVISION_NOT_FOUND"); this.name = "CanvasRevisionNotFound"; }
+}
+
+/** Restore the latest unconsumed ordinary-note snapshot under current editor access. */
+export async function restoreLatestNoteRevision(db: Db, input: {
+  boardId: string; actorId: string; id: string; expectedVersion: number; requestId: string;
+}) {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(input.requestId) || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1 || input.expectedVersion>=Number.MAX_SAFE_INTEGER)
+    throw new CanvasInvalid("Invalid note restore request");
+  const entityId = jazzCanvasStorageId(input.id);
+  const receiptId = uuidFromHash("dim0:note-restore:receipt:v1", input.boardId, entityId, input.actorId, input.requestId);
+  const fingerprint = createHash("sha256").update(JSON.stringify({ boardId: input.boardId, entityId, expectedVersion: input.expectedVersion })).digest("hex");
+  const write = await db.serializableTransaction(async tx => {
+    await checkAccess(tx, input.boardId, input.actorId, true);
+    const receipt = await tx.one(app.canvasNoteRestoreReceipts.where({ id: receiptId }));
+    const row = await tx.one(app.canvasEntities.where({ id: entityId }));
+    const live=row&&!row.deleted?row:null;
+    const head = await tx.one(app.canvasNoteRevisionHeads.where({ id: entityId }));
+    if (receipt) {
+      if (receipt.fingerprint !== fingerprint || receipt.actorId !== input.actorId || receipt.boardId !== input.boardId || receipt.entityId !== entityId)
+        throw new CanvasConflict();
+      if (live?.boardId !== input.boardId || live.version !== receipt.committedVersion)
+        throw new CanvasConflict();
+      return { entity: projectCanvasEntity(live), replayed: true };
+    }
+    if (live && live.boardId !== input.boardId || head && head.boardId !== input.boardId) throw new CanvasPermissionDenied();
+    if (!head) throw new CanvasRevisionNotFound();
+    if(!row||row.boardId!==input.boardId||row.kind!=="node"||row.deleted!==head.deleted||row.version!==head.lastVersion)throw new CanvasConflict();
+    const currentVersion = live?.version ?? (head.deleted ? head.lastVersion : -1);
+    if (currentVersion !== input.expectedVersion || head.lastVersion !== input.expectedVersion) throw new CanvasConflict();
+    const revisions = await tx.all(app.canvasNoteRevisions.where({ boardId: input.boardId, entityId }));
+    const revision = revisions.filter(row => !row.consumed).sort((a, b) => b.sequence - a.sequence)[0];
+    if (!revision) throw new CanvasRevisionNotFound();
+    const payload = structuredClone(revision.snapshot) as CanvasPayload;
+    validateCanvasPayload(input.boardId, "node", payload);
+    if (payload.id !== input.id || payload.type !== "note" || !isRevisionNote({
+      id: input.id, boardId: input.boardId, kind: "node", payload, version: revision.snapshotVersion, updatedBy: revision.previousWriter,
+    })) throw new CanvasInvalid("Incompatible note revision");
+    if (live) {
+      const current = projectCanvasEntity(live);
+      if (!isRevisionNote(current)||current.id!==input.id||(current.payload.parentId ?? null) !== (payload.parentId ?? null) ||
+          current.payload.sheetParentId !== payload.sheetParentId) throw new CanvasConflict();
+    }
+    await validateCanvasCreatePlacement(tx,input.boardId,"node",payload);
+    const version = head.lastVersion + 1;
+    const restored = { ...payload, version };
+    const entity = { id: input.id, boardId: input.boardId, kind: "node" as const, payload: restored, version, updatedBy: input.actorId };
+    tx.update(app.canvasEntities,entityId,{payload:restored,version,updatedBy:input.actorId,deleted:false});
+    tx.update(app.canvasNoteRevisions, revision.id, { consumed: true });
+    tx.update(app.canvasNoteRevisionHeads, entityId, { lastVersion: version, deleted: false });
+    tx.insert(app.canvasNoteRestoreReceipts, {
+      boardId: input.boardId, entityId, actorId: input.actorId, requestId: input.requestId,
+      fingerprint, committedVersion: version,
+    }, { id: receiptId });
+    return { entity, replayed: false };
+  });
+  try{if(!write.value.replayed)await write.wait({timeoutMs:10000});return write.value;}
+  catch(error){
+    if(error instanceof WriteWaitTimeoutError)throw new CanvasPatchCommitUnknown(input.requestId,receiptId);
+    if(error instanceof PersistedWriteRejectedError&&["transaction_conflict","serialization_conflict"].includes(error.code))throw new CanvasConflict();
+    throw error;
+  }
+}

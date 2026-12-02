@@ -64,7 +64,7 @@ async function collect(tx:Reader,boardId:string,actorId:string,rollback:boolean)
   const [shapes,ledger,canvas,receipts]=await Promise.all([
     tx.all(app.shapes.where({boardId,kind:"note"}).limit(501)),
     tx.all(app.legacyCanvasNoteMigrations.where({boardId}).limit(501)),
-    tx.all(app.canvasEntities.where({boardId}).limit(501)),
+    tx.all(app.canvasEntities.where({boardId,deleted:false }).limit(501)),
     tx.all(app.mcpRequests.where({boardId}).limit(5001)),
   ]);
   if(shapes.length>500||ledger.length>500||canvas.length>500||receipts.length>5000)
@@ -98,7 +98,7 @@ async function collect(tx:Reader,boardId:string,actorId:string,rollback:boolean)
       else if(!source)entry.status="source_missing";
       else if(prior.sourceHash!==sourceHash||hash(prior.sourceReceiptIds)!==hash(receiptIds))entry.status="source_changed";
       else{
-        const target=await tx.one(app.canvasEntities.where({id:prior.canvasId}));
+        const target=await tx.one(app.canvasEntities.where({id:prior.canvasId,deleted:false }));
         if(!target||target.boardId!==boardId)entry.status="target_missing";
         else {
           entry.targetHash=hash({version:target.version,updatedBy:target.updatedBy,payload:target.payload});
@@ -119,11 +119,11 @@ async function collect(tx:Reader,boardId:string,actorId:string,rollback:boolean)
     if(!source){entry.status="source_missing";entries.push(entry);continue;}
     // An ID occupied by ANY canonical row is a collision, even across boards.
     // Never equate an unrelated existing payload to a migration receipt.
-    if(await tx.one(app.canvasEntities.where({id}))||reserved.has(id)){
+    if(await tx.one(app.canvasEntities.where({id}))||await tx.one(app.canvasNoteRevisionHeads.where({id}))||reserved.has(id)){
       entry.collision=true;
       const fallback=legacyCollisionId(boardId,id);
       entry.canvasId=fallback;
-      if(await tx.one(app.canvasEntities.where({id:fallback}))||
+      if(await tx.one(app.canvasEntities.where({id:fallback}))||await tx.one(app.canvasNoteRevisionHeads.where({id:fallback}))||
         await tx.one(app.shapes.where({id:fallback}))||reserved.has(fallback)){
         entry.status="blocked_collision";entries.push(entry);continue;
       }

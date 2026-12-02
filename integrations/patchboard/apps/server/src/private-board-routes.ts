@@ -1,3 +1,4 @@
+import {restoreLatestNoteRevision,CanvasRevisionNotFound} from "./canvas-note-revisions.ts";
 import {createProductionProfilePreferences} from "./account-adapters/production-profile-preferences.ts";
 import {importCanvasAsset,readCanvasAsset,readBoundedAssetBytes} from "./canvas-assets.ts";
 import {documentParserCapabilities,parseConfiguredDocument,readBoundedPdf,DocumentParserError} from "./assistant-document-parser.ts";
@@ -853,6 +854,13 @@ export async function privateBoardRequest(
         expectedVersion: parsed.expected_version, payload: parsed.payload,
       }));
     }
+    if (pathname === "/patchboard-private/api/canvas/restore-latest" && request.method === "POST") {
+      const parsed=z.object({board_id:boardIdSchema,entity_id:entityIdSchema,
+        expected_version:z.number().int().positive(),request_id:requestSchema
+      }).strict().parse(await safeJson(request));
+      return json(await restoreLatestNoteRevision(db,{boardId:parsed.board_id,actorId:accountId,
+        id:parsed.entity_id,expectedVersion:parsed.expected_version,requestId:parsed.request_id}));
+    }
     if (pathname === "/patchboard-private/api/canvas/delete" && request.method === "POST") {
       const parsed = z.object({
         board_id: boardIdSchema, entity_id: entityIdSchema,
@@ -872,6 +880,7 @@ export async function privateBoardRequest(
     if (error instanceof CanvasPermissionDenied) return json({ error: "Canvas access denied" }, 403);
     if (error instanceof CanvasHierarchyConflict) return json({ error: error.code }, 409);
     if (error instanceof CanvasConflict) return json({ error: "Canvas version conflict" }, 409);
+    if (error instanceof CanvasRevisionNotFound) return json({error:"NOTE_REVISION_NOT_FOUND"},404);
     if (error instanceof CanvasDiagramCanceled) return json({error:"DIAGRAM_REQUEST_CANCELED"},409);
     if (error instanceof CanvasPatchRequestConflict) return json({error:"Request ID conflict"},409);
     if (error instanceof CanvasPatchCommitUnknown) return json({error:"Commit outcome unknown",request_id:error.requestId,retry_same_request_only:true},503);

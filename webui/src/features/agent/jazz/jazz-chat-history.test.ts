@@ -2,10 +2,28 @@ import { describe, expect, it } from "vitest"
 import { engineCases } from "@/test/engines"
 import { ChatRepo } from "../store/chat-repo"
 import { toLlmHistory } from "../local/chat-history"
-import { jazzChatKey, jazzMessage, jazzTurnContext, withJazzToolResult } from "./jazz-chat-history"
+import { jazzChatKey, jazzMessage, jazzThreadScope, jazzTurnContext, withJazzToolResult } from "./jazz-chat-history"
 
 for (const { label, make } of engineCases) {
   describe("Jazz assistant transcript (" + label + ")", () => {
+    it("keeps legacy keys intact and isolates explicit conversation keys", async () => {
+      const engine = await make()
+      try {
+        const repo = new ChatRepo(engine)
+        const identity = { id: "subject", accountId: "actor", name: "Subject" }
+        const legacy = { subjectId: identity.id, accountId: identity.accountId, boardId: "board" }
+        const first = jazzThreadScope(identity, "board", "thread:one")
+        const second = jazzThreadScope(identity, "board", "thread/one")
+        expect(jazzChatKey(legacy)).toBe("jazz-assistant:v1:subject:actor:board")
+        expect(jazzChatKey(first)).not.toBe(jazzChatKey(second))
+        expect(jazzChatKey(first)).not.toBe(jazzChatKey(legacy))
+        const message = jazzMessage(first, "user", "private")
+        await repo.mergeMessages(jazzChatKey(first), jazzChatKey(first), [message])
+        expect(await repo.getMessages(jazzChatKey(first))).toEqual([{...message,order:0}])
+        expect(await repo.getMessages(jazzChatKey(second))).toEqual([])
+      } finally { engine.close() }
+    })
+
     it("keeps account/board histories isolated and restores tool outcomes and context", async () => {
       const engine = await make()
       try {

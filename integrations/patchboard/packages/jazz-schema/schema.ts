@@ -85,6 +85,30 @@ export const schema = s.defineSchema({
     title: s.string(), titleVersion: s.int(),
     titleOrigin: s.enum("default", "user", "auto"), changed: s.boolean(),
   }, { board: s.rel("boards", "boardId") }).indexOnly(["boardId", "actorId", "requestId"]),
+  /** Server-only private assistant threads, adoption receipts and revision history. */
+  assistantChatThreads: s.table({
+    accountId:s.uuid(),scopeKey:s.string(),label:s.string(),version:s.int(),nextOrder:s.int(),
+    createdAtEpochMs:s.float(),updatedAtEpochMs:s.float(),deleted:s.boolean(),
+  }).indexOnly(["accountId","scopeKey","deleted","updatedAtEpochMs"]),
+  assistantChatMessages: s.table({
+    accountId:s.uuid(),threadId:s.uuid(),messageId:s.string(),order:s.int(),message:s.json(),
+  }).indexOnly(["accountId","threadId","order"]),
+  assistantChatReceipts: s.table({
+    accountId:s.uuid(),threadId:s.uuid(),requestId:s.string(),fingerprint:s.string(),committedVersion:s.int(),
+  }).indexOnly(["accountId","threadId","requestId"]),
+  boardAdoptionReceipts:s.table({
+    boardId:s.uuid(),actorId:s.uuid(),requestId:s.string(),fingerprint:s.string(),capturedSeq:s.int(),entityCount:s.int(),
+  }).indexOnly(["boardId","actorId","requestId"]),
+  canvasNoteRevisionHeads:s.table({
+    boardId:s.uuid(),entityId:s.uuid(),lastVersion:s.int(),nextSequence:s.int(),deleted:s.boolean(),
+  }).indexOnly(["boardId","entityId"]),
+  canvasNoteRevisions:s.table({
+    boardId:s.uuid(),entityId:s.uuid(),sequence:s.int(),snapshotVersion:s.int(),snapshot:s.json(),
+    previousWriter:s.uuid(),savedBy:s.uuid(),consumed:s.boolean(),
+  }).indexOnly(["boardId","entityId","sequence"]),
+  canvasNoteRestoreReceipts:s.table({
+    boardId:s.uuid(),entityId:s.uuid(),actorId:s.uuid(),requestId:s.string(),fingerprint:s.string(),committedVersion:s.int(),
+  }).indexOnly(["boardId","entityId","actorId","requestId"]),
   accountPreferences: s.table({
     accountId:s.uuid(), locale:s.string(), version:s.int(), updatedAtEpochMs:s.float(),
   }).indexOnly(["accountId"]),
@@ -161,9 +185,10 @@ export const schema = s.defineSchema({
       payload: s.json(),
       version: s.int(),
       updatedBy: s.uuid(),
+      deleted: s.boolean().default(false),
     },
     { board: s.rel("boards", "boardId") },
-  ).indexOnly(["boardId", "kind"]),
+  ).indexOnly(["boardId", "kind", "deleted"]),
   /**
    * ACC-051 canvas field-patch receipts/events are backend-only. The receipt
    * stores the committed vN snapshot for safe lost-response replay; the event
@@ -362,6 +387,13 @@ export const permissions = definePermissions({
   baseMemberships: { read: false, insert: false, update: false, delete: false },
   workspaceOwnerSets: { read: false, insert: false, update: false, delete: false },
   workspaceAccountReceipts: { read: false, insert: false, update: false, delete: false },
+  assistantChatThreads: { read: false, insert: false, update: false, delete: false },
+  assistantChatMessages: { read: false, insert: false, update: false, delete: false },
+  assistantChatReceipts: { read: false, insert: false, update: false, delete: false },
+  boardAdoptionReceipts: { read: false, insert: false, update: false, delete: false },
+  canvasNoteRevisionHeads: { read: false, insert: false, update: false, delete: false },
+  canvasNoteRevisions: { read: false, insert: false, update: false, delete: false },
+  canvasNoteRestoreReceipts: { read: false, insert: false, update: false, delete: false },
   accountPreferences: { read: false, insert: false, update: false, delete: false },
   accountPreferenceReceipts: { read: false, insert: false, update: false, delete: false },
   accountPreferenceActivity: { read: false, insert: false, update: false, delete: false },
@@ -394,7 +426,7 @@ export const permissions = definePermissions({
     delete: true,
   },
   canvasEntities: {
-    read: (row) => member(row.boardId),
+    read: (row) => allOf(member(row.boardId), {deleted:false}),
     insert: false,
     update: false,
     delete: false,
