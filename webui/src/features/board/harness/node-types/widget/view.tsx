@@ -54,7 +54,7 @@ export function WidgetView({ id }: WidgetViewProps) {
     >
       <div
         className={cn(
-          "absolute inset-0 flex flex-col overflow-hidden rounded-2xl border border-dashed border-border bg-background px-2 pb-2 pt-10",
+          "absolute inset-x-0 top-0 bottom-6 flex flex-col overflow-hidden rounded-2xl border border-dashed border-border bg-background px-2 pb-2 pt-10",
         )}
       >
         <div className="relative h-full w-full overflow-hidden rounded-xl border border-border/50 bg-background">
@@ -81,8 +81,9 @@ export function WidgetView({ id }: WidgetViewProps) {
         onExpand={canEdit ? () => openNodeSurface(id as unknown as string, "widget") : undefined}
       />
 
-      <div className="pointer-events-auto absolute left-1/2 top-full z-20 mt-2 w-full -translate-x-1/2">
+      <div className="pointer-events-auto absolute inset-x-1 bottom-0 z-20 h-6 overflow-hidden">
         <NodeTitleCaption
+          maxLines={1}
           nodeId={id}
           label={label}
           placeholder="Untitled widget"

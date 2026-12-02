@@ -1,3 +1,4 @@
+import {canvasContainmentProof} from "./helpers/canvas-containment-proof.mjs";
 import {viewportVisionProof} from "./helpers/viewport-vision-proof.mjs";
 import {imageAssetProof} from "./helpers/image-asset-proof.mjs";
 import {boardTitleProof} from "./helpers/board-title-proof.mjs";
@@ -138,6 +139,7 @@ async function startBackend(enabled=backendMode,sharing=sharingMode,mcp=mcpMode)
 }
 async function startFrontend(sharing=filteredSharing||presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0"){
   const buildDir=join(root,"native-persistent-"+sharing);
+  if(process.argv.includes("--canvas-containment"))await execute(vite,["build","--config","vite.mini-app.config.ts"],webui);
   await execute(vite,["build","--outDir",buildDir],webui,{VITE_DIM0_PERSISTENT_FILTERED_SHARING:sharing});
   frontend=launch(vite,["preview","--outDir",buildDir,"--host","127.0.0.1","--port",String(uiPort),"--strictPort"],webui,{PATCHBOARD_PERSISTENT_TEXT_CATALOG:"1"});
   await ready(frontend,origin+"/signup");
@@ -1355,7 +1357,8 @@ try{
     stage="three-client passive note";
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
-    if(process.argv.includes("--viewport-vision")){
+    if(process.argv.includes("--canvas-containment"))await canvasContainmentProof({owner,board,origin,authorize,connect,success,save,evidence});
+    else if(process.argv.includes("--viewport-vision")){
       await viewportVisionProof({owner,board,origin,authorize,connect,success,save});
       await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     }

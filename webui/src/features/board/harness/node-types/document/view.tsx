@@ -55,7 +55,7 @@ export function DocumentView({ id }: DocumentViewProps) {
 
       <div
         className={cn(
-          "flex h-full w-full flex-col items-center justify-center gap-2 p-3 text-foreground",
+          "absolute inset-x-0 top-0 bottom-6 flex flex-col items-center justify-center gap-2 p-3 text-foreground",
         )}
       >
         <Icon className="size-12 opacity-80" weight="duotone" />
@@ -67,8 +67,9 @@ export function DocumentView({ id }: DocumentViewProps) {
         ) : null}
       </div>
 
-      <div className="pointer-events-auto absolute left-1/2 top-full z-20 mt-2 w-full -translate-x-1/2">
+      <div className="pointer-events-auto absolute inset-x-1 bottom-0 z-20 h-6 overflow-hidden">
         <NodeTitleCaption
+          maxLines={1}
           nodeId={id}
           label={filename}
           placeholder="Untitled file"
