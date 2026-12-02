@@ -10,18 +10,19 @@ import {CanvasPatchRequestConflict,CanvasPatchCommitUnknown} from "./canvas-vers
 
 const id=z.string().regex(canvasEntityIdPattern);
 const MAX_CHUNKS=300,MAX_BOARD_CHUNKS=10000;
-const chunksSchema=z.array(z.object({index:z.number().int().nonnegative(),text:z.string().min(1).max(1352)}).strict()).min(1).max(MAX_CHUNKS);
+const chunksSchema=z.array(z.object({index:z.number().int().nonnegative(),text:z.string().min(1).max(1352),page:z.number().int().min(1).max(30).optional()}).strict()).min(1).max(MAX_CHUNKS);
 export const writeDocumentInput=z.object({
   id,expected_version:z.number().int().min(0).max(Number.MAX_SAFE_INTEGER-1),
   request_id:batchRequestId,title:z.string().trim().min(1).max(2000),
   markdown:z.string().min(1).max(200000),pages:z.number().int().min(1).max(30),
+  page_markdown:z.array(z.string().max(200000)).min(1).max(30).optional(),
   x:z.number().finite().optional(),y:z.number().finite().optional(),parent_id:id.nullable().optional(),
 }).strict();
 type DocumentInput=z.infer<typeof writeDocumentInput>;
 const receiptResult=batchEntityMetadata.extend({documentVersion:z.number().int().positive(),chunkCount:z.number().int().positive(),pages:z.number().int().positive()}).strict();
 export function canvasDocumentIdentity(boardId:string,actorId:string,input:DocumentInput){
   const cmd={id:jazzCanvasStorageId(input.id),originalId:input.id,expected_version:input.expected_version,
-    title:input.title,markdown:input.markdown,pages:input.pages,x:input.x??null,y:input.y??null,parent_id:input.parent_id??null};
+    title:input.title,markdown:input.markdown,pages:input.pages,...(input.page_markdown===undefined?{}:{page_markdown:input.page_markdown}),x:input.x??null,y:input.y??null,parent_id:input.parent_id??null};
   return canvasBatchIdentity("write_document",boardId,actorId,input.request_id,cmd);
 }
 const obj=(value:JsonValue|undefined):CanvasPayload=>value&&typeof value==="object"&&!Array.isArray(value)?value:{};
@@ -35,7 +36,16 @@ export async function writeCanvasDocument(db:Db,boardId:string,actorId:string,ra
   if(input.expected_version===0&&(input.x===undefined||input.y===undefined))
     throw new CanvasInvalid("New document requires position");
   await checkAccess(db,boardId,actorId,true);
-  const chunks=chunkMarkdown(input.markdown);
+  let chunks;
+  if(input.page_markdown===undefined)chunks=chunkMarkdown(input.markdown);
+  else{
+    if(input.page_markdown.length!==input.pages||input.page_markdown.join("\n\n")!==input.markdown)
+      throw new CanvasInvalid("Page text must match the canonical document markdown");
+    let index=0;
+    chunks=input.page_markdown.flatMap((page,pageIndex)=>chunkMarkdown(page).map(chunk=>({
+      index:index++,text:chunk.text,page:pageIndex+1,
+    })));
+  }
   if(!chunksSchema.safeParse(chunks).success)throw new CanvasInvalid("Document is empty or exceeds the shared text limit");
   const replay=(prior:{boardId:string;actorId:string;requestId:string;operation:string;fingerprint:string;committedEntities:unknown})=>{
     if(prior.boardId!==boardId||prior.actorId!==actorId||prior.requestId!==input.request_id||
@@ -117,7 +127,7 @@ export async function searchCanvasDocuments(db:Db,boardId:string,actorId:string,
     const parsed=chunksSchema.safeParse(text.chunks);
     if(!parsed.success)throw new CanvasInvalid("Invalid stored document chunks");
     citations.set(doc.id,{key:text.id,documentVersion:text.version,entityVersion:doc.version});
-    return parsed.data.map(c=>({chunkId:doc.id+"#"+c.index,docId:doc.id,docTitle:titleOf(doc.payload),text:c.text}));
+    return parsed.data.map(c=>({chunkId:doc.id+"#"+c.index,docId:doc.id,docTitle:titleOf(doc.payload),text:c.text,...("page" in c&&typeof c.page==="number"?{page:c.page}:{})}));
   });
   if(chunks.length>MAX_BOARD_CHUNKS)throw new CanvasInvalid("Board document search limit exceeded");
   const index=new DocChunkIndex();
@@ -131,6 +141,7 @@ export async function searchCanvasDocuments(db:Db,boardId:string,actorId:string,
     if(!text||!entity||text.boardId!==boardId||entity.boardId!==boardId||
       text.version!==c.documentVersion||entity.version!==c.entityVersion)throw new CanvasConflict();
   }
-  return {results:hits.map(hit=>({...hit,documentVersion:citations.get(hit.docId)!.documentVersion,
+  const pagesByChunk=new Map(chunks.filter(chunk=>chunk.page!==undefined).map(chunk=>[chunk.chunkId,chunk.page]));
+  return {results:hits.map(hit=>({...hit,...(pagesByChunk.has(hit.chunkId)?{page:pagesByChunk.get(hit.chunkId)}:{}),documentVersion:citations.get(hit.docId)!.documentVersion,
     entityVersion:citations.get(hit.docId)!.entityVersion}))};
 }

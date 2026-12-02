@@ -368,7 +368,7 @@ try {
   try {
     await connectReader();
     const available = (await reader.listTools()).tools.map(t => t.name).sort();
-    assert.deepEqual(available, ["doc_search","get_applet_state","get_canvas_entity","learn_generate_applet","learn_generate_diagram","list_boards","list_canvas_entities","navigate","read_board",
+    assert.deepEqual(available, ["doc_search","get_applet_state","get_canvas_entity","learn_generate_applet","learn_generate_diagram","learn_generate_html_widget","list_boards","list_canvas_entities","navigate","read_board",
       ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["read_typed_view"]:[]),"search_notes"], "read-only grant must hide write tools");
     const list = await reader.callTool({ name: "list_boards", arguments: {} });
     assert.equal(list.isError, undefined, JSON.stringify(list));
@@ -402,7 +402,7 @@ try {
     await connectWriter();
     assert.deepEqual((await writer.listTools()).tools.map(t => t.name).sort(),
       [...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["add_text_row"]:[]),"arrange_notes", "create_answer_diagram", "create_canvas_entity", "create_folder", "create_note", "delete_canvas_entity", "doc_search", "format_canvas_entity", "get_applet_state",
-       "get_canvas_entity", "group_canvas_entities", "learn_generate_applet", "learn_generate_diagram", "link_notes", "list_boards", "list_canvas_entities", "move_canvas_entities", "navigate", "patch_canvas_entity",
+       "get_canvas_entity", "group_canvas_entities", "learn_generate_applet", "learn_generate_diagram", "learn_generate_html_widget", "link_notes", "list_boards", "list_canvas_entities", "move_canvas_entities", "navigate", "patch_canvas_entity",
        ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1" ? ["patch_typed_record"] : []),
        "read_board", ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["read_typed_view"]:[]),
        "search_notes", "update_applet_state", "update_canvas_entity", "write_canvas_artifact", "write_document", "write_note"]);
@@ -515,6 +515,7 @@ try {
         ["navigate", { board_id: boardId, target: "root" }],
         ["learn_generate_applet", { board_id: boardId }],
         ["learn_generate_diagram", { board_id: boardId }],
+        ["learn_generate_html_widget", { board_id: boardId }],
         ["get_canvas_entity", { board_id: boardId, entity_id: canvasId }],
         ["get_applet_state", { board_id: boardId, note_id: canvasId }],
         ["create_note", { board_id: boardId, text: "Denied callback fixture", request_id: randomUUID() }],

@@ -25,6 +25,10 @@ export function asJazzSheet(boardId: string, record: JazzCanvasRecord | null): N
     Array.isArray(payload.style) ||
     !("type" in payload.style) || payload.style.type !== "sheet"
   ) return null
+  if (Object.hasOwn(payload, "sheetParentId") && (
+    typeof payload.sheetParentId !== "string" || !payload.sheetParentId ||
+    Object.hasOwn(payload, "parentId")
+  )) return null
 
   return payload as Note
 }
@@ -47,6 +51,7 @@ export function jazzSheetToPage(note: Note): Page {
     id: note.id,
     title: note.label?.markdown?.trim() || "Untitled",
     icon: note.properties?.iconData?.icon ?? null,
+    parentId:typeof note.sheetParentId==="string"?note.sheetParentId:undefined,
     snippet: snippetFromMarkdown(note.content?.markdown),
   }
 }
@@ -103,15 +108,24 @@ export function createJazzPageProvider(config: BoardPageProviderConfig): PagePro
 
     async create(opts: { title: string; parentId?: string }) {
       assertCanEdit(boardId)
-      if (opts.parentId) throw new Error("Nested Sheet creation is not available yet")
+      if (opts.parentId) {
+        const parent = await getJazzCanvasEntity(boardId, opts.parentId)
+        if (!parent || parent.id !== opts.parentId || !asJazzSheet(boardId, parent))
+          throw new Error("Sheet parent was not found in the current board")
+      }
 
       const note = createDefaultNote({ boardId, nodeType: "sheet" })
       const title = opts.title.trim() || "Untitled"
       note.label = { markdown: title }
       note.content = { markdown: "" }
+      if (opts.parentId) (note as Note & { sheetParentId: string }).sheetParentId = opts.parentId
+      assertCanEdit(boardId)
       const result = await createJazzCanvasEntity(boardId, "node", note as unknown as Record<string, unknown>)
-      if (result.id !== note.id) throw new Error("Jazz created sheet identity mismatch")
-      return jazzSheetToPage(validatedResult(boardId, result).note)
+      const validated = validatedResult(boardId, result)
+      if (result.id !== note.id || (opts.parentId && validated.note.sheetParentId !== opts.parentId) ||
+          (!opts.parentId && Object.hasOwn(validated.note, "sheetParentId")))
+        throw new Error("Jazz created sheet identity mismatch")
+      return { ...jazzSheetToPage(validated.note), parentId: opts.parentId }
     },
 
     onNavigate,
