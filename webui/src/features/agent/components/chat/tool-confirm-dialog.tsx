@@ -33,6 +33,7 @@ const describe = (req: ToolConfirmRequest): { title: string; hint: string; previ
       Icon: GlobeIcon,
     }
   }
+  if(req.name==="restore_latest_note_revision")return {title:"Restore the previous note revision?",hint:"This changes the shared note. The latest saved revision will replace the current content.",preview:asString(req.args.entity_id),Icon:GlobeIcon}
   if (req.name === "delete_canvas_entity") {
     return {
       title: "Delete this board entity?",
@@ -101,7 +102,7 @@ export const ToolConfirmDialog = () => {
           {/* "Allow once" gates the next call again; "Allow for this request"
               auto-approves further calls to this tool for the rest of the run. */}
           <Button variant="outline" onClick={() => resolve("once")}>Allow once</Button>
-          {!["delete_canvas_entity","create_table","write_document"].includes(pending.name) && <Button onClick={() => resolve("always")}>Allow for this request</Button>}
+          {!["delete_canvas_entity","restore_latest_note_revision","create_table","write_document"].includes(pending.name) && <Button onClick={() => resolve("always")}>Allow for this request</Button>}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

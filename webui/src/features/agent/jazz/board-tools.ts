@@ -2,7 +2,7 @@ import { readJazzAppletState, writeJazzAppletState } from "@/features/applet/ren
 import { z } from "zod"
 import {writeArtifactInput,connectorAnchorsInput,imageReferenceInput,inkStrokeInput} from "./artifact-tool-schemas"
 import { defineTool } from "../engine/types"
-import { jazzAnswerDiagramToolSchema, jazzAnswerDiagramCommandSchema, createJazzAnswerDiagram, createJazzArtifact, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, searchJazzCanvasNotes, patchJazzCanvasMarkdown } from "@/features/board/jazz/jazz-canvas-api"
+import { jazzAnswerDiagramToolSchema, jazzAnswerDiagramCommandSchema, createJazzAnswerDiagram, createJazzArtifact, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, searchJazzCanvasNotes, patchJazzCanvasMarkdown, restoreJazzLatestNoteRevision } from "@/features/board/jazz/jazz-canvas-api"
 
 
 // Ordinary Markdown nodes; executable sources, media and hierarchy have dedicated contracts.
@@ -295,6 +295,20 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
         checkScope()
         return patchJazzCanvasMarkdown(boardId, entity_id, expected_version, request_id,
           title !== undefined ? { label_markdown: title } : applet_source!==undefined ? {applet_source} : { content_markdown: markdown! })
+      },
+    }),
+    defineTool({
+      name: "restore_latest_note_revision",
+      description: "Restore the latest saved revision of one ordinary note. Read its current version first and reuse the request ID for identical retries.",
+      parameters: z.object({
+        entity_id: entityId, expected_version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1),
+        request_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+      }).strict(),
+      run: async ({ entity_id, expected_version, request_id },ctx) => {
+        checkScope()
+        if(!ctx.confirmTool || await ctx.confirmTool({name:"restore_latest_note_revision",args:{entity_id,expected_version}})==="deny")return {error:"user_declined"}
+        checkScope()
+        return restoreJazzLatestNoteRevision(boardId, entity_id, expected_version, request_id)
       },
     }),
   ]
