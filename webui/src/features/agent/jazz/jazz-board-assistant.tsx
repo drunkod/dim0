@@ -1,3 +1,4 @@
+import { maybeAutoLabelJazzBoard } from "@/features/board/jazz/jazz-board-title"
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react"
 import TextareaAutosize from "react-textarea-autosize"
 import { Button } from "@/components/ui/button"
@@ -254,6 +255,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       assistant = { ...assistant, content: { markdown: answer } }
       await persist()
       setNotice(answer ? "" : "Turn ended without a final answer")
+      if(writable && answer)await maybeAutoLabelJazzBoard(boardId,[...repoMessages,user,assistant],llm,verifyAccount)
     } catch {
       if (alive.current) setNotice("Turn interrupted. Check model settings and read back any pending board change.")
     } finally {

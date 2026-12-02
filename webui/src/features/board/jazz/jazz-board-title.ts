@@ -17,8 +17,10 @@ export type JazzBoardTitleRename = {
 }
 
 export class JazzBoardTitleError extends Error {
-  constructor(readonly status: number, message = "Board title request failed") {
+  readonly status:number
+  constructor(status: number, message = "Board title request failed") {
     super(message)
+    this.status=status
     this.name = "JazzBoardTitleError"
   }
 }
@@ -73,13 +75,16 @@ export async function maybeAutoLabelJazzBoard(
 ): Promise<void> {
   if (!llm) return
   try {
+    await verify()
     const observed = await getJazzBoardTitle(boardId)
     if (observed.origin !== "default" || observed.title !== "Untitled board") return
+    await verify()
     const title = await describeBoardTitle(messages, llm)
     if (!title) return
     await verify()
     const current = await getJazzBoardTitle(boardId)
     if (current.version !== observed.version || current.origin !== "default" || current.title !== "Untitled board") return
+    await verify()
     const result = await renameJazzBoardTitle(boardId, {
       title, expected_version: observed.version, request_id: crypto.randomUUID(), origin: "auto",
     })

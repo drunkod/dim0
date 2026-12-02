@@ -61,7 +61,7 @@ export async function readBoardTitle(db: Db, boardId: string, actorId: string): 
 export async function renameBoardTitle(db: Db, actorId: string, input: RenameBoardTitle): Promise<BoardTitle & { changed: boolean }> {
   const title = typeof input.title === "string" ? input.title.trim() : "";
   if (!title || title.length > 80 || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1 ||
-      !/^[a-zA-Z0-9_-]{1,128}$/.test(input.requestId) || !actorId) {
+      !/^[a-zA-Z0-9_-]{1,128}$/.test(input.requestId) || !actorId || (input.origin!=="user" && input.origin!=="auto")) {
     throw new CanvasInvalid("Invalid board title request");
   }
   const receiptId = deterministicReceiptId(input.boardId, actorId, input.requestId);

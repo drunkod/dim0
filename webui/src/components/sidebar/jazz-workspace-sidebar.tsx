@@ -56,9 +56,10 @@ export function JazzWorkspaceSidebar() {
     const visible = () => { if (document.visibilityState === "visible") void refresh() }
     document.addEventListener("visibilitychange",visible)
     window.addEventListener("focus",visible)
+    window.addEventListener("sashai:jazz-board-title-changed",visible)
     // Membership and session state can change while the sidebar stays mounted.
     const poll = setInterval(visible,10000)
-    return () => { alive=false; clearInterval(poll); document.removeEventListener("visibilitychange",visible); window.removeEventListener("focus",visible) }
+    return () => { alive=false; clearInterval(poll); document.removeEventListener("visibilitychange",visible); window.removeEventListener("focus",visible); window.removeEventListener("sashai:jazz-board-title-changed",visible) }
   }, [pathname])
   const close = () => { if (isMobile) setOpenMobile(false); else setOpen(false) }
   const goBoards = () => {

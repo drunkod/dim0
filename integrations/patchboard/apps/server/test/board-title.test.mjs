@@ -56,12 +56,21 @@ test("board title CAS, role checks, receipts, and default origin on real Jazz sq
 
     await test("auto title applies only to default title and cannot overwrite a manual title", async () => {
       const freshId = randomUUID();
-      await server.db.insert(app.boards, { title: "Untitled board", ownerId: owner }, { id: freshId }).wait({ tier: "global" });
+      await server.db.insert(app.boards, { title: "Untitled board", ownerId: owner, titleOrigin:"default" }, { id: freshId }).wait({ tier: "global" });
       const auto = await renameBoardTitle(server.db, owner, {
         boardId: freshId, title: "Research notes", expectedVersion: 1, requestId: "auto-1", origin: "auto",
       });
       assert.equal(auto.origin, "auto");
       assert.equal(auto.version, 2);
+      const pendingId=randomUUID();
+      await server.db.insert(app.boards,{title:"Untitled board",ownerId:owner,titleOrigin:"default"},{id:pendingId}).wait({tier:"global"});
+      const observed=await readBoardTitle(server.db,pendingId,owner);
+      const manual=await renameBoardTitle(server.db,owner,{boardId:pendingId,title:"Manual title",expectedVersion:observed.version,requestId:"manual-pending",origin:"user"});
+      await assert.rejects(()=>renameBoardTitle(server.db,owner,{boardId:pendingId,title:"Generated",expectedVersion:observed.version,requestId:"auto-late",origin:"auto"}),e=>e instanceof BoardTitleConflict&&e.code==="STALE_STATE");
+      assert.deepEqual(await readBoardTitle(server.db,pendingId,owner),{board_id:pendingId,title:"Manual title",version:manual.version,origin:"user"});
+      await server.close();server=await open();
+      assert.equal((await readBoardTitle(server.db,pendingId,owner)).title,"Manual title");
+
       await assert.rejects(() => renameBoardTitle(server.db, owner, {
         boardId: freshId, title: "Other", expectedVersion: 2, requestId: "auto-2", origin: "auto",
       }), BoardTitleConflict);
