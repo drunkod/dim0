@@ -28,7 +28,7 @@ import { AuthGraphTexture } from '@/features/signin/components/auth-graph-textur
 export function RootLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const desktop = isTauri()
-  const localWorkspaceRoute = pathname === "/" || pathname === "/local" || pathname.startsWith("/local/")
+  const localWorkspaceRoute = pathname === "/" || pathname === "/local" || pathname.startsWith("/local/") || (!desktop && (pathname === "/install" || pathname === "/install/"))
   const accountRoute = /^\/(signin|signup|jazz-signin)\/?$/.test(pathname)
   const jazzRoute = accountRoute || localWorkspaceRoute ||
     pathname.startsWith("/shared-view/") || pathname.startsWith("/share/join/") || pathname.startsWith("/jazz-invite/") ||

@@ -332,7 +332,10 @@ export const InstallUrl = "/install"
 const installRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: InstallUrl,
-  beforeLoad: requireVerifiedAuth,
+  beforeLoad: async () => {
+    if (import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1") return
+    await requireVerifiedAuth()
+  },
   component: InstallScreen,
 })
 

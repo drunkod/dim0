@@ -161,6 +161,16 @@ export default defineConfig({
         // SPA offline routing: serve the app shell for any deep link (e.g.
         // /local/:id) when offline so client-side routing can take over.
         navigateFallback: "/index.html",
+        navigateFallbackAllowlist: [
+          /^\/(?:\?.*)?$/,
+          /^\/(?:boards|local)(?:\/[^/?#]+(?:\/(?:sheets|code-sandbox|widgets|mini-apps|applets)\/[^/?#]+)?)?\/?(?:\?.*)?$/,
+          /^\/(?:signin(?:\/google\/callback)?|signup|jazz-signin|verify-email|forgot-password|reset-password|home|install|settings(?:\/billing)?)\/?(?:\?.*)?$/,
+          /^\/chats(?:\/[^/?#]+)?\/?(?:\?.*)?$/,
+          /^\/subscriptions(?:\/[^/?#]+(?:\/newsfeeds\/[^/?#]+)?)?\/?(?:\?.*)?$/,
+          /^\/share\/(?:join\/)?[^/?#]+\/?(?:\?.*)?$/,
+          /^\/jazz-invite\/[^/?#]+\/?(?:\?.*)?$/,
+          /^\/shared-view\/[^/?#]+\/[^/?#]+\/[^/?#]+\/?(?:\?.*)?$/,
+        ],
         // …but NOT for the same-origin mini-app iframe runtime (/mini-app/*).
         // It's a real document, not an SPA route — without this the nav fallback
         // serves the host app shell into the iframe once the SW is active, so
@@ -170,6 +180,10 @@ export default defineConfig({
         // the Dim0 SPA shell (which breaks ChatGPT's OAuth reconnect flow).
         navigateFallbackDenylist: [
           /^\/mini-app\//,
+          /^\/api(?:\/|$)/,
+          /^\/oauth(?:\/|$)/,
+          /^\/mcp(?:\/|$)/,
+          /^\/auth(?:\/|$)/,
           /^\/patchboard-auth(?:\/|$)/,
           /^\/patchboard-private(?:\/|$)/,
           /^\/patchboard-private-mcp(?:\/|$)/,
@@ -200,7 +214,7 @@ export default defineConfig({
             // no cold fetch per theme); `maxEntries: 1` keeps just that single
             // byte-identical copy. This rule is registered first, so index.html
             // is handled here and never falls through to the catch-all below.
-            urlPattern: /\/mini-app\/index\.html/,
+            urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname === "/mini-app/index.html",
             handler: "StaleWhileRevalidate",
             options: {
               cacheName: "mini-app-runtime",
@@ -212,7 +226,7 @@ export default defineConfig({
             // Everything else under /mini-app/ (theme-bootstrap.js today, plus any
             // future sidecar asset) — a separate cache so it can never evict the
             // runtime document above. Bounded, and offline-safe.
-            urlPattern: /\/mini-app\//,
+            urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname.startsWith("/mini-app/") && url.pathname !== "/mini-app/index.html",
             handler: "StaleWhileRevalidate",
             options: {
               cacheName: "mini-app-assets",

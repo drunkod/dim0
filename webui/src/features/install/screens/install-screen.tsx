@@ -1,4 +1,5 @@
 import { InstallPhoneIllustration } from "@/components/illustrations/install-phone-illustration"
+import { useCopy } from "@/i18n"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ShareIcon, SidebarMenuIcon } from "@/components/icons"
 import type { ReactNode } from "react"
@@ -101,13 +102,14 @@ function InstallSection({ icon, title, steps }: InstallSectionProps) {
  * Explains how to install Dim0 as a PWA on mobile devices.
  */
 export function InstallScreen() {
+  const { t } = useCopy()
   return (
     <div className="absolute inset-0 overflow-y-auto scrollbar-thin">
       <div className="mx-auto w-full max-w-5xl px-6 py-20 space-y-8">
         <div className="space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight">Install Dim0</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Install SashAI")}</h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Add Dim0 to your home screen to use it like an app on mobile.
+            {t("Add SashAI to your home screen to use it like an app on mobile.")}
           </p>
         </div>
 
@@ -127,12 +129,12 @@ export function InstallScreen() {
                 <>
                   Open{" "}
                   <a
-                    href="https://app.dim0.net"
+                    href={window.location.origin}
                     target="_blank"
                     rel="noreferrer"
                     className="font-semibold text-foreground underline underline-offset-4"
                   >
-                    app.dim0.net
+                    {window.location.host}
                   </a>{" "}
                   in <strong>Safari</strong>
                   <BrandIcon icon={siSafari} />
@@ -161,12 +163,12 @@ export function InstallScreen() {
                 <>
                   Open{" "}
                   <a
-                    href="https://app.dim0.net"
+                    href={window.location.origin}
                     target="_blank"
                     rel="noreferrer"
                     className="font-semibold text-foreground underline underline-offset-4"
                   >
-                    app.dim0.net
+                    {window.location.host}
                   </a>{" "}
                   in <strong>Chrome</strong>
                   <BrandIcon icon={siGooglechrome} />

@@ -68,7 +68,7 @@ const IconSearchDialogBody = ({
 
   const [q, setQ] = useState("")
   const debouncedQ = useDebouncedValue<string>({ value: q, delay: 1000 })
-  const { data, isLoading } = useSearchIcons({ query: debouncedQ })
+  const { data, isLoading, isError, error } = useSearchIcons({ query: debouncedQ })
 
   const placementAt = useCallback(() => {
     const center = viewportCenterWorld(wrapRef?.current ?? null, store)
@@ -108,6 +108,8 @@ const IconSearchDialogBody = ({
               <Skeleton key={i} className="aspect-square w-full" />
             ))}
           </div>
+        ) : isError ? (
+          <p role="alert" className="p-4 text-sm text-destructive">{error instanceof Error ? error.message : "Search unavailable"}</p>
         ) : (
           <div className="grid w-full grid-cols-5 gap-1 sm:grid-cols-10">
             {data?.map((icon) => (
