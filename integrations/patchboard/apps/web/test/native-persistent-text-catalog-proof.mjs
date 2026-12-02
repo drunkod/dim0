@@ -32,6 +32,7 @@ import {canvasPaginationProof} from "./helpers/canvas-pagination-proof.mjs";
 import {answerDiagramFollowupProof} from "./helpers/answer-diagram-followup-proof.mjs";
 import {nativeAssistantProof} from "./helpers/native-assistant-proof.mjs";
 import {runPassiveNoteProof} from "./helpers/passive-note-proof.mjs";
+import {sharedMiniAppStateProof} from "./helpers/shared-mini-app-state-proof.mjs";
 import {sprintWorkspaceProof} from "./helpers/sprint-workspace-proof.mjs";
 import {pwaProof} from "./helpers/pwa-proof.mjs";
 import {runnableFormatProof} from "./helpers/runnable-format-proof.mjs";
@@ -43,12 +44,13 @@ const restoreRehearsal=process.argv.includes("--restore");
 const presentation=process.argv.includes("--presentation");
 const narrowChrome=process.argv.includes("--narrow-chrome");
 const passiveNote=process.argv.includes("--passive-note");
+const sharedMiniAppState=process.argv.includes("--shared-mini-app-state");
 const offlineNote=process.argv.includes("--offline-note");
 const rowEditing=process.argv.includes("--row-editing");
 const assistant=process.argv.includes("--assistant");
 const uiRegressions=process.argv.includes("--ui-regressions");
 const typedAssistant=process.argv.includes("--assistant-typed-qa");
-const helium=(uiRegressions||assistant||typedAssistant||passiveNote||narrowChrome||rowEditing)&&process.argv.includes("--helium");
+const helium=(uiRegressions||assistant||typedAssistant||passiveNote||narrowChrome||rowEditing||sharedMiniAppState)&&process.argv.includes("--helium");
 const persistentMcp=process.argv.includes("--persistent-mcp");
 const filteredSharing=process.argv.includes("--filtered-sharing");
 const patchboard=resolve(fileURLToPath(new URL("../../../",import.meta.url)));
@@ -138,9 +140,9 @@ async function startBackend(enabled=backendMode,sharing=sharingMode,mcp=mcpMode)
     await sleep(250);
   }throw Error("Backend readiness failed");
 }
-async function startFrontend(sharing=filteredSharing||presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0"){
+async function startFrontend(sharing=filteredSharing||presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0"){
   const buildDir=join(root,"native-persistent-"+sharing);
-  if(process.argv.includes("--canvas-containment"))await execute(vite,["build","--config","vite.mini-app.config.ts"],webui);
+  if(process.argv.includes("--canvas-containment")||sharedMiniAppState)await execute(vite,["build","--config","vite.mini-app.config.ts"],webui);
   await execute(vite,["build","--outDir",buildDir],webui,{VITE_DIM0_PERSISTENT_FILTERED_SHARING:sharing});
   frontend=launch(vite,["preview","--outDir",buildDir,"--host","127.0.0.1","--port",String(uiPort),"--strictPort"],webui,{PATCHBOARD_PERSISTENT_TEXT_CATALOG:"1"});
   await ready(frontend,origin+"/signup");
@@ -1244,10 +1246,10 @@ async function runRestoreRehearsal(board,owner,recipient){
 let stage="startup";
 try{
   await execute("pnpm",["auth:migrate:private"],patchboard);
-  await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
+  await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
   const pwaArgs=process.argv.includes("--pwa-proof")?["--ignore-certificate-errors-spki-list="+createHash("sha256").update(execFileSync("openssl",["pkey","-pubin","-outform","DER"],{input:execFileSync("openssl",["x509","-in",cert,"-pubkey","-noout"])})).digest("base64")]:[];
   browser=await chromium.launch(helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",args:["--no-first-run","--no-default-browser-check","--disable-background-networking",...pwaArgs]}:{headless:true,args:pwaArgs});
-  const owner=await account("Owner",offlineNote),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote?"Editor":"Second account"),op=owner.page,np=other?.page;
+  const owner=await account("Owner",offlineNote),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
   if(other)assert.notEqual(owner.identity.id,other.identity.id);
   stage="create native board: submit and verify POST 201";
   const createdBoard=op.waitForResponse(r=>r.url().endsWith("/api/boards")&&r.request().method()==="POST");
@@ -1258,14 +1260,14 @@ try{
   stage="navigate to new board and wait for Share";
   await op.goto(origin+"/boards/"+board);
   await expect(op.getByRole("button",{name:"Share this board"})).toBeVisible(options);
-  if(!typedAssistant&&!presentation&&!restoreRehearsal&&!narrowChrome&&!passiveNote&&!rowEditing){
+  if(!typedAssistant&&!presentation&&!restoreRehearsal&&!narrowChrome&&!passiveNote&&!rowEditing&&!sharedMiniAppState){
   stage="verify disabled typed profile";
   const create={board_id:board,request_id:randomUUID(),name:"Persistent table",primary_field_name:"Title",default_view_name:"All rows"};
   assert.equal((await api(op,"records/tables/create",create)).status,404);
   assert.equal((await api(op,"records/views?board_id="+board)).status,404);
   await expect(op.getByRole("button",{name:"Open board Data"})).toHaveCount(0);
   }
-  if(!typedAssistant&&!assistant&&!narrowChrome&&!passiveNote&&!offlineNote){
+  if(!typedAssistant&&!assistant&&!narrowChrome&&!passiveNote&&!offlineNote&&!sharedMiniAppState){
     stage="offline snapshot of newly created board";
     if(uiRegressions)await np.goto("about:blank");
     const initialSnapshot=await snapshot(board,op);
@@ -1354,6 +1356,9 @@ try{
     await runOfflineNoteProof({owner,editor:other,board,origin,api,authorize,connect,success,save,evidence,restartOwner:()=>restartOwnerProfile(owner)});
   }else if(rowEditing){
     await runNativeRowEditing(board,owner,other,await account("Viewer"));
+  }else if(sharedMiniAppState){
+    stage="independent shared mini-app state";
+    await sharedMiniAppStateProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save});
   }else if(passiveNote){
     stage="three-client passive note";
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
