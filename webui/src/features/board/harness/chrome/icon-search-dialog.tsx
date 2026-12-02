@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { Icon } from "@iconify/react"
 import { screenToWorld } from "@canvas-harness/core"
 import { useCanvasStore } from "@canvas-harness/react"
@@ -67,6 +67,9 @@ const IconSearchDialogBody = ({
   const addIcon = useHarnessAddIcon(store, boardId, rootId)
 
   const [q, setQ] = useState("")
+  const selectingRef = useRef(false)
+  const [selecting, setSelecting] = useState(false)
+  const [selectionError, setSelectionError] = useState<string | null>(null)
   const debouncedQ = useDebouncedValue<string>({ value: q, delay: 1000 })
   const { data, isLoading, isError, error } = useSearchIcons({ query: debouncedQ })
 
@@ -78,10 +81,19 @@ const IconSearchDialogBody = ({
 
   const handleSelectIcon = useCallback(
     async (iconName: string) => {
+      if (selectingRef.current) return
+      selectingRef.current = true
+      setSelecting(true)
+      setSelectionError(null)
       try {
-        await addIcon(iconName, { position: placementAt() })
+        const added = await addIcon(iconName, { position: placementAt() })
+        if (added) onClose()
+        else setSelectionError("Could not add icon. Try again.")
+      } catch {
+        setSelectionError("Could not add icon. Try again.")
       } finally {
-        onClose()
+        selectingRef.current = false
+        setSelecting(false)
       }
     },
     [addIcon, placementAt, onClose],
@@ -100,6 +112,7 @@ const IconSearchDialogBody = ({
           autoFocus
           className="focus-visible:border-secondary-foreground focus-visible:ring-2 focus-visible:ring-secondary-foreground/75"
         />
+        {selectionError && <p role="alert" className="mt-2 text-sm text-destructive">{selectionError}</p>}
       </div>
       <div className="scrollbar-thin h-full w-full flex-1 overflow-y-auto p-4 pt-2">
         {isLoading ? (
@@ -115,6 +128,7 @@ const IconSearchDialogBody = ({
             {data?.map((icon) => (
               <button
                 key={icon.url}
+                disabled={selecting}
                 className="group relative grid aspect-square place-items-center rounded-md border bg-card p-1 hover:ring-2 hover:ring-secondary-foreground/75"
                 title={icon.name}
                 onClick={() => {
