@@ -27,6 +27,17 @@ export type JazzAdoptionOutcome =
 
 export type JazzAdoptionJournal = { command: JazzAdoptionCommand; contentFingerprint: string; state: "pending" | "confirmed" }
 
+export type JazzAdoptionReconcileCommand = {
+  initial: JazzAdoptionCommand
+  previousCapturedSeq: number
+  previous: Array<{ kind: "node" | "link"; version: number; payload: CanvasPayload }>
+  capturedSeq: number
+  requestId: string
+  entities: Array<{ kind: "node" | "link"; payload: CanvasPayload }>
+}
+
+export type JazzAdoptionReconcileJournal = { command: JazzAdoptionReconcileCommand; state: "pending" | "confirmed" }
+
 export type JazzBoardAdoptionDependencies = {
   boardId: string
   actorId: string
@@ -41,6 +52,16 @@ export type JazzBoardAdoptionDependencies = {
   saveJournal: (journal: JazzAdoptionJournal) => Promise<void>
   send: (command: JazzAdoptionCommand) => Promise<JazzAdoptionReceipt>
   confirmRegistryFlip: (receipt: JazzAdoptionReceipt) => Promise<void>
+}
+
+export type JazzBoardReconcileDependencies = Pick<JazzBoardAdoptionDependencies,
+  "boardId" | "actorId" | "hasExclusiveWriterFence" | "withWriterFence" | "flushPersistence" | "capture" | "requestId"> & {
+  initial: JazzAdoptionCommand
+  previousCapturedSeq: number
+  previous: JazzAdoptionReconcileCommand["previous"]
+  loadReconcileJournal: () => Promise<JazzAdoptionReconcileJournal | undefined>
+  saveReconcileJournal: (journal: JazzAdoptionReconcileJournal) => Promise<void>
+  sendReconcile: (command: JazzAdoptionReconcileCommand) => Promise<{ receiptId: string; capturedSeq: number; replayed: boolean; snapshotHash: string }>
 }
 
 const stableJson = (value: unknown) => JSON.stringify(value)
@@ -112,6 +133,35 @@ export async function adoptCapturedJazzBoard(deps: JazzBoardAdoptionDependencies
       await deps.saveJournal({ ...journal, state: "confirmed" })
       await deps.confirmRegistryFlip(receipt)
       return { status: "adopted", receipt }
+    })
+  } catch (error) {
+    return { status: "failed", error }
+  }
+}
+
+/** Journal and retry a frozen tail command without changing the board registry. */
+export async function reconcileCapturedJazzBoardTail(deps: JazzBoardReconcileDependencies) {
+  if (!deps.hasExclusiveWriterFence()) return { status: "blocked", reason: "fence-unavailable" } as const
+  try {
+    return await deps.withWriterFence(async () => {
+      if (!deps.hasExclusiveWriterFence()) return { status: "blocked", reason: "fence-unavailable" } as const
+      await deps.flushPersistence()
+      let journal = await deps.loadReconcileJournal()
+      if (!journal) {
+        const capture = await deps.capture()
+        if (capture.seq <= deps.previousCapturedSeq) throw new Error("Reconcile capture must advance beyond initial adoption")
+        journal = { state: "pending", command: Object.freeze({ initial: structuredClone(deps.initial), previousCapturedSeq: deps.previousCapturedSeq, previous: structuredClone(deps.previous),
+          capturedSeq: capture.seq, requestId: deps.requestId(), entities: jazzAdoptionPayload(capture.content, deps.boardId) }) }
+        await deps.saveReconcileJournal(journal)
+      }
+      if(journal.command.initial.boardId!==deps.boardId||journal.command.initial.actorId!==deps.actorId||
+         stableJson(journal.command.initial)!==stableJson(deps.initial)||journal.command.previousCapturedSeq!==deps.previousCapturedSeq)
+        throw new Error("Reconcile journal scope changed")
+      const receipt = await deps.sendReconcile(structuredClone(journal.command))
+      if (receipt.capturedSeq !== journal.command.capturedSeq || !receipt.receiptId || !/^[a-f0-9]{64}$/.test(receipt.snapshotHash)) throw new Error("Reconcile receipt does not match the journaled capture")
+      if (!deps.hasExclusiveWriterFence()) return { status: "blocked", reason: "fence-unavailable" } as const
+      await deps.saveReconcileJournal({ ...journal, state: "confirmed" })
+      return { status: "reconciled", receipt }
     })
   } catch (error) {
     return { status: "failed", error }

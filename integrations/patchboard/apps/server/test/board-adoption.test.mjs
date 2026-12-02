@@ -8,6 +8,7 @@ import { createJazz, sqlite } from "jazz-tools/backend";
 import { app } from "@patchboard/jazz-schema";
 import permissions from "@patchboard/jazz-schema/private.permissions.json" with { type: "json" };
 import { adoptCapturedBoard, BoardAdoptionConflict } from "../src/board-adoption.ts";
+import { reconcileBoardAdoptionTail } from "../src/board-adoption-reconcile.ts";
 import { CanvasConflict, CanvasInvalid, CanvasPermissionDenied, listCanvasEntities } from "../src/canvas-entity-service.ts";
 
 process.env.JAZZ_APP_DIR = new URL("../../../packages/jazz-schema", import.meta.url).pathname;
@@ -91,5 +92,37 @@ test("rejects adoption into an existing foreign board", async () => {
       boardId, actorId, title: "Changed", requestId: "request", capturedSeq: 0, entities: [],
     }), CanvasPermissionDenied);
     assert.equal((await server.db.one(app.boards.where({ id: boardId }))).title, "Existing");
+  } finally { await server.close(); await rm(path, { recursive: true, force: true }); }
+});
+
+test("reconciles an exact note tail by canonical baseline and replays its domain receipt", async () => {
+  const path = await mkdtemp(join(tmpdir(), "jazz-board-adoption-tail-"));
+  const server = await createJazz({ app, permissions, store: sqlite({ path }), authenticate: () => null }).ready();
+  const boardId = uid(), actorId = uid(), id = uid();
+  const original = note(boardId, id);
+  const adoption = { boardId, actorId, title: "Board", requestId: "initial", capturedSeq: 4,
+    entities: [{ kind: "node", payload: original }] };
+  try {
+    await adoptCapturedBoard(server.db, adoption);
+    const baseline = [{ kind: "node", version: 1, payload: { ...original, version: 1 } }];
+    const desired = { ...original, label: { markdown: "changed" } };
+    const command = { initial:adoption, previousCapturedSeq:4, previous: baseline,
+      capturedSeq: 6, requestId: "tail-1", entities: [{ kind: "node", payload: desired }] };
+    const first = await reconcileBoardAdoptionTail(server.db, command);
+    assert.equal(first.replayed, false);
+    assert.equal((await reconcileBoardAdoptionTail(server.db, command)).replayed, true);
+    const rows = await listCanvasEntities(server.db, boardId, actorId);
+    assert.equal(rows[0].version, 2);
+    assert.equal(rows[0].payload.label.markdown, "changed");
+    await assert.rejects(() => reconcileBoardAdoptionTail(server.db, { ...command, requestId: "tail-2" }), CanvasConflict);
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...command,initial:{...adoption,requestId:"forged"},requestId:"forged-tail"}),CanvasConflict);
+    const secondBaseline=rows.map(({kind,version,payload})=>({kind,version,payload}));
+    const second=await reconcileBoardAdoptionTail(server.db,{...command,previousCapturedSeq:6,previous:secondBaseline,capturedSeq:7,requestId:"tail-2",
+      entities:[{kind:"node",payload:desired},{kind:"node",payload:note(boardId,uid())}]});
+    assert.equal(second.capturedSeq,7);
+    const after=await listCanvasEntities(server.db,boardId,actorId);
+    assert.equal(after.length,2);
+    assert.equal(after.find(row=>row.id===id).version,2);
+    assert.equal((await server.db.one(app.boardAdoptionReceipts.where({id:boardId}))).capturedSeq, 4);
   } finally { await server.close(); await rm(path, { recursive: true, force: true }); }
 });
