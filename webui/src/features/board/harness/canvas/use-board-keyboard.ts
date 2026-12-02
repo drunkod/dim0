@@ -2,6 +2,7 @@ import { useEffect } from "react"
 import type { CanvasStore } from "@canvas-harness/core"
 import { isTypingTarget } from "@/lib/dom/is-typing-target"
 import { useBoardAppStore, type BoardAppState } from "../store/board-app-store"
+import { undoJazzTranslationOrCanvas } from "../../jazz/jazz-translation-undo"
 
 
 /**
@@ -137,7 +138,7 @@ export const useBoardKeyboard = (store: CanvasStore): void => {
       if (meta && (e.key === "z" || e.key === "Z")) {
         e.preventDefault()
         if (e.shiftKey) store.redo()
-        else store.undo()
+        else void undoJazzTranslationOrCanvas(store)
         return
       }
       if (meta && (e.key === "y" || e.key === "Y")) {

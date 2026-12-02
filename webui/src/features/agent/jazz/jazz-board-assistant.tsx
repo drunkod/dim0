@@ -37,6 +37,7 @@ import { jazzBoardTools } from "./board-tools"
 import { discoverTypedData, disabledTypedData, jazzTypedDataTools, parseAssistantViewLink, type TypedDataCapabilities } from "./typed-data-tools"
 import { useToolConfirm } from "../engine/tool-confirm-store"
 import { registerJazzSelectionRunner, runJazzSelectionAction } from "./jazz-selection-actions"
+import { registerJazzTranslationUndo } from "@/features/board/jazz/jazz-translation-undo"
 
 
 /** The island and expanded transcript share one scoped turn and one provider client. */
@@ -329,7 +330,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       setTransforming(true)
       try {
         await verify()
-        return await runJazzSelectionAction({ ...input, store, llm, verify, accountKey:key })
+        return await runJazzSelectionAction({ ...input, store, llm, verify, accountKey:key, onTranslated:record=>{
+          if(record.updatedBy===conversation.accountId) registerJazzTranslationUndo(store,record,verify)
+        } })
       } finally {
         active.current = false
         if (alive.current) setTransforming(false)
