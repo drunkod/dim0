@@ -46,7 +46,8 @@ import { fetchMiniAppState, saveMiniAppState } from "./state-client"
 // before declaring it stuck. Generous enough to survive a slow CDN +
 // cold sucrase compile but short enough that the user doesn't stare
 // at an empty rectangle wondering if anything's happening.
-const HANDSHAKE_TIMEOUT_MS = 5000
+const HANDSHAKE_TIMEOUT_MS = 15000
+const HANDSHAKE_PROBE_MS = 500
 
 
 // Deployment safeguard: the iframe is sandboxed with `allow-same-origin`
@@ -115,7 +116,12 @@ export interface MiniAppMountProps {
 }
 
 
-export function MiniAppMount({
+export function MiniAppMount(props: MiniAppMountProps) {
+  return <MiniAppMountInstance key={props.noteId} {...props} />
+}
+
+
+function MiniAppMountInstance({
   noteId,
   source,
   className,
@@ -144,17 +150,6 @@ export function MiniAppMount({
   // re-render.
   const onContentHeightChangeRef = useRef(onContentHeightChange)
   onContentHeightChangeRef.current = onContentHeightChange
-
-  // Trip iframeFailed if `mini-app:ready` doesn't arrive within the
-  // handshake budget. Reset on `reloadKey` so the retry path gets a
-  // fresh window.
-  useEffect(() => {
-    if (iframeReady) return
-    const timer = window.setTimeout(() => {
-      setIframeFailed(true)
-    }, HANDSHAKE_TIMEOUT_MS)
-    return () => window.clearTimeout(timer)
-  }, [iframeReady, reloadKey])
 
   const retryLoad = useCallback(() => {
     setIframeReady(false)
@@ -229,6 +224,26 @@ export function MiniAppMount({
     window.addEventListener("message", handler)
     return () => window.removeEventListener("message", handler)
   }, [noteId])
+
+  // Probe until readiness arrives, with a bounded timeout. The listener
+  // above is installed first so the first probe cannot race subscription.
+  useEffect(() => {
+    if (iframeReady || iframeFailed) return
+    const probe = () =>
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: "mini-app:probe" },
+        POST_TARGET,
+      )
+    probe()
+    const interval = window.setInterval(probe, HANDSHAKE_PROBE_MS)
+    const timeout = window.setTimeout(() => {
+      setIframeFailed(true)
+    }, HANDSHAKE_TIMEOUT_MS)
+    return () => {
+      window.clearInterval(interval)
+      window.clearTimeout(timeout)
+    }
+  }, [iframeReady, iframeFailed, reloadKey])
 
   // Once both signals are in (handshake + state fetched), kick off the
   // render. The theme payload is captured here too so the very first
@@ -318,6 +333,14 @@ export function MiniAppMount({
       sandbox={SANDBOX}
       src={iframeSrc}
       title="mini-app"
+      onLoad={() => {
+        if (!iframeReady && !iframeFailed) {
+          iframeRef.current?.contentWindow?.postMessage(
+            { type: "mini-app:probe" },
+            POST_TARGET,
+          )
+        }
+      }}
       onError={() => setIframeFailed(true)}
       style={{
         width: "100%",
