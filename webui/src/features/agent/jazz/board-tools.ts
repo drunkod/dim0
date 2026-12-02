@@ -308,9 +308,10 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
       parameters: z.object({
         entity_id: entityId, expected_version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1),
         request_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
-        confirmation: z.literal(true),
       }).strict(),
-      run: async ({ entity_id, expected_version, request_id }) => {
+      run: async ({ entity_id, expected_version, request_id },ctx) => {
+        checkScope()
+        if(!ctx.confirmTool || await ctx.confirmTool({name:"restore_latest_note_revision",args:{entity_id,expected_version}})==="deny")return {error:"user_declined"}
         checkScope()
         return restoreJazzLatestNoteRevision(boardId, entity_id, expected_version, request_id)
       },

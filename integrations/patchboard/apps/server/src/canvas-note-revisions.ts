@@ -111,6 +111,7 @@ export async function restoreLatestNoteRevision(db: Db, input: {
         throw new CanvasConflict();
       if (live?.boardId !== input.boardId || live.version !== receipt.committedVersion)
         throw new CanvasConflict();
+      options.beforeWriteSubmit?.();
       return { entity: projectCanvasEntity(live), replayed: true };
     }
     if (live && live.boardId !== input.boardId || head && head.boardId !== input.boardId) throw new CanvasPermissionDenied();
@@ -135,6 +136,7 @@ export async function restoreLatestNoteRevision(db: Db, input: {
     const version = head.lastVersion + 1;
     const restored = { ...payload, version };
     const entity = { id: input.id, boardId: input.boardId, kind: "node" as const, payload: restored, version, updatedBy: input.actorId };
+    options.beforeWriteSubmit?.();
     tx.update(app.canvasEntities,entityId,{payload:restored,version,updatedBy:input.actorId,deleted:false});
     tx.update(app.canvasNoteRevisions, revision.id, { consumed: true });
     tx.update(app.canvasNoteRevisionHeads, entityId, { lastVersion: version, deleted: false });

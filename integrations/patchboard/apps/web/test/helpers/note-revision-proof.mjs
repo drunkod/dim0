@@ -49,6 +49,8 @@ export async function noteRevisionProof({owner,viewer,board,origin,api,authorize
     assert.equal(revived.entity.id,id);assert.equal(revived.entity.version,5);
     assert.deepEqual(revived.entity.payload,{...original.payload,version:5});
     assert.deepEqual(await read(),revived.entity);
+    const replay=await writer.callTool({name:"restore_latest_note_revision",arguments:{board_id:board,entity_id:id,expected_version:4,request_id:deleteRestoreRequest}}).then(success);
+    assert.deepEqual(replay,{...revived,replayed:true});
     await navigateStyled(other,origin+"/boards/"+board+"?center="+id);
     await expect(other.locator("[data-canvas-host]")).toBeVisible({timeout:30000});
     assert.deepEqual(await read(),revived.entity);

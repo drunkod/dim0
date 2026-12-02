@@ -1,5 +1,7 @@
 import type { ChatMessage } from "../types/chat"
-import type { JazzChatScope } from "./jazz-chat-history"
+import { jazzChatKey, type JazzChatScope } from "./jazz-chat-history"
+import { getLocalStores } from "@/features/local-stores"
+import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 
 const ROOT = "/patchboard-private/api/assistant/threads"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -21,11 +23,17 @@ const validThread = (value: unknown): value is Thread => {
 }
 
 /** Avoid applying an async response to a different visible conversation. */
-export const isJazzThreadOriginSelected = (originId: string | null, selectedId: string | null): boolean => originId === selectedId
+export const isJazzThreadOriginSelected = (originId: string | null | undefined, selectedId: string | null): boolean => (originId ?? null) === selectedId
 
 /** Reject malformed service responses rather than accepting partial private state. */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, { ...init, credentials: "same-origin", cache: "no-store", redirect: "error", headers: { Accept: "application/json", ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers } })
+  // Retry an uncertain POST once with precisely the same serialized command.
+  const send = () => fetch(path, { ...init, credentials: "same-origin", cache: "no-store", redirect: "error", headers: { Accept: "application/json", ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers } })
+  let response: Response
+  try { response = await send() } catch (error) {
+    if (init?.method !== "POST") throw error
+    response = await send()
+  }
   if (!response.ok) throw new Error(`Assistant threads request failed (${response.status})`)
   const body: unknown = await response.json()
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid assistant threads response")
@@ -41,7 +49,7 @@ export function jazzThreadMessagesToWire(messages: readonly (ChatMessage & { ord
       if (Array.isArray(value)) { value.forEach(inspect); return }
       if (!value || typeof value !== "object") return
       for (const [key, nested] of Object.entries(value)) {
-        if (/api.?key|provider.?key|authorization|token|image|data.?url/i.test(key)) throw new Error("Sensitive assistant data cannot be sent")
+        if (/^(api.?key|provider.?key|authorization|token|access.?token|image_url|images|data.?url)$/i.test(key)) throw new Error("Sensitive assistant data cannot be sent")
         inspect(nested)
       }
     }
@@ -53,15 +61,15 @@ export function jazzThreadMessagesToWire(messages: readonly (ChatMessage & { ord
 /** Restore local chat keys while preserving every server-owned message field. */
 export function jazzThreadMessagesFromWire(messages: readonly ChatMessage[], scope: JazzChatScope, threadId: string): ChatMessage[] {
   if (!UUID.test(threadId)) throw new Error("Invalid assistant thread ID")
-  const key = "jazz-assistant:v2:" + [scope.subjectId, scope.accountId, scope.boardId, threadId].map(encodeURIComponent).join(":")
+  const key = jazzChatKey({...scope,conversationId:threadId})
   return messages.map(message => ({ ...message, chatUid: key }))
 }
 
 /** List server-authoritative threads for one Jazz board. */
-export async function listJazzAssistantThreads(boardId: string): Promise<ListResult> {
+export async function listJazzAssistantThreads(boardId: string, offset = 0): Promise<ListResult> {
   if (!UUID.test(boardId)) throw new Error("Invalid assistant thread scope")
-  const result = await request<ListResult>(`${ROOT}?scope_key=${encodeURIComponent(boardId)}`)
-  if (!Array.isArray(result.threads) || !result.threads.every(validThread) || (result.nextOffset !== null && !Number.isSafeInteger(result.nextOffset))) throw new Error("Invalid assistant threads response")
+  const result = await request<ListResult>(`${ROOT}?scope_key=${encodeURIComponent(boardId)}${offset ? "&offset="+offset : ""}`)
+  if (!Array.isArray(result.threads) || !result.threads.every(thread=>validThread(thread)&&thread.scopeKey===boardId) || (result.nextOffset !== null && !Number.isSafeInteger(result.nextOffset))) throw new Error("Invalid assistant threads response")
   return result
 }
 
@@ -84,5 +92,19 @@ export async function readJazzAssistantThread(threadId: string): Promise<ReadRes
 export async function mutateJazzAssistantThread(command: { threadId: string; expectedVersion: number; requestId: string; change: { kind: "merge"; messages: WireMessage[] } | { kind: "rename"; label: string } | { kind: "delete" } }): Promise<MutationResult> {
   const result = await request<MutationResult>(`${ROOT}/mutate`, { method: "POST", body: JSON.stringify(command) })
   if (!validThread(result.thread) || result.thread.threadId !== command.threadId || typeof result.replayed !== "boolean") throw new Error("Invalid assistant thread response")
+  return result
+}
+
+/** An online read is authoritative; the account-keyed cache is never a fallback for server history. */
+export async function readScopedJazzThread(scope: JazzChatScope, threadId: string) {
+  const identity = await currentJazzIdentity()
+  if (!identity || identity.id !== scope.subjectId || identity.accountId !== scope.accountId) throw new Error("Account changed")
+  const result = await readJazzAssistantThread(threadId)
+  const after = await currentJazzIdentity()
+  if (!after || after.id !== scope.subjectId || after.accountId !== scope.accountId || result.thread.scopeKey !== scope.boardId || result.thread.deleted)
+    throw new Error("Conversation unavailable")
+  const messages = jazzThreadMessagesFromWire(result.messages,scope,threadId)
+  const key = jazzChatKey({...scope,conversationId:threadId})
+  await (await getLocalStores()).chats.saveTranscript(key,key,messages,result.thread.label)
   return result
 }
