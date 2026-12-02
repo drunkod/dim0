@@ -47,7 +47,7 @@ describe("MiniAppMount readiness handshake", () => {
 
   it("probes until a trusted ready signal and ignores another window", async () => {
     render(<MiniAppMount noteId="note-a" source="export default () => null" />)
-    const iframe = screen.getByTestId("mini-app-iframe") as HTMLIFrameElement
+    const iframe = screen.getByTestId("mini-app-iframe")
     const postMessage = vi.spyOn(iframe.contentWindow!, "postMessage")
     await advance(1500)
     expect(probes(postMessage)).toBeGreaterThanOrEqual(3)
@@ -69,7 +69,7 @@ describe("MiniAppMount readiness handshake", () => {
 
   it("times out at fifteen seconds and retries with a fresh iframe probe", async () => {
     render(<MiniAppMount noteId="note-a" source="" />)
-    const firstIframe = screen.getByTestId("mini-app-iframe") as HTMLIFrameElement
+    const firstIframe = screen.getByTestId("mini-app-iframe")
     const firstPostMessage = vi.spyOn(firstIframe.contentWindow!, "postMessage")
 
     await advance(14999)
@@ -78,7 +78,7 @@ describe("MiniAppMount readiness handshake", () => {
     await advance(1)
     fireEvent.click(screen.getByRole("button", { name: /retry/i }))
 
-    const secondIframe = screen.getByTestId("mini-app-iframe") as HTMLIFrameElement
+    const secondIframe = screen.getByTestId("mini-app-iframe")
     expect(secondIframe).not.toBe(firstIframe)
     const secondPostMessage = vi.spyOn(secondIframe.contentWindow!, "postMessage")
     await advance(500)
@@ -87,7 +87,7 @@ describe("MiniAppMount readiness handshake", () => {
 
   it("cancels the probe and timeout timers on unmount", async () => {
     const view = render(<MiniAppMount noteId="note-a" source="" />)
-    const iframe = screen.getByTestId("mini-app-iframe") as HTMLIFrameElement
+    const iframe = screen.getByTestId("mini-app-iframe")
     const postMessage = vi.spyOn(iframe.contentWindow!, "postMessage")
     view.unmount()
     await advance(16000)
