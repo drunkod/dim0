@@ -1,6 +1,24 @@
 {
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "tables": {
+    "accountPreferenceActivity": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "accountPreferenceReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "accountPreferences": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "agentRuns": {
       "read": "false",
       "insert": "false",
