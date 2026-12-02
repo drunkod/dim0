@@ -39,7 +39,7 @@ import {
   updateCanvasEntity, deleteCanvasEntity,
   CanvasPermissionDenied, CanvasConflict, CanvasInvalid, CanvasHierarchyConflict, type CanvasPayload,
 } from "./canvas-entity-service.ts";
-import { getSharedAppletState, saveSharedAppletState } from "./applet-state-service.ts";
+import { getSharedAppletState, saveSharedAppletState, getSharedMiniAppState, saveSharedMiniAppState } from "./applet-state-service.ts";
 import { patchCanvasMarkdown, canvasFieldPatchSchema, CanvasPatchRequestConflict, CanvasPatchCommitUnknown } from "./canvas-versioned-patch.ts";
 import {
   patchTypedRecord,readTypedRecord,
@@ -451,6 +451,18 @@ export async function privateBoardRequest(
     }
     // Isolated applet runtime values live in their own Jazz rows, with
     // independent optimistic versions from the board geometry.
+    if(pathname==="/patchboard-private/api/mini-app-state"){
+      if(request.method==="GET"){
+        return json(await getSharedMiniAppState(db,boardIdSchema.parse(url.searchParams.get("board_id")),accountId,entityIdSchema.parse(url.searchParams.get("note_id"))));
+      }
+      if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
+      if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+      const parsed=z.object({board_id:boardIdSchema,note_id:entityIdSchema,expected_version:z.number().int().nonnegative(),
+        value:z.object({mini_app_value:z.unknown()}).strict()}).strict().parse(await safeJson(request,20480));
+      if(!Object.hasOwn(parsed.value,"mini_app_value"))return json({error:"INVALID_MINI_APP_STATE"},400);
+      return json(await saveSharedMiniAppState(db,{boardId:parsed.board_id,noteId:parsed.note_id,actorId:accountId,
+        expectedVersion:parsed.expected_version,value:parsed.value.mini_app_value}));
+    }
     if (pathname === "/patchboard-private/api/applet-state" && request.method === "GET") {
       const boardId = boardIdSchema.parse(url.searchParams.get("board_id"));
       const noteId = entityIdSchema.parse(url.searchParams.get("note_id"));
