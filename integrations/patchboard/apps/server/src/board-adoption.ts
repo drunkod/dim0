@@ -78,6 +78,7 @@ export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput): Pro
   };
 
   const result = await db.serializableTransaction(async tx => {
+    if(await tx.one(app.boardDeletionReceipts.where({id:input.boardId})))throw new BoardAdoptionConflict();
     const existing = await tx.one(app.boards.where({ id: input.boardId }));
     if (existing) {
       if (existing.ownerId !== input.actorId) throw new CanvasPermissionDenied();

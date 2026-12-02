@@ -1,4 +1,8 @@
 {
+  "Fit board": "Показать всю доску",
+  "Reset zoom to 100%": "Сбросить масштаб до 100%",
+  "Board contents": "Содержимое доски",
+  "Overview reached minimum zoom": "Достигнут минимальный масштаб. Часть доски за пределами экрана.",
   "Diagram not confirmed. Retry this action to check its status.": "Создание диаграммы не подтверждено. Повторите действие, чтобы проверить его статус.",
   "Original folder still exists. Retry in that folder.": "Исходная папка ещё существует. Повторите действие в ней.",
   "Original diagram creation confirmed": "Создание исходной диаграммы подтверждено",
@@ -334,5 +338,8 @@
   "Connecting…": "Подключение…",
   "Reconnecting…": "Переподключение…",
   "Disconnected — refresh to retry": "Соединение потеряно — обновите страницу",
-  "Board is full — try again later": "Доска переполнена — попробуйте позже"
+  "Board is full — try again later": "Доска переполнена — попробуйте позже",
+  "Retry deletion": "Повторить удаление",
+  "Could not delete board. Retry to safely check the same request.": "Не удалось удалить доску. Повторите попытку, чтобы проверить тот же запрос.",
+  "Delete this board for everyone? Shared access and its contents will be removed. This action cannot be undone.": "Удалить эту доску для всех? Общий доступ и содержимое будут удалены. Это действие нельзя отменить."
 }

@@ -1,8 +1,10 @@
 import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
 import {profileCutoverProof} from "./helpers/profile-cutover-proof.mjs";
+import {canvasGenerationProof} from "./helpers/canvas-generation-proof.mjs";
 import {canvasContainmentProof} from "./helpers/canvas-containment-proof.mjs";
 import {viewportVisionProof} from "./helpers/viewport-vision-proof.mjs";
 import {imageAssetProof} from "./helpers/image-asset-proof.mjs";
+import {boardDeletionProof} from "./helpers/board-deletion-proof.mjs";
 import {boardTitleProof} from "./helpers/board-title-proof.mjs";
 /** Persistent HTTPS Owner catalog rehearsal: normal private origin, non-temp store, no QA flags. */
 import assert from "node:assert/strict";
@@ -1366,8 +1368,10 @@ try{
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
     if(process.argv.includes("--local-board-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});
+    else if(process.argv.includes("--board-deletion"))await boardDeletionProof({owner,editor:await account("Deletion Editor"),viewer:await account("Deletion Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--note-revision"))await noteRevisionProof({owner,viewer:await account("Revision Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--profile-cutover"))await profileCutoverProof({owner,viewer:await account("Profile Viewer"),board,origin,api,authorize,connect,save});
+    else if(process.argv.includes("--canvas-generation"))await canvasGenerationProof({owner,board,origin,api,authorize,connect,success,evidence,diagnostics});
     else if(process.argv.includes("--canvas-containment"))await canvasContainmentProof({owner,board,origin,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--viewport-vision")){
       await viewportVisionProof({owner,board,origin,authorize,connect,success,save});

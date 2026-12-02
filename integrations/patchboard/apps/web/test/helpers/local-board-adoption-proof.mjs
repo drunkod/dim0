@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
 import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
 
@@ -85,7 +86,18 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     await expect(list(a).getByText(title,{exact:true})).toHaveCount(0,opt);
     await expect(a.getByRole("list",{name:"Your boards"}).getByText(title,{exact:true})).toHaveCount(1,opt);
     await navigateStyled(a,localUrl);await expect(a).toHaveURL(dir+"/"+id,opt);
-    await save("local-adoption-result",{boardId:id,requestReplay:true,secondTabEdit:true,processRestart:true,originalEntityId:entity.id,entityVersion:entity.version,oneBoard:true,oldRouteRedirect:true});
+    const deletion=await api(a,"boards/delete",{board_id:id,request_id:randomUUID()});
+    assert.equal(deletion.status,200);assert.equal(deletion.body.deleted,true);
+    const delayed=await api(a,"boards/adopt",first);
+    assert.equal(delayed.status,409);
+    assert.equal(delayed.body.error,"ADOPTION_REQUEST_CONFLICT");
+    assert.equal((await api(a,"boards/adopt/reconcile",tails[0])).status,403);
+    assert.equal((await api(a,"canvas?board_id="+id)).status,403);
+    assert.equal((await api(viewer.page,"canvas?board_id="+id)).status,403);
+    for(const person of [a,viewer.page])assert.ok(!(await api(person,"boards")).body.boards.some(row=>row.board_id===id));
+    const denied=await mcp.callTool({name:"get_canvas_entity",arguments:{board_id:id,entity_id:entity.id}}).catch(()=>({isError:true}));
+    assert.equal(denied.isError,true);
+    await save("local-adoption-result",{boardId:id,requestReplay:true,secondTabEdit:true,processRestart:true,originalEntityId:entity.id,entityVersion:entity.version,oneBoard:true,oldRouteRedirect:true,deletedBoardCannotBeReadopted:true,deletedBoardReadDenied:true});
     console.log("LOCAL_ADOPTION_PASS",id,entity.version);
   }finally{releaseCommit?.();await b?.close();await mcp?.close()}
 }
