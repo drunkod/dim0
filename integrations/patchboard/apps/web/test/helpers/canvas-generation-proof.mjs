@@ -3,6 +3,7 @@ import {randomUUID} from "node:crypto";
 import {readFile,writeFile} from "node:fs/promises";
 import {join} from "node:path";
 import {expect} from "@playwright/test";
+import {navigateStyled} from "./styled-navigation.mjs";
 
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
@@ -74,7 +75,7 @@ export async function canvasGenerationProof({board,origin,owner,api,authorize,co
   const call=(name,args)=>client.callTool({name,arguments:args}).then(success);
   const fit=()=>page.getByRole("button",{name:/Fit board|Показать всю доску/});
   await page.setViewportSize({width:1192,height:756});
-  await page.goto(url);
+  await navigateStyled(page,url);
   await expect(fit()).toBeVisible({timeout:30000});
   await pause(500);
   const initial=await geometry(page);
@@ -125,7 +126,7 @@ export async function canvasGenerationProof({board,origin,owner,api,authorize,co
     await expect.poll(async()=>(await geometry(page)).z).toBe(1);
     await pause(350);
     const manual=await geometry(page);
-    await page.reload();
+    await navigateStyled(page,page.url());
     await expect.poll(async()=>(await geometry(page)).z,{timeout:30000}).toBe(1);
     await pause(800);
     const restored=await geometry(page);
@@ -136,12 +137,12 @@ export async function canvasGenerationProof({board,origin,owner,api,authorize,co
   await step("explicit fit and reload",async()=>{
     await fit().click();
     await checkFit("explicit-fit");
-    await page.reload();
+    await navigateStyled(page,page.url());
     await checkFit("reload-overview");
   });
   await step("deep link takes precedence",async()=>{
     const target=entities.find(e=>e.key==="artifact").payload;
-    await page.goto(url+"?center="+target.id);
+    await navigateStyled(page,url+"?center="+target.id);
     await expect.poll(async()=>(await geometry(page)).z,{timeout:30000}).toBe(1);
     await pause(1000);
     const g=await geometry(page);
@@ -183,7 +184,7 @@ export async function canvasGenerationProof({board,origin,owner,api,authorize,co
     assert.ok(cameraEqual(await geometry(page),manual),"completion overrode manual pan");
     assert.equal((await cameraTrace(page)).length,atPan);
     const panTrace=await cameraTrace(page);
-    await page.reload();await expect(fit()).toBeVisible({timeout:30000});
+    await navigateStyled(page,page.url());await expect(fit()).toBeVisible({timeout:30000});
     await expect.poll(async()=>cameraEqual(await geometry(page),manual)).toBe(true);
     trace.push({label:"manual-pan-during-generation",camera:panTrace,manual});
   });
