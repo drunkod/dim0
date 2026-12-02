@@ -1,3 +1,4 @@
+import { fulfillContextSummary } from "./context-summary-fixture.mjs"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { expect } from "@playwright/test"
@@ -33,6 +34,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   let turn = 0
   await page.route("https://api.openai.com/v1/chat/completions", async route => {
     const body = route.request().postDataJSON()
+    if(await fulfillContextSummary(route,body))return
     assert.deepEqual(body.tools.map(t => t.function.name).sort(), Object.keys(peers).sort())
     if(turn===0)assert.ok(body.messages.at(-1).content.includes('"board_title":"'+descriptor.boards[0].title+'"'))
     for (const peer of Object.values(peers)) assert.ok(externalTools.has(peer), peer)
@@ -145,6 +147,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.unroute("https://api.openai.com/v1/chat/completions")
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model = route.request().postDataJSON()
+    if(await fulfillContextSummary(route,model))return
     assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
     let delta
     if(bodyTurn++===0){
@@ -203,6 +206,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.unroute("https://api.openai.com/v1/chat/completions")
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model = route.request().postDataJSON()
+    if(await fulfillContextSummary(route,model))return
     assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
     if(folderTurn>0){
       const result=JSON.parse(model.messages.at(-1).content)
@@ -257,6 +261,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.unroute("https://api.openai.com/v1/chat/completions")
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
+    if(await fulfillContextSummary(route,model))return
     assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
     let delta
     if(moveTurn++===0){
@@ -306,6 +311,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.unroute("https://api.openai.com/v1/chat/completions")
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
+    if(await fulfillContextSummary(route,model))return
     assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
     let delta
     if(deleteTurn++===0){
@@ -342,6 +348,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.unroute("https://api.openai.com/v1/chat/completions")
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
+    if(await fulfillContextSummary(route,model))return
     assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
     let delta
     if(linkTurn++===0){
@@ -385,6 +392,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.unroute("https://api.openai.com/v1/chat/completions")
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
+    if(await fulfillContextSummary(route,model))return
     assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
     let delta
     if(groupTurn++===0){
@@ -431,6 +439,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.unroute("https://api.openai.com/v1/chat/completions")
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
+    if(await fulfillContextSummary(route,model))return
     assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
     if(appletTurn===1){
       const guide=JSON.parse(model.messages.at(-1).content)
@@ -484,6 +493,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.unroute("https://api.openai.com/v1/chat/completions")
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
+    if(await fulfillContextSummary(route,model))return
     assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
     if(diagramTurn===1){
       const guide=JSON.parse(model.messages.at(-1).content)
@@ -517,6 +527,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.unroute("https://api.openai.com/v1/chat/completions")
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
+    if(await fulfillContextSummary(route,model))return
     assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
     let delta
     if(layoutTurn++===0){
@@ -597,6 +608,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.unroute("https://api.openai.com/v1/chat/completions")
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
+    if(await fulfillContextSummary(route,model))return
     const prior=model.messages.slice(0,-1).map(m=>m.content).join("\n")
     if(resumed===0){
       assert.match(prior,/Layout parity complete/)
@@ -684,6 +696,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.unroute("https://api.openai.com/v1/chat/completions")
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
+    if(await fulfillContextSummary(route,model))return
     assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
     let delta
     if(docTurn===0){
@@ -723,6 +736,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.unroute("https://api.openai.com/v1/chat/completions")
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
+    if(await fulfillContextSummary(route,model))return
     let delta
     if(formatTurn===0){
       delta={tool_calls:[{index:0,id:"format-write",type:"function",function:{name:"format_canvas_entity",arguments:JSON.stringify(formatInput)}}]}
@@ -787,6 +801,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
     await page.unroute("https://api.openai.com/v1/chat/completions")
     await page.route("https://api.openai.com/v1/chat/completions",async route=>{
       const model=route.request().postDataJSON()
+      if(await fulfillContextSummary(route,model))return
       let delta
       if(turn===0){
         delta={tool_calls:[{index:0,id:"artifact-create",type:"function",function:{name:entry.tool,arguments:JSON.stringify(entry.args)}}]}
@@ -837,6 +852,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.unroute("https://api.openai.com/v1/chat/completions")
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
+    if(await fulfillContextSummary(route,model))return
     assert.equal(model.model,"fixture-reloaded-model")
     assert.ok(route.request().headers().authorization==="Bearer synthetic-test-key")
     assert.ok(!JSON.stringify(model.messages).includes("synthetic-test-key"))
