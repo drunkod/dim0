@@ -1,0 +1,379 @@
+diff --git a/packages/core/src/edges/draw.ts b/packages/core/src/edges/draw.ts
+index 1f36773..7b4c51d 100644
+--- a/packages/core/src/edges/draw.ts
++++ b/packages/core/src/edges/draw.ts
+@@ -37,8 +37,6 @@ const DEFAULT_EDGE_STYLE: Required<
+   targetArrowhead: 'arrow-filled',
+ }
+ 
+-const STROKE_VISIBILITY_THRESHOLD_PX = 0.5
+-
+ /** Below this on-screen length, an arrowhead is invisible noise; skip it. */
+ const ARROWHEAD_VISIBILITY_THRESHOLD_PX = 2
+ 
+@@ -83,7 +81,11 @@ export const drawEdge = (
+     typeof style?.strokeWidth === 'number'
+       ? style.strokeWidth
+       : ((theme?.('strokeWidth') as number | undefined) ?? DEFAULT_EDGE_STYLE.strokeWidth)
+-  if (strokeWidth * scale < STROKE_VISIBILITY_THRESHOLD_PX) return
++  if (!Number.isFinite(strokeWidth) || strokeWidth <= 0 || !Number.isFinite(scale) || scale <= 0) return
++  // A continuous floor for every positive-width connector, at every zoom.
++  // Never inflate arrowheads, the stored style or hit geometry.
++  const zoom = opts?.zoom ?? scale
++  const bodyWidth = Math.max(strokeWidth, 1 / (Number.isFinite(zoom) && zoom > 0 ? zoom : scale))
+ 
+   const strokeColor =
+     typeof style?.strokeColor === 'string'
+@@ -137,7 +139,7 @@ export const drawEdge = (
+     clipped.push(lineEnd)
+ 
+     const seed = edge.id ? (seedFromId(edge.id) % 2147483646) + 1 : 1337
+-    const path = getOrBuildFreehandPath(clipped, strokeWidth, seed)
++    const path = getOrBuildFreehandPath(clipped, bodyWidth, seed)
+     if (path) {
+       ctx.save()
+       ctx.fillStyle = strokeColor
+@@ -162,10 +164,10 @@ export const drawEdge = (
+ 
+   ctx.save()
+   ctx.strokeStyle = strokeColor
+-  ctx.lineWidth = strokeWidth
++  ctx.lineWidth = bodyWidth
+   ctx.lineCap = 'round'
+   ctx.lineJoin = 'round'
+-  ctx.setLineDash(dashPatternFor(style?.strokeStyle, strokeWidth))
++  ctx.setLineDash(dashPatternFor(style?.strokeStyle, bodyWidth))
+   ctx.beginPath()
+   ctx.moveTo(lineStart.x, lineStart.y)
+   // Adaptive sampling: stride through the cached polyline at low zoom.
+diff --git a/packages/core/src/edit/auto-fit.ts b/packages/core/src/edit/auto-fit.ts
+index ea0f78d..e7e4481 100644
+--- a/packages/core/src/edit/auto-fit.ts
++++ b/packages/core/src/edit/auto-fit.ts
+@@ -1,3 +1,4 @@
++import { contentBounds } from "../render/shapes/content-bounds"
+ import { estimateMarkdownContentHeight, getLineHeightPx } from '../text'
+ import type { Node } from '../types'
+ 
+@@ -34,16 +35,27 @@ export const computeAutoFitHeight = (node: Node): number => {
+   const oneLine = getLineHeightPx(fontSize)
+   const content = node.content ?? ''
+   if (!content.trim()) return oneLine
+-  return Math.max(
+-    oneLine,
+-    estimateMarkdownContentHeight({
+-      text: content,
+-      width: node.w,
+-      fontFamily: node.style?.fontFamily,
+-      fontSize,
+-      textStyle: node.style?.textStyle,
+-    }),
+-  )
++  // Some inscribed rectangles depend on height as well as width. Solve
++  // for the smallest sufficient outer height using the actual shape layout.
++  const fits = (h: number) => {
++    const box = contentBounds({ ...node, h })
++    const needed = estimateMarkdownContentHeight({ text: content, width: box.w,
++      fontFamily: node.style?.fontFamily, fontSize, textStyle: node.style?.textStyle })
++    return box.h >= Math.max(oneLine, needed)
++  }
++  const box = contentBounds(node)
++  if (box.w === node.w && box.h === node.h)
++    return Math.max(oneLine, estimateMarkdownContentHeight({text: content, width: box.w,
++      fontFamily: node.style?.fontFamily, fontSize, textStyle: node.style?.textStyle}))
++  let low = 0
++  let high = Math.ceil(Math.max(oneLine, node.h))
++  while (high < 1e7 && !fits(high)) high *= 2
++  while (high - low > 1) {
++    const mid = Math.floor((high + low) / 2)
++    if (fits(mid)) high = mid
++    else low = mid
++  }
++  return Math.ceil(high)
+ }
+ 
+ /**
+diff --git a/packages/core/src/export/png.ts b/packages/core/src/export/png.ts
+index f1669f7..ace9e41 100644
+--- a/packages/core/src/export/png.ts
++++ b/packages/core/src/export/png.ts
+@@ -1,3 +1,4 @@
++import { contentBounds } from '../render/shapes/content-bounds'
+ import { computeEdgeGeometry } from '../edges'
+ import { drawEdge } from '../edges/draw'
+ import type { RenderEnv } from '../node-types'
+@@ -235,11 +236,13 @@ const paintContent = (ctx: CanvasRenderingContext2D, node: Node): void => {
+   const fontSize = style?.fontSize ?? 'M'
+   // Same readability skip as the live renderer.
+   if (getFontSizePx(fontSize) * 1 < MIN_READABLE_FONT_PX) return
++  const b = contentBounds(node)
++  if (b.w <= 0 || b.h <= 0) return
+   const bitmap = getOrRenderTextBitmap({
+     id: node.id,
+     text: node.content,
+-    width: node.w,
+-    height: node.h,
++    width: b.w,
++    height: b.h,
+     zoom: 1,
+     dpr: 2,
+     isMoving: false,
+@@ -251,7 +254,7 @@ const paintContent = (ctx: CanvasRenderingContext2D, node: Node): void => {
+     highlightColor: DEFAULT_HIGHLIGHT_COLOR,
+   })
+   if (!bitmap) return
+-  ctx.drawImage(bitmap.canvas, 0, 0, node.w, node.h)
++  ctx.drawImage(bitmap.canvas, b.x, b.y, b.w, b.h)
+ }
+ 
+ const toBlob = (canvas: HTMLCanvasElement): Promise<Blob> =>
+diff --git a/packages/core/src/export/svg.ts b/packages/core/src/export/svg.ts
+index 1ec3d2b..ca26549 100644
+--- a/packages/core/src/export/svg.ts
++++ b/packages/core/src/export/svg.ts
+@@ -3,7 +3,8 @@ import { computeEdgeGeometry } from '../edges'
+ import { outlineFromInk, readInkData } from '../ink'
+ import { nodeAABB } from '../spatial'
+ import type { CanvasStore } from '../store'
+-import { getFontSizePx, getFontStack } from '../text'
++import { contentBounds } from '../render/shapes/content-bounds'
++import { DEFAULT_HIGHLIGHT_COLOR, DEFAULT_TEXT_COLOR, getOrRenderTextBitmap, getFontSizePx, getFontStack, tokenize, layoutTokens } from '../text'
+ import type { Edge, IconNodeData, ImageNodeData, Node, NodeId } from '../types'
+ 
+ /**
+@@ -242,6 +243,17 @@ const renderShapeSvg = (
+ 
+ const renderTextSvg = (node: Node): string => {
+   if (!node.content || !node.content.trim()) return ''
++  const b = contentBounds(node)
++  if (b.w <= 0 || b.h <= 0) return ''
++  if (b.x || b.y || b.w !== node.w || b.h !== node.h) {
++    const s = node.style
++    const bitmap = getOrRenderTextBitmap({id: node.id, text: node.content,
++      width: b.w, height: b.h, zoom: 1, dpr: 2, isMoving: false,
++      align: s?.textAlign ?? 'center', fontFamily: s?.fontFamily ?? 'handwriting',
++      fontSize: s?.fontSize ?? 'M', textStyle: s?.textStyle ?? 'normal',
++      textColor: s?.textColor ?? DEFAULT_TEXT_COLOR, highlightColor: DEFAULT_HIGHLIGHT_COLOR})
++    if (bitmap) return `<g><title>${escapeText(stripMarkdown(node.content))}</title><image x="${node.x+b.x}" y="${node.y+b.y}" width="${b.w}" height="${b.h}" preserveAspectRatio="none" href="${bitmap.canvas.toDataURL('image/png')}" /></g>`
++  }
+   const fontSize = getFontSizePx(node.style?.fontSize ?? 'M')
+   const family = getFontStack(node.style?.fontFamily ?? 'handwriting')
+   const color = node.style?.textColor ?? '#1f2937'
+@@ -249,17 +261,20 @@ const renderTextSvg = (node: Node): string => {
+   const anchor = align === 'left' ? 'start' : align === 'right' ? 'end' : 'middle'
+   // Plain text — see header doc. Strip markdown syntax for legibility
+   // (so '**bold**' renders as 'bold' not '**bold**').
+-  const lines = node.content.split('\n').map(stripMarkdown)
+-  const cx = node.x + (align === 'left' ? 8 : align === 'right' ? node.w - 8 : node.w / 2)
++  const lines = layoutTokens(tokenize(node.content), {
++    width: b.w, fontFamily: node.style?.fontFamily ?? 'handwriting',
++    fontSize: node.style?.fontSize ?? 'M', textStyle: node.style?.textStyle ?? 'normal',
++  }).map(line => line.kind === 'rule' ? '—' : line.runs.map(run => run.text).join(''))
++  const cx = node.x + b.x + (align === 'left' ? 0 : align === 'right' ? b.w : b.w / 2)
+   const totalH = lines.length * fontSize * 1.25
+-  const startY = node.y + (node.h - totalH) / 2 + fontSize * 0.8
++  const startY = node.y + b.y + (b.h - totalH) / 2 + fontSize * 0.8
+   const tspans = lines
+     .map(
+       (line, i) =>
+         `<tspan x="${cx}" y="${startY + i * fontSize * 1.25}">${escapeText(line)}</tspan>`,
+     )
+     .join('')
+-  return `<text fill="${escapeAttr(color)}" font-family="${escapeAttr(family)}" font-size="${fontSize}" text-anchor="${anchor}">${tspans}</text>`
++  return `<text fill="${escapeAttr(color)}" font-family="${escapeAttr(family)}" font-size="${fontSize}" text-anchor="${anchor}"><title>${escapeText(stripMarkdown(node.content))}</title>${tspans}</text>`
+ }
+ 
+ const renderEdgeSvg = (edge: Edge, store: CanvasStore): string => {
+diff --git a/packages/core/src/index.ts b/packages/core/src/index.ts
+index d04b66b..8ab34c9 100644
+--- a/packages/core/src/index.ts
++++ b/packages/core/src/index.ts
+@@ -26,3 +26,5 @@ export * from './export'
+ export * from './ai'
+ export * from './assets'
+ export * from './extension'
++
++export { contentBounds } from './render/shapes/content-bounds'
+diff --git a/packages/core/src/render/paint-frame.ts b/packages/core/src/render/paint-frame.ts
+index 6118297..f0d1964 100644
+--- a/packages/core/src/render/paint-frame.ts
++++ b/packages/core/src/render/paint-frame.ts
+@@ -60,7 +60,7 @@ export const paintFrameNode = (
+   ctx.textBaseline = 'bottom'
+   ctx.textAlign = 'left'
+   ctx.font = `500 ${labelPx}px system-ui, -apple-system, sans-serif`
+-  ctx.fillText(label, 0, -gapPx)
++  ctx.fillText(label, 0, -gapPx, node.w)
+ 
+   if (needsScope) ctx.restore()
+ }
+diff --git a/packages/core/src/render/shapes/content-bounds.ts b/packages/core/src/render/shapes/content-bounds.ts
+index f7a937b..3abcada 100644
+--- a/packages/core/src/render/shapes/content-bounds.ts
++++ b/packages/core/src/render/shapes/content-bounds.ts
+@@ -15,7 +15,7 @@ export type ContentBounds = { x: number; y: number; w: number; h: number }
+ 
+ const SQRT2_INV = 1 / Math.SQRT2
+ 
+-export const contentBounds = (node: Node): ContentBounds => {
++const shapeInterior = (node: Node): ContentBounds => {
+   const { w, h } = node
+   switch (node.type) {
+     case 'capsule': {
+@@ -63,3 +63,14 @@ export const contentBounds = (node: Node): ContentBounds => {
+       return { x: 0, y: 0, w, h }
+   }
+ }
++
++const paddedTypes = new Set(['rect', 'layered-rect', 'tag', 'capsule', 'thought-cloud'])
++
++export const contentBounds = (node: Node): ContentBounds => {
++  const box = shapeInterior(node)
++  if (!paddedTypes.has(node.type)) return box
++  const pad = (node.type === 'tag' ? 6 : 12) + Math.max(0, node.style?.strokeWidth ?? 2) / 2
++  const dx = Math.min(pad, box.w / 4)
++  const dy = Math.min(pad, box.h / 4)
++  return {x: box.x + dx, y: box.y + dy, w: box.w - 2*dx, h: box.h - 2*dy}
++}
+diff --git a/packages/core/src/text/estimate-height.ts b/packages/core/src/text/estimate-height.ts
+index 9a56acd..95765bc 100644
+--- a/packages/core/src/text/estimate-height.ts
++++ b/packages/core/src/text/estimate-height.ts
+@@ -44,7 +44,7 @@ export const estimateMarkdownContentHeight = ({
+   const normalizedText = text.trim()
+   if (!normalizedText) return 0
+ 
+-  const resolvedWidth = Math.max(40, Math.ceil(width))
++  const resolvedWidth = Math.max(1, Math.ceil(width))
+   const lines = layoutTokens(tokenize(text), {
+     width: resolvedWidth,
+     fontFamily,
+diff --git a/packages/core/src/text/layout.ts b/packages/core/src/text/layout.ts
+index b998ee1..313bceb 100644
+--- a/packages/core/src/text/layout.ts
++++ b/packages/core/src/text/layout.ts
+@@ -77,7 +77,7 @@ const wrapCodeLine = (line: string, opts: LayoutOptions, maxWidth: number): stri
+  * Turns tokens into drawable lines. Output consumed by the canvas paint pass.
+  */
+ export const layoutTokens = (tokens: Token[], opts: LayoutOptions): LayoutLine[] => {
+-  const maxWidth = Math.max(40, opts.width)
++  const maxWidth = Math.max(1, opts.width)
+ 
+   const lines: LayoutLine[] = []
+   let currentRuns: StyledRun[] = []
+@@ -155,17 +155,8 @@ export const layoutTokens = (tokens: Token[], opts: LayoutOptions): LayoutLine[]
+           fontSize: opts.fontSize,
+           textStyle: opts.textStyle,
+         })
+-        if (cursorX > 0 && nextWidth > maxWidth) {
+-          if (part) {
+-            currentRuns.push({ text: part, type })
+-            cursorX += measureText({
+-              text: part,
+-              type,
+-              fontFamily: opts.fontFamily,
+-              fontSize: opts.fontSize,
+-              textStyle: opts.textStyle,
+-            })
+-          }
++        if (part && nextWidth > maxWidth) {
++          currentRuns.push({ text: part, type })
+           pushLine()
+           part = ch
+         } else {
+diff --git a/packages/core/tests/shape-text-insets.test.ts b/packages/core/tests/shape-text-insets.test.ts
+new file mode 100644
+index 0000000..2abb801
+--- /dev/null
++++ b/packages/core/tests/shape-text-insets.test.ts
+@@ -0,0 +1,25 @@
++import { expect, test } from 'vitest'
++import { layoutTokens, tokenize } from '../src/text'
++import { asNodeId, type Node } from '../src/types'
++import { contentBounds } from '../src/render/shapes/content-bounds'
++
++const node: Node = {id: asNodeId('sample'), type:'rect', x:0, y:0, w:160, h:60,
++  angle:0, groups:[], z:0, content:'Статус A', style:{strokeWidth:4}}
++
++test('ordinary card reserves 12 world pixels inside the stroke', () => {
++  expect(contentBounds(node)).toEqual({x:14,y:14,w:132,h:32})
++})
++test('tiny cards retain a positive text area; plain text keeps its original box', () => {
++  expect(contentBounds({...node,w:8,h:4})).toEqual({x:2,y:1,w:4,h:2})
++  expect(contentBounds({...node,type:'text'})).toEqual({x:0,y:0,w:160,h:60})
++})
++
++test('long bold identifiers wrap inside the padded box without losing characters', () => {
++  const identifier = 'DocumentVeryLongIdentifierConfiguration2026'
++  const lines = layoutTokens(tokenize('**' + identifier + '**'), {
++    width: 70, fontFamily: 'sans-serif', fontSize: 'M', textStyle: 'normal',
++  }).filter(line => line.kind === 'text')
++  expect(lines.length).toBeGreaterThan(1)
++  expect(lines.flatMap(line => line.runs).map(run => run.text).join('')).toBe(identifier)
++  expect(lines.flatMap(line => line.runs).every(run => run.type === 'bold')).toBe(true)
++})
+diff --git a/packages/core/tests/shape-text-insets.browser.test.ts b/packages/core/tests/shape-text-insets.browser.test.ts
+new file mode 100644
+index 0000000..80d3c5e
+--- /dev/null
++++ b/packages/core/tests/shape-text-insets.browser.test.ts
+@@ -0,0 +1,59 @@
++import { expect, test } from 'vitest'
++import { asEdgeId, asNodeId, type Node } from '../src/types'
++import { createCanvasStore } from '../src/store'
++import { contentBounds } from '../src/render/shapes/content-bounds'
++import { exportSelectionSvg, exportSelection } from '../src/export'
++import { layoutTokens, measureText, tokenize } from '../src/text'
++import { computeAutoFitHeight } from '../src/edit/auto-fit'
++import { drawEdge } from '../src/edges/draw'
++
++test('padded rotated shape preserves its text geometry in SVG and PNG', async () => {
++  const node: Node = {id:asNodeId('sample'),type:'rect',x:10,y:15,w:160,h:240,angle:0.2,z:0,groups:[],
++    content:'**Документ / Document**\nLongIdentifierConfiguration2026',style:{strokeWidth:4,fontFamily:'sans-serif',fontSize:'M',textAlign:'left'}}
++  const store=createCanvasStore()
++  store.addNode(node)
++  store.setSelection([node.id])
++  const actual=store.getNode(node.id)!
++  const box=contentBounds(actual)
++  const doc=new DOMParser().parseFromString(exportSelectionSvg(store,{padding:0}),'image/svg+xml')
++  const img=doc.querySelector('image')!
++  expect(img).not.toBeNull()
++  expect(Number(img.getAttribute('x'))).toBe(actual.x+box.x)
++  expect(Number(img.getAttribute('y'))).toBe(actual.y+box.y)
++  expect(Number(img.getAttribute('width'))).toBe(box.w)
++  expect(Number(img.getAttribute('height'))).toBe(box.h)
++  expect(img.getAttribute('href')).toMatch(/^data:image\/png;base64,/)
++  expect(doc.querySelector('title')?.textContent).toContain('Документ / Document')
++  expect(doc.querySelector('g[transform^="rotate"]')).not.toBeNull()
++  const png=await exportSelection(store)
++  expect(png.type).toBe('image/png')
++  expect(png.size).toBeGreaterThan(100)
++  const opts={width:70,fontFamily:'sans-serif' as const,fontSize:'M' as const,textStyle:'normal' as const}
++  const lines=layoutTokens(tokenize('**ДокументДлинныйИдентификаторConfiguration**'),opts)
++  expect(lines.length).toBeGreaterThan(1)
++  for(const line of lines){
++    if(line.kind!=='text')continue
++    expect(line.runs.reduce((total,run)=>total+measureText({...opts,text:run.text,type:run.type}),0)).toBeLessThanOrEqual(opts.width+1)
++  }
++  expect(computeAutoFitHeight({...node,w:85,h:35,type:'tag'})).toBeGreaterThan(35)
++})
++
++test('positive-width connectors remain visible continuously across both old thresholds at DPR 1', () => {
++  const store=createCanvasStore()
++  const edge={id:asEdgeId('overview'),source:{worldPoint:{x:10,y:50}},target:{worldPoint:{x:300,y:50}},pathStyle:'straight' as const,z:0,groups:[],style:{strokeWidth:1,strokeColor:'#000000'}}
++  store.addEdge(edge)
++  const geom=store.getEdgeGeometry(edge.id)!
++  const canvas=document.createElement('canvas')
++  canvas.width=400; canvas.height=120
++  const ctx=canvas.getContext('2d')!
++  for(const zoom of [0.05,0.23,0.34,0.349,0.35,0.351,0.4,0.49,0.499,0.5,0.501,0.75,1,1.5]){
++    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,400,120)
++    ctx.scale(zoom,zoom)
++    drawEdge(ctx,edge,geom,null,null,zoom,undefined,{zoom,dpr:1})
++    const pixels=ctx.getImageData(Math.floor(100*zoom),Math.max(0,Math.floor(50*zoom)-2),1,5).data
++    expect(Array.from(pixels).some((a,i)=>i%4===3&&a>0),String(zoom)).toBe(true)
++  }
++  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,400,120)
++  drawEdge(ctx,{...edge,style:{strokeWidth:0}},geom,null,null,1)
++  expect(ctx.getImageData(100,50,1,1).data[3]).toBe(0)
++})
