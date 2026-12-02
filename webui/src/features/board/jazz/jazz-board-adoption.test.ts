@@ -1,0 +1,99 @@
+import { describe, expect, it, vi } from "vitest"
+import type { BoardContent } from "@/features/board/model"
+import { adoptCapturedJazzBoard, jazzAdoptionPayload, type JazzBoardAdoptionDependencies, type JazzAdoptionCommand } from "./jazz-board-adoption"
+
+const board = (nodes: BoardContent["nodes"] = [], edges: BoardContent["edges"] = []): BoardContent => ({
+  schemaVersion: 1 as BoardContent["schemaVersion"], nodes, edges, groups: [],
+})
+
+function node(id: string, patch: Record<string, unknown> = {}) {
+  return {
+    id, type: "rectangle", x: 1, y: 2, w: 100, h: 80, z: 0, angle: 0,
+    content: "body", style: {}, groups: [],
+    data: { noteType: "note", styleType: "rectangle", version: 3, graphUid: "old", properties: {}, ...patch },
+  } as unknown as BoardContent["nodes"][number]
+}
+
+const makeDeps = (overrides: Partial<JazzBoardAdoptionDependencies> = {}) => {
+  let local = { content: board([node("node-a")]), seq: 4 }
+  const command: JazzAdoptionCommand = {
+    boardId: "board-id", actorId: "actor-id", title: "Board", requestId: "request-1", capturedSeq: 4,
+    entities: jazzAdoptionPayload(local.content, "board-id"),
+  }
+  let saved: import("./jazz-board-adoption").JazzAdoptionJournal | undefined
+  const deps: JazzBoardAdoptionDependencies = {
+    boardId: "board-id", actorId: "actor-id", title: "Board",
+    hasExclusiveWriterFence: () => true,
+    withWriterFence: async run => run(),
+    flushPersistence: async () => {},
+    capture: async () => local,
+    current: async () => local,
+    requestId: () => "request-1",
+    loadJournal: async () => saved,
+    saveJournal: async value => { saved = value },
+    send: async request => {
+      expect(request.requestId).toBe(command.requestId)
+      return { boardId: "board-id", adopted: true, capturedSeq: request.capturedSeq, entityCount: request.entities.length }
+    },
+    confirmRegistryFlip: vi.fn(async () => {}),
+    ...overrides,
+  }
+  return { deps, command, getLocal: () => local, setLocal: (next: typeof local) => { local = next }, getJournal: () => saved }
+}
+
+describe("Jazz board adoption", () => {
+  it("converts every node and edge with original IDs and forced board identity", () => {
+    const source = board([node("node-a"), node("node-b")], [{
+      id: "edge-a", source: { nodeId: "node-a", localOffset: { x: 0, y: 0 } },
+      target: { nodeId: "node-b", localOffset: { x: 1, y: 1 } }, groups: [], style: {},
+    } as unknown as BoardContent["edges"][number]])
+    const entities = jazzAdoptionPayload(source, "canonical-board")
+    expect(entities.map(entity => entity.payload.id)).toEqual(["node-a", "node-b", "edge-a"])
+    expect(entities.every(entity => entity.payload.graphUid === "canonical-board")).toBe(true)
+  })
+
+  it("requires a genuine exclusive writer fence", async () => {
+    const { deps } = makeDeps({ hasExclusiveWriterFence: () => false })
+    expect(await adoptCapturedJazzBoard(deps)).toMatchObject({ status: "blocked", reason: "fence-unavailable" })
+  })
+
+  it("flushes before final capture so edits made while waiting are included", async () => {
+    const { deps, setLocal } = makeDeps()
+    deps.flushPersistence = async () => { setLocal({ content: board([node("node-a"), node("node-b")]), seq: 5 }) }
+    const outcome = await adoptCapturedJazzBoard(deps)
+    expect(outcome).toMatchObject({ status: "adopted", receipt: { capturedSeq: 5, entityCount: 2 } })
+  })
+
+  it("retries the frozen pending command after a lost response", async () => {
+    const { deps, getJournal, command } = makeDeps()
+    let attempts = 0
+    deps.send = async () => {
+      attempts++
+      if (attempts === 1) throw new Error("response lost")
+      return { boardId: command.boardId, adopted: true, capturedSeq: command.capturedSeq, entityCount: command.entities.length }
+    }
+    expect((await adoptCapturedJazzBoard(deps)).status).toBe("failed")
+    const pending = getJournal()
+    expect(pending?.state).toBe("pending")
+    expect((await adoptCapturedJazzBoard(deps)).status).toBe("adopted")
+    expect(getJournal()?.command).toEqual(pending?.command)
+  })
+
+  it("blocks registry flip when a newer local tail exists", async () => {
+    const { deps, setLocal } = makeDeps()
+    deps.send = async request => {
+      setLocal({ content: board([node("node-a"), node("late-edit")]), seq: request.capturedSeq + 1 })
+      return { boardId: "board-id", adopted: true, capturedSeq: request.capturedSeq, entityCount: request.entities.length }
+    }
+    expect(await adoptCapturedJazzBoard(deps)).toMatchObject({ status: "blocked", reason: "newer-local-edits" })
+    expect(deps.confirmRegistryFlip).not.toHaveBeenCalled()
+    expect(deps.loadJournal && (await deps.loadJournal())?.state).toBe("pending")
+  })
+
+  it("retains the local board and pending command when sending fails", async () => {
+    const { deps, getJournal } = makeDeps({ send: async () => { throw new Error("offline") } })
+    expect((await adoptCapturedJazzBoard(deps)).status).toBe("failed")
+    expect(getJournal()?.state).toBe("pending")
+    expect(deps.confirmRegistryFlip).not.toHaveBeenCalled()
+  })
+})

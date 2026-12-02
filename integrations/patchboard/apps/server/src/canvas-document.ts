@@ -1,3 +1,4 @@
+import {assertUnreservedCanvasId} from "./canvas-note-revisions.ts";
 import {z} from "zod";
 import {PersistedWriteRejectedError,WriteWaitTimeoutError,type Db,type JsonValue} from "jazz-tools";
 import {app} from "@patchboard/jazz-schema";
@@ -60,6 +61,7 @@ export async function writeCanvasDocument(db:Db,boardId:string,actorId:string,ra
     const prior=await t.one(app.canvasBatchReceipts.where({id:op.receiptId}));
     if(prior)return replay(prior);
     const old=await t.one(app.canvasEntities.where({id:key}));
+    if(old?.deleted)throw new CanvasConflict();
     const text=await t.one(app.canvasDocumentTexts.where({id:key}));
     if(old&&old.boardId!==boardId||text&&text.boardId!==boardId)throw new CanvasPermissionDenied();
     if(input.expected_version===0?!!old||!!text:!old||old.version!==input.expected_version)
@@ -67,7 +69,7 @@ export async function writeCanvasDocument(db:Db,boardId:string,actorId:string,ra
     const previous=old?projectCanvasEntity(old):null;
     if(previous&&(previous.id!==input.id||previous.kind!=="node"||previous.payload.type!=="document"))
       throw new CanvasInvalid("Document replacement requires an existing document ID");
-    const rows=await t.all(app.canvasEntities.where({boardId,kind:"node"}));
+    const rows=await t.all(app.canvasEntities.where({boardId,kind:"node",deleted:false }));
     if(rows.some(row=>row.id!==key&&projectCanvasEntity(row).payload.type==="document"&&titleOf(projectCanvasEntity(row).payload)===input.title))
       throw new CanvasInvalid("A document with this title already exists; replace its ID and version");
     const version=input.expected_version+1,documentVersion=(text?.version??0)+1;
@@ -81,7 +83,7 @@ export async function writeCanvasDocument(db:Db,boardId:string,actorId:string,ra
     const payload:CanvasPayload={...base,version,label:{...obj(base.label),markdown:input.title},
       properties:{...obj(base.properties),status:{type:"keyword",value:"completed"}}};
     validateCanvasPayload(boardId,"node",payload);
-    if(!previous)await validateCanvasCreatePlacement(t,boardId,"node",payload);
+    if(!previous){await assertUnreservedCanvasId(t,key);await validateCanvasCreatePlacement(t,boardId,"node",payload);}
     options.beforeWriteSubmit?.();
     if(previous)t.update(app.canvasEntities,key,{payload,version,updatedBy:actorId});
     else t.insert(app.canvasEntities,{boardId,kind:"node",payload,version,updatedBy:actorId},{id:key});
@@ -99,7 +101,7 @@ export async function writeCanvasDocument(db:Db,boardId:string,actorId:string,ra
       await checkAccess(db,boardId,actorId,true);
       const prior=await db.one(app.canvasBatchReceipts.where({id:op.receiptId}),{tier:"remote"});
       if(prior)return replay(prior);
-      const current=await db.one(app.canvasEntities.where({id:key}),{tier:"remote"});
+      const current=await db.one(app.canvasEntities.where({id:key,deleted:false}),{tier:"remote"});
       if(current?.boardId===boardId&&current.version!==input.expected_version)throw new CanvasConflict();
     }
     if(error instanceof WriteWaitTimeoutError)throw new CanvasPatchCommitUnknown(input.request_id,op.receiptId);
@@ -115,7 +117,7 @@ export async function searchCanvasDocuments(db:Db,boardId:string,actorId:string,
   await checkAccess(db,boardId,actorId,false);
   const [texts,entities]=await Promise.all([
     db.all(app.canvasDocumentTexts.where({boardId})),
-    db.all(app.canvasEntities.where({boardId,kind:"node"})),
+    db.all(app.canvasEntities.where({boardId,kind:"node",deleted:false })),
   ]);
   const byId=new Map(entities.map(row=>[row.id,projectCanvasEntity(row)]));
   const citations=new Map<string,{key:string;documentVersion:number;entityVersion:number}>();
@@ -137,7 +139,7 @@ export async function searchCanvasDocuments(db:Db,boardId:string,actorId:string,
   // Detect a concurrent replacement or removal of any returned citation.
   for(const docId of new Set(hits.map(hit=>hit.docId))){
     const c=citations.get(docId)!;
-    const [text,entity]=await Promise.all([db.one(app.canvasDocumentTexts.where({id:c.key})),db.one(app.canvasEntities.where({id:c.key}))]);
+    const [text,entity]=await Promise.all([db.one(app.canvasDocumentTexts.where({id:c.key})),db.one(app.canvasEntities.where({id:c.key,deleted:false }))]);
     if(!text||!entity||text.boardId!==boardId||entity.boardId!==boardId||
       text.version!==c.documentVersion||entity.version!==c.entityVersion)throw new CanvasConflict();
   }

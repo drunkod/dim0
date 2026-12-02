@@ -88,7 +88,11 @@ try {
     console.log("PRIVATE_DIRECTORY_WRITE_FAULT_INJECTED");
   }
   await execScript(["test:private:enrollment"]);
-  const proof = await execScript(["test:private:oauth"]);
+  let proof;
+  try { proof=await execScript(["test:private:oauth"]); } catch(error) {
+    for(const line of started.output().split("\n"))if(line.includes("CANVAS_PATCH_UNRESOLVED"))console.error(scrub(line).slice(0,300));
+    throw error;
+  }
   for (const line of scrub(proof).split("\n")) {
     if (/PASS|FAILED|Error/.test(line)) console.log(line.slice(0, 550));
   }

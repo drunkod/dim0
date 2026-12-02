@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {randomUUID as uid} from "node:crypto";
+import {mkdtemp,rm} from "node:fs/promises";
+import {join} from "node:path";
+import {tmpdir} from "node:os";
+import {createJazz,sqlite} from "jazz-tools/backend";
+import {app} from "@patchboard/jazz-schema";
+import privatePermissions from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
+import guestPermissions from "@patchboard/jazz-schema/jazz.permissions.json" with {type:"json"};
+import {createCanvasEntity,updateCanvasEntity,deleteCanvasEntity,getCanvasEntity,CanvasConflict,CanvasPermissionDenied} from "../src/canvas-entity-service.ts";
+import {patchCanvasMarkdown} from "../src/canvas-versioned-patch.ts";
+import {restoreLatestNoteRevision,CanvasRevisionNotFound} from "../src/canvas-note-revisions.ts";
+process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
+test("revision heads, snapshots and receipts are private to the server",()=>{
+  for(const policy of [privatePermissions,guestPermissions])
+    for(const table of ["canvasNoteRevisionHeads","canvasNoteRevisions","canvasNoteRestoreReceipts"])
+      assert.deepEqual(policy.tables[table],{read:"false",insert:"false",update:"false",delete:"false"});
+});
+test("ordinary note revision history: CAS, successive restore, deletion, restart, replay, recreate and scope",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"dim0-note-revision-"));
+  const open=()=>createJazz({app,permissions:privatePermissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  let server=await open();
+  const boardId=uid(),actorId=uid(),viewer=uid(),outsider=uid(),foreignBoard=uid(),id=uid(),otherId=uid();
+  const note=(id,boardId,body)=>({id,graphUid:boardId,type:"note",version:1,label:{markdown:"Label"},content:{markdown:body},style:{type:"rectangle"},properties:{}});
+  const get=()=>getCanvasEntity(server.db,boardId,viewer,id);
+  const restore=(expectedVersion,requestId=uid(),actor=actorId)=>restoreLatestNoteRevision(server.db,{boardId,actorId:actor,id,expectedVersion,requestId});
+  const del=expectedVersion=>deleteCanvasEntity(server.db,{boardId,actorId,id,expectedVersion});
+  try {
+    await server.db.insert(app.boards,{title:"Revisions",ownerId:actorId},{id:boardId}).wait({tier:"global"});
+    await server.db.insert(app.boards,{title:"Foreign",ownerId:outsider},{id:foreignBoard}).wait({tier:"global"});
+    await server.db.insert(app.boardMembers,{boardId,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    const original=note(id,boardId,"A");
+    await createCanvasEntity(server.db,{boardId,actorId,kind:"node",payload:original});
+    const independent=await createCanvasEntity(server.db,{boardId,actorId,kind:"node",payload:note(otherId,boardId,"independent")});
+    await assert.rejects(()=>restore(1),CanvasRevisionNotFound);
+    await updateCanvasEntity(server.db,{boardId,actorId,id,expectedVersion:1,payload:{...original,content:{markdown:"B"}}});
+    const patched=await patchCanvasMarkdown(server.db,{boardId,actorId,id,expectedVersion:2,requestId:uid(),patch:{content_markdown:"C"}});
+    assert.equal(patched.version,3);
+    await assert.rejects(()=>restore(3,uid(),viewer),CanvasPermissionDenied);
+    await assert.rejects(()=>restore(3,uid(),outsider),CanvasPermissionDenied);
+    const requestId=uid();
+    const first=await restore(3,requestId);
+    assert.equal(first.entity.version,4);assert.equal(first.entity.payload.content.markdown,"B");
+    assert.deepEqual(await restore(3,requestId),{...first,replayed:true});
+    await assert.rejects(()=>restore(3),CanvasConflict);
+    const second=await restore(4);
+    assert.equal(second.entity.version,5);assert.equal(second.entity.payload.content.markdown,"A");
+    await del(5);assert.equal(await get(),null);
+    await assert.rejects(()=>createCanvasEntity(server.db,{boardId:foreignBoard,actorId:outsider,kind:"node",payload:note(id,foreignBoard,"collision")}),CanvasPermissionDenied);
+    await server.close();server=await open();
+    const deletionRequest=uid();
+    const recovered=await restore(6,deletionRequest);
+    assert.equal(recovered.entity.version,7);assert.equal(recovered.entity.payload.content.markdown,"A");
+    assert.equal(recovered.entity.updatedBy,actorId);assert.deepEqual(await get(),recovered.entity);
+    assert.deepEqual(await restore(6,deletionRequest),{...recovered,replayed:true});
+    assert.deepEqual(await getCanvasEntity(server.db,boardId,viewer,otherId),independent);
+    await del(7);
+    const recreated=await createCanvasEntity(server.db,{boardId,actorId,kind:"node",payload:note(id,boardId,"new incarnation")});
+    assert.equal(recreated.version,9);
+    await assert.rejects(()=>restore(9),CanvasRevisionNotFound);
+    await assert.rejects(()=>restore(6,deletionRequest),CanvasConflict);
+    const linkId=uid();
+    await createCanvasEntity(server.db,{boardId,actorId,kind:"link",payload:{id:linkId,graphUid:boardId,type:"link",version:1,source:id,target:otherId,properties:{},style:{}}});
+    await assert.rejects(()=>del(9),/ENTITY_HAS_LINKS/);
+    await assert.rejects(()=>restore(9),CanvasRevisionNotFound);
+    assert.equal((await get()).payload.content.markdown,"new incarnation");
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
+});

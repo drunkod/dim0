@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { createJazz, sqlite } from "jazz-tools/backend";
+import { app } from "@patchboard/jazz-schema";
+import permissions from "@patchboard/jazz-schema/private.permissions.json" with { type:"json" };
+import { createAssistantThread, listAssistantThreads, readAssistantThread, mutateAssistantThread, AssistantThreadConflict } from "../src/assistant-chat-threads.ts";
+
+process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
+const path=await mkdtemp(join(tmpdir(),"patchboard-assistant-threads-"));
+const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();
+let server=await open();
+const owner=randomUUID(),viewer=randomUUID(),other=randomUUID(),board=randomUUID(),otherBoard=randomUUID();
+const thread=randomUUID(),second=randomUUID(),globalThread=randomUUID();
+const message=(id=randomUUID(),text="hello",threadId=thread)=>({id,role:"user",content:{markdown:text},chatUid:threadId,properties:{context:{type:"text",text:"safe"}}});
+try{
+  await test("account-private threads isolate board/global lists and viewers",async()=>{
+    await server.db.insert(app.boards,{title:"Board",ownerId:owner},{id:board}).wait({tier:"global"});
+    await server.db.insert(app.boards,{title:"Other",ownerId:other},{id:otherBoard}).wait({tier:"global"});
+    await server.db.insert(app.boardMembers,{boardId:board,userId:viewer,role:"viewer"},{id:randomUUID()}).wait({tier:"global"});
+    const command={threadId:thread,scopeKey:board,label:"Board thread",requestId:"create-1"};
+    const created=await createAssistantThread(server.db,owner,command);
+    assert.equal(created.replayed,false);
+    assert.deepEqual(await createAssistantThread(server.db,owner,command),{...created,replayed:true});
+    await assert.rejects(()=>createAssistantThread(server.db,owner,{...command,label:"changed"}),AssistantThreadConflict);
+    await createAssistantThread(server.db,owner,{threadId:second,scopeKey:board,label:"Second",requestId:"create-2"});
+    await createAssistantThread(server.db,owner,{threadId:globalThread,scopeKey:"global",label:"Global",requestId:"create-3"});
+    assert.equal((await listAssistantThreads(server.db,owner,board)).threads.length,2);
+    assert.equal((await listAssistantThreads(server.db,owner,"global")).threads.length,1);
+    assert.equal((await listAssistantThreads(server.db,viewer,board)).threads.length,0);
+    await assert.rejects(()=>listAssistantThreads(server.db,other,board));
+    await assert.rejects(()=>readAssistantThread(server.db,other,thread),/THREAD_NOT_FOUND/);
+    await assert.rejects(()=>readAssistantThread(server.db,viewer,thread));
+    await assert.rejects(()=>listAssistantThreads(server.db,owner,otherBoard));
+  });
+  await test("merge is exact-replay safe, versioned and restart durable",async()=>{
+    const first=message();
+    const command={threadId:thread,expectedVersion:1,requestId:"merge-1",change:{kind:"merge",messages:[first]}};
+    assert.equal((await mutateAssistantThread(server.db,owner,command)).thread.version,2);
+    assert.equal((await mutateAssistantThread(server.db,owner,command)).replayed,true);
+    await assert.rejects(()=>mutateAssistantThread(server.db,owner,{...command,change:{kind:"merge",messages:[message(randomUUID(),"changed")]}}),AssistantThreadConflict);
+    await assert.rejects(()=>mutateAssistantThread(server.db,owner,{...command,requestId:"stale",expectedVersion:1}),AssistantThreadConflict);
+    const race=await Promise.allSettled(["race-a","race-b"].map(requestId=>mutateAssistantThread(server.db,owner,
+      {threadId:thread,expectedVersion:2,requestId,change:{kind:"merge",messages:[message(randomUUID(),requestId)]}})));
+    assert.equal(race.filter(r=>r.status==="fulfilled").length,1);
+    await server.close();server=await open();
+    assert.equal((await readAssistantThread(server.db,owner,thread)).messages.length,2);
+  });
+  await test("rename/delete are account scoped and tombstones cannot resurrect",async()=>{
+    const current=(await readAssistantThread(server.db,owner,thread)).thread;
+    await mutateAssistantThread(server.db,owner,{threadId:thread,expectedVersion:current.version,requestId:"rename-1",change:{kind:"rename",label:"Renamed"}});
+    const renamed=(await readAssistantThread(server.db,owner,thread)).thread;
+    assert.equal(renamed.label,"Renamed");
+    await assert.rejects(()=>mutateAssistantThread(server.db,other,{threadId:thread,expectedVersion:renamed.version,requestId:"bad",change:{kind:"delete"}}));
+    const deletion={threadId:thread,expectedVersion:renamed.version,requestId:"delete-1",change:{kind:"delete"}};
+    const deleted=await mutateAssistantThread(server.db,owner,deletion);
+    assert.deepEqual(await mutateAssistantThread(server.db,owner,deletion),{...deleted,replayed:true});
+    assert.equal((await readAssistantThread(server.db,owner,second)).thread.label,"Second");
+    assert.deepEqual((await readAssistantThread(server.db,owner,thread)).messages,[]);
+    await assert.rejects(()=>mutateAssistantThread(server.db,owner,{threadId:thread,expectedVersion:renamed.version+1,requestId:"late",change:{kind:"merge",messages:[message(randomUUID(),"late")]}}));
+    await assert.rejects(()=>createAssistantThread(server.db,owner,{threadId:thread,scopeKey:board,label:"Reuse",requestId:"again"}));
+  });
+}finally{await server.close();await rm(path,{recursive:true,force:true,maxRetries:5,retryDelay:200});}

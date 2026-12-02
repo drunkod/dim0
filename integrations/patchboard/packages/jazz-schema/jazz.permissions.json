@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "181f9ae3d918075612ebea1b84567131bccf587e261180a52b4000f5889cd9bd"
+    "sha256": "427b640bba9f1c1da9ccc48105be4b68a651fcb6e872edf89a0e95bf5969cf43"
   },
   "tables": {
     "accountPreferenceActivity": {
@@ -75,7 +75,31 @@
       "update": "false",
       "delete": "false"
     },
+    "assistantChatMessages": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "assistantChatReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "assistantChatThreads": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "baseMemberships": { "read": "false", "insert": "false", "update": "false", "delete": "false" },
+    "boardAdoptionReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "boardInvites": {
       "read": "exists boards(id = this.boardId, ownerId = session.user)",
       "insert": "exists boards(id = this.boardId, ownerId = session.user)",
@@ -138,11 +162,34 @@
     },
     "canvasEntities": {
       "read": {
-        "anyOf": [
-          "exists boards(id = this.boardId, ownerId = session.user)",
-          "exists boardMembers(boardId = this.boardId, userId = session.user)"
+        "allOf": [
+          {
+            "anyOf": [
+              "exists boards(id = this.boardId, ownerId = session.user)",
+              "exists boardMembers(boardId = this.boardId, userId = session.user)"
+            ]
+          },
+          "deleted = false"
         ]
       },
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasNoteRestoreReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasNoteRevisionHeads": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasNoteRevisions": {
+      "read": "false",
       "insert": "false",
       "update": "false",
       "delete": "false"

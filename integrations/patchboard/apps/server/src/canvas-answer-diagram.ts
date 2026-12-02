@@ -1,3 +1,4 @@
+import {assertUnreservedCanvasId} from "./canvas-note-revisions.ts";
 import { z } from "zod";
 import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
@@ -86,7 +87,7 @@ export async function resolveAnswerDiagram(db:Db,boardId:string,actorId:string,r
     const prior=await tx.one(app.canvasBatchReceipts.where({id:op.receiptId}));
     if(prior)return receiptOutcome(op,prior);
     if(input.parent_id!==null){
-      const target=await tx.one(app.canvasEntities.where({id:jazzCanvasStorageId(input.parent_id)}));
+      const target=await tx.one(app.canvasEntities.where({id:jazzCanvasStorageId(input.parent_id),deleted:false }));
       if(!target){
         tx.insert(app.canvasBatchReceipts,{boardId,actorId,requestId:op.requestId,
           operation:"answer_diagram_canceled",fingerprint:op.fingerprint,committedEntities:[]},{id:op.receiptId});
@@ -135,9 +136,10 @@ export async function createAnswerDiagram(db:Db,boardId:string,actorId:string,ra
     if(prior)return receiptOutcome(op,prior);
     const path=await resolveCanvasFolderPath(tx,boardId,input.parent_id);
     const parent=path.at(-1)?.id??null;
-    const rows=new Map((await tx.all(app.canvasEntities.where({boardId}))).map(row=>[row.id,projectCanvasEntity(row)]));
+    const rows=new Map((await tx.all(app.canvasEntities.where({boardId,deleted:false }))).map(row=>[row.id,projectCanvasEntity(row)]));
     for(const entity of [...input.nodes,...input.links]){
       if(await tx.one(app.canvasEntities.where({id:jazzCanvasStorageId(entity.id)})))throw new CanvasConflict();
+      await assertUnreservedCanvasId(tx,entity.id);
     }
     const make=(kind:CanvasEntity["kind"],payload:CanvasEntity["payload"]):CanvasEntity=>{
       validateCanvasPayload(boardId,kind,payload);

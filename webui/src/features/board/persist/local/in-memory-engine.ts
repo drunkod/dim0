@@ -67,6 +67,7 @@ const extractKey = (value: unknown, keyPath: string | string[]): Key => {
 
 export class InMemoryEngine implements StorageEngine {
   private data = new Map<Collection, Store>()
+  private tail: Promise<unknown> = Promise.resolve()
 
 
   constructor() {
@@ -95,14 +96,17 @@ export class InMemoryEngine implements StorageEngine {
 
 
   async tx<R>(collections: Collection[], fn: (t: Txn) => Promise<R>): Promise<R> {
-    // Snapshot the touched stores; restore them if the callback throws.
-    const backup = new Map(collections.map((c) => [c, new Map(this.store(c))]))
-    try {
-      return await fn(this.txn())
-    } catch (err) {
-      for (const [c, snap] of backup) this.data.set(c, snap)
-      throw err
-    }
+    const run = this.tail.then(async () => {
+      const backup = new Map(collections.map((c) => [c, new Map(this.store(c))]))
+      try {
+        return await fn(this.txn())
+      } catch (err) {
+        for (const [c, snap] of backup) this.data.set(c, snap)
+        throw err
+      }
+    })
+    this.tail = run.then(() => undefined, () => undefined)
+    return run
   }
 
 
