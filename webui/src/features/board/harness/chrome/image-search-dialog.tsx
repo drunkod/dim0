@@ -58,7 +58,7 @@ const ImageSearchDialogBody = ({
   const [isImporting, setIsImporting] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const debouncedQ = useDebouncedValue<string>({ value: q, delay: 1000 })
-  const { data, isLoading } = useSearchImages({ query: debouncedQ })
+  const { data, isLoading, isError, error } = useSearchImages({ query: debouncedQ })
 
   const placementAt = useCallback(() => {
     const center = viewportCenterWorld(wrapRef?.current ?? null, store)
@@ -147,6 +147,8 @@ const ImageSearchDialogBody = ({
               <Skeleton key={i} className="aspect-square w-full" />
             ))}
           </div>
+        ) : isError ? (
+          <p role="alert" className="p-4 text-sm text-destructive">{error instanceof Error ? error.message : "Search unavailable"}</p>
         ) : (
           <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-3">
             {data?.map((img) => (
