@@ -1,3 +1,4 @@
+import {boardTitleProof} from "./helpers/board-title-proof.mjs";
 /** Persistent HTTPS Owner catalog rehearsal: normal private origin, non-temp store, no QA flags. */
 import assert from "node:assert/strict";
 import {randomUUID,randomBytes,createHash} from "node:crypto";
@@ -1352,7 +1353,8 @@ try{
     stage="three-client passive note";
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
-    if(process.argv.includes("--nested-sheet"))await nestedSheetProof({owner,viewer:await account("Sheet Viewer"),board,origin,api,authorize,connect,success,save,evidence});
+    if(process.argv.includes("--board-title"))await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
+    else if(process.argv.includes("--nested-sheet"))await nestedSheetProof({owner,viewer:await account("Sheet Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--pwa-proof"))await pwaProof({browser,owner,board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--runnable-format"))await runnableFormatProof({browser,owner,board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--sprint-workspace"))await sprintWorkspaceProof({browser,owner,board,origin,api,save,evidence});
