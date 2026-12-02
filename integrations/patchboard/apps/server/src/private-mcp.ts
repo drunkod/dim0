@@ -1,6 +1,6 @@
 import {boardTitleOperationIdentity,readBoardTitle,renameBoardTitle,BoardTitleConflict} from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
-import {describeCanvasBoard} from "./canvas-entity-service.ts";
+import {describeCanvasBoard, canvasPageQuery, queryCanvasEntityPage} from "./canvas-entity-service.ts";
 import {formatCanvasEntity,formatCanvasInput,canvasFormatIdentity} from "./canvas-format.ts";
 import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchInput,canvasDocumentIdentity} from "./canvas-document.ts";
 import { CanvasAppletInvalid } from "./canvas-applet-source.ts";
@@ -33,7 +33,7 @@ import {
 } from "./board-service.ts";
 import { auth } from "./private-auth/auth.ts";
 import {
-  canvasEntityIdPattern, listCanvasEntities, listCanvasEntityPage, getCanvasEntity, createCanvasEntity, checkAccess,
+  canvasEntityIdPattern, listCanvasEntities, getCanvasEntity, createCanvasEntity, checkAccess,
   updateCanvasEntity, deleteCanvasEntity,
   CanvasPermissionDenied, CanvasConflict, CanvasInvalid, CanvasHierarchyConflict, type CanvasPayload,
 } from "./canvas-entity-service.ts";
@@ -410,14 +410,14 @@ async function executePrivateMcp(
   });
 
   if (canRead()) mcpServer.registerTool("list_canvas_entities", {
-    description: "List authorized board entities in stable ID order. Continue with next_offset until null; concurrent writes can shift pages. Default 100, maximum 500 per page.",
+    description: "List authorized board entities in stable ID order. Legacy offset pages continue with next_offset until null. Default 100, max 500 rows. For scoped reads omit offset; parent_id omitted means all layers, null means root, UUID means direct folder children. Filter kind/node_type; projection=metadata omits payloads. Continue with next_cursor while has_more; repeat the same filters/projection, truncated means the character cap stopped the page. Live reads may miss inserts/moves at or before the cursor. Use get_canvas_entity for full content.",
     annotations: { readOnlyHint: true },
-    inputSchema: z.object({ board_id: boardId, offset: z.number().int().nonnegative().safe().optional(), limit: z.number().int().min(1).max(500).optional() }).strict(),
-  }, async ({ board_id, offset, limit }) => {
+    inputSchema: canvasPageQuery.extend({ board_id: boardId }).strict(),
+  }, async ({ board_id, ...input }) => {
     if (!admitted("board:read")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
     if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
     try {
-      return output(await listCanvasEntityPage(db, grant.boardId, actorId, offset, limit));
+      return output(await queryCanvasEntityPage(db, grant.boardId, actorId, input));
     } catch (error) { return canvasFailure(error); }
   });
 

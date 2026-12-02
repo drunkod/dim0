@@ -33,6 +33,7 @@ import permissions from "@patchboard/jazz-schema/private.permissions.json" with 
 import {chromium,expect} from "@playwright/test";
 import {uiRegressionProof} from "./helpers/ui-regression-proof.mjs";
 import {navigateStyled} from "./helpers/styled-navigation.mjs";
+import {canvasPageTransportProof} from "./helpers/canvas-page-transport-proof.mjs";
 import {scopedCanvasDiscoveryProof} from "./helpers/scoped-canvas-discovery-proof.mjs";
 import {canvasPaginationProof} from "./helpers/canvas-pagination-proof.mjs";
 import {answerDiagramFollowupProof} from "./helpers/answer-diagram-followup-proof.mjs";
@@ -1407,6 +1408,7 @@ try{
     else if(process.argv.includes("--image-assets"))await imageAssetProof({owner,viewer:await account("Image Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--board-title"))await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--scoped-canvas-discovery"))await scopedCanvasDiscoveryProof({owner,viewer:await account("Discovery Viewer"),board,origin,api,authorize,connect,success,save});
+    else if(process.argv.includes("--canvas-page-transport"))await canvasPageTransportProof({owner,viewer:await account("Transport Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--nested-sheet"))await nestedSheetProof({owner,viewer:await account("Sheet Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--offline-image-reader"))await offlineImageReaderProof({owner,other:await account("Offline Image Other"),board,origin,api,authorize,connect,success,save,evidence,restartOwner:(offline)=>restartOwnerProfile(owner,offline)});
     else if(process.argv.includes("--offline-board-reader"))await offlineBoardReaderProof({owner,other:await account("Offline Other"),board,origin,api,authorize,connect,success,save,evidence,restartOwner:(offline)=>restartOwnerProfile(owner,offline)});
