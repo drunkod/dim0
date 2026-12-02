@@ -1,3 +1,4 @@
+import { useIsLocalBoard } from "@/features/board/lib/use-is-local-board"
 import { useCallback, useMemo, useRef, useState } from "react"
 import { NotepadIcon } from "@phosphor-icons/react"
 import type { Editor } from "@tiptap/react"
@@ -67,6 +68,7 @@ export function SheetView({ id }: SheetViewProps) {
   const { resolvedTheme } = useTheme()
   const openNodeSurface = useBoardAppStore((s) => s.openNodeSurface)
   const canEdit = useBoardAppStore((s) => s.canEdit)
+  const jazz=!useIsLocalBoard()&&import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"
   const [editing, setEditing] = useState(false)
   // The inline editor reports its TipTap instance up so the card can render the
   // formatting toolbar as its own bottom flex child (flush at the card edge).
@@ -91,11 +93,12 @@ export function SheetView({ id }: SheetViewProps) {
       boardId
         ? createBoardPageProvider({
             boardId,
+            runtime:jazz?"jazz":"local",
             parentNoteId: id as unknown as string,
             onNavigate: (nid) => openNodeSurface(nid, "sheet"),
           })
         : null,
-    [boardId, id, openNodeSurface],
+    [boardId, id, openNodeSurface,jazz],
   )
 
   const handleSave = useCallback(

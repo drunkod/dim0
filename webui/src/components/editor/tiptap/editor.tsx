@@ -34,6 +34,7 @@ export interface MdEditorProps {
    * with the article and we don't need a second outer scroll container.
    */
   bodyHeader?: React.ReactNode
+  editable?: boolean
 }
 
 export function TipTapEditor({
@@ -44,6 +45,7 @@ export function TipTapEditor({
   pageProvider,
   parentNoteId,
   bodyHeader,
+  editable = true,
 }: MdEditorProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const onSaveRef = useRef(onSave)
@@ -79,8 +81,10 @@ export function TipTapEditor({
       parentNoteId,
     }),
     content: initialContent,
+    editable,
     immediatelyRender: false,
-    onUpdate({ editor }) {
+    onUpdate({ editor,transaction,appendedTransactions }) {
+      if (!editor.isEditable||(!transaction.docChanged&&!appendedTransactions.some(tr=>tr.docChanged))) return
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       debouncedSave((editor as any).storage.markdown.getMarkdown())
     },
@@ -91,7 +95,7 @@ export function TipTapEditor({
     const handler = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "s") {
         e.preventDefault()
-        if (!editor) return
+        if (!editor?.isEditable) return
         debouncedSave.flush()
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const md = (editor as any).storage.markdown.getMarkdown() as string
@@ -117,6 +121,8 @@ export function TipTapEditor({
     setTags(scanTags(markdown))
   }, [editor, markdown])
 
+  useEffect(() => { editor?.setEditable(editable,false) }, [editor, editable])
+
   // Flush on unmount so no pending saves are lost
   useEffect(() => () => { debouncedSave.flush() }, [debouncedSave])
 
@@ -126,10 +132,10 @@ export function TipTapEditor({
     <div className={`flex h-full flex-col overflow-hidden${className ? ` ${className}` : ""}`}>
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         <div ref={scrollRef} className="tiptap-editor editor-body scrollbar-thin flex-1">
-          <EditorBubbleMenu editor={editor} />
+          {editable&&<><EditorBubbleMenu editor={editor} />
           <TableMenu editor={editor} />
           <BlockHandle editor={editor} />
-          <MathEditPopover editor={editor} />
+          <MathEditPopover editor={editor} /></>}
           {bodyHeader}
           <TagPanel tags={tags} />
           <EditorContent editor={editor} />

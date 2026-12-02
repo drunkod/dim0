@@ -31,6 +31,7 @@ import {runPassiveNoteProof} from "./helpers/passive-note-proof.mjs";
 import {sprintWorkspaceProof} from "./helpers/sprint-workspace-proof.mjs";
 import {pwaProof} from "./helpers/pwa-proof.mjs";
 import {runnableFormatProof} from "./helpers/runnable-format-proof.mjs";
+import {nestedSheetProof} from "./helpers/nested-sheet-proof.mjs";
 import {runOfflineNoteProof} from "./helpers/offline-note-proof.mjs";
 import {createBrowserDiagnostics,safeRequestPath,safeException} from "./helpers/browser-diagnostics.mjs";
 
@@ -1353,6 +1354,7 @@ try{
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
     if(process.argv.includes("--image-assets"))await imageAssetProof({owner,viewer:await account("Image Viewer"),board,origin,api,authorize,connect,success,save,evidence});
+    else if(process.argv.includes("--nested-sheet"))await nestedSheetProof({owner,viewer:await account("Sheet Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--pwa-proof"))await pwaProof({browser,owner,board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--runnable-format"))await runnableFormatProof({browser,owner,board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--sprint-workspace"))await sprintWorkspaceProof({browser,owner,board,origin,api,save,evidence});

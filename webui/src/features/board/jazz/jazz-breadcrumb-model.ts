@@ -15,6 +15,7 @@ export function jazzBreadcrumbItems(records: JazzCanvasRecord[]): JazzBreadcrumb
     if (typeof kind !== "string" || !isBoardContentKind(kind)) return []
     const label = payload.label
     const title = label && typeof label === "object" && "markdown" in label && typeof label.markdown === "string" ? label.markdown : null
-    return [{ id: record.id, kind, label: title, parentId: typeof payload.parentId === "string" ? payload.parentId : null, version: record.version }]
+    const sheetParent = typeof payload.sheetParentId === "string" ? payload.sheetParentId : null
+    return [{ id: record.id, kind, label: title, parentId: sheetParent ?? (typeof payload.parentId === "string" ? payload.parentId : null), version: record.version }]
   })
 }

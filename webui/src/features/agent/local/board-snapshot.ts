@@ -137,7 +137,7 @@ const nodeIdOf = (n: Node): string => n.id as unknown as string
  * only), no LLM. `recentOps` is the pre-read oplog tail (see `readRecentOps`).
  */
 export const buildBoardSnapshot = (
-  store: CanvasStore,
+  store: Pick<CanvasStore,"getAllNodes"|"getSelection">,
   rootId: string | null,
   recentOps: OplogRecord[],
 ): BoardSnapshot => {
