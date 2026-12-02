@@ -1264,6 +1264,30 @@ async function runRestoreRehearsal(board,owner,recipient){
   console.log("STOPPED_STORE_RESTORE_PASS",JSON.stringify(result));
 }
 
+async function runPaginationFixture(paginationOwner,paginationBoard,closePages=[]){
+    const ids=Array.from({length:501},()=>randomUUID());
+    await Promise.all([...closePages,paginationOwner.page].map(page=>page.goto("about:blank")));
+    stage="pagination: seed known IDs in closed disposable store";
+    const template=JSON.parse(await readFile(join(patchboard,"packages/jazz-schema/canvas-note-templates.json"),"utf8")).rectangle;
+    await offline(async db=>{
+      const tx=await db.serializableTransaction(tx=>{
+        ids.forEach((id,index)=>{
+          const payload=structuredClone(template);
+          Object.assign(payload,{id,graphUid:paginationBoard,label:{markdown:"Fixture "+index},content:{markdown:"Synthetic note"}});
+          payload.properties.nodePosition.position={x:(index%25)*400,y:Math.floor(index/25)*260};
+          tx.insert(app.canvasEntities,{boardId:paginationBoard,kind:"node",payload,version:1,updatedBy:paginationOwner.identity.accountId},{id});
+        });
+      });
+      await tx.wait({timeoutMs:10000});
+    });
+    stage="pagination: compare real native agent and external MCP";
+    await navigateStyled(paginationOwner.page,origin+"/boards");
+    await expect(paginationOwner.page.getByRole("button",{name:"Create board",exact:true})).toBeVisible(options);
+    const pagination=await canvasPaginationProof({owner:paginationOwner,board:paginationBoard,origin,expectedIds:ids,authorize,connect,success});
+    await writeFile(join(evidence,"diagnostics","canvas-pagination-result.json"),JSON.stringify(pagination,null,2));
+  return pagination;
+}
+
 let stage="startup";
 try{
   await execute("pnpm",["auth:migrate:private"],patchboard);
@@ -1314,26 +1338,7 @@ try{
     const paginationOwner=await account("Pagination Owner");
     const fresh=await api(paginationOwner.page,"boards",{title:"Fresh 501-ID fixture"});
     assert.equal(fresh.status,201);
-    const paginationBoard=fresh.body.board_id,ids=Array.from({length:501},()=>randomUUID());
-    await Promise.all([op,np,diagramOwner.page,diagramEditor.page,paginationOwner.page].map(page=>page.goto("about:blank")));
-    stage="pagination: seed known IDs in closed disposable store";
-    const template=JSON.parse(await readFile(join(patchboard,"packages/jazz-schema/canvas-note-templates.json"),"utf8")).rectangle;
-    await offline(async db=>{
-      const tx=await db.serializableTransaction(tx=>{
-        ids.forEach((id,index)=>{
-          const payload=structuredClone(template);
-          Object.assign(payload,{id,graphUid:paginationBoard,label:{markdown:"Fixture "+index},content:{markdown:"Synthetic note"}});
-          payload.properties.nodePosition.position={x:(index%25)*400,y:Math.floor(index/25)*260};
-          tx.insert(app.canvasEntities,{boardId:paginationBoard,kind:"node",payload,version:1,updatedBy:paginationOwner.identity.accountId},{id});
-        });
-      });
-      await tx.wait({timeoutMs:10000});
-    });
-    stage="pagination: compare real native agent and external MCP";
-    await navigateStyled(paginationOwner.page,origin+"/boards");
-    await expect(paginationOwner.page.getByRole("button",{name:"Create board",exact:true})).toBeVisible(options);
-    const pagination=await canvasPaginationProof({owner:paginationOwner,board:paginationBoard,origin,expectedIds:ids,authorize,connect,success});
-    await writeFile(join(evidence,"diagnostics","canvas-pagination-result.json"),JSON.stringify(pagination,null,2));
+    await runPaginationFixture(paginationOwner,fresh.body.board_id,[op,np,diagramOwner.page,diagramEditor.page]);
   }else if(typedAssistant){
     stage="typed assistant QA profile";
     await nativeTypedDataProof({board,owner,origin,authorize,connect,success,api});
@@ -1385,7 +1390,8 @@ try{
     stage="three-client passive note";
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
-    if(process.argv.includes("--selection-draw"))await selectionDrawProof({owner,viewer:await account("Drawing Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
+    if(process.argv.includes("--canvas-pagination"))await runPaginationFixture(owner,board);
+    else if(process.argv.includes("--selection-draw"))await selectionDrawProof({owner,viewer:await account("Drawing Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
     else if(process.argv.includes("--mini-app-lifecycle"))await miniAppLifecycleProof({owner,editor:await account("Lifecycle Editor"),viewer:await account("Lifecycle Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
     else if(process.argv.includes("--local-board-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});
     else if(process.argv.includes("--board-deletion"))await boardDeletionProof({owner,editor:await account("Deletion Editor"),viewer:await account("Deletion Viewer"),board,origin,api,authorize,connect,success,save});
