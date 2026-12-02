@@ -102,4 +102,16 @@ describe("MiniAppMount readiness handshake", () => {
     await advance(16000)
     expect(probes(postMessage)).toBe(0)
   })
+
+  it("keeps local default behavior and blocks a shared mount until hydration succeeds", async () => {
+    const fetchState = await import("./state-client")
+    render(<MiniAppMount noteId="note-local" source="" />)
+    await act(async () => {})
+    expect(fetchState.fetchMiniAppState).toHaveBeenCalledWith("note-local")
+    cleanup()
+    render(<MiniAppMount noteId="note-shared" boardId="board-a" runtime="jazz" source="" />)
+    await act(async () => {})
+    expect(screen.getByText(/shared mini-app state unavailable/i)).toBeTruthy()
+    expect(screen.queryByTestId("mini-app-iframe")).toBeNull()
+  })
 })
