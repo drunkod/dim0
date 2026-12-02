@@ -89,6 +89,15 @@ export async function runOfflineNoteConflictProof({owner,editor,board,origin,api
     await expect(page.getByRole("button",{name:"Copy local draft",exact:true})).toBeVisible(options);
     return rows[0];
   };
+  const replaceBody=async(editor,text)=>{
+    await editor.click();
+    await editor.press("ControlOrMeta+a");
+    await editor.press("Backspace");
+    await expect(editor).toHaveText("",options);
+    await editor.fill(text);
+    await expect(editor).toHaveText(text,options);
+    await editor.press("Escape");
+  };
   const assertNoWrites=entries=>assert.deepEqual(entries.filter(entry=>entry.path.endsWith("/update")),[],"A conflicted note must not fall back to canvas/update");
 
   try{
@@ -113,7 +122,7 @@ export async function runOfflineNoteConflictProof({owner,editor,board,origin,api
     const ownerEditor=owner.page.locator(".ProseMirror[contenteditable=true]");
     await expect(ownerEditor).toBeVisible(options);
     await owner.page.context().setOffline(true);
-    await ownerEditor.fill(ownerDraft);await ownerEditor.press("Escape");
+    await replaceBody(ownerEditor,ownerDraft);
     await owner.page.evaluate(()=>{
       window.history.pushState({},"","/boards");window.dispatchEvent(new PopStateEvent("popstate"));
     });
@@ -132,7 +141,7 @@ export async function runOfflineNoteConflictProof({owner,editor,board,origin,api
     stage="independent editor commits competing body while owner stays offline";
     await editor.page.getByTitle("Double-click to edit",{exact:true}).dblclick();
     const editorBodyInput=editor.page.locator(".ProseMirror[contenteditable=true]");
-    await editorBodyInput.fill(editorBody);await editorBodyInput.press("Escape");
+    await replaceBody(editorBodyInput,editorBody);
     await settledRemote();
     assert.equal(remote.updatedBy,editor.identity.accountId);
     assert.equal(remote.payload.content.markdown,editorBody);
