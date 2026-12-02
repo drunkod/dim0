@@ -39,6 +39,7 @@ import {
   RUNTIME_PATH,
   SANDBOX,
 } from "./runtime-target"
+import { useStopCanvasGesture } from "@/features/board/harness/shared-views/use-stop-canvas-gesture"
 import { fetchMiniAppState, saveMiniAppState } from "./state-client"
 
 
@@ -138,6 +139,10 @@ function MiniAppMountInstance({
   // remount on retry. Keep them separate so we can show a different
   // message for "stuck" vs "couldn't fetch" if we ever want to.
   const [iframeFailed, setIframeFailed] = useState(false)
+  const failureRef = useRef<HTMLDivElement>(null)
+  // The fallback is HTML in the canvas, not an isolated iframe. Keep its
+  // Retry pointerdown from being captured by the native canvas gesture.
+  useStopCanvasGesture(failureRef, iframeFailed)
   const [reloadKey, setReloadKey] = useState(0)
   // Pull the host's active theme so the iframe can mirror it. `themeId`
   // is the palette ("parchment", "tokyo-night", …) and `resolvedTheme`
@@ -284,6 +289,7 @@ function MiniAppMountInstance({
   if (iframeFailed) {
     return (
       <div
+        ref={failureRef}
         className={cn(
           "flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center",
           className,

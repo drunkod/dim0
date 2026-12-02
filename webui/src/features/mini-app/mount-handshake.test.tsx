@@ -27,11 +27,20 @@ function sendReady(source: MessageEventSource | null) {
   })
 }
 
-function probes(spy: { mock: { calls: readonly (readonly unknown[])[] } }) {
+function getFrame(): HTMLIFrameElement {
+  const iframe = screen.getByTestId("mini-app-iframe")
+  if (!(iframe instanceof HTMLIFrameElement)) throw new Error("Missing runtime iframe")
+  return iframe
+}
+
+function messages(spy: { mock: { calls: readonly (readonly unknown[])[] } }, type: string) {
   return spy.mock.calls.filter(([message]) =>
     typeof message === "object" && message !== null &&
-    (message as { type?: string }).type === "mini-app:probe",
+    "type" in message && message.type === type,
   ).length
+}
+function probes(spy: { mock: { calls: readonly (readonly unknown[])[] } }) {
+  return messages(spy, "mini-app:probe")
 }
 
 describe("MiniAppMount readiness handshake", () => {
@@ -47,7 +56,7 @@ describe("MiniAppMount readiness handshake", () => {
 
   it("probes until a trusted ready signal and ignores another window", async () => {
     render(<MiniAppMount noteId="note-a" source="export default () => null" />)
-    const iframe = screen.getByTestId("mini-app-iframe")
+    const iframe = getFrame()
     const postMessage = vi.spyOn(iframe.contentWindow!, "postMessage")
     await advance(1500)
     expect(probes(postMessage)).toBeGreaterThanOrEqual(3)
@@ -60,7 +69,7 @@ describe("MiniAppMount readiness handshake", () => {
     sendReady(iframe.contentWindow)
     sendReady(iframe.contentWindow)
     await advance(1000)
-    expect(postMessage.mock.calls.filter(([message]) => message?.type === "mini-app:render")).toHaveLength(1)
+    expect(messages(postMessage, "mini-app:render")).toBe(1)
     const probeCountAtReady = probes(postMessage)
     await advance(1000)
     expect(probes(postMessage)).toBe(probeCountAtReady)
@@ -69,7 +78,7 @@ describe("MiniAppMount readiness handshake", () => {
 
   it("times out at fifteen seconds and retries with a fresh iframe probe", async () => {
     render(<MiniAppMount noteId="note-a" source="" />)
-    const firstIframe = screen.getByTestId("mini-app-iframe")
+    const firstIframe = getFrame()
     const firstPostMessage = vi.spyOn(firstIframe.contentWindow!, "postMessage")
 
     await advance(14999)
@@ -78,7 +87,7 @@ describe("MiniAppMount readiness handshake", () => {
     await advance(1)
     fireEvent.click(screen.getByRole("button", { name: /retry/i }))
 
-    const secondIframe = screen.getByTestId("mini-app-iframe")
+    const secondIframe = getFrame()
     expect(secondIframe).not.toBe(firstIframe)
     const secondPostMessage = vi.spyOn(secondIframe.contentWindow!, "postMessage")
     await advance(500)
@@ -87,7 +96,7 @@ describe("MiniAppMount readiness handshake", () => {
 
   it("cancels the probe and timeout timers on unmount", async () => {
     const view = render(<MiniAppMount noteId="note-a" source="" />)
-    const iframe = screen.getByTestId("mini-app-iframe")
+    const iframe = getFrame()
     const postMessage = vi.spyOn(iframe.contentWindow!, "postMessage")
     view.unmount()
     await advance(16000)
