@@ -28,6 +28,7 @@ import {answerDiagramFollowupProof} from "./helpers/answer-diagram-followup-proo
 import {nativeAssistantProof} from "./helpers/native-assistant-proof.mjs";
 import {runPassiveNoteProof} from "./helpers/passive-note-proof.mjs";
 import {sprintWorkspaceProof} from "./helpers/sprint-workspace-proof.mjs";
+import {pwaProof} from "./helpers/pwa-proof.mjs";
 import {runOfflineNoteProof} from "./helpers/offline-note-proof.mjs";
 import {createBrowserDiagnostics,safeRequestPath,safeException} from "./helpers/browser-diagnostics.mjs";
 
@@ -147,8 +148,8 @@ const api=(page,path,data)=>page.evaluate(async({path,data})=>{
 async function account(role,persistent=false){
   const userDataDir=persistent?join(root,"offline-note-browser-profile"):undefined;
   const context=userDataDir
-    ? await chromium.launchPersistentContext(userDataDir,{headless:true,viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:"block",permissions:["clipboard-read","clipboard-write"]})
-    : await browser.newContext({viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:"block",permissions:["clipboard-read","clipboard-write"]});
+    ? await chromium.launchPersistentContext(userDataDir,{headless:true,viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:process.argv.includes("--pwa-proof")?"allow":"block",permissions:["clipboard-read","clipboard-write"]})
+    : await browser.newContext({viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:process.argv.includes("--pwa-proof")?"allow":"block",permissions:["clipboard-read","clipboard-write"]});
   if(userDataDir)persistentContexts.add(context);
   await context.route("**/*",route=>{
     const u=new URL(route.request().url());
@@ -189,7 +190,7 @@ async function account(role,persistent=false){
 }
 async function restartOwnerProfile(owner){
   await owner.context.close();persistentContexts.delete(owner.context);
-  const context=await chromium.launchPersistentContext(owner.userDataDir,{headless:true,viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:"block",permissions:["clipboard-read","clipboard-write"]});
+  const context=await chromium.launchPersistentContext(owner.userDataDir,{headless:true,viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:process.argv.includes("--pwa-proof")?"allow":"block",permissions:["clipboard-read","clipboard-write"]});
   persistentContexts.add(context);
   await context.route("**/*",route=>{
     const u=new URL(route.request().url());
@@ -1235,7 +1236,9 @@ async function runRestoreRehearsal(board,owner,recipient){
 let stage="startup";
 try{
   await execute("pnpm",["auth:migrate:private"],patchboard);
-  await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();browser=await chromium.launch(helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",args:["--no-first-run","--no-default-browser-check","--disable-background-networking"]}:{headless:true});
+  await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
+  const pwaArgs=process.argv.includes("--pwa-proof")?["--ignore-certificate-errors-spki-list="+createHash("sha256").update(execFileSync("openssl",["pkey","-pubin","-outform","DER"],{input:execFileSync("openssl",["x509","-in",cert,"-pubkey","-noout"])})).digest("base64")]:[];
+  browser=await chromium.launch(helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",args:["--no-first-run","--no-default-browser-check","--disable-background-networking",...pwaArgs]}:{headless:true,args:pwaArgs});
   const owner=await account("Owner",offlineNote),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote?"Editor":"Second account"),op=owner.page,np=other?.page;
   if(other)assert.notEqual(owner.identity.id,other.identity.id);
   stage="create native board: submit and verify POST 201";
@@ -1347,7 +1350,8 @@ try{
     stage="three-client passive note";
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
-    if(process.argv.includes("--sprint-workspace"))await sprintWorkspaceProof({browser,owner,board,origin,api,save,evidence});
+    if(process.argv.includes("--pwa-proof"))await pwaProof({browser,owner,board,origin,api,authorize,connect,success,save,evidence});
+    else if(process.argv.includes("--sprint-workspace"))await sprintWorkspaceProof({browser,owner,board,origin,api,save,evidence});
     else await runNarrowChrome(board,owner);
   }else if(restoreRehearsal){
     await runRestoreRehearsal(board,owner,other);
