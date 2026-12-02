@@ -27,7 +27,9 @@ const drawLink=z.object({id,source_id:id,target_id:id,label:z.string().max(200),
     targetArrowhead:z.enum(["none","arrow","barb","arrow-filled"])}).strict()}).strict();
 const plainNode=z.object({id,title:z.string().min(1).max(200),markdown:z.string().max(1000)}).strict();
 const plainLink=z.object({id,source_id:id,target_id:id,label:z.string().max(200)}).strict();
-const baseDiagram={request_id:batchRequestId,parent_id:z.string().regex(canvasEntityIdPattern).nullable()};
+const sourceVersion=z.object({entity_id:z.string().regex(canvasEntityIdPattern),expected_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER)}).strict();
+const baseDiagram={request_id:batchRequestId,parent_id:z.string().regex(canvasEntityIdPattern).nullable(),
+  source_versions:z.array(sourceVersion).min(1).max(100).optional()};
 export const createAnswerDiagramInput=z.discriminatedUnion("kind",[
   z.object({...baseDiagram,kind:z.literal("Mapify"),nodes:z.array(plainNode).min(2).max(12),links:z.array(plainLink).min(1).max(30)}).strict(),
   z.object({...baseDiagram,kind:z.literal("Schemify"),nodes:z.array(plainNode).min(2).max(12),links:z.array(plainLink).min(1).max(30)}).strict(),
@@ -52,6 +54,8 @@ function validatePlan(input:Input){
   const nodeIds=new Set(input.nodes.map(n=>jazzCanvasStorageId(n.id)));
   const allIds=new Set([...input.nodes,...input.links].map(n=>jazzCanvasStorageId(n.id)));
   if(allIds.size!==input.nodes.length+input.links.length)throw new CanvasInvalid("Duplicate diagram entity ID");
+  const sourceIds=(input.source_versions??[]).map(source=>jazzCanvasStorageId(source.entity_id));
+  if(new Set(sourceIds).size!==sourceIds.length||sourceIds.some(id=>allIds.has(id)))throw new CanvasInvalid("Invalid diagram source guard");
   const incoming=new Map<string,number>(),adj=new Map<string,Set<string>>(),edges=new Set<string>();
   for(const link of input.links){
     const source=jazzCanvasStorageId(link.source_id),target=jazzCanvasStorageId(link.target_id);
@@ -77,6 +81,7 @@ export function canvasAnswerDiagramIdentity(boardId:string,actorId:string,raw:z.
   // Keep the existing identity and fingerprint format identical across adapters.
   return canvasBatchIdentity("create_answer_diagram",boardId,actorId,input.request_id,{
     kind:input.kind,parent_id:input.parent_id,nodes:input.nodes,links:input.links,
+    ...(input.source_versions===undefined?{}:{source_versions:input.source_versions}),
   });
 }
 type Identity=ReturnType<typeof canvasAnswerDiagramIdentity>;
@@ -165,6 +170,16 @@ export async function createAnswerDiagram(db:Db,boardId:string,actorId:string,ra
     const path=await resolveCanvasFolderPath(tx,boardId,input.parent_id);
     const parent=path.at(-1)?.id??null;
     const rows=new Map((await tx.all(app.canvasEntities.where({boardId,deleted:false }))).map(row=>[row.id,projectCanvasEntity(row)]));
+    for(const guard of input.source_versions??[]){
+      const record=rows.get(jazzCanvasStorageId(guard.entity_id));
+      if(!record||record.kind!=="node"||record.id!==guard.entity_id||record.payload.id!==guard.entity_id||
+        record.payload.graphUid!==boardId||(record.payload.parentId??null)!==parent||record.payload.sheetParentId!=null||
+        record.version!==guard.expected_version){
+        tx.insert(app.canvasBatchReceipts,{boardId,actorId,requestId:op.requestId,operation:"answer_diagram_canceled",
+          fingerprint:op.fingerprint,committedEntities:[]},{id:op.receiptId});
+        return {status:"canceled" as const,receiptId:op.receiptId,requestId:op.requestId};
+      }
+    }
     for(const entity of [...input.nodes,...input.links]){
       if(await tx.one(app.canvasEntities.where({id:jazzCanvasStorageId(entity.id)})))throw new CanvasConflict();
       await assertUnreservedCanvasId(tx,entity.id);

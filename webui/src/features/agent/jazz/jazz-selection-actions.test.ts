@@ -19,6 +19,7 @@ describe("Jazz selection actions",()=>{
     expect(call.answer).not.toContain("STALE")
     expect(call.kind).toBe(action==="drawify"?"Drawify":action==="schemify"?"Schemify":"Mapify")
     expect(call.rootId).toBe(rootId)
+    expect(call.sourceVersions).toEqual([{entity_id:id,expected_version:note.version}])
     expect(call.systemGuidance).toContain("plan_answer_diagram")
     if(action==="drawify")expect(call.systemGuidance).toContain("explicit bounded geometry")
   })

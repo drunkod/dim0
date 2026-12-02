@@ -11,7 +11,7 @@ import { createJazz, sqlite } from "jazz-tools/backend";
 import { app } from "@patchboard/jazz-schema";
 import permissions from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
 import { createAnswerDiagram, resolveAnswerDiagram, canvasAnswerDiagramIdentity, CanvasDiagramCanceled } from "../src/canvas-answer-diagram.ts";
-import { CanvasConflict, CanvasInvalid, CanvasPermissionDenied, listCanvasEntities, deleteCanvasEntity } from "../src/canvas-entity-service.ts";
+import { CanvasConflict, CanvasInvalid, CanvasPermissionDenied, listCanvasEntities, deleteCanvasEntity, updateCanvasEntity } from "../src/canvas-entity-service.ts";
 import { CanvasPatchRequestConflict } from "../src/canvas-versioned-patch.ts";
 import { createCanvasFolder, createTypedCanvasNote } from "../src/canvas-note-create.ts";
 
@@ -22,6 +22,7 @@ const plan=(kind,parent_id=null)=>{
   return {request_id:randomUUID(),kind,parent_id,nodes,
     links:[{id:randomUUID(),source_id:nodes[0].id,target_id:nodes[1].id,label:"relates"}]};
 };
+const guard=(entity)=>[{entity_id:entity.id,expected_version:entity.version}];
 const drawPlan=(parent_id=null)=>{
   const ids=[randomUUID(),randomUUID()];
   const style={backgroundColor:"#aabbcc",strokeColor:"#112233",textColor:"#010203",strokeWidth:3,strokeStyle:"dashed",fillStyle:"solid",fontSize:"M",textAlign:"center",roundness:4};
@@ -230,4 +231,42 @@ test("a delayed diagram transaction cannot commit after an acknowledged cancella
     assert.equal((await db.all(app.canvasBatchReceipts.where({boardId:board}))).length,1);
     console.log("DIAGRAM_DELAYED_COMMIT_FENCED");
   }finally{release();if(pending)await pending;await server.close();await rm(path,{recursive:true,force:true});}
+});
+
+test("source versions fence changed selections and exact retries",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"jazz-diagram-source-"));
+  const server=await open(path),db=server.db,board=randomUUID(),actor=randomUUID();
+  try{
+    await db.insert(app.boards,{title:"Sources",ownerId:actor},{id:board}).wait({tier:"global"});
+    const source=await createTypedCanvasNote(db,board,actor,{id:randomUUID(),title:"Source",markdown:"before",note_type:"rectangle",x:0,y:0,parent_id:null});
+    const command={...plan("Mapify"),source_versions:guard(source)};
+    const committed=await createAnswerDiagram(db,board,actor,command);
+    assert.equal(committed.replayed,false);
+    const edited=await updateCanvasEntity(db,{boardId:board,actorId:actor,id:source.id,expectedVersion:source.version,
+      payload:{...source.payload,content:{markdown:"after"}}});
+    assert.equal((await createAnswerDiagram(db,board,actor,command)).replayed,true,"committed replay ignores later source edits");
+    const changedGuard={...command,source_versions:guard(edited)};
+    await assert.rejects(()=>createAnswerDiagram(db,board,actor,changedGuard),CanvasPatchRequestConflict);
+
+    const stale={...plan("Mapify"),source_versions:guard(source)};
+    const before=(await listCanvasEntities(db,board,actor)).length;
+    await assert.rejects(()=>createAnswerDiagram(db,board,actor,stale),CanvasDiagramCanceled);
+    assert.equal((await listCanvasEntities(db,board,actor)).length,before);
+    assert.deepEqual(await resolveAnswerDiagram(db,board,actor,stale),{status:"canceled",receiptId:canvasAnswerDiagramIdentity(board,actor,stale).receiptId,requestId:stale.request_id});
+    await assert.rejects(()=>createAnswerDiagram(db,board,actor,stale),CanvasDiagramCanceled);
+    assert.equal((await listCanvasEntities(db,board,actor)).length,before,"exact canceled replay never creates entities");
+
+    const deletedSource=await createTypedCanvasNote(db,board,actor,{id:randomUUID(),title:"Deleted",markdown:"source",note_type:"rectangle",x:0,y:0,parent_id:null});
+    const deletedCommand={...plan("Mapify"),source_versions:guard(deletedSource)};
+    const beforeDelete=(await listCanvasEntities(db,board,actor)).length;
+    await deleteCanvasEntity(db,{boardId:board,actorId:actor,id:deletedSource.id,expectedVersion:deletedSource.version});
+    const afterDelete=(await listCanvasEntities(db,board,actor)).length;
+    await assert.rejects(()=>createAnswerDiagram(db,board,actor,deletedCommand),CanvasDiagramCanceled);
+    assert.equal((await listCanvasEntities(db,board,actor)).length,afterDelete);
+    assert.equal(afterDelete,beforeDelete-1);
+    assert.equal((await resolveAnswerDiagram(db,board,actor,deletedCommand)).status,"canceled");
+
+    const duplicate={...plan("Mapify"),source_versions:[...guard(edited),{entity_id:edited.id.replaceAll("-",""),expected_version:edited.version}]};
+    await assert.rejects(()=>createAnswerDiagram(db,board,actor,duplicate),CanvasInvalid);
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
 });
