@@ -334,5 +334,8 @@
   "Connecting…": "Подключение…",
   "Reconnecting…": "Переподключение…",
   "Disconnected — refresh to retry": "Соединение потеряно — обновите страницу",
-  "Board is full — try again later": "Доска переполнена — попробуйте позже"
+  "Board is full — try again later": "Доска переполнена — попробуйте позже",
+  "Retry deletion": "Повторить удаление",
+  "Could not delete board. Retry to safely check the same request.": "Не удалось удалить доску. Повторите попытку, чтобы проверить тот же запрос.",
+  "Delete this board for everyone? Shared access and its contents will be removed. This action cannot be undone.": "Удалить эту доску для всех? Общий доступ и содержимое будут удалены. Это действие нельзя отменить."
 }

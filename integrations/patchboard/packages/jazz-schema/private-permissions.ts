@@ -48,6 +48,7 @@ export const privatePermissions = definePermissions({
   },
   boardInvites: { read: false, insert: false, update: false, delete: false },
   boardTitleReceipts: { read: false, insert: false, update: false, delete: false },
+  boardDeletionReceipts: { read: false, insert: false, update: false, delete: false },
   boardMemberRoleReceipts: { read: false, insert: false, update: false, delete: false },
   shapes: {
     read: (shape) => mayRead(shape.boardId),

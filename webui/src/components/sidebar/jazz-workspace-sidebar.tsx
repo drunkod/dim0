@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useNavigate, useRouterState } from "@tanstack/react-router"
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar"
 import { currentJazzIdentity, type JazzIdentity } from "@/features/board/jazz/jazz-auth-client"
@@ -7,7 +7,10 @@ import { useLocalBoards } from "@/features/board/local/use-local-boards"
 import { JazzLogoutButton } from "@/features/signin/components/jazz-logout-button"
 import { ModeToggle } from "@/components/mode-toggle"
 import { useCopy } from "@/i18n"
-import { CloseIcon, CloudCheckIcon, InstallAppIcon, MonitorIcon, UserProfileIcon } from "@/components/icons"
+import { CloseIcon, CloudCheckIcon, DeleteIcon, InstallAppIcon, MonitorIcon, UserProfileIcon } from "@/components/icons"
+import { SidebarMenuAction } from "@/components/ui/sidebar"
+import { ConfirmDeleteBoardAlert } from "./confirm-delete-board"
+import { deleteJazzBoard } from "@/features/board/jazz/jazz-board-deletion-api"
 
 
 /** Original sidebar primitives, with a Jazz-authorized directory instead of legacy token hooks. */
@@ -21,6 +24,22 @@ export function JazzWorkspaceSidebar() {
   const [sessionStatus,setSessionStatus] = useState<"checking" | "signed-in" | "signed-out" | "unavailable">("checking")
   const [boards,setBoards] = useState<JazzDirectoryBoard[]>([])
   const [unavailable,setUnavailable] = useState(false)
+  const [deleteTarget,setDeleteTarget] = useState<JazzDirectoryBoard | null>(null)
+  const [deleteError,setDeleteError] = useState<string | null>(null)
+  const [deleting,setDeleting] = useState(false)
+  type PendingDelete={boardId:string;accountId:string;subjectId:string;requestId:string;title:string}
+  const [pendingDelete,setPendingDelete]=useState<PendingDelete|null>(null)
+  const deleteBusy=useRef(false)
+  const identityId=session?.id??null
+  const identityAccount=session?.accountId??null
+  const deleteKey=identityAccount?"dim0:jazz-board-delete:"+identityAccount:null
+  useEffect(()=>{
+    try{
+      const raw=deleteKey?localStorage.getItem(deleteKey):null
+      const pending=raw?JSON.parse(raw) as PendingDelete:null
+      setPendingDelete(pending?.accountId===identityAccount&&pending.subjectId===identityId?pending:null)
+    }catch{setPendingDelete(null)}
+  },[deleteKey,identityId,identityAccount])
   useEffect(() => {
     let alive = true
     let generation = 0
@@ -72,6 +91,37 @@ export function JazzWorkspaceSidebar() {
   }
   const goLocal = (id: string) => { setOpenMobile(false); void navigate({to:"/local/$boardId",params:{boardId:id}}) }
   const goJazz = (id: string) => { setOpenMobile(false); void navigate({to:"/boards/$id",params:{id}}) }
+  const confirmDelete = async (retry=false) => {
+    if(!identityId||!identityAccount||!deleteKey||deleteBusy.current)return
+    if(retry?!pendingDelete:(!deleteTarget||pendingDelete))return
+    const frozen:PendingDelete=retry?pendingDelete!:{
+      boardId:deleteTarget!.board_id,accountId:identityAccount,subjectId:identityId,
+      requestId:crypto.randomUUID(),title:deleteTarget!.title,
+    }
+    deleteBusy.current=true;setDeleting(true);setDeleteError(null)
+    try{
+      const before=await currentJazzIdentity()
+      if(before?.id!==frozen.subjectId||before.accountId!==frozen.accountId)throw new Error("Account changed")
+      // Persist BEFORE sending; the same operation can be checked after reload
+      // even if the successful deletion removed its sidebar row.
+      const raw=localStorage.getItem(deleteKey)
+      if(raw){
+        const previous=JSON.parse(raw) as PendingDelete
+        if(previous.requestId!==frozen.requestId)throw new Error("Another deletion is pending")
+      }
+      localStorage.setItem(deleteKey,JSON.stringify(frozen))
+      setPendingDelete(frozen);setDeleteTarget(null)
+      await deleteJazzBoard(frozen.boardId,frozen.requestId)
+      const current=await currentJazzIdentity()
+      if(current?.id!==frozen.subjectId||current.accountId!==frozen.accountId)throw new Error("Account changed")
+      localStorage.removeItem(deleteKey)
+      setPendingDelete(null);setBoards(rows=>rows.filter(board=>board.board_id!==frozen.boardId))
+      window.dispatchEvent(new CustomEvent("sashai:jazz-board-title-changed",{detail:{boardId:frozen.boardId}}))
+      if(location.pathname==="/boards/"+frozen.boardId||location.pathname.startsWith("/boards/"+frozen.boardId+"/"))
+        void navigate({to:"/boards"})
+    }catch{setDeleteTarget(null);setDeleteError(t("Could not delete board. Retry to safely check the same request."))}
+    finally{deleteBusy.current=false;setDeleting(false)}
+  }
 
   return <Sidebar variant="sidebar" collapsible="offcanvas">
     {(isMobile ? openMobile : open) && <SidebarContent className="h-full overflow-hidden">
@@ -101,7 +151,15 @@ export function JazzWorkspaceSidebar() {
             {boards.map(board => <SidebarMenuItem key={board.board_id}><SidebarMenuButton onClick={() => goJazz(board.board_id)}
               isActive={pathname==="/boards/"+board.board_id || pathname.startsWith("/boards/"+board.board_id+"/")}>
               <CloudCheckIcon /><span className="truncate">{board.title}</span>
-            </SidebarMenuButton></SidebarMenuItem>)}
+            </SidebarMenuButton>
+              {board.role === "owner" && <SidebarMenuAction showOnHover type="button"
+                aria-label={t("Delete board") + ": " + board.title} title={t("Delete board")}
+                disabled={deleting||Boolean(pendingDelete)} onClick={event => { event.stopPropagation(); setDeleteTarget(board); setDeleteError(null) }}>
+                <DeleteIcon className="size-4" />
+              </SidebarMenuAction>}
+            </SidebarMenuItem>)}
+            {pendingDelete && <button type="button" disabled={deleting} className="px-2 text-sm text-left underline" onClick={()=>void confirmDelete(true)}>{t("Retry deletion")}: {pendingDelete.title}</button>}
+            {deleteError && <p role="alert" className="px-2 text-xs text-destructive">{deleteError}</p>}
             {sessionStatus === "unavailable" && <p className="px-2 text-xs text-muted-foreground">{t(pathname.startsWith("/local/") || pathname === "/local" || pathname === "/" ? "Account connection unavailable. Local boards still work." : "Cannot load your Jazz boards")}</p>}
             {unavailable && <p className="px-2 text-xs text-muted-foreground">{t("Cannot load your Jazz boards")}</p>}
           </SidebarMenu></SidebarGroupContent>
@@ -120,6 +178,13 @@ export function JazzWorkspaceSidebar() {
         {sessionStatus === "signed-out" && <SidebarMenuButton onClick={() => { setOpenMobile(false); void navigate({to:"/signin"}) }}>{t("Sign in to sync and share")}</SidebarMenuButton>}
         <ModeToggle />
       </SidebarGroup>
+      <ConfirmDeleteBoardAlert
+        open={deleteTarget !== null}
+        onOpenChange={open => { if (!open && !deleteBusy.current) { setDeleteTarget(null); setDeleteError(null) } }}
+        onConfirm={() => { void confirmDelete() }}
+        title={t("Delete this board?")}
+        description={t("Delete this board for everyone? Shared access and its contents will be removed. This action cannot be undone.")}
+      />
     </SidebarContent>}
   </Sidebar>
 }

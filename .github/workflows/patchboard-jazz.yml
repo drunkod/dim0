@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        journey: [passive-note, row-editing, assistant-parity, assistant-typed-qa, ui-regressions, viewport-vision, canvas-containment, note-revision, profile-cutover, shared-mini-app-state]
+        journey: [passive-note, row-editing, assistant-parity, assistant-typed-qa, ui-regressions, viewport-vision, canvas-containment, note-revision, board-deletion, profile-cutover, shared-mini-app-state]
     defaults:
       run:
         working-directory: integrations/patchboard

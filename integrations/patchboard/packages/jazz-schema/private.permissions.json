@@ -66,6 +66,12 @@
       "update": "false",
       "delete": "false"
     },
+    "boardDeletionReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "boardInvites": {
       "read": "false",
       "insert": "false",
