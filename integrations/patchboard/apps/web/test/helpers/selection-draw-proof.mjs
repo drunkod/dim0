@@ -54,6 +54,7 @@ export async function selectionDrawProof({owner,viewer,board,origin,api,authoriz
     await page.route(provider,model);
     await page.route(pattern,capture);
     await diagnostics.step(page,"Draw from two selected canonical notes",null,async()=>{
+      await expect(page.getByRole("dialog")).toHaveCount(0,opt);
       await expect(page.getByLabel("Ask this board")).toBeEnabled(opt);
       const host=page.locator("[data-canvas-host]");
       await expect(host).toBeVisible(opt);
@@ -62,8 +63,15 @@ export async function selectionDrawProof({owner,viewer,board,origin,api,authoriz
       const center=()=>host.evaluate((el,s)=>{const r=el.getBoundingClientRect(),m=new DOMMatrix(getComputedStyle(el.children[1]).transform);return {x:r.left+m.e+(s.x+s.width/2)*m.a,y:r.top+m.f+(s.y+s.height/2)*m.d}},shape);
       await expect.poll(async()=>{const p=await center();return p.x>80&&p.x<1360&&p.y>100&&p.y<800},opt).toBe(true);
       const pos=await center();
-      await page.mouse.click(pos.x,pos.y,{button:"right"});
       const ai=page.getByRole("menuitem",{name:"AI",exact:true});
+      // A settings dialog may still be releasing pointer capture. Retry only
+      // the read-only menu opening, never the Draw action or model request.
+      await expect.poll(async()=>{
+        if(await ai.isVisible())return true;
+        await page.keyboard.press("Escape");
+        await page.mouse.click(pos.x,pos.y,{button:"right"});
+        return ai.isVisible();
+      },opt).toBe(true);
       await expect(ai).toBeVisible(opt);
       await ai.hover();
       await page.getByRole("menuitem",{name:/^Draw \(beta\)/i}).click();

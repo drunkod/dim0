@@ -1,3 +1,5 @@
+import {deletePrivateBoard} from "./board-deletion.ts";
+import {revokeGrantWithReceipt,GrantDrainPending} from "./account-adapters/grant-admission.ts";
 import { readGenerationSnapshot } from "./canvas-generation.ts";
 import {restoreLatestNoteRevision,CanvasRevisionNotFound} from "./canvas-note-revisions.ts";
 import {createProductionProfilePreferences} from "./account-adapters/production-profile-preferences.ts";
@@ -255,6 +257,21 @@ export async function privateBoardRequest(
         if(error instanceof BoardTitleConflict)return json({error:error.code},409);
         throw error;
       }
+    }
+    if(pathname==="/patchboard-private/api/boards/delete"){
+      if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
+      if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+      const input=z.object({board_id:boardIdSchema,request_id:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)}).strict().parse(await safeJson(request));
+      const result=await deletePrivateBoard(db,{boardId:input.board_id,actorId:accountId,requestId:input.request_id});
+      // Jazz deletion is the access cutoff. Revoke the separate SQL credentials
+      // after commit, on EVERY exact replay as well, so lost responses and
+      // transient draining cannot leave a successfully reported stale grant.
+      const sql=privateAuthDatabase();
+      sql.prepare("UPDATE patchboard_typed_view_share SET version=version+1,revoked_at_ms=? WHERE board_id=? AND revoked_at_ms IS NULL").run(Date.now(),input.board_id);
+      const grants=sql.prepare("SELECT id FROM patchboard_oauth_grant WHERE board_id=? AND revoked_at_ms IS NULL").all(input.board_id) as {id:string}[];
+      try{for(const grant of grants)revokeGrantWithReceipt(sql,grant.id);}
+      catch(error){if(error instanceof GrantDrainPending)return json({error:"BOARD_DELETED_GRANT_DRAIN_PENDING",retry_same_request_only:true},503);throw error;}
+      return json(result);
     }
     if (pathname === "/patchboard-private/api/boards" && request.method === "GET") {
       return json({ boards: await listPrivateBoards(db, accountId) });
