@@ -301,6 +301,7 @@ export function learnJazzHtmlWidget(boardId:string):Promise<{version:number;guid
 
 export type JazzDocumentInput = {
   id: string; expected_version: number; request_id: string; title: string; markdown: string; pages: number;
+  page_markdown?: string[];
   x?: number; y?: number; parent_id?: string | null;
 }
 export type JazzDocumentReceipt = {
