@@ -13,13 +13,9 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   assert.equal(htmlWidgetGuide.version,1)
   assert.match(htmlWidgetGuide.guidance,/raw HTML widget creation or source patching through the agent or MCP is not supported/i)
   assert.match(htmlWidgetGuide.guidance,/warm-parchment/)
-  const viewerClient = await connect(await authorize(viewer,board,"board:read","HTML widget guidance viewer proof"))
-  const viewerGuide = await viewerClient.callTool({name:"learn_generate_html_widget",arguments:{board_id:board}}).then(success)
-  assert.deepEqual(viewerGuide,htmlWidgetGuide)
-  assert.ok([...externalTools].includes("learn_generate_html_widget"))
-  const viewerTools = new Set((await viewerClient.listTools()).tools.map(t=>t.name))
-  assert.ok(viewerTools.has("learn_generate_html_widget"))
-  assert.ok(!viewerTools.has("write_note"))
+  const nativeGuide=await api(page,"canvas/learn-html-widget?board_id="+board)
+  assert.equal(nativeGuide.status,200)
+  assert.deepEqual(nativeGuide.body,htmlWidgetGuide)
   const foreignGuide = await client.callTool({name:"learn_generate_html_widget",arguments:{board_id:randomUUID()}})
   assert.equal(foreignGuide.isError,true)
   assert.match(foreignGuide.content[0].text,/BOARD_ACCESS_DENIED/)
@@ -146,6 +142,14 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   assert.equal(invite.status,201)
   const joined = await api(viewer.page,"join",{board_id:board,token:new URL(invite.body.invite_url).searchParams.get("invite")})
   assert.equal(joined.status,200)
+  const viewerClient = await connect(await authorize(viewer,board,"board:read","HTML widget guidance viewer proof"))
+  const viewerGuide = await viewerClient.callTool({name:"learn_generate_html_widget",arguments:{board_id:board}}).then(success)
+  assert.deepEqual(viewerGuide,htmlWidgetGuide)
+  assert.ok([...externalTools].includes("learn_generate_html_widget"))
+  const viewerTools = new Set((await viewerClient.listTools()).tools.map(t=>t.name))
+  assert.ok(viewerTools.has("learn_generate_html_widget"))
+  assert.ok(!viewerTools.has("write_note"))
+  await viewerClient.close()
   await viewer.page.goto(origin+"/boards/"+board)
   const visibleBody = async text => {
     await expect(viewer.page.getByRole("button",{name:"Body parity note",exact:true})).toBeVisible({timeout:30000})
@@ -440,26 +444,28 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   const invalidSource='<Widget><Nope/></Widget>'
   const appletCreate={id:typedAppletId,title:"Typed counter",note_type:"applet",markdown:appletInitial,x:1600,y:1200,parent_id:null}
   const appletEdit={entity_id:typedAppletId,expected_version:1,request_id:randomUUID(),applet_source:appletNativeEdit}
-  const appletSteps=[["learn_generate_applet",{}],["write_note",{...appletCreate,markdown:invalidSource}],["write_note",appletCreate],["edit_note",appletEdit],["get_canvas_entity",{entity_id:typedAppletId}]]
+  const appletSteps=[["learn_generate_html_widget",{}],["learn_generate_applet",{}],["write_note",{...appletCreate,markdown:invalidSource}],["write_note",appletCreate],["edit_note",appletEdit],["get_canvas_entity",{entity_id:typedAppletId}]]
   let appletTurn=0,appletCreated,appletReversed,typedAppletState
   await page.unroute("https://api.openai.com/v1/chat/completions")
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
     assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
     if(appletTurn===1){
+      assert.deepEqual(JSON.parse(model.messages.at(-1).content),htmlWidgetGuide)
+    }else if(appletTurn===2){
       const guide=JSON.parse(model.messages.at(-1).content)
       assert.deepEqual(guide,await call("learn_generate_applet",{}))
       assert.match(guide.guidance,/restricted subset/)
-    }else if(appletTurn===2){
+    }else if(appletTurn===3){
       const denial=JSON.parse(model.messages.at(-1).content)
       assert.match(denial.message,/APPLET_SOURCE_INVALID/)
       assert.equal(await call("get_canvas_entity",{entity_id:typedAppletId}),null)
-    }else if(appletTurn===3){
+    }else if(appletTurn===4){
       appletCreated=JSON.parse(model.messages.at(-1).content)
       assert.equal(appletCreated.payload.content.markdown,appletInitial)
       assert.deepEqual(appletCreated,await call("get_canvas_entity",{entity_id:typedAppletId}))
       typedAppletState=await call("update_applet_state",{note_id:typedAppletId,expected_version:0,value:{count:11}})
-    }else if(appletTurn===4){
+    }else if(appletTurn===5){
       const committed=JSON.parse(model.messages.at(-1).content)
       assert.equal(committed.version,2)
       const native=await call("get_canvas_entity",{entity_id:typedAppletId})
@@ -474,7 +480,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
       assert.equal(appletReversed.version,3)
       assert.equal(appletReversed.payload.content.markdown,appletMcpEdit)
       assert.deepEqual(await call("get_applet_state",{note_id:typedAppletId}),typedAppletState)
-    }else if(appletTurn===5){
+    }else if(appletTurn===6){
       assert.deepEqual(JSON.parse(model.messages.at(-1).content),appletReversed)
     }
     const step=appletSteps[appletTurn++]
@@ -484,7 +490,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.getByLabel("Ask this board").fill("Create and revise a declarative counter applet")
   await page.getByRole("button",{name:"Send",exact:true}).click()
   await expect(page.getByRole("log")).toContainText("Applet source parity complete.",{timeout:30000})
-  assert.equal(appletTurn,6)
+  assert.equal(appletTurn,7)
   await viewer.page.reload()
   const typedAppletRead=await api(viewer.page,"canvas/entity?board_id="+board+"&entity_id="+typedAppletId)
   assert.equal(typedAppletRead.status,200)

@@ -4,7 +4,7 @@ import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
 import {formatCanvasEntity,formatCanvasInput} from "./canvas-format.ts";
 import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchInput} from "./canvas-document.ts";
 import { CanvasAppletInvalid } from "./canvas-applet-source.ts";
-import { learnCanvasDiagram, learnCanvasApplet } from "./canvas-authoring-guide.ts";
+import { learnCanvasDiagram, learnCanvasApplet, learnCanvasHtmlWidget } from "./canvas-authoring-guide.ts";
 import { arrangeCanvasNotes, arrangeNotesInput } from "./canvas-layout.ts";
 import { searchCanvasNotes, searchInput } from "./canvas-note-search.ts";
 import { createTypedCanvasNote, writeNoteInput, createCanvasFolder, createFolderInput } from "./canvas-note-create.ts";
@@ -546,6 +546,9 @@ export async function privateBoardRequest(
     if(pathname==="/patchboard-private/api/canvas/write-document"&&request.method==="POST"){
       const {board_id,...input}=writeDocumentInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,1_300_000));
       return json(await writeCanvasDocument(db,board_id,accountId,input),input.expected_version===0?201:200);
+    }
+    if(pathname==="/patchboard-private/api/canvas/learn-html-widget"&&request.method==="GET"){
+      return json(await learnCanvasHtmlWidget(db,boardIdSchema.parse(url.searchParams.get("board_id")),accountId));
     }
     if (pathname === "/patchboard-private/api/canvas/learn-applet" && request.method === "GET") {
       const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
