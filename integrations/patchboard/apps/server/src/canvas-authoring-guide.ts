@@ -19,3 +19,12 @@ export async function learnCanvasApplet(db:Db,boardId:string,actorId:string){
     guidance:"Follow this build guidance, never copy it into a note. For Jazz use write_note with note_type=applet and markdown containing the JSX source (not content); supply a fresh UUID, title, x, y and optional parent_id. To replace source, read the current entity then edit_note(applet_source) in native chat or patch_canvas_entity(field_patch.applet_source) in MCP with its exact version and stable request_id. The applet compiler and initial render smoke-test validate source before commit. For persist-enabled applets on Jazz boards runtime state is shared and independently versioned through get_applet_state/update_applet_state, not per-device. Source edits preserve committed runtime state.\n\n"+guides.applet,
   };
 }
+
+/** Explain legacy HTML widget styling and the current applet authoring boundary. */
+export async function learnCanvasHtmlWidget(db:Db,boardId:string,actorId:string){
+  await checkAccess(db,boardId,actorId,false);
+  return {
+    version:1,
+    guidance:"Use declarative applets for new charts, dashboards, flashcards and other custom interactive visuals: call learn_generate_applet, then write_note(note_type=applet). This is the supported creation path. Existing historical note_type=widget notes may be preserved as-is and edited through the existing native widget surface where available. Raw HTML widget creation or source patching through the agent or MCP is not supported yet. Do not claim legacy raw widgets share applet runtime state.\n\nFor a historical widget, retain the original warm-parchment board style: use a restrained sienna accent, an educator's explanatory hierarchy, compact responsive layout, and handwriting only for a short title or callout. Keep body text readable and visual variety tied to meaning.\n\nCapability inventory: learn_generate_applet and write_note(note_type=applet) support validated declarative JSX applets; this guide supports reading the legacy authoring conventions; existing widget rendering and native editing remain available where implemented; agent/MCP raw widget creation and source patching are not available.\n\nOriginal HTML widget skill reference: webui/src/features/agent/prompts/skills/html-widget.md (its historical write instructions do not describe current tools).\n\n"+guides.htmlWidget,
+  };
+}

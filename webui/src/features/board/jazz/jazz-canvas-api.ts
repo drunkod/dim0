@@ -294,6 +294,11 @@ export function learnJazzApplet(boardId:string):Promise<{version:number;guidance
   return jsonRequest("learn applet", "/learn-applet?board_id="+encodeURIComponent(boardId))
 }
 
+/** Load legacy HTML widget styling and current capability limits. */
+export function learnJazzHtmlWidget(boardId:string):Promise<{version:number;guidance:string}> {
+  return jsonRequest("learn HTML widget", "/learn-html-widget?board_id="+encodeURIComponent(boardId))
+}
+
 export type JazzDocumentInput = {
   id: string; expected_version: number; request_id: string; title: string; markdown: string; pages: number;
   x?: number; y?: number; parent_id?: string | null;
