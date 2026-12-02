@@ -22,6 +22,14 @@ const plan=(kind,parent_id=null)=>{
   return {request_id:randomUUID(),kind,parent_id,nodes,
     links:[{id:randomUUID(),source_id:nodes[0].id,target_id:nodes[1].id,label:"relates"}]};
 };
+const drawPlan=(parent_id=null)=>{
+  const ids=[randomUUID(),randomUUID()];
+  const style={backgroundColor:"#aabbcc",strokeColor:"#112233",textColor:"#010203",strokeWidth:3,strokeStyle:"dashed",fillStyle:"solid",fontSize:"M",textAlign:"center",roundness:4};
+  const linkStyle={strokeColor:"#445566",strokeWidth:2,strokeStyle:"dashed",pathStyle:"straight",sourceArrowhead:"none",targetArrowhead:"arrow"};
+  return {request_id:randomUUID(),kind:"Drawify",parent_id,
+    nodes:ids.map((id,i)=>({id,title:"Draw "+i,markdown:"body "+i,x:120+i*240,y:80+i*35,width:180+i*10,height:90+i*20,node_type:i?"diamond":"ellipse",style})),
+    links:[{id:randomUUID(),source_id:ids[0],target_id:ids[1],label:"edge",style:linkStyle}]};
+};
 for(const kind of ["Mapify","Schemify"]){
   test(kind+" atomic creation: abort, exact replay, lost response and restart",async()=>{
     const path=await mkdtemp(join(tmpdir(),"jazz-answer-diagram-"));
@@ -83,6 +91,49 @@ for(const kind of ["Mapify","Schemify"]){
     }finally{await server.close();await rm(path,{recursive:true,force:true});}
   });
 }
+
+test("Drawify preserves model geometry and styles through receipt replay; validates scope and bounded input",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"jazz-drawify-"));
+  const server=await open(path),db=server.db,board=randomUUID(),other=randomUUID(),actor=randomUUID(),viewer=randomUUID();
+  try{
+    await db.insert(app.boards,{title:"Drawing",ownerId:actor},{id:board}).wait({tier:"global"});
+    await db.insert(app.boards,{title:"Other",ownerId:actor},{id:other}).wait({tier:"global"});
+    const folder=await createCanvasFolder(db,board,actor,{id:randomUUID().replaceAll("-",""),title:"Folder",x:0,y:0,parent_id:null});
+    const existing=await createTypedCanvasNote(db,board,actor,{id:randomUUID(),title:"Existing",markdown:"",note_type:"rectangle",x:400,y:600,parent_id:folder.id});
+    await db.insert(app.boardMembers,{boardId:board,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    const command=drawPlan(folder.id),run=(input=command,target=board)=>createAnswerDiagram(db,target,actor,input);
+    await assert.rejects(()=>run(command,other),CanvasPermissionDenied);
+    const mixed=drawPlan(folder.id);mixed.nodes[0]={id:mixed.nodes[0].id,title:"mixed",markdown:""};
+    await assert.rejects(()=>run(mixed),CanvasInvalid);
+    const invalid=drawPlan(folder.id);invalid.nodes[0].style.backgroundColor="url(javascript:alert(1))";
+    await assert.rejects(()=>run(invalid),CanvasInvalid);
+    const disconnected=drawPlan(folder.id);disconnected.links[0].target_id=randomUUID();
+    await assert.rejects(()=>run(disconnected),CanvasInvalid);
+    await assert.rejects(()=>createAnswerDiagram(db,board,viewer,command),CanvasPermissionDenied);
+    const receipt=await run();
+    const entities=await listCanvasEntities(db,board,actor),created=entities.filter(e=>receipt.entities.some(r=>r.id===e.id));
+    const bottom=existing.payload.properties.nodePosition.position.y+existing.payload.properties.nodeSize.size.height;
+    const inputTop=Math.min(...command.nodes.map(n=>n.y));
+    const savedTop=Math.min(...created.filter(e=>e.kind==="node").map(e=>e.payload.properties.nodePosition.position.y));
+    assert.equal(savedTop-inputTop,bottom+80-inputTop);
+    for(const node of command.nodes){
+      const saved=created.find(e=>e.id===node.id);
+      assert.equal(saved.payload.properties.nodePosition.position.x,node.x);
+      assert.equal(saved.payload.properties.nodePosition.position.y,node.y+savedTop-inputTop);
+      assert.equal(saved.payload.properties.nodeZIndex.number,command.nodes.indexOf(node));
+      assert.equal(saved.payload.properties.nodeSize.size.width,node.width);
+      assert.equal(saved.payload.properties.nodeSize.size.height,node.height);
+      assert.equal(saved.payload.style.type,node.node_type);
+      for(const field of Object.keys(node.style))assert.equal(saved.payload.style[field],node.style[field]);
+    }
+    const link=created.find(e=>e.kind==="link");
+    for(const [field,value] of Object.entries(command.links[0].style))assert.equal(link.payload.style[field],value);
+    assert.deepEqual(await run(),{...receipt,replayed:true});
+    assert.deepEqual(await listCanvasEntities(db,board,actor),entities);
+    const single=drawPlan(folder.id);single.nodes=single.nodes.slice(0,1);single.links=[];
+    assert.equal((await run(single)).entities.length,1);
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
+});
 
 for(const kind of ["Mapify","Schemify"]){
   test(kind+" missing-folder resolution fences the exact old command and reconciles its lease",async()=>{

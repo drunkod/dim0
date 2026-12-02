@@ -12,4 +12,9 @@ describe("answer diagram plan",()=>{
     expect(()=>validateAnswerDiagram(plan,"Schemify")).not.toThrow()
     expect(()=>validateAnswerDiagram(plan,"Mapify")).toThrow()
   })
+  it("allows disconnected Drawify edges only among generated nodes",()=>{
+    expect(()=>validateAnswerDiagram({nodes,links:[link("a","b")]},"Drawify")).not.toThrow()
+    expect(()=>validateAnswerDiagram({nodes,links:[link("a","missing")]},"Drawify")).toThrow()
+  })
+
 })
