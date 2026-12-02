@@ -1,6 +1,6 @@
 /** Server-only Jazz storage for canonical per-account locale preferences and receipts. */
 import { createHash } from "node:crypto";
-import type { Db } from "jazz-tools";
+import { PersistedWriteRejectedError,type Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { normalizedAccountLocale } from "@patchboard/account-domain/profile";
 import {
@@ -54,7 +54,11 @@ export async function updateJazzAccountPreferences(
   const receiptId=deterministicId("account-preference-receipt",accountId,input.requestId);
   const activityId=deterministicId("account-preference-activity",accountId,input.requestId);
   const digest=fingerprint(input,locale);
-  const write=await db.serializableTransaction(async tx=>{
+  // A concurrent serializable commit may be rejected by the authority after
+  // staging. Retry only the exact immutable command, never rebase its version.
+  for(let attempt=0;attempt<2;attempt++){
+    try{
+    const write=await db.serializableTransaction(async tx=>{
     const stored=await tx.one(app.accountPreferences.where({id:prefId}));
     const before:AccountPreferences=stored?{locale:stored.locale,version:stored.version}:{locale:"en",version:0};
     const prior=await tx.one(app.accountPreferenceReceipts.where({id:receiptId}));
@@ -79,6 +83,12 @@ export async function updateJazzAccountPreferences(
   });
   await write.wait({timeoutMs:10000});
   return write.value;
+    }catch(error){
+      if(!(error instanceof PersistedWriteRejectedError)||!["transaction_conflict","serialization_conflict"].includes(error.code))throw error;
+      if(attempt===1)throw new ProfileConflict("STALE_STATE");
+    }
+  }
+  throw new ProfileConflict("STALE_STATE");
 }
 
 /** Lists only this account's newest locale activity, with deterministic tie ordering. */

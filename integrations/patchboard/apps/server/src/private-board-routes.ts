@@ -1,3 +1,4 @@
+import {createProductionProfilePreferences} from "./account-adapters/production-profile-preferences.ts";
 import {importCanvasAsset,readCanvasAsset,readBoundedAssetBytes} from "./canvas-assets.ts";
 import {documentParserCapabilities,parseConfiguredDocument,readBoundedPdf,DocumentParserError} from "./assistant-document-parser.ts";
 import { checkAccess } from "./canvas-entity-service.ts";
@@ -181,16 +182,22 @@ export async function privateBoardRequest(
       return json({error:"Trading data unavailable"},502);
     }
   }
-  // Self-service profile/locale use the verified Better Auth subject but do
-  // not require Jazz network availability just to edit display preferences.
-  const profileResponse = await privateAccountProfileRequest(
-    request, {id:session.user.id,name:session.user.name},
-    privateAuthDatabase(), async (name, headers) => {
-      const response = await auth.api.updateUser({headers,body:{name}});
-      return response.status === true;
+  // Account business preferences use canonical Jazz. Identity/grant routes
+  // retain Better Auth SQL and do not require Jazz availability for revocation.
+  if(pathname.startsWith("/patchboard-private/api/account/")){
+    const sql=privateAuthDatabase();
+    const preferences=createProductionProfilePreferences(db,sql,session.user.id,jazzAccountFor);
+    try{
+      const response=await privateAccountProfileRequest(
+        request,{id:session.user.id,name:session.user.name},sql,async(name,headers)=>{
+          const updated=await auth.api.updateUser({headers,body:{name}});
+          return updated.status===true;
+        },preferences);
+      if(response)return response;
+    }catch{
+      return json({error:"ACCOUNT_PROFILE_UNAVAILABLE"},503);
     }
-  );
-  if (profileResponse) return profileResponse;
+  }
   const accountId = await jazzAccountFor(session.user.id);
 
   try {

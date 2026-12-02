@@ -37,6 +37,7 @@
     "test:native:assistant-parity": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --assistant",
     "test:native:assistant-typed-qa": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --assistant-typed-qa",
     "test:native:passive-note": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --passive-note",
+    "test:native:profile-cutover": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --profile-cutover",
     "test:native:canvas-containment": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --canvas-containment",
     "test:native:sashai-narrow-chrome": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome",
     "test:native:persistent-mcp-table-create": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --persistent-mcp",
