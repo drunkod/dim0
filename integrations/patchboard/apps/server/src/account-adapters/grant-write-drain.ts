@@ -19,6 +19,7 @@ import type {canvasReparentIdentity} from "../canvas-reparent.ts";
 import type {canvasGroupIdentity} from "../canvas-group.ts";
 import type {textTableOperationIdentity,textRowOperationIdentity} from "../typed-catalog.ts";
 import type {typedRecordOperationIdentity} from "../typed-record-patch.ts";
+import type {noteRestoreOperationIdentity} from "../canvas-note-revisions.ts";
 import {
   authorizeProtectedMcpInvocation, GrantDrainPending, GrantOwnerError,
   revokeVerifiedSubjectGrant, type GrantAdmission,
@@ -30,9 +31,9 @@ export type ProtectedMcpWriteLease=Readonly<{
 }>;
 export type McpLeaseOperation=Readonly<{
   tool:"canvas_generation"|"rename_board_title"|"create_answer_diagram"|"write_canvas_artifact"|"format_canvas_entity"|"create_note"|"write_note"|"write_document"|"create_folder"|"link_notes"|"group_canvas_entities"|"arrange_notes"|"move_canvas_entities"|"create_canvas_entity"|"update_canvas_entity"|
-    "patch_canvas_entity"|"delete_canvas_entity"|"update_applet_state"|
+    "patch_canvas_entity"|"delete_canvas_entity"|"update_applet_state"|"restore_latest_note_revision"|
     "patch_typed_record"|"add_text_row"|"call-api-write";
-  identity?:ReturnType<typeof boardTitleOperationIdentity>|ReturnType<typeof canvasPatchOperationIdentity>|ReturnType<typeof canvasReparentIdentity>|ReturnType<typeof canvasGroupIdentity>|ReturnType<typeof canvasArrangeIdentity>|ReturnType<typeof canvasDocumentIdentity>|ReturnType<typeof canvasFormatIdentity>|ReturnType<typeof canvasAnswerDiagramIdentity>|ReturnType<typeof typedRecordOperationIdentity>|ReturnType<typeof textTableOperationIdentity>|ReturnType<typeof textRowOperationIdentity>;
+  identity?:ReturnType<typeof boardTitleOperationIdentity>|ReturnType<typeof canvasPatchOperationIdentity>|ReturnType<typeof canvasReparentIdentity>|ReturnType<typeof canvasGroupIdentity>|ReturnType<typeof canvasArrangeIdentity>|ReturnType<typeof canvasDocumentIdentity>|ReturnType<typeof canvasFormatIdentity>|ReturnType<typeof canvasAnswerDiagramIdentity>|ReturnType<typeof typedRecordOperationIdentity>|ReturnType<typeof textTableOperationIdentity>|ReturnType<typeof textRowOperationIdentity>|ReturnType<typeof noteRestoreOperationIdentity>;
 }>;
 function serialized<T>(db:DatabaseSync,action:()=>T):T {
   db.exec("BEGIN IMMEDIATE");
@@ -56,7 +57,7 @@ export function beginProtectedMcpWriteLease(
         throw new Error("INVALID_SERVER_WRITE_OPERATION_IDENTITY");
     }
     if(operation?.identity &&
-      (!["rename_board_title","patch_canvas_entity","move_canvas_entities","group_canvas_entities","arrange_notes","write_document","format_canvas_entity","create_answer_diagram","patch_typed_record","add_text_row","call-api-write"].includes(operation.tool) ||
+      (!["rename_board_title","patch_canvas_entity","restore_latest_note_revision","move_canvas_entities","group_canvas_entities","arrange_notes","write_document","format_canvas_entity","create_answer_diagram","patch_typed_record","add_text_row","call-api-write"].includes(operation.tool) ||
         operation.identity.tool!==operation.tool ||
         operation.identity.boardId!==grant.boardId))
       throw new Error("INVALID_SERVER_WRITE_OPERATION_IDENTITY");
@@ -86,7 +87,7 @@ export async function runReservedMcpWrite<T>(
   if(reply && typeof reply==="object" && "content" in reply && Array.isArray(reply.content)){
     const failure="isError" in reply && reply.isError;
     const diagnostic=failure && reply.content.length===1 ? String(reply.content[0]?.text??"") : "";
-    const knownFailure=/^(BOARD_ACCESS_DENIED|BOARD_WRITE_DENIED|INSUFFICIENT_SCOPE: board:write required|GRANT_ADMISSION_EXPIRED_OR_INVALID|REQUEST_ID_CONFLICT|DIAGRAM_REQUEST_CANCELED|VERSION_CONFLICT|SCHEMA_VERSION_CONFLICT|SERVICE_GUARD_DENIED|INVALID_FIELD|INVALID_ENTITY|USE_MOVE_CANVAS_ENTITIES|FOLDER_NOT_EMPTY|FOLDER_TYPE_IMMUTABLE|ENTITY_HAS_LINKS|BOARD_UNAVAILABLE|WRITE_REJECTED|CATALOG_INVALID_DEFINITION|CATALOG_REQUEST_ID_CONFLICT|CATALOG_ROW_LIMIT_500)$/.test(diagnostic);
+    const knownFailure=/^(BOARD_ACCESS_DENIED|BOARD_WRITE_DENIED|INSUFFICIENT_SCOPE: board:write required|GRANT_ADMISSION_EXPIRED_OR_INVALID|REQUEST_ID_CONFLICT|DIAGRAM_REQUEST_CANCELED|VERSION_CONFLICT|SCHEMA_VERSION_CONFLICT|SERVICE_GUARD_DENIED|INVALID_FIELD|INVALID_ENTITY|USE_MOVE_CANVAS_ENTITIES|FOLDER_NOT_EMPTY|FOLDER_TYPE_IMMUTABLE|ENTITY_HAS_LINKS|BOARD_UNAVAILABLE|WRITE_REJECTED|CATALOG_INVALID_DEFINITION|CATALOG_REQUEST_ID_CONFLICT|CATALOG_ROW_LIMIT_500|NOTE_REVISION_NOT_FOUND)$/.test(diagnostic);
     if(!failure || knownFailure || diagnostic.startsWith("APPLET_SOURCE_INVALID: "))settleProtectedMcpWriteLease(db,lease);
   }
   return reply;
@@ -182,6 +183,16 @@ function isCanvasBatchLeaseIdentity(value:unknown):value is ReturnType<typeof ca
     typeof v.fingerprint==="string" && /^[a-f0-9]{64}$/.test(v.fingerprint);
 }
 
+function isNoteRestoreLeaseIdentity(value:unknown):value is ReturnType<typeof noteRestoreOperationIdentity>{
+  if(!value||typeof value!=="object"||Array.isArray(value))return false;
+  const v=value as Record<string,unknown>;
+  const uuid=(id:unknown)=>typeof id==="string"&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
+  return v.tool==="restore_latest_note_revision"&&uuid(v.receiptId)&&uuid(v.entityId)&&uuid(v.boardId)&&uuid(v.actorId)&&
+    typeof v.requestId==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(v.requestId)&&
+    typeof v.expectedVersion==="number"&&Number.isSafeInteger(v.expectedVersion)&&v.expectedVersion>0&&v.expectedVersion<Number.MAX_SAFE_INTEGER&&
+    typeof v.fingerprint==="string"&&/^[a-f0-9]{64}$/.test(v.fingerprint);
+}
+
 function isBoardTitleLeaseIdentity(value:unknown):value is ReturnType<typeof boardTitleOperationIdentity>{
   if(!value||typeof value!=="object"||Array.isArray(value))return false;
   const v=value as Record<string,unknown>;
@@ -212,14 +223,14 @@ export async function reconcileTerminatedCanvasWriteLease(
   // The proof requires a separately verified dead/fenced worker. A missing
   // Jazz receipt alone says NOTHING about an in-flight worker's future commit.
   if(!proof.workerTerminated)return {status:"WORKER_MAY_STILL_COMMIT",settled:false};
-  if(!["rename_board_title","patch_canvas_entity","move_canvas_entities","group_canvas_entities","arrange_notes","write_document","format_canvas_entity","create_answer_diagram"].includes(row.tool_name) || !row.operation_identity)
+  if(!["rename_board_title","patch_canvas_entity","restore_latest_note_revision","move_canvas_entities","group_canvas_entities","arrange_notes","write_document","format_canvas_entity","create_answer_diagram"].includes(row.tool_name) || !row.operation_identity)
     return {status:"UNKNOWN_OPERATION",settled:false};
   if(!row.verified_subject_id || !row.verified_board_id)
     return {status:"UNKNOWN_OPERATION",settled:false};
   let parsed:unknown;
   try{parsed=JSON.parse(row.operation_identity);}
   catch{return {status:"UNKNOWN_OPERATION",settled:false};}
-  if(!isCanvasLeaseIdentity(parsed) && !isCanvasBatchLeaseIdentity(parsed) && !isBoardTitleLeaseIdentity(parsed))
+  if(!isCanvasLeaseIdentity(parsed) && !isCanvasBatchLeaseIdentity(parsed) && !isBoardTitleLeaseIdentity(parsed) && !isNoteRestoreLeaseIdentity(parsed))
     return {status:"UNKNOWN_OPERATION",settled:false};
   const identity=parsed;
   if(identity.tool!==row.tool_name)return {status:"UNKNOWN_OPERATION",settled:false};
@@ -240,6 +251,16 @@ export async function reconcileTerminatedCanvasWriteLease(
     (admitted && (admitted.board_id!==identity.boardId ||
       admitted.user_id!==grant.user_id)))
     return {status:"RECEIPT_MISMATCH",settled:false};
+  if(identity.tool==="restore_latest_note_revision"){
+    const receipt=await jazz.one(app.canvasNoteRestoreReceipts.where({id:identity.receiptId}),{tier:"remote"});
+    if(!receipt)return {status:"NO_RECEIPT",settled:false};
+    if(receipt.boardId!==identity.boardId||receipt.entityId!==identity.entityId||receipt.actorId!==identity.actorId||
+      receipt.requestId!==identity.requestId||receipt.fingerprint!==identity.fingerprint||
+      receipt.committedVersion!==identity.expectedVersion+1)
+      return {status:"RECEIPT_MISMATCH",settled:false};
+    settleProtectedMcpWriteLease(sql,{id:row.id,grantId:row.grant_id,admissionId:row.admission_id});
+    return {status:"PROVED_COMMITTED",settled:true};
+  }
   if(identity.tool==="rename_board_title"){
     const receipt=await jazz.one(app.boardTitleReceipts.where({id:identity.receiptId}),{tier:"remote"});
     if(!receipt)return {status:"NO_RECEIPT",settled:false};

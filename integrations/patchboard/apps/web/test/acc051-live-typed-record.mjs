@@ -106,7 +106,8 @@ export async function proveAcc051LiveTypedRecord({
     try{
       await connect();
       const tools=(await client.listTools()).tools.map(x=>x.name);
-      assert.equal(tools.length,30);
+      assert.equal(tools.length,31);
+      assert.ok(tools.includes("restore_latest_note_revision"));
       assert.ok(tools.includes("canvas_generation"));
       assert.ok(tools.includes("get_board_title"));
       assert.ok(tools.includes("rename_board_title"));
@@ -165,7 +166,8 @@ export async function proveAcc051LiveTypedRecord({
     assert.ok(!readOnlyTools.includes("add_text_row"));
     assert.ok(viewerTools.includes("patch_typed_record"),
       "writer scoped but current viewer role cannot use it");
-    assert.equal(editorTools.length,33);
+    assert.equal(editorTools.length,34);
+    assert.ok(editorTools.includes("restore_latest_note_revision"));
     assert.ok(editorTools.includes("canvas_generation"));
     assert.ok(editorTools.includes("get_board_title"));
     assert.ok(editorTools.includes("rename_board_title"));
