@@ -36,7 +36,31 @@
       "update": "false",
       "delete": "false"
     },
+    "assistantChatMessages": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "assistantChatReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "assistantChatThreads": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "baseMemberships": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "boardAdoptionReceipts": {
       "read": "false",
       "insert": "false",
       "update": "false",
@@ -119,6 +143,24 @@
           "exists boardMembers(boardId = this.boardId, userId = session.user)"
         ]
       },
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasNoteRestoreReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasNoteRevisionHeads": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasNoteRevisions": {
+      "read": "false",
       "insert": "false",
       "update": "false",
       "delete": "false"

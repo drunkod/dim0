@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "181f9ae3d918075612ebea1b84567131bccf587e261180a52b4000f5889cd9bd"
+    "sha256": "bdf1831ea465b7a059f845163fc7a41dd69f2ba2120aad5654ceffd81f4a4de5"
   },
   "tables": {
     "accountPreferenceActivity": {
@@ -75,7 +75,31 @@
       "update": "false",
       "delete": "false"
     },
+    "assistantChatMessages": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "assistantChatReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "assistantChatThreads": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "baseMemberships": { "read": "false", "insert": "false", "update": "false", "delete": "false" },
+    "boardAdoptionReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "boardInvites": {
       "read": "exists boards(id = this.boardId, ownerId = session.user)",
       "insert": "exists boards(id = this.boardId, ownerId = session.user)",
@@ -143,6 +167,24 @@
           "exists boardMembers(boardId = this.boardId, userId = session.user)"
         ]
       },
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasNoteRestoreReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasNoteRevisionHeads": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasNoteRevisions": {
+      "read": "false",
       "insert": "false",
       "update": "false",
       "delete": "false"
