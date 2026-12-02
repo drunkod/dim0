@@ -27,7 +27,7 @@ function sendReady(source: MessageEventSource | null) {
   })
 }
 
-function probes(spy: ReturnType<typeof vi.spyOn>) {
+function probes(spy: { mock: { calls: readonly (readonly unknown[])[] } }) {
   return spy.mock.calls.filter(([message]) =>
     typeof message === "object" && message !== null &&
     (message as { type?: string }).type === "mini-app:probe",
