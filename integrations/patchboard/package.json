@@ -39,6 +39,7 @@
     "test:native:thread-retry": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --thread-retry",
     "test:native:shared-mini-app-state": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --shared-mini-app-state",
     "test:native:passive-note": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --passive-note",
+    "test:native:local-board-adoption": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --local-board-adoption",
     "test:native:board-deletion": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --board-deletion",
     "test:native:note-revision": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --note-revision",
     "test:native:profile-cutover": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --profile-cutover",

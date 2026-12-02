@@ -18,6 +18,8 @@ import { v4 as uuidv4 } from "uuid"
 import type { BoardMeta, BoardView } from "@/features/board/model"
 import { IndexedDbEngine } from "./indexeddb-engine"
 import type { Collection, StorageEngine } from "./engine"
+import type { OplogRecord, SnapshotRecord, DocumentRecord } from "./idb"
+import type { LocalChat, LocalMessage } from "@/features/agent/types/chat"
 
 
 export type BoardRegistryOptions = { engine?: StorageEngine; dbName?: string }
@@ -61,7 +63,11 @@ export class BoardRegistry {
 
   /** Insert or replace a board's metadata. */
   async createBoard(meta: BoardMeta): Promise<void> {
-    await this.requireEngine().put("boards", meta)
+    await this.requireEngine().tx(["boards"], async (t) => {
+      const current = await t.get<BoardMeta>("boards", meta.id)
+      if (current?.jazzAdoptedAccountId) return
+      await t.put("boards", meta)
+    })
   }
 
 
@@ -81,9 +87,11 @@ export class BoardRegistry {
   /** Rename a board (no-op if it doesn't exist). Used by describe_board auto-label. */
   async renameBoard(id: string, title: string, now: number = Date.now()): Promise<void> {
     const engine = this.requireEngine()
-    const existing = await engine.get<BoardMeta>("boards", id)
-    if (!existing) return
-    await engine.put("boards", { ...existing, title, updatedAt: now })
+    await engine.tx(["boards"], async (t) => {
+      const existing = await t.get<BoardMeta>("boards", id)
+      if (!existing || existing.jazzAdoptedAccountId) return
+      await t.put("boards", { ...existing, title, updatedAt: now })
+    })
   }
 
 
@@ -98,13 +106,15 @@ export class BoardRegistry {
     fingerprint: { derivedAt: number; deriveSeq: number },
   ): Promise<void> {
     const engine = this.requireEngine()
-    const existing = await engine.get<BoardMeta>("boards", id)
-    if (!existing) return
-    await engine.put("boards", {
-      ...existing,
-      context,
-      contextDerivedAt: fingerprint.derivedAt,
-      contextDeriveSeq: fingerprint.deriveSeq,
+    await engine.tx(["boards"], async (t) => {
+      const existing = await t.get<BoardMeta>("boards", id)
+      if (!existing || existing.jazzAdoptedAccountId) return
+      await t.put("boards", {
+        ...existing,
+        context,
+        contextDerivedAt: fingerprint.derivedAt,
+        contextDeriveSeq: fingerprint.deriveSeq,
+      })
     })
   }
 
@@ -119,9 +129,11 @@ export class BoardRegistry {
     now: number = Date.now(),
   ): Promise<void> {
     const engine = this.requireEngine()
-    const existing = await engine.get<BoardMeta>("boards", id)
-    if (!existing) return
-    await engine.put("boards", { ...existing, syncEngine, updatedAt: now })
+    await engine.tx(["boards"], async (t) => {
+      const existing = await t.get<BoardMeta>("boards", id)
+      if (!existing || existing.jazzAdoptedAccountId) return
+      await t.put("boards", { ...existing, syncEngine, updatedAt: now })
+    })
   }
 
 
@@ -136,14 +148,44 @@ export class BoardRegistry {
     now: number = Date.now(),
   ): Promise<void> {
     const engine = this.requireEngine()
-    const existing = await engine.get<BoardMeta>("boards", id)
-    if (!existing) return
-    await engine.put("boards", {
-      ...existing,
-      kind: "synced",
-      syncEngine: opts.syncEngine,
-      ownerId: opts.ownerId,
-      updatedAt: now,
+    await engine.tx(["boards"], async (t) => {
+      const existing = await t.get<BoardMeta>("boards", id)
+      if (!existing || existing.jazzAdoptedAccountId) return
+      await t.put("boards", {
+        ...existing,
+        kind: "synced",
+        syncEngine: opts.syncEngine,
+        ownerId: opts.ownerId,
+        updatedAt: now,
+      })
+    })
+  }
+
+
+  /** Atomically mark a frozen local board as adopted by its Jazz account. */
+  async markJazzAdopted(
+    id: string,
+    opts: { actorId: string; title: string; expectedSeq: number },
+    now: number = Date.now(),
+  ): Promise<BoardMeta> {
+    return this.requireEngine().tx(["boards", "snapshots", "oplog", "sync_meta", "chats", "chat_messages", "documents"], async (t) => {
+      const meta = await t.get<BoardMeta>("boards", id)
+      if (!meta || meta.kind !== "local-only" || meta.jazzAdoptedAccountId) throw new Error("Board is no longer an adoptable local board")
+      if (meta.title !== opts.title) throw new Error("Board title changed during promotion; retry with the current title")
+      const snapshot = await t.get<SnapshotRecord>("snapshots", id)
+      const ops = await t.list<OplogRecord>("oplog", { range: { lower: [id, 0], upper: [id, Number.MAX_SAFE_INTEGER] } })
+      const highestSeq = Math.max(snapshot?.seq ?? 0, ...ops.map((op) => op.seq))
+      if (highestSeq !== opts.expectedSeq) throw new Error("Board changed during promotion; retry with the latest board contents")
+      const chats = await t.list<LocalChat>("chats", { index: "by-board", range: { lower: id, upper: id } })
+      for (const chat of chats) {
+        const messages = await t.list<LocalMessage>("chat_messages", { range: { lower: [chat.id, ""], upper: [chat.id, "￿"] } })
+        if (messages.length) throw new Error("Boards with existing assistant transcripts cannot be promoted yet")
+      }
+      const documents = await t.list<DocumentRecord>("documents", { index: "by-board", range: { lower: id, upper: id } })
+      if (documents.length) throw new Error("Boards with uploaded documents cannot be promoted yet")
+      const adopted: BoardMeta = { ...meta, kind: "synced", ownerId: opts.actorId, jazzAdoptedAccountId: opts.actorId, syncEngine: undefined, updatedAt: now }
+      await t.put("boards", adopted)
+      return adopted
     })
   }
 
@@ -151,15 +193,19 @@ export class BoardRegistry {
   /** Store a board's thumbnail (a data URL). No-op if the board doesn't exist. */
   async setThumbnail(id: string, thumbnail: string, now: number = Date.now()): Promise<void> {
     const engine = this.requireEngine()
-    const existing = await engine.get<BoardMeta>("boards", id)
-    if (!existing) return
-    await engine.put("boards", { ...existing, thumbnail, updatedAt: now })
+    await engine.tx(["boards"], async (t) => {
+      const existing = await t.get<BoardMeta>("boards", id)
+      if (!existing || existing.jazzAdoptedAccountId) return
+      await t.put("boards", { ...existing, thumbnail, updatedAt: now })
+    })
   }
 
 
   /** Delete a board and ALL its data (meta + view + content + chats + messages) atomically. */
   async deleteBoard(id: string): Promise<void> {
     await this.requireEngine().tx(BOARD_COLLECTIONS, async (t) => {
+      const meta = await t.get<BoardMeta>("boards", id)
+      if (meta?.jazzAdoptedAccountId) return
       await t.delete("boards", id)
       await t.delete("views", id)
       await t.delete("snapshots", id)
@@ -190,7 +236,11 @@ export class BoardRegistry {
 
   /** Persist per-device view state (camera/selection) for a board. */
   async saveView(id: string, view: BoardView): Promise<void> {
-    await this.requireEngine().put("views", view, id)
+    await this.requireEngine().tx(["boards", "views"], async (t) => {
+      const meta = await t.get<BoardMeta>("boards", id)
+      if (meta?.jazzAdoptedAccountId) return
+      await t.put("views", view, id)
+    })
   }
 
 

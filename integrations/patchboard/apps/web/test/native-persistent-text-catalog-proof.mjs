@@ -36,6 +36,7 @@ import {canvasPaginationProof} from "./helpers/canvas-pagination-proof.mjs";
 import {answerDiagramFollowupProof} from "./helpers/answer-diagram-followup-proof.mjs";
 import {nativeAssistantProof} from "./helpers/native-assistant-proof.mjs";
 import {runPassiveNoteProof} from "./helpers/passive-note-proof.mjs";
+import {localBoardAdoptionProof} from "./helpers/local-board-adoption-proof.mjs";
 import {sharedMiniAppStateProof} from "./helpers/shared-mini-app-state-proof.mjs";
 import {sprintWorkspaceProof} from "./helpers/sprint-workspace-proof.mjs";
 import {pwaProof} from "./helpers/pwa-proof.mjs";
@@ -1279,7 +1280,7 @@ try{
   await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
   const pwaArgs=process.argv.includes("--pwa-proof")?["--ignore-certificate-errors-spki-list="+createHash("sha256").update(execFileSync("openssl",["pkey","-pubin","-outform","DER"],{input:execFileSync("openssl",["x509","-in",cert,"-pubkey","-noout"])})).digest("base64")]:[];
   browser=await chromium.launch(helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",args:["--no-first-run","--no-default-browser-check","--disable-background-networking",...pwaArgs]}:{headless:true,args:pwaArgs});
-  const owner=await account("Owner",offlineNote||threadRetry),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
+  const owner=await account("Owner",offlineNote||threadRetry||process.argv.includes("--local-board-adoption")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
   if(other)assert.notEqual(owner.identity.id,other.identity.id);
   stage="create native board: submit and verify POST 201";
   const createdBoard=op.waitForResponse(r=>r.url().endsWith("/api/boards")&&r.request().method()==="POST");
@@ -1376,6 +1377,7 @@ try{
   }else if(narrowChrome){
     if(threadRetry)await threadRetryProof({owner,browser,board,origin,api,save,restartOwner:()=>restartOwnerProfile(owner)});
     else if(process.argv.includes("--canvas-pagination"))await runPaginationFixture(owner,board);
+    else if(process.argv.includes("--local-board-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});
     else if(process.argv.includes("--board-deletion"))await boardDeletionProof({owner,editor:await account("Deletion Editor"),viewer:await account("Deletion Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--note-revision"))await noteRevisionProof({owner,viewer:await account("Revision Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--profile-cutover"))await profileCutoverProof({owner,viewer:await account("Profile Viewer"),board,origin,api,authorize,connect,save});
