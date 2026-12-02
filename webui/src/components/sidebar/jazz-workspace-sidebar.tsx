@@ -7,7 +7,7 @@ import { useLocalBoards } from "@/features/board/local/use-local-boards"
 import { JazzLogoutButton } from "@/features/signin/components/jazz-logout-button"
 import { ModeToggle } from "@/components/mode-toggle"
 import { useCopy } from "@/i18n"
-import { CloseIcon, CloudCheckIcon, MonitorIcon, UserProfileIcon } from "@/components/icons"
+import { CloseIcon, CloudCheckIcon, InstallAppIcon, MonitorIcon, UserProfileIcon } from "@/components/icons"
 
 
 /** Original sidebar primitives, with a Jazz-authorized directory instead of legacy token hooks. */
@@ -88,6 +88,7 @@ export function JazzWorkspaceSidebar() {
           <SidebarGroupContent><SidebarMenu>
             <SidebarMenuItem><SidebarMenuButton onClick={goBoards} isActive={pathname==="/boards"}>{t("Boards")}</SidebarMenuButton></SidebarMenuItem>
             <SidebarMenuItem><SidebarMenuButton onClick={() => { setOpenMobile(false); void navigate({to:"/local"}) }} isActive={pathname==="/local" || pathname==="/local/"}>{t("Local boards")}</SidebarMenuButton></SidebarMenuItem>
+            <SidebarMenuItem><SidebarMenuButton onClick={() => { setOpenMobile(false); void navigate({to:"/install"}) }} isActive={pathname==="/install" || pathname==="/install/"}><InstallAppIcon />{t("Install app")}</SidebarMenuButton></SidebarMenuItem>
             {session && <SidebarMenuItem><SidebarMenuButton onClick={() => { setOpenMobile(false); void navigate({to:"/settings"}) }} isActive={pathname==="/settings"}>
               <UserProfileIcon />{t("Settings")}
             </SidebarMenuButton></SidebarMenuItem>}
