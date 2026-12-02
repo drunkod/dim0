@@ -13,6 +13,7 @@ import { navigateCanvasFolder, navigateFolderInput } from "./canvas-folder-navig
 import { moveCanvasEntities, moveCanvasInput, canvasReparentIdentity } from "./canvas-reparent.ts";
 import { createCanvasLink, createLinkInput } from "./canvas-link-create.ts";
 import { groupCanvasEntities, groupCanvasInput, canvasGroupIdentity } from "./canvas-group.ts";
+import { changeCanvasGeneration } from "./canvas-generation.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { access, mkdir, writeFile } from "node:fs/promises";
@@ -32,7 +33,7 @@ import {
 } from "./board-service.ts";
 import { auth } from "./private-auth/auth.ts";
 import {
-  canvasEntityIdPattern, listCanvasEntityPage, getCanvasEntity, createCanvasEntity,
+  canvasEntityIdPattern, listCanvasEntities, listCanvasEntityPage, getCanvasEntity, createCanvasEntity, checkAccess,
   updateCanvasEntity, deleteCanvasEntity,
   CanvasPermissionDenied, CanvasConflict, CanvasInvalid, CanvasHierarchyConflict, type CanvasPayload,
 } from "./canvas-entity-service.ts";
@@ -537,7 +538,7 @@ async function executePrivateMcp(
   }, undefined, { tool: "write_note" }));
 
   if (canWrite()) mcpServer.registerTool("create_canvas_entity", {
-    description: "Create a Dim0 note/document/applet/folder or link. JSON must include UUID id and graphUid equal to the OAuth-granted board.",
+    description: "Create a Dim0 note/document/applet/folder or link. JSON must include UUID id and graphUid equal to the OAuth-granted board. For multiple generated entities, bracket calls with canvas_generation begin and complete.",
     annotations: { readOnlyHint: false, destructiveHint: false },
     inputSchema: z.object({
       board_id: boardId, kind: z.enum(["node", "link"]), payload: canvasEntity,
@@ -550,6 +551,31 @@ async function executePrivateMcp(
       return output({ id: entity.id, board_id, version: entity.version });
     } catch (error) { return canvasFailure(error); }
   },undefined,{tool:"create_canvas_entity"}));
+
+  if (canWrite()) mcpServer.registerTool("canvas_generation", {
+    description: "Bracket multi-entity board generation: begin with a fresh generation_id and all intended entity IDs, await every create_canvas_entity call, then complete. Cancel abandoned runs. Ordinary single writes need no bracket.",
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    inputSchema: z.object({
+      board_id: boardId, generation_id: z.string().uuid(),
+      phase: z.enum(["begin", "complete", "cancel"]),
+      entity_ids: z.array(canvasId).min(1).max(500).optional(),
+    }).strict(),
+  }, async ({ board_id, generation_id, phase, entity_ids }) => withWriteLease(async () => {
+    if (!admitted("board:write")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
+    if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
+    try {
+      if ((phase === "begin") !== (entity_ids !== undefined)) throw new CanvasInvalid("Only begin accepts a manifest");
+      await checkAccess(db, board_id, actorId, true);
+      const presentIds = phase === "complete"
+        ? new Set((await listCanvasEntities(db, board_id, actorId)).map(entity => entity.id))
+        : undefined;
+      if (!admitted("board:write")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
+      return output(changeCanvasGeneration(privateAuthDatabase(), {
+        boardId: board_id, grantId: grant.id, generationId: generation_id, phase,
+        ...(entity_ids ? { entityIds: entity_ids } : {}), ...(presentIds ? { presentIds } : {}),
+      }));
+    } catch (error) { return canvasFailure(error); }
+  },undefined,{tool:"canvas_generation"}));
 
   if (canWrite()) mcpServer.registerTool("update_canvas_entity", {
     description: "Replace a Dim0 node/link payload with a version check; always read first. Parent changes must use move_canvas_entities; folder type cannot be converted.",

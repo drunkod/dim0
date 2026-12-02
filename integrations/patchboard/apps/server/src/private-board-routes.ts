@@ -1,5 +1,6 @@
 import {deletePrivateBoard} from "./board-deletion.ts";
 import {revokeGrantWithReceipt,GrantDrainPending} from "./account-adapters/grant-admission.ts";
+import { readGenerationSnapshot } from "./canvas-generation.ts";
 import {restoreLatestNoteRevision,CanvasRevisionNotFound} from "./canvas-note-revisions.ts";
 import {createProductionProfilePreferences} from "./account-adapters/production-profile-preferences.ts";
 import {importCanvasAsset,readCanvasAsset,readBoundedAssetBytes} from "./canvas-assets.ts";
@@ -604,7 +605,7 @@ export async function privateBoardRequest(
     if (pathname === "/patchboard-private/api/canvas" && request.method === "GET") {
       const boardId = boardIdSchema.parse(url.searchParams.get("board_id"));
       const role = await canvasBoardRole(db, boardId, accountId);
-      return json({ board_id: boardId, role, entities: await listCanvasEntities(db, boardId, accountId) });
+      return json({ board_id: boardId, role, ...await readGenerationSnapshot(privateAuthDatabase(), boardId, () => listCanvasEntities(db, boardId, accountId)) });
     }
     if (pathname === "/patchboard-private/api/canvas/presence" && request.method === "POST") {
       const input = presenceInput.parse(await safeJson(request,4096));
