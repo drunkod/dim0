@@ -1,4 +1,5 @@
 import { clearAccountLocale } from "@/i18n"
+import { forgetOfflineIdentity, rememberVerifiedOfflineIdentity } from "./jazz-offline-identity"
 import { createAuthClient } from "better-auth/client"
 import { passkeyClient } from "@better-auth/passkey/client"
 import { redeemJazzInvite, type JazzInviteRedemption } from "./jazz-invite-lifecycle"
@@ -15,14 +16,24 @@ const client = createAuthClient({
 
 export type JazzIdentity = { id: string; name: string; accountId: string }
 
+let identityCheck = 0
+
 export async function currentJazzIdentity(): Promise<JazzIdentity | null> {
+  const check = ++identityCheck
   const response = await fetch("/patchboard-private/api/me", {
     credentials: "include", cache: "no-store",
   })
-  if (!response.ok) throw new Error("Jazz authentication is temporarily unavailable")
+  if (!response.ok) {
+    if (check === identityCheck && (response.status === 401 || response.status === 403)) forgetOfflineIdentity()
+    throw new Error("Jazz authentication is temporarily unavailable")
+  }
   const data = await response.json() as { signedIn?: boolean } & Partial<JazzIdentity>
-  if (!data.signedIn) return null
+  if (!data.signedIn) {
+    if (check === identityCheck) forgetOfflineIdentity()
+    return null
+  }
   if (!data.id || !data.name || !data.accountId) throw new Error("Incomplete Jazz account")
+  if (check === identityCheck) rememberVerifiedOfflineIdentity({ subjectId: data.id, accountId: data.accountId })
   return { id: data.id, name: data.name, accountId: data.accountId }
 }
 
@@ -54,6 +65,8 @@ export async function signInToJazz(): Promise<JazzIdentity> {
 export async function signOutOfJazz(): Promise<void> {
   const result = await client.signOut()
   if (result.error) throw new Error(result.error.message ?? "Unable to sign out")
+  identityCheck++
+  forgetOfflineIdentity()
   clearAccountLocale()
 }
 
