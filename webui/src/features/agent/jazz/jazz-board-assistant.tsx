@@ -23,6 +23,7 @@ import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 import { SendButton } from "../components/chat/send-button"
 import type { ByokProvider } from "../engine/byok-client"
 import { emptyJazzModelSettings, jazzModelCredential, jazzModelStorageKey, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
+import { createJazzWebTools, discoverJazzWebCapabilities, disabledJazzWebCapabilities, emptyJazzWebSettings, loadJazzWebSettings, saveJazzWebSettings, type JazzWebSettings } from "./jazz-web-services"
 import { jazzPublicModelCatalog } from "./jazz-model-catalog"
 import { byokModelForId } from "../types/model-catalog"
 import { runAgent } from "../engine/agent-loop"
@@ -77,6 +78,14 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const [historyReady, setHistoryReady] = useState(false)
   const modelScopeKey = historyReady && account.current?.boardId === boardId ? jazzModelStorageKey(account.current) : null
   const modelSettings = modelScopeKey && taggedModelSettings?.scopeKey === modelScopeKey ? taggedModelSettings.settings : emptyJazzModelSettings()
+  const [webCaps,setWebCaps]=useState(disabledJazzWebCapabilities)
+  const [taggedWeb,setTaggedWeb]=useState<{scopeKey:string;settings:JazzWebSettings}|null>(null)
+  const webSettings=modelScopeKey&&taggedWeb?.scopeKey===modelScopeKey?taggedWeb.settings:emptyJazzWebSettings()
+  const updateWebSettings=(next:JazzWebSettings)=>{
+    if(!modelScopeKey||!alive.current||account.current?.boardId!==boardId)return
+    saveJazzWebSettings(modelScopeKey,next)
+    setTaggedWeb({scopeKey:modelScopeKey,settings:next})
+  }
   const updateModelSettings = (updater: (settings: JazzModelSettings) => JazzModelSettings) => {
     const scope = account.current
     if (!scope || scope.boardId !== boardId || !historyReady || !alive.current) return
@@ -92,7 +101,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     alive.current = true
     return () => {
       alive.current = false
-      if (["delete_canvas_entity","create_table","write_document"].includes(useToolConfirm.getState().pending?.name ?? "")) useToolConfirm.getState().resolve("deny")
+      if (["delete_canvas_entity","create_table","write_document","web_search","fetch"].includes(useToolConfirm.getState().pending?.name ?? "")) useToolConfirm.getState().resolve("deny")
     }
   }, [])
 
@@ -103,6 +112,8 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     let cancelled = false
     account.current = null
     setTaggedModelSettings(null)
+    setTaggedWeb(null)
+    setWebCaps(disabledJazzWebCapabilities)
     setDiagramRecovery(null)
     setHistoryReady(false)
     setMessages([])
@@ -117,10 +128,13 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         if (cancelled || !alive.current || generation.current !== run) return
         account.current = scope
         setTaggedModelSettings({ scopeKey: jazzModelStorageKey(scope), settings: loadJazzModelSettings(scope) })
+        setTaggedWeb({scopeKey:jazzModelStorageKey(scope),settings:loadJazzWebSettings(jazzModelStorageKey(scope))})
         setMessages(stored)
         setHistoryReady(true)
         const capabilities = await discoverTypedData(boardId).catch(() => disabledTypedData)
         if (!cancelled && alive.current && generation.current === run) setTypedData(capabilities)
+        const web=await discoverJazzWebCapabilities()
+        if(!cancelled&&alive.current&&generation.current===run)setWebCaps(web)
       } catch {
         if (!cancelled && alive.current && generation.current === run) setNotice("Unable to restore board conversation")
       }
@@ -223,7 +237,10 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       }
       await persist()
       setPrompt("")
-      const tools = [...jazzBoardTools(boardId, scope.rootId, writable, checkScope),
+      const currentWebCaps=await discoverJazzWebCapabilities()
+      await verifyAccount()
+      setWebCaps(currentWebCaps)
+      const tools = [...createJazzWebTools(currentWebCaps,webSettings,verifyAccount),...jazzBoardTools(boardId, scope.rootId, writable, checkScope),
         ...jazzTypedDataTools(boardId, capabilities, writable, checkScope, credential)].map(tool => ({
         ...tool, run: async (...args: Parameters<typeof tool.run>) => {
           await verifyAccount()
@@ -478,7 +495,22 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
               <Button variant="outline" onClick={()=>setSettingsSection("models")}>{t("Model providers")}</Button>
               <p className="text-sm text-muted-foreground">{t("Board tools and document search use your current Jazz permissions.")}</p>
               <p className="text-xs text-muted-foreground">{t("Model preferences stay on this device. Keys are remembered only when you choose to remember them.")}</p></>}
-            {settingsSection==="search"&&<><h2 className="font-semibold">{t("Web search")}</h2><p>{t("Not available in native chat yet")}</p></>}
+            {settingsSection==="search"&&<><h2 className="font-semibold">{t("Web search")}</h2>
+              <p className="text-sm text-muted-foreground">{t("Web requests require your confirmation before sending data to the selected provider.")}</p>
+              <label className="grid gap-1">{t("Search provider")}
+                <select aria-label={t("Search provider")} disabled={!historyReady||pending} className="rounded-lg border border-border bg-background px-2.5 py-2"
+                  value={webSettings.engine??""} onChange={e=>updateWebSettings({...webSettings,engine:e.target.value||null})}>
+                  <option value="">{t("Disabled")}</option><option value="parallel">Parallel</option>
+                  {webCaps.search.map(engine=><option key={engine} value={engine}>{engine}</option>)}
+                  {webSettings.engine&&webSettings.engine!=="parallel"&&!webCaps.search.some(engine=>engine===webSettings.engine)&&
+                    <option value={webSettings.engine} disabled>{webSettings.engine} ({t("Unavailable")})</option>}
+                </select>
+              </label>
+              <label className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady||pending||!webCaps.fetch}
+                checked={webSettings.fetchEnabled&&webCaps.fetch} onChange={e=>updateWebSettings({...webSettings,fetchEnabled:e.target.checked})}/>{t("Enable URL fetch")}</label>
+              {!webCaps.fetch&&<p className="text-sm text-muted-foreground">{t("URL fetch provider is not configured.")}</p>}
+              <p className="text-sm text-muted-foreground">{t("Link previews are not available in native chat yet.")}</p>
+            </>}
             {settingsSection==="code"&&<><h2 className="font-semibold">{t("Code interpreter")}</h2><p>{t("Not available in native chat yet")}</p></>}
             {settingsSection==="documents"&&<><h2 className="font-semibold">{t("Documents")}</h2>
               <p>{t("Markdown and text documents can be uploaded and searched on shared boards.")}</p>

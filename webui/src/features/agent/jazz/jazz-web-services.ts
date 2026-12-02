@@ -1,0 +1,93 @@
+/** Jazz adapters for explicitly configured web services. */
+import { z } from "zod"
+import type { Tool, ToolContext } from "../engine/types"
+import type { SearchClient, FetchClient, SearchResult } from "../engine/services/clients"
+import { makeWebSearchTool, managedSearchClient } from "../engine/web-search"
+import { makeFetchTool, managedFetchClient } from "../engine/fetch-url"
+import { parallelSearchPost } from "../engine/services/parallel-search"
+
+export type JazzWebCapabilities = { search: ("linkup" | "tavily" | "perplexity" | "exa")[]; fetch: boolean; preview: boolean }
+export const disabledJazzWebCapabilities: JazzWebCapabilities = { search: [], fetch: false, preview: false }
+
+const capabilitiesSchema = z.object({ search: z.array(z.enum(["linkup", "tavily", "perplexity", "exa"])), fetch: z.boolean(), preview: z.boolean() })
+
+/** Reads provider availability without retrieving provider credentials. */
+export const discoverJazzWebCapabilities = async (): Promise<JazzWebCapabilities> => {
+  try {
+    const response = await fetch("/patchboard-private/api/assistant-web/capabilities", { credentials: "include", cache: "no-store" })
+    if (!response.ok) return disabledJazzWebCapabilities
+    const parsed = capabilitiesSchema.safeParse(await response.json())
+    return parsed.success ? parsed.data : disabledJazzWebCapabilities
+  } catch { return disabledJazzWebCapabilities }
+}
+
+export type JazzWebSettings = { engine: string | null; fetchEnabled: boolean }
+export const emptyJazzWebSettings=():JazzWebSettings=>({engine:null,fetchEnabled:false})
+const settingsSchema=z.object({engine:z.enum(["parallel","linkup","tavily","perplexity","exa"]).nullable(),fetchEnabled:z.boolean()})
+export function loadJazzWebSettings(accountKey:string):JazzWebSettings {
+  try {
+    const raw=localStorage.getItem(accountKey+":web")
+    const parsed=settingsSchema.safeParse(raw?JSON.parse(raw):null)
+    return parsed.success?parsed.data:emptyJazzWebSettings()
+  }catch{return emptyJazzWebSettings()}
+}
+export function saveJazzWebSettings(accountKey:string,settings:JazzWebSettings):void {
+  try{localStorage.setItem(accountKey+":web",JSON.stringify(settings))}catch{/* optional device preference */}
+}
+type SearchResponse = { answer: string; results: SearchResult[] }
+type SearchPost = (body: { query: string; engine?: string }) => Promise<SearchResponse>
+type FetchPost = (body: { url: string }) => Promise<{ url: string; title: string | null; text: string }>
+const urlSchema=z.url({protocol:/^https?$/}).max(2048).refine(value=>{const parsed=new URL(value);return !parsed.username&&!parsed.password})
+const searchSchema=z.object({answer:z.string(),results:z.array(z.object({url:urlSchema,title:z.string().optional(),content:z.string().optional()})).max(10)})
+const fetchSchema=z.object({url:urlSchema,title:z.string().nullable(),text:z.string().max(20000)})
+
+
+const jsonPost = async <T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> => {
+  const response = await fetch(path, {
+    method: "POST", credentials: "include", cache: "no-store",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  })
+  if (!response.ok) throw new Error("Web service request failed: " + response.status)
+  return schema.parse(await response.json())
+}
+
+const guarded = (tool: Tool): Tool => ({
+  ...tool,
+  run: async (args: unknown, ctx: ToolContext) => {
+    if (!ctx.confirmTool) return { error: "Confirmation is required before using this web service." }
+    return tool.run(args, ctx)
+  },
+})
+
+/** Builds only consent-gated tools whose provider is available in this run. */
+export const createJazzWebTools = (
+  caps: JazzWebCapabilities,
+  settings: JazzWebSettings,
+  verify: () => Promise<void>,
+): Tool[] => {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return []
+  const tools: Tool[] = []
+  const engine = settings.engine
+  if (engine === "parallel" || (engine && caps.search.includes(engine as JazzWebCapabilities["search"][number]))) {
+    let post: SearchPost
+    if (engine === "parallel") post = async (body) => {
+      await verify()
+      return parallelSearchPost()(body)
+    }
+    else post = async (body) => {
+      await verify()
+      return jsonPost<SearchResponse>("/patchboard-private/api/assistant-web/search", { ...body, engine },searchSchema)
+    }
+    const client: SearchClient = managedSearchClient({ engine: engine === "parallel" ? undefined : engine, post })
+    tools.push(guarded(makeWebSearchTool(client)))
+  }
+  if (settings.fetchEnabled && caps.fetch) {
+    const post: FetchPost = async (body) => {
+      await verify()
+      return jsonPost("/patchboard-private/api/assistant-web/fetch", body,fetchSchema)
+    }
+    const client: FetchClient = managedFetchClient({ post })
+    tools.push(guarded(makeFetchTool(client)))
+  }
+  return tools
+}

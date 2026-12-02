@@ -1,3 +1,4 @@
+import { webServiceCapabilities, searchConfiguredWeb, fetchConfiguredWeb, WebServiceError } from "./assistant-web-services.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
 import {formatCanvasEntity,formatCanvasInput} from "./canvas-format.ts";
 import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchInput} from "./canvas-document.ts";
@@ -121,6 +122,25 @@ export async function privateBoardRequest(
     }
   }
   if (!session) return json({ error: "Sign in required" }, 401);
+  if (pathname === "/patchboard-private/api/assistant-web/capabilities" && request.method === "GET")
+    return json(webServiceCapabilities());
+  if (pathname === "/patchboard-private/api/assistant-web/search" || pathname === "/patchboard-private/api/assistant-web/fetch") {
+    if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
+    if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+    try {
+      const body=await safeJson(request,8192);
+      if(pathname.endsWith("/search")){
+        const parsed=z.object({query:z.string().trim().min(1).max(2000),engine:z.enum(["linkup","tavily","perplexity","exa"])}).strict().parse(body);
+        return json(await searchConfiguredWeb(parsed.query,parsed.engine));
+      }
+      const parsed=z.object({url:z.string().max(2048)}).strict().parse(body);
+      return json(await fetchConfiguredWeb(parsed.url));
+    } catch(error) {
+      if(error instanceof WebServiceError)return json({error:error.message},error.status);
+      if(error instanceof z.ZodError || error instanceof SyntaxError)return json({error:"Invalid web service request"},400);
+      return json({error:"Web service unavailable"},502);
+    }
+  }
   // Stateless configured search: authenticated subject, no Jazz record lookup.
   if (pathname === "/patchboard-private/api/utils/images/search" && request.method === "GET") {
     try {
