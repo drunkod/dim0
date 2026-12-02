@@ -183,6 +183,7 @@ export function JazzBoardsPage() {
           <div className="flex items-center justify-between gap-3 text-sm">
             <p role="status">{t("Signed in as")} <strong>{session.name}</strong></p>
             <div className="flex items-center gap-3">
+              <a href="/offline" className="underline underline-offset-2">{t("Downloaded boards")}</a>
               <a href="/settings" className="underline underline-offset-2">{t("Account settings")}</a>
               <JazzLogoutButton />
             </div>
