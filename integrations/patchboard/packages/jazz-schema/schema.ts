@@ -85,6 +85,12 @@ export const schema = s.defineSchema({
     title: s.string(), titleVersion: s.int(),
     titleOrigin: s.enum("default", "user", "auto"), changed: s.boolean(),
   }, { board: s.rel("boards", "boardId") }).indexOnly(["boardId", "actorId", "requestId"]),
+  /** Immutable server-only tombstone. Its deterministic ID is the board UUID,
+   * so no later adoption can reuse a deleted board identity.
+   */
+  boardDeletionReceipts: s.table({
+    boardId: s.uuid(), actorId: s.uuid(), requestId: s.string(), timestamp: s.float(),
+  }).indexOnly(["actorId", "requestId"]),
   /** Server-only private assistant threads, adoption receipts and revision history. */
   assistantChatThreads: s.table({
     accountId:s.uuid(),scopeKey:s.string(),label:s.string(),version:s.int(),nextOrder:s.int(),
@@ -391,6 +397,7 @@ export const permissions = definePermissions({
   assistantChatMessages: { read: false, insert: false, update: false, delete: false },
   assistantChatReceipts: { read: false, insert: false, update: false, delete: false },
   boardAdoptionReceipts: { read: false, insert: false, update: false, delete: false },
+  boardDeletionReceipts: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisionHeads: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisions: { read: false, insert: false, update: false, delete: false },
   canvasNoteRestoreReceipts: { read: false, insert: false, update: false, delete: false },

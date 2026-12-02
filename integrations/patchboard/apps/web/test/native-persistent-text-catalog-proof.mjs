@@ -4,6 +4,7 @@ import {canvasGenerationProof} from "./helpers/canvas-generation-proof.mjs";
 import {canvasContainmentProof} from "./helpers/canvas-containment-proof.mjs";
 import {viewportVisionProof} from "./helpers/viewport-vision-proof.mjs";
 import {imageAssetProof} from "./helpers/image-asset-proof.mjs";
+import {boardDeletionProof} from "./helpers/board-deletion-proof.mjs";
 import {boardTitleProof} from "./helpers/board-title-proof.mjs";
 /** Persistent HTTPS Owner catalog rehearsal: normal private origin, non-temp store, no QA flags. */
 import assert from "node:assert/strict";
@@ -1375,6 +1376,7 @@ try{
   }else if(narrowChrome){
     if(threadRetry)await threadRetryProof({owner,browser,board,origin,api,save,restartOwner:()=>restartOwnerProfile(owner)});
     else if(process.argv.includes("--canvas-pagination"))await runPaginationFixture(owner,board);
+    else if(process.argv.includes("--board-deletion"))await boardDeletionProof({owner,editor:await account("Deletion Editor"),viewer:await account("Deletion Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--note-revision"))await noteRevisionProof({owner,viewer:await account("Revision Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--profile-cutover"))await profileCutoverProof({owner,viewer:await account("Profile Viewer"),board,origin,api,authorize,connect,save});
     else if(process.argv.includes("--canvas-generation"))await canvasGenerationProof({owner,board,origin,api,authorize,connect,success,evidence,diagnostics});
