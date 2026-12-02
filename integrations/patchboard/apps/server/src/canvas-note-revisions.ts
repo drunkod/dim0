@@ -74,17 +74,34 @@ export class CanvasRevisionNotFound extends Error {
   constructor() { super("NOTE_REVISION_NOT_FOUND"); this.name = "CanvasRevisionNotFound"; }
 }
 
+/** Durable server-only correlation shared by HTTP, MCP and lease recovery. */
+export function noteRestoreOperationIdentity(input: {
+  boardId: string; actorId: string; id: string; expectedVersion: number; requestId: string;
+}) {
+  const entityId = jazzCanvasStorageId(input.id);
+  return {
+    tool: "restore_latest_note_revision" as const,
+    boardId: input.boardId, actorId: input.actorId, entityId,
+    requestId: input.requestId, expectedVersion: input.expectedVersion,
+    receiptId: uuidFromHash("dim0:note-restore:receipt:v1", input.boardId, entityId, input.actorId, input.requestId),
+    fingerprint: createHash("sha256").update(JSON.stringify({ boardId: input.boardId, entityId,
+      expectedVersion: input.expectedVersion })).digest("hex"),
+  };
+}
+
 /** Restore the latest unconsumed ordinary-note snapshot under current editor access. */
 export async function restoreLatestNoteRevision(db: Db, input: {
   boardId: string; actorId: string; id: string; expectedVersion: number; requestId: string;
-}) {
+}, options: { beforeWriteSubmit?: () => void } = {}) {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(input.requestId) || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1 || input.expectedVersion>=Number.MAX_SAFE_INTEGER)
     throw new CanvasInvalid("Invalid note restore request");
-  const entityId = jazzCanvasStorageId(input.id);
-  const receiptId = uuidFromHash("dim0:note-restore:receipt:v1", input.boardId, entityId, input.actorId, input.requestId);
-  const fingerprint = createHash("sha256").update(JSON.stringify({ boardId: input.boardId, entityId, expectedVersion: input.expectedVersion })).digest("hex");
+  const { entityId, receiptId, fingerprint } = noteRestoreOperationIdentity(input);
+  options.beforeWriteSubmit?.();
   const write = await db.serializableTransaction(async tx => {
     await checkAccess(tx, input.boardId, input.actorId, true);
+    // Replayed receipts are writes too: recheck current admission immediately
+    // before receipt lookup, then never let a stale snapshot bypass CAS.
+    options.beforeWriteSubmit?.();
     const receipt = await tx.one(app.canvasNoteRestoreReceipts.where({ id: receiptId }));
     const row = await tx.one(app.canvasEntities.where({ id: entityId }));
     const live=row&&!row.deleted?row:null;
@@ -94,6 +111,7 @@ export async function restoreLatestNoteRevision(db: Db, input: {
         throw new CanvasConflict();
       if (live?.boardId !== input.boardId || live.version !== receipt.committedVersion)
         throw new CanvasConflict();
+      options.beforeWriteSubmit?.();
       return { entity: projectCanvasEntity(live), replayed: true };
     }
     if (live && live.boardId !== input.boardId || head && head.boardId !== input.boardId) throw new CanvasPermissionDenied();
@@ -118,6 +136,7 @@ export async function restoreLatestNoteRevision(db: Db, input: {
     const version = head.lastVersion + 1;
     const restored = { ...payload, version };
     const entity = { id: input.id, boardId: input.boardId, kind: "node" as const, payload: restored, version, updatedBy: input.actorId };
+    options.beforeWriteSubmit?.();
     tx.update(app.canvasEntities,entityId,{payload:restored,version,updatedBy:input.actorId,deleted:false});
     tx.update(app.canvasNoteRevisions, revision.id, { consumed: true });
     tx.update(app.canvasNoteRevisionHeads, entityId, { lastVersion: version, deleted: false });
