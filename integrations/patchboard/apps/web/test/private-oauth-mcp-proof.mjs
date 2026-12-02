@@ -368,7 +368,7 @@ try {
   try {
     await connectReader();
     const available = (await reader.listTools()).tools.map(t => t.name).sort();
-    assert.deepEqual(available, ["doc_search","get_applet_state","get_canvas_entity","learn_generate_applet","learn_generate_diagram","list_boards","list_canvas_entities","navigate","read_board",
+    assert.deepEqual(available, ["doc_search","get_applet_state","get_board_title","get_canvas_entity","learn_generate_applet","learn_generate_diagram","list_boards","list_canvas_entities","navigate","read_board",
       ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["read_typed_view"]:[]),"search_notes"], "read-only grant must hide write tools");
     const list = await reader.callTool({ name: "list_boards", arguments: {} });
     assert.equal(list.isError, undefined, JSON.stringify(list));
@@ -402,9 +402,9 @@ try {
     await connectWriter();
     assert.deepEqual((await writer.listTools()).tools.map(t => t.name).sort(),
       [...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["add_text_row"]:[]),"arrange_notes", "create_answer_diagram", "create_canvas_entity", "create_folder", "create_note", "delete_canvas_entity", "doc_search", "format_canvas_entity", "get_applet_state",
-       "get_canvas_entity", "group_canvas_entities", "learn_generate_applet", "learn_generate_diagram", "link_notes", "list_boards", "list_canvas_entities", "move_canvas_entities", "navigate", "patch_canvas_entity",
+       "get_board_title", "get_canvas_entity", "group_canvas_entities", "learn_generate_applet", "learn_generate_diagram", "link_notes", "list_boards", "list_canvas_entities", "move_canvas_entities", "navigate", "patch_canvas_entity",
        ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1" ? ["patch_typed_record"] : []),
-       "read_board", ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["read_typed_view"]:[]),
+       "read_board", ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["read_typed_view"]:[]), "rename_board_title",
        "search_notes", "update_applet_state", "update_canvas_entity", "write_canvas_artifact", "write_document", "write_note"]);
     // New Dim0 entity API: an actual OAuth MCP client can mutate full
     // applet/note JSON through Jazz, with CAS and board scope enforced.
@@ -509,6 +509,8 @@ try {
       const deniedCalls = [
         ["list_boards", {}],
         ["read_board", { board_id: boardId }],
+        ["get_board_title", { board_id: boardId }],
+        ["rename_board_title",{board_id:boardId,title:"Denied rename",expected_version:1,request_id:randomUUID()}],
         ["list_canvas_entities", { board_id: boardId }],
         ["search_notes", { board_id: boardId, query: "Denied callback fixture" }],
         ["doc_search", { board_id: boardId, query: "Denied" }],

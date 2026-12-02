@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import type { Db } from "jazz-tools";
+import { WriteWaitTimeoutError, type Db } from "jazz-tools";
+import { CanvasPatchCommitUnknown } from "./canvas-versioned-patch.ts";
 import { app } from "@patchboard/jazz-schema";
 import { CanvasInvalid, CanvasPermissionDenied, checkAccess } from "./canvas-entity-service.ts";
 
@@ -57,17 +58,24 @@ export async function readBoardTitle(db: Db, boardId: string, actorId: string): 
   return result.value;
 }
 
+export function boardTitleOperationIdentity(actorId:string,input:RenameBoardTitle) {
+  return {tool:"rename_board_title" as const,boardId:input.boardId,actorId,requestId:input.requestId,
+    expectedVersion:input.expectedVersion,receiptId:deterministicReceiptId(input.boardId,actorId,input.requestId),
+    fingerprint:createHash("sha256").update(JSON.stringify({title:input.title.trim(),expectedVersion:input.expectedVersion,origin:input.origin})).digest("hex")};
+}
+
 /** Rename with in-transaction authorization, CAS, and an idempotent private receipt. */
-export async function renameBoardTitle(db: Db, actorId: string, input: RenameBoardTitle): Promise<BoardTitle & { changed: boolean }> {
+export async function renameBoardTitle(db: Db, actorId: string, input: RenameBoardTitle,options:{beforeWriteSubmit?:()=>void}={}): Promise<BoardTitle & { changed: boolean }> {
   const title = typeof input.title === "string" ? input.title.trim() : "";
   if (!title || title.length > 80 || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1 ||
       !/^[a-zA-Z0-9_-]{1,128}$/.test(input.requestId) || !actorId || (input.origin!=="user" && input.origin!=="auto")) {
     throw new CanvasInvalid("Invalid board title request");
   }
-  const receiptId = deterministicReceiptId(input.boardId, actorId, input.requestId);
-  const fingerprint = createHash("sha256").update(JSON.stringify({ title, expectedVersion: input.expectedVersion, origin: input.origin })).digest("hex");
+  const {receiptId,fingerprint}=boardTitleOperationIdentity(actorId,input);
+  options.beforeWriteSubmit?.();
   const write = await db.serializableTransaction(async tx => {
     await checkAccess(tx, input.boardId, actorId, true);
+    options.beforeWriteSubmit?.();
     const board = await tx.one(app.boards.where({ id: input.boardId }));
     if (!board) throw new CanvasPermissionDenied();
     const row = board as TitleRow;
@@ -84,6 +92,7 @@ export async function renameBoardTitle(db: Db, actorId: string, input: RenameBoa
       throw new BoardTitleConflict("AUTO_TITLE_NOT_DEFAULT");
     const changed = current.title !== title || current.origin !== input.origin;
     const next = changed ? { ...current, title, version: current.version + 1, origin: input.origin } : current;
+    options.beforeWriteSubmit?.();
     if (changed) tx.update(app.boards, row.id, { title, titleVersion: next.version, titleOrigin: next.origin });
     tx.insert(app.boardTitleReceipts, {
       boardId: input.boardId, actorId, requestId: input.requestId, fingerprint,
@@ -91,7 +100,8 @@ export async function renameBoardTitle(db: Db, actorId: string, input: RenameBoa
     }, { id: receiptId });
     return { ...next, changed, hasWrite: true as const };
   });
-  if (write.value.hasWrite) await write.wait({ timeoutMs: 10_000 });
+  try { if (write.value.hasWrite) await write.wait({ timeoutMs: 10_000 }); }
+  catch(error) { if(error instanceof WriteWaitTimeoutError)throw new CanvasPatchCommitUnknown(input.requestId,receiptId);throw error; }
   const { hasWrite: _hasWrite, ...result } = write.value;
   return result;
 }
