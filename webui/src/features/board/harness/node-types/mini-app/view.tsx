@@ -2,7 +2,7 @@
 //
 // Wraps the host-side MiniAppMount (which owns the sandboxed iframe,
 // state hydration, and RPC routing) with the standard canvas chrome:
-// traffic lights for delete/expand, a label caption below the card.
+// traffic lights for delete/expand, a label contained in the card header.
 // Iframe lifecycle: the iframe boots only when the node is in view AND the board
 // camera is at rest — panning/scrolling at any speed mounts nothing new, so nodes
 // crossed mid-scroll aren't booted — or immediately if it's kept alive from a
@@ -21,6 +21,7 @@ import { type NodeId } from "@canvas-harness/core"
 import { useCanvasStore, useNode, useSelection } from "@canvas-harness/react"
 import { removeNodeSubtree } from "@/features/board/harness/graph/subtree"
 
+import { useIsLocalBoard } from "@/features/board/lib/use-is-local-board"
 import { MiniAppMount, prefetchMiniAppRuntime } from "@/features/mini-app"
 import { cn } from "@/lib/utils"
 
@@ -66,6 +67,14 @@ export function MiniAppView({ id }: MiniAppViewProps) {
   const store = useCanvasStore()
   const openNodeSurface = useBoardAppStore((s) => s.openNodeSurface)
   const canEdit = useBoardAppStore((s) => s.canEdit)
+  const isLocal = useIsLocalBoard()
+  // On Jazz boards the authored rectangle is shared, authoritative layout.
+  // Reserve it from the first entity arrival: iframe measurements are local
+  // presentation data and must not grow shared cards into not-yet-arrived rows
+  // or make a passive editor overwrite another client's manual resize.
+  // The iframe document scrolls within this slot. Local/legacy boards keep
+  // their existing content-driven sizing behavior.
+  const reserveAuthoredSize = !isLocal && import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1"
   const wrapRef = useRef<HTMLDivElement>(null)
   // Defer the heavy iframe mount until the node is in view AND the camera is at
   // rest; keep it while visible or recently-retained. See createDeferredMount.
@@ -108,6 +117,9 @@ export function MiniAppView({ id }: MiniAppViewProps) {
 
   const applyHeight = useCallback(
     (widgetH: number) => {
+      if (reserveAuthoredSize || !canEdit || !Number.isFinite(widgetH)) return
+      // Local and legacy sizing matches main, including rotated cards and
+      // neighboring rows. Jazz authored geometry is guarded above.
       const target = Math.min(widgetH + CARD_CHROME_PX, MAX_AUTO_GROW_PX)
       const current = store.getNode(id)?.h ?? 0
       // Grow only, and only by a meaningful delta (avoid storms from
@@ -117,7 +129,7 @@ export function MiniAppView({ id }: MiniAppViewProps) {
       lastAppliedHRef.current = target
       store.updateNode(id, { h: target })
     },
-    [id, store],
+    [id, store, canEdit, reserveAuthoredSize],
   )
 
   const onContentHeightChange = useCallback(
@@ -180,7 +192,7 @@ export function MiniAppView({ id }: MiniAppViewProps) {
                 "h-full w-full bg-transparent",
                 isSelected ? "pointer-events-auto" : "pointer-events-none",
               )}
-              onContentHeightChange={onContentHeightChange}
+              onContentHeightChange={reserveAuthoredSize ? undefined : onContentHeightChange}
             />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center text-sm text-muted-foreground">
@@ -196,8 +208,9 @@ export function MiniAppView({ id }: MiniAppViewProps) {
         onExpand={canEdit ? () => openNodeSurface(id as unknown as string, "mini-app") : undefined}
       />
 
-      <div className="pointer-events-auto absolute left-1/2 top-full z-20 mt-2 w-full -translate-x-1/2">
+      <div className="pointer-events-auto absolute left-20 right-4 top-2 z-40 h-6 overflow-hidden">
         <NodeTitleCaption
+          maxLines={1}
           nodeId={id}
           label={label}
           placeholder="Untitled mini-app"

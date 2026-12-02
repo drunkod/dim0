@@ -27,7 +27,7 @@
     "@better-auth/core": "1.7.1",
     "@better-auth/passkey": "1.7.1",
     "@better-auth/utils": "0.4.2",
-    "@canvas-harness/core": "^0.2.1",
+    "@canvas-harness/core": "file:vendor/canvas-harness-core-0.2.1.tgz",
     "@canvas-harness/react": "^0.2.1",
     "@canvas-harness/sync-broadcast": "^0.2.1",
     "@dagrejs/dagre": "^1.1.5",

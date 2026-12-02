@@ -1,4 +1,5 @@
 import {profileCutoverProof} from "./helpers/profile-cutover-proof.mjs";
+import {canvasContainmentProof} from "./helpers/canvas-containment-proof.mjs";
 import {viewportVisionProof} from "./helpers/viewport-vision-proof.mjs";
 import {imageAssetProof} from "./helpers/image-asset-proof.mjs";
 import {boardTitleProof} from "./helpers/board-title-proof.mjs";
@@ -139,6 +140,7 @@ async function startBackend(enabled=backendMode,sharing=sharingMode,mcp=mcpMode)
 }
 async function startFrontend(sharing=filteredSharing||presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0"){
   const buildDir=join(root,"native-persistent-"+sharing);
+  if(process.argv.includes("--canvas-containment"))await execute(vite,["build","--config","vite.mini-app.config.ts"],webui);
   await execute(vite,["build","--outDir",buildDir],webui,{VITE_DIM0_PERSISTENT_FILTERED_SHARING:sharing});
   frontend=launch(vite,["preview","--outDir",buildDir,"--host","127.0.0.1","--port",String(uiPort),"--strictPort"],webui,{PATCHBOARD_PERSISTENT_TEXT_CATALOG:"1"});
   await ready(frontend,origin+"/signup");
@@ -651,7 +653,7 @@ async function runPersistentMcp(board,owner,other){
 /** Three passkey sessions; exercise the real native editor and the same authority. */
 async function runNativeRowEditing(board,owner,editor,viewer){
   const op=owner.page,ep=editor.page,vp=viewer.page,url=origin+"/boards/"+board;
-  const opened=async page=>{await page.bringToFront();await page.goto(url);await page.getByRole("button",{name:"Open board Data"}).click();};
+  const opened=async page=>{await page.bringToFront();await navigateStyled(page,url);await page.getByRole("button",{name:"Open board Data"}).click();};
   const allRows=page=>page.getByRole("button",{name:"Open saved view All rows",exact:true});
   const edit=page=>grid(page).getByRole("button",{name:"Edit row",exact:true});
   const draft=page=>page.getByRole("textbox",{name:"Edit row Title",exact:true});
@@ -1357,6 +1359,7 @@ try{
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
     if(process.argv.includes("--profile-cutover"))await profileCutoverProof({owner,viewer:await account("Profile Viewer"),board,origin,api,authorize,connect,save});
+    else if(process.argv.includes("--canvas-containment"))await canvasContainmentProof({owner,board,origin,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--viewport-vision")){
       await viewportVisionProof({owner,board,origin,authorize,connect,success,save});
       await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
