@@ -88,6 +88,18 @@
       "update": "false",
       "delete": "false"
     },
+    "canvasAssetChunks": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasAssets": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "canvasBatchReceipts": {
       "read": "false",
       "insert": "false",
