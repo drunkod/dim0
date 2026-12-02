@@ -128,8 +128,8 @@ export async function runJazzAnswerTransform(input:{
           if(valid.nodes.some(n=>n.width<150||n.height<(n.node_type==="text"?20:75)))throw new Error("Drawing node is too small")
           drawPlan=valid
         }else{
-          validateAnswerDiagram(candidate as Diagram,kind)
-          plan=candidate as Diagram
+          validateAnswerDiagram(candidate,kind)
+          plan=candidate
         }
         return {accepted:true}
       }})
