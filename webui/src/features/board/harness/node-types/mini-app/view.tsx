@@ -1,3 +1,4 @@
+import { useIsLocalBoard } from "@/features/board/lib/use-is-local-board"
 // On-canvas view for a mini-app note.
 //
 // Wraps the host-side MiniAppMount (which owns the sandboxed iframe,
@@ -66,6 +67,9 @@ export function MiniAppView({ id }: MiniAppViewProps) {
   const store = useCanvasStore()
   const openNodeSurface = useBoardAppStore((s) => s.openNodeSurface)
   const canEdit = useBoardAppStore((s) => s.canEdit)
+  const boardId=useBoardAppStore(s=>s.boardId)
+  const local=useIsLocalBoard()
+  const jazz=!local&&import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"
   const wrapRef = useRef<HTMLDivElement>(null)
   // Defer the heavy iframe mount until the node is in view AND the camera is at
   // rest; keep it while visible or recently-retained. See createDeferredMount.
@@ -172,15 +176,16 @@ export function MiniAppView({ id }: MiniAppViewProps) {
         style={{ contentVisibility: shouldMount && !isInView ? "hidden" : undefined }}
       >
         <div className="relative h-full w-full overflow-hidden rounded-xl border border-border/50 bg-background">
-          {source && shouldMount ? (
+          {source && shouldMount && (!jazz || isInView) ? (
             <MiniAppMount
               noteId={id as unknown as string}
+              boardId={boardId} runtime={jazz?"jazz":"local"}
               source={source}
               className={cn(
                 "h-full w-full bg-transparent",
                 isSelected ? "pointer-events-auto" : "pointer-events-none",
               )}
-              onContentHeightChange={onContentHeightChange}
+              onContentHeightChange={jazz?undefined:onContentHeightChange}
             />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center text-sm text-muted-foreground">

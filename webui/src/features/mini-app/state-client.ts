@@ -16,7 +16,7 @@ export type MiniAppSharedState = {
   value: unknown
 }
 
-export type MiniAppStateVerification = () => Promise<boolean>
+export type MiniAppStateVerification = (write?:boolean) => Promise<boolean>
 
 /** Create a board-scoped shared state session with explicit hydration and CAS writes. */
 export function createMiniAppStateSession(
@@ -42,6 +42,7 @@ export function createMiniAppStateSession(
     const data: unknown = await response.json()
     if (request !== generation) throw new Error("Mini-app state read was superseded")
     const result = validateResponse(data, boardId, noteId)
+    if(!await verify())throw new Error("Mini-app state scope is no longer valid")
     if (request !== generation) throw new Error("Mini-app state read was superseded")
     version = result.version
     hydrated = true
@@ -49,8 +50,11 @@ export function createMiniAppStateSession(
   }
 
   function save(value: unknown): Promise<void> {
+    const requestedGeneration=generation
     const operation = writeChain.then(async () => {
-      if (!await verify()) throw new Error("Mini-app state scope is no longer valid")
+      validateJson(value)
+      if(requestedGeneration!==generation)throw new Error("Mini-app state write was superseded")
+      if (!await verify(true)) throw new Error("Mini-app state scope is no longer valid")
       if (!hydrated || version === null) throw new Error("Mini-app state has not been hydrated")
       const expectedVersion = version
       const response = await fetch("/patchboard-private/api/mini-app-state", {
@@ -58,18 +62,18 @@ export function createMiniAppStateSession(
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ board_id: boardId, note_id: noteId, expected_version: expectedVersion, value: { mini_app_value: value } }),
       })
-      if (!await verify()) throw new Error("Mini-app state scope is no longer valid")
+      if (!await verify(true)) throw new Error("Mini-app state scope is no longer valid")
       if (!response.ok) throw new Error(response.status === 409
         ? "Mini-app state changed elsewhere. Retry to load the latest state."
         : `Mini-app state write failed (${response.status})`)
       const result = validateResponse(await response.json(), boardId, noteId)
-      if (!await verify()) throw new Error("Mini-app state scope is no longer valid")
-      if (!hydrated || version !== expectedVersion) throw new Error("Mini-app state write was superseded")
+      if (!await verify(true)) throw new Error("Mini-app state scope is no longer valid")
+      if (requestedGeneration!==generation || !hydrated || version !== expectedVersion) throw new Error("Mini-app state write was superseded")
       if (result.version !== expectedVersion + 1) throw new Error("Mini-app state response version mismatch")
       version = result.version
       hydrated = true
     })
-    writeChain = operation.catch(() => undefined)
+    writeChain = operation.catch(() => { if(requestedGeneration===generation){hydrated=false;version=null} })
     return operation
   }
 
@@ -82,6 +86,7 @@ function validateResponse(data: unknown, boardId: string, noteId: string): MiniA
   if (row.board_id !== boardId || row.note_id !== noteId || !Number.isSafeInteger(row.version) || (row.version as number) < 0) {
     throw new Error("Mini-app state response scope or version mismatch")
   }
+  if(row.version===0&&row.value!==undefined || (row.version as number)>0&&!Object.hasOwn(row,"value"))throw new Error("Invalid mini-app state value")
   if (row.value !== undefined) validateJson(row.value)
   return { board_id: boardId, note_id: noteId, version: row.version as number, value: row.value }
 }
@@ -96,7 +101,7 @@ function validateJson(value: unknown): void {
     if (Array.isArray(item)) return item.every(inspect)
     return typeof item === "object" && Object.values(item).every(inspect)
   }
-  if (!inspect(JSON.parse(json))) throw new Error("Mini-app state must be JSON")
+  if (!inspect(JSON.parse(json)) || !inspect(value)) throw new Error("Mini-app state must be JSON")
 }
 
 

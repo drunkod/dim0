@@ -143,15 +143,19 @@ export async function saveSharedAppletState(
 export async function getSharedMiniAppState(
   db: Db, boardId: string, actorId: string, noteId: string,
 ): Promise<SharedMiniAppState> {
-  await checkAccess(db, boardId, actorId, false);
-  await assertMiniApp(db, boardId, noteId);
-  const row = await db.one(app.appletStates.where({ id: jazzCanvasStorageId(noteId) }));
-  const envelope = row?.boardId === boardId ? row.value as Record<string, JsonValue> : null;
-  return {
-    board_id: boardId, note_id: noteId,
-    version: row?.boardId === boardId ? row.version : 0,
-    value: row?.boardId === boardId && envelope ? envelope.mini_app_value : undefined,
-  };
+  const read=await db.serializableTransaction(async tx=>{
+    await checkAccess(tx,boardId,actorId,false);
+    await assertMiniApp(tx,boardId,noteId);
+    const row=await tx.one(app.appletStates.where({id:jazzCanvasStorageId(noteId)}));
+    if(!row)return {board_id:boardId,note_id:noteId,version:0,value:undefined};
+    if(row.boardId!==boardId||row.noteId!==noteId)throw new CanvasPermissionDenied();
+    const envelope=row.value as Record<string,JsonValue>;
+    if(!envelope||Object.keys(envelope).length!==1||!Object.hasOwn(envelope,"mini_app_value"))
+      throw new CanvasInvalid("Invalid stored mini-app state");
+    validateSharedMiniAppValue(envelope.mini_app_value);
+    return {board_id:boardId,note_id:noteId,version:row.version,value:envelope.mini_app_value};
+  });
+  return read.value;
 }
 
 /** Save mini-app JSON with the shared table's transactional version check. */

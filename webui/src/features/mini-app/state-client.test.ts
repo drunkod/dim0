@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { resetIdb } from "@/test/canvas"
 import { createMiniAppStateSession, fetchMiniAppState, saveMiniAppState } from "./state-client"
 
 
 beforeEach(() => resetIdb())
+afterEach(()=>vi.unstubAllGlobals())
 
 
 describe("mini-app state (IndexedDB)", () => {
@@ -31,7 +32,8 @@ describe("shared mini-app state session", () => {
   it("loads fresh scoped values and performs serialized versioned writes", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(Response.json({ board_id: "b", note_id: "n", version: 2, value: null }))
-      .mockResolvedValueOnce(Response.json({ board_id: "b", note_id: "n", version: 3, value: null }))
+      .mockResolvedValueOnce(Response.json({ board_id: "b", note_id: "n", version: 3, value: {x:1} }))
+      .mockResolvedValueOnce(Response.json({ board_id: "b", note_id: "n", version: 4, value: null }))
     vi.stubGlobal("fetch", fetchMock)
     const session = createMiniAppStateSession("b", "n", async () => true)
     expect(await session.load()).toBeNull()

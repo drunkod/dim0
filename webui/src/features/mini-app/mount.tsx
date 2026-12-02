@@ -126,7 +126,10 @@ export interface MiniAppMountProps {
 
 
 export function MiniAppMount(props: MiniAppMountProps) {
-  const scope = `${props.runtime ?? "local"}:${props.boardId ?? ""}:${props.noteId}`
+  const rootId=useBoardAppStore(s=>s.rootId)
+  const role=useBoardAppStore(s=>s.boardRole)
+  const canEdit=useBoardAppStore(s=>s.canEdit)
+  const scope = props.runtime==="jazz"?JSON.stringify([props.boardId,rootId,role,canEdit,props.noteId]):props.noteId
   return <MiniAppMountInstance key={scope} {...props} />
 }
 
@@ -143,12 +146,10 @@ function MiniAppMountInstance({
   const [iframeReady, setIframeReady] = useState(false)
   const [savedStateLoaded, setSavedStateLoaded] = useState(false)
   const [stateFailure, setStateFailure] = useState<string | null>(null)
-  const boardScope = useBoardAppStore((state) => ({
-    boardId: state.boardId, rootId: state.rootId, canEdit: state.canEdit, role: state.boardRole,
-  }))
-  const jazzRuntime = runtime === "jazz"
-  const jazzSessionRef = useRef<ReturnType<typeof createMiniAppStateSession> | null>(null)
-  const jazzIdentityRef = useRef<string | null>(null)
+  const rootId=useBoardAppStore(s=>s.rootId)
+  const role=useBoardAppStore(s=>s.boardRole)
+  const jazzRuntime=runtime==="jazz"
+  const jazzSessionRef=useRef<ReturnType<typeof createMiniAppStateSession>|null>(null)
   const savedStateRef = useRef<unknown>(undefined)
   // Load-failure state: `iframeFailed` flips when either the iframe
   // never sends `mini-app:ready` within HANDSHAKE_TIMEOUT_MS, or when
@@ -160,7 +161,7 @@ function MiniAppMountInstance({
   const failureRef = useRef<HTMLDivElement>(null)
   // The fallback is HTML in the canvas, not an isolated iframe. Keep its
   // Retry pointerdown from being captured by the native canvas gesture.
-  useStopCanvasGesture(failureRef, iframeFailed)
+  useStopCanvasGesture(failureRef, iframeFailed || !!stateFailure)
   const [reloadKey, setReloadKey] = useState(0)
   // Pull the host's active theme so the iframe can mirror it. `themeId`
   // is the palette ("parchment", "tokyo-night", …) and `resolvedTheme`
@@ -203,40 +204,37 @@ function MiniAppMountInstance({
 
   // Hydrate fresh state for each mount and retry. Shared failures block render.
   useEffect(() => {
-    let active = true
-    const load = async () => {
-      if (!jazzRuntime) return fetchMiniAppState(noteId)
-      if (!boardId || boardScope.boardId !== boardId || boardScope.rootId !== null) {
-        throw new Error("Mini-app shared state requires the board root scope")
-      }
-      const identity = await currentJazzIdentity()
-      if (!identity) throw new Error("Sign in to load shared mini-app state")
-      jazzIdentityRef.current = identity.accountId
-      const session = createMiniAppStateSession(boardId, noteId, async () => {
-        const current = await currentJazzIdentity()
-        const scope = useBoardAppStore.getState()
-        return !!current && current.accountId === identity.accountId && scope.boardId === boardId &&
-          scope.rootId === null && scope.canEdit === boardScope.canEdit && scope.boardRole === boardScope.role
+    let active=true
+    const load=async()=>{
+      if(!jazzRuntime)return fetchMiniAppState(noteId)
+      const scope=useBoardAppStore.getState()
+      if(!boardId||scope.boardId!==boardId||!role||scope.boardRole!==role||scope.rootId!==rootId)
+        throw new Error("Mini-app board scope unavailable")
+      const identity=await currentJazzIdentity()
+      if(!identity||!active)throw new Error("Mini-app account unavailable")
+      const session=createMiniAppStateSession(boardId,noteId,async(write=false)=>{
+        if(!active)return false
+        const current=await currentJazzIdentity()
+        const state=useBoardAppStore.getState()
+        return active&&!!current&&current.id===identity.id&&current.accountId===identity.accountId&&
+          state.boardId===boardId&&state.rootId===rootId&&state.boardRole===role&&
+          (!write||(state.canEdit&&role!=="viewer"))
       })
-      jazzSessionRef.current = session
+      jazzSessionRef.current=session
       return session.load()
     }
-    load()
-      .then((state) => {
-        if (!active) return
-        savedStateRef.current = state
-        setStateFailure(null)
-        setSavedStateLoaded(true)
-      })
-      .catch((error: unknown) => {
-        if (!active) return
-        setStateFailure(error instanceof Error ? error.message : String(error))
-      })
-    return () => {
-      active = false
-      jazzSessionRef.current?.cancel()
-    }
-  }, [noteId, boardId, jazzRuntime, reloadKey, boardScope.boardId, boardScope.rootId, boardScope.canEdit, boardScope.role])
+    void load().then(state=>{
+      if(!active)return
+      savedStateRef.current=state
+      setStateFailure(null)
+      setSavedStateLoaded(true)
+    }).catch(error=>{
+      if(!active)return
+      if(jazzRuntime)setStateFailure(error instanceof Error?error.message:"Mini-app state unavailable")
+      else setSavedStateLoaded(true)
+    })
+    return()=>{active=false;jazzSessionRef.current?.cancel();jazzSessionRef.current=null}
+  },[noteId,boardId,jazzRuntime,reloadKey,rootId,role])
 
   // Register the message listener. Recreated whenever noteId changes
   // so the closure captures the right one for saveState routing.
@@ -251,16 +249,15 @@ function MiniAppMountInstance({
       getIframeWindow: () => iframeRef.current?.contentWindow ?? null,
       expectedOrigin: EXPECTED_ORIGIN,
       noteId,
-      saveState: async (_id, value) => {
-        if (!jazzRuntime) return saveMiniAppState(noteId, value)
-        const scope = useBoardAppStore.getState()
-        const identity = await currentJazzIdentity()
-        if (!identity || identity.accountId !== jazzIdentityRef.current || !scope.canEdit ||
-            scope.boardRole === "viewer" || scope.boardId !== boardId || scope.rootId !== null) {
-          throw new Error("Mini-app shared state is read-only outside the verified editable board scope")
+      saveState: async (_id,value)=>{
+        if(!jazzRuntime)return saveMiniAppState(noteId,value)
+        const session=jazzSessionRef.current
+        if(!session)throw new Error("Mini-app shared state has not been hydrated")
+        try{await session.save(value)}
+        catch(error){
+          if(jazzSessionRef.current===session)setStateFailure(error instanceof Error?error.message:"Mini-app state unavailable")
+          throw error
         }
-        if (!jazzSessionRef.current) throw new Error("Mini-app shared state has not been hydrated")
-        await jazzSessionRef.current.save(value)
       },
       toastInfo: (m) => toast(m),
       toastError: (m) => toast.error(m),
@@ -282,7 +279,7 @@ function MiniAppMountInstance({
   // Probe until readiness arrives, with a bounded timeout. The listener
   // above is installed first so the first probe cannot race subscription.
   useEffect(() => {
-    if (iframeReady || iframeFailed) return
+    if (iframeReady || iframeFailed || stateFailure) return
     const probe = () =>
       iframeRef.current?.contentWindow?.postMessage(
         { type: "mini-app:probe" },
@@ -297,7 +294,7 @@ function MiniAppMountInstance({
       window.clearInterval(interval)
       window.clearTimeout(timeout)
     }
-  }, [iframeReady, iframeFailed, reloadKey])
+  }, [iframeReady, iframeFailed, reloadKey, stateFailure])
 
   // Once both signals are in (handshake + state fetched), kick off the
   // render. The theme payload is captured here too so the very first
