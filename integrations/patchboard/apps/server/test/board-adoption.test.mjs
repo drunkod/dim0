@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { createJazz, sqlite } from "jazz-tools/backend";
 import { app } from "@patchboard/jazz-schema";
 import permissions from "@patchboard/jazz-schema/private.permissions.json" with { type: "json" };
-import { adoptCapturedBoard, BoardAdoptionConflict } from "../src/board-adoption.ts";
+import { adoptCapturedBoard, BoardAdoptionConflict, prepareBoardAdoptionSnapshot } from "../src/board-adoption.ts";
 import { searchCanvasDocuments } from "../src/canvas-document.ts";
 import { reconcileBoardAdoptionTail } from "../src/board-adoption-reconcile.ts";
 import { readCanvasAsset } from "../src/canvas-assets.ts";
@@ -247,4 +247,53 @@ test("multiple image nodes may share one identical staged asset",async()=>{
   const images=ids.map(entityId=>({entityId,mime:"image/png",base64:bytes.toString("base64"),sha256,assetId})),entities=images.map(image=>({kind:"node",payload:note(boardId,image.entityId,{type:"note",style:{type:"image"},properties:{imageUrl:{type:"image",image:{url:`/patchboard-private/api/assets?board_id=${boardId}&asset_id=${assetId}`}}}})}));
   try{const receipt=await adoptCapturedBoard(server.db,{boardId,actorId,title:"Shared asset",requestId:"shared_asset",capturedSeq:1,entities,images});assert.equal(receipt.entityCount,2);assert.equal((await server.db.all(app.canvasAssets.where({boardId}))).length,1);}
   finally{await server.close();await rm(path,{recursive:true,force:true});}
+});
+
+test("atomically adopts mixed documents and images with exact citations, authorized reads, and immutable replay",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"jazz-mixed-adoption-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();let server=await open();
+  const boardId=uid(),actorId=uid(),viewerId=uid(),docId=uid(),ids=[uid(),uid()].sort();
+  const {createHash}=await import("node:crypto");
+  const makeImage=(entityId,mime,bytes)=>{const sha256=createHash("sha256").update(bytes).digest("hex"),hex=createHash("sha256").update(`dim0.canvas-asset.v1:${boardId}:${sha256}`).digest("hex").slice(0,32).split("");hex[12]="5";hex[16]=((parseInt(hex[16],16)&3)|8).toString(16);const raw=hex.join(""),assetId=`${raw.slice(0,8)}-${raw.slice(8,12)}-${raw.slice(12,16)}-${raw.slice(16,20)}-${raw.slice(20)}`;return{entityId,mime,base64:bytes.toString("base64"),sha256,assetId,url:`/patchboard-private/api/assets?board_id=${boardId}&asset_id=${assetId}`};};
+  const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAWJVMogAAAAASUVORK5CYII=","base64"),jpeg=Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==","base64");
+  const first=makeImage(ids[0],"image/png",png),second=makeImage(ids[1],"image/jpeg",jpeg),title="Mixed research.md",passage="The mixed quasar passage remains reproducible.";
+  const images=[first,second].map(({url,...sidecar})=>sidecar),document={id:docId,title,pages:1,chunks:[{index:0,text:passage}]};
+  const imageNode=image=>({kind:"node",payload:note(boardId,image.entityId,{type:"note",label:{markdown:image.entityId},style:{type:"image"},properties:{imageUrl:{type:"image",image:{url:image.url}}}})});
+  const docNode={kind:"node",payload:note(boardId,docId,{type:"document",label:{markdown:title},properties:{nodePosition:{type:"position",position:{x:2,y:3}},status:{type:"keyword",value:"completed"}}})};
+  const input={boardId,actorId,title:"Mixed board",requestId:"mixed_adopt",capturedSeq:8,entities:[docNode,imageNode(first),imageNode(second)],documents:[document],images};
+  try{
+    const invalid=[
+      {...input,images:[images[0],{...images[1],base64:"not_base64"}]},
+      {...input,documents:[]},
+      {...input,documents:[{...document,chunks:[{index:1,text:passage}]}]},
+      {...input,documents:[{...document,chunks:[{index:0,text:""}]}]},
+    ];
+    const largeDocs=Array.from({length:3},(_,index)=>({id:uid(),title:`extra-${index}.md`,pages:1,chunks:Array.from({length:260},(_,chunk)=>({index:chunk,text:"x".repeat(1352)}))}));
+    const largeEntities=largeDocs.map(doc=>({kind:"node",payload:note(boardId,doc.id,{type:"document",label:{markdown:doc.title},properties:{nodePosition:{type:"position",position:{x:2,y:3}},status:{type:"keyword",value:"completed"}}})}));
+    const largePng=Buffer.alloc(900_000);png.copy(largePng);
+    const largeImage=makeImage(ids[0],"image/png",largePng),largeWire=[largeImage,second].map(({url,...sidecar})=>sidecar);
+    const docOnly={...input,images:undefined,entities:[docNode,...largeEntities],documents:[document,...largeDocs]};
+    const imageOnly={...input,documents:undefined,entities:[imageNode(largeImage),imageNode(second)],images:largeWire};
+    assert.doesNotThrow(()=>prepareBoardAdoptionSnapshot(docOnly));
+    assert.doesNotThrow(()=>prepareBoardAdoptionSnapshot(imageOnly));
+    const oversized={...input,documents:docOnly.documents,entities:[...docOnly.entities,...imageOnly.entities],images:largeWire};
+    await assert.rejects(()=>adoptCapturedBoard(server.db,oversized),error=>error instanceof CanvasInvalid&&error.message.includes("2 MiB"));
+    for(const value of invalid)await assert.rejects(()=>adoptCapturedBoard(server.db,value),CanvasInvalid);
+    assert.equal(await server.db.one(app.boards.where({id:boardId})),null);
+    assert.equal((await server.db.all(app.canvasEntities.where({boardId}))).length,0);
+    assert.equal((await server.db.all(app.canvasDocumentTexts.where({boardId}))).length,0);
+    assert.equal((await server.db.all(app.canvasAssets.where({boardId}))).length,0);
+    assert.equal((await server.db.all(app.canvasAssetChunks.where({boardId}))).length,0);
+    assert.equal(await server.db.one(app.boardAdoptionReceipts.where({id:boardId})),null);
+    const receipt=await adoptCapturedBoard(server.db,input);assert.equal(receipt.entityCount,3);
+    const rows=await listCanvasEntities(server.db,boardId,actorId);assert.equal(rows.length,3);assert.ok(rows.every(row=>row.version===1&&row.payload.version===1));
+    await server.db.insert(app.boardMembers,{boardId,userId:viewerId,role:"viewer"},{id:uid()}).wait({tier:"global"});
+    const hit=await searchCanvasDocuments(server.db,boardId,viewerId,{query:"quasar"});
+    assert.equal(hit.results.length,1);assert.equal(hit.results[0].docId,docId);assert.equal(hit.results[0].chunkId,docId+"#0");assert.equal(hit.results[0].text,passage);assert.equal(hit.results[0].documentVersion,1);assert.equal(hit.results[0].entityVersion,1);
+    for(const image of [first,second]){const read=await readCanvasAsset(server.db,boardId,viewerId,image.assetId);assert.equal(read.mime,image.mime);assert.deepEqual(Buffer.from(read.bytes),image===first?png:jpeg);await assert.rejects(()=>readCanvasAsset(server.db,boardId,uid(),image.assetId),CanvasPermissionDenied);}
+    assert.deepEqual(await adoptCapturedBoard(server.db,input),{...receipt,replayed:true});
+    await assert.rejects(()=>adoptCapturedBoard(server.db,{...input,documents:[{...document,chunks:[{index:0,text:"A changed mixed quasar passage."}]}]}),BoardAdoptionConflict);
+    assert.equal((await server.db.all(app.canvasEntities.where({boardId}))).length,3);assert.equal((await server.db.all(app.canvasDocumentTexts.where({boardId}))).length,1);assert.equal((await server.db.all(app.canvasAssets.where({boardId}))).length,2);
+    await server.close();server=await open();assert.deepEqual(await adoptCapturedBoard(server.db,input),{...receipt,replayed:true});
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
 });

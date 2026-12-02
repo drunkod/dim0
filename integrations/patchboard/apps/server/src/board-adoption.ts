@@ -58,7 +58,7 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
     byDoc.set(storageId,doc);titles.add(doc.title);chunkCount+=doc.chunks.length;
   }
   if(chunkCount>10000)throw new CanvasInvalid("Too many document chunks");
-  const json = JSON.stringify(input.images!==undefined?{entities:input.entities,images:input.images}:input.image!==undefined?{entities:input.entities,...(input.documents===undefined?{}:{documents}),image:input.image}:
+  const json = JSON.stringify(input.images!==undefined?{entities:input.entities,...(input.documents===undefined?{}:{documents}),images:input.images}:input.image!==undefined?{entities:input.entities,...(input.documents===undefined?{}:{documents}),image:input.image}:
     input.documents===undefined?input.entities:{entities:input.entities,documents});
   if (new TextEncoder().encode(json).byteLength > MAX_SNAPSHOT_BYTES) throw new CanvasInvalid("Board snapshot exceeds 2 MiB");
 
@@ -116,7 +116,6 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
   }
   const preparedImages:Array<{entityId:string;assetId:string;mime:"image/png"|"image/jpeg";sha256:string;bytes:Uint8Array}>=[];
   if(input.images!==undefined){
-    if(input.documents!==undefined)throw new CanvasInvalid("Image and document adoption cannot be combined");
     let previous="";const exactIds=new Set<string>(),canonicalIds=new Set<string>();
     const assetRefs=(payload:CanvasPayload)=>JSON.stringify(payload).match(/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/gi)??[];
     for(const sidecar of input.images){
