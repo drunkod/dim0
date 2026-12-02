@@ -125,7 +125,7 @@ export class BoardPersistence {
     // head. Later flushes can retry without losing or overtaking it.
     const run = this.queue.catch(() => undefined).then(async () => {
       while (this.pending.length) {
-        const entry=this.pending[0]!
+        const entry=this.pending[0]
         await this.append(entry.batch,entry.serverSeq)
         this.pending.shift()
       }
