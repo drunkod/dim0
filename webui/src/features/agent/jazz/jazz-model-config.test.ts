@@ -31,7 +31,7 @@ describe("Jazz account model settings", () => {
 
   it("keeps each provider model and key while switching providers", () => {
     const store = storage()
-    const settings: JazzModelSettings = { provider: "openrouter", rememberKey: true,
+    const settings: JazzModelSettings = { provider: "openrouter", rememberKey: true, visionEnabled:false,
       models: { openai: "gpt-x", openrouter: "router/model" }, keys: { openai: "k1", openrouter: "k2" } }
     saveJazzModelSettings(scope("s", "a"), settings, store)
     expect(loadJazzModelSettings(scope("s", "a"), store)).toEqual(settings)
@@ -40,12 +40,12 @@ describe("Jazz account model settings", () => {
 
   it("stores no key without opt-in and forgets keys while preserving selection", () => {
     const store = storage()
-    const prefs: JazzModelSettings = { provider: "openai", models: { openai: " gpt-x " }, keys: { openai: "secret" }, rememberKey: false }
+    const prefs: JazzModelSettings = { provider: "openai", models: { openai: " gpt-x " }, keys: { openai: "secret" }, rememberKey: false, visionEnabled:false }
     saveJazzModelSettings(scope("s", "a"), prefs, store)
     expect([...store.values.values()][0]).not.toContain("secret")
     const remembered = { ...prefs, rememberKey: true }
     saveJazzModelSettings(scope("s", "a"), remembered, store)
-    const forgotten = { ...remembered, keys: {}, rememberKey: false }
+    const forgotten = { ...remembered, keys: {}, rememberKey: false, visionEnabled:false }
     saveJazzModelSettings(scope("s", "a"), forgotten, store)
     expect(loadJazzModelSettings(scope("s", "a"), store)).toEqual(forgotten)
   })
@@ -55,11 +55,22 @@ describe("Jazz account model settings", () => {
     store.values.set(jazzModelStorageKey(scope("s", "a")), "{")
     expect(loadJazzModelSettings(scope("s", "a"), store)).toEqual(emptyJazzModelSettings())
     store.values.set(jazzModelStorageKey(scope("s", "a")), JSON.stringify({ provider: "managed", models: { openai: "x".repeat(257) }, rememberKey: true, keys: { openai: "secret" } }))
-    expect(loadJazzModelSettings(scope("s", "a"), store)).toEqual({ provider: "openai", models: {}, keys: { openai: "secret" }, rememberKey: true })
+    expect(loadJazzModelSettings(scope("s", "a"), store)).toEqual({ provider: "openai", models: {}, keys: { openai: "secret" }, rememberKey: true, visionEnabled:false })
+  })
+
+  it("requires per-account screenshot opt-in and does not persist image content",()=>{
+    const store=storage()
+    const first=scope("s","a")
+    saveJazzModelSettings(first,{...emptyJazzModelSettings(),visionEnabled:true},store)
+    expect(loadJazzModelSettings(first,store).visionEnabled).toBe(true)
+    expect(loadJazzModelSettings(scope("s","other"),store).visionEnabled).toBe(false)
+    expect([...store.values.values()][0]).not.toContain("data:image")
+    store.values.set(jazzModelStorageKey(first),JSON.stringify({provider:"openai",rememberKey:false}))
+    expect(loadJazzModelSettings(first,store).visionEnabled).toBe(false)
   })
 
   it("routes only a selected BYOK credential through the direct resolver", () => {
-    const settings: JazzModelSettings = { provider: "openai", models: { openai: " gpt-x " }, keys: { openai: " secret " }, rememberKey: false }
+    const settings: JazzModelSettings = { provider: "openai", models: { openai: " gpt-x " }, keys: { openai: " secret " }, rememberKey: false, visionEnabled:false }
     const client = {}
     resolveAgentLlm.mockReturnValue(client)
     expect(resolveJazzModel(settings)).toBe(client)

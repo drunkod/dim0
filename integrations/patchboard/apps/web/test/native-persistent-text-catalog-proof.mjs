@@ -1,4 +1,5 @@
 import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
+import {viewportVisionProof} from "./helpers/viewport-vision-proof.mjs";
 import {imageAssetProof} from "./helpers/image-asset-proof.mjs";
 import {boardTitleProof} from "./helpers/board-title-proof.mjs";
 /** Persistent HTTPS Owner catalog rehearsal: normal private origin, non-temp store, no QA flags. */
@@ -1356,6 +1357,10 @@ try{
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
     if(process.argv.includes("--note-revision"))await noteRevisionProof({owner,viewer:await account("Revision Viewer"),board,origin,api,authorize,connect,success,save});
+    else if(process.argv.includes("--viewport-vision")){
+      await viewportVisionProof({owner,board,origin,authorize,connect,success,save});
+      await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
+    }
     else if(process.argv.includes("--image-assets"))await imageAssetProof({owner,viewer:await account("Image Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--board-title"))await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--nested-sheet"))await nestedSheetProof({owner,viewer:await account("Sheet Viewer"),board,origin,api,authorize,connect,success,save,evidence});
