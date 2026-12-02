@@ -36,6 +36,8 @@
     "test:native:viewport-vision": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --viewport-vision",
     "test:native:assistant-parity": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --assistant",
     "test:native:assistant-typed-qa": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --assistant-typed-qa",
+    "test:native:offline-note-conflict": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --offline-note-conflict",
+    "test:native:asset-picker": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --asset-picker",
     "test:native:mini-app-lifecycle": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --mini-app-lifecycle",
     "test:native:shared-mini-app-state": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --shared-mini-app-state",
     "test:native:passive-note": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --passive-note",
