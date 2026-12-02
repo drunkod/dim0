@@ -47,7 +47,7 @@ export function DocumentView({ id }: DocumentViewProps) {
   const StatusIcon = statusMeta?.icon
 
   return (
-    <div className="pointer-events-none relative h-full w-full select-none">
+    <div data-document-id={String(id)} className="pointer-events-none relative h-full w-full select-none">
       <NodeTrafficLights
         onDelete={canEdit ? () => removeNodeSubtree(store, id) : undefined}
         confirmDelete={DURABLE_DELETE.document}

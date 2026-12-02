@@ -26,9 +26,13 @@ export const ingestDocument = async (opts: {
   title: string
   markdown: string
   pages: number
+  expectedExistingId?: string | null
+  commit?: (doc: import("@/features/board/persist/local/idb").DocumentRecord, chunks: import("@/features/board/persist/local/idb").ChunkRecord[], existingId: string | null) => Promise<void>
+  shouldRefresh?: () => boolean
 }): Promise<IngestResult> => {
   const { docs } = await getLocalStores()
   const existing = await docs.findByTitle(opts.boardId, opts.title)
+  if (opts.expectedExistingId !== undefined && (existing?.id ?? null) !== opts.expectedExistingId) throw new Error("Document changed during import")
   const docId = existing?.id ?? generateUuid()
 
   const chunkRecords = chunkMarkdown(opts.markdown).map((c) => ({
@@ -46,11 +50,10 @@ export const ingestDocument = async (opts: {
     return { docId: null, chunks: 0, replaced: false }
   }
 
-  await docs.replaceDocument(
-    { id: docId, boardId: opts.boardId, title: opts.title, pages: opts.pages, createdAt: Date.now() },
-    chunkRecords,
-  )
-  await refreshDocIndex(opts.boardId)
+  const doc = { id: docId, boardId: opts.boardId, title: opts.title, pages: opts.pages, createdAt: Date.now() }
+  if (opts.commit) await opts.commit(doc, chunkRecords, existing?.id ?? null)
+  else await docs.replaceDocument(doc, chunkRecords)
+  if (!opts.commit || !opts.shouldRefresh || opts.shouldRefresh()) await refreshDocIndex(opts.boardId)
 
   return { docId, chunks: chunkRecords.length, replaced: existing !== undefined }
 }

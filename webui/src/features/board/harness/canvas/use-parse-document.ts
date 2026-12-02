@@ -16,11 +16,8 @@ import { makeBatch } from "@/features/board/harness/make-batch"
 import { linkToEdge } from "../convert/link-to-edge"
 import { noteToNode } from "../convert/note-to-node"
 import { useIsLocalBoard } from "@/features/board/lib/use-is-local-board"
-import { ingestDocument } from "@/features/agent/local/ingest-doc"
-import { addDocumentNode } from "@/features/board/harness/agent/doc-node"
+import { ingestCanvasDocument } from "@/features/agent/local/ingest-canvas-document"
 import { getLocalStores } from "@/features/local-stores"
-import { getCanvasStoreRef } from "@/features/board/harness/canvas-store-ref"
-import { useBoardAppStore } from "../store/board-app-store"
 
 
 /**
@@ -73,8 +70,7 @@ export const useHarnessParseDocument = (
         }
         if(!parsed.markdown.trim())throw new Error("No readable text found")
         if(parsed.markdown.length>200000||parsed.pages<1||parsed.pages>30)throw new Error("Document must have at most 30 pages and 200,000 extracted characters")
-        const result=await ingestDocument({boardId,title:file.name,...parsed})
-        if(result.docId&&!existing&&useBoardAppStore.getState().boardId===boardId&&useBoardAppStore.getState().rootId===rootId){const canvas=getCanvasStoreRef();if(canvas)addDocumentNode(canvas,{docId:result.docId,title:file.name,boardId,rootId})}
+        const result=await ingestCanvasDocument({store,boardId,rootId,title:file.name,...parsed,expectedExistingId:existing?.id??null})
         return result.docId?{nodesAdded:existing?0:1,edgesAdded:0}:null
       }
       if(jazz){
