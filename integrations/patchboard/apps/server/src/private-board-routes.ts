@@ -18,6 +18,7 @@ import { createAnswerDiagram, createAnswerDiagramInput, resolveAnswerDiagram, Ca
 import type { Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { auth } from "./private-auth/auth.ts";
+import { searchAssetImages, AssetSearchError } from "./asset-search.ts";
 import { privateAuthDatabase } from "./private-auth/db.ts";
 import { memberDisplayNames, tryRememberJazzMemberIdentity } from "./private-auth/member-directory.ts";
 import { listPrivateBoards } from "./private-auth/grants.ts";
@@ -119,6 +120,25 @@ export async function privateBoardRequest(
     }
   }
   if (!session) return json({ error: "Sign in required" }, 401);
+  // Stateless configured search: authenticated subject, no Jazz record lookup.
+  if (pathname === "/patchboard-private/api/utils/images/search" && request.method === "GET") {
+    try {
+      const parsed = z.object({
+        query: z.string().trim().min(1).max(200),
+        engine: z.enum(["unsplash", "serper", "linkup"]).default("unsplash"),
+        limit: z.coerce.number().int().min(1).max(20).default(5),
+      }).parse({
+        query: url.searchParams.get("query") ?? undefined,
+        engine: url.searchParams.get("engine") ?? undefined,
+        limit: url.searchParams.get("limit") ?? undefined,
+      });
+      return json({ images: await searchAssetImages(parsed.query, parsed.engine, parsed.limit) });
+    } catch (error) {
+      if (error instanceof AssetSearchError) return json({ error: error.message }, error.status);
+      if (error instanceof z.ZodError) return json({error:"Invalid input"},400);
+      return json({error:"Image search provider unavailable"},502);
+    }
+  }
   // Self-service profile/locale use the verified Better Auth subject but do
   // not require Jazz network availability just to edit display preferences.
   const profileResponse = await privateAccountProfileRequest(
