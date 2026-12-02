@@ -27,7 +27,9 @@ export const ingestCanvasDocument = async (opts: {
       if (!inScope()) throw new Error("Board context changed")
       const batch: OpBatch | null = existingId === null ? buildDocumentNodeBatch(opts.store, { docId: doc.id, title: doc.title, boardId: opts.boardId, rootId: opts.rootId }) : null
       await persistence.commitDocumentImport(doc, chunks, existingId, batch)
-      if (batch && inScope()) opts.store.applyBatch(batch)
+      // Already durable: hydrate without emitting another history write. The
+      // history-id subscriber deliberately rewrites IDs for undo/redo.
+      if (batch && inScope()) opts.store.applyBatch({ ...batch, origin: "remote" })
     },
   })
 }

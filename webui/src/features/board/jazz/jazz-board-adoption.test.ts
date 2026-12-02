@@ -312,9 +312,22 @@ describe("Jazz board adoption", () => {
     expect((await reconcileCapturedJazzBoardTail(second)).status).toBe("reconciled")
     expect(journal?.command).toEqual(frozen)
     expect(journal?.state).toBe("confirmed")
+    expect(frozen?.entities.filter(row=>["note-a","note-b","note-c"].includes(String(row.payload.id))).map(row=>[row.payload.id,(row.payload.content as {markdown:string}).markdown])).toEqual([
+      ["note-a","After mixed tail"],["note-b","After second mixed tail"],["note-c","Unchanged mixed tail"],
+    ])
+    expect(frozen?.entities.map(row=>row.payload.id)).toEqual(mixed.initial.entities.map(row=>row.payload.id))
+    const bodyIds=new Set(["note-a","note-b","note-c"])
+    expect(frozen?.entities.filter(row=>!bodyIds.has(String(row.payload.id)))).toEqual(mixed.initial.entities.filter(row=>!bodyIds.has(String(row.payload.id))))
     expect(frozen?.initial).toEqual(mixed.initial)
     expect(frozen?.previous).toEqual(mixed.previous)
     expect(frozen?.capturedSeq).toBe(6)
+    expect(frozen?.previousCapturedSeq).toBe(4)
+    expect(frozen?.requestId).toBe("frozen-request")
+  })
+
+  it("accepts one changed ordinary body in a mixed asset tail",async()=>{
+    const mixed=await mixedTailFixture({secondBody:"Before second mixed tail"})
+    expect(()=>validateProtectedAdoptionTail(mixed.initial,mixed.previous,mixed.tailEntities)).not.toThrow()
   })
 
   it("rejects protected, metadata, multi-body, and entity-set changes in an asset-bearing tail", async () => {
@@ -333,7 +346,8 @@ describe("Jazz board adoption", () => {
       const rows=structuredClone(mixed.tailEntities) as Array<{kind:"node"|"link";payload:Record<string,unknown>}>
       const note=rows.find(row=>row.payload.id==="note-a")!
       note.payload.content={markdown:"After mixed tail"}
-      rows.find(row=>row.payload.id==="note-b")!.payload.content={markdown:"Also changed"}
+      rows.find(row=>row.payload.id==="note-b")!.payload.content={markdown:"After second mixed tail"}
+      rows.find(row=>row.payload.id==="note-c")!.payload.content={markdown:"Third body changed"}
       variants.push(rows)
     }
     variants.push(mixed.tailEntities.filter(row=>row.payload.id!=="doc-id"))
@@ -344,6 +358,9 @@ describe("Jazz board adoption", () => {
     for(const capture of [
       {...mixed.tail,documents:mixed.tail.documents.map(doc=>({...doc,chunks:[{index:0,text:"Changed passage"}]}))},
       {...mixed.tail,content:{...mixed.tail.content,nodes:mixed.tail.content.nodes.map(item=>item.id==="z-png"?imageNode("z-png","image/png","iVBORw0KGgE="):item)}},
+      {...mixed.tail,content:{...mixed.tail.content,nodes:mixed.tail.content.nodes.map(item=>item.id==="note-b"?{...item,content:"file://private"}:item)}},
+      {...mixed.tail,content:{...mixed.tail.content,nodes:mixed.tail.content.nodes.map(item=>item.id==="note-b"?{...item,content:"x".repeat(16001)}:item)}},
+      {...mixed.tail,content:{...mixed.tail.content,nodes:mixed.tail.content.nodes.map(item=>item.id==="note-b"?{...item,x:999}:item)}},
     ]){
       const save=vi.fn(),send=vi.fn()
       const result=await reconcileCapturedJazzBoardTail(mixed.reconcile({capture:async()=>capture,saveReconcileJournal:save,sendReconcile:send}))
@@ -366,21 +383,25 @@ describe("Jazz board adoption", () => {
   })
 })
 
-/** Build the shared seq-4 mixed snapshot and its single-body seq-6 tail. */
-async function mixedTailFixture(){
+/** Build the shared seq-4 mixed snapshot and its two-body seq-6 tail. */
+async function mixedTailFixture(options:{secondBody?:string}={}){
   const title="Mixed research.md"
   const document={id:"doc-id",title,pages:1 as const,chunks:[{index:0,text:"The mixed quasar passage remains reproducible."}]}
   const note=node("note-a");note.content="Before mixed tail"
   const second=node("note-b")
+  second.content="Before second mixed tail"
+  const third=node("note-c");third.content="Unchanged mixed tail"
   const doc=node("doc-id",{noteType:"document",label:{markdown:title},properties:{status:{type:"keyword",value:"completed"}}})
   const png=imageNode("z-png","image/png","iVBORw0KGgo="),jpeg=imageNode("a-jpeg","image/jpeg","/9j/AQID")
-  const initialContent=board([note,second,doc,png,jpeg])
+  const initialContent=board([note,second,third,doc,png,jpeg])
   const images=await serializeCapturedImages(initialContent,"board-id")
   const initial:JazzAdoptionCommand={boardId:"board-id",actorId:"actor-id",title:"Board",requestId:"mixed-initial",capturedSeq:4,
     entities:jazzAdoptionPayload(initialContent,"board-id",[document],images),documents:[document],images}
   const previous=initial.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))
   const tailNote=node("note-a");tailNote.content="After mixed tail"
-  const tailContent=board([tailNote,second,doc,png,jpeg])
+  const tailSecond=node("note-b");tailSecond.content=options.secondBody??"After second mixed tail"
+  const tailThird=node("note-c");tailThird.content="Unchanged mixed tail"
+  const tailContent=board([tailNote,tailSecond,tailThird,doc,png,jpeg])
   const tailImages=await serializeCapturedImages(tailContent,"board-id")
   const tailEntities=jazzAdoptionPayload(tailContent,"board-id",[document],tailImages)
   const tail={content:tailContent,seq:6,documents:[document]}
