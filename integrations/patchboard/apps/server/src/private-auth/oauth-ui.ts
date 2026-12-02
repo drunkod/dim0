@@ -3,6 +3,8 @@ import type { Db } from "jazz-tools";
 import { auth } from "./auth.ts";
 import { listPrivateBoards } from "./grants.ts";
 import {consentLanguage, consentMessages} from "./oauth-consent-locale.ts";
+import { privateAuthDatabase } from "./db.ts";
+import { createProductionProfilePreferences } from "../account-adapters/production-profile-preferences.ts";
 import {qaHttpsCatalogProfile} from "../qa-https-catalog-profile.ts";
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) =>
@@ -23,7 +25,11 @@ export async function oauthConsentPage(
     login.search = url.search; // signed authorization continuation, not an arbitrary redirect
     return Response.redirect(login, 302);
   }
-  const language = consentLanguage(session.user.id);
+  let jazzAccountPromise: Promise<string>|undefined;
+  const canonicalAccount = () => jazzAccountPromise ??= jazzAccountFor(session.user.id);
+  const preferences = createProductionProfilePreferences(db, privateAuthDatabase(), session.user.id,
+    (subject) => subject === session.user.id ? canonicalAccount() : Promise.reject(new Error("SUBJECT_MISMATCH")));
+  const language = await consentLanguage(() => preferences.read());
   const t = consentMessages(language);
   const nonce = randomBytes(20).toString("base64");
   const clientId = escapeHtml(url.searchParams.get("client_id") ?? t("unknownClient"));
@@ -32,7 +38,7 @@ export async function oauthConsentPage(
     ? "<li><strong>table:create</strong> — " + escapeHtml(t("tableCreate")) + "</li>"
     : "<li>" + escapeHtml(scope) + "</li>").join("");
   const catalogProfile=qaHttpsCatalogProfile();
-  const boards = (await listPrivateBoards(db, await jazzAccountFor(session.user.id)))
+  const boards = (await listPrivateBoards(db, await canonicalAccount()))
     // The isolated HTTPS QA issuer exposes only its one approved OWNER
     // board, even to old board:write clients without table:create.
     .filter(board=>!catalogProfile||
