@@ -21,6 +21,7 @@ export function useJazzOffSceneSheet(boardId:string|null,id:string,enabled:boole
   const record=useRef<Loaded>(null),queue=useRef<Draft[]>([]),busy=useRef(false),blocked=useRef<Failure>(null)
   const scope=useRef<{identity:JazzIdentity;key:string;generation:number}|null>(null)
   const generation=useRef(0)
+  const boardRole=useBoardAppStore(s=>s.boardRole)
   const canEdit=useBoardAppStore(s=>s.canEdit&&(s.boardRole==="owner"||s.boardRole==="member"))
   const verify=useCallback(async(write=true)=>{
     const captured=scope.current
@@ -62,7 +63,9 @@ export function useJazzOffSceneSheet(boardId:string|null,id:string,enabled:boole
     }finally{busy.current=false;if(scope.current===captured&&generation.current===captured?.generation)setSaving(false)}
   },[boardId,id,persist,verify])
   useEffect(()=>{
-    if(!boardId||!enabled)return
+    // A cold deep link mounts the panel before the Jazz membership snapshot.
+    // Wait for that snapshot rather than permanently treating it as missing.
+    if(!boardId||!enabled||!boardRole){setReady(false);setLoaded(null);return}
     const run=++generation.current
     const load=async()=>{
       try{
@@ -82,7 +85,7 @@ export function useJazzOffSceneSheet(boardId:string|null,id:string,enabled:boole
     }
     void load()
     return()=>{generation.current++}
-  },[boardId,id,enabled,pump,verify])
+  },[boardId,id,enabled,boardRole,pump,verify])
   const save=useCallback((field:Draft["field"],markdown:string)=>{
     const captured=scope.current
     if(!captured||!record.current||blocked.current)return
