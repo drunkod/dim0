@@ -25,11 +25,9 @@ explicit reconciliation.
   are rejected by this slice.
 - Define the complete document text/page import format. Document payloads are
   rejected because ordinary canvas JSON omits their canonical text rows.
-- Verify nested sheet parent semantics against the local representation and
-  server validator before accepting nested sheet snapshots.
-- Add the `boardAdoptionReceipts` schema row and generated schema artifacts, then
-  wire the shared authenticated route. Those integration changes are outside
-  this slice.
+- The server validates folder depth, per-layer folder count, nested Sheet ancestry and link endpoints. Rehearse the full local-to-Jazz conversion in a browser.
+- Group and frame-order metadata, local assets, document text and stateful runtime side data require separate migration; unsupported input must not silently disappear.
+- The receipt table and generated schema are included. Wire the authenticated route only after the actual durable writer fence and cutover exist.
 - Implement atomic local registry cutover and recovery for confirmed receipts.
 
 The existing production Jazz hook and Enable sync flow remain unchanged. This

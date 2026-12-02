@@ -44,20 +44,8 @@ export type CanvasPatchResult = CanvasEntity & Readonly<{
 export class CanvasPatchRequestConflict extends Error {
   constructor() { super("REQUEST_ID_CONFLICT"); this.name="CanvasPatchRequestConflict"; }
 }
-export class CanvasPatchCommitUnknown extends Error {
-  constructor(readonly requestId:string,readonly receiptId:string) {
-    super("COMMIT_OUTCOME_UNKNOWN"); this.name="CanvasPatchCommitUnknown";
-  }
-}
-export const uuidFromHash=(namespace:string,...parts:string[])=>{
-  const bytes=createHash("sha256").update(namespace).update("\0")
-    .update(parts.join("\0")).digest().subarray(0,16);
-  bytes[6]=(bytes[6]!&0x0f)|0x50;
-  bytes[8]=(bytes[8]!&0x3f)|0x80;
-  const h=bytes.toString("hex");
-  return [h.slice(0,8),h.slice(8,12),h.slice(12,16),
-    h.slice(16,20),h.slice(20)].join("-");
-};
+export { CanvasPatchCommitUnknown, uuidFromHash } from "./canvas-commit-identity.ts";
+import { CanvasPatchCommitUnknown, uuidFromHash } from "./canvas-commit-identity.ts";
 function ids(input:CanvasVersionedPatchInput) {
   const receiptId=uuidFromHash("dim0:canvas-patch:receipt:v1",
     input.boardId,input.actorId,input.requestId);
@@ -130,7 +118,7 @@ export async function patchCanvasMarkdown(
   const result=await db.serializableTransaction(async tx=>{
     // No stored receipt can revive a demoted or removed member.
     await checkAccess(tx,input.boardId,input.actorId,true);
-    const entity=await tx.one(app.canvasEntities.where({id:storageId}));
+    const entity=await tx.one(app.canvasEntities.where({id:storageId,deleted:false }));
     if(!entity || entity.boardId!==input.boardId)
       throw new CanvasPermissionDenied();
     const prior=await tx.one(app.canvasPatchReceipts.where({id:receiptId}));
@@ -167,7 +155,8 @@ export async function patchCanvasMarkdown(
     };
 
     validateCanvasPayload(input.boardId,"node",payload);
-    await recordNoteRevision(tx, old, input.actorId, false);
+    await recordNoteRevision(tx,old,input.actorId,false,payload);
+    options.beforeWriteSubmit?.();
     // Preserve all other fields and synchronize the payload version.
     tx.update(app.canvasEntities,storageId,{
       payload,version:nextVersion,updatedBy:input.actorId
@@ -195,7 +184,7 @@ export async function patchCanvasMarkdown(
       // Two concurrent v7 writes can both read version seven, but the losing
       // transaction is rejected at Jazz authority after its sibling commits.
       // Normalize only a *confirmed* changed remote version to API conflict.
-      const current=await db.one(app.canvasEntities.where({id:storageId}),
+      const current=await db.one(app.canvasEntities.where({id:storageId,deleted:false }),
         {tier:"remote"});
       if(current?.boardId===input.boardId &&
         current.version!==input.expectedVersion)throw new CanvasConflict();

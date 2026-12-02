@@ -1,5 +1,6 @@
 import type { BoardContent } from "@/features/board/model"
-import type { CanvasPayload } from "./jazz-canvas-api"
+import type { NoteNodeData } from "../harness/convert/note-to-node"
+type CanvasPayload=Record<string,unknown>
 import { nodeToNote } from "../harness/convert/node-to-note"
 import { edgeToLink } from "../harness/convert/edge-to-link"
 
@@ -46,19 +47,26 @@ const stableJson = (value: unknown) => JSON.stringify(value)
 
 /** Convert every captured harness entity into the lossless Dim0 wire snapshot. */
 export function jazzAdoptionPayload(content: BoardContent, boardId: string): JazzAdoptionCommand["entities"] {
+  if(content.groups.length || content.frameOrder?.length) throw new Error("Group and frame order metadata require a separate transfer")
   const nodes = new Map(content.nodes.map(node => [String(node.id), node]))
   const entities: JazzAdoptionCommand["entities"] = []
   for (const node of content.nodes) {
     const note = nodeToNote(node)
     const payload = { ...note, graphUid: boardId } as CanvasPayload
+    const parent=note.parentId?nodes.get(note.parentId):undefined
+    if(parent&&nodeToNote(parent).style.type==="sheet"){
+      if(note.style.type!=="sheet")throw new Error("Unsupported nested page format")
+      payload.sheetParentId=note.parentId
+      delete payload.parentId
+    }
     if (note.type === "document") throw new Error("Document nodes are not supported by Jazz board adoption yet")
-    if (node.type === "image" || node.type === "icon" || (node.data?.src && String(node.data.src).startsWith("asset:")))
+    if (node.type === "image" || node.type === "icon" || /(?:file:\/\/|blob:|asset:|data:image\/)/i.test(JSON.stringify(note.properties??{})))
       throw new Error("Asset-backed nodes are not supported by Jazz board adoption yet")
-    entities.push({ kind: "node", payload })
+    entities.push({ kind: "node", payload:JSON.parse(JSON.stringify(payload)) as CanvasPayload })
   }
   for (const edge of content.edges) {
     const link = edgeToLink(edge, nodes)
-    entities.push({ kind: "link", payload: { ...link, graphUid: boardId } as CanvasPayload })
+    entities.push({ kind: "link", payload: JSON.parse(JSON.stringify({...link,graphUid:boardId})) as CanvasPayload })
   }
   if (entities.length !== content.nodes.length + content.edges.length)
     throw new Error("The canvas snapshot contains entities that could not be adopted")
@@ -73,11 +81,12 @@ export async function adoptCapturedJazzBoard(deps: JazzBoardAdoptionDependencies
   }
   try {
     return await deps.withWriterFence(async () => {
+      if(!deps.hasExclusiveWriterFence())return {status:"blocked",reason:"fence-unavailable",message:"Writer fence lost"} as const
       await deps.flushPersistence()
       let journal = await deps.loadJournal()
       if (!journal) {
         const finalCapture = await deps.capture()
-        if (finalCapture.content.nodes.some(node => node.data?.parentId != null && !finalCapture.content.nodes.some(candidate => String(candidate.id) === String(node.data?.parentId))))
+        if (finalCapture.content.nodes.some(node => {const parent=(node.data as Partial<NoteNodeData>|undefined)?.parentId;return parent!=null&&!finalCapture.content.nodes.some(candidate=>String(candidate.id)===parent)}))
           throw new Error("This local snapshot contains a nested page whose parent is missing")
         const command: JazzAdoptionCommand = Object.freeze({
           boardId: deps.boardId, actorId: deps.actorId, title: deps.title.trim(),
@@ -87,7 +96,13 @@ export async function adoptCapturedJazzBoard(deps: JazzBoardAdoptionDependencies
         journal = { command, contentFingerprint: stableJson(finalCapture.content), state: "pending" }
         await deps.saveJournal(journal)
       }
-      const receipt = await deps.send(journal.command)
+      if(journal.command.boardId!==deps.boardId||journal.command.actorId!==deps.actorId)
+        throw new Error("Adoption journal belongs to another account or board")
+      const receipt = await deps.send(structuredClone(journal.command))
+      if(receipt.adopted!==true||receipt.boardId!==journal.command.boardId||receipt.capturedSeq!==journal.command.capturedSeq||
+        receipt.entityCount!==journal.command.entities.length)throw new Error("Adoption receipt does not match the frozen capture")
+      if(!deps.hasExclusiveWriterFence())return {status:"blocked",reason:"fence-unavailable",message:"Writer fence lost"} as const
+      await deps.flushPersistence()
       const latest = await deps.current()
       if (latest.seq !== journal.command.capturedSeq ||
           stableJson(latest.content) !== journal.contentFingerprint) {

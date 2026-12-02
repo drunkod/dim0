@@ -14,7 +14,7 @@ export type SharedAppletState = {
 async function assertApplet(
   tx: Pick<Db, "one">, boardId: string, noteId: string,
 ): Promise<void> {
-  const entity = await tx.one(app.canvasEntities.where({ id: jazzCanvasStorageId(noteId) }));
+  const entity = await tx.one(app.canvasEntities.where({ id: jazzCanvasStorageId(noteId),deleted:false }));
   if (!entity || entity.boardId !== boardId || entity.kind !== "node") {
     throw new CanvasPermissionDenied();
   }

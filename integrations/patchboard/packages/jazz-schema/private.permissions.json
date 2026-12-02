@@ -138,9 +138,14 @@
     },
     "canvasEntities": {
       "read": {
-        "anyOf": [
-          "exists boards(id = this.boardId, ownerId = session.user)",
-          "exists boardMembers(boardId = this.boardId, userId = session.user)"
+        "allOf": [
+          {
+            "anyOf": [
+              "exists boards(id = this.boardId, ownerId = session.user)",
+              "exists boardMembers(boardId = this.boardId, userId = session.user)"
+            ]
+          },
+          "deleted = false"
         ]
       },
       "insert": "false",

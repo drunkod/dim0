@@ -94,7 +94,7 @@ export function handlePrivateCanvasStream(
       }
     };
 
-    unsubscribe = db.subscribe(app.canvasEntities.where({ boardId }), {
+    unsubscribe = db.subscribe(app.canvasEntities.where({ boardId,deleted:false }), {
       onUpdate: (rows) => {
         serial = serial.then(async () => {
           if (closed || !await recheck() || closed) return;

@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "bdf1831ea465b7a059f845163fc7a41dd69f2ba2120aad5654ceffd81f4a4de5"
+    "sha256": "427b640bba9f1c1da9ccc48105be4b68a651fcb6e872edf89a0e95bf5969cf43"
   },
   "tables": {
     "accountPreferenceActivity": {
@@ -162,9 +162,14 @@
     },
     "canvasEntities": {
       "read": {
-        "anyOf": [
-          "exists boards(id = this.boardId, ownerId = session.user)",
-          "exists boardMembers(boardId = this.boardId, userId = session.user)"
+        "allOf": [
+          {
+            "anyOf": [
+              "exists boards(id = this.boardId, ownerId = session.user)",
+              "exists boardMembers(boardId = this.boardId, userId = session.user)"
+            ]
+          },
+          "deleted = false"
         ]
       },
       "insert": "false",

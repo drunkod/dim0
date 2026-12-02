@@ -1,3 +1,4 @@
+import {recordNoteRevision} from "./canvas-note-revisions.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db } from "jazz-tools";
@@ -118,7 +119,7 @@ export async function moveCanvasEntities(db: Db, boardId: string, actorId: strin
 
     const path = await resolveCanvasFolderPath(tx, boardId, command.parent_id);
     const parentId = path.at(-1)?.id ?? null;
-    const all = await tx.all(app.canvasEntities.where({ boardId }));
+    const all = await tx.all(app.canvasEntities.where({ boardId,deleted:false }));
     const rows = new Map(all.map(row => [row.id, projectCanvasEntity(row)]));
     for (const { entity_id, expected_version } of command.entities) {
       const entity = rows.get(entity_id);
@@ -139,6 +140,7 @@ export async function moveCanvasEntities(db: Db, boardId: string, actorId: strin
       }
     }
     const changed = new Map<string, CanvasEntity>();
+    const previous = new Map<string,CanvasEntity>();
     for (const { entity_id } of command.entities) {
       const entity = rows.get(entity_id)!;
       if (parentKey(entity) === command.parent_id) continue;
@@ -149,7 +151,7 @@ export async function moveCanvasEntities(db: Db, boardId: string, actorId: strin
       validateCanvasPayload(boardId, entity.kind, payload);
       const moved = { ...entity, payload, version, updatedBy: actorId };
       rows.set(entity_id, moved);
-      changed.set(entity_id, moved);
+      changed.set(entity_id,moved);previous.set(entity_id,entity);
     }
     validateTree(rows, selected);
     validateLinks(rows, selected);
@@ -163,8 +165,11 @@ export async function moveCanvasEntities(db: Db, boardId: string, actorId: strin
         if (groups.has(group) && groups.get(group) !== parentKey(entity))
           throw new CanvasInvalid("Move all group members together or ungroup first");
     options.beforeWriteSubmit?.();
-    for (const [key, entity] of changed)
-      tx.update(app.canvasEntities, key, { payload: entity.payload, version: entity.version, updatedBy: actorId });
+    for(const [key,entity] of changed){
+      await recordNoteRevision(tx,previous.get(key)!,actorId,false,entity.payload);
+      options.beforeWriteSubmit?.();
+      tx.update(app.canvasEntities,key,{payload:entity.payload,version:entity.version,updatedBy:actorId});
+    }
     const entities = command.entities.map(({ entity_id }) => {
       const entity = rows.get(entity_id)!;
       return { id: entity.id, version: entity.version, updatedBy: entity.updatedBy,
@@ -185,7 +190,7 @@ export async function moveCanvasEntities(db: Db, boardId: string, actorId: strin
       const prior = await db.one(app.canvasBatchReceipts.where({ id: op.receiptId }), { tier: "remote" });
       if (prior) return replayReceipt(prior, op);
       for (const entity of command.entities) {
-        const current = await db.one(app.canvasEntities.where({ id: entity.entity_id }), { tier: "remote" });
+        const current = await db.one(app.canvasEntities.where({ id: entity.entity_id,deleted:false }), { tier: "remote" });
         if (current?.boardId === boardId && current.version !== entity.expected_version) throw new CanvasConflict();
       }
     }

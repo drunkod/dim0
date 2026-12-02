@@ -185,9 +185,10 @@ export const schema = s.defineSchema({
       payload: s.json(),
       version: s.int(),
       updatedBy: s.uuid(),
+      deleted: s.boolean().default(false),
     },
     { board: s.rel("boards", "boardId") },
-  ).indexOnly(["boardId", "kind"]),
+  ).indexOnly(["boardId", "kind", "deleted"]),
   /**
    * ACC-051 canvas field-patch receipts/events are backend-only. The receipt
    * stores the committed vN snapshot for safe lost-response replay; the event
@@ -425,7 +426,7 @@ export const permissions = definePermissions({
     delete: true,
   },
   canvasEntities: {
-    read: (row) => member(row.boardId),
+    read: (row) => allOf(member(row.boardId), {deleted:false}),
     insert: false,
     update: false,
     delete: false,

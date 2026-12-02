@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
+import folderLimits from "@patchboard/jazz-schema/canvas-folder-limits.json" with {type:"json"};
 import {
   CanvasConflict, CanvasInvalid, CanvasPermissionDenied, canvasEntityIdPattern,
   isCanvasFolder, isCanvasSheet, jazzCanvasStorageId, validateCanvasPayload,
@@ -25,7 +26,7 @@ export class BoardAdoptionConflict extends Error {
 /** Validate a complete immutable capture before opening a Jazz write transaction. */
 function prepare(input: BoardAdoptionInput) {
   if (!uuid.test(input.boardId) || !uuid.test(input.actorId)) throw new CanvasInvalid("Board and actor IDs must be canonical UUIDs");
-  const title = input.title.trim();
+  const title = typeof input.title==="string"?input.title.trim():"";
   if (!title || title.length > 80) throw new CanvasInvalid("Board title must contain 1 to 80 characters");
   if (!requestIdPattern.test(input.requestId)) throw new CanvasInvalid("Invalid request ID");
   if (!Number.isSafeInteger(input.capturedSeq) || input.capturedSeq < 0) throw new CanvasInvalid("Invalid captured sequence");
@@ -35,11 +36,13 @@ function prepare(input: BoardAdoptionInput) {
 
   const ids = new Set<string>();
   const entities = input.entities.map(({ kind, payload }) => {
+    if(kind!=="node"&&kind!=="link")throw new CanvasInvalid("Invalid canvas entity kind");
     validateCanvasPayload(input.boardId, kind, payload);
     const rawId = String(payload.id);
     const storageId = jazzCanvasStorageId(rawId);
     if (ids.has(storageId)) throw new CanvasInvalid("Duplicate canonical canvas entity ID");
     ids.add(storageId);
+    if (kind === "node" && /(?:file:\/\/|blob:|asset:|data:image\/)/i.test(JSON.stringify(payload.properties??{})))throw new CanvasInvalid("Local asset references require a separate transfer");
     if (kind === "node" && payload.type === "document")
       throw new CanvasInvalid("Document payloads require the document text format and cannot be adopted yet");
     if (kind === "node" && payload.style && typeof payload.style === "object" && !Array.isArray(payload.style) &&
@@ -92,21 +95,29 @@ export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput): Pro
     const orderedNodes: typeof prepared.entities = [];
     const visiting = new Set<string>();
     const visited = new Set<string>();
+    const folderCounts=new Map<string,number>();
+    const depths=new Map<string,number>();
     const visit = (entry: typeof prepared.entities[number]): void => {
+      if(entry.kind!=="node")throw new CanvasInvalid("Parent must be a node");
       if (visited.has(entry.storageId)) return;
       if (visiting.has(entry.storageId)) throw new CanvasInvalid("Canvas hierarchy contains a cycle");
       visiting.add(entry.storageId);
       const payload = entry.payload;
       const parentField = Object.hasOwn(payload, "sheetParentId") ? "sheetParentId" : "parentId";
       const parent = payload[parentField];
+      let depth=0;
       if (parent != null) {
         if (typeof parent !== "string" || !canvasEntityIdPattern.test(parent)) throw new CanvasInvalid("Invalid canvas parent ID");
         const key = jazzCanvasStorageId(parent);
         const parentEntry = byId.get(key);
         const parentEntity = staged.get(key);
         if (!parentEntry && !parentEntity) throw new CanvasInvalid("Canvas parent is missing from this snapshot");
+        if(parentEntry?.kind!=="node")throw new CanvasInvalid("Parent must be a node");
         if (parentEntry) visit(parentEntry);
         const resolved = staged.get(key);
+        depth=(depths.get(key)??0)+1;
+        if(parentField==="sheetParentId"&&depth>16)throw new CanvasInvalid("Invalid Sheet depth");
+        if(parentField==="parentId"&&depth>folderLimits.maxDepth)throw new CanvasInvalid("Maximum folder depth reached");
         if (parentField === "sheetParentId") {
           if (!isCanvasSheet("node", (resolved?.payload ?? parentEntry?.payload)!)) throw new CanvasInvalid("Sheet parent must be a Sheet");
           payload.sheetParentId = String((resolved?.payload ?? parentEntry?.payload)!.id);
@@ -116,6 +127,14 @@ export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput): Pro
         }
       }
       if (entry.kind === "node") {
+        depths.set(entry.storageId,Object.hasOwn(payload,"sheetParentId") ? (typeof parent==="string"&&Object.hasOwn(staged.get(jazzCanvasStorageId(parent))!.payload,"sheetParentId")?depth:1):depth);
+        if(isCanvasFolder(entry.kind,payload)){
+          if(depth>=folderLimits.maxDepth)throw new CanvasInvalid("Maximum folder depth reached");
+          const layer=typeof parent==="string"?jazzCanvasStorageId(parent):"root";
+          const count=folderCounts.get(layer)??0;
+          if(count>=folderLimits.maxFoldersPerLayer)throw new CanvasInvalid("Maximum folders per layer reached");
+          folderCounts.set(layer,count+1);
+        }
         const row = { id: entry.storageId, boardId: input.boardId, kind: entry.kind,
           payload: { ...payload, version: 1 }, version: 1, updatedBy: input.actorId } satisfies CanvasEntity;
         staged.set(entry.storageId, row); orderedNodes.push(entry);
@@ -128,12 +147,21 @@ export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput): Pro
     for (const [key, row] of staged) folders.set(key, typeof row.payload.parentId === "string" ? jazzCanvasStorageId(row.payload.parentId) : null);
     for (const entry of prepared.entities) if (entry.kind === "link") {
       const p = entry.payload;
-      for (const endpoint of [p.source, p.target]) {
+      const explicitParent=typeof p.parentId==="string"?jazzCanvasStorageId(p.parentId):null;
+      if(p.parentId!=null&&typeof p.parentId!=="string")throw new CanvasInvalid("Invalid link folder");
+      if(explicitParent){
+        const parent=staged.get(explicitParent);
+        if(!parent||!isCanvasFolder(parent.kind,parent.payload))throw new CanvasInvalid("Invalid link folder");
+        p.parentId=String(parent.payload.id);
+      }
+      for (const field of ["source","target"] as const) {
+        const endpoint=p[field];
         if (typeof endpoint !== "string" || endpoint === "") continue;
         if (!canvasEntityIdPattern.test(endpoint)) throw new CanvasInvalid("Invalid link endpoint");
         const endpointKey = jazzCanvasStorageId(endpoint);
         const node = staged.get(endpointKey);
         if (!node || node.kind !== "node") throw new CanvasInvalid("Link endpoint must be a node in this snapshot");
+        p[field]=String(node.payload.id);
         if (Object.hasOwn(node.payload, "sheetParentId")) throw new CanvasInvalid("Nested Sheets cannot be link endpoints");
         if (folders.get(endpointKey) !== (typeof p.parentId === "string" ? jazzCanvasStorageId(p.parentId) : null))
           throw new CanvasInvalid("Link and endpoints must be in the same folder");
@@ -141,8 +169,7 @@ export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput): Pro
       const attached = [p.source, p.target].filter((id): id is string => typeof id === "string" && id !== "");
       const endpointParents = attached.map(id => folders.get(jazzCanvasStorageId(id)));
       if (endpointParents.some(parent => parent !== endpointParents[0])) throw new CanvasInvalid("Link endpoints must be in the same folder");
-      const inferredParent = attached.length ? endpointParents[0] : null;
-      const explicitParent = typeof p.parentId === "string" ? jazzCanvasStorageId(p.parentId) : null;
+      const inferredParent = attached.length ? endpointParents[0] : explicitParent;
       if (attached.length && explicitParent !== inferredParent) throw new CanvasInvalid("Link and endpoints must be in the same folder");
       if (inferredParent) p.parentId = String(staged.get(inferredParent)!.payload.id);
       else delete p.parentId;
@@ -150,10 +177,10 @@ export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput): Pro
 
     // Deterministic Jazz IDs are global keys, so a foreign-board row is a hard
     // collision even when this board's local snapshot otherwise validates.
-    for (const entry of prepared.entities) {
-      if (await tx.one(app.canvasEntities.where({ id: entry.storageId }))) throw new CanvasConflict();
+    for(const entry of prepared.entities){
+      if(await tx.one(app.canvasEntities.where({id:entry.storageId}))||
+        await tx.one(app.canvasNoteRevisionHeads.where({id:entry.storageId})))throw new CanvasConflict();
     }
-
     tx.insert(app.boards, { title: prepared.title, ownerId: input.actorId, titleOrigin: "user" }, { id: input.boardId });
     for (const entry of orderedNodes) {
       const row = staged.get(entry.storageId)!;
@@ -171,13 +198,14 @@ export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput): Pro
     return { boardId: input.boardId, adopted: true, replayed: false,
       capturedSeq: input.capturedSeq, entityCount: prepared.entities.length };
   });
-  try { await result.wait({ timeoutMs: 10_000 }); return result.value; }
+  try { if(!result.value.replayed)await result.wait({ timeoutMs: 10_000 }); return result.value; }
   catch (error) {
     if (error instanceof WriteWaitTimeoutError) throw new CanvasPatchCommitUnknown(input.requestId, receiptId);
     if ((error instanceof PersistedWriteRejectedError || (error instanceof Error && error.name === "PersistedWriteRejectedError")) &&
         ["serialization_conflict", "transaction_conflict"].includes((error as PersistedWriteRejectedError).code)) {
       const owner = await db.one(app.boards.where({ id: input.boardId }), { tier: "remote" });
-      if (owner?.ownerId !== input.actorId) throw new CanvasPermissionDenied();
+      if (owner && owner.ownerId !== input.actorId) throw new CanvasPermissionDenied();
+      if(!owner)throw new CanvasConflict();
       const prior = await db.one(app.boardAdoptionReceipts.where({ id: receiptId }), { tier: "remote" });
       if (prior) return replay(prior);
       throw new CanvasConflict();

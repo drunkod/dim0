@@ -29,7 +29,7 @@ test("atomically adopts a complete folder, nested sheets and same-folder link; r
     boardId, actorId, title: "  Adopted  ", requestId: "adopt_1", capturedSeq: 13,
     entities: [
       { kind: "node", payload: note(boardId, folderId, { style: { type: "folder" } }) },
-      { kind: "node", payload: note(boardId, childId, { parentId: folderId }) },
+      { kind: "node", payload: note(boardId, childId, { parentId: folderId, style:{type:"sheet"} }) },
       { kind: "node", payload: note(boardId, sheetId, { style: { type: "sheet" }, sheetParentId: childId }) },
       { kind: "link", payload: { id: linkId, type: "link", version: 8, graphUid: boardId, source: childId, target: childId,
         parentId: folderId, properties: {}, style: {} } },

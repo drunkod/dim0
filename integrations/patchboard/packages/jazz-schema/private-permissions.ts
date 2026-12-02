@@ -9,7 +9,7 @@ import { schema } from "./schema.ts";
  * Never serve this schema through acceptDeviceAccounts. An unsigned Jazz identity
  * must not be able to read even the existence of a private board.
  */
-const { definePermissions, exists, anyOf, session } = schema;
+const { definePermissions, exists, anyOf, allOf, session } = schema;
 const mayRead = (boardId: s.Uuid) =>
   anyOf(
     exists.boards({ id: boardId, ownerId: session.user }),
@@ -56,7 +56,7 @@ export const privatePermissions = definePermissions({
     delete: false,
   },
   canvasEntities: {
-    read: (entity) => mayRead(entity.boardId),
+    read: (entity) => allOf(mayRead(entity.boardId), {deleted:false}),
     insert: false,
     update: false,
     delete: false,

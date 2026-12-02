@@ -1,6 +1,6 @@
 import type { Db, JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
-import { recordNoteRevision } from "./canvas-note-revisions.ts";
+import { recordNoteRevision,reserveRecreatedCanvasId } from "./canvas-note-revisions.ts";
 import folderLimits from "@patchboard/jazz-schema/canvas-folder-limits.json" with { type: "json" };
 
 /** Transport-safe, unmodified Dim0 canvas records (notes, documents and links). */
@@ -129,7 +129,7 @@ export async function listCanvasEntities(
   db: Db, boardId: string, actorId: string,
 ): Promise<CanvasEntity[]> {
   await checkAccess(db, boardId, actorId, false);
-  const rows = await db.all(app.canvasEntities.where({ boardId }));
+  const rows = await db.all(app.canvasEntities.where({ boardId,deleted:false }));
   return rows.map(projectCanvasEntity);
 }
 
@@ -141,7 +141,7 @@ export async function listCanvasEntityPage(db: Db, boardId: string, actorId: str
   await checkAccess(db, boardId, actorId, false);
   if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 500)
     throw new CanvasInvalid("Invalid canvas page");
-  const rows = await db.all(app.canvasEntities.where({ boardId }).orderBy("id", "asc").offset(offset).limit(limit+1));
+  const rows = await db.all(app.canvasEntities.where({ boardId,deleted:false }).orderBy("id", "asc").offset(offset).limit(limit+1));
   return { board_id: boardId, entities: rows.slice(0,limit).map(projectCanvasEntity),
     next_offset: rows.length > limit ? offset+limit : null };
 }
@@ -151,7 +151,7 @@ export async function getCanvasEntity(
   db: Db, boardId: string, actorId: string, id: string,
 ): Promise<CanvasEntity | null> {
   await checkAccess(db, boardId, actorId, false);
-  const row = await db.one(app.canvasEntities.where({ id: jazzCanvasStorageId(id) }));
+  const row = await db.one(app.canvasEntities.where({ id: jazzCanvasStorageId(id),deleted:false }));
   return row?.boardId === boardId ? projectCanvasEntity(row) : null;
 }
 
@@ -179,7 +179,7 @@ export async function resolveCanvasFolderPath(reader: Pick<Db, "one">, boardId: 
     if (seen.has(key) || path.length >= folderLimits.maxDepth)
       throw new CanvasInvalid("Invalid folder depth or cycle");
     seen.add(key);
-    const row = await reader.one(app.canvasEntities.where({ id: key }));
+    const row = await reader.one(app.canvasEntities.where({ id: key,deleted:false }));
     if (!row || row.boardId !== boardId) throw new CanvasPermissionDenied();
     const folder = projectCanvasEntity(row);
     if (!isCanvasFolder(folder.kind, folder.payload)) throw new CanvasInvalid("Parent must be a folder");
@@ -206,7 +206,7 @@ export async function validateCanvasCreatePlacement(reader: Pick<Db, "one" | "al
       const key = jazzCanvasStorageId(cursor);
       if (seen.has(key) || depth > 16) throw new CanvasInvalid("Invalid Sheet depth or cycle");
       seen.add(key);
-      const row = await reader.one(app.canvasEntities.where({ id: key }));
+      const row = await reader.one(app.canvasEntities.where({ id: key,deleted:false }));
       if (!row || row.boardId !== boardId) throw new CanvasInvalid("Sheet parent must belong to this board");
       const parent = projectCanvasEntity(row);
       if (!isCanvasSheet(parent.kind, parent.payload)) throw new CanvasInvalid("Sheet parent must be a Sheet");
@@ -226,7 +226,7 @@ export async function validateCanvasCreatePlacement(reader: Pick<Db, "one" | "al
   if (parentId) payload.parentId = parentId;
   if (!isCanvasFolder(kind, payload)) return;
   if (path.length >= folderLimits.maxDepth) throw new CanvasInvalid("Maximum folder depth reached");
-  const rows = await reader.all(app.canvasEntities.where({ boardId, kind: "node" }));
+  const rows = await reader.all(app.canvasEntities.where({ boardId, kind: "node",deleted:false }));
   const count = rows.filter(row => {
     const entity = projectCanvasEntity(row);
     const parent = entity.payload.parentId;
@@ -259,7 +259,7 @@ async function validateCanvasLinkEndpoints(reader: Pick<Db, "one">, boardId: str
       continue;
     }
     if (typeof id !== "string" || !canvasEntityIdPattern.test(id)) throw new CanvasInvalid("Invalid link endpoint");
-    const row = await reader.one(app.canvasEntities.where({ id: jazzCanvasStorageId(id) }));
+    const row = await reader.one(app.canvasEntities.where({ id: jazzCanvasStorageId(id),deleted:false }));
     if (!row || row.boardId !== boardId) throw new CanvasPermissionDenied();
     if (row.kind !== "node") throw new CanvasInvalid("Link endpoint must be a node");
     const node = projectCanvasEntity(row);
@@ -298,30 +298,24 @@ export async function createCanvasEntity(
   const result = await db.serializableTransaction(async (tx) => {
     await checkAccess(tx, input.boardId, input.actorId, true);
     input.beforeWriteSubmit?.();
-    if (await tx.one(app.canvasEntities.where({ id: storageId }))) throw new CanvasConflict();
-    const revisionHead = await tx.one(app.canvasNoteRevisionHeads.where({ id: storageId }));
-    if (revisionHead && revisionHead.boardId !== input.boardId) throw new CanvasPermissionDenied();
-    if (revisionHead?.deleted && input.kind === "node" && payload.type === "note") {
-      const version = revisionHead.lastVersion + 1;
-      const revisions = await tx.all(app.canvasNoteRevisions.where({ boardId: input.boardId, entityId: storageId }));
-      for (const revision of revisions) tx.delete(app.canvasNoteRevisions, revision.id);
-      tx.update(app.canvasNoteRevisionHeads, storageId, { lastVersion: version, nextSequence: 1, deleted: false });
-      payload.version = version;
-      tx.insert(app.canvasEntities, { boardId: input.boardId, kind: input.kind, payload,
-        version, updatedBy: input.actorId }, { id: storageId });
-      return { id: payload.id as string, boardId: input.boardId, kind: input.kind,
-        payload, version, updatedBy: input.actorId };
-    }
+    const existing = await tx.one(app.canvasEntities.where({ id: storageId }));
+    if(existing && existing.boardId!==input.boardId)throw new CanvasPermissionDenied();
+    if(existing && !existing.deleted)throw new CanvasConflict();
     if (input.kind === "link") await validateCanvasLinkEndpoints(tx, input.boardId, payload, input.inferLinkParent === true);
     if (Object.hasOwn(payload, "sheetParentId") || payload.parentId != null || isCanvasFolder(input.kind, payload))
       await validateCanvasCreatePlacement(tx, input.boardId, input.kind, payload);
+    const version=await reserveRecreatedCanvasId(tx,input.boardId,input.kind,payload);
+    if(version!==1)payload.version=version;
     input.beforeWriteSubmit?.();
-    tx.insert(app.canvasEntities, {
+    if(existing){
+      if(!existing.deleted||version===1||existing.kind!==input.kind)throw new CanvasConflict();
+      tx.update(app.canvasEntities,storageId,{payload,version,updatedBy:input.actorId,deleted:false});
+    }else tx.insert(app.canvasEntities, {
       boardId: input.boardId, kind: input.kind, payload,
-      version: 1, updatedBy: input.actorId,
+      version, updatedBy: input.actorId,
     }, { id: storageId });
     return { id: payload.id as string, boardId: input.boardId, kind: input.kind,
-      payload, version: 1, updatedBy: input.actorId };
+      payload, version, updatedBy: input.actorId };
   });
   await result.wait({ timeoutMs: 10_000 });
   return result.value;
@@ -334,7 +328,7 @@ export async function updateCanvasEntity(
 ): Promise<CanvasEntity> {
   const result = await db.serializableTransaction(async (tx) => {
     await checkAccess(tx, input.boardId, input.actorId, true);
-    const entity = await tx.one(app.canvasEntities.where({ id: jazzCanvasStorageId(input.id) }));
+    const entity = await tx.one(app.canvasEntities.where({ id: jazzCanvasStorageId(input.id),deleted:false }));
     if (!entity || entity.boardId !== input.boardId) throw new CanvasPermissionDenied();
     if (entity.version !== input.expectedVersion) throw new CanvasConflict();
     validateCanvasPayload(input.boardId, entity.kind, input.payload);
@@ -353,12 +347,12 @@ export async function updateCanvasEntity(
     if (Object.hasOwn(previous, "sheetParentId") && !isCanvasSheet(entity.kind, input.payload))
       throw new CanvasInvalid("Nested Sheet type is immutable");
     if (isCanvasSheet(entity.kind, previous) && !isCanvasSheet(entity.kind, input.payload)) {
-      const children = await tx.all(app.canvasEntities.where({ boardId: input.boardId, kind: "node" }));
+      const children = await tx.all(app.canvasEntities.where({ boardId: input.boardId, kind: "node",deleted:false }));
       if (children.some(row => typeof projectCanvasEntity(row).payload.sheetParentId==="string" && jazzCanvasStorageId(projectCanvasEntity(row).payload.sheetParentId as string) === jazzCanvasStorageId(input.id)))
         throw new CanvasHierarchyConflict("FOLDER_TYPE_IMMUTABLE");
     }
     const payload = { ...input.payload };
-    await recordNoteRevision(tx, projectCanvasEntity(entity), input.actorId, false);
+    await recordNoteRevision(tx, projectCanvasEntity(entity), input.actorId, false,payload);
     if (entity.kind === "link") await validateCanvasLinkEndpoints(tx, input.boardId, payload, false);
     const version = entity.version + 1;
     tx.update(app.canvasEntities, jazzCanvasStorageId(input.id), {
@@ -378,11 +372,11 @@ export async function deleteCanvasEntity(
 ): Promise<{ id: string; deleted: true }> {
   const result = await db.serializableTransaction(async (tx) => {
     await checkAccess(tx, input.boardId, input.actorId, true);
-    const entity = await tx.one(app.canvasEntities.where({ id: jazzCanvasStorageId(input.id) }));
+    const entity = await tx.one(app.canvasEntities.where({ id: jazzCanvasStorageId(input.id),deleted:false }));
     if (!entity || entity.boardId !== input.boardId) throw new CanvasPermissionDenied();
     if (entity.version !== input.expectedVersion) throw new CanvasConflict();
     if (isCanvasFolder(entity.kind, projectCanvasEntity(entity).payload)) {
-      const rows = await tx.all(app.canvasEntities.where({ boardId: input.boardId }));
+      const rows = await tx.all(app.canvasEntities.where({ boardId: input.boardId,deleted:false }));
       const key = jazzCanvasStorageId(input.id);
       if (rows.some(row => {
         const parent = projectCanvasEntity(row).payload.parentId;
@@ -391,12 +385,12 @@ export async function deleteCanvasEntity(
       })) throw new CanvasHierarchyConflict("FOLDER_NOT_EMPTY");
     }
     if (isCanvasSheet(entity.kind, projectCanvasEntity(entity).payload)) {
-      const rows = await tx.all(app.canvasEntities.where({ boardId: input.boardId, kind: "node" }));
+      const rows = await tx.all(app.canvasEntities.where({ boardId: input.boardId, kind: "node",deleted:false }));
       if (rows.some(row => typeof projectCanvasEntity(row).payload.sheetParentId==="string" && jazzCanvasStorageId(projectCanvasEntity(row).payload.sheetParentId as string) === jazzCanvasStorageId(input.id)))
         throw new CanvasHierarchyConflict("FOLDER_NOT_EMPTY");
     }
     if (entity.kind === "node") {
-      const links = await tx.all(app.canvasEntities.where({ boardId: input.boardId, kind: "link" }));
+      const links = await tx.all(app.canvasEntities.where({ boardId: input.boardId, kind: "link",deleted:false }));
       const key = jazzCanvasStorageId(input.id);
       if (links.some(row => {
         const payload = projectCanvasEntity(row).payload;
@@ -404,8 +398,9 @@ export async function deleteCanvasEntity(
           typeof end === "string" && canvasEntityIdPattern.test(end) && jazzCanvasStorageId(end) === key);
       })) throw new CanvasHierarchyConflict("ENTITY_HAS_LINKS");
     }
-    await recordNoteRevision(tx, projectCanvasEntity(entity), input.actorId, true);
-    tx.delete(app.canvasEntities, jazzCanvasStorageId(input.id));
+    const retained=await recordNoteRevision(tx, projectCanvasEntity(entity), input.actorId, true);
+    if(retained)tx.update(app.canvasEntities,jazzCanvasStorageId(input.id),{deleted:true,version:entity.version+1,updatedBy:input.actorId});
+    else tx.delete(app.canvasEntities, jazzCanvasStorageId(input.id));
     const document = await tx.one(app.canvasDocumentTexts.where({ id: jazzCanvasStorageId(input.id) }));
     if (document && document.boardId === input.boardId) tx.delete(app.canvasDocumentTexts, document.id);
     // A deleted applet must not leak runtime state into a later node with the
