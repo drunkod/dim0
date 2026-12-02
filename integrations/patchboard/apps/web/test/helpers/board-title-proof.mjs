@@ -43,6 +43,76 @@ export async function boardTitleProof({owner,viewer,board,origin,api,authorize,c
   await navigateStyled(other,url);
   await expect(other.getByRole("navigation",{name:"Breadcrumb"})).toContainText("MCP title",options);
   await expect(other.getByRole("button",{name:"Rename board",exact:true})).toHaveCount(0);
+  // Keep the 430px EN assertions above, then exercise the full workspace
+  // at desktop width so the actual sidebar can switch boards mid-rename.
+  await page.setViewportSize({width:1440,height:900});
+  const rename=page.getByRole("button",{name:"Rename board",exact:true});
+  const edit=async()=>{await rename.click();await expect(field).toBeVisible(options);};
+  const get=()=>call("get_board_title");
+  const baseline=await get();
+  assert.equal(baseline.version,renamed.version);
+  await edit();await field.fill("   ");await field.press("Enter");
+  await expect(field).toHaveAttribute("aria-invalid","true");
+  await field.press("Escape");assert.deepEqual(await get(),baseline);
+  await edit();
+  await field.fill("");
+  await field.pressSequentially("X".repeat(81));
+  await expect(field).toHaveValue("X".repeat(80));
+  await field.press("Escape");assert.deepEqual(await get(),baseline);
+  const titlePath="board-title?board_id="+board;
+  const rejected=await api(page,titlePath,{board_id:board,title:"Z".repeat(81),expected_version:baseline.version,request_id:randomUUID(),origin:"user"});
+  assert.equal(rejected.status,400);
+  assert.deepEqual(await get(),baseline);
+  await edit();await field.fill("L".repeat(80));await field.press("Enter");
+  await expect.poll(async()=>(await get()).title,options).toBe("L".repeat(80));
+  const long=await get();assert.equal(long.version,baseline.version+1);
+  await expect(rename).toHaveText(long.title,options);
+  await edit();await field.fill("Saved by blur");await field.press("Tab");
+  await expect.poll(async()=>(await get()).title,options).toBe("Saved by blur");
+  const blur=await get();assert.equal(blur.version,long.version+1);
+  await expect(rename).toContainText(blur.title,options);
+  const second=await api(page,"boards",{title:"Independent title board"});assert.equal(second.status,201);
+  const secondId=second.body.board_id,secondUrl=origin+"/boards/"+secondId;
+  const getOther=async()=>{const r=await api(page,"board-title?board_id="+secondId);assert.equal(r.status,200);return r.body;};
+  const secondBefore=await getOther();
+  const sidebar=page.locator('[data-sidebar="sidebar"]').filter({has:page.getByText("SashAI",{exact:true})});
+  if(!await sidebar.isVisible())await page.getByRole("button",{name:"Toggle Sidebar",exact:true}).click();
+  await expect(sidebar.getByRole("button",{name:blur.title,exact:true})).toBeVisible(options);
+  await expect(sidebar.getByRole("button",{name:secondBefore.title,exact:true})).toBeVisible(options);
+  const pattern=url=>url.pathname==="/patchboard-private/api/board-title"&&url.searchParams.get("board_id")===board;
+  let committedResolve,committedReject,release;
+  const committed=new Promise((yes,no)=>{committedResolve=yes;committedReject=no;});
+  const gate=new Promise(yes=>{release=yes;});
+  const handler=async route=>{
+    if(route.request().method()!=="POST")return route.continue();
+    try{
+      const response=await route.fetch();assert.equal(response.status(),200);
+      const result=await response.json();assert.equal(result.title,"Committed while away");assert.equal(result.version,blur.version+1);
+      committedResolve(result);await gate;await route.fulfill({response});
+    }catch(error){committedReject(error);await route.abort().catch(()=>{});}
+  };
+  await page.route(pattern,handler);
+  try{
+    await edit();await field.fill("Committed while away");await field.press("Enter");
+    await Promise.race([committed,new Promise((_,no)=>setTimeout(()=>no(new Error("Rename commit not intercepted")),30000))]);
+    await sidebar.getByRole("button",{name:secondBefore.title,exact:true}).click();
+    await expect(page).toHaveURL(secondUrl,options);
+    await expect(rename).toContainText(secondBefore.title,options);
+    release();
+    await expect(sidebar.getByRole("button",{name:"Committed while away",exact:true})).toBeVisible(options);
+    await expect(rename).toContainText(secondBefore.title,options);
+  }finally{release();await page.unroute(pattern,handler);}
+  assert.deepEqual(await getOther(),secondBefore);
+  const after=await get();assert.equal(after.title,"Committed while away");assert.equal(after.version,blur.version+1);
+  assert.deepEqual(await reader.callTool({name:"get_board_title",arguments:{board_id:board}}).then(success),after);
+  await sidebar.getByRole("button",{name:"Boards",exact:true}).click();
+  await expect(page).toHaveURL(origin+"/boards",options);
+  const catalogue=page.locator("main");
+  await expect(catalogue.getByRole("button",{name:/Committed while away/})).toBeVisible(options);
+  await expect(catalogue.getByRole("button",{name:/Independent title board/})).toBeVisible(options);
+  await catalogue.getByRole("button",{name:/Committed while away/}).click();
+  await expect(page).toHaveURL(url,options);await expect(rename).toContainText(after.title,options);
+  await page.setViewportSize({width:430,height:800});
   // The actual profile preference drives the locale after reload.
   const locale=await page.evaluate(async()=>{
     const url="/patchboard-private/api/account/preferences";
@@ -61,10 +131,10 @@ export async function boardTitleProof({owner,viewer,board,origin,api,authorize,c
   await fieldRu.press("Enter");
   await expect.poll(async()=>(await call("get_board_title")).title,options).toBe("Доска — проверка");
   const russian=await call("get_board_title");
-  assert.equal(russian.version,renamed.version+1);
+  assert.equal(russian.version,after.version+1);
   assert.deepEqual(await reader.callTool({name:"get_board_title",arguments:{board_id:board}}).then(success),russian);
   await page.screenshot({path:join(evidence,"diagnostics","board-title-ru-430.png"),animations:"disabled"});
   await reader.close();await client.close();
-  await save("board-title-result",{nativeToMcp:true,mcpToNative:true,viewerReadOnly:true,replay:true,staleDenied:true,compactRussian:true,version:russian.version});
+  await save("board-title-result",{nativeToMcp:true,mcpToNative:true,viewerReadOnly:true,replay:true,staleDenied:true,compactRussian:true,blurSave:true,invalidUnchanged:true,maxLength80:true,catalogueSidebar:true,crossBoardRenameIsolation:true,version:russian.version});
   console.log("BOARD_TITLE_PASS",JSON.stringify({nativeToMcp:true,mcpToNative:true,viewerReadOnly:true,replay:true,version:renamed.version}));
 }
