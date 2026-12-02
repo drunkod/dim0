@@ -384,4 +384,11 @@
   "Open note": "Открыть заметку",
   "Note ID": "Идентификатор заметки",
   "This layer is empty.": "Этот слой пуст."
+  ,"Move offline note": "Переместить заметку офлайн"
+  ,"Offline X": "Офлайн X"
+  ,"Offline Y": "Офлайн Y"
+  ,"Save offline position": "Сохранить офлайн-позицию"
+  ,"Draft position: {{x}}, {{y}}": "Позиция черновика: {{x}}, {{y}}"
+  ,"Could not save offline position. The original position is unchanged.": "Не удалось сохранить офлайн-позицию. Исходная позиция не изменена.",
+  "Downloaded position:": "Позиция в скачанной копии:"
 }

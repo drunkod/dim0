@@ -1,13 +1,14 @@
 import { getLocalStores } from "@/features/local-stores"
 import type { JazzBoardReplicaRecord, JazzNoteOutboxRecord } from "../persist/local/idb"
 import { currentJazzIdentity } from "./jazz-auth-client"
-import { JazzCanvasApiError, loadJazzCanvas, patchJazzCanvasMarkdown, type JazzCanvasRecord } from "./jazz-canvas-api"
+import { JazzCanvasApiError, loadJazzCanvas, type JazzCanvasRecord } from "./jazz-canvas-api"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import { JazzOfflineReplica, type ReplicaScope } from "./jazz-offline-replica"
 import { JazzNoteOutbox } from "./jazz-note-outbox"
+import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
 
 // This increment deliberately excludes applets, documents, image-bearing notes,
-// nested sheet pages, executable artifacts, and geometry/metadata edits.
+// nested sheet pages, executable artifacts, and non-position geometry/metadata edits.
 const markdownTypes = new Set(["rectangle","ellipse","diamond","sheet","text","layered-rectangle","thought-cloud","capsule","layered-diamond","soft-diamond","layered-circle","tag"])
 const assetRef = /(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i
 const bound = (scope:ReplicaScope) => sameOfflineIdentity(scope,readOfflineIdentity())
@@ -34,6 +35,21 @@ export function eligibleOfflineMarkdown(row:JazzCanvasRecord):boolean {
     !assetRef.test(JSON.stringify(p))&&
     (content===undefined||!!content&&typeof content==="object"&&!Array.isArray(content)&&
       (typeof (content as Record<string,unknown>).markdown==="string"||Object.keys(content).length===0))
+}
+
+/** Positions are stored in the canonical note property envelope, not at payload.position. */
+export function readOfflineNotePosition(payload:Record<string,unknown>):{x:number;y:number}|null {
+  const properties=payload.properties as {nodePosition?:{type?:unknown;position?:{x?:unknown;y?:unknown}}}|undefined
+  const p=properties?.nodePosition
+  const x=p?.position?.x,y=p?.position?.y
+  return p?.type==="position"&&typeof x==="number"&&typeof y==="number"&&Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null
+}
+export function eligibleOfflinePosition(row:JazzCanvasRecord):boolean {
+  const p=row.payload,style=p.style as {groupIds?:unknown}|undefined
+  const properties=p.properties as {pinned?:{boolean?:unknown}}|undefined
+  return eligibleOfflineMarkdown(row)&&(p.parentId??null)===null&&
+    (style?.groupIds===undefined||Array.isArray(style.groupIds)&&style.groupIds.length===0)&&
+    properties?.pinned?.boolean!==true&&!!readOfflineNotePosition(p)
 }
 
 export async function listOfflineMarkdown(scope:ReplicaScope):Promise<JazzNoteOutboxRecord[]> {
@@ -66,6 +82,25 @@ export async function saveOfflineMarkdown(record:JazzBoardReplicaRecord,scope:Re
     throw new Error("Offline Markdown draft is not eligible")
   return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,boardId:scope.boardId,entityId,
     baseVersion:entity.version,requestId:crypto.randomUUID(),patch:{content_markdown:markdown},requireEmpty:true,beforeCommit:check})
+}
+
+/** Save one eligible ordinary note position against the downloaded revision. */
+export async function saveOfflinePosition(record:JazzBoardReplicaRecord,scope:ReplicaScope,entityId:string,position:{x:number;y:number}):Promise<JazzNoteOutboxRecord>{
+  const check=()=>{if(navigator.onLine||!bound(scope))throw new Error("Offline identity or network state changed")}
+  check()
+  if(!validScope(record,scope)||!editableRole(record.snapshot.role)||!Number.isFinite(position.x)||!Number.isFinite(position.y)||
+    Math.abs(position.x)>1e6||Math.abs(position.y)>1e6)throw new Error("Offline position draft is not eligible")
+  const {engine}=await getLocalStores();check()
+  const saved=await new JazzOfflineReplica(engine).read(scope);check()
+  if(!saved||!editableRole(saved.snapshot.role)||saved.downloadedAt!==record.downloadedAt)throw new Error("Offline copy changed; reopen the note")
+  const entity=saved.snapshot.entities.find(candidate=>candidate.id===entityId),displayed=record.snapshot.entities.find(candidate=>candidate.id===entityId)
+  if(!bound(scope)||navigator.onLine)throw new Error("Offline identity or network state changed")
+  const old=entity&&readOfflineNotePosition(entity.payload)
+  if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflinePosition(entity)||!old||
+    old.x===position.x&&old.y===position.y)
+    throw new Error("Offline position draft is not eligible")
+  return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,boardId:scope.boardId,entityId,baseVersion:entity.version,
+    requestId:crypto.randomUUID(),patch:{position:{x:position.x,y:position.y}},requireEmpty:true,beforeCommit:check})
 }
 
 export async function replayOfflineMarkdown(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[];synced:boolean}>{
@@ -106,7 +141,7 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
   const blocked=new Set<string>()
   let synced=false
   for(const entry of entries){
-    if(entry.state==="conflict"){blocked.add(entry.entityId);continue}
+      if(entry.state==="conflict"){blocked.add(entry.entityId);continue}
     if(blocked.has(entry.entityId))continue
     if(!await verifiedOnline(scope))break
     // Avoid replaying an entry already settled in another tab. Never change its
@@ -118,12 +153,16 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
     if(head.id!==entry.id||head.state!=="pending"){blocked.add(entry.entityId);continue}
     if(!bound(scope)||!navigator.onLine)break
     try{
-      const receipt=await patchJazzCanvasMarkdown(scope.boardId,entry.entityId,entry.expectedVersion,entry.requestId,entry.patch)
+      const submitted=await submitJazzNoteOutboxEntry(entry)
       if(!bound(scope))break
-      if(receipt.boardId!==scope.boardId||receipt.kind!=="node"||
-        (receipt.payload.content as {markdown?:unknown}|undefined)?.markdown!==entry.patch.content_markdown)
-        throw new Error("Jazz receipt body or scope mismatch")
-      await outbox.acknowledge(entry,receipt)
+      if(submitted.kind==="markdown"){
+        const receipt=submitted.record
+        if(receipt.boardId!==scope.boardId||receipt.kind!=="node"||! ("content_markdown" in entry.patch)||
+          (receipt.payload.content as {markdown?:unknown}|undefined)?.markdown!==entry.patch.content_markdown)throw new Error("Jazz receipt body or scope mismatch")
+        await outbox.acknowledge(entry,receipt)
+      }else{
+        await outbox.acknowledge(entry,{id:submitted.receipt.entities[0].id,version:submitted.receipt.entities[0].version,updatedBy:submitted.receipt.entities[0].updatedBy})
+      }
       synced=true
     }catch(error){
       if(!bound(scope))break
