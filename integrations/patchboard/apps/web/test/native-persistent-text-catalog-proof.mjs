@@ -1,4 +1,5 @@
 import {viewportVisionProof} from "./helpers/viewport-vision-proof.mjs";
+import {imageAssetProof} from "./helpers/image-asset-proof.mjs";
 import {boardTitleProof} from "./helpers/board-title-proof.mjs";
 /** Persistent HTTPS Owner catalog rehearsal: normal private origin, non-temp store, no QA flags. */
 import assert from "node:assert/strict";
@@ -1358,6 +1359,7 @@ try{
       await viewportVisionProof({owner,board,origin,authorize,connect,success,save});
       await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     }
+    else if(process.argv.includes("--image-assets"))await imageAssetProof({owner,viewer:await account("Image Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--board-title"))await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--nested-sheet"))await nestedSheetProof({owner,viewer:await account("Sheet Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--pwa-proof"))await pwaProof({browser,owner,board,origin,api,authorize,connect,success,save,evidence});

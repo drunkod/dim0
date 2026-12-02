@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {expect} from "@playwright/test";
+import {navigateStyled} from "./styled-navigation.mjs";
+import {join} from "node:path";
+
+export async function imageAssetProof({owner,viewer,board,origin,api,authorize,connect,success,save,evidence}){
+  const page=owner.page,other=viewer.page,url=origin+"/boards/"+board,opt={timeout:30000};
+  const client=await connect(await authorize(owner,board,"board:read board:write","Image asset rehearsal"));
+  const call=(name,args)=>client.callTool({name,arguments:{board_id:board,...args}}).then(success);
+  const transfer=async(p)=>p.evaluateHandle(async()=>{
+    const c=document.createElement("canvas");c.width=64;c.height=48;
+    const ctx=c.getContext("2d");ctx.fillStyle="#1259af";ctx.fillRect(0,0,64,48);ctx.fillStyle="#fff";ctx.fillRect(8,8,24,24);
+    const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));
+    const dt=new DataTransfer();dt.items.add(new File([blob],"fixture.png",{type:"image/png"}));return dt;
+  });
+  const imageRecords=async()=> (await call("list_canvas_entities",{limit:500})).entities.filter(e=>e.payload?.properties?.imageUrl?.image?.url?.includes("/patchboard-private/api/assets?"));
+  await navigateStyled(page,url);
+  const canvas=page.locator("canvas").first();
+  await expect(canvas).toBeVisible(opt);
+  const dt=await transfer(page),rect=await canvas.boundingBox();
+  await canvas.dispatchEvent("dragover",{dataTransfer:dt,clientX:rect.x+rect.width/2,clientY:rect.y+rect.height/2});
+  await canvas.dispatchEvent("drop",{dataTransfer:dt,clientX:rect.x+rect.width/2,clientY:rect.y+rect.height/2});
+  await expect.poll(async()=>(await imageRecords()).length,opt).toBe(1);
+  const record=(await imageRecords())[0],asset=record.payload.properties.imageUrl.image.url;
+  assert.ok(asset.startsWith("/patchboard-private/api/assets?board_id="+board+"&asset_id="));
+  const replay=await page.evaluate(async asset=>{
+    const response=await fetch(asset,{cache:"no-store"});
+    const bytes=await response.blob();
+    const repeat=await fetch(asset.split("&asset_id=")[0],{method:"POST",headers:{"content-type":bytes.type},body:bytes});
+    return {read:response.status,repeat:repeat.status,asset:await repeat.json()};
+  },asset);
+  assert.equal(replay.read,200);assert.equal(replay.repeat,200);assert.equal(replay.asset.url,asset);
+  const sheet=randomUUID();
+  await call("write_note",{id:sheet,title:"Image Sheet",markdown:"Paste here",note_type:"sheet",x:600,y:100});
+  const sheetUrl=url+"/sheets/"+sheet;
+  await navigateStyled(page,sheetUrl);
+  const edit=page.locator(".tiptap-editor:not(.sheet-inline-tiptap) .tiptap");
+  await expect(edit).toHaveAttribute("contenteditable","true",opt);
+  await edit.click();await edit.press("End");
+  const clip=await transfer(page);
+  await edit.evaluate((el,dt)=>el.dispatchEvent(new ClipboardEvent("paste",{clipboardData:dt,bubbles:true,cancelable:true})),clip);
+  const getSheet=()=>call("get_canvas_entity",{entity_id:sheet});
+  await expect.poll(async()=>(await getSheet()).payload.content?.markdown,opt).toContain("/patchboard-private/api/assets?");
+  const stored=await getSheet();
+  const img=edit.locator("img").first();
+  await expect.poll(()=>img.evaluate(el=>el.complete&&el.naturalWidth>0),opt).toBe(true);
+  await navigateStyled(page,sheetUrl);
+  await expect.poll(()=>edit.locator("img").first().evaluate(el=>el.complete&&el.naturalWidth>0),opt).toBe(true);
+  const noAccess=await other.evaluate(async url=>(await fetch(url,{cache:"no-store"})).status,origin+asset);
+  assert.equal(noAccess,403);
+  const invite=await api(page,"invite",{board_id:board,role:"viewer"});
+  assert.equal(invite.status,201);
+  const joined=await api(other,"join",{board_id:board,token:new URL(invite.body.invite_url).searchParams.get("invite")});
+  assert.equal(joined.status,200);
+  await navigateStyled(other,sheetUrl);
+  const viewerImage=other.locator(".tiptap-editor:not(.sheet-inline-tiptap) .tiptap img").first();
+  await expect.poll(()=>viewerImage.evaluate(el=>el.complete&&el.naturalWidth>0),opt).toBe(true);
+  const canvasAsset=await other.evaluate(async path=>{const r=await fetch(path,{cache:"no-store"});return {status:r.status,size:(await r.blob()).size}},asset);
+  assert.equal(canvasAsset.status,200);assert.ok(canvasAsset.size>0);
+  const reader=await connect(await authorize(viewer,board,"board:read","Independent image reader"));
+  const read=await reader.callTool({name:"get_canvas_entity",arguments:{board_id:board,entity_id:sheet}}).then(success);
+  assert.deepEqual(read,stored);
+  await reader.close();await client.close();
+  await save("image-assets-result",{canvasDrop:true,sheetPaste:true,reload:true,independentViewer:true,independentMcp:true,deniedOutsider:true,assetReplay:true});
+  console.log("IMAGE_ASSET_PASS");
+}
