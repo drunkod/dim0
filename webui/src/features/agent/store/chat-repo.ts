@@ -15,6 +15,11 @@ import type { StorageEngine } from "@/features/board/persist/local/engine"
 const messageRange = (chatUid: string) => ({ lower: [chatUid, ""], upper: [chatUid, "￿"] })
 
 
+/** Exact model-facing source identity; excludes only the storage order metadata. */
+export const jazzTranscriptPrefix=(messages:readonly ChatMessage[]):string=>JSON.stringify(messages.map(message=>[
+  message.id,message.role,message.content.markdown,message.properties?.reasoning?.reasoning,message.properties?.context?.text,
+]))
+
 export class ChatRepo {
   private readonly engine: StorageEngine
 
@@ -97,6 +102,20 @@ export class ChatRepo {
       await t.put<LocalChat>("chats", { ...previous, id: chatUid, boardId,
         createdAt: previous?.createdAt ?? now, updatedAt: now })
       return [...byId.values()].sort((a,b) => a.order-b.order)
+    })
+  }
+
+
+  /** Commit a Jazz summary only if the stored transcript still matches its source prefix. */
+  async setJazzContextCheckpoint(chatUid:string,messages:ChatMessage[],summary:string,hash:string,tokenAt:number):Promise<boolean>{
+    return this.engine.tx(["chats","chat_messages"],async t=>{
+      const chat=await t.get<LocalChat>("chats",chatUid)
+      if(!chat)return false
+      const rows=(await t.list<LocalMessage>("chat_messages",{range:messageRange(chatUid)})).sort((a,b)=>a.order-b.order)
+      if(rows.length<messages.length||jazzTranscriptPrefix(rows.slice(0,messages.length))!==jazzTranscriptPrefix(messages))return false
+      if(chat.jazzContextPrefixHash&&(chat.contextTurnAt??0)>messages.length)return false
+      await t.put<LocalChat>("chats",{...chat,context:summary,contextTurnAt:messages.length,contextTokenAt:tokenAt,jazzContextPrefixHash:hash,updatedAt:Date.now()})
+      return true
     })
   }
 

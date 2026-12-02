@@ -58,6 +58,8 @@ export interface LocalChat {
   context?: string
   contextTurnAt?: number
   contextTokenAt?: number
+  /** Digest of the exact summarized Jazz transcript prefix; legacy summaries are not proof. */
+  jazzContextPrefixHash?: string
   createdAt: number
   updatedAt: number
   deletedAt?: number

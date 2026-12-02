@@ -1,3 +1,4 @@
+import { fulfillContextSummary } from "./context-summary-fixture.mjs"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { expect } from "@playwright/test"
@@ -31,8 +32,9 @@ export async function uiRegressionProof({owner,viewer,board,origin,authorize,con
   const contexts=[]
   let providerCalls=0
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
-    providerCalls++
     const body=route.request().postDataJSON()
+    if(await fulfillContextSummary(route,body))return
+    providerCalls++
     const content=body.messages.at(-1).content
     let delta
     if(body.tools.some(t=>t.function.name==="plan_answer_diagram")){
