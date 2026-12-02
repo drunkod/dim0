@@ -335,7 +335,7 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, runnableF
           <button
             type="button"
             onClick={() => setTool("pan")}
-            aria-label="Pan"
+            aria-label={t("Pan")}
             aria-pressed={isPan}
             className={isPan ? activeClass : inactiveClass}
           >
@@ -349,7 +349,7 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, runnableF
             </div>
           </button>
         </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={10}>Pan</TooltipContent>
+        <TooltipContent side="bottom" sideOffset={10}>{t("Pan")}</TooltipContent>
       </Tooltip>
 
       <Tooltip>
@@ -577,7 +577,7 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, runnableF
           <button
             type="button"
             onClick={() => setSlidesPanelOpen(!slidesPanelOpen)}
-            aria-label="Slides"
+            aria-label={t("Slides")}
             aria-pressed={slidesPanelOpen}
             className={slidesPanelOpen ? activeClass : inactiveClass}
           >
@@ -590,7 +590,7 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, runnableF
             </div>
           </button>
         </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={10}>Slides</TooltipContent>
+        <TooltipContent side="bottom" sideOffset={10}>{t("Slides")}</TooltipContent>
       </Tooltip>
 
       <Separator orientation="vertical" className="hidden md:!h-6 md:block" />

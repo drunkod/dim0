@@ -827,6 +827,7 @@ function HarnessCanvasInner({
  * panel is up (you can still pan / pick a slide on the canvas).
  */
 function SlidesSheet() {
+  const { t } = useCopy()
   const open = useBoardAppStore((s) => s.slidesPanelOpen)
   const setOpen = useBoardAppStore((s) => s.setSlidesPanelOpen)
   return (
@@ -838,7 +839,7 @@ function SlidesSheet() {
         className="w-[360px] max-w-[92vw] border-l border-border bg-sidebar p-0 text-sidebar-foreground"
       >
         <SheetHeader className="sr-only">
-          <SheetTitle>Slides</SheetTitle>
+          <SheetTitle>{t("Slides")}</SheetTitle>
         </SheetHeader>
         <SlidesPanel />
       </SheetContent>
