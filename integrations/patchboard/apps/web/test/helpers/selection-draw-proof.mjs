@@ -46,14 +46,16 @@ export async function selectionDrawProof({owner,viewer,board,origin,api,authoriz
     const read=entity_id=>reader.callTool({name:"get_canvas_entity",arguments:{board_id:board,entity_id}}).then(success);
     const url=origin+"/boards/"+board+"?root_id="+folder;
     await page.setViewportSize({width:1440,height:900});
-    await navigateStyled(page,url+"&center="+first+","+second);
+    await navigateStyled(page,url);
     await page.getByRole("button",{name:"Model settings",exact:true}).click();
     await page.getByLabel("Model ID",{exact:true}).fill("fixture-model");
     await page.getByLabel("Provider API key").fill("synthetic-test-key");
+    await page.getByLabel("Remember provider keys on this device").check();
     await page.getByRole("button",{name:"Done",exact:true}).click();
     await page.route(provider,model);
     await page.route(pattern,capture);
     await diagnostics.step(page,"Draw from two selected canonical notes",null,async()=>{
+      await navigateStyled(page,url+"&center="+first+","+second);
       await expect(page.getByRole("dialog")).toHaveCount(0,opt);
       await expect(page.getByLabel("Ask this board")).toBeEnabled(opt);
       const host=page.locator("[data-canvas-host]");
@@ -64,14 +66,7 @@ export async function selectionDrawProof({owner,viewer,board,origin,api,authoriz
       await expect.poll(async()=>{const p=await center();return p.x>80&&p.x<1360&&p.y>100&&p.y<800},opt).toBe(true);
       const pos=await center();
       const ai=page.getByRole("menuitem",{name:"AI",exact:true});
-      // A settings dialog may still be releasing pointer capture. Retry only
-      // the read-only menu opening, never the Draw action or model request.
-      await expect.poll(async()=>{
-        if(await ai.isVisible())return true;
-        await page.keyboard.press("Escape");
-        await page.mouse.click(pos.x,pos.y,{button:"right"});
-        return ai.isVisible();
-      },opt).toBe(true);
+      await page.mouse.click(pos.x,pos.y,{button:"right"});
       await expect(ai).toBeVisible(opt);
       await ai.hover();
       await page.getByRole("menuitem",{name:/^Draw \(beta\)/i}).click();
