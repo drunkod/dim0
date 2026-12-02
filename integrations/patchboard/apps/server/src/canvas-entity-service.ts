@@ -1,5 +1,6 @@
 import type { Db, JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
+import { recordNoteRevision } from "./canvas-note-revisions.ts";
 import folderLimits from "@patchboard/jazz-schema/canvas-folder-limits.json" with { type: "json" };
 
 /** Transport-safe, unmodified Dim0 canvas records (notes, documents and links). */
@@ -298,6 +299,19 @@ export async function createCanvasEntity(
     await checkAccess(tx, input.boardId, input.actorId, true);
     input.beforeWriteSubmit?.();
     if (await tx.one(app.canvasEntities.where({ id: storageId }))) throw new CanvasConflict();
+    const revisionHead = await tx.one(app.canvasNoteRevisionHeads.where({ id: storageId }));
+    if (revisionHead && revisionHead.boardId !== input.boardId) throw new CanvasPermissionDenied();
+    if (revisionHead?.deleted && input.kind === "node" && payload.type === "note") {
+      const version = revisionHead.lastVersion + 1;
+      const revisions = await tx.all(app.canvasNoteRevisions.where({ boardId: input.boardId, entityId: storageId }));
+      for (const revision of revisions) tx.delete(app.canvasNoteRevisions, revision.id);
+      tx.update(app.canvasNoteRevisionHeads, storageId, { lastVersion: version, nextSequence: 1, deleted: false });
+      payload.version = version;
+      tx.insert(app.canvasEntities, { boardId: input.boardId, kind: input.kind, payload,
+        version, updatedBy: input.actorId }, { id: storageId });
+      return { id: payload.id as string, boardId: input.boardId, kind: input.kind,
+        payload, version, updatedBy: input.actorId };
+    }
     if (input.kind === "link") await validateCanvasLinkEndpoints(tx, input.boardId, payload, input.inferLinkParent === true);
     if (Object.hasOwn(payload, "sheetParentId") || payload.parentId != null || isCanvasFolder(input.kind, payload))
       await validateCanvasCreatePlacement(tx, input.boardId, input.kind, payload);
@@ -344,6 +358,7 @@ export async function updateCanvasEntity(
         throw new CanvasHierarchyConflict("FOLDER_TYPE_IMMUTABLE");
     }
     const payload = { ...input.payload };
+    await recordNoteRevision(tx, projectCanvasEntity(entity), input.actorId, false);
     if (entity.kind === "link") await validateCanvasLinkEndpoints(tx, input.boardId, payload, false);
     const version = entity.version + 1;
     tx.update(app.canvasEntities, jazzCanvasStorageId(input.id), {
@@ -389,6 +404,7 @@ export async function deleteCanvasEntity(
           typeof end === "string" && canvasEntityIdPattern.test(end) && jazzCanvasStorageId(end) === key);
       })) throw new CanvasHierarchyConflict("ENTITY_HAS_LINKS");
     }
+    await recordNoteRevision(tx, projectCanvasEntity(entity), input.actorId, true);
     tx.delete(app.canvasEntities, jazzCanvasStorageId(input.id));
     const document = await tx.one(app.canvasDocumentTexts.where({ id: jazzCanvasStorageId(input.id) }));
     if (document && document.boardId === input.boardId) tx.delete(app.canvasDocumentTexts, document.id);

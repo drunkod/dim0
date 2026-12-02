@@ -12,6 +12,7 @@ import { z } from "zod";
 import { markdownNoteTypes } from "./canvas-note-create.ts";
 import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
+import { recordNoteRevision } from "./canvas-note-revisions.ts";
 import {
   checkAccess, jazzCanvasStorageId, projectCanvasEntity, validateCanvasPayload,
   CanvasPermissionDenied, CanvasConflict, CanvasInvalid,
@@ -166,6 +167,7 @@ export async function patchCanvasMarkdown(
     };
 
     validateCanvasPayload(input.boardId,"node",payload);
+    await recordNoteRevision(tx, old, input.actorId, false);
     // Preserve all other fields and synchronize the payload version.
     tx.update(app.canvasEntities,storageId,{
       payload,version:nextVersion,updatedBy:input.actorId
