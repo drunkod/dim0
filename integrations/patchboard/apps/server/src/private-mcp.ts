@@ -890,6 +890,10 @@ export function handlePrivateMcp(
       (await db.one(app.boards.where({id:profile.boardId})))?.ownerId!==actorId)){
       res.writeHead(401,{"cache-control":"no-store"});res.end();return;
     }
+    // A deleted Jazz board is inaccessible even during SQL grant cleanup.
+    if(await db.one(app.boardDeletionReceipts.where({id:(grant as VerifiedBoardGrant).boardId}))){
+      res.writeHead(401,{"cache-control":"no-store"});res.end();return;
+    }
     await executePrivateMcp(req, res, db, actorId, row.name, grantedScopes, grant, admission, readShutdown);
   })().catch(() => {
     if (!res.headersSent) res.writeHead(503, { "cache-control": "no-store" });
