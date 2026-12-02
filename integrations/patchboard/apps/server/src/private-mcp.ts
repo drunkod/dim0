@@ -6,7 +6,7 @@ import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchIn
 import { CanvasAppletInvalid } from "./canvas-applet-source.ts";
 import { learnCanvasDiagram, learnCanvasApplet, learnCanvasHtmlWidget } from "./canvas-authoring-guide.ts";
 import { arrangeCanvasNotes, arrangeNotesInput, canvasArrangeIdentity } from "./canvas-layout.ts";
-import { createAnswerDiagram, createAnswerDiagramInput, canvasAnswerDiagramIdentity, CanvasDiagramCanceled } from "./canvas-answer-diagram.ts";
+import { createAnswerDiagram, answerDiagramTransportInput, canvasAnswerDiagramIdentity, CanvasDiagramCanceled } from "./canvas-answer-diagram.ts";
 import { searchCanvasNotes, searchInput } from "./canvas-note-search.ts";
 import { createTypedCanvasNote, writeNoteInput, createCanvasFolder, createFolderInput } from "./canvas-note-create.ts";
 import { navigateCanvasFolder, navigateFolderInput } from "./canvas-folder-navigation.ts";
@@ -458,9 +458,9 @@ async function executePrivateMcp(
   },input.request_id,{tool:"format_canvas_entity",...(board_id===grant.boardId?{identity:canvasFormatIdentity(board_id,actorId,input)}:{})}));
 
   if(canWrite())mcpServer.registerTool("create_answer_diagram",{
-    description:"Atomically create 2-12 rectangle nodes and 1-30 links with automatic below-content layout. Supply a Mapify rooted tree or Schemify connected graph, stable caller UUIDs, explicit parent_id (folder or null for root) and request_id. Reuse the identical command on uncertain outcomes; a confirmed receipt returns original IDs. Changed input conflicts; a canceled request cannot commit. No model invocation.",
+    description:"Atomically create a Mapify rooted tree, Schemify connected graph, or Drawify drawing under one receipt. Drawify supplies 1-12 generated nodes with bounded explicit geometry/style and 0-30 styled links; positions receive only one translation below existing content. Use stable IDs, parent_id and request_id; reuse the identical command after uncertain outcomes. No model invocation.",
     annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true},
-    inputSchema:createAnswerDiagramInput.extend({board_id:boardId}),
+    inputSchema:answerDiagramTransportInput.extend({board_id:boardId}),
   },async({board_id,...input})=>withWriteLease(async()=>{
     if(!admitted("board:write"))return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
     if(board_id!==grant.boardId)return errorText("BOARD_ACCESS_DENIED");
