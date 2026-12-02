@@ -65,6 +65,11 @@ export function validateCanvasPayload(
   if (kind === "link" && (typeof obj.source !== "string" || typeof obj.target !== "string")) {
     throw new CanvasInvalid("Link must have source and target IDs");
   }
+  if(Object.hasOwn(obj,"sheetParentId")&&(typeof obj.sheetParentId!=="string"||
+      !canvasEntityIdPattern.test(obj.sheetParentId)||kind!=="node"||obj.type!=="note"||
+      !obj.style||typeof obj.style!=="object"||Array.isArray(obj.style)||!("type" in obj.style)||obj.style.type!=="sheet"||
+      Object.hasOwn(obj,"parentId")))
+    throw new CanvasInvalid("Invalid Sheet parent");
   const serialized = JSON.stringify(obj);
   if (!serialized || serialized.length > 128_000 ||
       JSON.parse(serialized) === null) {
@@ -156,6 +161,13 @@ export function isCanvasFolder(kind: CanvasEntityKind, payload: CanvasPayload): 
     typeof style === "object" && !Array.isArray(style) && style.type === "folder";
 }
 
+/** Identify canonical sheet notes, which are pages rather than canvas folders. */
+export function isCanvasSheet(kind: CanvasEntityKind, payload: CanvasPayload): boolean {
+  const style = payload.style;
+  return kind === "node" && payload.type === "note" && !!style &&
+    typeof style === "object" && !Array.isArray(style) && style.type === "sheet";
+}
+
 /** Resolve a root-to-folder path under a caller's already-checked board access. */
 export async function resolveCanvasFolderPath(reader: Pick<Db, "one">, boardId: string, target: string | null) {
   const path: CanvasEntity[] = [];
@@ -181,6 +193,31 @@ export async function resolveCanvasFolderPath(reader: Pick<Db, "one">, boardId: 
 /** Validate new parent and folder count inside the same insert transaction. */
 export async function validateCanvasCreatePlacement(reader: Pick<Db, "one" | "all">, boardId: string,
   kind: CanvasEntityKind, payload: CanvasPayload) {
+  if (Object.hasOwn(payload, "sheetParentId")) {
+    const sheetParent = payload.sheetParentId;
+    if (typeof sheetParent !== "string" || !canvasEntityIdPattern.test(sheetParent) ||
+        !isCanvasSheet(kind, payload) || Object.hasOwn(payload, "parentId") || sheetParent === payload.id)
+      throw new CanvasInvalid("Invalid Sheet parent");
+    const seen = new Set([jazzCanvasStorageId(payload.id as string)]);
+    let cursor: string | null = sheetParent;
+    let depth = 1;
+    while (cursor !== null) {
+      const key = jazzCanvasStorageId(cursor);
+      if (seen.has(key) || depth > 16) throw new CanvasInvalid("Invalid Sheet depth or cycle");
+      seen.add(key);
+      const row = await reader.one(app.canvasEntities.where({ id: key }));
+      if (!row || row.boardId !== boardId) throw new CanvasInvalid("Sheet parent must belong to this board");
+      const parent = projectCanvasEntity(row);
+      if (!isCanvasSheet(parent.kind, parent.payload)) throw new CanvasInvalid("Sheet parent must be a Sheet");
+      if(depth===1)payload.sheetParentId=parent.id;
+      const next = parent.payload.sheetParentId;
+      if (next != null && (typeof next !== "string" || !canvasEntityIdPattern.test(next)))
+        throw new CanvasInvalid("Invalid Sheet parent");
+      cursor = typeof next === "string" ? next : null;
+      depth++;
+    }
+    return;
+  }
   const parent = payload.parentId;
   if (parent != null && typeof parent !== "string") throw new CanvasInvalid("Invalid folder parent");
   const path = await resolveCanvasFolderPath(reader, boardId, parent ?? null);
@@ -225,6 +262,8 @@ async function validateCanvasLinkEndpoints(reader: Pick<Db, "one">, boardId: str
     if (!row || row.boardId !== boardId) throw new CanvasPermissionDenied();
     if (row.kind !== "node") throw new CanvasInvalid("Link endpoint must be a node");
     const node = projectCanvasEntity(row);
+    if (isCanvasSheet(node.kind, node.payload) && Object.hasOwn(node.payload, "sheetParentId"))
+      throw new CanvasInvalid("Nested Sheets cannot be link endpoints");
     payload[field] = node.id;
     endpoints.push(node);
   }
@@ -260,7 +299,7 @@ export async function createCanvasEntity(
     input.beforeWriteSubmit?.();
     if (await tx.one(app.canvasEntities.where({ id: storageId }))) throw new CanvasConflict();
     if (input.kind === "link") await validateCanvasLinkEndpoints(tx, input.boardId, payload, input.inferLinkParent === true);
-    if (payload.parentId != null || isCanvasFolder(input.kind, payload))
+    if (Object.hasOwn(payload, "sheetParentId") || payload.parentId != null || isCanvasFolder(input.kind, payload))
       await validateCanvasCreatePlacement(tx, input.boardId, input.kind, payload);
     input.beforeWriteSubmit?.();
     tx.insert(app.canvasEntities, {
@@ -295,6 +334,15 @@ export async function updateCanvasEntity(
       throw new CanvasHierarchyConflict("USE_MOVE_CANVAS_ENTITIES");
     if (isCanvasFolder(entity.kind, previous) !== isCanvasFolder(entity.kind, input.payload))
       throw new CanvasHierarchyConflict("FOLDER_TYPE_IMMUTABLE");
+    if (previous.sheetParentId !== input.payload.sheetParentId)
+      throw new CanvasInvalid("Sheet parent is immutable");
+    if (Object.hasOwn(previous, "sheetParentId") && !isCanvasSheet(entity.kind, input.payload))
+      throw new CanvasInvalid("Nested Sheet type is immutable");
+    if (isCanvasSheet(entity.kind, previous) && !isCanvasSheet(entity.kind, input.payload)) {
+      const children = await tx.all(app.canvasEntities.where({ boardId: input.boardId, kind: "node" }));
+      if (children.some(row => typeof projectCanvasEntity(row).payload.sheetParentId==="string" && jazzCanvasStorageId(projectCanvasEntity(row).payload.sheetParentId as string) === jazzCanvasStorageId(input.id)))
+        throw new CanvasHierarchyConflict("FOLDER_TYPE_IMMUTABLE");
+    }
     const payload = { ...input.payload };
     if (entity.kind === "link") await validateCanvasLinkEndpoints(tx, input.boardId, payload, false);
     const version = entity.version + 1;
@@ -326,6 +374,11 @@ export async function deleteCanvasEntity(
         return typeof parent === "string" && canvasEntityIdPattern.test(parent) &&
           jazzCanvasStorageId(parent) === key;
       })) throw new CanvasHierarchyConflict("FOLDER_NOT_EMPTY");
+    }
+    if (isCanvasSheet(entity.kind, projectCanvasEntity(entity).payload)) {
+      const rows = await tx.all(app.canvasEntities.where({ boardId: input.boardId, kind: "node" }));
+      if (rows.some(row => typeof projectCanvasEntity(row).payload.sheetParentId==="string" && jazzCanvasStorageId(projectCanvasEntity(row).payload.sheetParentId as string) === jazzCanvasStorageId(input.id)))
+        throw new CanvasHierarchyConflict("FOLDER_NOT_EMPTY");
     }
     if (entity.kind === "node") {
       const links = await tx.all(app.canvasEntities.where({ boardId: input.boardId, kind: "link" }));
