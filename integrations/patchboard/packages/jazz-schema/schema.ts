@@ -7,7 +7,7 @@ import { schema as s } from "jazz-tools";
  */
 export const schema = s.defineSchema({
   boards: s.table(
-    { title: s.string(), ownerId: s.uuid() },
+    { title: s.string(), ownerId: s.uuid(), titleVersion: s.int().default(1), titleOrigin: s.enum("default", "user", "auto").default("user") },
     {
       membersViaBoard: s.reverse("boardMembers", "board"),
       shapesViaBoard: s.reverse("shapes", "board"),
@@ -79,6 +79,12 @@ export const schema = s.defineSchema({
     committedVersion: s.int(), result: s.json(),
   }, { workspace: s.rel("workspaces", "workspaceId") })
     .indexOnly(["workspaceId", "actorId", "requestId"]),
+  /** Server-only versioned board title receipt, bound to verified actor. */
+  boardTitleReceipts: s.table({
+    boardId: s.uuid(), actorId: s.uuid(), requestId: s.string(), fingerprint: s.string(),
+    title: s.string(), titleVersion: s.int(),
+    titleOrigin: s.enum("default", "user", "auto"), changed: s.boolean(),
+  }, { board: s.rel("boards", "boardId") }).indexOnly(["boardId", "actorId", "requestId"]),
   boardMembers: s.table(
     {
       boardId: s.uuid(), userId: s.uuid(),
@@ -354,6 +360,7 @@ export const permissions = definePermissions({
     update: false,
     delete: (row) => owned(row.boardId),
   },
+  boardTitleReceipts: { read: false, insert: false, update: false, delete: false },
   boardMemberRoleReceipts: {
     read: false, insert: false, update: false, delete: false,
   },
