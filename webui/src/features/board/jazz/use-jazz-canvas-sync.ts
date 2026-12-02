@@ -10,6 +10,7 @@ import { setGenerationActive } from "../harness/canvas/generation-barrier"
 import { applyGraphToStore } from "../harness/persist/snapshot-load"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { JazzNoteOutbox } from "./jazz-note-outbox"
+import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
 import type { JazzNoteOutboxScope } from "./jazz-note-outbox"
 import type { JazzNoteOutboxRecord } from "@/features/board/persist/local/idb"
 import {
@@ -17,7 +18,6 @@ import {
   createJazzCanvasEntity,
   deleteJazzCanvasEntity,
   loadJazzCanvas,
-  patchJazzCanvasMarkdown,
   splitJazzCanvasEntities,
   subscribeJazzCanvas,
   updateJazzCanvasEntity,
@@ -76,6 +76,8 @@ export function useJazzCanvasSync(
     let blocked = false
     let accessClosed = false
     let busy = false
+    let positionFence = false
+    let snapshotRole: BoardRole = null
     let debounce: ReturnType<typeof setTimeout> | null = null
     let appliedSignature: string | null = null
     let readSequence = 0
@@ -125,11 +127,11 @@ export function useJazzCanvasSync(
     }
 
     const conflictMessage = "Editing suspended. Another editor changed this note first. Your Markdown draft is saved on this device. Copy local draft before refreshing. No changes were automatically overwritten."
-    const suspendForConflict = (): void => {
+    const suspendForConflict = (position = false): void => {
       if (disposed || accessClosed || blocked) return
       blocked = true
       callbacksRef.current.onRole("viewer")
-      callbacksRef.current.onError(conflictMessage)
+      callbacksRef.current.onError(position ? "Position draft needs attention. Recover it in the downloaded board. No changes were automatically overwritten." : conflictMessage)
     }
 
     callbacksRef.current.onRole(null)
@@ -170,7 +172,9 @@ export function useJazzCanvasSync(
       const generating = snapshot.generation?.active === true
       if (generating) setGenerationActive(store, true)
       const hasConflict = drafts.some((row) => row.state === "conflict")
-        const signature = snapshot.role + ":" + snapshot.entities
+        positionFence = drafts.some(row => "position" in row.patch)
+      snapshotRole = snapshot.role ?? "viewer"
+      const signature = snapshot.role + ":" + JSON.stringify(drafts.map(row=>[row.id,row.state])) + ":" + snapshot.entities
         .map(({ id, version }) => `${id}:${version}`).sort().join("|")
       if (hydrated && signature === appliedSignature && !hasConflict) {
         if (!generating) setGenerationActive(store, false)
@@ -185,7 +189,7 @@ export function useJazzCanvasSync(
       const noteById = new Map(scopedNotes.map((note) => [String(note.id), note]))
       for (const draft of drafts) {
         const note = noteById.get(draft.entityId)
-        if (!note || note.type !== "note") continue
+        if (!note || note.type !== "note" || !("content_markdown" in draft.patch)) continue
         const content = note.content
         note.content = {
           ...(content && typeof content === "object" && !Array.isArray(content)
@@ -198,7 +202,7 @@ export function useJazzCanvasSync(
         type: "graph",
         nodes: scopedNotes as unknown as NonNullable<Graph["nodes"]>,
         edges: scopedLinks as unknown as NonNullable<Graph["edges"]>,
-        readonly: snapshot.role === "viewer" || hasConflict,
+        readonly: snapshot.role === "viewer" || hasConflict || positionFence,
         visibility: "private",
         createdAt: new Date(0).toISOString(),
       }
@@ -217,12 +221,12 @@ export function useJazzCanvasSync(
       if (!generating) setGenerationActive(store, false)
       versions.clear()
       for (const record of snapshot.entities) versions.set(record.id, record)
-      if (!hasConflict) callbacksRef.current.onRole(snapshot.role ?? "viewer")
+      if (!hasConflict) callbacksRef.current.onRole(positionFence ? "viewer" : snapshotRole)
       if (!hydrated) {
         hydrated = true
         callbacksRef.current.onReady()
       }
-      if (hasConflict) suspendForConflict()
+      if (hasConflict) suspendForConflict(drafts.some(row=>"position" in row.patch))
       return true
     }
 
@@ -236,9 +240,24 @@ export function useJazzCanvasSync(
         const queued = await pendingJournal()
         const { outbox, scope } = await getOutbox()
         if (disposed || accessClosed || blocked) return
+        const hasPosition = queued.some(entry=>"position" in entry.patch)
         if (queued.some((entry) => entry.state === "conflict")) {
-          suspendForConflict()
+          suspendForConflict(hasPosition)
           return
+        }
+        if (hasPosition) {
+          positionFence = true
+          callbacksRef.current.onRole("viewer")
+          if (dirty.size > 0) {
+            blocked = true
+            callbacksRef.current.onError("Position draft pending sync. Recover it in the downloaded board before editing. Copy unsaved local changes before leaving.")
+            return
+          }
+          if (snapshotRole === "viewer") {
+            for (const entry of queued) if ("position" in entry.patch) await outbox.markConflict(entry)
+            suspendForConflict(true)
+            return
+          }
         }
         if (queued.length === 0 && dirty.size === 0) return
         if (queued.length > 0) {
@@ -252,15 +271,20 @@ export function useJazzCanvasSync(
         for (const entry of queued) {
           if (disposed || accessClosed || blocked) return
           try {
-            const receipt = await patchJazzCanvasMarkdown(
-              boardId, entry.entityId, entry.expectedVersion, entry.requestId, entry.patch,
-            )
-            await outbox.acknowledge(entry, receipt)
-            if (!disposed && !accessClosed) versions.set(entry.entityId, receipt)
+            const submitted = await submitJazzNoteOutboxEntry(entry)
+            if (submitted.kind === "position") {
+              await outbox.acknowledge(entry, submitted.receipt.entities[0])
+              // A formatting receipt contains metadata only. Refresh canonical
+              // geometry and version before allowing any generic canvas write.
+              appliedSignature = null
+              return
+            }
+            await outbox.acknowledge(entry, submitted.record)
+            if (!disposed && !accessClosed) versions.set(entry.entityId, submitted.record)
           } catch (error) {
-            if (error instanceof JazzCanvasApiError && error.status === 409) {
+            if (error instanceof JazzCanvasApiError && (error.status === 409 || "position" in entry.patch && [403,404].includes(error.status))) {
               await outbox.markConflict(entry)
-              suspendForConflict()
+              suspendForConflict("position" in entry.patch)
             } else {
               callbacksRef.current.onConnection?.("reconnecting")
             }
@@ -367,7 +391,7 @@ export function useJazzCanvasSync(
     const onLocalChange = store.subscribe("change", (batch) => {
       // Undo/redo and durable subtree operations use "history" origin.
       // Only remote hydration is excluded from persistence.
-      if (!hydrated || blocked || batch.origin === "remote") return
+      if (!hydrated || blocked || positionFence || batch.origin === "remote") return
       let hasGenericChanges = false
       for (const op of batch.ops) {
         if (op.type === "node.add" || op.type === "node.remove") {
