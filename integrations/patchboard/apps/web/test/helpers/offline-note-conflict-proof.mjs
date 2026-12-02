@@ -10,7 +10,8 @@ export async function runOfflineNoteConflictProof({owner,editor,board,origin,api
   const title="Offline conflict fixture",initialBody="Original common body";
   const ownerDraft="Owner offline draft retained",editorBody="Editor committed competing body";
   const boardUrl=origin+"/boards/"+board,fixture=noteId;
-  const traces=[],requests=new Map(),clipboardResult={available:false,verified:false};
+  const traces=[],requests=new Map();
+  let clipboardResult={available:false,verified:false};
   let stage="invite independent editor",baseline,remote,originalRow,conflictRow,ownerClient,editorClient,error;
 
   const observe=(person,who)=>{
