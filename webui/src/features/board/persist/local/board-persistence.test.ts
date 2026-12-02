@@ -5,6 +5,7 @@ import type { OpBatch } from "@canvas-harness/core"
 import { addEdge, addNode, comparable, freshStore, resetIdb } from "@/test/canvas"
 import { BoardPersistence } from "./board-persistence"
 import { contentToScene, readContent } from "./codec"
+import { InMemoryEngine } from "./in-memory-engine"
 
 
 beforeEach(() => {
@@ -163,6 +164,80 @@ describe("BoardPersistence", () => {
 
     const content = await p.load()
     expect(content.nodes.filter((n) => n.id === "n1")).toHaveLength(1)
+    p.close()
+  })
+
+
+  it("allocates distinct seq values in concurrent IndexedDB connections", async () => {
+    const first = new BoardPersistence("b", { debounceMs: 60_000 })
+    const second = new BoardPersistence("b", { debounceMs: 60_000 })
+    await Promise.all([first.init(),second.init()])
+    const a = freshStore("a")
+    const b = freshStore("b")
+    first.attach(a);second.attach(b)
+    addNode(a,"a1");addNode(b,"b1")
+    await Promise.all([first.flush(),second.flush()])
+    const captured=await first.capture()
+    expect(captured.seq).toBe(2)
+    expect(captured.content.nodes.map(n=>n.id).sort()).toEqual(["a1","b1"])
+    const peer=captureRemoteBatch(s=>addNode(s,"peer"))
+    first.recordRemote(peer);second.recordRemote(peer)
+    await Promise.all([first.flush(),second.flush()])
+    const after=await second.capture()
+    expect(after.seq).toBe(3)
+    expect(after.content.nodes.map(n=>n.id).sort()).toEqual(["a1","b1","peer"])
+    first.close();second.close()
+  })
+
+  it("does not regress a newer durable snapshot",async()=>{
+    const first=new BoardPersistence("b"),second=new BoardPersistence("b")
+    await Promise.all([first.init(),second.init()])
+    const a=freshStore("a");first.attach(a);addNode(a,"before");await first.flush()
+    const old=await second.capture()
+    addNode(a,"after");await first.flush();await first.compact()
+    await expect(second.foldBase(old.content,old.seq)).rejects.toThrow("newer board snapshot")
+    expect((await second.capture()).content.nodes.map(n=>n.id).sort()).toEqual(["after","before"])
+    first.close();second.close()
+  })
+
+  it("captures a consistent tail while another instance compacts", async () => {
+    const engine = new InMemoryEngine()
+    const first = new BoardPersistence("b", { engine })
+    const second = new BoardPersistence("b", { engine })
+    const store = freshStore("a")
+    first.attach(store)
+    addNode(store, "before")
+    await first.flush()
+
+    const [captured] = await Promise.all([second.capture(), first.compact()])
+    expect(captured.seq).toBe(1)
+    expect(captured.content.nodes.map((n) => n.id)).toContain("before")
+  })
+
+
+  it("retries a failed append and dedupes against persisted ids", async () => {
+    class FailFirstAppend extends InMemoryEngine {
+      private fail = true
+
+      async tx<R>(collections: Parameters<InMemoryEngine["tx"]>[0], fn: Parameters<InMemoryEngine["tx"]>[1]): Promise<R> {
+        if (this.fail && collections.includes("oplog")) {
+          this.fail = false
+          throw new Error("simulated write failure")
+        }
+        return super.tx(collections, fn) as Promise<R>
+      }
+    }
+    const engine = new FailFirstAppend()
+    const p = new BoardPersistence("b", { engine, debounceMs: 60_000 })
+    const store = freshStore("a")
+    p.attach(store)
+    addNode(store, "retry")
+
+    await expect(p.flush()).rejects.toThrow("simulated write failure")
+    p.recordRemote(captureRemoteBatch((s) => addNode(s, "persisted")))
+    await p.flush()
+    const content = await p.load()
+    expect(content.nodes.map((n) => n.id).sort()).toEqual(["persisted", "retry"])
     p.close()
   })
 

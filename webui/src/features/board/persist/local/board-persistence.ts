@@ -91,9 +91,11 @@ export class BoardPersistence {
    */
   async setServerSeq(localSeq: number, serverSeq: number): Promise<void> {
     const engine = this.requireEngine()
-    const rec = await engine.get<OplogRecord>("oplog", [this.boardId, localSeq])
-    if (!rec || rec.serverSeq !== undefined) return
-    await engine.put<OplogRecord>("oplog", { ...rec, serverSeq })
+    await engine.tx(["oplog"],async t=>{
+      const rec = await t.get<OplogRecord>("oplog", [this.boardId, localSeq])
+      if (!rec || rec.serverSeq !== undefined) return
+      await t.put<OplogRecord>("oplog", { ...rec, serverSeq })
+    })
   }
 
 
@@ -111,22 +113,32 @@ export class BoardPersistence {
   private enqueue(batch: OpBatch, serverSeq?: number): void {
     this.pending.push({ batch, serverSeq })
     if (this.timer === null) {
-      this.timer = setTimeout(() => this.flushPending(), this.debounceMs)
+      this.timer = setTimeout(() => { void this.flush().catch(() => { /* Keep pending batches for explicit retry. */ }) }, this.debounceMs)
     }
   }
 
 
   /** Resolve once all buffered + queued appends have been written. */
   async flush(): Promise<void> {
-    this.flushPending()
-    await this.queue
+    if (this.timer !== null) { clearTimeout(this.timer); this.timer = null }
+    // Drain in order; a failed write retains the same immutable batch at the
+    // head. Later flushes can retry without losing or overtaking it.
+    const run = this.queue.catch(() => undefined).then(async () => {
+      while (this.pending.length) {
+        const entry=this.pending[0]!
+        await this.append(entry.batch,entry.serverSeq)
+        this.pending.shift()
+      }
+    })
+    this.queue=run
+    await run
   }
 
 
   /** Load the board's full content, syncing internal seq + dedupe cursors. */
   async load(): Promise<BoardContent> {
     const { content, seq } = await this.materialize()
-    this.seq = seq
+    this.seq = Math.max(this.seq,seq)
     return content
   }
 
@@ -138,7 +150,7 @@ export class BoardPersistence {
   async compact(): Promise<void> {
     const { content, seq } = await this.materialize()
     await this.writeSnapshot(content, seq)
-    this.seq = seq
+    this.seq = Math.max(this.seq,seq)
   }
 
 
@@ -186,33 +198,35 @@ export class BoardPersistence {
    */
   protected async writeSnapshot(content: BoardContent, seq: number): Promise<void> {
     await this.requireEngine().tx(["snapshots", "oplog"], async (t) => {
+      const current=await t.get<SnapshotRecord>("snapshots",this.boardId)
+      if(current && current.seq>seq)throw new Error("Cannot replace a newer board snapshot")
       await t.put<SnapshotRecord>("snapshots", { content, seq }, this.boardId)
       await t.delete("oplog", { lower: [this.boardId, 0], upper: [this.boardId, seq] })
     })
   }
 
 
-  /** Drain buffered batches into the serialized append queue. */
-  private flushPending(): void {
-    if (this.timer !== null) {
-      clearTimeout(this.timer)
-      this.timer = null
-    }
-    if (this.pending.length === 0) return
-    const batches = this.pending
-    this.pending = []
-    for (const entry of batches) {
-      this.queue = this.queue.then(() => this.append(entry.batch, entry.serverSeq))
-    }
-  }
-
-
   /** Append one batch to the oplog (assigns next seq; de-dupes by batch id). */
   private async append(batch: OpBatch, serverSeq?: number): Promise<void> {
-    if (this.seen.has(batch.id)) return
+    if(this.seen.has(batch.id))return
+    const seq = await this.requireEngine().tx(["snapshots", "oplog"], async (t) => {
+      const snap = await t.get<SnapshotRecord>("snapshots", this.boardId)
+      const records = await t.list<OplogRecord>("oplog", {
+        range: { lower: [this.boardId, (snap?.seq ?? 0) + 1], upper: [this.boardId, Number.MAX_SAFE_INTEGER] },
+      })
+      const duplicate = records.find((r) => r.batch.id === batch.id)
+      if (duplicate) return undefined
+      const tailSeq = records.reduce((max, r) => Math.max(max, r.seq), snap?.seq ?? 0)
+      const nextSeq = Math.max(this.seq,tailSeq) + 1
+      await t.put<OplogRecord>("oplog", { boardId: this.boardId, seq: nextSeq, batch, serverSeq })
+      return nextSeq
+    })
+    if (seq === undefined) {
+      this.seen.add(batch.id)
+      return
+    }
     this.seen.add(batch.id)
-    this.seq += 1
-    await this.requireEngine().put<OplogRecord>("oplog", { boardId: this.boardId, seq: this.seq, batch, serverSeq })
+    this.seq = Math.max(this.seq, seq)
   }
 
 
@@ -222,12 +236,16 @@ export class BoardPersistence {
    */
   private async materialize(): Promise<{ content: BoardContent; seq: number }> {
     const engine = this.requireEngine()
-    const snap = await engine.get<SnapshotRecord>("snapshots", this.boardId)
+    const { snap, records } = await engine.tx(["snapshots", "oplog"], async (t) => {
+      const snapshot = await t.get<SnapshotRecord>("snapshots", this.boardId)
+      const baseSeq = snapshot?.seq ?? 0
+      const tail = await t.list<OplogRecord>("oplog", {
+        range: { lower: [this.boardId, baseSeq], upper: [this.boardId, Number.MAX_SAFE_INTEGER], lowerOpen: true },
+      })
+      return { snap: snapshot, records: tail }
+    })
     const base = snap?.content ?? emptyContent()
     const baseSeq = snap?.seq ?? 0
-    const records = await engine.list<OplogRecord>("oplog", {
-      range: { lower: [this.boardId, baseSeq], upper: [this.boardId, Number.MAX_SAFE_INTEGER], lowerOpen: true },
-    })
     const seq = records.length > 0 ? records[records.length - 1].seq : baseSeq
     if (records.length === 0) return { content: base, seq }
     // Replay in relay (`serverSeq`) order so a reload converges the same way live
@@ -240,10 +258,11 @@ export class BoardPersistence {
     })
     const store = createCanvasStore({ initial: contentToScene(base) })
     for (const r of ordered) {
-      this.seen.add(r.batch.id)
       store.applyBatch({ ...r.batch, origin: "remote" })
     }
     pruneDanglingEdges(store)
+    for (const r of records) this.seen.add(r.batch.id)
+    this.seq = Math.max(this.seq, seq)
     return { content: readContent(store), seq }
   }
 
