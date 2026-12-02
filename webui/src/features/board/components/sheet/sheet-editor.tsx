@@ -11,10 +11,11 @@ type SheetEditorProps = {
   parentNoteId?: string | null
   /** Optional content rendered above the prose, inside the editor's scroll. */
   bodyHeader?: React.ReactNode
+  editable?: boolean
 }
 
 
-export const SheetEditor = ({ value, onSave, className, pageProvider, parentNoteId, bodyHeader }: SheetEditorProps) => {
+export const SheetEditor = ({ value, onSave, className, pageProvider, parentNoteId, bodyHeader, editable = true }: SheetEditorProps) => {
   return (
     <div
       className={cn("h-full w-full", className)}
@@ -27,6 +28,7 @@ export const SheetEditor = ({ value, onSave, className, pageProvider, parentNote
         pageProvider={pageProvider}
         parentNoteId={parentNoteId}
         bodyHeader={bodyHeader}
+        editable={editable}
       />
     </div>
   )
