@@ -76,7 +76,7 @@ export function FolderView({ id }: FolderViewProps) {
       className="pointer-events-none relative h-full w-full select-none"
       data-folder-label-edit-guard="true"
     >
-      <div className="absolute inset-0">
+      <div className="absolute inset-x-0 top-0 bottom-6">
         <FolderSilhouette />
       </div>
 
@@ -90,11 +90,12 @@ export function FolderView({ id }: FolderViewProps) {
       <div
         data-folder-label-edit="true"
         className={cn(
-          "absolute left-1/2 top-full z-20 mt-2 w-full -translate-x-1/2",
+          "absolute inset-x-1 bottom-0 z-20 h-6 overflow-hidden",
           "pointer-events-auto",
         )}
       >
         <NodeTitleCaption
+          maxLines={1}
           nodeId={id}
           label={label}
           placeholder="Untitled folder"

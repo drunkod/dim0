@@ -149,7 +149,7 @@ export function AppletNodeView({ id }: AppletViewProps) {
     // on the applet view only, rather than on the shared node-view wrapper.
     <div ref={wrapRef} data-node-id={noteId} className="pointer-events-none relative h-full w-full select-none">
       <div
-        className="absolute inset-0 flex flex-col overflow-hidden rounded-2xl border border-border bg-background px-2 pb-2 pt-10"
+        className="absolute inset-x-0 top-0 bottom-6 flex flex-col overflow-hidden rounded-2xl border border-border bg-background px-2 pb-2 pt-10"
         // Retained-but-off-screen: keep the live tree mounted (no re-interpret) but skip
         // its paint/layout — restores instantly on return, no re-mount flash. A selected
         // applet stays painted so its interaction never blanks.
@@ -198,8 +198,9 @@ export function AppletNodeView({ id }: AppletViewProps) {
         onExpand={canEdit ? () => openNodeSurface(noteId, "applet") : undefined}
       />
 
-      <div className="pointer-events-auto absolute left-1/2 top-full z-20 mt-2 w-full -translate-x-1/2">
+      <div className="pointer-events-auto absolute inset-x-1 bottom-0 z-20 h-6 overflow-hidden">
         <NodeTitleCaption
+          maxLines={1}
           nodeId={id}
           label={label}
           placeholder="Untitled applet"
