@@ -161,7 +161,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         const activeThreads = [...new Map(all.filter(thread=>!thread.deleted).map(thread=>[thread.threadId,thread])).values()]
         setThreads(activeThreads)
         if (activeThreads.length) {
-          const chosen = activeThreads[0]!
+          const chosen = activeThreads[0]
           const result = await readScopedJazzThread(scope,chosen.threadId)
           if (cancelled || !alive.current || generation.current !== run) return
           scope.conversationId = chosen.threadId
@@ -336,7 +336,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         threadQueue.current = queued.then(() => undefined, () => undefined)
         const authoritative = await queued
         checkScope()
-        if (isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setMessages(jazzThreadMessagesFromWire(authoritative.messages,conversation,conversation.conversationId!))
+        if (isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setMessages(jazzThreadMessagesFromWire(authoritative.messages,conversation,conversation.conversationId))
       }
       await persist()
       if(isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current))setPrompt("")
@@ -639,10 +639,10 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
               if(remaining[0]) {
                 const read=await readScopedJazzThread(base,remaining[0].threadId)
                 if (!isJazzThreadOriginSelected(origin,selectedThreadRef.current)) return
-                const nextScope={...account.current!,conversationId:remaining[0].threadId}
+                const nextScope={...account.current,conversationId:remaining[0].threadId}
                 account.current=nextScope;threadVersions.current.set(remaining[0].threadId,read.thread.version);updateSelectedThread(remaining[0].threadId);setMessages(jazzThreadMessagesFromWire(read.messages,nextScope,remaining[0].threadId))
               } else {
-                const base=account.current!
+                const base=account.current
                 const legacy=await loadJazzChat({...base,conversationId:undefined})
                 if (!isJazzThreadOriginSelected(origin,selectedThreadRef.current)) return
                 account.current={...base,conversationId:undefined};updateSelectedThread(null);setLegacyAvailable(legacy.length>0);setMessages(legacy)

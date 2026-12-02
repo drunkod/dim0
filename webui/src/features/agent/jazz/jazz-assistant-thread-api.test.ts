@@ -1,3 +1,8 @@
+function requireStringBody(body: unknown): string {
+  if(typeof body!=="string")throw new Error("Expected serialized request body")
+  return body
+}
+
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { jazzThreadScope, jazzMessage, withJazzToolResult } from "./jazz-chat-history"
 import { createJazzAssistantThread, isJazzThreadOriginSelected, jazzThreadMessagesFromWire, jazzThreadMessagesToWire, listJazzAssistantThreads, mutateJazzAssistantThread, readJazzAssistantThread } from "./jazz-assistant-thread-api"
@@ -27,7 +32,7 @@ describe("private Jazz assistant thread API", () => {
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ credentials: "same-origin", cache: "no-store" })
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ thread, replayed: true }), { status: 200 }))
     await createJazzAssistantThread({ threadId, scopeKey: "global", label: "New chat", requestId: "create-1" })
-    expect(JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body))).toEqual({ threadId, scopeKey: "global", label: "New chat", requestId: "create-1" })
+    expect(JSON.parse(requireStringBody(fetchMock.mock.calls.at(-1)?.[1]?.body))).toEqual({ threadId, scopeKey: "global", label: "New chat", requestId: "create-1" })
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ thread, messages: [] }), { status: 200 }))
     await readJazzAssistantThread(threadId)
     expect(fetchMock.mock.calls.at(-1)?.[0]).toBe(`/patchboard-private/api/assistant/threads/read?thread_id=${threadId}`)
@@ -44,7 +49,7 @@ describe("private Jazz assistant thread API", () => {
     const command = {threadId,expectedVersion:3,requestId:"stable-request",change:{kind:"merge" as const,messages:jazzThreadMessagesToWire([jazzMessage(scope,"user","hello")],threadId)}}
     await mutateJazzAssistantThread(command)
     await mutateJazzAssistantThread(command)
-    const bodies = fetchMock.mock.calls.map(call => JSON.parse(String(call[1]?.body)))
+    const bodies = fetchMock.mock.calls.map(call => JSON.parse(requireStringBody(call[1]?.body)))
     expect(bodies[0]).toEqual(bodies[1])
     expect(bodies[1]).toEqual(command)
   })

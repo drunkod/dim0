@@ -44,6 +44,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export function jazzThreadMessagesToWire(messages: readonly (ChatMessage & { order?: number })[], threadId: string): WireMessage[] {
   if (!UUID.test(threadId)) throw new Error("Invalid assistant thread ID")
   return messages.map(({ chatUid: _chatUid, streaming: _streaming, order: _order, ...message }) => {
+    void _chatUid; void _streaming; void _order
     const wire = { ...message, chatUid: threadId }
     const inspect = (value: unknown): void => {
       if (Array.isArray(value)) { value.forEach(inspect); return }
