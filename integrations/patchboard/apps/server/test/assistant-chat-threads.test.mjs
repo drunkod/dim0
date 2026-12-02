@@ -49,6 +49,17 @@ try{
     await server.close();server=await open();
     assert.equal((await readAssistantThread(server.db,owner,thread)).messages.length,2);
   });
+  await test("large native tool trace survives the durable transcript without truncation",async()=>{
+    const large={...message(randomUUID(),"",second),role:"assistant",properties:{reasoning:{type:"reasoning",reasoning:[{type:"tool_call",id:randomUUID(),name:"list_canvas_entities",thought:"",arguments:{input:{limit:500}},output:JSON.stringify({entities:Array.from({length:500},()=>({id:randomUUID(),body:"x".repeat(350)}))}),state:"completed",eventMessages:[]}]}}};
+    assert.ok(Buffer.byteLength(JSON.stringify(large))>64*1024);
+    const command={threadId:second,expectedVersion:1,requestId:"large-trace",change:{kind:"merge",messages:[large]}};
+    const result=await mutateAssistantThread(server.db,owner,command);
+    assert.deepEqual((await readAssistantThread(server.db,owner,second)).messages,[large]);
+    assert.deepEqual(await mutateAssistantThread(server.db,owner,command),{...result,replayed:true});
+    const excessive={...large,content:{markdown:"x".repeat(800*1024)}};
+    await assert.rejects(()=>mutateAssistantThread(server.db,owner,{...command,expectedVersion:2,requestId:"over-limit",change:{kind:"merge",messages:[excessive]}}),/MESSAGE_TOO_LARGE/);
+    assert.equal((await readAssistantThread(server.db,owner,second)).thread.version,2);
+  });
   await test("rename/delete are account scoped and tombstones cannot resurrect",async()=>{
     const current=(await readAssistantThread(server.db,owner,thread)).thread;
     await mutateAssistantThread(server.db,owner,{threadId:thread,expectedVersion:current.version,requestId:"rename-1",change:{kind:"rename",label:"Renamed"}});
