@@ -25,8 +25,9 @@ const isSafeNote=(entry:{kind:"node"|"link";payload:CanvasPayload})=>{
   const p=entry.payload,style=p.style;
   return entry.kind==="node"&&p.type==="note"&&p.parentId==null&&!Object.hasOwn(p,"sheetParentId")&&
     !!style&&typeof style==="object"&&!Array.isArray(style)&&
-    ["rectangle","ellipse","diamond","text","sticky","note"].includes(String(style.type))&&
-    (!Array.isArray(style.groupIds)||style.groupIds.length===0);
+    ["rectangle","ellipse","diamond","text","sticky","note","sheet"].includes(String(style.type))&&
+    (!Array.isArray(style.groupIds)||style.groupIds.length===0)&&
+    !/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(p));
 };
 const normalize=(payload:CanvasPayload,version:number)=>({...payload,version});
 const snapshotDigest=(rows:SnapshotEntry[])=>digest(rows.slice().sort((a,b)=>String(a.payload.id).localeCompare(String(b.payload.id))));

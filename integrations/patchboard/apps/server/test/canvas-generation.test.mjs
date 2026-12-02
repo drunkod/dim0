@@ -65,4 +65,3 @@ test("a generation beginning during an earlier snapshot conservatively holds the
   assert.equal(reads, 2)
   assert.equal(snapshot.generation.active, true)
 }))
-
