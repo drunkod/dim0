@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import type { BoardContent } from "@/features/board/model"
-import { adoptCapturedJazzBoard, jazzAdoptionPayload, type JazzBoardAdoptionDependencies, type JazzAdoptionCommand } from "./jazz-board-adoption"
+import { adoptCapturedJazzBoard, jazzAdoptionPayload, reconcileCapturedJazzBoardTail, type JazzBoardAdoptionDependencies, type JazzAdoptionCommand, type JazzAdoptionReconcileJournal, type JazzBoardReconcileDependencies } from "./jazz-board-adoption"
 
 const board = (nodes: BoardContent["nodes"] = [], edges: BoardContent["edges"] = []): BoardContent => ({
   schemaVersion: 1 as BoardContent["schemaVersion"], nodes, edges, groups: [],
@@ -94,6 +94,32 @@ describe("Jazz board adoption", () => {
     const { deps, getJournal } = makeDeps({ send: async () => { throw new Error("offline") } })
     expect((await adoptCapturedJazzBoard(deps)).status).toBe("failed")
     expect(getJournal()?.state).toBe("pending")
+    expect(deps.confirmRegistryFlip).not.toHaveBeenCalled()
+  })
+
+  it("journals an immutable reconcile command before sending and retries it exactly", async () => {
+    const { deps, command, setLocal } = makeDeps()
+    setLocal({content:board([node("node-a"),node("late-edit")]),seq:6})
+    let journal: JazzAdoptionReconcileJournal | undefined
+    let attempts = 0
+    const reconcileDeps: JazzBoardReconcileDependencies = {
+      ...deps, initial: command, previousCapturedSeq: command.capturedSeq,
+      previous: command.entities.map(entity => ({...entity, version: 1,payload:{...entity.payload,version:1}})),
+      loadReconcileJournal: async () => journal,
+      saveReconcileJournal: async value => { journal = value },
+      sendReconcile: async request => {
+        expect(journal?.command).toEqual(request)
+        attempts++
+        if (attempts === 1) throw new Error("response lost")
+        return { receiptId: "receipt", capturedSeq: request.capturedSeq, replayed: true,snapshotHash:"a".repeat(64) }
+      },
+    }
+    expect((await reconcileCapturedJazzBoardTail(reconcileDeps)).status).toBe("failed")
+    const pending = structuredClone(journal?.command)
+    expect(journal?.state).toBe("pending")
+    expect((await reconcileCapturedJazzBoardTail(reconcileDeps)).status).toBe("reconciled")
+    expect(journal?.command).toEqual(pending)
+    expect(journal?.state).toBe("confirmed")
     expect(deps.confirmRegistryFlip).not.toHaveBeenCalled()
   })
 })
