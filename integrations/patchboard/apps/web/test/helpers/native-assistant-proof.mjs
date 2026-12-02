@@ -32,6 +32,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
     ["search_notes",{query:"paired test"}],
   ]
   const peers = {create_answer_diagram:"create_answer_diagram",write_canvas_artifact:"write_canvas_artifact",format_canvas_entity:"format_canvas_entity",doc_search:"doc_search",write_document:"write_document",learn_generate_applet:"learn_generate_applet",learn_generate_diagram:"learn_generate_diagram",learn_generate_html_widget:"learn_generate_html_widget",arrange_notes:"arrange_notes",group_canvas_entities:"group_canvas_entities",link_notes:"link_notes",delete_canvas_entity:"delete_canvas_entity",move_canvas_entities:"move_canvas_entities",create_folder:"create_folder",navigate:"navigate",search_notes:"search_notes",get_applet_state:"get_applet_state",update_applet_state:"update_applet_state",list_canvas_entities:"list_canvas_entities",get_canvas_entity:"get_canvas_entity",write_note:"write_note",edit_note:"patch_canvas_entity"}
+  const nativeTools=[...Object.keys(peers),"display_stock_widget"].sort();
   // Check BOTH discovered inventories. Explicitly track legacy/raw operations;
   // an unexpected new MCP tool must acquire a native peer or a reviewed boundary.
   const mappedContextMcp = ["list_boards"]
@@ -45,7 +46,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.route("https://api.openai.com/v1/chat/completions", async route => {
     const body = route.request().postDataJSON()
     if(await fulfillContextSummary(route,body))return
-    assert.deepEqual(body.tools.map(t => t.function.name).sort(), Object.keys(peers).sort())
+    assert.deepEqual(body.tools.map(t => t.function.name).sort(), nativeTools)
     if(turn===0)assert.ok(body.messages.at(-1).content.includes('"board_title":"'+descriptor.boards[0].title+'"'))
     for (const peer of Object.values(peers)) assert.ok(externalTools.has(peer), peer)
     if(importedLegacyId&&turn>=8){
@@ -166,7 +167,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model = route.request().postDataJSON()
     if(await fulfillContextSummary(route,model))return
-    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
+    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),nativeTools)
     let delta
     if(bodyTurn++===0){
       delta={tool_calls:[{index:0,id:"read-sheet",type:"function",function:{name:"get_canvas_entity",arguments:JSON.stringify({entity_id:sheet})}}]}
@@ -225,7 +226,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model = route.request().postDataJSON()
     if(await fulfillContextSummary(route,model))return
-    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
+    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),nativeTools)
     if(folderTurn>0){
       const result=JSON.parse(model.messages.at(-1).content)
       assert.ok(!result.error,JSON.stringify(result))
@@ -280,7 +281,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
     if(await fulfillContextSummary(route,model))return
-    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
+    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),nativeTools)
     let delta
     if(moveTurn++===0){
       delta={tool_calls:[{index:0,id:"move-1",type:"function",function:{name:"move_canvas_entities",arguments:JSON.stringify(moveCommand)}}]}
@@ -330,7 +331,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
     if(await fulfillContextSummary(route,model))return
-    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
+    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),nativeTools)
     let delta
     if(deleteTurn++===0){
       delta={tool_calls:[{index:0,id:"delete-nonempty",type:"function",function:{name:"delete_canvas_entity",arguments:JSON.stringify({entity_id:outer,expected_version:1})}}]}
@@ -367,7 +368,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
     if(await fulfillContextSummary(route,model))return
-    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
+    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),nativeTools)
     let delta
     if(linkTurn++===0){
       delta={tool_calls:[{index:0,id:"link-1",type:"function",function:{name:"link_notes",arguments:JSON.stringify(linkInput)}}]}
@@ -411,7 +412,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
     if(await fulfillContextSummary(route,model))return
-    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
+    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),nativeTools)
     let delta
     if(groupTurn++===0){
       delta={tool_calls:[{index:0,id:"group-1",type:"function",function:{name:"group_canvas_entities",arguments:JSON.stringify(groupedInput)}}]}
@@ -458,7 +459,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
     if(await fulfillContextSummary(route,model))return
-    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
+    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),nativeTools)
     if(appletTurn===1){
       assert.deepEqual(JSON.parse(model.messages.at(-1).content),htmlWidgetGuide)
     }else if(appletTurn===2){
@@ -514,7 +515,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
     if(await fulfillContextSummary(route,model))return
-    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
+    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),nativeTools)
     if(diagramTurn===1){
       const guide=JSON.parse(model.messages.at(-1).content)
       assert.deepEqual(guide,await call("learn_generate_diagram",{}))
@@ -548,7 +549,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
     if(await fulfillContextSummary(route,model))return
-    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
+    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),nativeTools)
     let delta
     if(layoutTurn++===0){
       delta={tool_calls:[{index:0,id:"layout-1",type:"function",function:{name:"arrange_notes",arguments:JSON.stringify(layoutInput)}}]}
@@ -717,7 +718,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
     const model=route.request().postDataJSON()
     if(await fulfillContextSummary(route,model))return
-    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
+    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),nativeTools)
     let delta
     if(docTurn===0){
       delta={tool_calls:[{index:0,id:"doc-read-1",type:"function",function:{name:"doc_search",arguments:JSON.stringify({query:"quasar"})}}]}

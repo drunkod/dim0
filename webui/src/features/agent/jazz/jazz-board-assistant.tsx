@@ -34,6 +34,7 @@ import type { ChatMessage } from "../types/chat"
 import { buildJazzTurnContext } from "./jazz-turn-context"
 import { jazzChatKey, jazzChatScope, jazzMessage, loadJazzChat, saveJazzChat, withJazzToolResult, type JazzChatScope } from "./jazz-chat-history"
 import { jazzBoardTools } from "./board-tools"
+import { JazzTradingAttachment, makeJazzTradingTool } from "./jazz-trading-attachment"
 import { discoverTypedData, disabledTypedData, jazzTypedDataTools, parseAssistantViewLink, type TypedDataCapabilities } from "./typed-data-tools"
 import { useToolConfirm } from "../engine/tool-confirm-store"
 import { registerJazzSelectionRunner, runJazzSelectionAction } from "./jazz-selection-actions"
@@ -253,7 +254,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       const currentWebCaps=await discoverJazzWebCapabilities()
       await verifyAccount()
       setWebCaps(currentWebCaps)
-      const tools = [...createJazzWebTools(currentWebCaps,webSettings,verifyAccount),...jazzBoardTools(boardId, scope.rootId, writable, checkScope),
+      const tools = [...createJazzWebTools(currentWebCaps,webSettings,verifyAccount),...jazzBoardTools(boardId, scope.rootId, writable, checkScope), makeJazzTradingTool(),
         ...jazzTypedDataTools(boardId, capabilities, writable, checkScope, credential)].map(tool => ({
         ...tool, run: async (...args: Parameters<typeof tool.run>) => {
           await verifyAccount()
@@ -459,6 +460,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
                   <pre key={step.id} className="max-h-40 overflow-auto whitespace-pre-wrap">{step.name}: {typeof step.output === "string" ? step.output : JSON.stringify(step.output)}</pre>)}
               </details>}
               {m.content.markdown && <MarkdownView content={m.content.markdown} />}
+              <JazzTradingAttachment steps={m.properties.reasoning?.reasoning} />
               {m.content.markdown && responseActions(m.content.markdown,m.id)}
             </div>)}
           {partial && <MarkdownView content={partial} isStreaming />}
