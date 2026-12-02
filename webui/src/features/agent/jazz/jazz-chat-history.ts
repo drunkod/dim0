@@ -3,15 +3,20 @@ import type { ToolCallStep, ToolName } from "../types/stream"
 import type { JazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 import { getLocalStores } from "@/features/local-stores"
 
-export type JazzChatScope = { subjectId: string; accountId: string; boardId: string }
+export type JazzChatScope = { subjectId: string; accountId: string; boardId: string; conversationId?: string }
 
 export const jazzChatScope = (identity: JazzIdentity, boardId: string): JazzChatScope =>
   ({ subjectId: identity.id, accountId: identity.accountId, boardId })
 
+/** Builds an explicit private conversation scope for one account and board. */
+export const jazzThreadScope = (identity: JazzIdentity, boardId: string, conversationId: string): JazzChatScope =>
+  ({ subjectId: identity.id, accountId: identity.accountId, boardId, conversationId })
+
 // Separate index and chat key from local boards and other authenticated accounts.
 // Nothing in this repository is a shared board entity or a provider credential.
-export const jazzChatKey = (scope: JazzChatScope) =>
-  "jazz-assistant:v1:" + [scope.subjectId, scope.accountId, scope.boardId].map(encodeURIComponent).join(":")
+export const jazzChatKey = (scope: JazzChatScope) => scope.conversationId === undefined
+  ? "jazz-assistant:v1:" + [scope.subjectId, scope.accountId, scope.boardId].map(encodeURIComponent).join(":")
+  : "jazz-assistant:v2:" + [scope.subjectId, scope.accountId, scope.boardId, scope.conversationId].map(encodeURIComponent).join(":")
 
 export const loadJazzChat = async (scope: JazzChatScope): Promise<ChatMessage[]> =>
   (await getLocalStores()).chats.getMessages(jazzChatKey(scope))

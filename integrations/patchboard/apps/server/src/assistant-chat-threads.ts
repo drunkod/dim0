@@ -1,0 +1,180 @@
+/** Server-only canonical private assistant threads. No board entity or credential storage. */
+import { createHash } from "node:crypto";
+import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
+import { app } from "@patchboard/jazz-schema";
+import { checkAccess } from "./canvas-entity-service.ts";
+
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const requestPattern=/^[A-Za-z0-9_-]{1,128}$/;
+const MAX_TRANSCRIPT=2*1024*1024,MAX_MESSAGE=64*1024,MAX_MESSAGES=500,MAX_BATCH=32;
+export class AssistantThreadConflict extends Error {
+  constructor(readonly code:"STALE_STATE"|"REQUEST_ID_CONFLICT"|"RECEIPT_STALE"|"THREAD_ID_CONFLICT"|"COMMIT_OUTCOME_UNKNOWN") { super(code); this.name="AssistantThreadConflict"; }
+}
+export class AssistantThreadInvalid extends Error {
+  constructor(readonly code:string) { super(code); this.name="AssistantThreadInvalid"; }
+}
+type ThreadRow={id:string;accountId:string;scopeKey:string;label:string;version:number;nextOrder:number;createdAtEpochMs:number;updatedAtEpochMs:number;deleted:boolean};
+type SafeMessage={id:string;role:"user"|"assistant"|"system";content:{markdown:string};chatUid:string;properties:Record<string,JsonValue>;createdAt?:string;updatedAt?:string;deletedAt?:string;sentAt?:string;isDeepResearch?:boolean};
+const digest=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const hashId=(namespace:string,...parts:string[])=>{
+  const b=createHash("sha256").update(namespace).update("\0").update(parts.join("\0")).digest().subarray(0,16);
+  b[6]=(b[6]!&15)|80;b[8]=(b[8]!&63)|128;const h=b.toString("hex");
+  return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
+};
+function account(value:string){if(typeof value!=="string"||!uuid.test(value))throw new AssistantThreadInvalid("INVALID_ACCOUNT_ID");}
+function scope(value:string){if(value!=="global"&&!uuid.test(value))throw new AssistantThreadInvalid("INVALID_SCOPE_KEY");}
+const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
+function json(value:unknown,depth=0):boolean {
+  if(depth>32)return false;
+  if(value===null||typeof value==="string"||typeof value==="boolean")return true;
+  if(typeof value==="number")return Number.isFinite(value);
+  if(Array.isArray(value))return value.every(v=>json(v,depth+1));
+  if(record(value))return Object.entries(value).every(([k,v])=>!["apiKey","providerKey","authorization","image_url","images"].includes(k)&&json(v,depth+1));
+  return false;
+}
+function validateMessage(input:unknown,threadId:string):SafeMessage {
+  if(!record(input))throw new AssistantThreadInvalid("INVALID_MESSAGE");
+  const m=input;
+  const allowed=new Set(["id","role","content","chatUid","properties","createdAt","updatedAt","deletedAt","sentAt","isDeepResearch"]);
+  if(Object.keys(m).some(k=>!allowed.has(k))||typeof m.id!=="string"||!uuid.test(m.id)||
+    !["user","assistant","system"].includes(String(m.role))||m.chatUid!==threadId||!record(m.content)||
+    Object.keys(m.content).length!==1||typeof m.content.markdown!=="string"||!record(m.properties))
+    throw new AssistantThreadInvalid("INVALID_MESSAGE");
+  const props=m.properties;
+  if(Object.keys(props).some(k=>k!=="context"&&k!=="reasoning")||!json(props))throw new AssistantThreadInvalid("INVALID_MESSAGE_PROPERTIES");
+  if(props.context!==undefined&&(!record(props.context)||props.context.type!=="text"||typeof props.context.text!=="string"||Object.keys(props.context).length!==2))
+    throw new AssistantThreadInvalid("INVALID_MESSAGE_CONTEXT");
+  if(props.reasoning!==undefined&&(!record(props.reasoning)||props.reasoning.type!=="reasoning"||!Array.isArray(props.reasoning.reasoning)||Object.keys(props.reasoning).length!==2))
+    throw new AssistantThreadInvalid("INVALID_MESSAGE_REASONING");
+  for(const key of ["createdAt","updatedAt","deletedAt","sentAt"])if(m[key]!==undefined&&(typeof m[key]!=="string"||m[key].length>64))throw new AssistantThreadInvalid("INVALID_MESSAGE");
+  if(m.isDeepResearch!==undefined&&typeof m.isDeepResearch!=="boolean")throw new AssistantThreadInvalid("INVALID_MESSAGE");
+  const safe=structuredClone(m) as SafeMessage;
+  if(Buffer.byteLength(JSON.stringify(safe),"utf8")>MAX_MESSAGE)throw new AssistantThreadInvalid("MESSAGE_TOO_LARGE");
+  return safe;
+}
+async function authorize(db:Pick<Db,"one">,scopeKey:string,accountId:string){if(scopeKey!=="global")await checkAccess(db,scopeKey,accountId,false);}
+const publicRow=(r:ThreadRow)=>({threadId:r.id,scopeKey:r.scopeKey,label:r.label,version:r.version,nextOrder:r.nextOrder,createdAtEpochMs:r.createdAtEpochMs,updatedAtEpochMs:r.updatedAtEpochMs,deleted:r.deleted});
+const exactReceipt=(prior:{accountId:string;threadId:string;requestId:string;fingerprint:string;committedVersion:number},current:ThreadRow,accountId:string,requestId:string,fingerprint:string)=>{
+  if(prior.accountId!==accountId||prior.threadId!==current.id||prior.requestId!==requestId||prior.fingerprint!==fingerprint)throw new AssistantThreadConflict("REQUEST_ID_CONFLICT");
+  if(prior.committedVersion!==current.version)throw new AssistantThreadConflict("RECEIPT_STALE");
+};
+async function retryTransaction<T>(apply:()=>Promise<T>):Promise<T>{
+  for(let n=0;n<2;n++){
+    try{return await apply();}catch(e){
+      if(e instanceof WriteWaitTimeoutError)throw new AssistantThreadConflict("COMMIT_OUTCOME_UNKNOWN");
+      if(!(e instanceof PersistedWriteRejectedError)||!["transaction_conflict","serialization_conflict"].includes(e.code))throw e;
+      if(n===1)throw new AssistantThreadConflict("STALE_STATE");
+    }
+  }
+  throw new AssistantThreadConflict("STALE_STATE");
+}
+/** Create once. The immutable request receipt prevents a lost response from duplicating a thread. */
+export async function createAssistantThread(db:Db,accountId:string,input:{threadId:string;scopeKey:string;label:string;requestId:string}) {
+  account(accountId);scope(input.scopeKey);
+  if(!uuid.test(input.threadId)||!requestPattern.test(input.requestId)||typeof input.label!=="string"||input.label.length>120)throw new AssistantThreadInvalid("INVALID_THREAD");
+  const receiptId=hashId("assistant-chat-receipt",accountId,input.threadId,input.requestId),fingerprint=digest({kind:"create",scopeKey:input.scopeKey,label:input.label});
+  return retryTransaction(async()=>{
+    const write=await db.serializableTransaction(async tx=>{
+      await authorize(tx,input.scopeKey,accountId);
+      const current=await tx.one(app.assistantChatThreads.where({id:input.threadId}));
+      const prior=await tx.one(app.assistantChatReceipts.where({id:receiptId}));
+      if(current){
+        if(current.accountId!==accountId||current.scopeKey!==input.scopeKey||!prior)throw new AssistantThreadConflict("THREAD_ID_CONFLICT");
+        exactReceipt(prior,current,accountId,input.requestId,fingerprint);
+        return {thread:publicRow(current),replayed:true};
+      }
+      if(prior)throw new AssistantThreadConflict("THREAD_ID_CONFLICT");
+      const now=Date.now();
+      const row={id:input.threadId,accountId,scopeKey:input.scopeKey,label:input.label,version:1,nextOrder:0,createdAtEpochMs:now,updatedAtEpochMs:now,deleted:false};
+      const {id,...fields}=row;
+      tx.insert(app.assistantChatThreads,fields,{id});
+      tx.insert(app.assistantChatReceipts,{accountId,threadId:id,requestId:input.requestId,fingerprint,committedVersion:1},{id:receiptId});
+      return {thread:publicRow(row),replayed:false};
+    });
+    if(!write.value.replayed)await write.wait({timeoutMs:10000});
+    return write.value;
+  });
+}
+export async function listAssistantThreads(db:Db,accountId:string,scopeKey:string,offset=0,limit=100) {
+  account(accountId);scope(scopeKey);
+  if(!Number.isSafeInteger(offset)||offset<0||!Number.isInteger(limit)||limit<1||limit>100)throw new AssistantThreadInvalid("INVALID_PAGE");
+  const read=await db.serializableTransaction(async tx=>{
+    await authorize(tx,scopeKey,accountId);
+    const rows=await tx.all(app.assistantChatThreads.where({accountId,scopeKey,deleted:false}).orderBy("updatedAtEpochMs","desc").orderBy("id","asc").offset(offset).limit(limit+1));
+    return {threads:rows.slice(0,limit).map(publicRow),nextOffset:rows.length>limit?offset+limit:null};
+  });
+  return read.value;
+}
+export async function readAssistantThread(db:Db,accountId:string,threadId:string) {
+  account(accountId);if(!uuid.test(threadId))throw new AssistantThreadInvalid("INVALID_THREAD_ID");
+  const read=await db.serializableTransaction(async tx=>{
+    const row=await tx.one(app.assistantChatThreads.where({id:threadId}));
+    if(!row||row.accountId!==accountId)throw new AssistantThreadInvalid("THREAD_NOT_FOUND");
+    await authorize(tx,row.scopeKey,accountId);
+    if(row.deleted)return {thread:publicRow(row),messages:[]};
+    const messages=await tx.all(app.assistantChatMessages.where({accountId,threadId}).orderBy("order","asc").limit(MAX_MESSAGES+1));
+    if(messages.length>MAX_MESSAGES||Buffer.byteLength(JSON.stringify(messages.map(m=>m.message)))>MAX_TRANSCRIPT)throw new AssistantThreadInvalid("TRANSCRIPT_TOO_LARGE");
+    return {thread:publicRow(row),messages:messages.map(m=>m.message)};
+  });
+  return read.value;
+}
+type Change={kind:"merge";messages:unknown[]}|{kind:"rename";label:string}|{kind:"delete"};
+type NormalizedChange={kind:"merge";messages:SafeMessage[]}|{kind:"rename";label:string}|{kind:"delete"};
+/** CAS-merge by message ID. A conflict never discards another turn or resurrects a deleted thread. */
+export async function mutateAssistantThread(db:Db,accountId:string,input:{threadId:string;expectedVersion:number;requestId:string;change:Change}) {
+  account(accountId);
+  if(!uuid.test(input.threadId)||!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<1||input.expectedVersion>=Number.MAX_SAFE_INTEGER||!requestPattern.test(input.requestId))throw new AssistantThreadInvalid("INVALID_COMMAND");
+  const change=input.change;
+  let normalized:NormalizedChange;
+  if(change.kind==="merge"){
+    if(!Array.isArray(change.messages)||change.messages.length<1||change.messages.length>MAX_BATCH)throw new AssistantThreadInvalid("INVALID_BATCH");
+    normalized={kind:"merge",messages:change.messages.map(m=>validateMessage(m,input.threadId))};
+    if(new Set(normalized.messages.map(m=>m.id)).size!==normalized.messages.length)throw new AssistantThreadInvalid("DUPLICATE_MESSAGE_ID");
+  }else if(change.kind==="rename"){
+    if(typeof change.label!=="string"||change.label.length>120)throw new AssistantThreadInvalid("INVALID_LABEL");
+    normalized={kind:"rename",label:change.label};
+  }else if(change.kind==="delete")normalized={kind:"delete"};
+  else throw new AssistantThreadInvalid("INVALID_CHANGE");
+  const fingerprint=digest({expectedVersion:input.expectedVersion,change:normalized});
+  const receiptId=hashId("assistant-chat-receipt",accountId,input.threadId,input.requestId);
+  return retryTransaction(async()=>{
+    const txResult=await db.serializableTransaction(async tx=>{
+      const current=await tx.one(app.assistantChatThreads.where({id:input.threadId}));
+      if(!current||current.accountId!==accountId)throw new AssistantThreadInvalid("THREAD_NOT_FOUND");
+      // A revoked board member may still erase their own private conversation.
+      if(normalized.kind!=="delete")await authorize(tx,current.scopeKey,accountId);
+      const prior=await tx.one(app.assistantChatReceipts.where({id:receiptId}));
+      if(prior){exactReceipt(prior,current,accountId,input.requestId,fingerprint);return {thread:publicRow(current),replayed:true};}
+      if(current.version!==input.expectedVersion)throw new AssistantThreadConflict("STALE_STATE");
+      if(current.deleted)throw new AssistantThreadInvalid("THREAD_DELETED");
+      const next={...current,version:current.version+1,updatedAtEpochMs:Date.now()};
+      if(normalized.kind==="rename")next.label=normalized.label;
+      if(normalized.kind==="delete")next.deleted=true;
+      if(normalized.kind==="merge"){
+        const existing=await tx.all(app.assistantChatMessages.where({accountId,threadId:input.threadId}).limit(MAX_MESSAGES+1));
+        const byId=new Map(existing.map(m=>[m.messageId,m]));
+        const final=new Map(existing.map(m=>[m.messageId,m.message]));
+        for(const m of normalized.messages)final.set(m.id,m as unknown as JsonValue);
+        if(final.size>MAX_MESSAGES||Buffer.byteLength(JSON.stringify([...final.values()]))>MAX_TRANSCRIPT)throw new AssistantThreadInvalid("TRANSCRIPT_TOO_LARGE");
+        let order=current.nextOrder;
+        for(const m of normalized.messages){
+          const old=byId.get(m.id),message=m as unknown as JsonValue;
+          if(old){
+            if((old.message as SafeMessage).role!==m.role)throw new AssistantThreadInvalid("MESSAGE_ROLE_IMMUTABLE");
+            tx.update(app.assistantChatMessages,old.id,{message});
+          }else{
+            if(order>=MAX_MESSAGES)throw new AssistantThreadInvalid("TRANSCRIPT_TOO_LARGE");
+            tx.insert(app.assistantChatMessages,{accountId,threadId:input.threadId,messageId:m.id,order:order++,message},{id:hashId("assistant-chat-message",accountId,input.threadId,m.id)});
+          }
+        }
+        next.nextOrder=order;
+      }
+      if(normalized.kind==="delete")for(const message of await tx.all(app.assistantChatMessages.where({accountId,threadId:input.threadId})))tx.delete(app.assistantChatMessages,message.id);
+      tx.update(app.assistantChatThreads,input.threadId,{version:next.version,nextOrder:next.nextOrder,label:next.label,updatedAtEpochMs:next.updatedAtEpochMs,deleted:next.deleted});
+      tx.insert(app.assistantChatReceipts,{accountId,threadId:input.threadId,requestId:input.requestId,fingerprint,committedVersion:next.version},{id:receiptId});
+      return {thread:publicRow(next),replayed:false};
+    });
+    if(!txResult.value.replayed)await txResult.wait({timeoutMs:10000});
+    return txResult.value;
+  });
+}
