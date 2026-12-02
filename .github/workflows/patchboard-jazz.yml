@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        journey: [passive-note, row-editing, assistant-parity, assistant-typed-qa, ui-regressions, viewport-vision, canvas-generation, selection-draw, canvas-containment, note-revision, board-deletion, local-board-adoption, offline-board-reader, offline-image-reader, profile-cutover, shared-mini-app-state, mini-app-lifecycle, offline-note-conflict, asset-picker]
+        journey: [passive-note, row-editing, assistant-parity, assistant-typed-qa, ui-regressions, viewport-vision, assistant-context-compaction, canvas-generation, selection-draw, canvas-containment, note-revision, board-deletion, local-board-adoption, offline-board-reader, offline-image-reader, profile-cutover, shared-mini-app-state, mini-app-lifecycle, offline-note-conflict, asset-picker]
     defaults:
       run:
         working-directory: integrations/patchboard
