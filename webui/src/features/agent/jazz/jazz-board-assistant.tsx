@@ -35,6 +35,7 @@ import { jazzChatKey, jazzChatScope, jazzMessage, jazzTurnContext, loadJazzChat,
 import { jazzBoardTools } from "./board-tools"
 import { discoverTypedData, disabledTypedData, jazzTypedDataTools, parseAssistantViewLink, type TypedDataCapabilities } from "./typed-data-tools"
 import { useToolConfirm } from "../engine/tool-confirm-store"
+import { registerJazzSelectionRunner, runJazzSelectionAction } from "./jazz-selection-actions"
 
 
 /** The island and expanded transcript share one scoped turn and one provider client. */
@@ -285,6 +286,44 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   }
 
   const ready = historyReady && !!role && !!jazzModelCredential(modelSettings)
+  useEffect(() => registerJazzSelectionRunner({
+    boardId, available: ready && canEdit && role !== "viewer" && !pending && !transforming && !activeSurface,
+    run: async input => {
+      const conversation = account.current
+      const store = getCanvasStoreRef()
+      const turnGeneration = generation.current
+      const key = conversation ? jazzChatKey(conversation) : null
+      const check = () => {
+        const scope = useBoardAppStore.getState()
+        if (!key || !conversation || !store || !alive.current || generation.current !== turnGeneration ||
+          !account.current || jazzChatKey(account.current) !== key || input.boardId !== boardId ||
+          scope.boardId !== boardId || scope.rootId !== input.rootId || scope.activeNodeSurface ||
+          !scope.canEdit || !role || role === "viewer" || scope.boardRole !== role ||
+          getCanvasStoreRef() !== store) throw new Error("Board context changed")
+      }
+      const verify = async () => {
+        check()
+        const identity = await currentJazzIdentity()
+        if (!identity || jazzChatKey(jazzChatScope(identity, boardId)) !== key) throw new Error("Account changed")
+        check()
+      }
+      if (!ready || active.current || !conversation || !store || !key) throw new Error("Assistant unavailable")
+      check()
+      const current = modelSettingsRef.current
+      const llm = current?.scopeKey === jazzModelStorageKey(conversation) ? resolveJazzModel(current.settings) : null
+      if (!llm) throw new Error("Model unavailable")
+      active.current = true
+      setTransforming(true)
+      try {
+        await verify()
+        return await runJazzSelectionAction({ ...input, store, llm, verify, accountKey:key })
+      } finally {
+        active.current = false
+        if (alive.current) setTransforming(false)
+      }
+    },
+  }), [boardId, ready, role, canEdit, pending, transforming, activeSurface])
+
   const sendDisabled = pending || transforming || !ready || !prompt.trim()
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {

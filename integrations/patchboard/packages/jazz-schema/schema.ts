@@ -85,6 +85,17 @@ export const schema = s.defineSchema({
     title: s.string(), titleVersion: s.int(),
     titleOrigin: s.enum("default", "user", "auto"), changed: s.boolean(),
   }, { board: s.rel("boards", "boardId") }).indexOnly(["boardId", "actorId", "requestId"]),
+  accountPreferences: s.table({
+    accountId:s.uuid(), locale:s.string(), version:s.int(), updatedAtEpochMs:s.float(),
+  }).indexOnly(["accountId"]),
+  accountPreferenceReceipts: s.table({
+    accountId:s.uuid(), requestId:s.string(), fingerprint:s.string(),
+    version:s.int(), locale:s.string(), changed:s.boolean(),
+  }).indexOnly(["accountId","requestId"]),
+  accountPreferenceActivity: s.table({
+    accountId:s.uuid(), requestId:s.string(), occurredAtEpochMs:s.float(),
+    eventType:s.string(), detail:s.json(),
+  }).indexOnly(["accountId","requestId"]),
   boardMembers: s.table(
     {
       boardId: s.uuid(), userId: s.uuid(),
@@ -342,6 +353,9 @@ export const permissions = definePermissions({
   baseMemberships: { read: false, insert: false, update: false, delete: false },
   workspaceOwnerSets: { read: false, insert: false, update: false, delete: false },
   workspaceAccountReceipts: { read: false, insert: false, update: false, delete: false },
+  accountPreferences: { read: false, insert: false, update: false, delete: false },
+  accountPreferenceReceipts: { read: false, insert: false, update: false, delete: false },
+  accountPreferenceActivity: { read: false, insert: false, update: false, delete: false },
   boards: {
     read: true,
     insert: { ownerId: session.user },
