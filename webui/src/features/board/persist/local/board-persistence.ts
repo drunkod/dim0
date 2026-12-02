@@ -21,7 +21,8 @@ import type { BoardContent } from "@/features/board/model"
 import { contentToScene, emptyContent, readContent } from "./codec"
 import { pruneDanglingEdges } from "./integrity"
 import { IndexedDbEngine } from "./indexeddb-engine"
-import type { StorageEngine } from "./engine"
+import type { StorageEngine, Collection } from "./engine"
+import { readAdoptionDocuments, type AdoptionDocument } from "./adoption-documents"
 import type { SnapshotRecord, OplogRecord } from "./idb"
 
 
@@ -163,6 +164,12 @@ export class BoardPersistence {
     return this.materialize()
   }
 
+  /** Freeze document metadata and exact retrieval chunks with the canvas seq. */
+  async captureWithDocuments(): Promise<{ content: BoardContent; seq: number; documents: AdoptionDocument[] }> {
+    const result = await this.materialize(true)
+    return { ...result, documents: result.documents ?? [] }
+  }
+
 
   /**
    * Write `content` as the snapshot base, truncating the oplog ONLY up to `seq`.
@@ -238,20 +245,22 @@ export class BoardPersistence {
    * Materialize current full content (snapshot + replayed oplog tail) and the
    * highest seq it reflects. Also seeds the dedupe set with replayed batch ids.
    */
-  private async materialize(): Promise<{ content: BoardContent; seq: number }> {
+  private async materialize(includeDocuments = false): Promise<{ content: BoardContent; seq: number; documents?: AdoptionDocument[] }> {
     const engine = this.requireEngine()
-    const { snap, records } = await engine.tx(["snapshots", "oplog"], async (t) => {
+    const collections: Collection[] = ["snapshots", "oplog"]
+    if (includeDocuments) collections.push("documents", "chunks")
+    const { snap, records, documents } = await engine.tx(collections, async (t) => {
       const snapshot = await t.get<SnapshotRecord>("snapshots", this.boardId)
       const baseSeq = snapshot?.seq ?? 0
       const tail = await t.list<OplogRecord>("oplog", {
         range: { lower: [this.boardId, baseSeq], upper: [this.boardId, Number.MAX_SAFE_INTEGER], lowerOpen: true },
       })
-      return { snap: snapshot, records: tail }
+      return { snap: snapshot, records: tail, documents: includeDocuments ? await readAdoptionDocuments(t, this.boardId) : undefined }
     })
     const base = snap?.content ?? emptyContent()
     const baseSeq = snap?.seq ?? 0
     const seq = records.length > 0 ? records[records.length - 1].seq : baseSeq
-    if (records.length === 0) return { content: base, seq }
+    if (records.length === 0) return { content: base, seq, ...(includeDocuments ? { documents } : {}) }
     // Replay in relay (`serverSeq`) order so a reload converges the same way live
     // sync did; unacked-local ops (no `serverSeq`) sort last, then by local seq.
     // Stable within a serverSeq bucket, so all-local logs keep append order.
@@ -267,7 +276,7 @@ export class BoardPersistence {
     pruneDanglingEdges(store)
     for (const r of records) this.seen.add(r.batch.id)
     this.seq = Math.max(this.seq, seq)
-    return { content: readContent(store), seq }
+    return { content: readContent(store), seq, ...(includeDocuments ? { documents } : {}) }
   }
 
 

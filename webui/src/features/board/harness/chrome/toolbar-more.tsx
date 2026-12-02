@@ -137,7 +137,9 @@ export function HarnessToolbarMore({ local = false }: { local?: boolean } = {}) 
   // Local boards upload documents through the offline pipeline (same hook as the
   // chat attach button); synced boards keep the legacy server dialog.
   const upload = useLocalDocUpload(boardId)
-  const localUpload = local && !!boardId
+  // Jazz local boards share the text-capable document dialog. Keep the
+  // legacy PDF picker unchanged outside the Jazz profile.
+  const localUpload = local && !!boardId && import.meta.env.VITE_DIM0_JAZZ_CANVAS !== "1"
 
   const openImageSearch = chromeDialog === "image-search"
   const openIconSearch = chromeDialog === "icon-search"

@@ -52,6 +52,15 @@ describe("Jazz board adoption", () => {
     expect(entities.every(entity => entity.payload.graphUid === "canonical-board")).toBe(true)
   })
 
+  it("requires exact matching root document metadata and captured chunks",()=>{
+    const title="fixture.md",document=node("doc",{noteType:"document",label:{markdown:title},properties:{status:{type:"keyword",value:"completed"}}})
+    const sidecar={id:"doc",title,pages:1 as const,chunks:[{index:0,text:"Known passage"}]}
+    expect(jazzAdoptionPayload(board([document]),"board-id",[sidecar])[0].payload.type).toBe("document")
+    expect(()=>jazzAdoptionPayload(board([document]),"board-id")).toThrow(/do not match/)
+    expect(()=>jazzAdoptionPayload(board([]),"board-id",[sidecar])).toThrow(/no matching/)
+    expect(()=>jazzAdoptionPayload(board([document]),"board-id",[{...sidecar,title:"wrong.md"}])).toThrow(/do not match/)
+  })
+
   it("requires a genuine exclusive writer fence", async () => {
     const { deps } = makeDeps({ hasExclusiveWriterFence: () => false })
     expect(await adoptCapturedJazzBoard(deps)).toMatchObject({ status: "blocked", reason: "fence-unavailable" })

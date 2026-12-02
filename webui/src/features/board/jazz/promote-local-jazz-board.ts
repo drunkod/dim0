@@ -5,6 +5,7 @@ import { withExclusiveLocalBoardWriter } from "../persist/local/local-writer-fen
 import { currentJazzIdentity, type JazzIdentity } from "./jazz-auth-client"
 import { jazzAdoptionPayload, reconcileCapturedJazzBoardTail, type JazzAdoptionCommand,
   type JazzAdoptionReceipt, type JazzAdoptionReconcileJournal, type JazzAdoptionReconcileCommand } from "./jazz-board-adoption"
+import type { AdoptionDocument } from "../persist/local/adoption-documents"
 import { loadJazzCanvas } from "./jazz-canvas-api"
 
 type Entry = JazzAdoptionReconcileCommand["previous"][number]
@@ -57,15 +58,14 @@ async function post<T>(path:string,command:unknown):Promise<T>{
   return response.json() as Promise<T>
 }
 async function assertSupportedExtras(stores:LocalStores,id:string){
-  if((await stores.docs.listDocuments(id)).length)throw new Error("This board contains documents that cannot be synced yet. Your board is still local.")
   for(const chat of await stores.chats.listByBoard(id)){
     if((await stores.chats.getMessages(chat.id)).length)throw new Error("This board contains local conversations that cannot be synced yet. Your board is still local.")
   }
 }
-function captureEntities(content:Awaited<ReturnType<BoardPersistence["capture"]>>["content"],id:string){
-  const entities=jazzAdoptionPayload(content,id)
-  if(entities.some(entry=>!ordinaryNote(entry)))throw new Error("Only ordinary root notes can be synced in this version. Your board is still local.")
-  if(entities.length>500||new TextEncoder().encode(JSON.stringify(entities)).byteLength>2*1024*1024)
+function captureEntities(content:Awaited<ReturnType<BoardPersistence["capture"]>>["content"],id:string,documents:AdoptionDocument[]=[]){
+  const entities=jazzAdoptionPayload(content,id,documents)
+  if(entities.some(entry=>!ordinaryNote(entry)&&!(entry.kind==="node"&&entry.payload.type==="document"&&documents.some(doc=>doc.id===entry.payload.id))))throw new Error("Only ordinary root notes can be synced in this version. Your board is still local.")
+  if(entities.length>500||new TextEncoder().encode(JSON.stringify(documents.length?{entities,documents}:entities)).byteLength>2*1024*1024)
     throw new Error("This board exceeds the supported sync size. Your board is still local.")
   return entities
 }
@@ -95,8 +95,8 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
     }
     let journal=(await read())?.jazzAdoption
     if(!journal){
-      const capture=await persistence.capture(),entities=captureEntities(capture.content,boardId)
-      const initial:JazzAdoptionCommand={boardId,actorId:identity.accountId,title:meta.title.trim(),requestId:crypto.randomUUID(),capturedSeq:capture.seq,entities}
+      const capture=await persistence.captureWithDocuments(),entities=captureEntities(capture.content,boardId,capture.documents)
+      const initial:JazzAdoptionCommand={boardId,actorId:identity.accountId,title:meta.title.trim(),requestId:crypto.randomUUID(),capturedSeq:capture.seq,entities,...(capture.documents.length?{documents:capture.documents}:{})}
       journal={initial,acknowledgedSeq:capture.seq,baseline:entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))}
       await save(journal)
     }
@@ -116,8 +116,12 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
         await assertSupportedExtras(stores,boardId)
         let active=journal
         if(!active)throw new Error("Missing adoption journal")
-        const capture=await persistence.capture()
-        const desired=captureEntities(capture.content,boardId)
+        const capture=await persistence.captureWithDocuments()
+        const desired=captureEntities(capture.content,boardId,capture.documents)
+        if(stable(capture.documents)!==stable(active.initial.documents??[])||
+          (capture.documents.length>0&&(active.pending||capture.seq!==active.acknowledgedSeq||
+          stable(normalize(expectedAdoptionTail(active.baseline,desired)))!==stable(normalize(active.baseline)))))
+          throw new Error("Document-bearing board changed; your board stays local. Document-tail reconciliation is not supported yet.")
         // Replay an already frozen tail first, then reconcile any newer saved
         // changes. The journal's baseline advances only after its digest matches.
         for(let i=0;i<2&&(active.pending||capture.seq>active.acknowledgedSeq);i++){
@@ -147,7 +151,7 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
         if(canonicalSnapshot.board_id!==boardId||canonicalSnapshot.role!=="owner"||
           stable(normalize(rows))!==stable(normalize(active.baseline)))throw new Error("The Jazz board changed independently. Local data was not switched.")
         await assertAccount(identity)
-        await stores.boards.markJazzAdopted(boardId,{actorId:identity.accountId,title:active.initial.title,expectedSeq:active.acknowledgedSeq})
+        await stores.boards.markJazzAdopted(boardId,{actorId:identity.accountId,title:active.initial.title,expectedSeq:active.acknowledgedSeq,expectedDocuments:capture.documents})
         return {boardId,capturedSeq:active.acknowledgedSeq}
       }finally{held=false;persistence.close()}
     })

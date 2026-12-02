@@ -219,6 +219,24 @@ for (const { label, make } of engineCases) describe(`BoardRegistry (${label})`, 
   })
 
 
+  it("compares captured document chunks again in the final adoption transaction",async()=>{
+    const reg=new BoardRegistry({engine})
+    const board=newLocalBoard("Document",1000)
+    await reg.createBoard(board)
+    const doc={id:"doc",boardId:board.id,title:"fixture.md",pages:1,createdAt:1}
+    const chunk={chunkId:"doc#0",docId:"doc",boardId:board.id,index:0,text:"old text"}
+    await engine.put("documents",doc)
+    await engine.put("chunks",chunk)
+    const expectedDocuments=[{id:doc.id,title:doc.title,pages:1 as const,chunks:[{index:0,text:chunk.text}]}]
+    const opts={actorId:"acct",title:board.title,expectedSeq:0,expectedDocuments}
+    await engine.put("chunks",{...chunk,text:"new text"})
+    await expect(reg.markJazzAdopted(board.id,opts)).rejects.toThrow(/documents changed/)
+    expect((await reg.getBoard(board.id))?.kind).toBe("local-only")
+    await engine.put("chunks",chunk)
+    expect((await reg.markJazzAdopted(board.id,opts)).kind).toBe("synced")
+  })
+
+
   it("view state round-trips and is separate from content", async () => {
     const reg = new BoardRegistry({ engine })
     const board = newLocalBoard("Viewed", 1000)

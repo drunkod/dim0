@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { z } from "zod";
 import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import folderLimits from "@patchboard/jazz-schema/canvas-folder-limits.json" with {type:"json"};
@@ -10,9 +11,15 @@ import {
 import { CanvasPatchCommitUnknown } from "./canvas-versioned-patch.ts";
 import { assertAppletSource } from "./canvas-applet-source.ts";
 
+const adoptionChunkSchema=z.object({index:z.number().int().nonnegative(),text:z.string().min(1).max(1352).refine(t=>!!t.trim())}).strict();
+export const adoptionDocumentsSchema=z.array(z.object({
+  id:z.string().regex(canvasEntityIdPattern),title:z.string().min(1).max(2000).refine(t=>t===t.trim()&&/\.(md|markdown|txt)$/i.test(t)),
+  pages:z.literal(1),chunks:z.array(adoptionChunkSchema).min(1).max(300),
+}).strict()).min(1).max(500);
 export type BoardAdoptionInput = {
   boardId: string; actorId: string; title: string; requestId: string; capturedSeq: number;
   entities: Array<{ kind: "node" | "link"; payload: CanvasPayload }>;
+  documents?: z.infer<typeof adoptionDocumentsSchema> | undefined;
 };
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -31,7 +38,20 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
   if (!requestIdPattern.test(input.requestId)) throw new CanvasInvalid("Invalid request ID");
   if (!Number.isSafeInteger(input.capturedSeq) || input.capturedSeq < 0) throw new CanvasInvalid("Invalid captured sequence");
   if (!Array.isArray(input.entities) || input.entities.length > 500) throw new CanvasInvalid("Board snapshot exceeds 500 entities");
-  const json = JSON.stringify(input.entities);
+  const parsed=input.documents===undefined?undefined:adoptionDocumentsSchema.safeParse(input.documents);
+  if(parsed&&!parsed.success)throw new CanvasInvalid("Invalid adoption document text");
+  const documents=parsed?.data?.sort((a,b)=>a.id.localeCompare(b.id))??[];
+  const byDoc=new Map<string,(typeof documents)[number]>();
+  const titles=new Set<string>();
+  let chunkCount=0;
+  for(const doc of documents){
+    const storageId=jazzCanvasStorageId(doc.id);
+    if(byDoc.has(storageId)||titles.has(doc.title)||doc.chunks.some((chunk,index)=>chunk.index!==index))
+      throw new CanvasInvalid("Duplicate document or noncontiguous chunks");
+    byDoc.set(storageId,doc);titles.add(doc.title);chunkCount+=doc.chunks.length;
+  }
+  if(chunkCount>10000)throw new CanvasInvalid("Too many document chunks");
+  const json = JSON.stringify(input.documents===undefined?input.entities:{entities:input.entities,documents});
   if (new TextEncoder().encode(json).byteLength > MAX_SNAPSHOT_BYTES) throw new CanvasInvalid("Board snapshot exceeds 2 MiB");
 
   const ids = new Set<string>();
@@ -43,8 +63,18 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
     if (ids.has(storageId)) throw new CanvasInvalid("Duplicate canonical canvas entity ID");
     ids.add(storageId);
     if (kind === "node" && /(?:file:\/\/|blob:|asset:|data:image\/)/i.test(JSON.stringify(payload.properties??{})))throw new CanvasInvalid("Local asset references require a separate transfer");
-    if (kind === "node" && payload.type === "document")
-      throw new CanvasInvalid("Document payloads require the document text format and cannot be adopted yet");
+    if (kind === "node" && payload.type === "document") {
+      const doc=byDoc.get(storageId);
+      const style=payload.style as CanvasPayload|undefined;
+      const label=payload.label as CanvasPayload|undefined;
+      const properties=payload.properties as CanvasPayload|undefined;
+      const status=properties?.status as CanvasPayload|undefined;
+      if(!doc||doc.id!==rawId||payload.parentId!=null||Object.hasOwn(payload,"sheetParentId")||
+        style?.type!=="rectangle"||label?.markdown!==doc.title||status?.value!=="completed"||
+        (Array.isArray(style.groupIds)&&style.groupIds.length))
+        throw new CanvasInvalid("Document metadata and captured text must match");
+      byDoc.delete(storageId);
+    }
     if (kind === "node" && payload.style && typeof payload.style === "object" && !Array.isArray(payload.style) &&
         (payload.style as Record<string, unknown>).type === "applet") {
       const source = payload.content;
@@ -58,9 +88,10 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
       throw new CanvasInvalid("Asset-backed image nodes cannot be adopted until assets are supported");
     return { kind, payload: { ...payload }, storageId };
   });
+  if(byDoc.size)throw new CanvasInvalid("Captured text is missing its document node");
   const fingerprint = createHash("sha256").update(JSON.stringify({ title, capturedSeq: input.capturedSeq,
-    entities: entities.map(({ kind, payload }) => ({ kind, payload })) })).digest("hex");
-  return { title, entities, fingerprint };
+    entities: entities.map(({ kind, payload }) => ({ kind, payload })), ...(input.documents===undefined?{}:{documents}) })).digest("hex");
+  return { title, entities, documents, fingerprint };
 }
 
 /** Commit the final local snapshot and its immutable receipt atomically. */
@@ -182,6 +213,9 @@ export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput): Pro
       if(await tx.one(app.canvasEntities.where({id:entry.storageId}))||
         await tx.one(app.canvasNoteRevisionHeads.where({id:entry.storageId})))throw new CanvasConflict();
     }
+    for(const doc of prepared.documents){
+      if(await tx.one(app.canvasDocumentTexts.where({id:jazzCanvasStorageId(doc.id)})))throw new CanvasConflict();
+    }
     tx.insert(app.boards, { title: prepared.title, ownerId: input.actorId, titleOrigin: "user" }, { id: input.boardId });
     for (const entry of orderedNodes) {
       const row = staged.get(entry.storageId)!;
@@ -192,6 +226,9 @@ export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput): Pro
       const payload = { ...entry.payload, version: 1 };
       tx.insert(app.canvasEntities, { boardId: input.boardId, kind: "link", payload,
         version: 1, updatedBy: input.actorId }, { id: entry.storageId });
+    }
+    for(const doc of prepared.documents){
+      tx.insert(app.canvasDocumentTexts,{boardId:input.boardId,version:1,pages:1,chunks:doc.chunks,updatedBy:input.actorId},{id:jazzCanvasStorageId(doc.id)});
     }
     tx.insert(app.boardAdoptionReceipts, { boardId: input.boardId, actorId: input.actorId,
       requestId: input.requestId, fingerprint: prepared.fingerprint,

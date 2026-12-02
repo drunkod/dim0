@@ -18,6 +18,7 @@ import { v4 as uuidv4 } from "uuid"
 import type { BoardMeta, BoardView } from "@/features/board/model"
 import { IndexedDbEngine } from "./indexeddb-engine"
 import type { Collection, StorageEngine } from "./engine"
+import { readAdoptionDocuments, type AdoptionDocument } from "./adoption-documents"
 import type { OplogRecord, SnapshotRecord, DocumentRecord } from "./idb"
 import type { LocalChat, LocalMessage } from "@/features/agent/types/chat"
 
@@ -174,10 +175,10 @@ export class BoardRegistry {
   /** Atomically mark a frozen local board as adopted by its Jazz account. */
   async markJazzAdopted(
     id: string,
-    opts: { actorId: string; title: string; expectedSeq: number },
+    opts: { actorId: string; title: string; expectedSeq: number; expectedDocuments?: AdoptionDocument[] },
     now: number = Date.now(),
   ): Promise<BoardMeta> {
-    return this.requireEngine().tx(["boards", "snapshots", "oplog", "sync_meta", "chats", "chat_messages", "documents"], async (t) => {
+    return this.requireEngine().tx(["boards", "snapshots", "oplog", "sync_meta", "chats", "chat_messages", "documents", "chunks"], async (t) => {
       const meta = await t.get<BoardMeta>("boards", id)
       if (!meta || meta.kind !== "local-only" || meta.jazzAdoptedAccountId) throw new Error("Board is no longer an adoptable local board")
       if (meta.title !== opts.title) throw new Error("Board title changed during promotion; retry with the current title")
@@ -191,7 +192,13 @@ export class BoardRegistry {
         if (messages.length) throw new Error("Boards with existing assistant transcripts cannot be promoted yet")
       }
       const documents = await t.list<DocumentRecord>("documents", { index: "by-board", range: { lower: id, upper: id } })
-      if (documents.length) throw new Error("Boards with uploaded documents cannot be promoted yet")
+      if (opts.expectedDocuments) {
+        const captured=await readAdoptionDocuments(t,id)
+        if(JSON.stringify(captured)!==JSON.stringify(opts.expectedDocuments))throw new Error("Local documents changed during promotion")
+      } else {
+        const chunks=await t.list("chunks",{index:"by-board",range:{lower:id,upper:id}})
+        if(documents.length||chunks.length)throw new Error("Boards with uploaded documents cannot be promoted yet")
+      }
       const adopted: BoardMeta = { ...meta, kind: "synced", ownerId: opts.actorId, jazzAdoptedAccountId: opts.actorId, syncEngine: undefined, updatedAt: now }
       await t.put("boards", adopted)
       return adopted

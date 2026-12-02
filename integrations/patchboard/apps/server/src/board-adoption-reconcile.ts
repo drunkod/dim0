@@ -44,6 +44,7 @@ const receiptValue=(value:unknown):ReconcileReceipt=>{
  * Every new mutation also compares all current canonical rows, so a remote
  * writer cannot be overwritten by an older local capture. */
 export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconcileInput){
+  if(input.initial.documents!==undefined)throw new CanvasInvalid("Document-bearing adoption tails are not supported");
   const {boardId,actorId,requestId:initialRequestId,capturedSeq:initialSeq}=input.initial;
   if(!Number.isSafeInteger(input.previousCapturedSeq)||input.previousCapturedSeq<initialSeq||
     !Number.isSafeInteger(input.capturedSeq)||input.capturedSeq<=input.previousCapturedSeq||

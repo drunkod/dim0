@@ -1,4 +1,4 @@
-import {adoptCapturedBoard,BoardAdoptionConflict} from "./board-adoption.ts";
+import {adoptCapturedBoard, adoptionDocumentsSchema,BoardAdoptionConflict} from "./board-adoption.ts";
 import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
 import {deletePrivateBoard} from "./board-deletion.ts";
 import {revokeGrantWithReceipt,GrantDrainPending} from "./account-adapters/grant-admission.ts";
@@ -269,7 +269,7 @@ export async function privateBoardRequest(
       const seq=z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
       const requestId=z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
       const initial=z.object({boardId:boardIdSchema,actorId:boardIdSchema,title:z.string().trim().min(1).max(80),
-        requestId,capturedSeq:seq,entities:z.array(entity).max(500)}).strict();
+        requestId,capturedSeq:seq,entities:z.array(entity).max(500),documents:adoptionDocumentsSchema.optional()}).strict();
       try{
         if(pathname.endsWith("/reconcile")){
           const command=z.object({initial,previousCapturedSeq:seq,previous:z.array(entity.extend({version:z.number().int().positive()})).max(500),
@@ -283,7 +283,7 @@ export async function privateBoardRequest(
         // Fail before creating any Jazz board for unsupported local captures.
         for(const entry of command.entities){
           const p=entry.payload,style=p.style;
-          if(entry.kind!=="node"||p.type!=="note"||p.parentId!=null||Object.hasOwn(p,"sheetParentId")||
+          if(entry.kind!=="node"||(p.type!=="note"&&!(p.type==="document"&&command.documents?.some(doc=>doc.id===p.id)))||p.parentId!=null||Object.hasOwn(p,"sheetParentId")||
             !style||typeof style!=="object"||Array.isArray(style)||
             !["rectangle","ellipse","diamond","text","sticky","note","sheet"].includes(String(style.type))||
             (Array.isArray(style.groupIds)&&style.groupIds.length)||
