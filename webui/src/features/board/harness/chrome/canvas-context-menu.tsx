@@ -3,6 +3,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
   type RefObject,
 } from "react"
 import { toast } from "sonner"
@@ -41,6 +42,7 @@ import { useAiSparkActions } from "@/features/board/hooks/use-ai-spark-actions"
 import { useIsLocalBoard } from "@/features/board/lib/use-is-local-board"
 import { useLocalTransform, type LocalTransformKind } from "@/features/agent/local/use-local-transform"
 import { useHasUsableModel } from "@/features/agent/services/use-agent-availability"
+import { useJazzSelectionRunner } from "@/features/agent/jazz/jazz-selection-actions"
 import { useBoardAppStore } from "../store/board-app-store"
 import { nodeToNote } from "../convert/node-to-note"
 import type { NoteNode } from "@/features/board/types/flow"
@@ -160,8 +162,12 @@ export function CanvasContextMenu({ wrapRef, store, rendererRef }: CanvasContext
   // model key is usable (parity with the floating island) instead of offering
   // actions that can only fail. Online boards use the backend, so unaffected.
   const isLocal = useIsLocalBoard()
+  const isJazz = !isLocal && import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1"
+  const jazzRunner = useJazzSelectionRunner(boardId ?? "")
+  const jazzBusy=useRef(false)
+  const canEdit=useBoardAppStore(s=>s.canEdit)
   const hasUsableModel = useHasUsableModel()
-  const showAiSection = !isLocal || hasUsableModel
+  const showAiSection = isJazz ? canEdit && !!jazzRunner?.available : (!isLocal || hasUsableModel)
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
   const [exportTransparent, setExportTransparent] = useState(false)
   const [customLanguage, setCustomLanguage] = useState("")
@@ -171,8 +177,8 @@ export function CanvasContextMenu({ wrapRef, store, rendererRef }: CanvasContext
 
   const aiMenuActions = useMemo(
     // On local boards, drop actions with no in-browser transform yet (drawify).
-    () => aiActions.filter((a) => a.key !== "translate" && !(isLocal && a.key === "drawify")),
-    [aiActions, isLocal],
+    () => aiActions.filter((a) => a.key !== "translate" && !(isLocal && a.key === "drawify") && !(isJazz && a.key === "drawify") && (!isJazz || ["summarize", "mapify", "schemify", "quizify", "explain"].includes(a.key))),
+    [aiActions, isLocal, isJazz],
   )
 
   const closeMenu = useCallback(() => setMenuPos(null), [])
@@ -279,6 +285,20 @@ export function CanvasContextMenu({ wrapRef, store, rendererRef }: CanvasContext
         toast.error("Select a board first.")
         return
       }
+      if (isJazz) {
+        if (!jazzRunner?.available || !useBoardAppStore.getState().canEdit || jazzBusy.current) return
+        jazzBusy.current=true
+        const selectedIds = store.getSelection().filter(id=>store.getNode(id as NodeId)).map(String)
+        const progress = toast.loading(`${actionKey}…`)
+        try {
+          const result = await jazzRunner.run({ action: actionKey as "summarize" | "mapify" | "schemify" | "quizify" | "explain", boardId, rootId: useBoardAppStore.getState().rootId, selectedIds, contextText: "" })
+          if (result.status === "created" || result.status === "confirmed") toast.success("Added to board.")
+          else if (result.status === "pending_original_folder") toast.message("Waiting for the original folder operation.")
+          else toast.message("The result is ready to retarget after confirmation.")
+        } catch { toast.error("Could not complete the action.") }
+        finally { jazzBusy.current=false;toast.dismiss(progress) }
+        return
+      }
       const contextText = buildSelectedContextText(store)
       if (!contextText) {
         toast.error("Select at least one node with content.")
@@ -306,13 +326,26 @@ export function CanvasContextMenu({ wrapRef, store, rendererRef }: CanvasContext
       }
       await runAction({ boardId, contextText, actionKey })
     },
-    [boardId, store, runAction, isLocal, runLocalTransform],
+    [boardId, store, runAction, isLocal, isJazz, jazzRunner, runLocalTransform],
   )
 
   const handleTranslate = useCallback(
     async (language: string) => {
       if (!boardId) {
         toast.error("Select a board first.")
+        return
+      }
+      if (isJazz) {
+        if (!jazzRunner?.available || !useBoardAppStore.getState().canEdit || jazzBusy.current) return
+        jazzBusy.current=true
+        const selectedIds = store.getSelection().filter(id=>store.getNode(id as NodeId)).map(String)
+        const progress = toast.loading("translate…")
+        try {
+          const result = await jazzRunner.run({ action: "translate", boardId, rootId: useBoardAppStore.getState().rootId, selectedIds, contextText: "", targetLanguage: language })
+          if (result.status === "created" || result.status === "confirmed") toast.success("Added to board.")
+          else toast.message("The result is awaiting folder recovery.")
+        } catch { toast.error("Could not complete translation.") }
+        finally { jazzBusy.current=false;toast.dismiss(progress) }
         return
       }
       const contextText = buildSelectedContextText(store, { skipPrefix: true })
@@ -327,7 +360,7 @@ export function CanvasContextMenu({ wrapRef, store, rendererRef }: CanvasContext
         targetLanguage: language,
       })
     },
-    [boardId, store, runAction],
+    [boardId, store, runAction, isJazz, jazzRunner],
   )
 
   return (
@@ -426,7 +459,7 @@ export function CanvasContextMenu({ wrapRef, store, rendererRef }: CanvasContext
               </DropdownMenuSubContent>
             </DropdownMenuSub>
 
-            {!isLocal && (
+            {(!isLocal) && (
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
                   <ChatTranslateIcon className="size-4 text-secondary-foreground" />
