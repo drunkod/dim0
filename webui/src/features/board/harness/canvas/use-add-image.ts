@@ -5,6 +5,9 @@ import { uploadImage } from "@/features/board/api/upload-image"
 import { downscaleImage } from "@/features/board/components/flow/utils/downscale-image"
 import { createDefaultNote } from "@/features/board/types/note"
 import { noteToNode } from "../convert/note-to-node"
+import { useBoardAppStore } from "../store/board-app-store"
+import { useAppStore } from "@/store"
+import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 
 
 const IMAGE_NODE_MAX_DIMENSION = 420
@@ -60,14 +63,30 @@ export const useHarnessAddImage = (
   boardId: string | null,
   rootId: string | null,
 ) => {
+  const canEdit = useBoardAppStore((s) => s.canEdit)
+  const userId = useAppStore((s) => s.userId)
   return useCallback(
     async (file: File, options: AddImageOptions = {}): Promise<boolean> => {
       if (!boardId) return false
+      const local = window.location.pathname.startsWith("/local/")
+      const jazz = !local && import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1"
+      if (!local && !canEdit) return false
+      const captured = { boardId, rootId, userId }
       try {
+        const identity=jazz?await currentJazzIdentity():null
+        if(jazz&&!identity)return false
         const { blob, width, height, mimeType } = await downscaleImage(file)
         const ext = mimeType === "image/png" ? "png" : "jpg"
         const base = file.name?.replace(/\.[^.]+$/, "") || "image"
-        const { dataUrl } = await uploadImage(blob, `${base}.${ext}`)
+        const { dataUrl } = await uploadImage(blob, `${base}.${ext}`, {
+          mode: local ? "local" : jazz ? "jazz" : "legacy",
+          boardId: jazz ? boardId : undefined,
+        })
+        const actual=jazz?await currentJazzIdentity():null
+        if(jazz&&(!actual||actual.id!==identity?.id||actual.accountId!==identity.accountId))return false
+        const current = useBoardAppStore.getState()
+        if (current.boardId !== captured.boardId || current.rootId !== captured.rootId ||
+            (!local && (!current.canEdit || (!jazz&&useAppStore.getState().userId !== captured.userId)))) return false
         const size = nodeSizeFromImage(width, height)
 
         const center = options.position
@@ -96,6 +115,6 @@ export const useHarnessAddImage = (
         return false
       }
     },
-    [store, boardId, rootId],
+    [store, boardId, rootId, canEdit, userId],
   )
 }

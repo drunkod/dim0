@@ -32,7 +32,7 @@ All 15 unconditional and four conditional tools from the full local chat catalog
 | recall_memory | Pending | None | Same boundary, filtered retrieval with provenance |
 | learn_generate_diagram | Shared versioned native guidance | learn_generate_diagram (shared) | Existing shapes, link validators and layout compose linked diagrams |
 | learn_generate_applet | Shared canonical guide and validated authoring | learn_generate_applet, write_note, patch_canvas_entity and state calls | Paired source create/edit, invalid rejection, independent state retention |
-| learn_generate_html_widget | Pending | No equivalent resource | Agree supported legacy types and publish compatibility guidance |
+| learn_generate_html_widget | Read-only legacy styling and capability guidance | learn_generate_html_widget (same canonical guide) | Declarative applet creation is supported; historical raw HTML widgets can render and may be edited through the existing native surface, but raw HTML authoring/source patching through agent or MCP remains incomplete |
 | web_search (runtime) | Pending | None | Client-owned web research or an explicitly consented shared service |
 | fetch (runtime) | Pending | None | Decide client ownership and board-import contract; preserve confirmation |
 | code_interpreter (runtime) | Pending | None | Scoped execution and result contract; separate from persistent code-note execution (#54) |
@@ -56,6 +56,7 @@ The separate local aliases create_note, update_note and list_boards are not addi
 | format_canvas_entity | Shared typed geometry, style, pinning, stacking, slide name, image references, ink and connector anchor edits | Versioned allowlisted patch; preserves unrelated fields; stable receipt; same-layer endpoints |
 | patch_canvas_entity | Title, ordinary Markdown body and validated applet source change | Expected version plus stable request ID; same Jazz transaction and audit receipt |
 | learn_generate_diagram | Shared versioned diagram guidance | Same canonical guide with Jazz-specific IDs and versions |
+| learn_generate_html_widget | Shared read-only legacy styling and capability guidance | Same authorized guide; no raw widget create/source patch tool | Declarative applet creation is supported. Historical raw HTML widgets can render and may be edited through the existing native surface; raw HTML authoring remains incomplete, with no shared applet-state guarantee |
 | link_notes | Shared attached or free-anchor connection | Same-board/layer attached endpoint checks; explicit world points and local offsets |
 | group_canvas_entities | Shared versioned group/ungroup | Same-layer selection, receipt replay |
 | arrange_notes | Shared versioned layout/preview | Shared Dagre and mind-map math, bounded selection, receipt replay |

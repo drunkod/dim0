@@ -1,5 +1,7 @@
 import { apiFetch } from "@/api"
 
+import { uploadJazzCanvasAsset } from "../jazz/jazz-asset-api"
+
 
 type UploadFileResponse = {
   data: {
@@ -23,7 +25,21 @@ type GetFileResponse = {
 export async function uploadImage(
   blob: Blob,
   filename: string,
+  scope?: { mode: "local" | "jazz" | "legacy"; boardId?: string },
 ): Promise<{ dataUrl: string; filePath: string }> {
+  if(scope?.mode==="local"){
+    const dataUrl=await new Promise<string>((resolve,reject)=>{
+      const reader=new FileReader()
+      reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(new Error("Could not read image"))
+      reader.onerror=()=>reject(new Error("Could not read image"))
+      reader.readAsDataURL(blob)
+    })
+    return {dataUrl,filePath:dataUrl}
+  }
+  if (scope?.mode === "jazz") {
+    if (!scope.boardId) throw new Error("Jazz image upload requires a board ID")
+    return uploadJazzCanvasAsset(blob, scope.boardId)
+  }
   const form = new FormData()
   form.append("file", blob, filename)
 
