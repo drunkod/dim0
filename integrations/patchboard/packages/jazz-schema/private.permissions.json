@@ -47,6 +47,12 @@
       "update": "false",
       "delete": "false"
     },
+    "boardTitleReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "boardWorkspaceBindings": {
       "read": "false",
       "insert": "false",
