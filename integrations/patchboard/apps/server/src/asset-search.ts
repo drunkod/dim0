@@ -105,7 +105,8 @@ export async function searchAssetImages(
       return root.images.flatMap((item): WebPhoto[] => {
         const image = record(item)
         const imageUrl = safeImageUrl(image?.imageUrl)
-        return imageUrl ? [{ url: imageUrl, ...(text(image?.title) ? { description: text(image?.title) } : {}) }] : []
+        const description = text(image?.title)
+        return imageUrl ? [{ url: imageUrl, ...(description ? { description } : {}) }] : []
       }).slice(0, limit)
     }
 
@@ -113,7 +114,8 @@ export async function searchAssetImages(
     return root.results.flatMap((item): WebPhoto[] => {
       const result = record(item)
       const imageUrl = result?.type === "image" ? safeImageUrl(result.url) : undefined
-      return imageUrl ? [{ url: imageUrl, ...(text(result?.name) ? { description: text(result?.name) } : {}) }] : []
+      const description = text(result?.name)
+      return imageUrl ? [{ url: imageUrl, ...(description ? { description } : {}) }] : []
     }).slice(0, limit)
   } catch {
     throw new AssetSearchError(502, "Image search provider unavailable")
