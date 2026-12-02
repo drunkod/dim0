@@ -105,7 +105,7 @@ export type JazzNoteOutboxRecord = {
   entityId: string
   expectedVersion: number
   requestId: string
-  patch: { content_markdown: string }
+  patch: { content_markdown: string } | { position: { x: number; y: number } }
   state: "pending" | "conflict"
   createdAt: number
 }
