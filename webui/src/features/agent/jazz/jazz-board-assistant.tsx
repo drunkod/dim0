@@ -38,7 +38,8 @@ import { jazzBoardTools } from "./board-tools"
 import { discoverTypedData, disabledTypedData, jazzTypedDataTools, parseAssistantViewLink, type TypedDataCapabilities } from "./typed-data-tools"
 import { useToolConfirm } from "../engine/tool-confirm-store"
 import { registerJazzSelectionRunner, runJazzSelectionAction } from "./jazz-selection-actions"
-import { createJazzAssistantThread, isJazzThreadOriginSelected, jazzThreadMessagesFromWire, jazzThreadMessagesToWire, listJazzAssistantThreads, mutateJazzAssistantThread, readScopedJazzThread } from "./jazz-assistant-thread-api"
+import { isJazzThreadOriginSelected, jazzThreadMessagesFromWire, jazzThreadMessagesToWire, listJazzAssistantThreads, readScopedJazzThread, sendJournaledJazzCommand } from "./jazz-assistant-thread-api"
+import { journalJazzCommand, listPendingJazzCommands, type PendingJazzCommand } from "./jazz-thread-command-journal"
 
 
 /** The island and expanded transcript share one scoped turn and one provider client. */
@@ -88,7 +89,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const updateSelectedThread = (threadId: string | null) => { selectedThreadRef.current = threadId; setSelectedThread(threadId) }
   const threadVersions = useRef(new Map<string,number>())
   const threadQueue = useRef(Promise.resolve())
-  const pendingCommands = useRef(new Map<string,{threadId:string;expectedVersion:number;requestId:string;change:{kind:"merge";messages:ReturnType<typeof jazzThreadMessagesToWire>}} >())
+  const pendingCommands = useRef(new Map<string,PendingJazzCommand>())
+  const recoveringCommands = useRef(false)
+  const [recoveryBlocked, setRecoveryBlocked] = useState(false)
   const selectionEpoch = useRef(0)
   const [selecting,setSelecting] = useState(false)
   const selectionBusy=useRef(false)
@@ -132,6 +135,8 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     selectionBusy.current=false;setSelecting(false)
     updateSelectedThread(null);setThreads([]);setLegacyAvailable(false)
     threadVersions.current.clear();pendingCommands.current.clear()
+    recoveringCommands.current = true
+    setRecoveryBlocked(false)
     setTaggedModelSettings(null)
     setTaggedWeb(null)
     setWebCaps(disabledJazzWebCapabilities)
@@ -145,6 +150,28 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         const identity = await currentJazzIdentity()
         if (!identity || !role || cancelled || !alive.current || generation.current !== run) return
         const scope = jazzChatScope(identity, boardId)
+        const pending = await listPendingJazzCommands(scope)
+        if (cancelled || generation.current !== run) return
+        for (const entry of pending) pendingCommands.current.set(entry.threadId, entry)
+        if (pending.length) {
+          for (const entry of pending) {
+            if(cancelled||!alive.current||generation.current!==run)return
+            const before = await currentJazzIdentity()
+            if (!before || before.id !== scope.subjectId || before.accountId !== scope.accountId) throw new Error("Account changed")
+            if(cancelled||!alive.current||generation.current!==run)return
+            try { await sendJournaledJazzCommand(scope, entry.command, entry) } catch {
+              if(cancelled||!alive.current||generation.current!==run)return
+              continue
+            }
+            const after = await currentJazzIdentity()
+            if (!after || after.id !== scope.subjectId || after.accountId !== scope.accountId) throw new Error("Account changed")
+            if(cancelled||!alive.current||generation.current!==run)return
+            pendingCommands.current.delete(entry.threadId)
+          }
+        }
+        recoveringCommands.current = false
+        setRecoveryBlocked(false)
+        if(pendingCommands.current.size)setNotice("A saved conversation command remains pending. Reload to retry; conflicts require reconciliation.")
         const legacy = await loadJazzChat(scope)
         const listed = await listJazzAssistantThreads(boardId)
         const all = [...listed.threads]
@@ -161,7 +188,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         const activeThreads = [...new Map(all.filter(thread=>!thread.deleted).map(thread=>[thread.threadId,thread])).values()]
         setThreads(activeThreads)
         if (activeThreads.length) {
-          const chosen = activeThreads[0]!
+          const chosen = activeThreads[0]
           const result = await readScopedJazzThread(scope,chosen.threadId)
           if (cancelled || !alive.current || generation.current !== run) return
           scope.conversationId = chosen.threadId
@@ -182,8 +209,18 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         if (!cancelled && alive.current && generation.current === run) setTypedData(capabilities)
         const web=await discoverJazzWebCapabilities()
         if(!cancelled&&alive.current&&generation.current===run)setWebCaps(web)
-      } catch {
-        if (!cancelled && alive.current && generation.current === run) setNotice("Unable to restore board conversation")
+      } catch (error) {
+        if(cancelled||!alive.current||generation.current!==run)return
+        recoveringCommands.current = true
+        setRecoveryBlocked(true)
+        account.current = null
+        setHistoryReady(false)
+        setMessages([])
+        if (!cancelled && alive.current && generation.current === run) setNotice(error instanceof Error && error.message.startsWith("RECEIPT_STALE")
+          ? "Conversation command is stale. Reconcile this conversation before continuing."
+          : error instanceof Error && error.message.includes("outcome unknown")
+            ? "Conversation command outcome is unknown. The saved command remains pending."
+            : "Unable to restore board conversation")
       }
     }
     void restore()
@@ -222,11 +259,11 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   async function submit() {
     const question = prompt.trim()
     const store = getCanvasStoreRef()
-    if (!historyReady || !role || !store || !jazzModelCredential(modelSettings) || !question || active.current || selectionBusy.current) return
+    if (!historyReady || recoveringCommands.current || recoveryBlocked || !role || !store || !jazzModelCredential(modelSettings) || !question || active.current || selectionBusy.current) return
     const scope = useBoardAppStore.getState()
     const selection = store.getSelection().map(String)
     const initialConversation = account.current
-    if (!initialConversation) return
+    if (!initialConversation || (initialConversation.conversationId && pendingCommands.current.has(initialConversation.conversationId))) return
     const conversation: JazzChatScope = {...initialConversation}
     const turnGeneration = generation.current
     const writable = scope.canEdit && role !== "viewer"
@@ -262,7 +299,8 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       await verifyAccount()
       if (!conversation.conversationId && !legacyAvailable) {
         const threadId=crypto.randomUUID()
-        const created=await createJazzAssistantThread({threadId,scopeKey:boardId,label:"New chat",requestId:crypto.randomUUID()})
+        const command={threadId,scopeKey:boardId,requestId:crypto.randomUUID(),change:{kind:"create" as const,label:"New chat"}}
+        const created=await sendJournaledJazzCommand(conversation,command)
         await verifyAccount()
         conversation.conversationId=threadId
         account.current={...conversation}
@@ -270,13 +308,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         setThreads(current=>[created.thread,...current])
       }
       const unresolvedCommand = conversation.conversationId ? pendingCommands.current.get(conversation.conversationId) : undefined
-      if (unresolvedCommand) {
-        const replay = await mutateJazzAssistantThread(unresolvedCommand)
-        threadVersions.current.set(conversation.conversationId!,replay.thread.version)
-        pendingCommands.current.delete(conversation.conversationId!)
-        const recovered = await readScopedJazzThread(conversation,conversation.conversationId!)
-        if (isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setMessages(jazzThreadMessagesFromWire(recovered.messages,conversation,conversation.conversationId!))
-      }
+      if (unresolvedCommand) throw new Error("A previous command needs reconciliation")
       const viewportImages = await captureJazzViewportImage(store, modelSettings.provider,
         modelSettings.models[modelSettings.provider]?.trim() ?? "",
         modelSettings.visionEnabled && isVisionBoardContextEnabled(), verifyAccount)
@@ -325,9 +357,11 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         const queued = threadQueue.current.then(async () => {
           await verifyAccount()
           const existing = pendingCommands.current.get(conversation.conversationId!)
-          const command = existing ?? {threadId:conversation.conversationId!,expectedVersion:originVersion,requestId:crypto.randomUUID(),change:{kind:"merge" as const,messages:jazzThreadMessagesToWire([user,assistant],conversation.conversationId!)} }
-          pendingCommands.current.set(conversation.conversationId!,command)
-          const result = await mutateJazzAssistantThread(command)
+          if (existing) throw new Error("A previous command needs reconciliation")
+          const command = {threadId:conversation.conversationId!,scopeKey:conversation.boardId,expectedVersion:originVersion,requestId:crypto.randomUUID(),change:{kind:"merge" as const,messages:jazzThreadMessagesToWire([user,assistant],conversation.conversationId!)} }
+          const journal = await journalJazzCommand(conversation,command)
+          pendingCommands.current.set(conversation.conversationId!,journal)
+          const result = await sendJournaledJazzCommand(conversation,command,journal)
           originVersion=result.thread.version
           threadVersions.current.set(conversation.conversationId!,result.thread.version)
           pendingCommands.current.delete(conversation.conversationId!)
@@ -336,7 +370,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         threadQueue.current = queued.then(() => undefined, () => undefined)
         const authoritative = await queued
         checkScope()
-        if (isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setMessages(jazzThreadMessagesFromWire(authoritative.messages,conversation,conversation.conversationId!))
+        if (isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setMessages(jazzThreadMessagesFromWire(authoritative.messages,conversation,conversation.conversationId))
       }
       await persist()
       if(isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current))setPrompt("")
@@ -378,10 +412,10 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       if (isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setNotice(answer ? "" : "Turn ended without a final answer")
       if(writable && answer)await maybeAutoLabelJazzBoard(boardId,[...repoMessages,user,assistant],llm,verifyAccount)
     } catch {
-      if (alive.current && isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setNotice("Turn interrupted. Check model settings and read back any pending board change.")
+      if (alive.current && generation.current===turnGeneration && isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setNotice("Turn interrupted. Reload to reconcile a saved conversation command before retrying.")
     } finally {
       active.current = false
-      if (alive.current) {
+      if (alive.current && generation.current===turnGeneration) {
         if (isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setPartial("")
         setPending(false)
       }
@@ -427,7 +461,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     },
   }), [boardId, ready, role, canEdit, pending, transforming, activeSurface])
 
-  const sendDisabled = pending || transforming || selecting || !ready || !prompt.trim()
+  const sendDisabled = pending || transforming || selecting || recoveringCommands.current || recoveryBlocked || !!(selectedThread && pendingCommands.current.has(selectedThread)) || !ready || !prompt.trim()
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
       event.preventDefault()
@@ -558,7 +592,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
                 try {
                   const identity=await currentJazzIdentity()
                   if(!valid()||!identity||identity.id!==base.subjectId||identity.accountId!==base.accountId)return
-                  const created = await createJazzAssistantThread({threadId,scopeKey:boardId,label:"New chat",requestId:crypto.randomUUID()})
+                  const created = await sendJournaledJazzCommand(base,{threadId,scopeKey:boardId,requestId:crypto.randomUUID(),change:{kind:"create",label:"New chat"}})
                   const read = await readScopedJazzThread(base,threadId)
                   if (!valid()) return
                   const nextScope = {...base,conversationId:threadId}
@@ -613,7 +647,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
             try {
               const identity=await currentJazzIdentity()
               if(!identity||identity.id!==base.subjectId||identity.accountId!==base.accountId||generation.current!==run)throw new Error("Account changed")
-              const result = await mutateJazzAssistantThread({threadId:origin,expectedVersion:threadVersions.current.get(origin) ?? 1,requestId:crypto.randomUUID(),change:{kind:"rename",label}})
+                const result = await sendJournaledJazzCommand(base,{threadId:origin,scopeKey:base.boardId,expectedVersion:threadVersions.current.get(origin) ?? 1,requestId:crypto.randomUUID(),change:{kind:"rename",label}})
               if(generation.current!==run||account.current?.accountId!==base.accountId)return
               threadVersions.current.set(origin,result.thread.version)
               setThreads(current=>current.map(item=>item.threadId===origin?{...item,label,version:result.thread.version}:item))
@@ -629,7 +663,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
             try {
               const identity=await currentJazzIdentity()
               if(!identity||identity.id!==base.subjectId||identity.accountId!==base.accountId||generation.current!==run)throw new Error("Account changed")
-              const result=await mutateJazzAssistantThread({threadId:origin,expectedVersion:threadVersions.current.get(origin) ?? 1,requestId:crypto.randomUUID(),change:{kind:"delete"}})
+              const result=await sendJournaledJazzCommand(base,{threadId:origin,scopeKey:base.boardId,expectedVersion:threadVersions.current.get(origin) ?? 1,requestId:crypto.randomUUID(),change:{kind:"delete"}})
               if(generation.current!==run||account.current?.accountId!==base.accountId)return
               threadVersions.current.set(origin,result.thread.version)
               await (await getLocalStores()).chats.deleteChat(jazzChatKey({...base,conversationId:origin}))
@@ -639,10 +673,10 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
               if(remaining[0]) {
                 const read=await readScopedJazzThread(base,remaining[0].threadId)
                 if (!isJazzThreadOriginSelected(origin,selectedThreadRef.current)) return
-                const nextScope={...account.current!,conversationId:remaining[0].threadId}
+                const nextScope={...account.current,conversationId:remaining[0].threadId}
                 account.current=nextScope;threadVersions.current.set(remaining[0].threadId,read.thread.version);updateSelectedThread(remaining[0].threadId);setMessages(jazzThreadMessagesFromWire(read.messages,nextScope,remaining[0].threadId))
               } else {
-                const base=account.current!
+                const base=account.current
                 const legacy=await loadJazzChat({...base,conversationId:undefined})
                 if (!isJazzThreadOriginSelected(origin,selectedThreadRef.current)) return
                 account.current={...base,conversationId:undefined};updateSelectedThread(null);setLegacyAvailable(legacy.length>0);setMessages(legacy)
