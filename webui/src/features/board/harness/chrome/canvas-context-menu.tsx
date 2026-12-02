@@ -177,8 +177,8 @@ export function CanvasContextMenu({ wrapRef, store, rendererRef }: CanvasContext
 
   const aiMenuActions = useMemo(
     // On local boards, drop actions with no in-browser transform yet (drawify).
-    () => aiActions.filter((a) => a.key !== "translate" && !(isLocal && a.key === "drawify") && !(isJazz && a.key === "drawify") && (!isJazz || ["summarize", "mapify", "schemify", "quizify", "explain"].includes(a.key))),
-    [aiActions, isLocal, isJazz],
+    () => aiActions.filter((a) => a.key !== "translate" && !(isLocal && a.key === "drawify") && (!isJazz || (a.key === "drawify" ? !!jazzRunner?.available && canEdit : ["summarize", "mapify", "schemify", "quizify", "explain"].includes(a.key)))),
+    [aiActions, isLocal, isJazz, jazzRunner?.available, canEdit],
   )
 
   const closeMenu = useCallback(() => setMenuPos(null), [])
@@ -291,7 +291,7 @@ export function CanvasContextMenu({ wrapRef, store, rendererRef }: CanvasContext
         const selectedIds = store.getSelection().filter(id=>store.getNode(id as NodeId)).map(String)
         const progress = toast.loading(`${actionKey}…`)
         try {
-          const result = await jazzRunner.run({ action: actionKey as "summarize" | "mapify" | "schemify" | "quizify" | "explain", boardId, rootId: useBoardAppStore.getState().rootId, selectedIds, contextText: "" })
+          const result = await jazzRunner.run({ action: actionKey as "summarize" | "mapify" | "schemify" | "quizify" | "explain" | "drawify", boardId, rootId: useBoardAppStore.getState().rootId, selectedIds, contextText: "" })
           if (result.status === "created" || result.status === "confirmed") toast.success("Added to board.")
           else if (result.status === "pending_original_folder") toast.message("Waiting for the original folder operation.")
           else toast.message("The result is ready to retarget after confirmation.")

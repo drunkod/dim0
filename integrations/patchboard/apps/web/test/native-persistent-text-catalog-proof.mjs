@@ -32,6 +32,7 @@ import {uiRegressionProof} from "./helpers/ui-regression-proof.mjs";
 import {navigateStyled} from "./helpers/styled-navigation.mjs";
 import {canvasPaginationProof} from "./helpers/canvas-pagination-proof.mjs";
 import {answerDiagramFollowupProof} from "./helpers/answer-diagram-followup-proof.mjs";
+import {selectionDrawProof} from "./helpers/selection-draw-proof.mjs";
 import {nativeAssistantProof} from "./helpers/native-assistant-proof.mjs";
 import {runPassiveNoteProof} from "./helpers/passive-note-proof.mjs";
 import {sharedMiniAppStateProof} from "./helpers/shared-mini-app-state-proof.mjs";
@@ -1365,7 +1366,8 @@ try{
     stage="three-client passive note";
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
-    if(process.argv.includes("--note-revision"))await noteRevisionProof({owner,viewer:await account("Revision Viewer"),board,origin,api,authorize,connect,success,save});
+    if(process.argv.includes("--selection-draw"))await selectionDrawProof({owner,viewer:await account("Drawing Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
+    else if(process.argv.includes("--note-revision"))await noteRevisionProof({owner,viewer:await account("Revision Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--profile-cutover"))await profileCutoverProof({owner,viewer:await account("Profile Viewer"),board,origin,api,authorize,connect,save});
     else if(process.argv.includes("--canvas-generation"))await canvasGenerationProof({owner,board,origin,api,authorize,connect,success,evidence,diagnostics});
     else if(process.argv.includes("--canvas-containment"))await canvasContainmentProof({owner,board,origin,authorize,connect,success,save,evidence});

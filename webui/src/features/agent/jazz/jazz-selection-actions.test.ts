@@ -12,14 +12,15 @@ const store={getSelection:()=>[id],getNode:()=>({id})} as unknown as CanvasStore
 const request=(action:JazzSelectionAction)=>({action,boardId,rootId,selectedIds:[id],contextText:"STALE",store,accountKey:"account",llm:{complete:mocks.complete},verify:vi.fn(async()=>{})})
 describe("Jazz selection actions",()=>{
   beforeEach(()=>{vi.clearAllMocks();sessionStorage.clear();mocks.get.mockImplementation(async(_board,entity)=>entity===id?note:null);mocks.diagram.mockImplementation(async(input)=>{input.onCreated("diagram");return {status:"created"}});mocks.complete.mockResolvedValue({kind:"text",text:"Vertaling"})})
-  for(const action of ["summarize","mapify","schemify","quizify","explain"] as const)it("dispatches "+action+" from canonical selected data",async()=>{
+  for(const action of ["summarize","mapify","schemify","quizify","explain","drawify"] as const)it("dispatches "+action+" from canonical selected data",async()=>{
     expect(await runJazzSelectionAction(request(action))).toEqual({status:"created",createdIds:["diagram"]})
     const call=mocks.diagram.mock.calls[0][0]
     expect(call.answer).toContain("Canonical body")
     expect(call.answer).not.toContain("STALE")
-    expect(call.kind).toBe(action==="schemify"?"Schemify":"Mapify")
+    expect(call.kind).toBe(action==="drawify"?"Drawify":action==="schemify"?"Schemify":"Mapify")
     expect(call.rootId).toBe(rootId)
     expect(call.systemGuidance).toContain("plan_answer_diagram")
+    if(action==="drawify")expect(call.systemGuidance).toContain("explicit bounded geometry")
   })
   it("uses a single committed translation and recovers a lost response by exact ID",async()=>{
     let saved:JazzCanvasRecord|null=null
