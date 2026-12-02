@@ -539,6 +539,7 @@ try {
         ["patch_canvas_entity", { board_id: boardId, entity_id: canvasId, expected_version: 2,
           request_id: randomUUID(), field_patch: { label_markdown: "Denied patch callback" } }],
         ["delete_canvas_entity", { board_id: boardId, entity_id: canvasId, expected_version: 2 }],
+        ["restore_latest_note_revision", { board_id: boardId, entity_id: canvasId, expected_version: 2, request_id: randomUUID() }],
         ["update_applet_state", { board_id: boardId, note_id: canvasId, expected_version: 1,
           value: { count: 999 } }],
       ];
