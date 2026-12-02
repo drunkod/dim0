@@ -66,3 +66,12 @@ export const saveViewport = (scopeKey: string, camera: CameraState): void => {
     }),
   )
 }
+
+/** Forget a saved manual camera when the user explicitly returns to overview. */
+export function clearViewport(scopeKey: string): void {
+  const storage = getStorage()
+  if (!storage) return
+  const existing = safeParse(storage.getItem(STORAGE_KEY))
+  delete existing[scopeKey]
+  storage.setItem(STORAGE_KEY, JSON.stringify(existing))
+}

@@ -24,7 +24,7 @@ export class BoardAdoptionConflict extends Error {
 }
 
 /** Validate a complete immutable capture before opening a Jazz write transaction. */
-function prepare(input: BoardAdoptionInput) {
+export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
   if (!uuid.test(input.boardId) || !uuid.test(input.actorId)) throw new CanvasInvalid("Board and actor IDs must be canonical UUIDs");
   const title = typeof input.title==="string"?input.title.trim():"";
   if (!title || title.length > 80) throw new CanvasInvalid("Board title must contain 1 to 80 characters");
@@ -67,7 +67,7 @@ function prepare(input: BoardAdoptionInput) {
 export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput): Promise<{
   boardId: string; adopted: boolean; replayed: boolean; capturedSeq: number; entityCount: number;
 }> {
-  const prepared = prepare(input);
+  const prepared = prepareBoardAdoptionSnapshot(input);
   const receiptId = input.boardId;
   const replay = (prior: { boardId: string; actorId: string; requestId: string; fingerprint: string; capturedSeq: number; entityCount: number }) => {
     if (prior.boardId !== input.boardId || prior.actorId !== input.actorId || prior.requestId !== input.requestId ||

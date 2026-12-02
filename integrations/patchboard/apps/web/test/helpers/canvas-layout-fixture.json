@@ -1,0 +1,764 @@
+{
+  "entities": [
+    {
+      "key": "header",
+      "kind": "node",
+      "payload": {
+        "id": "c8586fc5-00fb-4872-9076-6153acb4da6a",
+        "type": "note",
+        "version": 1,
+        "graphUid": "01a231e4-a7e1-7e62-aa51-d0ea9df8cbd0",
+        "label": {
+          "markdown": "1C AI Coding Assistant — MVP Lab"
+        },
+        "content": {
+          "markdown": "**Layout regression**\nMultiline text / Текст"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 1360,
+              "height": 112
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          }
+        },
+        "style": {
+          "type": "rectangle",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#2563eb",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#dbeafe",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal"
+        }
+      }
+    },
+    {
+      "key": "workbench",
+      "kind": "node",
+      "payload": {
+        "id": "122c883d-16c6-4bea-a2f2-ed9445edb54f",
+        "type": "note",
+        "version": 1,
+        "graphUid": "01a231e4-a7e1-7e62-aa51-d0ea9df8cbd0",
+        "label": {
+          "markdown": "01 · Evidence workbench"
+        },
+        "content": {
+          "markdown": "function Widget(){ return <div style={{padding:20}}>Canvas layout rehearsal</div>; }"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 0,
+              "y": 152
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 660,
+              "height": 700
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          }
+        },
+        "style": {
+          "type": "mini-app",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#2563eb",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#ffffff",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal"
+        }
+      }
+    },
+    {
+      "key": "graph",
+      "kind": "node",
+      "payload": {
+        "id": "8e825881-b9a7-4dba-adeb-6a23dcf6717e",
+        "type": "note",
+        "version": 1,
+        "graphUid": "01a231e4-a7e1-7e62-aa51-d0ea9df8cbd0",
+        "label": {
+          "markdown": "02 · Configuration dependency graph"
+        },
+        "content": {
+          "markdown": "function Widget(){ return <div style={{padding:20}}>Canvas layout rehearsal</div>; }"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 720,
+              "y": 152
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 640,
+              "height": 500
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          }
+        },
+        "style": {
+          "type": "mini-app",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#2563eb",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#ffffff",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal"
+        }
+      }
+    },
+    {
+      "key": "artifact",
+      "kind": "node",
+      "payload": {
+        "id": "be9b15c3-d71d-4f46-87c3-9a6d20207710",
+        "type": "note",
+        "version": 1,
+        "graphUid": "01a231e4-a7e1-7e62-aa51-d0ea9df8cbd0",
+        "label": {
+          "markdown": "03 · Report & processor designer"
+        },
+        "content": {
+          "markdown": "function Widget(){ return <div style={{padding:20}}>Canvas layout rehearsal</div>; }"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 720,
+              "y": 720
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 640,
+              "height": 650
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          }
+        },
+        "style": {
+          "type": "mini-app",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#0f766e",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#ffffff",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal"
+        }
+      }
+    },
+    {
+      "key": "python",
+      "kind": "node",
+      "payload": {
+        "id": "117eb5ee-4a14-4000-b589-f903a4f5caba",
+        "type": "note",
+        "version": 1,
+        "graphUid": "01a231e4-a7e1-7e62-aa51-d0ea9df8cbd0",
+        "label": {
+          "markdown": "04 · Python configuration indexer"
+        },
+        "content": {
+          "markdown": "print(\"Canvas layout rehearsal\")"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 0,
+              "y": 915
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 660,
+              "height": 435
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          },
+          "programmingLanguage": {
+            "type": "text",
+            "text": "python"
+          }
+        },
+        "style": {
+          "type": "code-sandbox",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#64748b",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#ffffff",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal"
+        }
+      }
+    },
+    {
+      "key": "results",
+      "kind": "node",
+      "payload": {
+        "id": "a8d4f32f-1654-440d-bf1a-abf300501838",
+        "type": "note",
+        "version": 1,
+        "graphUid": "01a231e4-a7e1-7e62-aa51-d0ea9df8cbd0",
+        "label": {
+          "markdown": "05 · Python run evidence"
+        },
+        "content": {
+          "markdown": "**Layout regression**\nMultiline text / Текст"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 0,
+              "y": 1410
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 660,
+              "height": 240
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          }
+        },
+        "style": {
+          "type": "rectangle",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#16a34a",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#dcfce7",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal"
+        }
+      }
+    },
+    {
+      "key": "knowledge",
+      "kind": "node",
+      "payload": {
+        "id": "84fee0e4-0bbf-4144-a9e3-5e09db7f3d31",
+        "type": "note",
+        "version": 1,
+        "graphUid": "01a231e4-a7e1-7e62-aa51-d0ea9df8cbd0",
+        "label": {
+          "markdown": "06 · Knowledge engine"
+        },
+        "content": {
+          "markdown": "**Layout regression**\nMultiline text / Текст"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 720,
+              "y": 1410
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 640,
+              "height": 240
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          }
+        },
+        "style": {
+          "type": "rectangle",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#0284c7",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#e0f2fe",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal"
+        }
+      }
+    },
+    {
+      "key": "vm",
+      "kind": "node",
+      "payload": {
+        "id": "624ff7f3-23c9-4445-9d8e-baed2d89fb27",
+        "type": "note",
+        "version": 1,
+        "graphUid": "01a231e4-a7e1-7e62-aa51-d0ea9df8cbd0",
+        "label": {
+          "markdown": "07 · Isolated execution / VM boundary"
+        },
+        "content": {
+          "markdown": "**Layout regression**\nMultiline text / Текст"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 0,
+              "y": 1700
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 660,
+              "height": 255
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          }
+        },
+        "style": {
+          "type": "rectangle",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#d97706",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#fef3c7",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal"
+        }
+      }
+    },
+    {
+      "key": "handoff",
+      "kind": "node",
+      "payload": {
+        "id": "a2966b69-8e79-486e-8d82-284b47468c05",
+        "type": "note",
+        "version": 1,
+        "graphUid": "01a231e4-a7e1-7e62-aa51-d0ea9df8cbd0",
+        "label": {
+          "markdown": "08 · MVP next steps"
+        },
+        "content": {
+          "markdown": "**Layout regression**\nMultiline text / Текст"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 720,
+              "y": 1700
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 640,
+              "height": 255
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          }
+        },
+        "style": {
+          "type": "rectangle",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#64748b",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#f1f5f9",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal"
+        }
+      }
+    },
+    {
+      "key": "workbench-graph",
+      "kind": "link",
+      "payload": {
+        "id": "c6befcfc-9dd0-4884-879c-1bad58cce2df",
+        "type": "link",
+        "version": 1,
+        "graphUid": "01a231e4-a7e1-7e62-aa51-d0ea9df8cbd0",
+        "source": "122c883d-16c6-4bea-a2f2-ed9445edb54f",
+        "target": "8e825881-b9a7-4dba-adeb-6a23dcf6717e",
+        "label": {
+          "markdown": "graph evidence"
+        },
+        "properties": {
+          "startPoint": {
+            "type": "position",
+            "position": {
+              "x": 660,
+              "y": 180
+            },
+            "isLocalOffset": true
+          },
+          "endPoint": {
+            "type": "position",
+            "position": {
+              "x": 0,
+              "y": 180
+            },
+            "isLocalOffset": true
+          }
+        },
+        "style": {
+          "type": "arrow",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#64748b",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#00000000",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal",
+          "sourceArrowhead": "none",
+          "targetArrowhead": "arrow-filled",
+          "pathStyle": "straight"
+        }
+      }
+    },
+    {
+      "key": "graph-artifact",
+      "kind": "link",
+      "payload": {
+        "id": "6985521f-f238-4589-9442-81917b9e21f3",
+        "type": "link",
+        "version": 1,
+        "graphUid": "01a231e4-a7e1-7e62-aa51-d0ea9df8cbd0",
+        "source": "8e825881-b9a7-4dba-adeb-6a23dcf6717e",
+        "target": "be9b15c3-d71d-4f46-87c3-9a6d20207710",
+        "label": {
+          "markdown": "context"
+        },
+        "properties": {
+          "startPoint": {
+            "type": "position",
+            "position": {
+              "x": 320,
+              "y": 500
+            },
+            "isLocalOffset": true
+          },
+          "endPoint": {
+            "type": "position",
+            "position": {
+              "x": 320,
+              "y": 0
+            },
+            "isLocalOffset": true
+          }
+        },
+        "style": {
+          "type": "arrow",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#64748b",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#00000000",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal",
+          "sourceArrowhead": "none",
+          "targetArrowhead": "arrow-filled",
+          "pathStyle": "straight"
+        }
+      }
+    },
+    {
+      "key": "python-results",
+      "kind": "link",
+      "payload": {
+        "id": "d10f823c-96af-4d71-9d48-8fd84d397993",
+        "type": "link",
+        "version": 1,
+        "graphUid": "01a231e4-a7e1-7e62-aa51-d0ea9df8cbd0",
+        "source": "117eb5ee-4a14-4000-b589-f903a4f5caba",
+        "target": "a8d4f32f-1654-440d-bf1a-abf300501838",
+        "label": {
+          "markdown": "run result"
+        },
+        "properties": {
+          "startPoint": {
+            "type": "position",
+            "position": {
+              "x": 330,
+              "y": 435
+            },
+            "isLocalOffset": true
+          },
+          "endPoint": {
+            "type": "position",
+            "position": {
+              "x": 330,
+              "y": 0
+            },
+            "isLocalOffset": true
+          }
+        },
+        "style": {
+          "type": "arrow",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#64748b",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#00000000",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal",
+          "sourceArrowhead": "none",
+          "targetArrowhead": "arrow-filled",
+          "pathStyle": "straight"
+        }
+      }
+    },
+    {
+      "key": "artifact-knowledge",
+      "kind": "link",
+      "payload": {
+        "id": "8b8af31f-01dc-4d2c-8b5c-dbbd4bdca710",
+        "type": "link",
+        "version": 1,
+        "graphUid": "01a231e4-a7e1-7e62-aa51-d0ea9df8cbd0",
+        "source": "be9b15c3-d71d-4f46-87c3-9a6d20207710",
+        "target": "84fee0e4-0bbf-4144-a9e3-5e09db7f3d31",
+        "label": {
+          "markdown": "source proposal"
+        },
+        "properties": {
+          "startPoint": {
+            "type": "position",
+            "position": {
+              "x": 320,
+              "y": 650
+            },
+            "isLocalOffset": true
+          },
+          "endPoint": {
+            "type": "position",
+            "position": {
+              "x": 320,
+              "y": 0
+            },
+            "isLocalOffset": true
+          }
+        },
+        "style": {
+          "type": "arrow",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#64748b",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#00000000",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal",
+          "sourceArrowhead": "none",
+          "targetArrowhead": "arrow-filled",
+          "pathStyle": "straight"
+        }
+      }
+    },
+    {
+      "key": "results-vm",
+      "kind": "link",
+      "payload": {
+        "id": "ee6b7695-858b-48b6-a011-e99bbabfe4f2",
+        "type": "link",
+        "version": 1,
+        "graphUid": "01a231e4-a7e1-7e62-aa51-d0ea9df8cbd0",
+        "source": "a8d4f32f-1654-440d-bf1a-abf300501838",
+        "target": "624ff7f3-23c9-4445-9d8e-baed2d89fb27",
+        "label": {
+          "markdown": "future execution"
+        },
+        "properties": {
+          "startPoint": {
+            "type": "position",
+            "position": {
+              "x": 330,
+              "y": 240
+            },
+            "isLocalOffset": true
+          },
+          "endPoint": {
+            "type": "position",
+            "position": {
+              "x": 330,
+              "y": 0
+            },
+            "isLocalOffset": true
+          }
+        },
+        "style": {
+          "type": "arrow",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#64748b",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#00000000",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal",
+          "sourceArrowhead": "none",
+          "targetArrowhead": "arrow-filled",
+          "pathStyle": "straight"
+        }
+      }
+    }
+  ]
+}
