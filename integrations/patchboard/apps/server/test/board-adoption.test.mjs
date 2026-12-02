@@ -99,13 +99,13 @@ test("reconciles an exact note tail by canonical baseline and replays its domain
   const path = await mkdtemp(join(tmpdir(), "jazz-board-adoption-tail-"));
   const server = await createJazz({ app, permissions, store: sqlite({ path }), authenticate: () => null }).ready();
   const boardId = uid(), actorId = uid(), id = uid();
-  const original = note(boardId, id);
+  const original = note(boardId, id, {style:{type:"sheet"}});
   const adoption = { boardId, actorId, title: "Board", requestId: "initial", capturedSeq: 4,
     entities: [{ kind: "node", payload: original }] };
   try {
     await adoptCapturedBoard(server.db, adoption);
     const baseline = [{ kind: "node", version: 1, payload: { ...original, version: 1 } }];
-    const desired = { ...original, label: { markdown: "changed" } };
+    const desired = { ...original, label: { markdown: "changed" }, content:{markdown:"Changed root Sheet body"} };
     const command = { initial:adoption, previousCapturedSeq:4, previous: baseline,
       capturedSeq: 6, requestId: "tail-1", entities: [{ kind: "node", payload: desired }] };
     const first = await reconcileBoardAdoptionTail(server.db, command);
@@ -114,6 +114,8 @@ test("reconciles an exact note tail by canonical baseline and replays its domain
     const rows = await listCanvasEntities(server.db, boardId, actorId);
     assert.equal(rows[0].version, 2);
     assert.equal(rows[0].payload.label.markdown, "changed");
+    assert.equal(rows[0].payload.content.markdown, "Changed root Sheet body");
+    await assert.rejects(() => reconcileBoardAdoptionTail(server.db,{...command,requestId:"nested",entities:[{kind:"node",payload:desired},{kind:"node",payload:note(boardId,uid(),{style:{type:"sheet"},sheetParentId:id})}]}), CanvasInvalid);
     await assert.rejects(() => reconcileBoardAdoptionTail(server.db, { ...command, requestId: "tail-2" }), CanvasConflict);
     await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...command,initial:{...adoption,requestId:"forged"},requestId:"forged-tail"}),CanvasConflict);
     const secondBaseline=rows.map(({kind,version,payload})=>({kind,version,payload}));

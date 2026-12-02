@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Outlet, useParams, useSearch } from "@tanstack/react-router"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
@@ -28,44 +28,53 @@ export function LocalBoardScreen() {
     select: (s: { root_id?: string }) => s?.root_id,
   })
   const setBoardScope = useBoardAppStore((s) => s.setBoardScope)
+  const activeBoardId = useBoardAppStore((s) => s.boardId)
   const openBoard = useLocalMessagesStore((s) => s.openBoard)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [boardChecked, setBoardChecked] = useState(false)
+  const markBoardChecked = useCallback(() => setBoardChecked(true), [])
+  const [boardError, setBoardError] = useState<string | null>(null)
 
   // Scope the board to the current folder layer (root_id search param); the
   // harness re-projects that layer when rootId changes.
   useEffect(() => {
+    const previousScope = { boardId: useBoardAppStore.getState().boardId, rootId: useBoardAppStore.getState().rootId }
+    setBoardScope({ boardId: "", rootId: null })
+    setBoardChecked(false)
+    setBoardError(null)
     if (boardId) setBoardScope({ boardId, rootId: rootId ?? null })
+    return () => setBoardScope(previousScope)
   }, [boardId, rootId, setBoardScope])
 
   // Chats are board-scoped, not layer-scoped — open once per board.
   useEffect(() => {
     void requestPersistentStorage()
-    if (boardId) void openBoard(boardId)
-  }, [boardId, openBoard])
+    if (boardId && boardChecked && activeBoardId === boardId) void openBoard(boardId)
+  }, [boardId, openBoard, boardChecked, activeBoardId])
 
   // Sync the /local/$boardId/{sheets,code-sandbox,widgets,mini-apps}/$noteId
   // surface routes ⇄ activeNodeSurface (the panel is mounted inside the canvas).
   useHarnessSurfaceFromUrl(true)
-
   return (
     <div className="absolute inset-0 h-full w-full overflow-hidden bg-background">
       <div className="relative h-full w-full">
-        <HarnessCanvas local />
+        {activeBoardId === boardId && <HarnessCanvas local onLocalBoardChecked={markBoardChecked} onLocalBoardBlocked={setBoardError} />}
+        {boardError && <div role="alert" className="absolute inset-x-4 top-4 z-[80] rounded-md border border-destructive/40 bg-background p-3 text-sm text-destructive">{boardError}</div>}
 
         {/* Null-component surface child routes render here; the actual panel is
             mounted inside the canvas (NodeSurfaceHost), driven by the URL sync. */}
-        <Outlet />
+        {boardChecked && activeBoardId === boardId && <Outlet />}
 
         {/* Off-board tool (fetch/code) confirmation. Mounted at screen level
             (not inside FloatingAssistant) so it stays present when the full
             sheet is open — otherwise a gated call from the sheet hangs the run. */}
-        <ToolConfirmDialog />
+        {boardChecked && activeBoardId === boardId && <ToolConfirmDialog />}
 
-        <NotesSearchDialog boardId={boardId} />
+        {boardChecked && activeBoardId === boardId && <NotesSearchDialog boardId={boardId} />}
 
         {/* Island composes turns; hidden while the full sheet is open (parity with
             online). It grays itself and lights the key icon when no model key is set. */}
-        {!sheetOpen && (
+        {boardChecked && activeBoardId === boardId && !sheetOpen && (
           <FloatingAssistant
             boardId={boardId}
             local
@@ -73,7 +82,7 @@ export function LocalBoardScreen() {
           />
         )}
 
-        <Sheet open={sheetOpen} onOpenChange={setSheetOpen} modal={false} disablePointerDismissal>
+        {boardChecked && activeBoardId === boardId && <Sheet open={sheetOpen} onOpenChange={setSheetOpen} modal={false} disablePointerDismissal>
           <SheetContent
             side="right"
             showOverlay={false}
@@ -115,7 +124,7 @@ export function LocalBoardScreen() {
               )}
             </div>
           </SheetContent>
-        </Sheet>
+        </Sheet>}
       </div>
     </div>
   )

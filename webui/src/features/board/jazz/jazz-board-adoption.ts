@@ -135,7 +135,7 @@ export async function adoptCapturedJazzBoard(deps: JazzBoardAdoptionDependencies
       return { status: "adopted", receipt }
     })
   } catch (error) {
-    return { status: "failed", error }
+    return { status: "failed", error } as const
   }
 }
 
@@ -161,9 +161,9 @@ export async function reconcileCapturedJazzBoardTail(deps: JazzBoardReconcileDep
       if (receipt.capturedSeq !== journal.command.capturedSeq || !receipt.receiptId || !/^[a-f0-9]{64}$/.test(receipt.snapshotHash)) throw new Error("Reconcile receipt does not match the journaled capture")
       if (!deps.hasExclusiveWriterFence()) return { status: "blocked", reason: "fence-unavailable" } as const
       await deps.saveReconcileJournal({ ...journal, state: "confirmed" })
-      return { status: "reconciled", receipt }
+      return { status: "reconciled", receipt } as const
     })
   } catch (error) {
-    return { status: "failed", error }
+    return { status: "failed", error } as const
   }
 }

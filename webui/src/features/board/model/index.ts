@@ -178,6 +178,8 @@ export type BoardMeta = {
   // removed once every synced board is v2 and the legacy client is retired.
   syncEngine?: "legacy" | "v2"
   ownerId?: Id
+  /** Jazz account that adopted this local board; a permanent local-write fence. */
+  jazzAdoptedAccountId?: Id
   acl?: Record<Id, BoardRole>
   visibility: "private" | "shared" | "public"
   thumbnail?: string

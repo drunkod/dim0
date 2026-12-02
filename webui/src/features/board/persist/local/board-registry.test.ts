@@ -161,6 +161,51 @@ for (const { label, make } of engineCases) describe(`BoardRegistry (${label})`, 
   })
 
 
+  it("markJazzAdopted checks title and exact content seq, and cannot be overwritten by local metadata", async () => {
+    const reg = new BoardRegistry({ engine })
+    const board = newLocalBoard("Frozen", 1000)
+    await reg.createBoard(board)
+    const persistence = new BoardPersistence(board.id, { engine })
+    const store = freshStore("c")
+    persistence.attach(store)
+    addNode(store, "n1")
+    await persistence.flush()
+    const captured = await persistence.capture()
+    addNode(store, "late-edit")
+
+    await expect(reg.markJazzAdopted(board.id, { actorId: "acct", title: "stale", expectedSeq: captured.seq })).rejects.toThrow(/title changed/)
+    await expect(reg.markJazzAdopted(board.id, { actorId: "acct", title: board.title, expectedSeq: captured.seq - 1 })).rejects.toThrow(/changed during promotion/)
+    const adopted = await reg.markJazzAdopted(board.id, { actorId: "acct", title: board.title, expectedSeq: captured.seq }, 2000)
+    expect(adopted).toMatchObject({ kind: "synced", ownerId: "acct", jazzAdoptedAccountId: "acct", title: "Frozen" })
+    expect(adopted.syncEngine).toBeUndefined()
+
+    await reg.renameBoard(board.id, "stale rename")
+    await reg.setThumbnail(board.id, "stale thumbnail")
+    await reg.deleteBoard(board.id)
+    expect((await reg.getBoard(board.id))?.title).toBe("Frozen")
+    await expect(persistence.foldBase(captured.content, captured.seq)).rejects.toThrow(/adopted/)
+    await expect(persistence.flush()).rejects.toThrow(/adopted/)
+    await expect(persistence.flush()).rejects.toThrow(/adopted/)
+    persistence.close()
+  })
+
+
+  it("markJazzAdopted rejects nonempty transcripts and documents but allows empty chats", async () => {
+    const reg = new BoardRegistry({ engine })
+    const board = newLocalBoard("Chatty", 1000)
+    await reg.createBoard(board)
+    await engine.put("chats", { id: "empty-chat", boardId: board.id, updatedAt: 1 })
+    await engine.put("chats", { id: "used-chat", boardId: board.id, updatedAt: 2 })
+    await engine.put("chat_messages", { chatUid: "used-chat", id: "m1", role: "user", content: { markdown: "hello" }, order: 0 })
+    await expect(reg.markJazzAdopted(board.id, { actorId: "acct", title: board.title, expectedSeq: 0 })).rejects.toThrow(/transcripts/)
+    await engine.delete("chat_messages", ["used-chat", "m1"])
+    await engine.put("documents", { id: "doc", boardId: board.id, title: "doc", pages: 1, createdAt: 1 })
+    await expect(reg.markJazzAdopted(board.id, { actorId: "acct", title: board.title, expectedSeq: 0 })).rejects.toThrow(/documents/)
+    await engine.delete("documents", "doc")
+    expect((await reg.markJazzAdopted(board.id, { actorId: "acct", title: board.title, expectedSeq: 0 })).kind).toBe("synced")
+  })
+
+
   it("view state round-trips and is separate from content", async () => {
     const reg = new BoardRegistry({ engine })
     const board = newLocalBoard("Viewed", 1000)

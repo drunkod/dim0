@@ -9,6 +9,7 @@ import {
 } from "./jazz-auth-client"
 import { continueJazzSignIn } from "./jazz-invite-lifecycle"
 import { listJazzDirectory, type JazzDirectoryBoard } from "./jazz-board-directory"
+import {canPromoteLocalJazzBoard,promoteLocalJazzBoard} from "./promote-local-jazz-board"
 import { useLocalBoards } from "../local/use-local-boards"
 import { LocalBoardCard, NewLocalBoardCard } from "../local/local-dashboard"
 import { BoardCatalogueSection, BoardCatalogueCell } from "../screens/boards-home"
@@ -30,6 +31,8 @@ export function JazzBoardsPage() {
   const [boards, setBoards] = useState<JazzDirectoryBoard[]>([])
   const local = useLocalBoards()
   const onDevice = local.boards.filter(board => board.kind === "local-only")
+  const visibleBoards=boards.filter(board=>!onDevice.some(row=>row.id===board.board_id))
+  const [promoting,setPromoting]=useState<string|null>(null)
   const openLocal = (id: string) => void navigate({ to: "/local/$boardId", params: { boardId: id } })
   const [title, setTitle] = useState("Untitled board")
   const titleEdited=useRef(false)
@@ -94,6 +97,20 @@ export function JazzBoardsPage() {
     document.addEventListener("visibilitychange", refresh)
     return () => { window.removeEventListener("focus",refresh); window.removeEventListener("sashai:jazz-board-title-changed",refresh); document.removeEventListener("visibilitychange",refresh) }
   }, [session,loadBoards])
+
+  const promote = async (id:string) => {
+    if(!session||promoting||!canPromoteLocalJazzBoard())return
+    setPromoting(id);setError("")
+    try{
+      const result=await promoteLocalJazzBoard(id,session)
+      window.dispatchEvent(new Event("sashai:local-board-adopted"))
+      try { localStorage.setItem("sashai:local-board-adopted", crypto.randomUUID()) } catch { /* focus refresh remains available */ }
+      await local.refresh();await loadBoards()
+      window.dispatchEvent(new Event("sashai:jazz-board-title-changed"))
+      openBoard(result.boardId)
+    }catch(cause){setError(cause instanceof Error?t(cause.message):t("Could not enable sync"))}
+    finally{setPromoting(null)}
+  }
 
   const createBoard = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -177,12 +194,13 @@ export function JazzBoardsPage() {
             </BoardCatalogueCell>
             {onDevice.map(board => <BoardCatalogueCell key={board.id}>
               <LocalBoardCard board={board} onOpen={() => openLocal(board.id)}
-                onDelete={() => void local.deleteBoard(board.id)} onRename={title => void local.renameBoard(board.id,title)} />
+                onDelete={() => void local.deleteBoard(board.id)} onRename={title => void local.renameBoard(board.id,title)}
+                onEnableSync={canPromoteLocalJazzBoard()?()=>void promote(board.id):undefined} syncing={promoting===board.id} />
             </BoardCatalogueCell>)}
           </BoardCatalogueSection>
           <BoardCatalogueSection title={t("Your boards")} hint={t("Backed up, multi-device, shareable")}
-            footer={boards.length === 0 ? t("No synced boards yet.") : null}>
-            {boards.map(board => <BoardCatalogueCell key={board.board_id}>
+            footer={visibleBoards.length === 0 ? t("No synced boards yet.") : null}>
+            {visibleBoards.map(board => <BoardCatalogueCell key={board.board_id}>
               <button type="button" onClick={() => openBoard(board.board_id)}
                 className={cn(boardCardFrame,"max-w-full text-left")}>
                 <span className="flex h-40 w-full items-center justify-center rounded-md bg-muted/40">
