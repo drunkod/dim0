@@ -1,3 +1,4 @@
+import {runOfflineNoteConflictProof} from "./helpers/offline-note-conflict-proof.mjs";
 import {assetPickerProof} from "./helpers/asset-picker-proof.mjs";
 import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
 import {profileCutoverProof} from "./helpers/profile-cutover-proof.mjs";
@@ -54,7 +55,8 @@ const presentation=process.argv.includes("--presentation");
 const narrowChrome=process.argv.includes("--narrow-chrome");
 const passiveNote=process.argv.includes("--passive-note");
 const sharedMiniAppState=process.argv.includes("--shared-mini-app-state");
-const offlineNote=process.argv.includes("--offline-note");
+const offlineNoteConflict=process.argv.includes("--offline-note-conflict");
+const offlineNote=process.argv.includes("--offline-note")||offlineNoteConflict;
 const rowEditing=process.argv.includes("--row-editing");
 const assistant=process.argv.includes("--assistant");
 const uiRegressions=process.argv.includes("--ui-regressions");
@@ -1252,6 +1254,30 @@ async function runRestoreRehearsal(board,owner,recipient){
   console.log("STOPPED_STORE_RESTORE_PASS",JSON.stringify(result));
 }
 
+async function runPaginationFixture(paginationOwner,paginationBoard,closePages=[]){
+    const ids=Array.from({length:501},()=>randomUUID());
+    await Promise.all([...closePages,paginationOwner.page].map(page=>page.goto("about:blank")));
+    stage="pagination: seed known IDs in closed disposable store";
+    const template=JSON.parse(await readFile(join(patchboard,"packages/jazz-schema/canvas-note-templates.json"),"utf8")).rectangle;
+    await offline(async db=>{
+      const tx=await db.serializableTransaction(tx=>{
+        ids.forEach((id,index)=>{
+          const payload=structuredClone(template);
+          Object.assign(payload,{id,graphUid:paginationBoard,label:{markdown:"Fixture "+index},content:{markdown:"Synthetic note"}});
+          payload.properties.nodePosition.position={x:(index%25)*400,y:Math.floor(index/25)*260};
+          tx.insert(app.canvasEntities,{boardId:paginationBoard,kind:"node",payload,version:1,updatedBy:paginationOwner.identity.accountId},{id});
+        });
+      });
+      await tx.wait({timeoutMs:10000});
+    });
+    stage="pagination: compare real native agent and external MCP";
+    await navigateStyled(paginationOwner.page,origin+"/boards");
+    await expect(paginationOwner.page.getByRole("button",{name:"Create board",exact:true})).toBeVisible(options);
+    const pagination=await canvasPaginationProof({owner:paginationOwner,board:paginationBoard,origin,expectedIds:ids,authorize,connect,success});
+    await writeFile(join(evidence,"diagnostics","canvas-pagination-result.json"),JSON.stringify(pagination,null,2));
+  return pagination;
+}
+
 let stage="startup";
 try{
   await execute("pnpm",["auth:migrate:private"],patchboard);
@@ -1302,26 +1328,7 @@ try{
     const paginationOwner=await account("Pagination Owner");
     const fresh=await api(paginationOwner.page,"boards",{title:"Fresh 501-ID fixture"});
     assert.equal(fresh.status,201);
-    const paginationBoard=fresh.body.board_id,ids=Array.from({length:501},()=>randomUUID());
-    await Promise.all([op,np,diagramOwner.page,diagramEditor.page,paginationOwner.page].map(page=>page.goto("about:blank")));
-    stage="pagination: seed known IDs in closed disposable store";
-    const template=JSON.parse(await readFile(join(patchboard,"packages/jazz-schema/canvas-note-templates.json"),"utf8")).rectangle;
-    await offline(async db=>{
-      const tx=await db.serializableTransaction(tx=>{
-        ids.forEach((id,index)=>{
-          const payload=structuredClone(template);
-          Object.assign(payload,{id,graphUid:paginationBoard,label:{markdown:"Fixture "+index},content:{markdown:"Synthetic note"}});
-          payload.properties.nodePosition.position={x:(index%25)*400,y:Math.floor(index/25)*260};
-          tx.insert(app.canvasEntities,{boardId:paginationBoard,kind:"node",payload,version:1,updatedBy:paginationOwner.identity.accountId},{id});
-        });
-      });
-      await tx.wait({timeoutMs:10000});
-    });
-    stage="pagination: compare real native agent and external MCP";
-    await navigateStyled(paginationOwner.page,origin+"/boards");
-    await expect(paginationOwner.page.getByRole("button",{name:"Create board",exact:true})).toBeVisible(options);
-    const pagination=await canvasPaginationProof({owner:paginationOwner,board:paginationBoard,origin,expectedIds:ids,authorize,connect,success});
-    await writeFile(join(evidence,"diagnostics","canvas-pagination-result.json"),JSON.stringify(pagination,null,2));
+    await runPaginationFixture(paginationOwner,fresh.body.board_id,[op,np,diagramOwner.page,diagramEditor.page]);
   }else if(typedAssistant){
     stage="typed assistant QA profile";
     await nativeTypedDataProof({board,owner,origin,authorize,connect,success,api});
@@ -1362,7 +1369,8 @@ try{
       importedLegacyId:legacyMcp.note_id});
     console.log("NATIVE_LEGACY_MIGRATION_PASS",JSON.stringify({legacyNativeAndMcpCreate:true,offlineCli:true,imported:2,secondRunDuplicates:0,originalReceiptReplay:true,exactNativeMcpReadback:true}));
   }else if(offlineNote){
-    await runOfflineNoteProof({owner,editor:other,board,origin,api,authorize,connect,success,save,evidence,restartOwner:()=>restartOwnerProfile(owner)});
+    if(offlineNoteConflict)await runOfflineNoteConflictProof({owner,editor:other,board,origin,api,authorize,connect,success,save,evidence,diagnostics,restartOwner:()=>restartOwnerProfile(owner)});
+    else await runOfflineNoteProof({owner,editor:other,board,origin,api,authorize,connect,success,save,evidence,restartOwner:()=>restartOwnerProfile(owner)});
   }else if(rowEditing){
     await runNativeRowEditing(board,owner,other,await account("Viewer"));
   }else if(sharedMiniAppState){
@@ -1374,6 +1382,7 @@ try{
   }else if(narrowChrome){
     if(process.argv.includes("--native-trading-attachment"))await nativeTradingAttachmentProof({owner,board,origin,save,evidence,diagnostics});
     else if(process.argv.includes("--native-preview"))await nativePreviewProof({owner,board,origin,save,evidence,diagnostics});
+    else if(process.argv.includes("--canvas-pagination"))await runPaginationFixture(owner,board);
     else if(process.argv.includes("--selection-draw"))await selectionDrawProof({owner,viewer:await account("Drawing Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
     else if(process.argv.includes("--mini-app-lifecycle"))await miniAppLifecycleProof({owner,editor:await account("Lifecycle Editor"),viewer:await account("Lifecycle Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
     else if(process.argv.includes("--local-board-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});
