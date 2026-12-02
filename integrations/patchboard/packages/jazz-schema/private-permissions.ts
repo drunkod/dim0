@@ -57,6 +57,8 @@ export const privatePermissions = definePermissions({
   canvasPatchReceipts: { read: false, insert: false, update: false, delete: false },
   canvasPatchEvents: { read: false, insert: false, update: false, delete: false },
   canvasBatchReceipts: { read: false, insert: false, update: false, delete: false },
+  canvasAssets: { read: false, insert: false, update: false, delete: false },
+  canvasAssetChunks: { read: false, insert: false, update: false, delete: false },
   canvasDocumentTexts: { read: false, insert: false, update: false, delete: false },
   legacyCanvasNoteMigrations: { read: false, insert: false, update: false, delete: false },
   typedCatalogReceipts: { read: false, insert: false, update: false, delete: false },
