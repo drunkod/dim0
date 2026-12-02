@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { createJazz, sqlite } from "jazz-tools/backend";
+import { app } from "@patchboard/jazz-schema";
+import privatePermissions from "@patchboard/jazz-schema/private.permissions.json" with { type: "json" };
+import { BoardTitleConflict, readBoardTitle, renameBoardTitle } from "../src/board-title.ts";
+import { CanvasInvalid, CanvasPermissionDenied } from "../src/canvas-entity-service.ts";
+
+process.env.JAZZ_APP_DIR = new URL("../../../packages/jazz-schema", import.meta.url).pathname;
+
+test("board title CAS, role checks, receipts, and default origin on real Jazz sqlite", async () => {
+  const path = await mkdtemp(join(tmpdir(), "patchboard-board-title-"));
+  const open = () => createJazz({ app, permissions: privatePermissions, store: sqlite({ path }), authenticate: () => null }).ready();
+  let server = await open();
+  const owner = randomUUID(), editor = randomUUID(), viewer = randomUUID(), foreign = randomUUID();
+  const boardId = randomUUID();
+  const rename = (actorId, input) => renameBoardTitle(server.db, actorId, { boardId, ...input });
+  try {
+    await server.db.insert(app.boards, { title: "Untitled board", ownerId: owner }, { id: boardId }).wait({ tier: "global" });
+    await server.db.insert(app.boardMembers, { boardId, userId: editor, role: "editor" }).wait({ tier: "global" });
+    await server.db.insert(app.boardMembers, { boardId, userId: viewer, role: "viewer" }).wait({ tier: "global" });
+
+    await test("old rows read as user titled and manual rename increments version", async () => {
+      assert.deepEqual(await readBoardTitle(server.db, boardId, owner), {
+        board_id: boardId, title: "Untitled board", version: 1, origin: "user",
+      });
+      const renamed = await rename(owner, { title: "Project plan", expectedVersion: 1, requestId: "manual-1", origin: "user" });
+      assert.equal(renamed.version, 2);
+      assert.equal(renamed.origin, "user");
+      assert.equal(renamed.changed, true);
+    });
+
+    await test("editor may rename while viewer and foreign actor are denied", async () => {
+      const renamed = await rename(editor, { title: "Editor title", expectedVersion: 2, requestId: "editor-1", origin: "user" });
+      assert.equal(renamed.version, 3);
+      await assert.rejects(() => rename(viewer, { title: "No", expectedVersion: 3, requestId: "viewer-1", origin: "user" }), CanvasPermissionDenied);
+      await assert.rejects(() => rename(foreign, { title: "No", expectedVersion: 3, requestId: "foreign-1", origin: "user" }), CanvasPermissionDenied);
+    });
+
+    await test("invalid input, request reuse, stale receipts, and CAS races reject", async () => {
+      await assert.rejects(() => rename(owner, { title: " ", expectedVersion: 3, requestId: "bad", origin: "user" }), CanvasInvalid);
+      const stable = { title: "Editor title", expectedVersion: 2, requestId: "editor-1", origin: "user" };
+      assert.equal((await rename(editor, stable)).version, 3);
+      await assert.rejects(() => rename(editor, { ...stable, title: "Changed request" }), BoardTitleConflict);
+      await assert.rejects(() => rename(owner, { title: "Stale", expectedVersion: 2, requestId: "stale-1", origin: "user" }), BoardTitleConflict);
+      const race = await Promise.allSettled([
+        rename(owner, { title: "Race A", expectedVersion: 3, requestId: "race-a", origin: "user" }),
+        rename(owner, { title: "Race B", expectedVersion: 3, requestId: "race-b", origin: "user" }),
+      ]);
+      assert.equal(race.filter(result => result.status === "fulfilled").length, 1);
+    });
+
+    await test("auto title applies only to default title and cannot overwrite a manual title", async () => {
+      const freshId = randomUUID();
+      await server.db.insert(app.boards, { title: "Untitled board", ownerId: owner }, { id: freshId }).wait({ tier: "global" });
+      const auto = await renameBoardTitle(server.db, owner, {
+        boardId: freshId, title: "Research notes", expectedVersion: 1, requestId: "auto-1", origin: "auto",
+      });
+      assert.equal(auto.origin, "auto");
+      assert.equal(auto.version, 2);
+      await assert.rejects(() => renameBoardTitle(server.db, owner, {
+        boardId: freshId, title: "Other", expectedVersion: 2, requestId: "auto-2", origin: "auto",
+      }), BoardTitleConflict);
+    });
+  } finally {
+    await server.close();
+    await rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});

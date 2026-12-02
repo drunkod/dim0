@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { useCopy } from "@/i18n"
 import { PencilEditIcon } from "@/components/icons"
 import { useBoardAppStore } from "@/features/board/harness/store/board-app-store"
 import { patchJazzCanvasMarkdown } from "@/features/board/jazz/jazz-canvas-api"
+import { announceJazzBoardTitleChanged, getJazzBoardTitle, renameJazzBoardTitle } from "@/features/board/jazz/jazz-board-title"
 import { buildNodePath, type CrumbSegment } from "./build-node-path"
 import { BoardPathTrail, CrumbIcon } from "./board-breadcrumb"
 
@@ -21,6 +22,8 @@ export function JazzBoardBreadcrumb({className}:{className?:string}) {
   const surfaceRename = useBoardAppStore(s=>s.activeSurfaceRename)
   const items = useBoardAppStore(s=>s.jazzBreadcrumbItems)
   const role = useBoardAppStore(s=>s.boardRole)
+  const canEdit = useBoardAppStore(s=>s.canEdit)
+  const setBoardLabel = useBoardAppStore(s=>s.setBoardLabel)
   const setDepth = useBoardAppStore(s=>s.setCurrentFolderDepth)
   const leafId = surface?.nodeId ?? rootId
   const path = useMemo(()=>buildNodePath(items,leafId),[items,leafId])
@@ -32,8 +35,38 @@ export function JazzBoardBreadcrumb({className}:{className?:string}) {
   const label = atRoot ? boardName || t("Board") : surface && surfaceLabel != null ? surfaceLabel || t("Untitled") : leaf?.label || t("Untitled")
   const editable = !!item && role !== null && role !== "viewer"
   const editHandled=useRef(false)
-  const [edit,setEdit] = useState<{id:string;version:number;draft:string} | null>(null)
-  useEffect(()=>setEdit(null),[boardId,leafId])
+  const [edit,setEdit] = useState<{id:string;version:number;draft:string;kind:"leaf"|"board";initialTitle:string;error:boolean} | null>(null)
+  useEffect(()=>{editHandled.current=false;setEdit(null)},[boardId,leafId,rootId,role,canEdit])
+  const rootEditable = !!boardId && !leafId && role !== null && role !== "viewer" && canEdit
+  const scopeGeneration = useRef(0)
+  const refreshBoardTitle = useCallback(async (id:string, signal:AbortSignal, generation:number) => {
+    try {
+      const current = await getJazzBoardTitle(id, signal)
+      if(signal.aborted || generation!==scopeGeneration.current) return
+      const state=useBoardAppStore.getState()
+      if(state.boardId===id && state.rootId===null) state.setBoardLabel(current.title)
+    } catch { /* title polling is best effort; the current label remains visible */ }
+  },[])
+  useEffect(()=>{
+    const generation=++scopeGeneration.current
+    if(!boardId || rootId!==null || !role) return
+    const controller=new AbortController()
+    const refresh=()=>void refreshBoardTitle(boardId,controller.signal,generation)
+    const onChanged=(event:Event)=>{
+      if((event as CustomEvent<{boardId?:string}>).detail?.boardId===boardId) refresh()
+    }
+    const timer=window.setInterval(()=>{if(document.visibilityState==="visible") refresh()},10_000)
+    window.addEventListener("focus",refresh)
+    window.addEventListener("sashai:jazz-board-title-changed",onChanged)
+    refresh()
+    return ()=>{
+      controller.abort()
+      window.clearInterval(timer)
+      window.removeEventListener("focus",refresh)
+      window.removeEventListener("sashai:jazz-board-title-changed",onChanged)
+      scopeGeneration.current++
+    }
+  },[boardId,rootId,role,refreshBoardTitle])
   const go = (folder:string|null) => {
     if(!boardId)return
     useBoardAppStore.getState().closeNodeSurface()
@@ -54,13 +87,51 @@ export function JazzBoardBreadcrumb({className}:{className?:string}) {
     void patchJazzCanvasMarkdown(boardId,edit.id,edit.version,crypto.randomUUID(),{label_markdown:value})
       .catch(()=>toast.error(t("Board location changed. Reopen and retry.")))
   }
-  const leafElement = edit ? <input autoFocus aria-label={t("Rename location")} value={edit.draft}
+  const commitBoardTitle = () => {
+    if(editHandled.current || !edit || edit.kind!=="board" || !boardId || !rootEditable)return
+    const value=edit.draft.trim()
+    if(!value || value.length>80){toast.error(t("Invalid board title"));setEdit({...edit,error:true});return}
+    editHandled.current=true
+    void renameJazzBoardTitle(boardId,{title:value,expected_version:edit.version,request_id:crypto.randomUUID(),origin:"user"})
+      .then(result=>{
+        const state=useBoardAppStore.getState()
+        if(state.boardId===boardId && state.rootId===null) state.setBoardLabel(result.title)
+        announceJazzBoardTitleChanged(boardId)
+        setEdit(null)
+      })
+      .catch(()=>{
+        toast.error(t("Board title could not be saved. Retry with the current title."))
+        editHandled.current=false
+        setEdit(current=>current?.kind==="board"?{...current,error:true}:current)
+      })
+  }
+  const startBoardEdit = () => {
+    if(!rootEditable || !boardId)return
+    editHandled.current=false
+    const editingBoardId=boardId
+    const generation=scopeGeneration.current
+    const controller=new AbortController()
+    void getJazzBoardTitle(editingBoardId,controller.signal).then(current=>{
+      const state=useBoardAppStore.getState()
+      if(controller.signal.aborted || generation!==scopeGeneration.current || state.boardId!==editingBoardId || state.rootId!==null || state.boardRole===null || state.boardRole==="viewer" || !state.canEdit)return
+      setBoardLabel(current.title)
+      setEdit({id:editingBoardId,version:current.version,draft:current.title,initialTitle:current.title,kind:"board",error:false})
+    }).catch(()=>toast.error(t("Board location changed. Reopen and retry.")))
+  }
+  const leafElement = edit?.kind==="board" ? <input autoFocus aria-label={t("Rename board")} value={edit.draft}
+    onChange={event=>setEdit({...edit,draft:event.target.value,error:false})} onBlur={commitBoardTitle}
+    onKeyDown={event=>{event.stopPropagation();if(event.key==="Enter"){event.preventDefault();commitBoardTitle()}else if(event.key==="Escape"){event.preventDefault();editHandled.current=true;setEdit(null)}}}
+    aria-invalid={edit.error} className="min-w-0 max-w-[240px] border-b border-foreground/30 bg-transparent text-sm outline-none" />
+    : edit?.kind==="leaf" ? <input autoFocus aria-label={t("Rename location")} value={edit.draft}
     onChange={event=>setEdit({...edit,draft:event.target.value})} onBlur={commit}
     onKeyDown={event=>{event.stopPropagation();if(event.key==="Enter"){event.preventDefault();commit()}else if(event.key==="Escape"){event.preventDefault();editHandled.current=true;setEdit(null)}}}
     className="min-w-0 max-w-[240px] border-b border-foreground/30 bg-transparent text-sm outline-none" />
     : editable && item ? <button type="button" className="flex items-center min-w-0 gap-1 px-1 text-sm font-medium hover:bg-muted/60 rounded"
-      title={label+" — "+t("Rename location")} onClick={()=>{editHandled.current=false;setEdit({id:item.id,version:item.version,draft:label})}}>
+      title={label+" — "+t("Rename location")} onClick={()=>{editHandled.current=false;setEdit({id:item.id,version:item.version,draft:label,kind:"leaf",initialTitle:label,error:false})}}>
       {leaf && <CrumbIcon segment={leaf} size={14} />}<span className="truncate">{label}</span><PencilEditIcon className="size-3 shrink-0" />
+    </button> : atRoot && rootEditable ? <button type="button" className="flex items-center min-w-0 gap-1 px-1 text-sm font-medium hover:bg-muted/60 rounded"
+      title={t("Rename board")} aria-label={t("Rename board")} onClick={startBoardEdit}>
+      <span className="truncate">{label}</span><PencilEditIcon className="size-3 shrink-0" />
     </button> : <span className="truncate min-w-0 px-1 text-sm font-medium" title={label}>{label}</span>
   if(!boardId || !role)return null
   return <BoardPathTrail className={className} atRoot={atRoot} boardName={boardName}
