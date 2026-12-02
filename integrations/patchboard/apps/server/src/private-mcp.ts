@@ -388,7 +388,7 @@ async function executePrivateMcp(
   });
 
   if (canRead()) mcpServer.registerTool("navigate", {
-    description: "Inspect root or a folder UUID, or use up with explicit current_folder. Returns folder_id, breadcrumb and direct committed children. Supply the returned folder_id in later writes; no global cursor.",
+    description: "Inspect root or a folder UUID, or use up with explicit current_folder. Returns folder_id, breadcrumb and direct committed children. Supply the returned folder_id in later writes; no global cursor. Returns direct canvas child_count for the destination and each child folder; excludes off-scene Sheet pages.",
     annotations: { readOnlyHint: true },
     inputSchema: navigateFolderInput.extend({ board_id: boardId }),
   }, async ({ board_id, ...input }) => {

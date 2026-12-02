@@ -247,8 +247,16 @@ export function writeJazzNote(boardId: string, input: {
 
 
 /** Resolve one authorized folder, with explicit caller-local context. */
+export type JazzFolderNavigation = {
+  folder_id: string | null
+  parent_id: string | null
+  child_count: number
+  breadcrumb: { id: string; title: string }[]
+  children: { id: string; kind: "node" | "link"; version: number; type: unknown; title: string; child_count?: number }[]
+}
+
 export function navigateJazzFolder(boardId: string, target: string, currentFolder: string | null) {
-  return jsonRequest<{ folder_id: string | null; parent_id: string | null; breadcrumb: unknown[]; children: unknown[] }>(
+  return jsonRequest<JazzFolderNavigation>(
     "navigate", "/navigate", { method: "POST", data: { board_id: boardId, target, current_folder: currentFolder } })
 }
 

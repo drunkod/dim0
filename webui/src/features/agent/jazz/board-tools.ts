@@ -88,7 +88,7 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name: "navigate",
-      description: "Inspect root, a folder UUID, or up. Sets your working folder for subsequent writes during this turn without moving the user's view.",
+      description: "Inspect root, a folder UUID, or up. Returns breadcrumb, direct canvas children and child_count (also on each child folder). Counts exclude off-scene Sheet pages. Sets your working folder for subsequent writes during this turn without moving the user's view.",
       parameters: z.object({ target: z.union([z.literal("root"), z.literal("up"), entityId]) }).strict(),
       run: async ({ target }) => {
         checkScope()

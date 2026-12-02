@@ -79,6 +79,8 @@ Supplying any scoped field selects keyset mode. Omit offset. The response has `b
 
 These are live pages ordered by canonical Jazz UUID, not a snapshot. A deleted anchor does not block continuation. Inserts/moves at or before the cursor may be missed; later rows reflect current versions and membership. The installed Jazz SDK does not expose UUID range predicates or JSON-field indexes, so the server discovers ordered IDs then loads canonical payloads in batches of at most 64. It does not load all full payloads into a single page query. A cross-board cursor or changed filters are invalid, even for an otherwise authorized actor.
 
+The `navigate` tool returns the current folder's `child_count` and direct `children`, with an additional `child_count` on each child folder only. Counts include live visible nodes and links, exclude off-scene Sheet children and tombstones, and do not recursively count descendants. Breadcrumbs and nonfolder child objects are unchanged. For example, an outer folder with a nested folder and one note has count 2; the nested folder's own two notes count only inside it. Empty folders return 0. Use the same board-scoped authorization and caller-local navigation semantics.
+
 The same wire contract is available at private HTTP GET `/patchboard-private/api/canvas/page` (session auth). Encode explicit null as the literal query value `null`; omit absent fields. Native chat uses this adapter. No new board scopes are granted.
 
 
