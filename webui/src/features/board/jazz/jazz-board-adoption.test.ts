@@ -61,6 +61,26 @@ describe("Jazz board adoption", () => {
     expect(()=>jazzAdoptionPayload(board([document]),"board-id",[{...sidecar,title:"wrong.md"}])).toThrow(/do not match/)
   })
 
+  it("serializes exactly one canonical root PNG sidecar and preserves identity",async()=>{
+    const bytes=Uint8Array.from([137,80,78,71,13,10,26,10,1,2,3])
+    const base64=btoa(String.fromCharCode(...bytes))
+    const source=node("image-node",{noteType:"note",styleType:"image",properties:{imageUrl:{type:"image",image:{url:`data:image/png;base64,${base64}`}}}})
+    source.type="image"
+    const capture=board([source])
+    const {adoptCapturedJazzBoard}=await import("./jazz-board-adoption")
+    const {deps,getJournal}=makeDeps({
+      capture:async()=>({content:capture,seq:4}),current:async()=>({content:capture,seq:4}),
+      send:async command=>({boardId:command.boardId,adopted:true,capturedSeq:command.capturedSeq,entityCount:command.entities.length}),
+    })
+    expect(await adoptCapturedJazzBoard(deps)).toMatchObject({status:"adopted"})
+    const frozen=getJournal()?.command
+    expect(frozen?.entities[0]?.payload.id).toBe("image-node")
+    expect(frozen?.image).toMatchObject({entityId:"image-node",mime:"image/png",base64})
+    expect((frozen?.entities[0]?.payload.properties as {imageUrl:{image:{url:string}}}).imageUrl.image.url)
+      .toBe(`/patchboard-private/api/assets?board_id=board-id&asset_id=${frozen?.image?.assetId}`)
+    expect((source.data as unknown as {properties:{imageUrl:{image:{url:string}}}}).properties.imageUrl.image.url).toBe(`data:image/png;base64,${base64}`)
+  })
+
   it("requires a genuine exclusive writer fence", async () => {
     const { deps } = makeDeps({ hasExclusiveWriterFence: () => false })
     expect(await adoptCapturedJazzBoard(deps)).toMatchObject({ status: "blocked", reason: "fence-unavailable" })

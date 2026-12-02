@@ -10,6 +10,7 @@ import permissions from "@patchboard/jazz-schema/private.permissions.json" with 
 import { adoptCapturedBoard, BoardAdoptionConflict } from "../src/board-adoption.ts";
 import { searchCanvasDocuments } from "../src/canvas-document.ts";
 import { reconcileBoardAdoptionTail } from "../src/board-adoption-reconcile.ts";
+import { readCanvasAsset } from "../src/canvas-assets.ts";
 import { CanvasConflict, CanvasInvalid, CanvasPermissionDenied, listCanvasEntities } from "../src/canvas-entity-service.ts";
 
 process.env.JAZZ_APP_DIR = new URL("../../../packages/jazz-schema", import.meta.url).pathname;
@@ -160,5 +161,39 @@ test("document text and canvas metadata are adopted together and preserve origin
     assert.deepEqual(await adoptCapturedBoard(server.db,input),{...receipt,replayed:true});
     assert.deepEqual(await searchCanvasDocuments(server.db,boardId,viewerId,{query:"quasar"}),hit);
     assert.equal((await listCanvasEntities(server.db,boardId,viewerId)).filter(e=>e.payload.type==="document").length,1);
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
+});
+
+test("atomically adopts one captured root image and authorizes independent member reads",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"jazz-image-adoption-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  let server=await open();
+  const boardId=uid(),actorId=uid(),viewerId=uid(),entityId=uid();
+  const bytes=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAWJVMogAAAAASUVORK5CYII=","base64");
+  const {createHash}=await import("node:crypto");
+  const sha256=createHash("sha256").update(bytes).digest("hex");
+  const hex=createHash("sha256").update(`dim0.canvas-asset.v1:${boardId}:${sha256}`).digest("hex").slice(0,32).split("");
+  hex[12]="5";hex[16]=((parseInt(hex[16],16)&3)|8).toString(16);
+  const raw=hex.join(""),assetId=`${raw.slice(0,8)}-${raw.slice(8,12)}-${raw.slice(12,16)}-${raw.slice(16,20)}-${raw.slice(20)}`;
+  const url=`/patchboard-private/api/assets?board_id=${boardId}&asset_id=${assetId}`;
+  const image={entityId,mime:"image/png",base64:bytes.toString("base64"),sha256,assetId};
+  const input={boardId,actorId,title:"Image board",requestId:"image_adopt",capturedSeq:2,image,
+    entities:[{kind:"node",payload:note(boardId,entityId,{type:"note",style:{type:"image"},properties:{imageUrl:{type:"image",image:{url}}}})}]};
+  try{
+    await assert.rejects(()=>adoptCapturedBoard(server.db,{...input,image:{...image,sha256:"0".repeat(64)}}),CanvasInvalid);
+    await assert.rejects(()=>adoptCapturedBoard(server.db,{...input,entities:[{...input.entities[0],payload:{...input.entities[0].payload,parentId:uid()}}]}),CanvasInvalid);
+    await assert.rejects(()=>adoptCapturedBoard(server.db,{...input,image:undefined}),CanvasInvalid);
+    await assert.rejects(()=>adoptCapturedBoard(server.db,{...input,image:{...image,base64:"not_base64"}}),CanvasInvalid);
+    assert.equal(await server.db.one(app.boards.where({id:boardId})),null);
+    assert.equal((await server.db.all(app.canvasAssets.where({boardId}))).length,0);
+    const receipt=await adoptCapturedBoard(server.db,input);
+    assert.equal(receipt.entityCount,1);
+    await server.db.insert(app.boardMembers,{boardId,userId:viewerId,role:"viewer"},{id:uid()}).wait({tier:"global"});
+    const read=await readCanvasAsset(server.db,boardId,viewerId,assetId);
+    assert.deepEqual(Buffer.from(read.bytes),bytes);
+    await assert.rejects(()=>readCanvasAsset(server.db,boardId,uid(),assetId),CanvasPermissionDenied);
+    assert.deepEqual(await adoptCapturedBoard(server.db,input),{...receipt,replayed:true});
+    await server.close();server=await open();
+    assert.deepEqual(await adoptCapturedBoard(server.db,input),{...receipt,replayed:true});
   }finally{await server.close();await rm(path,{recursive:true,force:true});}
 });

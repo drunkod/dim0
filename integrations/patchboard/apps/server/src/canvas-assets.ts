@@ -50,6 +50,11 @@ function deterministicUuid(seed: string): string {
   return `${raw.slice(0, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}-${raw.slice(16, 20)}-${raw.slice(20)}`;
 }
 
+/** Derive the board-scoped asset ID shared by imports and local adoption. */
+export function canvasAssetId(boardId: string, sha256: string): string {
+  return deterministicUuid(`${UUID_NAMESPACE}${boardId}:${sha256}`);
+}
+
 function validateImage(bytes: Uint8Array, mime: string): asserts mime is "image/png" | "image/jpeg" {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0 || bytes.byteLength > MAX_ASSET_BYTES) {
     throw new CanvasInvalid("Image must be nonempty and at most 5 MiB");
@@ -107,17 +112,12 @@ export async function importCanvasAsset(db: Db, boardId: string, actorId: string
   validateUuid(actorId);
   validateImage(bytes, mime);
   const sha256 = imageHash(bytes);
-  const assetId = deterministicUuid(`${UUID_NAMESPACE}${boardId}:${sha256}`);
-  const chunkCount = Math.ceil(bytes.byteLength / CHUNK_BYTES);
+  const assetId = canvasAssetId(boardId, sha256);
   const transaction = await db.serializableTransaction(async tx => {
     await checkAccess(tx, boardId, actorId, true);
     const existing = await tx.one(app.canvasAssets.where({ id: assetId }));
     if (existing) return { inserted: false as const };
-    tx.insert(app.canvasAssets, { boardId, sha256, mime, byteLength: bytes.byteLength, chunkCount, createdBy: actorId }, { id: assetId });
-    for (let part = 0; part < chunkCount; part++) {
-      const slice = bytes.subarray(part * CHUNK_BYTES, Math.min(bytes.length, (part + 1) * CHUNK_BYTES));
-      tx.insert(app.canvasAssetChunks, { boardId, assetId, part, data: Buffer.from(slice).toString("base64") }, { id: chunkId(assetId, part) });
-    }
+    stageCanvasAsset(tx,boardId,actorId,bytes,mime);
     return { inserted: true as const };
   });
   try {
@@ -136,6 +136,32 @@ export async function importCanvasAsset(db: Db, boardId: string, actorId: string
   if (prior.asset.sha256 !== sha256 || prior.asset.mime !== mime || prior.bytes.byteLength !== bytes.byteLength ||
       !prior.bytes.every((byte, index) => byte === bytes[index])) throw new CanvasConflict();
   return publicMetadata(prior.asset, assetId);
+}
+
+/** Stage validated image metadata and chunks in a caller-owned transaction. */
+export function stageCanvasAsset(tx: Parameters<Parameters<Db["serializableTransaction"]>[0]>[0], boardId: string, actorId: string, bytes: Uint8Array, mime: string) {
+  validateUuid(boardId);
+  validateUuid(actorId);
+  validateImage(bytes, mime);
+  const sha256 = imageHash(bytes);
+  const assetId = canvasAssetId(boardId, sha256);
+  const chunkCount = Math.ceil(bytes.byteLength / CHUNK_BYTES);
+  tx.insert(app.canvasAssets, { boardId, sha256, mime, byteLength: bytes.byteLength, chunkCount, createdBy: actorId }, { id: assetId });
+  for (let part = 0; part < chunkCount; part++) {
+    const slice = bytes.subarray(part * CHUNK_BYTES, Math.min(bytes.length, (part + 1) * CHUNK_BYTES));
+    tx.insert(app.canvasAssetChunks, { boardId, assetId, part, data: Buffer.from(slice).toString("base64") }, { id: chunkId(assetId, part) });
+  }
+  return { assetId, sha256, mime, byteLength: bytes.byteLength };
+}
+
+/** Verify strict base64 and return bytes with their actual SHA-256 digest. */
+export function decodeCanvasAssetBase64(base64: string, mime: string) {
+  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64))
+    throw new CanvasInvalid("Image sidecar must contain canonical base64");
+  const bytes = Uint8Array.from(Buffer.from(base64, "base64"));
+  if (Buffer.from(bytes).toString("base64") !== base64) throw new CanvasInvalid("Image sidecar must contain canonical base64");
+  validateImage(bytes, mime);
+  return { bytes, sha256: imageHash(bytes) };
 }
 
 function publicMetadata(asset: { sha256: string; mime: string; byteLength: number }, assetId: string) {
