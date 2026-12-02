@@ -67,3 +67,22 @@ test("ordinary note revision history: CAS, successive restore, deletion, restart
     assert.equal((await get()).payload.content.markdown,"new incarnation");
   }finally{await server.close();await rm(path,{recursive:true,force:true});}
 });
+
+test("restore submit fence runs after current access and before replay or mutation submission",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"dim0-note-restore-fence-"));
+  const server=await createJazz({app,permissions:privatePermissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  const boardId=uid(),actorId=uid(),id=uid();
+  const payload={id,graphUid:boardId,type:"note",version:1,label:{markdown:"Label"},content:{markdown:"first"},style:{type:"rectangle"},properties:{}};
+  try{
+    await server.db.insert(app.boards,{title:"Fence",ownerId:actorId},{id:boardId}).wait({tier:"global"});
+    await createCanvasEntity(server.db,{boardId,actorId,kind:"node",payload});
+    await updateCanvasEntity(server.db,{boardId,actorId,id,expectedVersion:1,payload:{...payload,content:{markdown:"second"}}});
+    await restoreLatestNoteRevision(server.db,{boardId,actorId,id,expectedVersion:2,requestId:"stable-replay"});
+    let checks=0;
+    await assert.rejects(()=>restoreLatestNoteRevision(server.db,{boardId,actorId,id,expectedVersion:2,requestId:"stable-replay"},
+      {beforeWriteSubmit:()=>{if(++checks===2)throw new Error("ADMISSION_REVOKED_AT_SUBMIT");}}),/ADMISSION_REVOKED_AT_SUBMIT/);
+    assert.equal(checks,2);
+    assert.equal((await getCanvasEntity(server.db,boardId,actorId,id)).version,3);
+    assert.equal((await getCanvasEntity(server.db,boardId,actorId,id)).payload.content.markdown,"first");
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
+});
