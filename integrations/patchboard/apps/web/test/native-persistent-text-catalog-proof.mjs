@@ -34,6 +34,7 @@ import {uiRegressionProof} from "./helpers/ui-regression-proof.mjs";
 import {navigateStyled} from "./helpers/styled-navigation.mjs";
 import {canvasPaginationProof} from "./helpers/canvas-pagination-proof.mjs";
 import {answerDiagramFollowupProof} from "./helpers/answer-diagram-followup-proof.mjs";
+import {selectionDrawProof} from "./helpers/selection-draw-proof.mjs";
 import {nativeAssistantProof} from "./helpers/native-assistant-proof.mjs";
 import {runPassiveNoteProof} from "./helpers/passive-note-proof.mjs";
 import {miniAppLifecycleProof} from "./helpers/mini-app-lifecycle-proof.mjs";
@@ -1375,6 +1376,7 @@ try{
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
     if(process.argv.includes("--canvas-pagination"))await runPaginationFixture(owner,board);
+    else if(process.argv.includes("--selection-draw"))await selectionDrawProof({owner,viewer:await account("Drawing Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
     else if(process.argv.includes("--mini-app-lifecycle"))await miniAppLifecycleProof({owner,editor:await account("Lifecycle Editor"),viewer:await account("Lifecycle Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
     else if(process.argv.includes("--local-board-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});
     else if(process.argv.includes("--board-deletion"))await boardDeletionProof({owner,editor:await account("Deletion Editor"),viewer:await account("Deletion Viewer"),board,origin,api,authorize,connect,success,save});
