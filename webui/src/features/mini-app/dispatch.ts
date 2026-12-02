@@ -137,7 +137,9 @@ export function createMessageHandler(
           toastInfo: deps.toastInfo,
           toastError: deps.toastError,
         },
-      ).then((reply) => deps.postToIframe(reply))
+      ).then((reply) => {
+        if (event.source === deps.getIframeWindow()) deps.postToIframe(reply)
+      })
     }
   }
 }

@@ -40,7 +40,9 @@ import {
   SANDBOX,
 } from "./runtime-target"
 import { useStopCanvasGesture } from "@/features/board/harness/shared-views/use-stop-canvas-gesture"
-import { fetchMiniAppState, saveMiniAppState } from "./state-client"
+import { createMiniAppStateSession, fetchMiniAppState, saveMiniAppState } from "./state-client"
+import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
+import { useBoardAppStore } from "@/features/board/harness/store/board-app-store"
 
 
 // How long we wait for the iframe to send `mini-app:ready` after mount
@@ -101,6 +103,12 @@ if (import.meta.env.DEV && typeof window !== "undefined") {
 export interface MiniAppMountProps {
   /** The note id whose state we hydrate on mount and save on each change. */
   noteId: string
+  /** Shared persistence scope; omitted props preserve local mini-app behavior.
+   * Callers pass the explicit board id and `runtime="jazz"` only for Jazz boards;
+   * include both values in their retained-view remount key so re-entry rehydrates.
+   */
+  boardId?: string | null
+  runtime?: "local" | "jazz"
   /** JSX source the agent wrote; lives on note.content. */
   source: string
   /** Optional canvas-side className for sizing/spacing. */
@@ -118,7 +126,8 @@ export interface MiniAppMountProps {
 
 
 export function MiniAppMount(props: MiniAppMountProps) {
-  return <MiniAppMountInstance key={props.noteId} {...props} />
+  const scope = `${props.runtime ?? "local"}:${props.boardId ?? ""}:${props.noteId}`
+  return <MiniAppMountInstance key={scope} {...props} />
 }
 
 
@@ -127,10 +136,19 @@ function MiniAppMountInstance({
   source,
   className,
   onContentHeightChange,
+  boardId,
+  runtime,
 }: MiniAppMountProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const [iframeReady, setIframeReady] = useState(false)
   const [savedStateLoaded, setSavedStateLoaded] = useState(false)
+  const [stateFailure, setStateFailure] = useState<string | null>(null)
+  const boardScope = useBoardAppStore((state) => ({
+    boardId: state.boardId, rootId: state.rootId, canEdit: state.canEdit, role: state.boardRole,
+  }))
+  const jazzRuntime = runtime === "jazz"
+  const jazzSessionRef = useRef<ReturnType<typeof createMiniAppStateSession> | null>(null)
+  const jazzIdentityRef = useRef<string | null>(null)
   const savedStateRef = useRef<unknown>(undefined)
   // Load-failure state: `iframeFailed` flips when either the iframe
   // never sends `mini-app:ready` within HANDSHAKE_TIMEOUT_MS, or when
@@ -159,8 +177,12 @@ function MiniAppMountInstance({
   const retryLoad = useCallback(() => {
     setIframeReady(false)
     setIframeFailed(false)
+    setSavedStateLoaded(false)
+    setStateFailure(null)
+    savedStateRef.current = undefined
+    if (jazzRuntime) jazzSessionRef.current?.cancel()
     setReloadKey((k) => k + 1)
-  }, [])
+  }, [jazzRuntime])
 
   // Bake the host's active theme into the iframe URL so the runtime's
   // inline bootstrap script (index.html) applies it to <html> BEFORE
@@ -179,25 +201,42 @@ function MiniAppMountInstance({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey])
 
-  // Hydrate saved state from the backend. Failures fall through
-  // silently — a network blip on load shouldn't block the widget from
-  // rendering; it just starts from undefined state.
+  // Hydrate fresh state for each mount and retry. Shared failures block render.
   useEffect(() => {
     let active = true
-    fetchMiniAppState(noteId)
+    const load = async () => {
+      if (!jazzRuntime) return fetchMiniAppState(noteId)
+      if (!boardId || boardScope.boardId !== boardId || boardScope.rootId !== null) {
+        throw new Error("Mini-app shared state requires the board root scope")
+      }
+      const identity = await currentJazzIdentity()
+      if (!identity) throw new Error("Sign in to load shared mini-app state")
+      jazzIdentityRef.current = identity.accountId
+      const session = createMiniAppStateSession(boardId, noteId, async () => {
+        const current = await currentJazzIdentity()
+        const scope = useBoardAppStore.getState()
+        return !!current && current.accountId === identity.accountId && scope.boardId === boardId &&
+          scope.rootId === null && scope.canEdit === boardScope.canEdit && scope.boardRole === boardScope.role
+      })
+      jazzSessionRef.current = session
+      return session.load()
+    }
+    load()
       .then((state) => {
         if (!active) return
         savedStateRef.current = state
+        setStateFailure(null)
         setSavedStateLoaded(true)
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!active) return
-        setSavedStateLoaded(true)
+        setStateFailure(error instanceof Error ? error.message : String(error))
       })
     return () => {
       active = false
+      jazzSessionRef.current?.cancel()
     }
-  }, [noteId])
+  }, [noteId, boardId, jazzRuntime, reloadKey, boardScope.boardId, boardScope.rootId, boardScope.canEdit, boardScope.role])
 
   // Register the message listener. Recreated whenever noteId changes
   // so the closure captures the right one for saveState routing.
@@ -212,7 +251,17 @@ function MiniAppMountInstance({
       getIframeWindow: () => iframeRef.current?.contentWindow ?? null,
       expectedOrigin: EXPECTED_ORIGIN,
       noteId,
-      saveState: saveMiniAppState,
+      saveState: async (_id, value) => {
+        if (!jazzRuntime) return saveMiniAppState(noteId, value)
+        const scope = useBoardAppStore.getState()
+        const identity = await currentJazzIdentity()
+        if (!identity || identity.accountId !== jazzIdentityRef.current || !scope.canEdit ||
+            scope.boardRole === "viewer" || scope.boardId !== boardId || scope.rootId !== null) {
+          throw new Error("Mini-app shared state is read-only outside the verified editable board scope")
+        }
+        if (!jazzSessionRef.current) throw new Error("Mini-app shared state has not been hydrated")
+        await jazzSessionRef.current.save(value)
+      },
       toastInfo: (m) => toast(m),
       toastError: (m) => toast.error(m),
       onReady: () => {
@@ -228,7 +277,7 @@ function MiniAppMountInstance({
     })
     window.addEventListener("message", handler)
     return () => window.removeEventListener("message", handler)
-  }, [noteId])
+  }, [noteId, jazzRuntime, boardId])
 
   // Probe until readiness arrives, with a bounded timeout. The listener
   // above is installed first so the first probe cannot race subscription.
@@ -256,7 +305,7 @@ function MiniAppMountInstance({
   // NOT in this effect's dep list — flipping themes shouldn't trash the
   // widget's React tree; see the dedicated mini-app:theme effect below.
   useEffect(() => {
-    if (!iframeReady || !savedStateLoaded) return
+    if (!iframeReady || !savedStateLoaded || stateFailure) return
     iframeRef.current?.contentWindow?.postMessage(
       {
         type: "mini-app:render",
@@ -267,7 +316,7 @@ function MiniAppMountInstance({
       POST_TARGET,
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [iframeReady, savedStateLoaded, source])
+  }, [iframeReady, savedStateLoaded, source, stateFailure])
 
   // Live theme propagation. Re-posts `mini-app:theme` whenever the host
   // theme changes so the iframe flips `data-theme`/`data-mode` on its
@@ -312,6 +361,17 @@ function MiniAppMountInstance({
         </button>
       </div>
     )
+  }
+
+  if (stateFailure) {
+    return <div ref={failureRef} className={cn("flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center", className)}>
+      <WarningIcon className="size-5 shrink-0 text-destructive" />
+      <span className="text-sm font-medium text-destructive">Shared mini-app state unavailable</span>
+      <span className="text-xs text-muted-foreground">{stateFailure}</span>
+      <button type="button" onClick={retryLoad} className="mt-2 inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-1.5 text-xs font-medium hover:bg-accent">
+        <ArrowClockwiseIcon className="size-3.5" /> Retry
+      </button>
+    </div>
   }
 
   return (
