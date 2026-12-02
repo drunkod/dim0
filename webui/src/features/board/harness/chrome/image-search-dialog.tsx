@@ -56,6 +56,9 @@ const ImageSearchDialogBody = ({
 
   const [q, setQ] = useState("")
   const [isImporting, setIsImporting] = useState(false)
+  const selectingRef = useRef(false)
+  const [selecting, setSelecting] = useState(false)
+  const [selectionError, setSelectionError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const debouncedQ = useDebouncedValue<string>({ value: q, delay: 1000 })
   const { data, isLoading, isError, error } = useSearchImages({ query: debouncedQ })
@@ -68,14 +71,26 @@ const ImageSearchDialogBody = ({
 
   const handleSelectImage = useCallback(
     async (imgUrl: string) => {
+      if (selectingRef.current) return
+      selectingRef.current = true
+      setSelecting(true)
+      setSelectionError(null)
       try {
+        const position = placementAt()
         const res = await fetch(imgUrl)
+        if (!res.ok) throw new Error("Image request failed")
         const blob = await res.blob()
+        if (!blob.size || !blob.type.startsWith("image/")) throw new Error("Invalid image response")
         const fileName = imgUrl.split("/").pop()?.split("?")[0] || "image.jpg"
-        const file = new File([blob], fileName, { type: blob.type || "image/jpeg" })
-        await addImage(file, { position: placementAt() })
+        const file = new File([blob], fileName, { type: blob.type })
+        const added = await addImage(file, { position })
+        if (added) onClose()
+        else setSelectionError("Could not add image. Try again.")
+      } catch {
+        setSelectionError("Could not add image. Try again.")
       } finally {
-        onClose()
+        selectingRef.current = false
+        setSelecting(false)
       }
     },
     [addImage, placementAt, onClose],
@@ -125,7 +140,7 @@ const ImageSearchDialogBody = ({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          disabled={isImporting}
+          disabled={isImporting || selecting}
           className="flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-muted-foreground/40 bg-muted/30 px-4 py-3 text-sm text-muted-foreground transition-colors hover:border-secondary-foreground/75 hover:bg-muted/50 hover:text-secondary-foreground disabled:cursor-not-allowed disabled:opacity-60"
         >
           <ImagePlaceholderIcon className="size-4 shrink-0" />
@@ -139,6 +154,7 @@ const ImageSearchDialogBody = ({
           className="hidden"
           onChange={(e) => void handleFilesPicked(e.target.files)}
         />
+        {selectionError && <p role="alert" className="px-4 pb-2 text-sm text-destructive">{selectionError}</p>}
       </div>
       <div className="scrollbar-thin h-full w-full flex-1 overflow-y-auto p-4 pt-2">
         {isLoading ? (
@@ -154,6 +170,7 @@ const ImageSearchDialogBody = ({
             {data?.map((img) => (
               <button
                 key={img.url}
+                disabled={selecting || isImporting}
                 className="group relative aspect-square overflow-hidden rounded-md border hover:ring-2 hover:ring-secondary-foreground/75"
                 onClick={() => {
                   void handleSelectImage(img.url)
