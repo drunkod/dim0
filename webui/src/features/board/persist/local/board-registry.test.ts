@@ -35,6 +35,19 @@ for (const { label, make } of engineCases) describe(`BoardRegistry (${label})`, 
   })
 
 
+  it("pins board metadata and content while an adoption journal is pending", async () => {
+    const reg = new BoardRegistry({ engine })
+    const board = newLocalBoard("Pending", 1000)
+    await reg.createBoard(board)
+    await engine.put("sync_meta", { boardId: board.id, syncedSeq: 0, jazzAdoption: { state: "pending" } })
+
+    await expect(reg.renameBoard(board.id, "Changed")).rejects.toThrow(/Resume sync/)
+    await expect(reg.deleteBoard(board.id)).rejects.toThrow(/Resume sync/)
+    expect((await reg.getBoard(board.id))?.title).toBe("Pending")
+    expect(await engine.get("sync_meta", board.id)).toMatchObject({ jazzAdoption: { state: "pending" } })
+  })
+
+
   it("setBoardContext stores the purpose + drift baseline, leaving title/kind intact", async () => {
     const reg = new BoardRegistry({ engine })
     const board = newLocalBoard("Ideas", 1000)

@@ -33,7 +33,7 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
   await list(a).getByRole("textbox").fill(title);await list(a).getByRole("textbox").press("Enter");
   await expect(list(a).getByText(title,{exact:true})).toBeVisible(opt);
   const card=()=>list(a).getByRole("button",{name:title,exact:true});
-  const promote=async()=>{await card().hover();await card().getByRole("button",{name:"Enable sync",exact:true}).click()};
+  const promote=async()=>{await card().hover();await card().getByRole("button",{name:/^(Enable|Resume) sync$/}).click()};
   let first,receipt;
   const gate=new Promise(resolve=>{releaseCommit=resolve});
   const endpoint="**/patchboard-private/api/boards/adopt";
@@ -64,11 +64,32 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     await navigateStyled(a,dir);assert.equal((await api(a,"me")).body.signedIn,true);
     await expect(card()).toBeVisible(opt);
     assert.equal((await readLocal(a,id,"boards")).kind,"local-only");
-    const requests=[],tails=[];
+    await card().hover();
+    await expect(card().getByRole("button",{name:"Resume sync",exact:true})).toBeVisible(opt);
+    await expect(card().getByRole("button",{name:"Delete board",exact:true})).toBeDisabled(opt);
+    const requests=[],tails=[];let lostTail;
     await a.route(endpoint,async route=>{requests.push(route.request().postDataJSON());await route.continue()});
+    await a.route("**/patchboard-private/api/boards/adopt/reconcile",async route=>{
+      const request=route.request().postDataJSON();
+      if(!lostTail){lostTail=request;const response=await route.fetch();assert.equal(response.status(),200);await route.abort("failed").catch(()=>{});return}
+      tails.push(request);await route.continue()
+    });
+    await promote();await expect(a.getByRole("alert")).toBeVisible(opt);
+    assert.deepEqual(requests,[first]);assert.equal(lostTail.initial.requestId,first.requestId);
+    assert.equal(lostTail.entities[0].payload.content.markdown,editedBody);
+    assert.deepEqual((await readLocal(a,id,"sync_meta")).jazzAdoption.pending.command,lostTail);
+    assert.equal((await readLocal(a,id,"boards")).kind,"local-only");
+    const committedTail=await api(a,"canvas?board_id="+id);assert.equal(committedTail.status,200);
+    assert.equal(committedTail.body.entities.find(e=>e.id===first.entities[0].payload.id).version,2);
+    a=await restartOwner();
+    await navigateStyled(a,dir);assert.equal((await api(a,"me")).body.signedIn,true);
+    await expect(card()).toBeVisible(opt);
+    const replayed=[];
+    await a.route(endpoint,async route=>{replayed.push(route.request().postDataJSON());await route.continue()});
     await a.route("**/patchboard-private/api/boards/adopt/reconcile",async route=>{tails.push(route.request().postDataJSON());await route.continue()});
     await promote();await expect(a).toHaveURL(dir+"/"+id,opt);
-    assert.deepEqual(requests,[first]);assert.equal(tails.length,1);
+    assert.deepEqual(replayed,[first]);assert.equal(tails.length,1);
+    assert.deepEqual(tails[0],lostTail);
     assert.equal(tails[0].initial.requestId,first.requestId);
     assert.equal(tails[0].entities[0].payload.content.markdown,editedBody);
     const meta=await readLocal(a,id,"boards");
@@ -97,7 +118,7 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     for(const person of [a,viewer.page])assert.ok(!(await api(person,"boards")).body.boards.some(row=>row.board_id===id));
     const denied=await mcp.callTool({name:"get_canvas_entity",arguments:{board_id:id,entity_id:entity.id}}).catch(()=>({isError:true}));
     assert.equal(denied.isError,true);
-    await save("local-adoption-result",{boardId:id,requestReplay:true,secondTabEdit:true,processRestart:true,originalEntityId:entity.id,entityVersion:entity.version,oneBoard:true,oldRouteRedirect:true,deletedBoardCannotBeReadopted:true,deletedBoardReadDenied:true});
+    await save("local-adoption-result",{boardId:id,requestReplay:true,tailResponseLostAndReplayed:true,secondTabEdit:true,processRestart:true,originalEntityId:entity.id,entityVersion:entity.version,oneBoard:true,oldRouteRedirect:true,deletedBoardCannotBeReadopted:true,deletedBoardReadDenied:true});
     console.log("LOCAL_ADOPTION_PASS",id,entity.version);
   }finally{releaseCommit?.();await b?.close();await mcp?.close()}
 }

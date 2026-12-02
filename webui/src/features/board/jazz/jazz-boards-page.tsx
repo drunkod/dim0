@@ -108,8 +108,8 @@ export function JazzBoardsPage() {
       await local.refresh();await loadBoards()
       window.dispatchEvent(new Event("sashai:jazz-board-title-changed"))
       openBoard(result.boardId)
-    }catch(cause){setError(cause instanceof Error?t(cause.message):t("Could not enable sync"))}
-    finally{setPromoting(null)}
+    }catch(cause){setError(cause instanceof Error?t(cause.message):t("Could not enable sync"));await local.refresh().catch(()=>{})}
+    finally{await local.refresh().catch(()=>{});setPromoting(null)}
   }
 
   const createBoard = async (event: FormEvent<HTMLFormElement>) => {
@@ -194,8 +194,9 @@ export function JazzBoardsPage() {
             </BoardCatalogueCell>
             {onDevice.map(board => <BoardCatalogueCell key={board.id}>
               <LocalBoardCard board={board} onOpen={() => openLocal(board.id)}
-                onDelete={() => void local.deleteBoard(board.id)} onRename={title => void local.renameBoard(board.id,title)}
-                onEnableSync={canPromoteLocalJazzBoard()?()=>void promote(board.id):undefined} syncing={promoting===board.id} />
+                onDelete={() => void local.deleteBoard(board.id).catch(cause=>setError(cause instanceof Error?t(cause.message):t("Could not delete board")))} onRename={title => void local.renameBoard(board.id,title).catch(cause=>setError(cause instanceof Error?t(cause.message):t("Could not rename board")))}
+                onEnableSync={canPromoteLocalJazzBoard()?()=>void promote(board.id):undefined} syncing={promoting===board.id}
+                pendingSync={local.pendingSyncIds.has(board.id)} />
             </BoardCatalogueCell>)}
           </BoardCatalogueSection>
           <BoardCatalogueSection title={t("Your boards")} hint={t("Backed up, multi-device, shareable")}

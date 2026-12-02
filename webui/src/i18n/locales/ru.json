@@ -1,4 +1,12 @@
 {
+  "Resume sync": "Продолжить синхронизацию",
+  "Resume pending sync": "Продолжить незавершённую синхронизацию",
+  "Sync pending — resume with the same account": "Синхронизация не завершена. Продолжите в том же аккаунте.",
+  "Enable sync": "Включить синхронизацию",
+  "Enable sync — back up + share this board": "Включить синхронизацию и общий доступ к доске",
+  "Syncing…": "Синхронизация…",
+  "Sync is pending. Resume sync before renaming this board.": "Сначала завершите синхронизацию, чтобы переименовать доску.",
+  "Sync is pending. Resume sync before deleting this board.": "Сначала завершите синхронизацию, чтобы удалить доску.",
   "Fit board": "Показать всю доску",
   "Reset zoom to 100%": "Сбросить масштаб до 100%",
   "Board contents": "Содержимое доски",

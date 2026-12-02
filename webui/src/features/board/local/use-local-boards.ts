@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { create } from "zustand"
 import type { BoardMeta } from "@/features/board/model"
-import { newLocalBoard } from "@/features/board/persist/local/board-registry"
+import { newLocalBoard, pendingJazzAdoptionIds } from "@/features/board/persist/local/board-registry"
 import type { BoardRegistry } from "@/features/board/persist/local/board-registry"
 import { requestPersistentStorage } from "@/features/board/persist/local/persist-storage"
 import { getLocalStores } from "@/features/local-stores"
@@ -24,6 +24,7 @@ const useLocalBoardsRevision = create<{ rev: number; bump: () => void }>((set) =
 export function useLocalBoards() {
   const [boards, setBoards] = useState<BoardMeta[]>([])
   const [ready, setReady] = useState(false)
+  const [pendingSyncIds, setPendingSyncIds] = useState<Set<string>>(() => new Set())
   const registryRef = useRef<BoardRegistry | null>(null)
   const rev = useLocalBoardsRevision((s) => s.rev)
   const bump = useLocalBoardsRevision((s) => s.bump)
@@ -34,9 +35,10 @@ export function useLocalBoards() {
     void getLocalStores().then((stores) => {
       if (cancelled) return
       registryRef.current = stores.boards
-      return stores.boards.listBoards().then((list) => {
+      return Promise.all([stores.boards.listBoards(), pendingJazzAdoptionIds(stores.engine)]).then(([list,ids]) => {
         if (!cancelled) {
           setBoards(list)
+          setPendingSyncIds(ids)
           setReady(true)
         }
       })
@@ -57,7 +59,10 @@ export function useLocalBoards() {
 
   const refresh = useCallback(async () => {
     const registry = registryRef.current
-    if (registry) setBoards(await registry.listBoards())
+    if (registry) {
+      setBoards(await registry.listBoards())
+      setPendingSyncIds(await pendingJazzAdoptionIds((await getLocalStores()).engine))
+    }
   }, [])
 
   useEffect(() => {
@@ -104,5 +109,5 @@ export function useLocalBoards() {
     [bump],
   )
 
-  return { boards, ready, createBoard, deleteBoard, renameBoard, refresh }
+  return { boards, ready, pendingSyncIds, createBoard, deleteBoard, renameBoard, refresh }
 }
