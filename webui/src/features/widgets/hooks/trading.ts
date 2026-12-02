@@ -27,13 +27,15 @@ export const useTrading = (params: UseTradingParams = {}): UseTradingResult => {
 
   const queryKey: QueryKey = ['trading', { symbol, range }]
 
+  const jazzRuntime = import.meta.env.VITE_DIM0_JAZZ_CANVAS === '1'
   const { data, isPending, isError, error } = useQuery<TradingData, Error>({
     queryKey,
     queryFn: () => getTrading(symbol, range),
-    placeholderData: keepPreviousData,
+    placeholderData: jazzRuntime ? undefined : keepPreviousData,
     staleTime: 30_000,
     gcTime: 5 * 60_000,
-    refetchOnWindowFocus: false
+    refetchOnWindowFocus: false,
+    retry: jazzRuntime ? false : undefined
   })
 
   return { data, isPending, isError, error: error || undefined, symbol, range }

@@ -1,7 +1,9 @@
 import { apiFetch } from '@/api'
 import camelcaseKeys from 'camelcase-keys'
 
-export type TimeRange = '1d' | '5d' | '1mo' | '6mo' | 'ytd' | '1y' | '5y' | 'max'
+export const tradingRanges = ['1d', '5d', '1mo', '6mo', 'ytd', '1y', '5y', 'max'] as const
+
+export type TimeRange = (typeof tradingRanges)[number]
 
 export type Point = { t: number, v: number }
 
@@ -48,6 +50,31 @@ export async function getTrading(
   symbol: string,
   range: TimeRange
 ): Promise<TradingData> {
+  if (import.meta.env.VITE_DIM0_JAZZ_CANVAS === '1') {
+    const params = new URLSearchParams({ symbol, range })
+    const response = await fetch(`/patchboard-private/api/finance/trading?${params}`, {
+      credentials: 'include',
+      cache: 'no-store'
+    })
+    if (!response.ok) {
+      let message = 'Trading data unavailable'
+      try {
+        const body: unknown = await response.json()
+        if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') message = body.error
+      } catch {
+        // Keep the generic safe message when route errors are not JSON.
+      }
+      throw new Error(message)
+    }
+    const body = await response.json() as BackendData
+    if (!Array.isArray(body?.trading_data?.points) || !body.trading_data.snapshot) throw new Error('Trading data unavailable')
+    const data = camelcaseKeys(body.trading_data, { deep: true }) as {
+      points: Point[]
+      snapshot: StockSnapshot
+    }
+    return { points: data.points ?? [], snapshot: data.snapshot }
+  }
+
   const res = await apiFetch<{ data: BackendData }>({
     path: `/finance/trading`,
     method: 'GET',

@@ -22,7 +22,7 @@ export default function TradingCard({
     [symbols, activeIdx]
   )
 
-  const { data, isPending, isError } = useTrading({ symbol: activeSymbol, range })
+  const { data, isPending, isError, error } = useTrading({ symbol: activeSymbol, range })
 
   const handleRangeChange = useCallback((r: TimeRange) => {
     setRange(r)
@@ -31,8 +31,6 @@ export default function TradingCard({
   const handlePick = useCallback((idx: number) => {
     setActiveIdx(idx)
   }, [])
-
-  if (isPending || isError || !data) return null
 
   return (
     <div className='w-full space-y-2'>
@@ -65,12 +63,15 @@ export default function TradingCard({
         })}
       </div>
 
-      {/* Active trading widget */}
-      <TradingWidget
-        data={data}
-        rangeLabel={range}
-        onRangeChange={handleRangeChange}
-      />
+      {isPending && <p role='status'>Loading trading data…</p>}
+      {isError && <p role='alert'>{error?.message || 'Trading data unavailable'}</p>}
+      {!isPending && !isError && data && (
+        <TradingWidget
+          data={data}
+          rangeLabel={range}
+          onRangeChange={handleRangeChange}
+        />
+      )}
     </div>
   )
 }
