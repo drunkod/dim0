@@ -4,6 +4,7 @@ import {join} from "node:path";
 import {readFile,writeFile} from "node:fs/promises";
 import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
+import {compareInkBands} from "./text-ink-bands.mjs";
 
 export async function canvasContainmentProof({owner,board,origin,authorize,connect,success,save,evidence}){
   const page=owner.page,opt={timeout:30000},url=origin+"/boards/"+board;
@@ -142,13 +143,17 @@ export async function canvasContainmentProof({owner,board,origin,authorize,conne
       assert.deepEqual({x:exported.x,y:exported.y,w:exported.w,h:exported.h},
         {x:multiShape.x+pad,y:multiShape.y+pad,w:inner.w,h:inner.h});
       const exportInk=await measureInk(exported.href,true);
+      await writeFile(join(evidence,"diagnostics","multiline-export-"+width+".png"),Buffer.from(exported.href.split(",")[1],"base64"));
       // The bitmap is the shared renderer's padded text raster, not SVG tspans.
-      // Compare visible rows and ensure the rendered glyph pixels are contained.
-      const parityMetrics={width,editor,canvasInk,exportInk,viewBox:exported.viewBox};
+      // Group threshold breaks by their CSS-pixel gap, retaining raw observations.
+      const inkComparison=compareInkBands(canvasInk.bands,canvasInk.height,exportInk.bands,exportInk.height,inner.h);
+      const parityMetrics={width,editor,canvasInk:{...canvasInk,groupedBands:inkComparison.canvas},
+        exportInk:{...exportInk,groupedBands:inkComparison.exported},inkComparison,viewBox:exported.viewBox};
       await save("multiline-metrics-"+width,parityMetrics);
+      await writeFile(join(evidence,"diagnostics","multiline-metrics-"+width+".json"),JSON.stringify(parityMetrics,null,2));
       assert.ok(canvasInk.maxX>=0&&exportInk.maxX>=0,JSON.stringify(parityMetrics));
       assert.ok(exportInk.bands.length>=4&&exportInk.minY>0&&exportInk.maxY<exportInk.height-1,JSON.stringify(parityMetrics));
-      assert.ok(canvasInk.bands.length===exportInk.bands.length,JSON.stringify(parityMetrics));
+      assert.ok(inkComparison.valid,JSON.stringify(parityMetrics));
       assert.ok(canvasInk.maxX<canvasInk.width-1&&exportInk.maxX<exportInk.width-1,JSON.stringify(parityMetrics));
       const afterMulti=await call("get_canvas_entity",{entity_id:multiline.id});
       assert.deepEqual(afterMulti.payload.properties.nodePosition,savedMulti.payload.properties.nodePosition);
