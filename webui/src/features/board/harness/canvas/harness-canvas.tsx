@@ -315,13 +315,7 @@ export function HarnessCanvas({ local = false }: { local?: boolean } = {}) {
       setIsLoading(false)
       setReady(true)
       setBoardVisibility("private")
-      if (boardId) {
-        void fetch(`/patchboard-private/api/board?board_id=${encodeURIComponent(boardId)}`, {
-          credentials: "include", cache: "no-store",
-        }).then((response) => response.ok ? response.json() : Promise.reject(response.status))
-          .then((data: { title?: string }) => setBoardLabel(data.title ?? "Jazz board"))
-          .catch(() => setBoardLabel("Jazz board"))
-      }
+      // JazzBoardBreadcrumb owns committed, revision-aware title refresh.
     },
     onError: (error) => {
       console.error("[jazz-canvas]", error)

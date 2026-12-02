@@ -31,7 +31,8 @@ export function JazzBoardsPage() {
   const local = useLocalBoards()
   const onDevice = local.boards.filter(board => board.kind === "local-only")
   const openLocal = (id: string) => void navigate({ to: "/local/$boardId", params: { boardId: id } })
-  const [title, setTitle] = useState("My collaborative board")
+  const [title, setTitle] = useState("Untitled board")
+  const titleEdited=useRef(false)
   const [boardId, setBoardId] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -89,8 +90,9 @@ export function JazzBoardsPage() {
     if (!session) return
     const refresh = () => { if (document.visibilityState === "visible") void loadBoards().catch(() => setError("Cannot load your Jazz boards")) }
     window.addEventListener("focus", refresh)
+    window.addEventListener("sashai:jazz-board-title-changed",refresh)
     document.addEventListener("visibilitychange", refresh)
-    return () => { window.removeEventListener("focus",refresh); document.removeEventListener("visibilitychange",refresh) }
+    return () => { window.removeEventListener("focus",refresh); window.removeEventListener("sashai:jazz-board-title-changed",refresh); document.removeEventListener("visibilitychange",refresh) }
   }, [session,loadBoards])
 
   const createBoard = async (event: FormEvent<HTMLFormElement>) => {
@@ -102,7 +104,7 @@ export function JazzBoardsPage() {
       const response = await fetch("/patchboard-private/api/boards", {
         method: "POST", credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title: title.trim() }),
+        body: JSON.stringify({ title: title.trim(),title_origin:!titleEdited.current&&title.trim()==="Untitled board"?"default":"user" }),
       })
       if (!response.ok) throw new Error("Could not create board (HTTP " + response.status + ")")
       const created = await response.json() as { board_id?: string }
@@ -199,7 +201,7 @@ export function JazzBoardsPage() {
           <form onSubmit={(event) => void createBoard(event)} className="flex max-w-xl flex-col gap-3">
             <label htmlFor="jazz-board-title" className="font-medium">{t("Create a board")}</label>
             <input id="jazz-board-title" className="rounded-lg border bg-background px-3 py-3"
-              value={title} maxLength={80} onChange={(event) => setTitle(event.target.value)} />
+              value={title} maxLength={80} onChange={(event) => {titleEdited.current=true;setTitle(event.target.value)}} />
             <button type="submit" disabled={busy || !title.trim()}
               className="rounded-lg bg-primary px-4 py-3 font-medium text-primary-foreground disabled:opacity-50">
               {busy ? t("Creating…") : t("Create board")}
