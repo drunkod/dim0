@@ -141,6 +141,7 @@ export async function searchCanvasDocuments(db:Db,boardId:string,actorId:string,
     if(!text||!entity||text.boardId!==boardId||entity.boardId!==boardId||
       text.version!==c.documentVersion||entity.version!==c.entityVersion)throw new CanvasConflict();
   }
-  return {results:hits.map(hit=>({...hit,documentVersion:citations.get(hit.docId)!.documentVersion,
+  const pagesByChunk=new Map(chunks.filter(chunk=>chunk.page!==undefined).map(chunk=>[chunk.chunkId,chunk.page]));
+  return {results:hits.map(hit=>({...hit,...(pagesByChunk.has(hit.chunkId)?{page:pagesByChunk.get(hit.chunkId)}:{}),documentVersion:citations.get(hit.docId)!.documentVersion,
     entityVersion:citations.get(hit.docId)!.entityVersion}))};
 }

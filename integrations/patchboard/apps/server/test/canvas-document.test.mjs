@@ -33,12 +33,8 @@ test("canonical document chunks, versioned citations, atomic replacement and del
     assert.equal(created.chunkCount,chunkMarkdown(first.markdown).length);
     const paged={...first,id:randomUUID(),request_id:randomUUID(),title:"Paged",markdown:"First page passage.\n\nSecond page citation.",pages:2,page_markdown:["First page passage.","Second page citation."],x:20,y:60};
     await write(paged);
-    assert.deepEqual((await search("citation")).results,[{docId:paged.id,docTitle:paged.title,chunkId:paged.id+"#0",text:"Second page citation.",page:2,documentVersion:1,entityVersion:1}]);
-    await assert.rejects(()=>write({...paged,id:randomUUID(),request_id:randomUUID(),page_markdown:["mismatch",""],expected_version:0}),CanvasInvalid);
-    const paged={...first,id:randomUUID(),request_id:randomUUID(),title:"Paged",markdown:"First page passage.\n\nSecond page citation.",pages:2,page_markdown:["First page passage.","Second page citation."],x:20,y:60};
-    await write(paged);
     const pageHits=await search("citation");
-    assert.deepEqual(pageHits.results,[{docId:paged.id,docTitle:paged.title,chunkId:paged.id+"#0",text:"Second page citation.",page:2,documentVersion:1,entityVersion:1}]);
+    assert.deepEqual(pageHits.results,[{docId:paged.id,docTitle:paged.title,chunkId:paged.id+"#1",text:"Second page citation.",page:2,documentVersion:1,entityVersion:1}]);
     await assert.rejects(()=>write({...paged,id:randomUUID(),request_id:randomUUID(),page_markdown:["mismatch",""],expected_version:0}),CanvasInvalid);
     const before=await getCanvasEntity(db,boardId,viewer,id);
     assert.equal(before.payload.type,"document");

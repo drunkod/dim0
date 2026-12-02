@@ -17,7 +17,6 @@ export async function getJazzDocumentParserCapabilities(boardId: string): Promis
 export async function parseJazzDocument(boardId: string, file: File, providerKey?: string): Promise<JazzDocumentParseResponse> {
   if (file.size > MAX_PDF_BYTES) throw new Error("Document must be under 5 MB")
   if (!file.name.toLowerCase().endsWith(".pdf") || (file.type && file.type !== "application/pdf")) throw new Error("Upload must be a PDF")
-  if (!file.name.toLowerCase().endsWith(".pdf") || (file.type && file.type !== "application/pdf")) throw new Error("Upload must be a PDF")
   const response = await fetch(`${PARSER_PATH}?board_id=${encodeURIComponent(boardId)}`, {
     method: "POST", credentials: "include", cache: "no-store",
     headers: { "Content-Type": "application/pdf", ...(providerKey?.trim() ? { "x-provider-key": providerKey.trim() } : {}) },
@@ -29,6 +28,6 @@ export async function parseJazzDocument(boardId: string, file: File, providerKey
   }
   const result = await response.json() as Partial<JazzDocumentParseResponse>
   if (typeof result.markdown !== "string" || !Number.isInteger(result.pages) || !Array.isArray(result.page_markdown) ||
-      result.page_markdown.some((page) => typeof page !== "string")) throw new Error("Invalid document parser response")
+      result.page_markdown.some((page) => typeof page !== "string") || result.page_markdown.length !== result.pages || result.page_markdown.join("\n\n") !== result.markdown || result.page_markdown.length < 1 || result.page_markdown.length > 30 || result.markdown.length > 200000) throw new Error("Invalid document parser response")
   return result as JazzDocumentParseResponse
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { useIsLocalBoard } from "@/features/board/lib/use-is-local-board"
 import { useCopy } from "@/i18n"
 import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog"
 import { toast } from "sonner"
@@ -52,7 +53,8 @@ const DocumentUploadDialogBody = ({
   const rootId = useBoardAppStore((s) => s.rootId)
   const userPlan = useAppStore((s) => s.userPlan)
 
-  const jazz=import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"
+  const local=useIsLocalBoard()
+  const jazz=!local&&import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"
   const [file, setFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [capabilities, setCapabilities] = useState<JazzDocumentParserCapabilities | null>(null)
@@ -109,10 +111,8 @@ const DocumentUploadDialogBody = ({
       })
       setFile(null)
       setProviderKey("")
-      const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]')
-      if (fileInput) fileInput.value = ""
     } catch (err) {
-      console.error("[harness] document parse failed", err)
+      // Do not log provider credentials or document text.
       window.clearInterval(timer)
       toast.dismiss(id)
       toast.error(jazz && err instanceof Error ? err.message : `Failed to parse document. (${formatElapsed()})`, {
@@ -125,10 +125,6 @@ const DocumentUploadDialogBody = ({
       setProviderKey("")
     }
   }
-
-  useEffect(() => {
-    if (!open) setProviderKey("")
-  }, [open])
 
   return (
     <form className="space-y-4" onSubmit={onSubmit}>

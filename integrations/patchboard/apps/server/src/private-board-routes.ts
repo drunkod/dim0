@@ -1,3 +1,5 @@
+import {documentParserCapabilities,parseConfiguredDocument,readBoundedPdf,DocumentParserError} from "./assistant-document-parser.ts";
+import { checkAccess } from "./canvas-entity-service.ts";
 import { webServiceCapabilities, searchConfiguredWeb, fetchConfiguredWeb, WebServiceError } from "./assistant-web-services.ts";
 import { readBoardTitle, renameBoardTitle, BoardTitleConflict } from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
@@ -191,6 +193,28 @@ export async function privateBoardRequest(
   const accountId = await jazzAccountFor(session.user.id);
 
   try {
+    if(pathname==="/patchboard-private/api/document-parser"){
+      const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
+      if(request.method==="GET"){
+        await checkAccess(db,boardId,accountId,false);
+        return json(documentParserCapabilities());
+      }
+      if(request.method!=="POST")return json({error:"Method not allowed"},405);
+      if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+      await checkAccess(db,boardId,accountId,true);
+      if(request.headers.get("content-type")!=="application/pdf")return json({error:"Upload must be a PDF"},400);
+      try {
+        const bytes=await readBoundedPdf(request);
+        await checkAccess(db,boardId,accountId,true);
+        const providerKey=request.headers.get("x-provider-key");
+        const parsed=await parseConfiguredDocument(bytes,providerKey?{providerKey}:{});
+        await checkAccess(db,boardId,accountId,true);
+        return json(parsed);
+      }catch(error){
+        if(error instanceof DocumentParserError)return json({error:error.message},error.status);
+        throw error;
+      }
+    }
     if(pathname==="/patchboard-private/api/board-title"){
       try{
         const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
