@@ -5,6 +5,7 @@ import { app } from "@patchboard/jazz-schema";
 import limits from "@patchboard/jazz-schema/canvas-folder-limits.json" with { type: "json" };
 import {
   canvasEntityIdPattern, jazzCanvasStorageId, checkAccess, projectCanvasEntity, isCanvasFolder,
+  isCanvasSheet,
   resolveCanvasFolderPath, validateCanvasPayload, CanvasPermissionDenied, CanvasConflict, CanvasInvalid,
   type CanvasEntity, type CanvasPayload,
 } from "./canvas-entity-service.ts";
@@ -122,6 +123,8 @@ export async function moveCanvasEntities(db: Db, boardId: string, actorId: strin
     for (const { entity_id, expected_version } of command.entities) {
       const entity = rows.get(entity_id);
       if (!entity) throw new CanvasPermissionDenied();
+      if (isCanvasSheet(entity.kind, entity.payload) && Object.hasOwn(entity.payload, "sheetParentId"))
+        throw new CanvasInvalid("Nested Sheets cannot be moved as canvas entities");
       if (entity.version !== expected_version) throw new CanvasConflict();
       // A folder move includes its descendants implicitly. Do not silently flatten them.
       let cursor = parentKey(entity);

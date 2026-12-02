@@ -112,10 +112,29 @@ describe("Jazz page provider", () => {
     expect(page.id).toBe(payload.id)
   })
 
-  it("rejects nested creation before making a request", async () => {
-    await expect(createJazzPageProvider({ boardId: "b" }).create({ title: "Child", parentId: "folder" }))
-      .rejects.toThrow("Nested Sheet creation is not available yet")
-    expect(api.createJazzCanvasEntity).not.toHaveBeenCalled()
+  it("creates a nested canonical sheet without a canvas parent", async () => {
+    api.getJazzCanvasEntity.mockResolvedValue(sheet("b", "parent", "Parent"))
+    api.createJazzCanvasEntity.mockImplementation(async (_boardId: string, _kind: string, payload: Note) =>
+      record("b", payload.id, payload))
+
+    const page = await createJazzPageProvider({ boardId: "b" }).create({ title: "Child", parentId: "parent" })
+
+    const [, , payload] = api.createJazzCanvasEntity.mock.calls[0] as [string, string, Note & { sheetParentId?: string }]
+    expect(api.getJazzCanvasEntity).toHaveBeenCalledWith("b", "parent")
+    expect(payload.sheetParentId).toBe("parent")
+    expect(payload.parentId).toBeUndefined()
+    expect(page.parentId).toBe("parent")
+  })
+
+  it("keeps nested sheets independently readable and listed", async () => {
+    const child = sheet("b", "child", "Child")
+    child.payload.sheetParentId = "parent"
+    api.loadJazzCanvas.mockResolvedValue({ board_id: "b", entities: [child] })
+    api.getJazzCanvasEntity.mockResolvedValue(child)
+
+    const provider = createJazzPageProvider({ boardId: "b" })
+    expect((await provider.list()).map(page => page.id)).toEqual(["child"])
+    expect((await provider.get("child"))?.id).toBe("child")
   })
 
   it("denies viewer create and patch before network access", async () => {

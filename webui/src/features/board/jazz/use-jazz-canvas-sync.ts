@@ -167,7 +167,7 @@ export function useJazzCanvasSync(
       const { notes, links } = splitJazzCanvasEntities(snapshot)
       callbacksRef.current.onContents?.(jazzBreadcrumbItems(snapshot.entities))
       const inLayer = (item: Record<string, unknown>) =>
-        (item.parentId ?? null) === rootId
+        !Object.hasOwn(item, "sheetParentId") && (item.parentId ?? null) === rootId
       const scopedNotes = notes.filter(inLayer).map((note) => structuredClone(note))
       const scopedLinks = links.filter(inLayer)
       const noteById = new Map(scopedNotes.map((note) => [String(note.id), note]))
