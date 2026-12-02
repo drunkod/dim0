@@ -11,7 +11,7 @@ import type { Graph } from "../types/board"
 import type { JazzBoardReplicaRecord } from "../persist/local/idb"
 import { offlineAccessDeps, listOfflineBoards, openOfflineBoard, offlineLayer, offlineNodeBody, offlineNodeKind, offlineNodeTitle } from "./jazz-offline-access"
 import { offlineIdentityEvent, offlineIdentityKey, readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
-import type { ReplicaIdentity } from "./jazz-offline-replica"
+import { offlineAssetDataUrl, offlineAssetIdFromUrl, offlineImageUrls, type ReplicaScope, type ReplicaIdentity } from "./jazz-offline-replica"
 
 type ReaderState = {
   boardId: string | null
@@ -60,34 +60,70 @@ function useDownloadedBoards(boardId: string | null) {
 
 /** Use the original shape/edge conversion and renderer in an isolated,
  * disposable store. Do not mount live custom-node code or any editing hooks. */
-function OfflineCanvasPreview({graph}:{graph:Graph}) {
+function OfflineCanvasPreview({graph,record,scope}:{graph:Graph;record:JazzBoardReplicaRecord;scope:ReplicaScope}) {
   const {t}=useCopy()
   const theme=useBoardTheme()
   const [url,setUrl]=useState<string|null>(null)
   useEffect(()=>{
     let active=true,created:string|undefined
+    setUrl(null)
     const render=async()=>{
+      const localGraph=structuredClone(graph)
+      const cache=new Map<string,HTMLImageElement>()
+      for(const node of localGraph.nodes??[]) {
+        const properties=node.properties as {imageUrl?:{image?:{url?:unknown}}}|undefined
+        const source=properties?.imageUrl?.image?.url
+        if(typeof source!=="string")continue
+        const assetId=offlineAssetIdFromUrl(scope.boardId,source)
+        const dataUrl=assetId&&offlineAssetDataUrl(record,scope,assetId)
+        if(properties?.imageUrl?.image)properties.imageUrl.image.url=dataUrl??""
+        if(dataUrl&&!cache.has(dataUrl)){
+          const image=new Image();image.src=dataUrl
+          try{await image.decode();if(active)cache.set(dataUrl,image)}catch{/* Invalid bitmap: no network fallback. */}
+        }
+      }
+      if(!active)return
       const store=createBoardStore({nodeTypes:[...boardNodeTypes]})
-      applyGraphToStore(store,graph,{mode:"replace"})
+      applyGraphToStore(store,localGraph,{mode:"replace"})
       const nodes=store.getAllNodes().filter(n=>Number.isFinite(n.x)&&Number.isFinite(n.y)&&Number.isFinite(n.w)&&Number.isFinite(n.h))
       if(!nodes.length)return
       const x=Math.min(...nodes.map(n=>n.x))-40,y=Math.min(...nodes.map(n=>n.y))-40
       const w=Math.max(1,Math.max(...nodes.map(n=>n.x+n.w))-x+40),h=Math.max(1,Math.max(...nodes.map(n=>n.y+n.h))-y+40)
       const scale=Math.min(1,1400/Math.max(w,h))
       if(!Number.isFinite(scale)||scale<=0)return
-      const blob=await exportViewport(store,{x,y,w,h},{scale,theme:theme.resolver,backgroundColor:theme.background.color})
-      if(active){created=URL.createObjectURL(blob);setUrl(created)}
+      const blob=await exportViewport(store,{x,y,w,h},{scale,assetCache:{getImage:(src)=>cache.get(src)??null,getIcon:()=>null,dispose:()=>cache.clear()},theme:theme.resolver,backgroundColor:theme.background.color})
+      if(active&&sameOfflineIdentity(scope,readOfflineIdentity())){created=URL.createObjectURL(blob);setUrl(created)}
     }
     void render().catch(()=>{if(active)setUrl(null)})
     return ()=>{active=false;if(created)URL.revokeObjectURL(created)}
-  },[graph,theme])
+  },[graph,record,scope,theme])
   return url?<img className="max-h-[55vh] w-full object-contain rounded-md border" src={url} alt={t("Downloaded canvas preview")} />:null
 }
 
-function OfflineLayerView({record,rootId}:{record:JazzBoardReplicaRecord;rootId:string|null}) {
+function OfflineCachedImage({src,title}:{src:string;title:string}) {
+  const {t}=useCopy()
+  const [failed,setFailed]=useState(false)
+  return failed?<p>{t("Image not available offline")}</p>:
+    <img alt={title} src={src} data-testid="offline-cached-image" className="mb-2 max-h-64 max-w-full object-contain" onError={()=>setFailed(true)}/>
+}
+
+function OfflineImages({node,record,scope,title}:{node:Record<string,unknown>;record:JazzBoardReplicaRecord;scope:ReplicaScope;title:string}) {
+  const {t}=useCopy()
+  if(!sameOfflineIdentity(scope,readOfflineIdentity()))return null
+  const sources=offlineImageUrls(node)
+  const ids=[...new Set(sources.map(source=>offlineAssetIdFromUrl(scope.boardId,source)).filter((id):id is string=>!!id))]
+  const images=ids.flatMap(id=>{const src=offlineAssetDataUrl(record,scope,id);return src?[{id,src}]:[]})
+  return <>
+    {images.map(({id,src})=><OfflineCachedImage key={id} src={src} title={title}/>)}
+    {(images.length<ids.length||(offlineNodeKind(node)==="image"&&images.length===0))&&<p>{t("Image not available offline")}</p>}
+  </>
+}
+
+function OfflineLayerView({record,scope,rootId}:{record:JazzBoardReplicaRecord;scope:ReplicaScope;rootId:string|null}) {
   const {t}=useCopy()
   const [opened,setOpened]=useState<string|null>(null)
   const layer=offlineLayer(record,rootId)
+  if(!sameOfflineIdentity(scope,readOfflineIdentity()))return null
   if(!layer)return <p role="alert">{t("This folder is not in the downloaded copy.")}</p>
   return <>
     <nav aria-label={t("Board layers")} className="flex flex-wrap gap-3 text-sm">
@@ -95,7 +131,7 @@ function OfflineLayerView({record,rootId}:{record:JazzBoardReplicaRecord;rootId:
       {rootId&&<Link to="/offline/$id" params={{id:record.boardId}} search={{root_id:layer.parentId??undefined}} className="underline">{t("Parent folder")}</Link>}
     </nav>
     <h2 className="text-xl font-medium">{layer.title}</h2>
-    <OfflineCanvasPreview graph={layer.graph}/>
+    <OfflineCanvasPreview graph={layer.graph} record={record} scope={scope}/>
     <div aria-label={t("Downloaded board contents")} className="grid gap-3 sm:grid-cols-2">
       {layer.nodes.map(node=>{
         const id=String(node.id),title=offlineNodeTitle(node),body=offlineNodeBody(node)
@@ -106,6 +142,7 @@ function OfflineLayerView({record,rootId}:{record:JazzBoardReplicaRecord;rootId:
               <Button variant="link" className="h-auto p-0 text-left whitespace-normal" aria-label={t("Open note")+" "+title}
                 aria-expanded={opened===id} onClick={()=>setOpened(opened===id?null:id)}>{title}</Button>
               {opened===id&&<div className="mt-2 whitespace-pre-wrap text-sm" role="region" aria-label={title}>
+                <OfflineImages node={node} record={record} scope={scope} title={title}/>
                 <p>{body}</p><p className="mt-2 break-all text-xs text-muted-foreground">{t("Note ID")}: {id}</p>
               </div>}
             </>}
@@ -122,17 +159,18 @@ export function JazzOfflineReader() {
   const {root_id:rootId}=useSearch({strict:false}) as {root_id?:string}
   const state=useDownloadedBoards(id??null)
   const record=state?.rows[0]
+  const visibleRecord=record&&state?.identity&&sameOfflineIdentity(record,state.identity)&&sameOfflineIdentity(state.identity,readOfflineIdentity())?record:undefined
   return <main className="absolute inset-0 overflow-y-auto">
     <div className="mx-auto flex max-w-5xl flex-col gap-4 px-5 py-8">
       <nav className="flex flex-wrap gap-4 text-sm">
         <Link to="/offline" className="underline">{t("Downloaded boards")}</Link>
         <Link to="/boards" className="underline">{t("Online boards")}</Link>
       </nav>
-      <h1 className="text-2xl font-semibold">{id&&record?record.title:t("Downloaded boards")}</h1>
+      <h1 className="text-2xl font-semibold">{id&&visibleRecord?visibleRecord.title:t("Downloaded boards")}</h1>
       <p role="status" className="text-sm text-muted-foreground">{t("Offline copy — read only")}. {t("This is a saved snapshot, not a live board.")}</p>
       {!state?<p role="status">{t("Loading…")}</p>:state.error?<p role="alert">{t("Could not verify access to downloaded boards.")}</p>:
-        id?record?<><p className="text-sm text-muted-foreground">{t("Last downloaded")}: {new Date(record.downloadedAt).toLocaleString()}</p>
-          <OfflineLayerView key={JSON.stringify([record.id,rootId??null,record.downloadedAt])} record={record} rootId={rootId??null}/></>:
+        id?visibleRecord?<><p className="text-sm text-muted-foreground">{t("Last downloaded")}: {new Date(visibleRecord.downloadedAt).toLocaleString()}</p>
+          <OfflineLayerView key={JSON.stringify([visibleRecord.id,rootId??null,visibleRecord.downloadedAt])} record={visibleRecord} scope={{subjectId:visibleRecord.subjectId,accountId:visibleRecord.accountId,boardId:visibleRecord.boardId}} rootId={rootId??null}/></>:
           <p role="alert">{t("This board is not available offline.")}</p>:
           <div className="flex flex-col gap-2">
             {state.rows.map(row=><Link key={row.id} to="/offline/$id" params={{id:row.boardId}} search={{root_id:undefined}}
