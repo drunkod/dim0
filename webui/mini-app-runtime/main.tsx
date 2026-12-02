@@ -152,6 +152,15 @@ function applyTheme(theme: unknown) {
 }
 
 
+/** Notify the parent that this runtime can receive host messages. */
+function postReady() {
+  window.parent.postMessage({ type: "mini-app:ready" }, REPLY_TARGET)
+  if (globalThis.__MINI_APP_DEBUG__) {
+    globalThis.__MINI_APP_DEBUG__.readyPosted = true
+  }
+}
+
+
 window.addEventListener("message", (event) => {
   if (globalThis.__MINI_APP_DEBUG__) {
     const data = event.data as { type?: unknown } | null
@@ -174,6 +183,11 @@ window.addEventListener("message", (event) => {
     theme?: unknown
   } | null
   if (!msg || typeof msg !== "object") return
+  if (msg.type === "mini-app:probe") {
+    if (event.source !== window.parent) return
+    postReady()
+    return
+  }
   if (msg.type === "mini-app:render" && typeof msg.source === "string") {
     applyTheme(msg.theme)
     renderWidget(msg.source, msg.savedState)
@@ -185,10 +199,7 @@ window.addEventListener("message", (event) => {
 })
 
 
-window.parent.postMessage({ type: "mini-app:ready" }, REPLY_TARGET)
-if (globalThis.__MINI_APP_DEBUG__) {
-  globalThis.__MINI_APP_DEBUG__.readyPosted = true
-}
+postReady()
 
 
 // Auto-resize: watch the widget's content height and report it to
