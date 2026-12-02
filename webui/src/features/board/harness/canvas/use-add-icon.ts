@@ -3,6 +3,8 @@ import { toast } from "sonner"
 import type { CanvasStore, NodeId } from "@canvas-harness/core"
 import { createDefaultNote } from "@/features/board/types/note"
 import { noteToNode } from "../convert/note-to-node"
+import { useBoardAppStore } from "../store/board-app-store"
+import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 
 
 const ICON_NODE_SIZE = 220
@@ -55,56 +57,68 @@ export const useHarnessAddIcon = (
   boardId: string | null,
   rootId: string | null,
 ) => {
+  const canEdit = useBoardAppStore((s) => s.canEdit)
   return useCallback(
     async (iconName: string, options: AddIconOptions = {}): Promise<boolean> => {
       if (!boardId) return false
-      const svg = await fetchIconSvg(iconName)
-      if (!svg) {
-        toast.error(`Couldn't load "${iconName}"`)
+      const local = window.location.pathname.startsWith("/local/")
+      const jazz = !local && import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1"
+      let identity: Awaited<ReturnType<typeof currentJazzIdentity>> = null
+      try {
+        if (jazz) {
+          const current = useBoardAppStore.getState()
+          if (!canEdit || !current.canEdit || current.boardId !== boardId || current.rootId !== rootId) return false
+          identity = await currentJazzIdentity()
+          if (!identity) return false
+        }
+        const svg = await fetchIconSvg(iconName)
+        if (!svg) {
+          toast.error(`Couldn't load "${iconName}"`)
+          return false
+        }
+        if (jazz) {
+          const latestIdentity = await currentJazzIdentity()
+          const current = useBoardAppStore.getState()
+          if (!latestIdentity || latestIdentity.id !== identity?.id ||
+              latestIdentity.accountId !== identity.accountId || !current.canEdit ||
+              current.boardId !== boardId || current.rootId !== rootId) return false
+        }
+        const note = createDefaultNote({ boardId, nodeType: "icon" })
+        if (rootId) note.parentId = rootId
+        note.properties.iconData = {
+          type: "icon",
+          icon: { type: "icon", icon: iconName },
+        }
+        if (options.color) note.style.textColor = options.color
+        note.properties.nodeSize = {
+          type: "size",
+          size: { width: ICON_NODE_SIZE, height: ICON_NODE_SIZE },
+        }
+        const center = options.position ?? { x: 0, y: 0 }
+        note.properties.nodePosition = {
+          type: "position",
+          position: {
+            x: center.x - ICON_NODE_SIZE / 2,
+            y: center.y - ICON_NODE_SIZE / 2,
+          },
+        }
+        const node = noteToNode(note)
+        const withSrc = {
+          ...node,
+          data: {
+            ...(node.data as object),
+            src: svg,
+            alt: iconName,
+          },
+        }
+        store.addNode(withSrc as typeof node)
+        store.setSelection([withSrc.id as NodeId])
+        return true
+      } catch {
+        toast.error(`Couldn't add "${iconName}"`)
         return false
       }
-      const note = createDefaultNote({ boardId, nodeType: "icon" })
-      if (rootId) note.parentId = rootId
-      note.properties.iconData = {
-        type: "icon",
-        icon: { type: "icon", icon: iconName },
-      }
-      // textColor drives the icon glyph color via the convert path's
-      // textColor → iconColor mirror. Picker hasn't wired this yet, so
-      // it stays at the default (black, theme-adapts to white in dark
-      // mode through the existing dark-variants map).
-      if (options.color) {
-        note.style.textColor = options.color
-      }
-      note.properties.nodeSize = {
-        type: "size",
-        size: { width: ICON_NODE_SIZE, height: ICON_NODE_SIZE },
-      }
-      const center = options.position ?? { x: 0, y: 0 }
-      note.properties.nodePosition = {
-        type: "position",
-        position: {
-          x: center.x - ICON_NODE_SIZE / 2,
-          y: center.y - ICON_NODE_SIZE / 2,
-        },
-      }
-      const node = noteToNode(note)
-      // Lift the SVG onto data.src so paintIconNode renders without a
-      // second-pass fetch. The SVG itself stays client-side (we don't
-      // round-trip it on save — see node-to-note.ts).
-      const withSrc = {
-        ...node,
-        data: {
-          ...(node.data as object),
-          src: svg,
-          alt: iconName,
-        },
-      }
-      store.addNode(withSrc as typeof node)
-      // Force select so the user can immediately resize / reposition.
-      store.setSelection([withSrc.id as NodeId])
-      return true
     },
-    [store, boardId, rootId],
+    [store, boardId, rootId, canEdit],
   )
 }
