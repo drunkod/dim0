@@ -182,7 +182,25 @@ export async function selectionActionProof({owner,editor,board,origin,api,author
         const unrelatedCurrent=await read(editorReader,unrelated),editRequest=randomUUID();
         const edited=await call(editorWriter,"patch_canvas_entity",{entity_id:unrelated,expected_version:unrelatedCurrent.version,request_id:editRequest,field_patch:{content_markdown:"Unrelated note edited before Undo"}});
         assert.equal(edited.version,unrelatedCurrent.version+1);
-        await expect(page.getByText("Unrelated note edited before Undo",{exact:true})).toBeVisible(opt);
+        const currentUnrelated=await read(editorReader,unrelated);
+        assert.equal(currentUnrelated.version,edited.version);
+        assert.equal(currentUnrelated.updatedBy,editor.identity.accountId);
+        assert.equal(currentUnrelated.payload.content.markdown,"Unrelated note edited before Undo");
+        // Rectangle bodies are painted on canvas, not represented by DOM text.
+        // Fit without reloading the canvas or clearing its local undo history.
+        await page.getByRole("button",{name:"Fit board",exact:true}).click();
+        const host=page.locator("[data-canvas-host]");
+        const p=currentUnrelated.payload.properties;
+        const shape={...p.nodePosition.position,...p.nodeSize.size};
+        const point=()=>host.evaluate((el,s)=>{const r=el.getBoundingClientRect(),m=new DOMMatrix(getComputedStyle(el.children[1]).transform);return {x:r.left+m.e+(s.x+s.width/2)*m.a,y:r.top+m.f+(s.y+s.height/2)*m.d}},shape);
+        await expect.poll(async()=>{const v=await point();return v.x>180&&v.x<1240&&v.y>130&&v.y<790},opt).toBe(true);
+        const center=await point();
+        await page.mouse.dblclick(center.x,center.y);
+        const bodyEditor=host.locator("textarea").filter({visible:true});
+        await expect(bodyEditor).toHaveValue("Unrelated note edited before Undo",opt);
+        await bodyEditor.press("Escape");
+        await expect(bodyEditor).toHaveCount(0,opt);
+        assert.deepEqual(await read(editorReader,unrelated),currentUnrelated);
         const undo=page.getByRole("button",{name:"Undo",exact:true});
         await expect(undo).toBeVisible(opt);
         const enabled=await undo.isEnabled();
