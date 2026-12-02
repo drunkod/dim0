@@ -1,3 +1,4 @@
+import {profileCutoverProof} from "./helpers/profile-cutover-proof.mjs";
 import {viewportVisionProof} from "./helpers/viewport-vision-proof.mjs";
 import {imageAssetProof} from "./helpers/image-asset-proof.mjs";
 import {boardTitleProof} from "./helpers/board-title-proof.mjs";
@@ -1355,7 +1356,8 @@ try{
     stage="three-client passive note";
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
-    if(process.argv.includes("--viewport-vision")){
+    if(process.argv.includes("--profile-cutover"))await profileCutoverProof({owner,viewer:await account("Profile Viewer"),board,origin,api,authorize,connect,save});
+    else if(process.argv.includes("--viewport-vision")){
       await viewportVisionProof({owner,board,origin,authorize,connect,success,save});
       await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     }
