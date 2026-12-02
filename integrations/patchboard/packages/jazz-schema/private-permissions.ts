@@ -24,6 +24,9 @@ export const privatePermissions = definePermissions({
   baseMemberships: { read: false, insert: false, update: false, delete: false },
   workspaceOwnerSets: { read: false, insert: false, update: false, delete: false },
   workspaceAccountReceipts: { read: false, insert: false, update: false, delete: false },
+  accountPreferences: { read: false, insert: false, update: false, delete: false },
+  accountPreferenceReceipts: { read: false, insert: false, update: false, delete: false },
+  accountPreferenceActivity: { read: false, insert: false, update: false, delete: false },
   boards: {
     read: (board) => mayRead(board.id),
     insert: false,
