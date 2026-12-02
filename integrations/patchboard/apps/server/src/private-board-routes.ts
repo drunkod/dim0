@@ -26,7 +26,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Effect } from "effect";
 import { z } from "zod";
 import { canvasPresence, presenceInput } from "./canvas-presence.ts";
-import { createAnswerDiagram, createAnswerDiagramInput, resolveAnswerDiagram, CanvasDiagramCanceled } from "./canvas-answer-diagram.ts";
+import { createAnswerDiagram, answerDiagramTransportInput, resolveAnswerDiagram, CanvasDiagramCanceled } from "./canvas-answer-diagram.ts";
 import type { Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { auth } from "./private-auth/auth.ts";
@@ -861,11 +861,11 @@ export async function privateBoardRequest(
       return json(await formatCanvasEntity(db,board_id,accountId,input));
     }
     if (pathname === "/patchboard-private/api/canvas/resolve-answer-diagram" && request.method === "POST") {
-      const {board_id,...input}=createAnswerDiagramInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,100_000));
+      const {board_id,...input}=answerDiagramTransportInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,100_000));
       return json(await resolveAnswerDiagram(db,board_id,accountId,input));
     }
     if (pathname === "/patchboard-private/api/canvas/create-answer-diagram" && request.method === "POST") {
-      const {board_id,...input}=createAnswerDiagramInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,100_000));
+      const {board_id,...input}=answerDiagramTransportInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,100_000));
       return json(await createAnswerDiagram(db,board_id,accountId,input));
     }
     if (pathname === "/patchboard-private/api/canvas/arrange" && request.method === "POST") {
