@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {join} from "node:path";
 import {expect} from "@playwright/test";
+import {navigateStyled} from "./styled-navigation.mjs";
 
 // Three independently authenticated browser contexts, one genuine editor.
 // Requests are recorded without credentials, invitation links or headers.
@@ -31,7 +32,7 @@ export async function runPassiveNoteProof({owner,editor,viewer,board,origin,api,
     const r=await api(page,"canvas?board_id="+board);assert.equal(r.status,200);return r.body;
   };
   const read=async page=>(await canvas(page)).entities.find(e=>e.id===noteId);
-  const open=async page=>{await page.goto(url);await page.bringToFront();};
+  const open=async page=>{await navigateStyled(page,url);await page.bringToFront();};
   const snap=(page,name)=>page.screenshot({path:join(evidence,name+".png")});
   const visible=async page=>{
     await expect(page.getByRole("button",{name:title,exact:true})).toBeVisible(options);

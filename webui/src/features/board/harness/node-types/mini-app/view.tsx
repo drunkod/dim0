@@ -67,6 +67,7 @@ export function MiniAppView({ id }: MiniAppViewProps) {
   const store = useCanvasStore()
   const openNodeSurface = useBoardAppStore((s) => s.openNodeSurface)
   const canEdit = useBoardAppStore((s) => s.canEdit)
+  const boardId=useBoardAppStore(s=>s.boardId)
   const isLocal = useIsLocalBoard()
   // On Jazz boards the authored rectangle is shared, authoritative layout.
   // Reserve it from the first entity arrival: iframe measurements are local
@@ -75,6 +76,7 @@ export function MiniAppView({ id }: MiniAppViewProps) {
   // The iframe document scrolls within this slot. Local/legacy boards keep
   // their existing content-driven sizing behavior.
   const reserveAuthoredSize = !isLocal && import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1"
+  const jazz=reserveAuthoredSize
   const wrapRef = useRef<HTMLDivElement>(null)
   // Defer the heavy iframe mount until the node is in view AND the camera is at
   // rest; keep it while visible or recently-retained. See createDeferredMount.
@@ -184,9 +186,10 @@ export function MiniAppView({ id }: MiniAppViewProps) {
         style={{ contentVisibility: shouldMount && !isInView ? "hidden" : undefined }}
       >
         <div className="relative h-full w-full overflow-hidden rounded-xl border border-border/50 bg-background">
-          {source && shouldMount ? (
+          {source && shouldMount && (!jazz || isInView) ? (
             <MiniAppMount
               noteId={id as unknown as string}
+              boardId={boardId} runtime={jazz?"jazz":"local"}
               source={source}
               className={cn(
                 "h-full w-full bg-transparent",

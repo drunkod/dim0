@@ -1,3 +1,4 @@
+import { useIsLocalBoard } from "@/features/board/lib/use-is-local-board"
 // Floating editor for a mini-app note.
 //
 // Same shape as WidgetPanel — Tabs between Rendered (the iframe via
@@ -33,6 +34,9 @@ export const MiniAppPanel = memo(function MiniAppPanel({
   onClose,
 }: MiniAppPanelProps) {
   const store = useCanvasStore()
+  const boardId=useBoardAppStore(s=>s.boardId)
+  const local=useIsLocalBoard()
+  const jazz=!local&&import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"
   const node = useNode(nodeId as NodeId)
   const data = (node?.data ?? {}) as Partial<NoteNodeData>
   const setActiveSurfaceLabel = useBoardAppStore((s) => s.setActiveSurfaceLabel)
@@ -195,9 +199,10 @@ export const MiniAppPanel = memo(function MiniAppPanel({
 
         <div className="relative min-h-0 flex-1">
           <div className={activeTab === "rendered" ? "flex h-full flex-col" : "hidden h-full"}>
-            {source ? (
+            {source && (!jazz || activeTab==="rendered") ? (
               <MiniAppMount
                 noteId={nodeId}
+                boardId={boardId} runtime={jazz?"jazz":"local"}
                 source={source}
                 className="h-full w-full border-0 bg-transparent"
               />
