@@ -115,6 +115,7 @@ export async function patchCanvasMarkdown(
   const {entityId:storageId,receiptId,eventId,fingerprint:inputHash}=canvasPatchOperationIdentity(input);
   await options.beforeTransaction?.();
   options.beforeWriteSubmit?.();
+  for(let attempt=0;;attempt++){
   try {
   const result=await db.serializableTransaction(async tx=>{
     // No stored receipt can revive a demoted or removed member.
@@ -180,19 +181,41 @@ export async function patchCanvasMarkdown(
     await result.wait({timeoutMs:10000});
     return result.value;
   } catch(error) {
-    if(error instanceof PersistedWriteRejectedError){
-      // Two concurrent v7 writes can both read version seven, but the losing
-      // transaction is rejected at Jazz authority after its sibling commits.
-      // Normalize only a *confirmed* changed remote version to API conflict.
-      const current=await db.one(app.canvasEntities.where({id:storageId,deleted:false }),
-        {tier:"remote"});
-      if(current?.boardId===input.boardId &&
-        current.version!==input.expectedVersion)throw new CanvasConflict();
+    if(error instanceof WriteWaitTimeoutError)throw new CanvasPatchCommitUnknown(input.requestId,receiptId);
+    // Jazz can reject at staging/commit when competing snapshots allocate the
+    // same deterministic revision row. Only explicitly rejected transactions
+    // may retry; timeouts have unknown commit outcome. A repeat is the SAME
+    // immutable request and repeats current access/receipt/version checks.
+    const rejected=error instanceof PersistedWriteRejectedError ||
+      (error instanceof Error && error.name==="PersistedWriteRejectedError");
+    const detail=error&&typeof error==="object"?error as {code?:unknown;reason?:unknown}:{};
+    const collision=detail.code==="transaction_conflict"||detail.code==="serialization_conflict"||
+      (rejected && (detail.code==="row_already_exists"||detail.reason==="row_already_exists"||detail.reason==="serialization_conflict"))||
+      (detail.code==="write_rejected"&&(detail.reason==="row_already_exists"||detail.reason==="serialization_conflict"));
+    if(rejected||collision||detail.code==="write_rejected"){
+      options.beforeWriteSubmit?.();
+      await checkAccess(db,input.boardId,input.actorId,true);
+      // A receipt can exist for the identical concurrent request. Prefer that
+      // receipt to interpreting the changed row version as a stale command.
+      const prior=await db.one(app.canvasPatchReceipts.where({id:receiptId}),{tier:"remote"});
+      if(prior){
+        if(prior.fingerprint!==inputHash||prior.entityId!==storageId||prior.actorId!==input.actorId||prior.boardId!==input.boardId)throw new CanvasPatchRequestConflict();
+        options.beforeWriteSubmit?.();
+        return receiptResult(prior,input.id);
+      }
+      const current=await db.one(app.canvasEntities.where({id:storageId,deleted:false}),{tier:"remote"});
+      if(current?.boardId===input.boardId&&current.version!==input.expectedVersion)throw new CanvasConflict();
+      if(collision&&attempt<3){
+        await new Promise(resolve=>setTimeout(resolve,25*(attempt+1)));
+        options.beforeWriteSubmit?.();
+        continue;
+      }
     }
-    if(!(error instanceof WriteWaitTimeoutError))throw error;
-    // Commit outcome is UNKNOWN. Do not issue a new key; a deliberate retry
-    // must reauthorize and reconcile the SAME receipt ID.
-    throw new CanvasPatchCommitUnknown(input.requestId,receiptId);
+    // Sanitized diagnostic: never emit payload, request, credentials or message.
+    if(!(error instanceof CanvasConflict||error instanceof CanvasPermissionDenied||error instanceof CanvasInvalid||error instanceof CanvasPatchRequestConflict))
+      console.warn("CANVAS_PATCH_UNRESOLVED",JSON.stringify({name:error instanceof Error?error.name:"unknown",code:typeof detail.code==="string"&&/^[a-z_]{1,48}$/.test(detail.code)?detail.code:"other",reason:typeof detail.reason==="string"&&/^[a-z_]{1,48}$/.test(detail.reason)?detail.reason:"other"}));
+    throw error;
+  }
   }
 }
 
