@@ -63,6 +63,8 @@
   "Unable to restore board conversation": "Не удалось восстановить историю беседы на доске",
   "Board assistant": "Ассистент доски",
   "Model settings": "Настройки модели",
+  "Send board screenshots to the selected provider": "Отправлять снимки доски выбранному провайдеру",
+  "When enabled, screenshots are sent only for supported public models and are not saved in chat history.": "При включении снимки отправляются только поддерживаемым публичным моделям и не сохраняются в истории чата.",
   "Provider": "Провайдер",
   "Model ID": "Идентификатор модели",
   "Provider API key": "API-ключ провайдера",

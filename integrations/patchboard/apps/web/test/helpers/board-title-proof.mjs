@@ -43,7 +43,28 @@ export async function boardTitleProof({owner,viewer,board,origin,api,authorize,c
   await navigateStyled(other,url);
   await expect(other.getByRole("navigation",{name:"Breadcrumb"})).toContainText("MCP title",options);
   await expect(other.getByRole("button",{name:"Rename board",exact:true})).toHaveCount(0);
+  // The actual profile preference drives the locale after reload.
+  const locale=await page.evaluate(async()=>{
+    const url="/patchboard-private/api/account/preferences";
+    const before=await fetch(url).then(r=>r.json());
+    const r=await fetch(url,{method:"PATCH",headers:{"content-type":"application/json"},
+      body:JSON.stringify({locale:"ru",expected_version:before.version,request_id:crypto.randomUUID()})});
+    return r.status;
+  });
+  assert.equal(locale,200);
+  await navigateStyled(page,url);
+  const renameRu=page.getByRole("button",{name:"Переименовать доску",exact:true});
+  await expect(renameRu).toBeVisible(options);
+  await renameRu.click();
+  const fieldRu=page.getByRole("textbox",{name:"Переименовать доску",exact:true});
+  await fieldRu.fill("Доска — проверка");
+  await fieldRu.press("Enter");
+  await expect.poll(async()=>(await call("get_board_title")).title,options).toBe("Доска — проверка");
+  const russian=await call("get_board_title");
+  assert.equal(russian.version,renamed.version+1);
+  assert.deepEqual(await reader.callTool({name:"get_board_title",arguments:{board_id:board}}).then(success),russian);
+  await page.screenshot({path:join(evidence,"diagnostics","board-title-ru-430.png"),animations:"disabled"});
   await reader.close();await client.close();
-  await save("board-title-result",{nativeToMcp:true,mcpToNative:true,viewerReadOnly:true,replay:true,staleDenied:true,version:renamed.version});
+  await save("board-title-result",{nativeToMcp:true,mcpToNative:true,viewerReadOnly:true,replay:true,staleDenied:true,compactRussian:true,version:russian.version});
   console.log("BOARD_TITLE_PASS",JSON.stringify({nativeToMcp:true,mcpToNative:true,viewerReadOnly:true,replay:true,version:renamed.version}));
 }

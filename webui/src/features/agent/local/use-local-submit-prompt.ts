@@ -25,20 +25,18 @@ import { getBoardPersistenceRef } from "@/features/board/persist/local/board-per
 import { makeDocSearchTool } from "@/features/agent/engine/doc-search"
 import { resolveConfirmDecision, useToolConfirm, type ToolConfirmDecision } from "@/features/agent/engine/tool-confirm-store"
 import { useToolTrustStore } from "@/features/agent/settings/tool-trust-store"
-import type { AgentEvent, LlmImage } from "@/features/agent/engine/types"
+import type { AgentEvent } from "@/features/agent/engine/types"
 import { planSystemPrompt } from "@/features/agent/prompts"
 import { useByokStore } from "@/features/agent/byok/byok-store"
 import { useChatStore } from "@/features/agent/store/chat-store"
-import { byokModelForId, type PublicModel } from "@/features/agent/types/model-catalog"
+import { byokModelForId } from "@/features/agent/types/model-catalog"
 import { useBoardAppStore } from "@/features/board/harness/store/board-app-store"
 import { useLocalMessagesStore } from "@/features/agent/store/local-messages-store"
 import { putChatTranscript } from "@/features/agent/api/chat-transcript"
 import type { ChatMessage } from "@/features/agent/types/chat"
 import { agentLog } from "@/features/agent/engine/debug"
 import type { CanvasStore } from "@canvas-harness/core"
-import { blobToDataUri } from "@canvas-harness/core"
-import { getBoardCaptureRef } from "@/features/board/harness/board-capture-ref"
-import { shouldAttachBoardImage } from "./board-image-gate"
+import { captureBoardImage } from "./capture-board-image"
 import { latestAssistantText, stepsFromEvents } from "./agent-event-to-step"
 import { COMPACT_TAIL_MESSAGES, compactHistory, isOverCompactionBudget, toLlmHistory } from "./chat-history"
 import { maybeAutoLabelBoard, maybeDeriveBoardPurpose } from "./describe-board"
@@ -92,33 +90,6 @@ const buildBoardBlock = async (store: CanvasStore, rootId: string | null, boardI
   } catch (e) {
     agentLog.error("buildBoardBlock", e)
     return ""
-  }
-}
-
-
-/**
- * Optional board-viewport screenshot for a vision turn (flagged, off by default). Gated +
- * best-effort: returns undefined when the flag is off, the resolved model can't accept images,
- * the board is empty, or the capture fails — a failed capture must NEVER block the turn. The
- * caller kicks this off up front so it overlaps the board/memory/conversation blocks instead of
- * adding serial latency to time-to-first-token; the capture time is logged for canary tuning.
- */
-const captureBoardImage = async (
-  store: CanvasStore,
-  llmCatalog: PublicModel[],
-  llmModel: string,
-): Promise<LlmImage[] | undefined> => {
-  if (!shouldAttachBoardImage(store, llmCatalog, llmModel)) return undefined
-  try {
-    const t0 = performance.now()
-    const blob = await getBoardCaptureRef()?.()
-    if (!blob) return undefined
-    const url = await blobToDataUri(blob)
-    agentLog.capture(Math.round(performance.now() - t0), blob.size)
-    return [{ url }]
-  } catch (e) {
-    agentLog.error("board viewport capture", e)
-    return undefined
   }
 }
 
