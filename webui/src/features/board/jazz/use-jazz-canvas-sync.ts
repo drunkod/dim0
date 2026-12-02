@@ -6,6 +6,7 @@ import type { BoardRole } from "@/features/board/api/get-board"
 import type { Graph } from "@/features/board/types/board"
 import { nodeToNote } from "../harness/convert/node-to-note"
 import { edgeToLink } from "../harness/convert/edge-to-link"
+import { setGenerationActive } from "../harness/canvas/generation-barrier"
 import { applyGraphToStore } from "../harness/persist/snapshot-load"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { JazzNoteOutbox } from "./jazz-note-outbox"
@@ -76,9 +77,12 @@ export function useJazzCanvasSync(
     let accessClosed = false
     let busy = false
     let debounce: ReturnType<typeof setTimeout> | null = null
-    let lastSnapshot: JazzCanvasSnapshot | null = null
     let appliedSignature: string | null = null
-    let refreshing = false
+    let readSequence = 0
+    let acceptedRead = 0
+    let writeEpoch = 0
+    let appliedGenerationRevision = -1
+    const inFlight = new Set<number>()
     let lastReadError = ""
     const dirty = new Set<string>()
     const versions = new Map<string, JazzCanvasRecord>()
@@ -129,6 +133,7 @@ export function useJazzCanvasSync(
     }
 
     callbacksRef.current.onRole(null)
+    setGenerationActive(store, false)
     callbacksRef.current.onContents?.([])
     callbacksRef.current.onConnection?.("connecting")
 
@@ -156,14 +161,21 @@ export function useJazzCanvasSync(
     }
 
     /** Paint a Jazz snapshot overlaid with this account's recoverable local drafts. */
-    const applySnapshot = async (snapshot: JazzCanvasSnapshot): Promise<void> => {
-      if (disposed || busy || dirty.size > 0 || blocked) return
+    const applySnapshot = async (snapshot: JazzCanvasSnapshot, stale: () => boolean, accept: () => void): Promise<boolean> => {
+      if (stale() || busy || dirty.size > 0 || blocked) return false
       const drafts = await pendingJournal()
-      if (disposed || busy || dirty.size > 0 || blocked || accessClosed) return
+      if (stale() || busy || dirty.size > 0 || blocked) return false
+      // Record ordering synchronously after the journal read and before painting.
+      accept()
+      const generating = snapshot.generation?.active === true
+      if (generating) setGenerationActive(store, true)
       const hasConflict = drafts.some((row) => row.state === "conflict")
-      const signature = snapshot.role + ":" + snapshot.entities
+        const signature = snapshot.role + ":" + snapshot.entities
         .map(({ id, version }) => `${id}:${version}`).sort().join("|")
-      if (hydrated && signature === appliedSignature && !hasConflict) return
+      if (hydrated && signature === appliedSignature && !hasConflict) {
+        if (!generating) setGenerationActive(store, false)
+        return true
+      }
       const { notes, links } = splitJazzCanvasEntities(snapshot)
       callbacksRef.current.onContents?.(jazzBreadcrumbItems(snapshot.entities))
       const inLayer = (item: Record<string, unknown>) =>
@@ -202,6 +214,7 @@ export function useJazzCanvasSync(
       const mode = !hydrated || removed || incoming.size === 0 ? "replace" : "merge"
       applyGraphToStore(store, graph, { mode })
       appliedSignature = signature
+      if (!generating) setGenerationActive(store, false)
       versions.clear()
       for (const record of snapshot.entities) versions.set(record.id, record)
       if (!hasConflict) callbacksRef.current.onRole(snapshot.role ?? "viewer")
@@ -210,12 +223,14 @@ export function useJazzCanvasSync(
         callbacksRef.current.onReady()
       }
       if (hasConflict) suspendForConflict()
+      return true
     }
 
     /** Persist only the latest state of each locally changed entity. */
     const flush = async (): Promise<void> => {
       if (disposed || accessClosed || !hydrated || busy || blocked) return
       busy = true
+      writeEpoch++
       let attempted = false
       try {
         const queued = await pendingJournal()
@@ -251,7 +266,7 @@ export function useJazzCanvasSync(
             }
             if (error instanceof JazzCanvasApiError &&
                 (error.status === 401 || error.status === 403)) {
-              try { await loadJazzCanvas(boardId) }
+              try { await refresh("access-check") }
               catch (readError) { if (closeRevokedBoard(readError)) return }
             }
             return
@@ -301,7 +316,7 @@ export function useJazzCanvasSync(
               // mean an editor was downgraded to a viewer.
               if (error instanceof JazzCanvasApiError &&
                   (error.status === 401 || error.status === 403)) {
-                try { await loadJazzCanvas(boardId) }
+                try { await refresh("access-check") }
                 catch (readError) { if (closeRevokedBoard(readError)) return }
               }
               dirty.add(id)
@@ -331,8 +346,7 @@ export function useJazzCanvasSync(
           // Read-after-write avoids regressing on an SSE snapshot captured
           // before this client finished its serial transaction(s).
           try {
-            lastSnapshot = await loadJazzCanvas(boardId)
-            await applySnapshot(lastSnapshot)
+            await refresh("after-write")
           } catch (error) {
             if (!closeRevokedBoard(error)) {
               callbacksRef.current.onError(
@@ -395,30 +409,45 @@ export function useJazzCanvasSync(
     // An initial REST load prevents an upstream SSE proxy from blocking the
     // canvas entirely. Polling is a bounded fallback for edge proxies that
     // buffer event streams (the server still uses native Jazz Db.subscribe).
-    const refresh = async (): Promise<void> => {
-      if (disposed || refreshing || busy || accessClosed) return
-      refreshing = true
+    async function refresh(reason: "normal" | "after-write" | "access-check" = "normal"): Promise<void> {
+      if (!boardId || disposed || accessClosed || (busy && reason !== "access-check") ||
+          (reason === "normal" && inFlight.size >= 2)) return
+      const sequence = ++readSequence
+      const epoch = writeEpoch
+      inFlight.add(sequence)
+      const stale = () => disposed || accessClosed || epoch !== writeEpoch || sequence <= acceptedRead
       try {
         // Even when a conflict leaves a local draft blocked, continue checking
         // the canonical READ grant. Never paint a remote snapshot over a dirty
         // or conflicted draft, but do evict the board when access is withdrawn.
         const snapshot = await loadJazzCanvas(boardId)
-        if (disposed || accessClosed) return
+        if (stale()) return
+        if (snapshot.board_id !== boardId) throw new Error("Jazz snapshot board mismatch")
+        const revision = snapshot.generation?.revision ?? -1
+        if (revision < appliedGenerationRevision) return
         callbacksRef.current.onConnection?.("live")
-        if (!blocked && dirty.size === 0) {
-          lastSnapshot = snapshot
-          await applySnapshot(snapshot)
+        if (!blocked && dirty.size === 0 && reason !== "access-check") {
+          if (!await applySnapshot(snapshot, () => stale() || revision < appliedGenerationRevision, () => {
+            appliedGenerationRevision = revision
+            acceptedRead = sequence
+          })) return
+          if (disposed || accessClosed || epoch !== writeEpoch || sequence !== acceptedRead) return
+          lastReadError = ""
           void flush()
+        } else {
+          acceptedRead = sequence
+          lastReadError = ""
         }
-        lastReadError = ""
       } catch (error) {
+        if (stale()) return
         if (closeRevokedBoard(error)) return
+        if (reason === "access-check") return
         if (!disposed) callbacksRef.current.onConnection?.("reconnecting")
         const message = error instanceof Error ? error.message : "Jazz canvas unavailable"
         if (message !== lastReadError) callbacksRef.current.onError(message)
         lastReadError = message
       } finally {
-        refreshing = false
+        inFlight.delete(sequence)
       }
     }
     void refresh()
@@ -426,13 +455,9 @@ export function useJazzCanvasSync(
 
     // Jazz Db.subscribe drives this authenticated SSE stream. Stream initial
     // events are full snapshots; on reconnection the same projection converges.
-    const unsubscribe = subscribeJazzCanvas(boardId, (snapshot) => {
+    const unsubscribe = subscribeJazzCanvas(boardId, () => {
       if (disposed || accessClosed) return
-      callbacksRef.current.onConnection?.("live")
-      lastSnapshot = snapshot
-      void applySnapshot(snapshot).then(() => flush()).catch((error: unknown) => {
-        if (!disposed) callbacksRef.current.onError(error instanceof Error ? error.message : "Unable to restore the local note draft")
-      })
+      void refresh()
     }, (error) => {
       // A transient SSE disconnection is not fatal while authenticated REST
       // refresh is still available. The polling fallback keeps peers current.
@@ -445,6 +470,7 @@ export function useJazzCanvasSync(
       if (debounce) clearTimeout(debounce)
       unsubscribe()
       onLocalChange()
+      setGenerationActive(store, false)
     }
   }, [store, boardId, enabled, rootId])
 }

@@ -19,6 +19,7 @@ export const usePresentationMode = (
   store: CanvasStore,
   wrapRef: React.RefObject<HTMLElement | null>,
   rendererRef: React.RefObject<Renderer | null>,
+  restorePresentation: (camera: CameraState) => void,
 ): void => {
   const presentationMode = useBoardAppStore((s) => s.presentationMode)
   const activeSlideId = useBoardAppStore((s) => s.activeSlideId)
@@ -33,7 +34,7 @@ export const usePresentationMode = (
       rendererRef.current?.setHideFrames(false)
       const saved = savedCameraRef.current
       if (saved) {
-        store.setCamera(saved)
+        restorePresentation(saved)
         savedCameraRef.current = null
       }
       return
@@ -66,7 +67,7 @@ export const usePresentationMode = (
     }
 
     return () => window.cancelAnimationFrame(raf)
-  }, [presentationMode, activeSlideId, store, wrapRef, rendererRef, setActiveSlideId])
+  }, [presentationMode, activeSlideId, store, wrapRef, rendererRef, setActiveSlideId, restorePresentation])
 
   // Keyboard nav — only bound while presenting.
   useEffect(() => {

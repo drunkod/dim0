@@ -35,7 +35,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   // Check BOTH discovered inventories. Explicitly track legacy/raw operations;
   // an unexpected new MCP tool must acquire a native peer or a reviewed boundary.
   const mappedContextMcp = ["list_boards"]
-  const unpairedMcp = ["create_canvas_entity","create_note","get_board_title","read_board","rename_board_title","update_canvas_entity"]
+  const unpairedMcp = ["canvas_generation","create_canvas_entity","create_note","get_board_title","read_board","rename_board_title","update_canvas_entity"]
   for (const name of mappedContextMcp) assert.ok(externalTools.has(name), name)
   assert.deepEqual([...externalTools].filter(name=>!Object.values(peers).includes(name)&&!mappedContextMcp.includes(name)).sort(),unpairedMcp)
   console.log("NATIVE_REVERSE_INVENTORY",JSON.stringify({paired:Object.keys(peers).length,mappedContextMcp,unpairedMcp}))

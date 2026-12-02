@@ -277,6 +277,7 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, runnableF
       className="text-sidebar-foreground"
       role="toolbar"
       aria-label="Board toolbar"
+      data-fit-edge="top"
       data-coachmark="toolbar"
     >
       <DropdownMenu open={viewMenuOpen} onOpenChange={setViewMenuOpen}>

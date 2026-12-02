@@ -5,6 +5,7 @@ import { asNodeId, createCanvasStore, type CanvasStore } from "@canvas-harness/c
 import { InMemoryEngine } from "@/features/board/persist/local/in-memory-engine"
 import { JazzNoteOutbox } from "./jazz-note-outbox"
 import { useJazzCanvasSync } from "./use-jazz-canvas-sync"
+import { isGenerationActive } from "../harness/canvas/generation-barrier"
 import { JazzCanvasApiError, type JazzCanvasRecord, type JazzCanvasSnapshot } from "./jazz-canvas-api"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { getLocalStores, createLocalStores } from "@/features/local-stores"
@@ -146,6 +147,40 @@ describe("useJazzCanvasSync", () => {
     expect(await new JazzNoteOutbox(engine).list({ accountId: ACCOUNT_ID, boardId: BOARD_ID })).toEqual([])
     expect(await new JazzNoteOutbox(engine).list({ accountId: "account-b", boardId: BOARD_ID }))
       .toHaveLength(1)
+  })
+
+  it("keeps the active generation barrier until a newer accepted terminal snapshot", async () => {
+    let invalidate: ((snapshot: JazzCanvasSnapshot) => void) | undefined
+    vi.mocked(subscribeJazzCanvas).mockImplementation((_board, onSnapshot) => {
+      invalidate = onSnapshot
+      return () => {}
+    })
+    vi.mocked(loadJazzCanvas).mockResolvedValue({ ...snapshot(), generation: { active: true, revision: 1 } })
+    mount()
+    await waitForReady()
+    expect(isGenerationActive(store)).toBe(true)
+    vi.mocked(loadJazzCanvas).mockResolvedValueOnce({ ...snapshot(), generation: { active: false, revision: 2 } })
+    await act(async () => { invalidate?.(snapshot()) })
+    await vi.waitFor(() => expect(isGenerationActive(store)).toBe(false))
+    vi.mocked(loadJazzCanvas).mockResolvedValueOnce({ ...snapshot(), generation: { active: true, revision: 1 } })
+    await act(async () => { invalidate?.(snapshot()) })
+    expect(isGenerationActive(store)).toBe(false)
+  })
+
+  it("applies an active barrier before generation entities and accepts only newer terminal snapshots", async () => {
+    let invalidate: ((snapshot: JazzCanvasSnapshot) => void) | undefined
+    vi.mocked(subscribeJazzCanvas).mockImplementation((_board, onSnapshot) => {
+      invalidate = onSnapshot
+      return () => {}
+    })
+    vi.mocked(loadJazzCanvas).mockResolvedValue({ ...snapshot(), generation: { active: true, revision: 1 } })
+    mount()
+    await waitForReady()
+    expect(isGenerationActive(store)).toBe(true)
+    vi.mocked(loadJazzCanvas).mockResolvedValueOnce({ ...snapshot(record(4)), generation: { active: false, revision: 2 } })
+    await act(async () => { invalidate?.(snapshot()) })
+    await vi.waitFor(() => expect(isGenerationActive(store)).toBe(false))
+    expect(store.getNode(asNodeId(NOTE_ID))).toBeTruthy()
   })
 
 

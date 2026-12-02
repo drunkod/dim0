@@ -1,4 +1,8 @@
 {
+  "Fit board": "Показать всю доску",
+  "Reset zoom to 100%": "Сбросить масштаб до 100%",
+  "Board contents": "Содержимое доски",
+  "Overview reached minimum zoom": "Достигнут минимальный масштаб. Часть доски за пределами экрана.",
   "Diagram not confirmed. Retry this action to check its status.": "Создание диаграммы не подтверждено. Повторите действие, чтобы проверить его статус.",
   "Original folder still exists. Retry in that folder.": "Исходная папка ещё существует. Повторите действие в ней.",
   "Original diagram creation confirmed": "Создание исходной диаграммы подтверждено",

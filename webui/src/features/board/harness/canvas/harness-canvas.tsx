@@ -241,7 +241,7 @@ export function HarnessCanvas({ local = false }: { local?: boolean } = {}) {
   // + collab so they observe the rewritten id.
   useHistoryBatchIds(store)
   useBoardKeyboard(store)
-  useViewportPersistence(store, boardId, rootId, ready)
+  const overview = useViewportPersistence(store, boardId, rootId, ready, wrapRef)
   // Tracks camera-at-rest so heavy node views (e.g. mini-app iframes) can defer
   // mounting until a pan/scroll stops instead of booting for every node crossed.
   useTrackBoardCameraMotion(store)
@@ -265,7 +265,7 @@ export function HarnessCanvas({ local = false }: { local?: boolean } = {}) {
     theme.minimap,
     local ? saveLocalThumbnail : undefined,
   )
-  usePresentationMode(store, wrapRef, rendererRef)
+  usePresentationMode(store, wrapRef, rendererRef, overview.restorePresentation)
 
   // A synced board runs EITHER the legacy WS adapter OR the offline-first
   // coordinator (v2), gated per-board by `BoardMeta.syncEngine` (dev flag as an
@@ -602,6 +602,7 @@ export function HarnessCanvas({ local = false }: { local?: boolean } = {}) {
       <HarnessWrapRefProvider value={wrapRef}>
         <div
           ref={wrapRef}
+          style={{ padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)" }}
           // Suppress text selection / iOS callout whenever a drawing tool is
           // SELECTED (mouse or pen), not just when a stylus is active — so a
           // mouse drag on the canvas never selects underlying chrome. This is
@@ -616,6 +617,7 @@ export function HarnessCanvas({ local = false }: { local?: boolean } = {}) {
           onDrop={onDrop}
         >
           <HarnessCanvasInner
+            overview={overview}
             theme={theme}
             tool={tool}
             ready={ready}
@@ -636,6 +638,7 @@ export function HarnessCanvas({ local = false }: { local?: boolean } = {}) {
 
 
 type InnerProps = {
+  overview: ReturnType<typeof useViewportPersistence>
   theme: ReturnType<typeof useBoardTheme>
   tool: string
   ready: boolean
@@ -651,6 +654,7 @@ type InnerProps = {
 
 /** Render the active canvas view and arrange board chrome for each client mode. */
 function HarnessCanvasInner({
+  overview,
   theme,
   tool,
   ready,
@@ -731,6 +735,7 @@ function HarnessCanvasInner({
           */}
           {!presenting && <div className="board-paper-grain" aria-hidden="true" />}
           {!presenting && (
+            <div data-fit-edge="bottom" className="absolute bottom-4 right-4 z-50 h-[140px] w-[200px]">
             <Minimap
               width={200}
               height={140}
@@ -740,15 +745,18 @@ function HarnessCanvasInner({
               defaultNodeColor={theme.minimap.defaultNodeColor}
               style={{
                 position: "absolute",
-                bottom: 16,
-                right: 16,
+                bottom: 0,
+                right: 0,
+                width: "100%",
+                height: "100%",
                 borderRadius: 6,
                 overflow: "hidden",
                 zIndex: 50,
               }}
             />
+            </div>
           )}
-          {!presenting && <HarnessViewportControls />}
+          {!presenting && <HarnessViewportControls {...overview} />}
           {(!hasRunnable || formatting) && <StyleSidebar />}
           {canCollab && <RemoteCursors />}
           <EmptyBoardCoachmarks ready={ready} />
@@ -760,7 +768,7 @@ function HarnessCanvasInner({
       )}
       {/* The Jazz web board establishes an isolated stacking context: header is above rich-node surfaces, and document-portalled sheets/menus remain above the entire board. Narrow windows put the scrollable tool tray on its own row. */}
       {jazzWeb ? (
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-[60]">
+        <div data-fit-edge="top" className="pointer-events-none absolute inset-x-0 top-0 z-[60]">
           <div className="flex flex-wrap items-center gap-2 px-4 py-3">
             {!presenting && <>
               <SidebarTrigger aria-label={t("Toggle Sidebar")} className="pointer-events-auto shrink-0" />
@@ -776,7 +784,7 @@ function HarnessCanvasInner({
           {!presenting && <HarnessToolbar local={!canCollab} responsiveWeb runnableFormat={runnableFormat} />}
         </div>
       ) : !canCollab && !isTauri() ? (
-        <div className="pointer-events-none absolute inset-x-0 top-16 z-40">
+        <div data-fit-edge="top" className="pointer-events-none absolute inset-x-0 top-16 z-40">
           <div className="flex min-w-0 items-center gap-2 px-3 py-3">
             {!presenting && (
               <BoardBreadcrumb
@@ -799,7 +807,7 @@ function HarnessCanvasInner({
               className="absolute left-14 top-4 z-[60] max-w-[calc(100vw-8rem)]"
             />
           )}
-          <div className="absolute right-3 top-3 z-50 flex items-center gap-2">
+          <div data-fit-edge="top" className="absolute right-3 top-3 z-50 flex items-center gap-2">
             {boardActions}
           </div>
         </>
