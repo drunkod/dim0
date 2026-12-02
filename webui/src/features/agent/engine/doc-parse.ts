@@ -17,7 +17,7 @@ import { isTauri } from "@/platform"
 
 
 /** The `/ai/parse` reply: the document's OCR'd markdown + its page count. */
-export type ParseResponse = { markdown: string; pages: number }
+export type ParseResponse = { markdown: string; pages: number; page_markdown?: string[] }
 
 
 /** POST a file to `/ai/parse`. Injectable for tests. */
