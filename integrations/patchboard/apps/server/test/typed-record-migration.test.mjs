@@ -51,7 +51,7 @@ test("additive old persisted Jazz store migrates to typed record tables without 
         server.db.one(app.canvasEntities.where({id:entityId})),server.db.one(app.canvasPatchReceipts.where({id:canvasReceiptId})),
         server.db.one(app.canvasPatchEvents.where({id:canvasEventId}))
       ]);
-      assert.deepEqual(newRows,oldRows);
+      assert.deepEqual(newRows,oldRows.map((row,i)=>i===0?{...row,titleVersion:1,titleOrigin:"user"}:row));
     };
     server=await open();
     await verifyOld();

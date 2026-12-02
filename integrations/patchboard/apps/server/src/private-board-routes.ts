@@ -1,3 +1,4 @@
+import { readBoardTitle, renameBoardTitle, BoardTitleConflict } from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
 import {formatCanvasEntity,formatCanvasInput} from "./canvas-format.ts";
 import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchInput} from "./canvas-document.ts";
@@ -170,12 +171,29 @@ export async function privateBoardRequest(
   const accountId = await jazzAccountFor(session.user.id);
 
   try {
+    if(pathname==="/patchboard-private/api/board-title"){
+      try{
+        const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
+        if(request.method==="GET")return json(await readBoardTitle(db,boardId,accountId));
+        if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
+        if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+        const parsed=z.object({board_id:boardIdSchema,title:z.string().trim().min(1).max(80),
+          expected_version:z.number().int().positive(),request_id:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+          origin:z.enum(["user","auto"])}).strict().parse(await safeJson(request));
+        if(parsed.board_id!==boardId)return json({error:"Invalid board title request"},400);
+        return json(await renameBoardTitle(db,accountId,{boardId,title:parsed.title,expectedVersion:parsed.expected_version,requestId:parsed.request_id,origin:parsed.origin}));
+      }catch(error){
+        if(error instanceof BoardTitleConflict)return json({error:error.code},409);
+        throw error;
+      }
+    }
     if (pathname === "/patchboard-private/api/boards" && request.method === "GET") {
       return json({ boards: await listPrivateBoards(db, accountId) });
     }
     if (pathname === "/patchboard-private/api/boards" && request.method === "POST") {
-      const parsed = z.object({ title: z.string().trim().min(1).max(80) }).strict().parse(await safeJson(request));
-      const result = db.insert(app.boards, { title: parsed.title, ownerId: accountId });
+      const parsed = z.object({ title: z.string().trim().min(1).max(80), title_origin:z.enum(["default","user"]).optional() }).strict().parse(await safeJson(request));
+      const titleOrigin=parsed.title_origin==="default"&&parsed.title==="Untitled board"?"default":"user";
+      const result = db.insert(app.boards, { title: parsed.title, ownerId: accountId, titleOrigin });
       await result.wait({ tier: "global", timeoutMs: 10000 });
       return json({ board_id: result.value.id, title: parsed.title }, 201);
     }
