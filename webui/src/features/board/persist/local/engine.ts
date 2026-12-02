@@ -27,6 +27,7 @@ export type Collection =
   | "chunks"
   | "memories"
   | "jazz_note_outbox"
+  | "jazz_board_replicas"
 
 
 /** A primary or index key: a scalar, or a compound (array) key. */

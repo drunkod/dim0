@@ -30,7 +30,8 @@ export function RootLayout() {
   const desktop = isTauri()
   const localWorkspaceRoute = pathname === "/" || pathname === "/local" || pathname.startsWith("/local/") || (!desktop && (pathname === "/install" || pathname === "/install/"))
   const accountRoute = /^\/(signin|signup|jazz-signin)\/?$/.test(pathname)
-  const jazzRoute = accountRoute || localWorkspaceRoute ||
+  const offlineRoute = pathname === "/offline" || pathname.startsWith("/offline/")
+  const jazzRoute = offlineRoute || accountRoute || localWorkspaceRoute ||
     pathname.startsWith("/shared-view/") || pathname.startsWith("/share/join/") || pathname.startsWith("/jazz-invite/") ||
     pathname === "/boards" || pathname.startsWith("/boards/") ||
     pathname === "/settings" || pathname === "/settings/"
@@ -39,7 +40,7 @@ export function RootLayout() {
     return (
       <ThemeProvider>
         <StyleDefaultsProvider>
-          <JazzLocaleBootstrap active={!accountRoute} pathname={pathname} />
+          <JazzLocaleBootstrap active={!accountRoute&&!offlineRoute} pathname={pathname} />
           <div className="relative h-dvh w-full overflow-hidden bg-background">
             {!accountRoute && (localWorkspaceRoute || pathname === "/boards" || pathname.startsWith("/boards/") || pathname === "/settings" || pathname === "/settings/") ?
               <JazzWorkspace pathname={pathname} desktop={desktop} /> :

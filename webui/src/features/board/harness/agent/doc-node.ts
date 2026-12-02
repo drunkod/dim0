@@ -8,7 +8,7 @@
  * `convertNoteToNode`, so the harness node's data shape is exactly what
  * `DocumentView` renders (label + "completed" status) and round-trips cleanly.
  */
-import { asNodeId, type CanvasStore } from "@canvas-harness/core"
+import { asNodeId, type CanvasStore, type OpBatch } from "@canvas-harness/core"
 import { createDefaultNote } from "@/features/board/types/note"
 import { noteToNode } from "@/features/board/harness/convert/note-to-node"
 import { makeBatch } from "@/features/board/harness/make-batch"
@@ -27,6 +27,17 @@ export const addDocumentNode = (
   const id = asNodeId(opts.docId)
   if (store.getNode(id)) return // already on the canvas (override reuses the id)
 
+  store.applyBatch(buildDocumentNodeBatch(store, opts))
+}
+
+
+/** Build the durable history batch for a new document node without applying it. */
+export const buildDocumentNodeBatch = (
+  store: CanvasStore,
+  opts: { docId: string; title: string; boardId: string; rootId?: string | null },
+): OpBatch => {
+  const id = asNodeId(opts.docId)
+
   const note = createDefaultNote({ boardId: opts.boardId, nodeType: "rectangle" })
   note.id = opts.docId
   note.type = "document"
@@ -39,5 +50,5 @@ export const addDocumentNode = (
   // Non-undoable create (`history` origin): a document owns markdown + chunks in
   // DocRepo, so undoing the upload can't losslessly restore it — keep it off the
   // undo stack, mirroring the durable delete (see DURABLE_DELETE).
-  store.applyBatch(makeBatch(store, "history", [{ type: "node.add", node: { ...node, id, x: at.x, y: at.y } }]))
+  return makeBatch(store, "history", [{ type: "node.add", node: { ...node, id, x: at.x, y: at.y } }])
 }

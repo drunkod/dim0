@@ -60,7 +60,7 @@ export function JazzDeviceBoardsPage({ openAccountOnHome = false }: { openAccoun
       <div className="text-sm">
         {session === "signed-in" ? <Link className="underline" to="/boards">{t("Open synced boards")}</Link> :
           session === "signed-out" ? <Link className="underline" to="/signin">{t("Sign in to sync and share")}</Link> :
-          session === "unavailable" ? <p role="status">{t("Account connection unavailable. Local boards still work.")}</p> :
+          session === "unavailable" ? <><p role="status">{t("Account connection unavailable. Local boards still work.")}</p><Link className="underline" to="/offline">{t("Downloaded boards")}</Link></> :
           <p role="status">{t("Checking Jazz session…")}</p>}
       </div>
     </main>
