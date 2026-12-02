@@ -2,13 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createJazz, sqlite } from "jazz-tools/backend";
+import { app } from "@patchboard/jazz-schema";
+import privatePermissions from "@patchboard/jazz-schema/private.permissions.json" with { type:"json" };
 import { normalizedDisplayName, normalizedAccountLocale } from
   "@patchboard/account-domain/profile";
-import {
-  installAccountPreferenceTables, readAccountPreferences,
-  updateAccountPreferences, ProfileConflict,
-} from "../src/account-adapters/profile-preferences.ts";
+import { installAccountPreferenceTables } from "../src/account-adapters/profile-preferences.ts";
 import { privateAccountProfileRequest } from "../src/account-adapters/profile-routes.ts";
+import { createProductionProfilePreferences } from "../src/account-adapters/production-profile-preferences.ts";
+import { readJazzAccountPreferences, listJazzAccountActivity } from "../src/account-adapters/jazz-profile-preferences.ts";
+import { consentLanguage } from "../src/private-auth/oauth-consent-locale.ts";
 import { installGrantAdmissionLedger } from "../src/account-adapters/grant-admission.ts";
 
 const subjectA = randomUUID();
@@ -17,6 +23,11 @@ const origin = "http://localhost:8947";
 const path = "/patchboard-private/api/account/";
 const db = new DatabaseSync(":memory:");
 installAccountPreferenceTables(db);
+process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
+const jazzPath=await mkdtemp(join(tmpdir(),"patchboard-account-profile-"));
+const jazzServer=await createJazz({app,permissions:privatePermissions,store:sqlite({path:jazzPath}),authenticate:()=>null}).ready();
+const accountA=randomUUID(),accountB=randomUUID();
+const accountFor=async subject=>subject===subjectA?accountA:accountB;
 let issuerCalls = [];
 const nameIssuer = async (name, headers) => {
   issuerCalls.push({name, origin:headers.get("origin")});
@@ -37,11 +48,12 @@ const req = (endpoint, body, options={}) => new Request(
 );
 const me = { id:subjectA, name:"Alice" };
 const other = { id:subjectB, name:"Bob" };
+const preferencesFor = user => createProductionProfilePreferences(jazzServer.db,db,user.id,accountFor);
 const route = (request, user=me) =>
-  privateAccountProfileRequest(request,user,db,nameIssuer);
+  privateAccountProfileRequest(request,user,db,nameIssuer,preferencesFor(user));
 
 test("real account preference store creates no synthetic email and default is read only",async()=>{
-  assert.deepEqual(readAccountPreferences(db,subjectA), {locale:"en",version:0});
+  assert.deepEqual(await readJazzAccountPreferences(jazzServer.db,accountA), {locale:"en",version:0});
   const response = await route(req("profile"));
   assert.equal(response.status,200);
   const body=await response.json();
@@ -51,7 +63,7 @@ test("real account preference store creates no synthetic email and default is re
   assert.equal(body.locale,"en");
   assert.equal(body.version,0);
   assert.ok(!("email" in body));
-  assert.equal(db.prepare("SELECT count(*) AS n FROM patchboard_account_preferences").get().n,0);
+  assert.equal((await jazzServer.db.all(app.accountPreferences)).length,0);
 });
 test("locale is current-subject only with versioned receipt and exactly-once activity",async()=>{
   const command={locale:"nl-NL",expected_version:0,request_id:"idempotent-01"};
@@ -61,10 +73,10 @@ test("locale is current-subject only with versioned receipt and exactly-once act
   const replay=await route(req("preferences",command));
   assert.equal(replay.status,200);
   assert.equal((await replay.json()).version,1);
-  assert.equal(db.prepare("SELECT count(*) AS n FROM patchboard_account_activity").get().n,1);
+  assert.equal((await listJazzAccountActivity(jazzServer.db,accountA)).events.length,1);
   const second=await route(req("preferences"),other);
   assert.equal((await second.json()).locale,"en");
-  assert.equal(readAccountPreferences(db,subjectB).version,0);
+  assert.equal((await readJazzAccountPreferences(jazzServer.db,accountB)).version,0);
 });
 test("same request ID with different payload conflicts, stale version denied",async()=>{
   let result=await route(req("preferences",{
@@ -77,7 +89,7 @@ test("same request ID with different payload conflicts, stale version denied",as
   }));
   assert.equal(result.status,409);
   assert.equal((await result.json()).error,"STALE_STATE");
-  assert.equal(readAccountPreferences(db,subjectA).locale,"nl-NL");
+  assert.equal((await readJazzAccountPreferences(jazzServer.db,accountA)).locale,"nl-NL");
 });
 test("new version advances once, stale prior receipt cannot mask later state",async()=>{
   const second=await route(req("preferences",{
@@ -89,7 +101,7 @@ test("new version advances once, stale prior receipt cannot mask later state",as
   }));
   assert.equal(stale.status,409);
   assert.equal((await stale.json()).error,"RECEIPT_STALE");
-  assert.equal(db.prepare("SELECT count(*) AS n FROM patchboard_account_activity").get().n,2);
+  assert.equal((await listJazzAccountActivity(jazzServer.db,accountA)).events.length,2);
 });
 test("concurrent stale updates on one subject cannot both win",async()=>{
   const operations=await Promise.all([
@@ -97,10 +109,10 @@ test("concurrent stale updates on one subject cannot both win",async()=>{
     route(req("preferences",{locale:"it",expected_version:2,request_id:"race-B"}))
   ]);
   assert.deepEqual(operations.map(r=>r.status).sort(),[200,409]);
-  assert.equal(readAccountPreferences(db,subjectA).version,3);
+  assert.equal((await readJazzAccountPreferences(jazzServer.db,accountA)).version,3);
 });
 test("read and write reject identity or origin spoofing, unknown fields and malformed locale",async()=>{
-  const before=readAccountPreferences(db,subjectB);
+  const before=await readJazzAccountPreferences(jazzServer.db,accountB);
   const malicious=await route(req("preferences",{
     locale:"nl",expected_version:0,request_id:"injection",user_id:subjectB
   }));
@@ -113,11 +125,12 @@ test("read and write reject identity or origin spoofing, unknown fields and malf
     locale:"nl",expected_version:0,request_id:"absent-origin"
   },{withoutOrigin:true}));
   assert.equal(missingOrigin.status,403);
-  assert.deepEqual(readAccountPreferences(db,subjectB),before);
+  assert.deepEqual(await readJazzAccountPreferences(jazzServer.db,accountB),before);
   assert.equal((await route(req("preferences",{
     locale:"not_a_real_locale@",expected_version:3,request_id:"malformed"
   }))).status,400);
-  assert.equal((await privateAccountProfileRequest(req("profile"),{id:"",name:""},db,nameIssuer)).status,401);
+  const anonymous={id:"",name:""};
+  assert.equal((await privateAccountProfileRequest(req("profile"),anonymous,db,nameIssuer,preferencesFor(me))).status,401);
 });
 test("Better Auth display name adapter path cannot mutate via unverified body fields",async()=>{
   issuerCalls=[];
@@ -140,7 +153,34 @@ test("unknown account route does not invoke any issuer operation",async()=>{
   const response=await route(req("email/send",{email:"x@example.com"}));
   assert.equal(response.status,404);
   assert.equal(issuerCalls.length,0);
-  assert.equal(db.prepare("SELECT count(*) AS n FROM patchboard_account_activity").get().n,3);
+  assert.equal((await listJazzAccountActivity(jazzServer.db,accountA)).events.length,3);
+});
+test("profile routes keep preference business records out of SQL and use async consent locale",async()=>{
+  const command={locale:"ru",expected_version:3,request_id:"consent-locale"};
+  assert.equal((await route(req("preferences",command))).status,200);
+  const adapter=createProductionProfilePreferences(jazzServer.db,db,subjectA,accountFor);
+  assert.equal(await consentLanguage(()=>adapter.read()),"ru");
+  assert.equal(await consentLanguage(async()=>{throw new Error("offline")}),"en");
+  for(const table of ["patchboard_account_preferences","patchboard_account_preferences_receipt","patchboard_account_activity"])
+    assert.equal(db.prepare(`SELECT count(*) n FROM ${table}`).get().n,0);
+  assert.equal((await route(req("activity"))).status,200);
+});
+test("any legacy preference, receipt, or activity row fails closed",async t=>{
+  for(const table of ["patchboard_account_preferences","patchboard_account_preferences_receipt","patchboard_account_activity"]){
+    await t.test(table,async()=>{
+      const before=(await readJazzAccountPreferences(jazzServer.db,accountA));
+      if(table==="patchboard_account_preferences") db.prepare(`INSERT INTO ${table}(subject_id,locale,version,updated_at_ms) VALUES(?,?,?,?)`).run(subjectA,"fr",1,1);
+      else if(table==="patchboard_account_preferences_receipt") db.prepare(`INSERT INTO ${table}(subject_id,request_id,fingerprint,version,locale,changed) VALUES(?,?,?,?,?,?)`).run(subjectA,"legacy","a".repeat(64),1,"fr",1);
+      else db.prepare(`INSERT INTO ${table}(subject_id,request_id,event_type,occurred_at_ms,safe_metadata) VALUES(?,?,?,?,?)`).run(subjectA,"legacy","account.locale.changed",1,"{}");
+      for(const request of [req("profile"),req("preferences"),req("activity"),req("preferences",{locale:"de",expected_version:4,request_id:"guard"})]){
+        const response=await route(request);
+        assert.equal(response.status,503);
+        assert.deepEqual(await response.json(),{error:"PROFILE_MIGRATION_REQUIRED"});
+      }
+      assert.deepEqual(await readJazzAccountPreferences(jazzServer.db,accountA),before);
+      db.prepare(`DELETE FROM ${table} WHERE subject_id=?`).run(subjectA);
+    });
+  }
 });
 test("connected-apps route is private to issuer subject and disconnects only selected grant",async()=>{
   db.exec(`CREATE TABLE patchboard_oauth_grant(
@@ -177,7 +217,7 @@ test("connected-apps route is private to issuer subject and disconnects only sel
     origin+path+"connected-apps/revoke",{
       method:"POST",headers:{"content-type":"application/json",origin},
       body:JSON.stringify(body)
-    }),user,db,nameIssuer);
+    }),user,db,nameIssuer,preferencesFor(user));
   assert.equal((await post(payload,other)).status,403);
   assert.equal((await post({...payload,client_id:"account-app-B"})).status,403);
   const success=await post(payload);
@@ -193,7 +233,7 @@ test("connected-apps route is private to issuer subject and disconnects only sel
     origin+path+"connected-apps/revoke",{
       method:"POST",headers:{"content-type":"application/json",origin:"https://evil.example"},
       body:JSON.stringify({...payload,request_id:"cross-site"})
-    }),me,db,nameIssuer);
+    }),me,db,nameIssuer,preferencesFor(me));
   assert.equal(crossOrigin.status,403);
 });
-test.after(()=>db.close());
+test.after(async()=>{db.close();await jazzServer.close();await rm(jazzPath,{recursive:true,force:true,maxRetries:5,retryDelay:200});});
