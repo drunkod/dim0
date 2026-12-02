@@ -45,12 +45,12 @@ function imageHash(bytes: Uint8Array): string {
 function deterministicUuid(seed: string): string {
   const hex = createHash("sha256").update(seed).digest("hex").slice(0, 32).split("");
   hex[12] = "5";
-  hex[16] = ((parseInt(hex[16], 16) & 3) | 8).toString(16);
+  hex[16] = ((parseInt(hex[16]!, 16) & 3) | 8).toString(16);
   const raw = hex.join("");
   return `${raw.slice(0, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}-${raw.slice(16, 20)}-${raw.slice(20)}`;
 }
 
-function validateImage(bytes: Uint8Array, mime: string): void {
+function validateImage(bytes: Uint8Array, mime: string): asserts mime is "image/png" | "image/jpeg" {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0 || bytes.byteLength > MAX_ASSET_BYTES) {
     throw new CanvasInvalid("Image must be nonempty and at most 5 MiB");
   }
@@ -75,6 +75,10 @@ function chunkId(assetId: string, part: number): string {
 async function readVerified(reader: Pick<Db, "one">, boardId: string, assetId: string) {
   const asset = await reader.one(app.canvasAssets.where({ id: assetId }));
   if (!asset || asset.boardId !== boardId) throw new CanvasPermissionDenied();
+  if (!Number.isInteger(asset.byteLength) || asset.byteLength < 1 || asset.byteLength > MAX_ASSET_BYTES ||
+      asset.chunkCount !== Math.ceil(asset.byteLength / CHUNK_BYTES) || !/^[a-f0-9]{64}$/.test(asset.sha256)) {
+    throw new CanvasInvalid("Stored image metadata is invalid");
+  }
   const rows = await Promise.all(Array.from({ length: asset.chunkCount }, (_, part) =>
     reader.one(app.canvasAssetChunks.where({ id: chunkId(assetId, part) }))));
   if (rows.some((row, part) => !row || row.boardId !== boardId || row.assetId !== assetId || row.part !== part)) {
@@ -112,23 +116,18 @@ export async function importCanvasAsset(db: Db, boardId: string, actorId: string
     tx.insert(app.canvasAssets, { boardId, sha256, mime, byteLength: bytes.byteLength, chunkCount, createdBy: actorId }, { id: assetId });
     for (let part = 0; part < chunkCount; part++) {
       const slice = bytes.subarray(part * CHUNK_BYTES, Math.min(bytes.length, (part + 1) * CHUNK_BYTES));
-      let binary = "";
-      for (const byte of slice) binary += String.fromCharCode(byte);
-      tx.insert(app.canvasAssetChunks, { boardId, assetId, part, data: btoa(binary) }, { id: chunkId(assetId, part) });
+      tx.insert(app.canvasAssetChunks, { boardId, assetId, part, data: Buffer.from(slice).toString("base64") }, { id: chunkId(assetId, part) });
     }
     return { inserted: true as const };
   });
-  if (!transaction.value.inserted) {
-    await transaction.wait({ timeoutMs: 10000 });
-  }
   try {
-    await transaction.wait({ timeoutMs: 10000 });
+    if(transaction.value.inserted) await transaction.wait({ timeoutMs:10000 });
   } catch (error) {
     // A competing import may have committed the deterministic row first.
     try {
       await checkAccess(db, boardId, actorId, true);
       const prior = await readVerified(db, boardId, assetId);
-      if (prior.asset.sha256 === sha256 && prior.asset.mime === mime && prior.bytes.byteLength === bytes.byteLength) return publicMetadata(prior.asset, assetId);
+      if (prior.asset.sha256 === sha256 && prior.asset.mime === mime && prior.bytes.byteLength === bytes.byteLength && prior.bytes.every((byte,index)=>byte===bytes[index])) return publicMetadata(prior.asset, assetId);
     } catch { /* preserve the original commit failure */ }
     throw error;
   }

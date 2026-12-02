@@ -197,6 +197,15 @@ export const schema = s.defineSchema({
   /** Server-owned extracted text. The row ID is the canonical canvas document ID;
    * content revision is independent of geometry/version-only changes.
    */
+  // Immutable, content-addressed image bytes are readable only through the
+  // authorized board route, never through an unscoped Jazz client.
+  canvasAssets: s.table({
+    boardId:s.uuid(), sha256:s.string(), mime:s.enum("image/png","image/jpeg"),
+    byteLength:s.int(), chunkCount:s.int(), createdBy:s.uuid(),
+  }, {board:s.rel("boards","boardId")}).indexOnly(["boardId"]),
+  canvasAssetChunks: s.table({
+    boardId:s.uuid(), assetId:s.uuid(), part:s.int(), data:s.string(),
+  }, {board:s.rel("boards","boardId"),asset:s.rel("canvasAssets","assetId")}).indexOnly(["boardId","assetId","part"]),
   canvasDocumentTexts: s.table({
     boardId: s.uuid(), version: s.int(), pages: s.int(),
     chunks: s.json(), updatedBy: s.uuid(),
@@ -393,6 +402,8 @@ export const permissions = definePermissions({
   canvasPatchReceipts: { read: false, insert: false, update: false, delete: false },
   canvasPatchEvents: { read: false, insert: false, update: false, delete: false },
   canvasBatchReceipts: { read: false, insert: false, update: false, delete: false },
+  canvasAssets: { read: false, insert: false, update: false, delete: false },
+  canvasAssetChunks: { read: false, insert: false, update: false, delete: false },
   canvasDocumentTexts: { read: false, insert: false, update: false, delete: false },
   legacyCanvasNoteMigrations: { read: false, insert: false, update: false, delete: false },
   typedCatalogReceipts: { read: false, insert: false, update: false, delete: false },

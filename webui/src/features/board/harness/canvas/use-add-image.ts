@@ -7,7 +7,7 @@ import { createDefaultNote } from "@/features/board/types/note"
 import { noteToNode } from "../convert/note-to-node"
 import { useBoardAppStore } from "../store/board-app-store"
 import { useAppStore } from "@/store"
-import { isSignedIn } from "@/lib/auth"
+import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 
 
 const IMAGE_NODE_MAX_DIMENSION = 420
@@ -71,9 +71,10 @@ export const useHarnessAddImage = (
       const local = window.location.pathname.startsWith("/local/")
       const jazz = !local && import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1"
       if (!local && !canEdit) return false
-      if (jazz && !isSignedIn(userId)) return false
       const captured = { boardId, rootId, userId }
       try {
+        const identity=jazz?await currentJazzIdentity():null
+        if(jazz&&!identity)return false
         const { blob, width, height, mimeType } = await downscaleImage(file)
         const ext = mimeType === "image/png" ? "png" : "jpg"
         const base = file.name?.replace(/\.[^.]+$/, "") || "image"
@@ -81,9 +82,11 @@ export const useHarnessAddImage = (
           mode: local ? "local" : jazz ? "jazz" : "legacy",
           boardId: jazz ? boardId : undefined,
         })
+        const actual=jazz?await currentJazzIdentity():null
+        if(jazz&&(!actual||actual.id!==identity?.id||actual.accountId!==identity.accountId))return false
         const current = useBoardAppStore.getState()
         if (current.boardId !== captured.boardId || current.rootId !== captured.rootId ||
-            (!local && (!current.canEdit || useAppStore.getState().userId !== captured.userId))) return false
+            (!local && (!current.canEdit || (!jazz&&useAppStore.getState().userId !== captured.userId)))) return false
         const size = nodeSizeFromImage(width, height)
 
         const center = options.position

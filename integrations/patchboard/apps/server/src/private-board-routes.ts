@@ -1,3 +1,5 @@
+import {importCanvasAsset,readCanvasAsset,readBoundedAssetBytes} from "./canvas-assets.ts";
+import { checkAccess } from "./canvas-entity-service.ts";
 import { webServiceCapabilities, searchConfiguredWeb, fetchConfiguredWeb, WebServiceError } from "./assistant-web-services.ts";
 import { readBoardTitle, renameBoardTitle, BoardTitleConflict } from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
@@ -191,6 +193,21 @@ export async function privateBoardRequest(
   const accountId = await jazzAccountFor(session.user.id);
 
   try {
+    if(pathname==="/patchboard-private/api/assets"){
+      const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
+      if(request.method==="POST"){
+        if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+        await checkAccess(db,boardId,accountId,true);
+        const asset=await importCanvasAsset(db,boardId,accountId,await readBoundedAssetBytes(request),request.headers.get("content-type")??"");
+        return json({board_id:boardId,asset_id:asset.assetId,sha256:asset.sha256,mime:asset.mime,byte_length:asset.byteLength,
+          url:"/patchboard-private/api/assets?board_id="+encodeURIComponent(boardId)+"&asset_id="+encodeURIComponent(asset.assetId)});
+      }
+      if(request.method==="GET"){
+        const asset=await readCanvasAsset(db,boardId,accountId,boardIdSchema.parse(url.searchParams.get("asset_id")));
+        return new Response(Buffer.from(asset.bytes),{headers:{...noStore,"content-type":asset.mime,"x-content-type-options":"nosniff","content-length":String(asset.byteLength)}});
+      }
+      return json({error:"Method not allowed"},405);
+    }
     if(pathname==="/patchboard-private/api/board-title"){
       try{
         const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));

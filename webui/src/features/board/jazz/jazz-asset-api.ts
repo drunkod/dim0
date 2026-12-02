@@ -5,8 +5,9 @@ const HASH = /^[0-9a-f]{64}$/i
 export async function uploadJazzCanvasAsset(blob: Blob, boardId: string): Promise<{ dataUrl: string; filePath: string }> {
   if (!UUID.test(boardId)) throw new Error("Invalid Jazz board ID")
   if (blob.type !== "image/png" && blob.type !== "image/jpeg") throw new Error("Only PNG and JPEG images are supported")
+  if(blob.size===0||blob.size>5*1024*1024)throw new Error("Image must be nonempty and at most 5 MiB")
   const path = `/patchboard-private/api/assets?board_id=${encodeURIComponent(boardId)}`
-  const response = await fetch(path, { method: "POST", headers: { "Content-Type": blob.type, Accept: "application/json" }, body: blob })
+  const response = await fetch(path, { method: "POST", credentials:"same-origin",cache:"no-store",redirect:"error", headers: { "Content-Type": blob.type, Accept: "application/json" }, body: blob })
   if (!response.ok) throw new Error(`Image upload denied (${response.status})`)
   const result: unknown = await response.json()
   if (!result || typeof result !== "object") throw new Error("Invalid image upload response")

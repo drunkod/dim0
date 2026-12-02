@@ -5,7 +5,7 @@ import { uploadImage } from "@/features/board/api/upload-image"
 import { primeImageCache } from "./image-cache"
 import { useBoardAppStore } from "@/features/board/harness/store/board-app-store"
 import { useAppStore } from "@/store"
-import { isSignedIn } from "@/lib/auth"
+import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 
 
 /**
@@ -30,9 +30,11 @@ export async function insertImageFromFile(
   const rootId = useBoardAppStore.getState().rootId
   const userId = useAppStore.getState().userId
   const jazz = !local && import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1"
-  if ((!local && !useBoardAppStore.getState().canEdit) || !editor.isEditable || (jazz && (!boardId || !isSignedIn(userId)))) return false
+  if ((!local && !useBoardAppStore.getState().canEdit) || !editor.isEditable || (jazz && !boardId)) return false
 
   try {
+    const identity=jazz?await currentJazzIdentity():null
+    if(jazz&&!identity)return false
     const { blob, mimeType } = await downscaleImage(file)
     const ext = mimeType === "image/png" ? "png" : "jpg"
     const base = file.name?.replace(/\.[^.]+$/, "") || "image"
@@ -41,9 +43,11 @@ export async function insertImageFromFile(
       boardId: jazz ? boardId ?? undefined : undefined,
     })
 
+    const actual=jazz?await currentJazzIdentity():null
+    if(jazz&&(!actual||actual.id!==identity?.id||actual.accountId!==identity.accountId))return false
     const current = useBoardAppStore.getState()
     if (editor.isDestroyed || !editor.isEditable || current.boardId !== boardId || current.rootId !== rootId ||
-        (!local && (!current.canEdit || useAppStore.getState().userId !== userId))) return false
+        (!local && (!current.canEdit || (!jazz&&useAppStore.getState().userId !== userId)))) return false
 
     // Persist the short server `filePath` as `src` so the markdown stays
     // compact (a base64 dataUrl would blow past backend embedding limits).

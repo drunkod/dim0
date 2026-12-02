@@ -26,11 +26,13 @@ test("board-scoped image assets replay, authorize, isolate, chunk and survive re
   const db = server.db;
   const boardId = randomUUID(), otherBoardId = randomUUID(), owner = randomUUID(), viewer = randomUUID(), outsider = randomUUID();
   const bytes = jpeg(160_001);
+  let firstId;
   try {
     await db.insert(app.boards, { title: "Assets", ownerId: owner }, { id: boardId }).wait({ tier: "global" });
     await db.insert(app.boards, { title: "Other", ownerId: owner }, { id: otherBoardId }).wait({ tier: "global" });
     await db.insert(app.boardMembers, { boardId, userId: viewer, role: "viewer" }).wait({ tier: "global" });
     const first = await importCanvasAsset(db, boardId, owner, bytes, "image/jpeg");
+    firstId=first.assetId;
     const replay = await importCanvasAsset(db, boardId, owner, bytes, "image/jpeg");
     assert.equal(first.assetId, replay.assetId);
     assert.equal((await readCanvasAsset(db, boardId, viewer, first.assetId)).bytes.length, bytes.length);
@@ -44,11 +46,11 @@ test("board-scoped image assets replay, authorize, isolate, chunk and survive re
     await assert.rejects(() => importCanvasAsset(db, boardId, owner, jpeg(5 * 1024 * 1024 + 1), "image/jpeg"), CanvasInvalid);
     const bounded = await readBoundedAssetBytes(new Request("http://localhost", { method: "POST", body: bytes }));
     assert.equal(bounded.length, bytes.length);
-  } finally { await server.close(); await rm(path, { recursive: true, force: true }); }
+  } finally { await server.close(); }
 
   const restarted = await createJazz({ app, permissions, store: sqlite({ path }), authenticate: () => null }).ready();
   try {
-    const reopened = await readCanvasAsset(restarted.db, boardId, viewer, (await importCanvasAsset(restarted.db, boardId, owner, bytes, "image/jpeg")).assetId);
+    const reopened = await readCanvasAsset(restarted.db, boardId, viewer, firstId);
     assert.deepEqual(reopened.bytes, bytes);
   } finally { await restarted.close(); await rm(path, { recursive: true, force: true }); }
 });
