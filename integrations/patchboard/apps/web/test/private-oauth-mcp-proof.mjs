@@ -404,7 +404,7 @@ try {
       [...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["add_text_row"]:[]),"arrange_notes", "create_answer_diagram", "create_canvas_entity", "create_folder", "create_note", "delete_canvas_entity", "doc_search", "format_canvas_entity", "get_applet_state",
        "get_board_title", "get_canvas_entity", "group_canvas_entities", "learn_generate_applet", "learn_generate_diagram", "learn_generate_html_widget", "link_notes", "list_boards", "list_canvas_entities", "move_canvas_entities", "navigate", "patch_canvas_entity",
        ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1" ? ["patch_typed_record"] : []),
-       "read_board", ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["read_typed_view"]:[]), "rename_board_title",
+       "read_board", ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["read_typed_view"]:[]), "rename_board_title", "restore_latest_note_revision",
        "search_notes", "update_applet_state", "update_canvas_entity", "write_canvas_artifact", "write_document", "write_note"]);
     // New Dim0 entity API: an actual OAuth MCP client can mutate full
     // applet/note JSON through Jazz, with CAS and board scope enforced.
