@@ -6,7 +6,7 @@ import { checkAccess } from "./canvas-entity-service.ts";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const requestPattern=/^[A-Za-z0-9_-]{1,128}$/;
-const MAX_TRANSCRIPT=2*1024*1024,MAX_MESSAGE=64*1024,MAX_MESSAGES=500,MAX_BATCH=32;
+const MAX_TRANSCRIPT=2*1024*1024,MAX_MESSAGE=MAX_TRANSCRIPT,MAX_MESSAGES=500,MAX_BATCH=32;
 export class AssistantThreadConflict extends Error {
   constructor(readonly code:"STALE_STATE"|"REQUEST_ID_CONFLICT"|"RECEIPT_STALE"|"THREAD_ID_CONFLICT"|"COMMIT_OUTCOME_UNKNOWN") { super(code); this.name="AssistantThreadConflict"; }
 }

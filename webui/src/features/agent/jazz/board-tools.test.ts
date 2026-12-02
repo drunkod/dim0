@@ -29,4 +29,14 @@ describe("native assistant role-scoped discovery", () => {
     expect(tool?.parameters.safeParse(base).success).toBe(false)
     expect(tool?.parameters.safeParse({ ...base, markdown: "x".repeat(16001) }).success).toBe(false)
   })
+
+  it("requires explicit confirmation and a stable versioned request for note restore", () => {
+    const tool = jazzBoardTools("board", null, true, () => {}).find(t => t.name === "restore_latest_note_revision")
+    const base = { entity_id: "00000000-0000-4000-8000-000000000001", expected_version: 2, request_id: "restore-1" }
+    expect(tool?.parameters.safeParse(base).success).toBe(true)
+    expect(tool?.parameters.safeParse({ ...base, confirmation: true }).success).toBe(false)
+    expect(tool?.parameters.safeParse({ ...base, expected_version: 0 }).success).toBe(false)
+    expect(tool?.parameters.safeParse({ ...base, board_id: "another" }).success).toBe(false)
+  })
+
 })
