@@ -216,6 +216,7 @@ async function account(role,persistent=false){
   return {context,page,identity,userDataDir};
 }
 async function restartOwnerProfile(owner,offline=false){
+  assert.ok(typeof owner.userDataDir==="string"&&owner.userDataDir.length>0,"restartOwnerProfile requires a persistent owner profile");
   await owner.context.close();persistentContexts.delete(owner.context);
   const context=await chromium.launchPersistentContext(owner.userDataDir,{headless:true,viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:pwaEnabled?"allow":"block",args:pwaLaunchArgs(),permissions:["clipboard-read","clipboard-write"]});
   persistentContexts.add(context);
@@ -1297,7 +1298,7 @@ try{
   await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
   const pwaArgs=pwaLaunchArgs();
   browser=await chromium.launch(helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",args:["--no-first-run","--no-default-browser-check","--disable-background-networking",...pwaArgs]}:{headless:true,args:pwaArgs});
-  const owner=await account("Owner",offlineNote||process.argv.includes("--local-board-adoption")||process.argv.includes("--document-adoption")||process.argv.includes("--image-adoption")||process.argv.includes("--mixed-adoption")||process.argv.includes("--mixed-adoption-tail")||process.argv.includes("--mixed-two-note-adoption")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
+  const owner=await account("Owner",offlineNote||process.argv.includes("--local-board-adoption")||process.argv.includes("--document-adoption")||process.argv.includes("--image-adoption")||process.argv.includes("--mixed-adoption")||process.argv.includes("--mixed-adoption-tail")||process.argv.includes("--mixed-two-note-adoption")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
   if(other)assert.notEqual(owner.identity.id,other.identity.id);
   stage="create native board: submit and verify POST 201";
   const createdBoard=op.waitForResponse(r=>r.url().endsWith("/api/boards")&&r.request().method()==="POST");
