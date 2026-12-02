@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import type { BoardContent } from "@/features/board/model"
-import { adoptCapturedJazzBoard, jazzAdoptionPayload, reconcileCapturedJazzBoardTail, type JazzBoardAdoptionDependencies, type JazzAdoptionCommand, type JazzAdoptionReconcileJournal, type JazzBoardReconcileDependencies } from "./jazz-board-adoption"
+import { adoptionCommandImages, serializeCapturedImages, adoptCapturedJazzBoard, jazzAdoptionPayload, reconcileCapturedJazzBoardTail, type JazzBoardAdoptionDependencies, type JazzAdoptionCommand, type JazzAdoptionReconcileJournal, type JazzBoardReconcileDependencies } from "./jazz-board-adoption"
 
 const board = (nodes: BoardContent["nodes"] = [], edges: BoardContent["edges"] = []): BoardContent => ({
   schemaVersion: 1 as BoardContent["schemaVersion"], nodes, edges, groups: [],
@@ -61,12 +61,13 @@ describe("Jazz board adoption", () => {
     expect(()=>jazzAdoptionPayload(board([document]),"board-id",[{...sidecar,title:"wrong.md"}])).toThrow(/do not match/)
   })
 
-  it("serializes exactly one canonical root PNG sidecar and preserves identity",async()=>{
+  it("serializes multi-image PNG and JPEG sidecars in raw ID order and preserves identity",async()=>{
     const bytes=Uint8Array.from([137,80,78,71,13,10,26,10,1,2,3])
     const base64=btoa(String.fromCharCode(...bytes))
-    const source=node("image-node",{noteType:"note",styleType:"image",properties:{imageUrl:{type:"image",image:{url:`data:image/png;base64,${base64}`}}}})
-    source.type="image"
-    const capture=board([source])
+    const jpegBytes=Uint8Array.from([255,216,255,1,2,3]),jpegBase64=btoa(String.fromCharCode(...jpegBytes))
+    const makeImage=(id:string,mime:string,data:string)=>{const item=node(id,{noteType:"note",styleType:"image",properties:{imageUrl:{type:"image",image:{url:`data:${mime};base64,${data}`}}}});item.type="image";return item}
+    const png=makeImage("22222222222222222222222222222222","image/png",base64),jpeg=makeImage("11111111111111111111111111111111","image/jpeg",jpegBase64)
+    const capture=board([png,jpeg])
     const {adoptCapturedJazzBoard}=await import("./jazz-board-adoption")
     const {deps,getJournal}=makeDeps({
       capture:async()=>({content:capture,seq:4}),current:async()=>({content:capture,seq:4}),
@@ -74,11 +75,19 @@ describe("Jazz board adoption", () => {
     })
     expect(await adoptCapturedJazzBoard(deps)).toMatchObject({status:"adopted"})
     const frozen=getJournal()?.command
-    expect(frozen?.entities[0]?.payload.id).toBe("image-node")
-    expect(frozen?.image).toMatchObject({entityId:"image-node",mime:"image/png",base64})
-    expect((frozen?.entities[0]?.payload.properties as {imageUrl:{image:{url:string}}}).imageUrl.image.url)
-      .toBe(`/patchboard-private/api/assets?board_id=board-id&asset_id=${frozen?.image?.assetId}`)
-    expect((source.data as unknown as {properties:{imageUrl:{image:{url:string}}}}).properties.imageUrl.image.url).toBe(`data:image/png;base64,${base64}`)
+    expect(frozen?.entities.map(row=>row.payload.id)).toEqual(["22222222222222222222222222222222","11111111111111111111111111111111"])
+    expect(frozen?.images?.map(image=>image.entityId)).toEqual(["11111111111111111111111111111111","22222222222222222222222222222222"])
+    expect(frozen?.images?.map(image=>image.mime)).toEqual(["image/jpeg","image/png"])
+    expect((png.data as unknown as {properties:{imageUrl:{image:{url:string}}}}).properties.imageUrl.image.url).toBe(`data:image/png;base64,${base64}`)
+    expect((jpeg.data as unknown as {properties:{imageUrl:{image:{url:string}}}}).properties.imageUrl.image.url).toBe(`data:image/jpeg;base64,${jpegBase64}`)
+  })
+
+  it("deduplicates asset IDs for identical image bytes and MIME",async()=>{
+    const bytes=Uint8Array.from([137,80,78,71,13,10,26,10,1]),base64=btoa(String.fromCharCode(...bytes))
+    const make=(id:string)=>{const item=node(id,{noteType:"note",styleType:"image",properties:{imageUrl:{type:"image",image:{url:`data:image/png;base64,${base64}`}}}});item.type="image";return item}
+    const content=board([make("b"),make("a")])
+    const sidecars=await (await import("./jazz-board-adoption")).serializeCapturedImages(content,"board-id")
+    expect(sidecars[0]?.assetId).toBe(sidecars[1]?.assetId)
   })
 
   it("requires a genuine exclusive writer fence", async () => {
@@ -106,6 +115,62 @@ describe("Jazz board adoption", () => {
     expect(pending?.state).toBe("pending")
     expect((await adoptCapturedJazzBoard(deps)).status).toBe("adopted")
     expect(getJournal()?.command).toEqual(pending?.command)
+  })
+
+  const imageNode=(id:string,mime:string,base64:string)=>{
+    const item=node(id,{noteType:"note",styleType:"image",properties:{imageUrl:{type:"image",image:{url:"data:"+mime+";base64,"+base64}}}})
+    item.type="image"
+    return item
+  }
+
+  it("replays a structured-cloned persisted multi-image journal without recapturing",async()=>{
+    const shared={content:board([imageNode("b","image/png","iVBORw0KGgo="),imageNode("a","image/jpeg","/9j/AQID")]),seq:4}
+    let persisted: import("./jazz-board-adoption").JazzAdoptionJournal|undefined
+    const first=makeDeps({capture:async()=>shared,current:async()=>shared,loadJournal:async()=>persisted,saveJournal:async value=>{persisted=structuredClone(value)},send:async()=>{throw new Error("lost")}})
+    expect((await adoptCapturedJazzBoard(first.deps)).status).toBe("failed")
+    const original=structuredClone(persisted?.command)
+    expect(original?.images?.map(image=>[image.entityId,image.mime])).toEqual([["a","image/jpeg"],["b","image/png"]])
+    const requestId=vi.fn(()=>"must-not-generate")
+    const second=makeDeps({requestId,capture:async()=>{throw new Error("must not recapture")},current:async()=>shared,loadJournal:async()=>structuredClone(persisted),saveJournal:async value=>{persisted=structuredClone(value)},send:async command=>{
+      expect(command).toEqual(original)
+      return {boardId:command.boardId,adopted:true,capturedSeq:command.capturedSeq,entityCount:command.entities.length}
+    }})
+    expect((await adoptCapturedJazzBoard(second.deps)).status).toBe("adopted")
+    expect(persisted?.state).toBe("confirmed")
+    expect(persisted?.command).toEqual(original)
+    expect(requestId).not.toHaveBeenCalled()
+  })
+
+  it("replays a legacy single-image command without transforming it",async()=>{
+    const content=board([imageNode("image-node","image/png","iVBORw0KGgo=")])
+    const legacy=(await serializeCapturedImages(content,"board-id"))[0]!
+    const entities=jazzAdoptionPayload(content,"board-id",[],[legacy])
+    const legacyCommand:JazzAdoptionCommand={boardId:"board-id",actorId:"actor-id",title:"Board",requestId:"old-request",capturedSeq:4,entities,image:legacy}
+    let sent: JazzAdoptionCommand|undefined
+    const {deps}=makeDeps({capture:async()=>{throw new Error("must not recapture")},current:async()=>({content,seq:4}),loadJournal:async()=>({command:legacyCommand,contentFingerprint:JSON.stringify(content),state:"pending"}),send:async command=>{sent=structuredClone(command);return {boardId:command.boardId,adopted:true,capturedSeq:command.capturedSeq,entityCount:command.entities.length}}})
+    expect(adoptionCommandImages(legacyCommand)).toEqual([legacy])
+    expect((await adoptCapturedJazzBoard(deps)).status).toBe("adopted")
+    expect(sent).toEqual(legacyCommand)
+  })
+
+  it("rejects malformed or oversized multi-image captures before journaling or sending",async()=>{
+    const valid=imageNode("a","image/png","iVBORw0KGgo=")
+    const malformed=imageNode("b","image/jpeg","not-base64!")
+    const oversized=imageNode("b","image/png","A".repeat(2*1024*1024))
+    for(const content of [board([valid,malformed]),board([valid,oversized])]){
+      const {deps,getJournal}=makeDeps({capture:async()=>({content,seq:4}),send:vi.fn()})
+      expect((await adoptCapturedJazzBoard(deps)).status).toBe("failed")
+      expect(getJournal()).toBeUndefined()
+      expect(deps.send).not.toHaveBeenCalled()
+    }
+  })
+
+  it("blocks registry flip when a second image changes after confirmation",async()=>{
+    const make=(id:string,last:number)=>imageNode(id,"image/png",btoa(String.fromCharCode(137,80,78,71,13,10,26,10,last)))
+    const before=board([make("a",1),make("b",2)]),after=board([make("a",1),make("b",3)])
+    const {deps}=makeDeps({capture:async()=>({content:before,seq:4}),current:async()=>({content:after,seq:4}),send:async command=>({boardId:command.boardId,adopted:true,capturedSeq:command.capturedSeq,entityCount:command.entities.length})})
+    expect(await adoptCapturedJazzBoard(deps)).toMatchObject({status:"blocked",reason:"newer-local-edits"})
+    expect(deps.confirmRegistryFlip).not.toHaveBeenCalled()
   })
 
   it("blocks registry flip when a newer local tail exists", async () => {
