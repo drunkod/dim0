@@ -1,4 +1,5 @@
 import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
+import {profileCutoverProof} from "./helpers/profile-cutover-proof.mjs";
 import {canvasContainmentProof} from "./helpers/canvas-containment-proof.mjs";
 import {viewportVisionProof} from "./helpers/viewport-vision-proof.mjs";
 import {imageAssetProof} from "./helpers/image-asset-proof.mjs";
@@ -1359,6 +1360,7 @@ try{
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
     if(process.argv.includes("--note-revision"))await noteRevisionProof({owner,viewer:await account("Revision Viewer"),board,origin,api,authorize,connect,success,save});
+    else if(process.argv.includes("--profile-cutover"))await profileCutoverProof({owner,viewer:await account("Profile Viewer"),board,origin,api,authorize,connect,save});
     else if(process.argv.includes("--canvas-containment"))await canvasContainmentProof({owner,board,origin,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--viewport-vision")){
       await viewportVisionProof({owner,board,origin,authorize,connect,success,save});
