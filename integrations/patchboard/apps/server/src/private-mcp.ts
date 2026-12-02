@@ -3,7 +3,7 @@ import {describeCanvasBoard} from "./canvas-entity-service.ts";
 import {formatCanvasEntity,formatCanvasInput,canvasFormatIdentity} from "./canvas-format.ts";
 import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchInput,canvasDocumentIdentity} from "./canvas-document.ts";
 import { CanvasAppletInvalid } from "./canvas-applet-source.ts";
-import { learnCanvasDiagram, learnCanvasApplet } from "./canvas-authoring-guide.ts";
+import { learnCanvasDiagram, learnCanvasApplet, learnCanvasHtmlWidget } from "./canvas-authoring-guide.ts";
 import { arrangeCanvasNotes, arrangeNotesInput, canvasArrangeIdentity } from "./canvas-layout.ts";
 import { createAnswerDiagram, createAnswerDiagramInput, canvasAnswerDiagramIdentity, CanvasDiagramCanceled } from "./canvas-answer-diagram.ts";
 import { searchCanvasNotes, searchInput } from "./canvas-note-search.ts";
@@ -330,6 +330,17 @@ async function executePrivateMcp(
     if (!admitted("board:read")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
     if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
     try { return output(await learnCanvasApplet(db,board_id,actorId)); }
+    catch (error) { return canvasFailure(error); }
+  });
+
+  if (canRead()) mcpServer.registerTool("learn_generate_html_widget", {
+    description: "Read legacy HTML widget style guidance and current authoring limits; raw widget creation and source patching are not supported.",
+    annotations: { readOnlyHint: true },
+    inputSchema: z.object({board_id:boardId}).strict(),
+  }, async ({board_id}) => {
+    if (!admitted("board:read")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
+    if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
+    try { return output(await learnCanvasHtmlWidget(db,board_id,actorId)); }
     catch (error) { return canvasFailure(error); }
   });
 

@@ -9,6 +9,20 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   const client = await connect(await authorize(owner, board, "board:read board:write", "Assistant parity rehearsal"))
   const call = (name, args) => client.callTool({name, arguments:{board_id:board, ...args}}).then(success)
   const externalTools = new Set((await client.listTools()).tools.map(t => t.name))
+  const htmlWidgetGuide = await call("learn_generate_html_widget",{})
+  assert.equal(htmlWidgetGuide.version,1)
+  assert.match(htmlWidgetGuide.guidance,/raw HTML widget creation or source patching through the agent or MCP is not supported/i)
+  assert.match(htmlWidgetGuide.guidance,/warm-parchment/)
+  const viewerClient = await connect(await authorize(viewer,board,"board:read","HTML widget guidance viewer proof"))
+  const viewerGuide = await viewerClient.callTool({name:"learn_generate_html_widget",arguments:{board_id:board}}).then(success)
+  assert.deepEqual(viewerGuide,htmlWidgetGuide)
+  assert.ok([...externalTools].includes("learn_generate_html_widget"))
+  const viewerTools = new Set((await viewerClient.listTools()).tools.map(t=>t.name))
+  assert.ok(viewerTools.has("learn_generate_html_widget"))
+  assert.ok(!viewerTools.has("write_note"))
+  const foreignGuide = await client.callTool({name:"learn_generate_html_widget",arguments:{board_id:randomUUID()}})
+  assert.equal(foreignGuide.isError,true)
+  assert.match(foreignGuide.content[0].text,/BOARD_ACCESS_DENIED/)
   const id = randomUUID()
   const request = randomUUID()
   const applet = randomUUID()
@@ -20,7 +34,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
     ["update_applet_state", {note_id:applet,expected_version:0,value:{count:7}}],
     ["search_notes",{query:"paired test"}],
   ]
-  const peers = {create_answer_diagram:"create_answer_diagram",write_canvas_artifact:"write_canvas_artifact",format_canvas_entity:"format_canvas_entity",doc_search:"doc_search",write_document:"write_document",learn_generate_applet:"learn_generate_applet",learn_generate_diagram:"learn_generate_diagram",arrange_notes:"arrange_notes",group_canvas_entities:"group_canvas_entities",link_notes:"link_notes",delete_canvas_entity:"delete_canvas_entity",move_canvas_entities:"move_canvas_entities",create_folder:"create_folder",navigate:"navigate",search_notes:"search_notes",get_applet_state:"get_applet_state",update_applet_state:"update_applet_state",list_canvas_entities:"list_canvas_entities",get_canvas_entity:"get_canvas_entity",write_note:"write_note",edit_note:"patch_canvas_entity"}
+  const peers = {create_answer_diagram:"create_answer_diagram",write_canvas_artifact:"write_canvas_artifact",format_canvas_entity:"format_canvas_entity",doc_search:"doc_search",write_document:"write_document",learn_generate_applet:"learn_generate_applet",learn_generate_diagram:"learn_generate_diagram",learn_generate_html_widget:"learn_generate_html_widget",arrange_notes:"arrange_notes",group_canvas_entities:"group_canvas_entities",link_notes:"link_notes",delete_canvas_entity:"delete_canvas_entity",move_canvas_entities:"move_canvas_entities",create_folder:"create_folder",navigate:"navigate",search_notes:"search_notes",get_applet_state:"get_applet_state",update_applet_state:"update_applet_state",list_canvas_entities:"list_canvas_entities",get_canvas_entity:"get_canvas_entity",write_note:"write_note",edit_note:"patch_canvas_entity"}
   // Check BOTH discovered inventories. Explicitly track legacy/raw operations;
   // an unexpected new MCP tool must acquire a native peer or a reviewed boundary.
   const mappedContextMcp = ["list_boards"]
