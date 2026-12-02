@@ -36,6 +36,7 @@ import {canvasPaginationProof} from "./helpers/canvas-pagination-proof.mjs";
 import {answerDiagramFollowupProof} from "./helpers/answer-diagram-followup-proof.mjs";
 import {nativeAssistantProof} from "./helpers/native-assistant-proof.mjs";
 import {runPassiveNoteProof} from "./helpers/passive-note-proof.mjs";
+import {miniAppLifecycleProof} from "./helpers/mini-app-lifecycle-proof.mjs";
 import {localBoardAdoptionProof} from "./helpers/local-board-adoption-proof.mjs";
 import {sharedMiniAppStateProof} from "./helpers/shared-mini-app-state-proof.mjs";
 import {sprintWorkspaceProof} from "./helpers/sprint-workspace-proof.mjs";
@@ -147,7 +148,7 @@ async function startBackend(enabled=backendMode,sharing=sharingMode,mcp=mcpMode)
 }
 async function startFrontend(sharing=filteredSharing||presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0"){
   const buildDir=join(root,"native-persistent-"+sharing);
-  if(process.argv.includes("--canvas-containment")||sharedMiniAppState)await execute(vite,["build","--config","vite.mini-app.config.ts"],webui);
+  if(process.argv.includes("--canvas-containment")||sharedMiniAppState||process.argv.includes("--mini-app-lifecycle"))await execute(vite,["build","--config","vite.mini-app.config.ts"],webui);
   await execute(vite,["build","--outDir",buildDir],webui,{VITE_DIM0_PERSISTENT_FILTERED_SHARING:sharing});
   frontend=launch(vite,["preview","--outDir",buildDir,"--host","127.0.0.1","--port",String(uiPort),"--strictPort"],webui,{PATCHBOARD_PERSISTENT_TEXT_CATALOG:"1"});
   await ready(frontend,origin+"/signup");
@@ -1368,7 +1369,8 @@ try{
     stage="three-client passive note";
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
-    if(process.argv.includes("--local-board-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});
+    if(process.argv.includes("--mini-app-lifecycle"))await miniAppLifecycleProof({owner,editor:await account("Lifecycle Editor"),viewer:await account("Lifecycle Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
+    else if(process.argv.includes("--local-board-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});
     else if(process.argv.includes("--board-deletion"))await boardDeletionProof({owner,editor:await account("Deletion Editor"),viewer:await account("Deletion Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--note-revision"))await noteRevisionProof({owner,viewer:await account("Revision Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--profile-cutover"))await profileCutoverProof({owner,viewer:await account("Profile Viewer"),board,origin,api,authorize,connect,save});
