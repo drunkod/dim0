@@ -11,7 +11,7 @@ export async function offlineMarkdownEditProof({owner,editor,viewer,board,origin
   const successfulTitle="Offline Markdown success note",deniedTitle="Offline Markdown denied note";
   const successfulBody="Original success body",deniedBody="Original denied body";
   const successfulDraft="Explicit success draft with exact spacing",deniedDraft="Recoverable denied draft with exact spacing";
-  const trace=[],offlineWrites=[],requests=new Map(),clients=[];
+  const trace=[],offlineWrites=[],reconnectTrace=[],requests=new Map(),clients=[];
   let disconnected=false;
   let page=editor.page,stage="invite editor and viewer",successfulBaseline,deniedBaseline,successRow,deniedRow,conflictRow,error;
 
@@ -26,7 +26,15 @@ export async function offlineMarkdownEditProof({owner,editor,viewer,board,origin
       const entry={path:url.pathname,payload:structuredClone(payload),at:new Date().toISOString()};
       requests.set(request,entry);trace.push(entry);
     });
+    target.on("requestfailed",request=>{
+      if(request.url().startsWith(origin+"/patchboard-private/api/")&&reconnectTrace.length<200)
+        reconnectTrace.push({kind:"failed",path:new URL(request.url()).pathname,error:request.failure()?.errorText});
+    });
     target.on("response",response=>{
+      if(response.url().startsWith(origin+"/patchboard-private/api/")&&reconnectTrace.length<200){
+        const path=new URL(response.url()).pathname;
+        if(path.endsWith("/me")||path.endsWith("/canvas"))reconnectTrace.push({kind:"response",path,status:response.status()});
+      }
       const entry=requests.get(response.request());if(entry)entry.status=response.status();
     });
   };
@@ -216,10 +224,25 @@ export async function offlineMarkdownEditProof({owner,editor,viewer,board,origin
     assert.deepEqual(await readEntity(ownerClient,deniedId),deniedBaseline);
 
     stage="viewer reconnect retains exact denied draft without submitting a patch";
+    reconnectTrace.length=0;
+    reconnectTrace.push({kind:"before",rows:await readJournal(page)});
+    if(process.env.DIM0_QA_RECONNECT_TRANSIENT==="1"){
+      let injected=false;
+      await page.route("**/patchboard-private/api/me",async route=>{
+        if(!injected){injected=true;reconnectTrace.push({kind:"injected-me-transport-failure"});await route.abort("failed");return;}
+        await route.continue();
+      });
+    }
     disconnected=false;await setOffline(page,false);
     await expect.poll(()=>role(page),options).toBe("viewer");
     await expect.poll(()=>trace.filter(entry=>entry.payload.entity_id===deniedId&&entry.status!==undefined),options).toHaveLength(0);
-    await expect.poll(async()=>journalRow(await readJournal(page),deniedId)?.state,options).toBe("conflict");
+    await expect.poll(async()=>{
+      const rows=await readJournal(page);
+      const state=await page.evaluate(()=>({online:navigator.onLine,binding:localStorage.getItem("sashai:offline-board-identity"),text:document.querySelector("main")?.innerText.slice(0,1600)}));
+      if(reconnectTrace.length<200)reconnectTrace.push({kind:"poll",rows,...state});
+      return journalRow(rows,deniedId)?.state;
+    },options).toBe("conflict");
+    if(process.env.DIM0_QA_RECONNECT_TRANSIENT==="1")assert.equal(reconnectTrace.filter(item=>item.kind==="injected-me-transport-failure").length,1);
     await navigateStyled(page,origin+"/offline/"+board);
     const recovered=await articleFor(page,deniedId,deniedTitle,deniedDraft);
     await expect(recovered).toBeVisible(options);
@@ -250,6 +273,6 @@ export async function offlineMarkdownEditProof({owner,editor,viewer,board,origin
       const cdp=target===editor.page?editor.offlineCdp:networkSessions.get(target);
       if(cdp)await cdp.send("Network.emulateNetworkConditions",{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1}).catch(()=>{});
     }
-    await save("offline-markdown-edit-trace",{stage,boardId:board,successfulId,deniedId,successfulBaseline,deniedBaseline,successRow,deniedRow,conflictRow,requests:trace,offlineWrites,error:error?.message??null});
+    await save("offline-markdown-edit-trace",{stage,boardId:board,successfulId,deniedId,successfulBaseline,deniedBaseline,successRow,deniedRow,conflictRow,requests:trace,offlineWrites,reconnectTrace,error:error?.message??null});
   }
 }

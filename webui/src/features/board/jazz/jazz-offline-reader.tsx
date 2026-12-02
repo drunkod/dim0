@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useParams, useSearch } from "@tanstack/react-router"
 import { exportViewport } from "@canvas-harness/core"
 import { useCopy } from "@/i18n"
@@ -10,55 +10,12 @@ import { useBoardTheme } from "../harness/theme/use-board-theme"
 import type { Graph } from "../types/board"
 import type { JazzBoardReplicaRecord, JazzNoteOutboxRecord } from "../persist/local/idb"
 import type { JazzCanvasRecord } from "./jazz-canvas-api"
-import { offlineAccessDeps, listOfflineBoards, openOfflineBoard, offlineLayer, offlineNodeKind, offlineNodeTitle } from "./jazz-offline-access"
-import { offlineIdentityEvent, offlineIdentityKey, readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
-import { offlineAssetDataUrl, offlineAssetIdFromUrl, offlineImageUrls, type ReplicaScope, type ReplicaIdentity } from "./jazz-offline-replica"
+import { offlineLayer, offlineNodeKind, offlineNodeTitle } from "./jazz-offline-access"
+import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
+import { offlineAssetDataUrl, offlineAssetIdFromUrl, offlineImageUrls, type ReplicaScope } from "./jazz-offline-replica"
 import { eligibleOfflineMarkdown, listOfflineMarkdown, replayOfflineMarkdown, saveOfflineMarkdown } from "./jazz-offline-markdown"
 
-type ReaderState = {
-  boardId: string | null
-  identity: ReplicaIdentity | null
-  online: boolean
-  rows: JazzBoardReplicaRecord[]
-  error: boolean
-}
-function useDownloadedBoards(boardId: string | null) {
-  const [state,setState]=useState<ReaderState|null>(null)
-  const generation=useRef(0)
-  useEffect(()=>{
-    let active=true
-    const refresh=()=>{
-      const run=++generation.current
-      setState(null)
-      void (async()=>{
-        const deps=await offlineAccessDeps()
-        const rows=boardId ? [await openOfflineBoard(boardId,deps)].filter((row):row is JazzBoardReplicaRecord=>!!row) : await listOfflineBoards(deps)
-        if(active&&run===generation.current)setState({boardId,identity:readOfflineIdentity(),online:navigator.onLine,rows,error:false})
-      })().catch(()=>{
-        if(active&&run===generation.current)setState({boardId,identity:readOfflineIdentity(),online:navigator.onLine,rows:[],error:true})
-      })
-    }
-    const storage=(event:StorageEvent)=>{if(event.key===offlineIdentityKey||event.key===null)refresh()}
-    window.addEventListener("storage",storage)
-    window.addEventListener(offlineIdentityEvent,refresh)
-    window.addEventListener("online",refresh)
-    window.addEventListener("offline",refresh)
-    window.addEventListener("focus",refresh)
-    refresh()
-    return ()=>{
-      active=false;generation.current++
-      window.removeEventListener("storage",storage)
-      window.removeEventListener(offlineIdentityEvent,refresh)
-      window.removeEventListener("online",refresh)
-      window.removeEventListener("offline",refresh)
-      window.removeEventListener("focus",refresh)
-    }
-  },[boardId])
-  if(!state||state.boardId!==boardId||state.online!==navigator.onLine) return null
-  const binding=readOfflineIdentity()
-  if(state.identity&&!sameOfflineIdentity(state.identity,binding))return null
-  return state
-}
+import { useDownloadedBoards } from "./use-downloaded-boards"
 
 /** Use the original shape/edge conversion and renderer in an isolated,
  * disposable store. Do not mount live custom-node code or any editing hooks. */
