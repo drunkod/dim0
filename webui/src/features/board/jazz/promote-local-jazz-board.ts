@@ -3,7 +3,7 @@ import { isTauri } from "@/platform"
 import { BoardPersistence } from "../persist/local/board-persistence"
 import { withExclusiveLocalBoardWriter } from "../persist/local/local-writer-fence"
 import { currentJazzIdentity, type JazzIdentity } from "./jazz-auth-client"
-import { adoptionCommandImages, assertAdoptionSnapshotSize, jazzAdoptionPayload, serializeCapturedImages, reconcileCapturedJazzBoardTail, type AdoptionImage, type JazzAdoptionCommand,
+import { adoptionCommandImages, assertAdoptionSnapshotSize, jazzAdoptionPayload, serializeCapturedImages, validateProtectedAdoptionTail, reconcileCapturedJazzBoardTail, type AdoptionImage, type JazzAdoptionCommand,
   type JazzAdoptionReceipt, type JazzAdoptionReconcileJournal, type JazzAdoptionReconcileCommand } from "./jazz-board-adoption"
 import type { AdoptionDocument } from "../persist/local/adoption-documents"
 import { loadJazzCanvas } from "./jazz-canvas-api"
@@ -122,10 +122,9 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
         const images=await serializeCapturedImages(capture.content,boardId)
         const initialImages=adoptionCommandImages(active.initial)
         const desired=captureEntities(capture.content,boardId,capture.documents,images,active.initial.image!==undefined)
-        if(stable(capture.documents)!==stable(active.initial.documents??[])||stable(images)!==stable(initialImages)||
-          ((capture.documents.length>0||images.length>0||initialImages.length>0)&&(active.pending||capture.seq!==active.acknowledgedSeq||
-          stable(normalize(expectedAdoptionTail(active.baseline,desired)))!==stable(normalize(active.baseline)))))
-          throw new Error("Document or image-bearing board changed; your board stays local. Asset-tail reconciliation is not supported yet.")
+        if(stable(capture.documents)!==stable(active.initial.documents??[])||stable(images)!==stable(initialImages))
+          throw new Error("Document or image-bearing board changed; your board stays local.")
+        if(!active.pending)validateProtectedAdoptionTail(active.initial,active.baseline,desired)
         // Replay an already frozen tail first, then reconcile any newer saved
         // changes. The journal's baseline advances only after its digest matches.
         for(let i=0;i<2&&(active.pending||capture.seq>active.acknowledgedSeq);i++){
@@ -148,6 +147,7 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
           await save(active)
         }
         if(active.pending||active.acknowledgedSeq!==capture.seq)throw new Error("New local edits need another sync attempt.")
+        validateProtectedAdoptionTail(active.initial,active.baseline,desired)
         if(stable(normalize(expectedAdoptionTail(active.baseline,desired)))!==stable(normalize(active.baseline)))
           throw new Error("Local content changed outside the acknowledged sequence.")
         const canonicalSnapshot=await loadJazzCanvas(boardId)

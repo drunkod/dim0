@@ -6,6 +6,7 @@ import { CanvasConflict, CanvasInvalid, CanvasPermissionDenied, checkAccess, jaz
   validateCanvasPayload, type CanvasPayload } from "./canvas-entity-service.ts";
 import { prepareBoardAdoptionSnapshot, type BoardAdoptionInput } from "./board-adoption.ts";
 import { CanvasPatchCommitUnknown, uuidFromHash } from "./canvas-commit-identity.ts";
+import { decodeCanvasAssetBase64 } from "./canvas-assets.ts";
 
 type SnapshotEntry={kind:"node"|"link";version:number;payload:CanvasPayload};
 export type BoardAdoptionReconcileInput = {
@@ -30,6 +31,15 @@ const isSafeNote=(entry:{kind:"node"|"link";payload:CanvasPayload})=>{
     !/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(p));
 };
 const normalize=(payload:CanvasPayload,version:number)=>({...payload,version});
+const withoutMarkdown=(payload:CanvasPayload):CanvasPayload=>{
+  const content=payload.content;
+  if(content===undefined)return payload;
+  if(!content||typeof content!=="object"||Array.isArray(content))return payload;
+  const rest={...(content as Record<string,unknown>)};delete rest.markdown;
+  const next={...payload};
+  if(Object.keys(rest).length)next.content=rest as CanvasPayload;else delete next.content;
+  return next;
+};
 const snapshotDigest=(rows:SnapshotEntry[])=>digest(rows.slice().sort((a,b)=>String(a.payload.id).localeCompare(String(b.payload.id))));
 type ReconcileReceipt={initialRequestId:string;previousCapturedSeq:number;capturedSeq:number;snapshotHash:string};
 const receiptValue=(value:unknown):ReconcileReceipt=>{
@@ -44,23 +54,60 @@ const receiptValue=(value:unknown):ReconcileReceipt=>{
  * Every new mutation also compares all current canonical rows, so a remote
  * writer cannot be overwritten by an older local capture. */
 export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconcileInput){
-  if(input.initial.documents!==undefined||input.initial.image!==undefined||input.initial.images!==undefined)throw new CanvasInvalid("Document/image-bearing adoption tails are not supported");
   const {boardId,actorId,requestId:initialRequestId,capturedSeq:initialSeq}=input.initial;
   if(!Number.isSafeInteger(input.previousCapturedSeq)||input.previousCapturedSeq<initialSeq||
     !Number.isSafeInteger(input.capturedSeq)||input.capturedSeq<=input.previousCapturedSeq||
     !/^[A-Za-z0-9_-]{1,128}$/.test(input.requestId))throw new CanvasInvalid("Invalid adoption reconcile sequence or request ID");
   const initial=prepareBoardAdoptionSnapshot(input.initial);
   const desired=prepareBoardAdoptionSnapshot({...input.initial,requestId:input.requestId,capturedSeq:input.capturedSeq,entities:input.entities}).entities;
+  const assetBearing=input.initial.documents!==undefined||input.initial.image!==undefined||input.initial.images!==undefined;
   if(input.previous.length>500||Buffer.byteLength(JSON.stringify(input.previous))>2*1024*1024)throw new CanvasInvalid("Reconcile baseline too large");
   const baseline=input.previous.map(entry=>{
     validateCanvasPayload(boardId,entry.kind,entry.payload);
     if(!Number.isSafeInteger(entry.version)||entry.version<1||entry.version!==entry.payload.version)throw new CanvasInvalid("Invalid baseline version");
     return {...entry,storageId:jazzCanvasStorageId(String(entry.payload.id))};
   });
-  if([...initial.entities,...desired,...baseline].some(entry=>!isSafeNote(entry)))throw new CanvasInvalid("Only ordinary root notes are supported by this reconciliation slice");
   const desiredById=new Map(desired.map(entry=>[entry.storageId,entry])),baselineById=new Map(baseline.map(entry=>[entry.storageId,entry]));
   if(baselineById.size!==baseline.length)throw new CanvasInvalid("Duplicate baseline entity ID");
   if(baseline.some(entry=>!desiredById.has(entry.storageId)))throw new CanvasInvalid("Deletion is outside this reconciliation slice");
+  if(!assetBearing){
+    if([...initial.entities,...desired,...baseline].some(entry=>!isSafeNote(entry)))
+      throw new CanvasInvalid("Only ordinary root notes are supported by this reconciliation slice");
+  }else{
+    const initialById=new Map(initial.entities.map(entry=>[entry.storageId,entry]));
+    const protectedIds=new Map<string,string>();
+    for(const doc of input.initial.documents??[])protectedIds.set(jazzCanvasStorageId(doc.id),doc.id);
+    for(const image of input.initial.images??(input.initial.image?[input.initial.image]:[]))
+      protectedIds.set(jazzCanvasStorageId(image.entityId),image.entityId);
+    if(initialById.size!==baselineById.size||initialById.size!==desiredById.size)
+      throw new CanvasInvalid("Asset-bearing reconciliation cannot add or delete entities");
+    let editedBodies=0;
+    for(const [id,entry] of initialById){
+      const rawId=String(entry.payload.id),base=baselineById.get(id),next=desiredById.get(id);
+      if(!base||!next||base.kind!==entry.kind||next.kind!==entry.kind||
+        base.payload.id!==rawId||next.payload.id!==rawId)throw new CanvasInvalid("Asset-bearing reconciliation cannot change entity identity");
+      if(protectedIds.has(id)){
+        if(protectedIds.get(id)!==rawId||entry.kind!=="node"||base.version!==1||
+          stable(normalize(base.payload,1))!==stable(normalize(entry.payload,1))||
+          stable(normalize(next.payload,1))!==stable(normalize(entry.payload,1)))
+          throw new CanvasInvalid("Protected document or image metadata cannot change");
+        continue;
+      }
+      if(!isSafeNote(entry)||!isSafeNote(base)||!isSafeNote(next)||
+        stable(normalize(withoutMarkdown(base.payload),1))!==stable(normalize(withoutMarkdown(entry.payload),1))||
+        stable(normalize(withoutMarkdown(next.payload),1))!==stable(normalize(withoutMarkdown(base.payload),1)))
+        throw new CanvasInvalid("Only ordinary note markdown may change in an asset-bearing tail");
+      if(stable(normalize(next.payload,base.version))!==stable(base.payload)){
+        editedBodies++;
+        const oldMarkdown=(base.payload.content as Record<string,unknown>|undefined)?.markdown;
+        const newMarkdown=(next.payload.content as Record<string,unknown>|undefined)?.markdown;
+        if(typeof newMarkdown!=="string"||newMarkdown===oldMarkdown||newMarkdown.length>16000||
+          /(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(newMarkdown))
+          throw new CanvasInvalid("Invalid ordinary note markdown edit");
+      }
+    }
+    if(editedBodies>1)throw new CanvasInvalid("At most one ordinary note body may change per tail");
+  }
   const initialHash=snapshotDigest(initial.entities.map(e=>({kind:e.kind,version:1,payload:normalize(e.payload,1)})));
   const baselineHash=snapshotDigest(input.previous);
   const fingerprint=digest({operation,input}),receiptId=uuidFromHash("dim0:board-adoption-tail:v1",boardId,actorId,input.requestId);
@@ -78,6 +125,32 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
       if(!adoption||adoption.boardId!==boardId||adoption.actorId!==actorId||adoption.requestId!==initialRequestId||adoption.capturedSeq!==initialSeq||adoption.fingerprint!==initial.fingerprint)throw new CanvasConflict();
       const prior=await tx.one(app.canvasBatchReceipts.where({id:receiptId}));
       if(prior)return replay(prior);
+      if(assetBearing){
+        for(const doc of initial.documents){
+          const row=await tx.one(app.canvasDocumentTexts.where({id:jazzCanvasStorageId(doc.id)}));
+          if(!row||row.boardId!==boardId||row.version!==1||row.pages!==1||stable(row.chunks)!==stable(doc.chunks))throw new CanvasConflict();
+        }
+        const sidecars=initial.image?[{...initial.image,...decodeCanvasAssetBase64(initial.image.base64,initial.image.mime)}]:initial.images;
+        const byAsset=new Map<string,{mime:string;sha256:string;bytes:Uint8Array}>();
+        for(const image of sidecars){
+          const priorAsset=byAsset.get(image.assetId);
+          if(priorAsset){if(priorAsset.mime!==image.mime||priorAsset.sha256!==image.sha256||Buffer.compare(Buffer.from(priorAsset.bytes),Buffer.from(image.bytes))!==0)throw new CanvasInvalid("Conflicting image sidecars share an asset ID");continue;}
+          byAsset.set(image.assetId,{mime:image.mime,sha256:image.sha256,bytes:image.bytes});
+        }
+        for(const [assetId,expected] of byAsset){
+          const asset=await tx.one(app.canvasAssets.where({id:assetId}));
+          if(!asset||asset.boardId!==boardId||asset.mime!==expected.mime||asset.sha256!==expected.sha256||asset.byteLength!==expected.bytes.byteLength)throw new CanvasConflict();
+          const chunks=(await tx.all(app.canvasAssetChunks.where({boardId,assetId}))).sort((a,b)=>a.part-b.part);
+          if(chunks.length!==asset.chunkCount||chunks.some((chunk,index)=>chunk.part!==index))throw new CanvasConflict();
+          let bytes:Buffer;
+          try{bytes=Buffer.concat(chunks.map(chunk=>{
+            const decoded=Buffer.from(chunk.data,"base64");
+            if(decoded.toString("base64")!==chunk.data)throw new Error("Invalid asset chunk");
+            return decoded;
+          }));}catch{throw new CanvasConflict();}
+          if(Buffer.compare(bytes,Buffer.from(expected.bytes))!==0)throw new CanvasConflict();
+        }
+      }
       // The previous acknowledged tail must be the latest receipt, not just
       // any snapshot supplied by this caller. The initial command is immutable.
       const tails=(await tx.all(app.canvasBatchReceipts.where({boardId,actorId}))).filter(r=>r.operation===operation).map(r=>receiptValue(r.committedEntities));
@@ -98,6 +171,7 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
         if(row&&stable(normalize(next.payload,row.version))===stable(row.payload)){
           result.push({kind:row.kind,version:row.version,payload:row.payload});continue;
         }
+        if(!isSafeNote(next))throw new CanvasInvalid("Only ordinary root notes may be changed by this reconciliation slice");
         const version=(row?.version??0)+1,payload=normalize(next.payload,version);
         validateCanvasPayload(boardId,"node",payload);
         if(row){
