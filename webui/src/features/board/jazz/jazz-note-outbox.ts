@@ -37,6 +37,8 @@ export class JazzNoteOutbox {
     baseVersion: number
     requestId: string
     patch: JazzNotePatch
+    requireEmpty?: boolean
+    beforeCommit?: () => void
   }): Promise<JazzNoteOutboxRecord> {
     const accountBoard = accountBoardKey(input)
     const id = JSON.stringify([input.accountId, input.boardId, input.entityId, input.requestId])
@@ -49,6 +51,9 @@ export class JazzNoteOutbox {
         range: { lower: accountBoard, upper: accountBoard },
       })
       const entityEntries = entries.filter((entry) => entry.entityId === input.entityId)
+      if (input.requireEmpty && entityEntries.length) {
+        throw new Error("Jazz note draft already exists")
+      }
       const expectedVersion = entityEntries.length
         ? Math.max(...entityEntries.map((entry) => entry.expectedVersion)) + 1
         : input.baseVersion
@@ -64,6 +69,7 @@ export class JazzNoteOutbox {
         state: "pending",
         createdAt: Date.now(),
       }
+      input.beforeCommit?.()
       await tx.put("jazz_note_outbox", entry)
       return entry
     })

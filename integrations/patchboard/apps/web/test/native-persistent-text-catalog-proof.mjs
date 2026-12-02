@@ -43,6 +43,7 @@ import {localBoardAdoptionProof} from "./helpers/local-board-adoption-proof.mjs"
 import {sharedMiniAppStateProof} from "./helpers/shared-mini-app-state-proof.mjs";
 import {sprintWorkspaceProof} from "./helpers/sprint-workspace-proof.mjs";
 import {pwaProof} from "./helpers/pwa-proof.mjs";
+import {offlineMarkdownEditProof} from "./helpers/offline-markdown-edit-proof.mjs";
 import {offlineImageReaderProof} from "./helpers/offline-image-reader-proof.mjs";
 import {offlineBoardReaderProof} from "./helpers/offline-board-reader-proof.mjs";
 import {runnableFormatProof} from "./helpers/runnable-format-proof.mjs";
@@ -166,7 +167,7 @@ const api=(page,path,data)=>page.evaluate(async({path,data})=>{
     ...(data===undefined?{}:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)})});
   return {status:r.status,body:await r.json()};
 },{path,data});
-const pwaEnabled=process.argv.includes("--pwa-proof")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader");
+const pwaEnabled=process.argv.includes("--pwa-proof")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")||process.argv.includes("--offline-markdown-edit");
 const pwaLaunchArgs=()=>pwaEnabled?["--ignore-certificate-errors-spki-list="+createHash("sha256").update(execFileSync("openssl",["pkey","-pubin","-outform","DER"],{input:execFileSync("openssl",["x509","-in",cert,"-pubkey","-noout"])})).digest("base64")]:[];
 async function account(role,persistent=false){
   const userDataDir=persistent?join(root,"offline-note-browser-profile"):undefined;
@@ -1406,6 +1407,10 @@ try{
     else if(process.argv.includes("--image-assets"))await imageAssetProof({owner,viewer:await account("Image Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--board-title"))await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--nested-sheet")||process.argv.includes("--nested-sheet-reference-undo"))await nestedSheetProof({owner,viewer:await account("Sheet Viewer"),board,origin,api,authorize,connect,success,save,evidence,referenceUndo:process.argv.includes("--nested-sheet-reference-undo")});
+    else if(process.argv.includes("--offline-markdown-edit")){
+      const editor=await account("Offline Markdown Editor",true);
+      await offlineMarkdownEditProof({owner,editor,viewer:await account("Offline Markdown Viewer"),board,origin,api,authorize,connect,success,save,evidence,restartEditor:(offline)=>restartOwnerProfile(editor,offline)});
+    }
     else if(process.argv.includes("--offline-image-reader"))await offlineImageReaderProof({owner,other:await account("Offline Image Other"),board,origin,api,authorize,connect,success,save,evidence,restartOwner:(offline)=>restartOwnerProfile(owner,offline)});
     else if(process.argv.includes("--offline-board-reader"))await offlineBoardReaderProof({owner,other:await account("Offline Other"),board,origin,api,authorize,connect,success,save,evidence,restartOwner:(offline)=>restartOwnerProfile(owner,offline)});
     else if(process.argv.includes("--pwa-proof"))await pwaProof({browser,owner,board,origin,api,authorize,connect,success,save,evidence});
