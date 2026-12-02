@@ -106,7 +106,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     alive.current = true
     return () => {
       alive.current = false
-      if (["delete_canvas_entity","create_table","write_document","web_search","fetch"].includes(useToolConfirm.getState().pending?.name ?? "")) useToolConfirm.getState().resolve("deny")
+      if (["delete_canvas_entity","create_table","write_document","web_search","fetch","preview_link"].includes(useToolConfirm.getState().pending?.name ?? "")) useToolConfirm.getState().resolve("deny")
     }
   }, [])
 
@@ -570,7 +570,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
               <label className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady||pending||!webCaps.fetch}
                 checked={webSettings.fetchEnabled&&webCaps.fetch} onChange={e=>updateWebSettings({...webSettings,fetchEnabled:e.target.checked})}/>{t("Enable URL fetch")}</label>
               {!webCaps.fetch&&<p className="text-sm text-muted-foreground">{t("URL fetch provider is not configured.")}</p>}
-              <p className="text-sm text-muted-foreground">{t("Link previews are not available in native chat yet.")}</p>
+              <label className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady||pending||!webCaps.preview}
+                checked={!!webSettings.previewEnabled&&webCaps.preview} onChange={e=>updateWebSettings({...webSettings,previewEnabled:e.target.checked})}/>{t("Enable URL previews")}</label>
+              {!webCaps.preview&&<p className="text-sm text-muted-foreground">{t("URL preview provider is not configured.")}</p>}
             </>}
             {settingsSection==="code"&&<><h2 className="font-semibold">{t("Code interpreter")}</h2><p>{t("Not available in native chat yet")}</p></>}
             {settingsSection==="documents"&&<><h2 className="font-semibold">{t("Documents")}</h2>
