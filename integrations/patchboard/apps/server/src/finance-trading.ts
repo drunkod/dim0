@@ -113,7 +113,7 @@ export async function fetchTradingData(
   if (points.length === 0) throw new TradingProviderError(502, 'Trading provider returned no valid prices')
 
   const price = positive(meta.regularMarketPrice) ? round(meta.regularMarketPrice) : points.at(-1)!.v
-  const prev = positive(meta.previousClose) ? meta.previousClose : positive(meta.chartPreviousClose) ? meta.chartPreviousClose : points[0].v
+  const prev = positive(meta.previousClose) ? meta.previousClose : positive(meta.chartPreviousClose) ? meta.chartPreviousClose : points[0]!.v
   if (!positive(price) || !positive(prev)) throw new TradingProviderError(502, 'Trading provider returned invalid prices')
   const change = round(price - prev)
   const regularTime = meta.regularMarketTime

@@ -60,13 +60,14 @@ export async function getTrading(
       let message = 'Trading data unavailable'
       try {
         const body: unknown = await response.json()
-        if (typeof body === 'object' && body !== null && 'message' in body && typeof body.message === 'string') message = body.message
+        if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') message = body.error
       } catch {
         // Keep the generic safe message when route errors are not JSON.
       }
       throw new Error(message)
     }
     const body = await response.json() as BackendData
+    if (!Array.isArray(body?.trading_data?.points) || !body.trading_data.snapshot) throw new Error('Trading data unavailable')
     const data = camelcaseKeys(body.trading_data, { deep: true }) as {
       points: Point[]
       snapshot: StockSnapshot

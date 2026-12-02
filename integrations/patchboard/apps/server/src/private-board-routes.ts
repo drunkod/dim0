@@ -18,6 +18,7 @@ import { createAnswerDiagram, createAnswerDiagramInput, resolveAnswerDiagram, Ca
 import type { Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { auth } from "./private-auth/auth.ts";
+import { fetchTradingData, TradingProviderError, tradingRanges } from "./finance-trading.ts";
 import { searchAssetImages, AssetSearchError } from "./asset-search.ts";
 import { privateAuthDatabase } from "./private-auth/db.ts";
 import { memberDisplayNames, tryRememberJazzMemberIdentity } from "./private-auth/member-directory.ts";
@@ -137,6 +138,23 @@ export async function privateBoardRequest(
       if (error instanceof AssetSearchError) return json({ error: error.message }, error.status);
       if (error instanceof z.ZodError) return json({error:"Invalid input"},400);
       return json({error:"Image search provider unavailable"},502);
+    }
+  }
+  // Stateless finance: verified subject only, no legacy JWT or Jazz lookup.
+  if (pathname === "/patchboard-private/api/finance/trading" && request.method === "GET") {
+    try {
+      const parsed = z.object({
+        symbol: z.string().trim().min(1).max(24),
+        range: z.enum(tradingRanges).default("1d"),
+      }).parse({
+        symbol: url.searchParams.get("symbol") ?? undefined,
+        range: url.searchParams.get("range") ?? undefined,
+      });
+      return json({ trading_data: await fetchTradingData(parsed.symbol, parsed.range) });
+    } catch (error) {
+      if (error instanceof TradingProviderError) return json({error:error.message},error.status);
+      if (error instanceof z.ZodError) return json({error:"Invalid trading request"},400);
+      return json({error:"Trading data unavailable"},502);
     }
   }
   // Self-service profile/locale use the verified Better Auth subject but do

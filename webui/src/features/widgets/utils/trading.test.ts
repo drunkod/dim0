@@ -39,7 +39,7 @@ describe('getTrading', () => {
 
   it('throws the sanitized route message for private route failures', async () => {
     vi.stubEnv('VITE_DIM0_JAZZ_CANVAS', '1')
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ message: 'Trading provider is not configured' }), { status: 503 })))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'Trading provider is not configured' }), { status: 503 })))
     await expect(getTrading('MSFT', '1d')).rejects.toThrow('Trading provider is not configured')
   })
 

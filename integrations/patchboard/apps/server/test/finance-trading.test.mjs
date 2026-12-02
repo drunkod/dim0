@@ -32,6 +32,7 @@ for (const range of tradingRanges) {
     assert.equal(requested.url.hostname, 'query1.finance.yahoo.com')
     assert.equal(requested.url.pathname, '/v8/finance/chart/MSFT')
     assert.equal(requested.url.searchParams.get('range'), range)
+    assert.equal(requested.url.searchParams.get('interval'), ({'1d':'5m','5d':'15m','1mo':'1d','6mo':'1d',ytd:'1d','1y':'1d','5y':'1wk',max:'1mo'})[range])
     assert.equal(requested.url.searchParams.get('includePrePost'), 'true')
     assert.equal(requested.init.redirect, 'error')
     assert.equal(requested.init.headers.Accept, 'application/json')
