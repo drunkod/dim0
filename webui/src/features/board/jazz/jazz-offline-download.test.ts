@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { InMemoryEngine } from "@/features/board/persist/local/in-memory-engine"
 import { createLocalStores, getLocalStores } from "@/features/local-stores"
@@ -19,7 +20,7 @@ vi.mock("@/features/local-stores", async (importOriginal) => {
   return { ...actual, getLocalStores: vi.fn() }
 })
 
-const boardId = "board-a"
+const boardId = "12345678-1234-4123-8123-123456789abc"
 const identity = { id: "subject-a", accountId: "account-a", name: "Account A" }
 const scope = { subjectId: identity.id, accountId: identity.accountId, boardId }
 const entity = (id: string, parentId: string | null) => ({
@@ -99,5 +100,69 @@ describe("downloadJazzOfflineBoard", () => {
     vi.mocked(loadJazzCanvas).mockRejectedValue(new JazzCanvasApiError(403, "load"))
     await expect(downloadJazzOfflineBoard(boardId)).rejects.toBeInstanceOf(JazzCanvasApiError)
     expect(await replica.read(scope)).toBeNull()
+  })
+
+  const pngBytes=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAWJVMogAAAAASUVORK5CYII=","base64")
+  const jpegBytes=Buffer.from([255,216,255,1,2,3])
+  const asset=(bytes:Buffer,mime:string)=>{
+    const sha256=createHash("sha256").update(bytes).digest("hex"),hex=createHash("sha256").update("dim0.canvas-asset.v1:"+boardId+":"+sha256).digest("hex").slice(0,32).split("")
+    hex[12]="5";hex[16]=((parseInt(hex[16],16)&3)|8).toString(16)
+    const raw=hex.join(""),assetId=[raw.slice(0,8),raw.slice(8,12),raw.slice(12,16),raw.slice(16,20),raw.slice(20)].join("-")
+    return {assetId,bytes,mime,url:"/patchboard-private/api/assets?board_id="+boardId+"&asset_id="+assetId}
+  }
+  const images=[asset(pngBytes,"image/png"),asset(jpegBytes,"image/jpeg")].sort((a,b)=>a.assetId.localeCompare(b.assetId))
+  const withImage=(id:string,parentId:string|null,url:string)=>({...entity(id,parentId),payload:{...entity(id,parentId).payload,style:{type:"image"},properties:{imageUrl:{type:"image",image:{url}}}}})
+  const imageSnapshot:JazzCanvasSnapshot={...snapshot,entities:[...snapshot.entities,withImage("nested","root",images[0].url),withImage("root-image",null,images[1].url),withImage("duplicate",null,images[0].url)]}
+  const response=(image:typeof images[number])=>new Response(Uint8Array.from(image.bytes),{status:200,headers:{"content-type":image.mime,"content-length":String(image.bytes.length)}})
+  const download=()=>vi.fn(async (path:string)=>{
+    const item=images.find(image=>image.url===path)
+    if(!item)throw new Error("Unexpected image URL")
+    return response(item)
+  })
+  it("downloads nested and root assets once each and saves exact bytes",async()=>{
+    vi.mocked(loadJazzCanvas).mockResolvedValue(imageSnapshot)
+    const fetch=download();vi.stubGlobal("fetch",fetch)
+    const result=await downloadJazzOfflineBoard(boardId)
+    expect(result.assets?.map(a=>[a.assetId,a.base64])).toEqual(images.map(a=>[a.assetId,a.bytes.toString("base64")]))
+    expect(fetch).toHaveBeenCalledTimes(2)
+    for(const item of images)expect(fetch).toHaveBeenCalledWith(item.url,{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error"})
+  })
+  it("rejects foreign or malformed references before any asset fetch",async()=>{
+    for(const url of [images[0].url.replace(boardId,"12345678-1234-4123-8123-000000000000"),"https://other.invalid"+images[0].url,images[0].url+"&extra=1"]){
+      const fetch=vi.fn();vi.stubGlobal("fetch",fetch)
+      vi.mocked(loadJazzCanvas).mockResolvedValue({...snapshot,entities:[withImage("invalid",null,url)]})
+      await expect(downloadJazzOfflineBoard(boardId)).rejects.toThrow("foreign-board")
+      expect(fetch).not.toHaveBeenCalled()
+    }
+  })
+  it("preserves complete prior bytes when second image refresh fails",async()=>{
+    vi.mocked(loadJazzCanvas).mockResolvedValue(imageSnapshot)
+    vi.stubGlobal("fetch",download())
+    const prior=await downloadJazzOfflineBoard(boardId)
+    const fetch=vi.fn().mockResolvedValueOnce(response(images[0])).mockResolvedValueOnce(new Response("failure",{status:503}))
+    vi.stubGlobal("fetch",fetch)
+    await expect(downloadJazzOfflineBoard(boardId)).rejects.toThrow("503")
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(await new JazzOfflineReplica(engine).read(scope)).toEqual(prior)
+  })
+  it("removes complete cached bytes after denied asset access",async()=>{
+    vi.mocked(loadJazzCanvas).mockResolvedValue(imageSnapshot)
+    vi.stubGlobal("fetch",download());await downloadJazzOfflineBoard(boardId)
+    vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response("denied",{status:403})))
+    await expect(downloadJazzOfflineBoard(boardId)).rejects.toMatchObject({status:403})
+    expect(await new JazzOfflineReplica(engine).read(scope)).toBeNull()
+  })
+  it("never publishes when verified identity changes after asset fetch",async()=>{
+    vi.mocked(loadJazzCanvas).mockResolvedValue(imageSnapshot)
+    vi.stubGlobal("fetch",download())
+    vi.mocked(currentJazzIdentity).mockResolvedValueOnce(identity).mockResolvedValueOnce({...identity,id:"other"})
+    await expect(downloadJazzOfflineBoard(boardId)).rejects.toThrow("identity changed")
+    expect(await new JazzOfflineReplica(engine).read(scope)).toBeNull()
+  })
+  it("rejects a response with different bytes for the same asset ID",async()=>{
+    vi.mocked(loadJazzCanvas).mockResolvedValue(imageSnapshot)
+    vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(Uint8Array.from([137,80,78,71,13,10,26,10,0]),{headers:{"content-type":"image/png"}})))
+    await expect(downloadJazzOfflineBoard(boardId)).rejects.toThrow("Invalid offline image asset")
+    expect(await new JazzOfflineReplica(engine).read(scope)).toBeNull()
   })
 })

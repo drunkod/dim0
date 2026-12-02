@@ -6,6 +6,10 @@ import {navigateStyled} from "./styled-navigation.mjs";
 export async function boardDeletionProof({owner,editor,viewer,board,origin,api,authorize,connect,success,save}){
   const options={timeout:30000},page=owner.page,url=origin+"/boards/"+board;
   const title="Persistent catalog rehearsal",path="boards/delete";
+  const readFromSession=async(person,path)=>{
+    const response=await person.page.context().request.get(origin+"/patchboard-private/api/"+path,{failOnStatusCode:false,headers:{accept:"application/json","cache-control":"no-store"}});
+    return {status:response.status(),body:await response.json()};
+  };
   const member=async(person,role)=>{
     const issued=await api(page,"invite",{board_id:board,role});assert.equal(issued.status,201);
     const token=new URL(issued.body.invite_url).searchParams.get("invite");
@@ -26,12 +30,15 @@ export async function boardDeletionProof({owner,editor,viewer,board,origin,api,a
     assert.equal((await api(person.page,path,{board_id:board,request_id:randomUUID()})).status,403);
   }
   const reader=await connect(await authorize(editor,board,"board:read","Deleted board independent read"));
+  const viewerReader=await connect(await authorize(viewer,board,"board:read","Deleted board independent viewer read"));
   const writer=await connect(await authorize(owner,board,"board:read board:write","Deleted board owner write"));
   const call=(name,args)=>writer.callTool({name,arguments:{board_id:board,...args}}).then(success);
   const note=randomUUID();
   await call("write_note",{id:note,note_type:"rectangle",title:"Disposable deletion note",markdown:"Fixture body",x:20,y:20});
   const before=await reader.callTool({name:"get_canvas_entity",arguments:{board_id:board,entity_id:note}}).then(success);
   assert.ok(JSON.stringify(before).includes("Fixture body"));
+  const viewerBefore=await viewerReader.callTool({name:"get_canvas_entity",arguments:{board_id:board,entity_id:note}}).then(success);
+  assert.deepEqual(viewerBefore,before);
   await navigateStyled(page,url);
   const sidebar=await openSidebar(page);
   const boardRow=sidebar.getByRole("button",{name:title,exact:true});
@@ -59,14 +66,15 @@ export async function boardDeletionProof({owner,editor,viewer,board,origin,api,a
   await boardRow.hover();await action.click();
   await dialog.getByRole("button",{name:"Delete",exact:true}).click();
   await expect.poll(()=>committed?.deleted,options).toBe(true);
-  await expect.poll(async()=>(await api(page,"canvas?board_id="+board)).status,options).toBe(403);
+  await expect.poll(async()=>(await readFromSession(owner,"canvas?board_id="+board)).status,options).toBe(403);
   assert.equal(requests,1);
   await page.unroute(pattern);
   for(const person of [editor,viewer]){
-    assert.equal((await api(person.page,"canvas?board_id="+board)).status,403);
-    assert.ok(!(await api(person.page,"boards")).body.boards.some(row=>row.board_id===board));
+    assert.equal((await readFromSession(person,"canvas?board_id="+board)).status,403);
+    const catalogue=await readFromSession(person,"boards");assert.equal(catalogue.status,200);
+    assert.ok(!catalogue.body.boards.some(row=>row.board_id===board));
   }
-  for(const client of [reader,writer]){
+  for(const client of [reader,viewerReader,writer]){
     const denied=await client.callTool({name:"get_canvas_entity",arguments:{board_id:board,entity_id:note}}).catch(()=>({isError:true}));
     assert.equal(denied.isError,true);
   }
@@ -84,10 +92,11 @@ export async function boardDeletionProof({owner,editor,viewer,board,origin,api,a
   await retry.click();
   await expect.poll(()=>replay?.replayed,options).toBe(true);
   await expect(retry).toHaveCount(0,options);
-  assert.ok(!(await api(page,"boards")).body.boards.some(row=>row.board_id===board));
+  const catalogue=await readFromSession(owner,"boards");assert.equal(catalogue.status,200);
+  assert.ok(!catalogue.body.boards.some(row=>row.board_id===board));
   await expect(page.locator("main").getByRole("button",{name:new RegExp(title)})).toHaveCount(0,options);
-  assert.equal((await api(page,path,body)).status,200);
-  await reader.close();await writer.close();
-  const result={cancelNoRequest:true,editorViewerDenied:true,committedResponseLost:true,exactReplayAfterReload:true,memberReadDenied:true,mcpReadDenied:true,directoryRemoved:true};
+  const repeat=await api(page,path,body);assert.equal(repeat.status,200);assert.deepEqual(repeat.body,{boardId:board,deleted:true,replayed:true});
+  await reader.close();await viewerReader.close();await writer.close();
+  const result={cancelNoRequest:true,editorViewerDenied:true,committedResponseLost:true,exactReplayAfterReload:true,memberReadDenied:true,mcpReadDenied:true,viewerMcpReadDenied:true,directoryRemoved:true};
   await save("board-deletion-result",result);console.log("BOARD_DELETION_PASS",JSON.stringify(result));return result;
 }
