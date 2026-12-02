@@ -10,6 +10,16 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   const client = await connect(await authorize(owner, board, "board:read board:write", "Assistant parity rehearsal"))
   const call = (name, args) => client.callTool({name, arguments:{board_id:board, ...args}}).then(success)
   const externalTools = new Set((await client.listTools()).tools.map(t => t.name))
+  const htmlWidgetGuide = await call("learn_generate_html_widget",{})
+  assert.equal(htmlWidgetGuide.version,1)
+  assert.match(htmlWidgetGuide.guidance,/raw HTML widget creation or source patching through the agent or MCP is not supported/i)
+  assert.match(htmlWidgetGuide.guidance,/warm-parchment/)
+  const nativeGuide=await api(page,"canvas/learn-html-widget?board_id="+board)
+  assert.equal(nativeGuide.status,200)
+  assert.deepEqual(nativeGuide.body,htmlWidgetGuide)
+  const foreignGuide = await client.callTool({name:"learn_generate_html_widget",arguments:{board_id:randomUUID()}})
+  assert.equal(foreignGuide.isError,true)
+  assert.match(foreignGuide.content[0].text,/BOARD_ACCESS_DENIED/)
   const id = randomUUID()
   const request = randomUUID()
   const applet = randomUUID()
@@ -21,11 +31,11 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
     ["update_applet_state", {note_id:applet,expected_version:0,value:{count:7}}],
     ["search_notes",{query:"paired test"}],
   ]
-  const peers = {create_answer_diagram:"create_answer_diagram",write_canvas_artifact:"write_canvas_artifact",format_canvas_entity:"format_canvas_entity",doc_search:"doc_search",write_document:"write_document",learn_generate_applet:"learn_generate_applet",learn_generate_diagram:"learn_generate_diagram",arrange_notes:"arrange_notes",group_canvas_entities:"group_canvas_entities",link_notes:"link_notes",delete_canvas_entity:"delete_canvas_entity",move_canvas_entities:"move_canvas_entities",create_folder:"create_folder",navigate:"navigate",search_notes:"search_notes",get_applet_state:"get_applet_state",update_applet_state:"update_applet_state",list_canvas_entities:"list_canvas_entities",get_canvas_entity:"get_canvas_entity",write_note:"write_note",edit_note:"patch_canvas_entity"}
+  const peers = {create_answer_diagram:"create_answer_diagram",write_canvas_artifact:"write_canvas_artifact",format_canvas_entity:"format_canvas_entity",doc_search:"doc_search",write_document:"write_document",learn_generate_applet:"learn_generate_applet",learn_generate_diagram:"learn_generate_diagram",learn_generate_html_widget:"learn_generate_html_widget",arrange_notes:"arrange_notes",group_canvas_entities:"group_canvas_entities",link_notes:"link_notes",delete_canvas_entity:"delete_canvas_entity",move_canvas_entities:"move_canvas_entities",create_folder:"create_folder",navigate:"navigate",search_notes:"search_notes",get_applet_state:"get_applet_state",update_applet_state:"update_applet_state",list_canvas_entities:"list_canvas_entities",get_canvas_entity:"get_canvas_entity",write_note:"write_note",edit_note:"patch_canvas_entity"}
   // Check BOTH discovered inventories. Explicitly track legacy/raw operations;
   // an unexpected new MCP tool must acquire a native peer or a reviewed boundary.
   const mappedContextMcp = ["list_boards"]
-  const unpairedMcp = ["create_canvas_entity","create_note","read_board","update_canvas_entity"]
+  const unpairedMcp = ["create_canvas_entity","create_note","get_board_title","read_board","rename_board_title","update_canvas_entity"]
   for (const name of mappedContextMcp) assert.ok(externalTools.has(name), name)
   assert.deepEqual([...externalTools].filter(name=>!Object.values(peers).includes(name)&&!mappedContextMcp.includes(name)).sort(),unpairedMcp)
   console.log("NATIVE_REVERSE_INVENTORY",JSON.stringify({paired:Object.keys(peers).length,mappedContextMcp,unpairedMcp}))
@@ -134,6 +144,14 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   assert.equal(invite.status,201)
   const joined = await api(viewer.page,"join",{board_id:board,token:new URL(invite.body.invite_url).searchParams.get("invite")})
   assert.equal(joined.status,200)
+  const viewerClient = await connect(await authorize(viewer,board,"board:read","HTML widget guidance viewer proof"))
+  const viewerGuide = await viewerClient.callTool({name:"learn_generate_html_widget",arguments:{board_id:board}}).then(success)
+  assert.deepEqual(viewerGuide,htmlWidgetGuide)
+  assert.ok([...externalTools].includes("learn_generate_html_widget"))
+  const viewerTools = new Set((await viewerClient.listTools()).tools.map(t=>t.name))
+  assert.ok(viewerTools.has("learn_generate_html_widget"))
+  assert.ok(!viewerTools.has("write_note"))
+  await viewerClient.close()
   await viewer.page.goto(origin+"/boards/"+board)
   const visibleBody = async text => {
     await expect(viewer.page.getByRole("button",{name:"Body parity note",exact:true})).toBeVisible({timeout:30000})
@@ -434,7 +452,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   const invalidSource='<Widget><Nope/></Widget>'
   const appletCreate={id:typedAppletId,title:"Typed counter",note_type:"applet",markdown:appletInitial,x:1600,y:1200,parent_id:null}
   const appletEdit={entity_id:typedAppletId,expected_version:1,request_id:randomUUID(),applet_source:appletNativeEdit}
-  const appletSteps=[["learn_generate_applet",{}],["write_note",{...appletCreate,markdown:invalidSource}],["write_note",appletCreate],["edit_note",appletEdit],["get_canvas_entity",{entity_id:typedAppletId}]]
+  const appletSteps=[["learn_generate_html_widget",{}],["learn_generate_applet",{}],["write_note",{...appletCreate,markdown:invalidSource}],["write_note",appletCreate],["edit_note",appletEdit],["get_canvas_entity",{entity_id:typedAppletId}]]
   let appletTurn=0,appletCreated,appletReversed,typedAppletState
   await page.unroute("https://api.openai.com/v1/chat/completions")
   await page.route("https://api.openai.com/v1/chat/completions",async route=>{
@@ -442,19 +460,21 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
     if(await fulfillContextSummary(route,model))return
     assert.deepEqual(model.tools.map(t=>t.function.name).sort(),Object.keys(peers).sort())
     if(appletTurn===1){
+      assert.deepEqual(JSON.parse(model.messages.at(-1).content),htmlWidgetGuide)
+    }else if(appletTurn===2){
       const guide=JSON.parse(model.messages.at(-1).content)
       assert.deepEqual(guide,await call("learn_generate_applet",{}))
       assert.match(guide.guidance,/restricted subset/)
-    }else if(appletTurn===2){
+    }else if(appletTurn===3){
       const denial=JSON.parse(model.messages.at(-1).content)
       assert.match(denial.message,/APPLET_SOURCE_INVALID/)
       assert.equal(await call("get_canvas_entity",{entity_id:typedAppletId}),null)
-    }else if(appletTurn===3){
+    }else if(appletTurn===4){
       appletCreated=JSON.parse(model.messages.at(-1).content)
       assert.equal(appletCreated.payload.content.markdown,appletInitial)
       assert.deepEqual(appletCreated,await call("get_canvas_entity",{entity_id:typedAppletId}))
       typedAppletState=await call("update_applet_state",{note_id:typedAppletId,expected_version:0,value:{count:11}})
-    }else if(appletTurn===4){
+    }else if(appletTurn===5){
       const committed=JSON.parse(model.messages.at(-1).content)
       assert.equal(committed.version,2)
       const native=await call("get_canvas_entity",{entity_id:typedAppletId})
@@ -469,7 +489,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
       assert.equal(appletReversed.version,3)
       assert.equal(appletReversed.payload.content.markdown,appletMcpEdit)
       assert.deepEqual(await call("get_applet_state",{note_id:typedAppletId}),typedAppletState)
-    }else if(appletTurn===5){
+    }else if(appletTurn===6){
       assert.deepEqual(JSON.parse(model.messages.at(-1).content),appletReversed)
     }
     const step=appletSteps[appletTurn++]
@@ -479,7 +499,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await page.getByLabel("Ask this board").fill("Create and revise a declarative counter applet")
   await page.getByRole("button",{name:"Send",exact:true}).click()
   await expect(page.getByRole("log")).toContainText("Applet source parity complete.",{timeout:30000})
-  assert.equal(appletTurn,6)
+  assert.equal(appletTurn,7)
   await viewer.page.reload()
   const typedAppletRead=await api(viewer.page,"canvas/entity?board_id="+board+"&entity_id="+typedAppletId)
   assert.equal(typedAppletRead.status,200)

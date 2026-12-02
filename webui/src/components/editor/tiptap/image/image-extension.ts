@@ -89,6 +89,7 @@ export const ImageWithDrop = Image.extend({
         key: imageDropKey,
         props: {
           handleDrop(view, event) {
+            if (!view.editable) return false
             const files = Array.from(event.dataTransfer?.files ?? []).filter(
               (f) => f.type.startsWith("image/"),
             )
@@ -113,7 +114,8 @@ export const ImageWithDrop = Image.extend({
             return true
           },
 
-          handlePaste(_view, event) {
+          handlePaste(view, event) {
+            if (!view.editable) return false
             const files = Array.from(event.clipboardData?.files ?? []).filter(
               (f) => f.type.startsWith("image/"),
             )

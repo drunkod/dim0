@@ -77,7 +77,7 @@ export function CodeSandboxView({ id }: CodeSandboxViewProps) {
         }}
         onDoubleClick={(e) => e.stopPropagation()}
         className={cn(
-          "absolute inset-0 overflow-hidden rounded-2xl text-left shadow-sm bg-card text-foreground",
+          "absolute inset-x-0 top-0 bottom-6 overflow-hidden rounded-2xl text-left shadow-sm bg-card text-foreground",
           "pointer-events-auto",
           canEdit ? "cursor-pointer" : "cursor-default",
         )}
@@ -106,8 +106,9 @@ export function CodeSandboxView({ id }: CodeSandboxViewProps) {
         onExpand={canEdit ? () => openNodeSurface(id as unknown as string, "code-sandbox") : undefined}
       />
 
-      <div className="pointer-events-auto absolute left-1/2 top-full z-20 mt-2 w-full -translate-x-1/2">
+      <div className="pointer-events-auto absolute inset-x-1 bottom-0 z-20 h-6 overflow-hidden">
         <NodeTitleCaption
+          maxLines={1}
           nodeId={id}
           label={label}
           placeholder="Untitled code"

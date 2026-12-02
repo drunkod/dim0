@@ -2,7 +2,7 @@ import { readJazzAppletState, writeJazzAppletState } from "@/features/applet/ren
 import { z } from "zod"
 import {writeArtifactInput,connectorAnchorsInput,imageReferenceInput,inkStrokeInput} from "./artifact-tool-schemas"
 import { defineTool } from "../engine/types"
-import { createJazzAnswerDiagram, createJazzArtifact, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, arrangeJazzNotes, writeJazzNote, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, searchJazzCanvasNotes, patchJazzCanvasMarkdown } from "@/features/board/jazz/jazz-canvas-api"
+import { createJazzAnswerDiagram, createJazzArtifact, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, searchJazzCanvasNotes, patchJazzCanvasMarkdown } from "@/features/board/jazz/jazz-canvas-api"
 
 
 // Ordinary Markdown nodes; executable sources, media and hierarchy have dedicated contracts.
@@ -64,6 +64,16 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
       run:async()=>{
         checkScope()
         return learnJazzApplet(boardId)
+      },
+    }),
+    defineTool({
+      name:"learn_generate_html_widget",
+      description:"Read legacy HTML widget styling and capability limits. Use learn_generate_applet and write_note(note_type=applet) for supported custom visuals.",
+      parameters:z.object({}).strict(),
+      keepFullResult:true,
+      run:async()=>{
+        checkScope()
+        return learnJazzHtmlWidget(boardId)
       },
     }),
     defineTool({

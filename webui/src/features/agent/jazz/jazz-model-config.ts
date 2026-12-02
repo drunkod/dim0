@@ -7,6 +7,7 @@ export type JazzModelPreferences = {
   provider: ByokProvider
   models: Partial<Record<ByokProvider, string>>
   rememberKey: boolean
+  visionEnabled: boolean
 }
 
 export type JazzModelSettings = JazzModelPreferences & {
@@ -15,7 +16,7 @@ export type JazzModelSettings = JazzModelPreferences & {
 
 
 /** Return clean defaults for a Jazz account's model settings. */
-export const emptyJazzModelSettings = (): JazzModelSettings => ({ provider: "openai", models: {}, keys: {}, rememberKey: false })
+export const emptyJazzModelSettings = (): JazzModelSettings => ({ provider: "openai", models: {}, keys: {}, rememberKey: false, visionEnabled: false })
 
 
 /** Build the account-only storage key, independent of board identity. */
@@ -40,6 +41,7 @@ export function loadJazzModelSettings(scope: Pick<JazzChatScope, "subjectId" | "
       }
     }
     const rememberKey = source.rememberKey === true
+    const visionEnabled = source.visionEnabled === true
     const keys: JazzModelSettings["keys"] = {}
     if (rememberKey && source.keys && typeof source.keys === "object") {
       const entries = source.keys as Record<string, unknown>
@@ -47,7 +49,7 @@ export function loadJazzModelSettings(scope: Pick<JazzChatScope, "subjectId" | "
         if (typeof entries[candidate] === "string" && entries[candidate].length <= 4096) keys[candidate] = entries[candidate]
       }
     }
-    return { provider, models, keys, rememberKey }
+    return { provider, models, keys, rememberKey, visionEnabled }
   } catch {
     return emptyJazzModelSettings()
   }
@@ -61,6 +63,7 @@ export function saveJazzModelSettings(scope: Pick<JazzChatScope, "subjectId" | "
       provider: settings.provider,
       models: settings.models,
       rememberKey: settings.rememberKey,
+      visionEnabled: settings.visionEnabled,
       ...(settings.rememberKey ? { keys: settings.keys } : {}),
     }))
   } catch {

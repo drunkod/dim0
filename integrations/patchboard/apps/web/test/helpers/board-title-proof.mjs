@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {expect} from "@playwright/test";
+import {join} from "node:path";
+import {navigateStyled} from "./styled-navigation.mjs";
+
+export async function boardTitleProof({owner,viewer,board,origin,api,authorize,connect,success,save,evidence}){
+  const page=owner.page,other=viewer.page,url=origin+"/boards/"+board,options={timeout:30000};
+  const client=await connect(await authorize(owner,board,"board:read board:write","Board title rehearsal"));
+  const call=(name,args={})=>client.callTool({name,arguments:{board_id:board,...args}}).then(success);
+  const initial=await call("get_board_title");
+  await navigateStyled(page,url);
+  await page.setViewportSize({width:430,height:800});
+  await page.getByRole("button",{name:"Rename board",exact:true}).click();
+  const field=page.getByRole("textbox",{name:"Rename board",exact:true});
+  await field.fill("Native title");
+  await field.press("Enter");
+  await expect.poll(async()=>(await call("get_board_title")).title,options).toBe("Native title");
+  const native=await call("get_board_title");
+  assert.equal(native.version,initial.version+1);
+  assert.equal(native.origin,"user");
+  assert.ok((await client.callTool({name:"list_boards",arguments:{}}).then(success)).boards.some(b=>b.board_id===board&&b.title===native.title));
+  const command={title:"MCP title",expected_version:native.version,request_id:randomUUID()};
+  const renamed=await call("rename_board_title",command);
+  assert.equal(renamed.version,native.version+1);
+  assert.deepEqual(await call("rename_board_title",command),renamed);
+  const stale=await client.callTool({name:"rename_board_title",arguments:{board_id:board,...command,request_id:randomUUID()}});
+  assert.equal(stale.isError,true);
+  await navigateStyled(page,url);
+  await expect(page.getByRole("button",{name:"Rename board",exact:true})).toContainText("MCP title",options);
+  await page.getByRole("button",{name:"Rename board",exact:true}).click();
+  await field.fill("Canceled");await field.press("Escape");
+  assert.equal((await call("get_board_title")).title,"MCP title");
+  await page.screenshot({path:join(evidence,"board-title-owner.png"),animations:"disabled"});
+  const invite=await api(page,"invite",{board_id:board,role:"viewer"});
+  assert.equal(invite.status,201);
+  const joined=await api(other,"join",{board_id:board,token:new URL(invite.body.invite_url).searchParams.get("invite")});
+  assert.equal(joined.status,200);
+  const reader=await connect(await authorize(viewer,board,"board:read","Independent title reader"));
+  const inventory=(await reader.listTools()).tools.map(t=>t.name);
+  assert.ok(inventory.includes("get_board_title")&&!inventory.includes("rename_board_title"));
+  assert.deepEqual(await reader.callTool({name:"get_board_title",arguments:{board_id:board}}).then(success),{board_id:board,title:"MCP title",version:renamed.version,origin:"user"});
+  await navigateStyled(other,url);
+  await expect(other.getByRole("navigation",{name:"Breadcrumb"})).toContainText("MCP title",options);
+  await expect(other.getByRole("button",{name:"Rename board",exact:true})).toHaveCount(0);
+  // The actual profile preference drives the locale after reload.
+  const locale=await page.evaluate(async()=>{
+    const url="/patchboard-private/api/account/preferences";
+    const before=await fetch(url).then(r=>r.json());
+    const r=await fetch(url,{method:"PATCH",headers:{"content-type":"application/json"},
+      body:JSON.stringify({locale:"ru",expected_version:before.version,request_id:crypto.randomUUID()})});
+    return r.status;
+  });
+  assert.equal(locale,200);
+  await navigateStyled(page,url);
+  const renameRu=page.getByRole("button",{name:"Переименовать доску",exact:true});
+  await expect(renameRu).toBeVisible(options);
+  await renameRu.click();
+  const fieldRu=page.getByRole("textbox",{name:"Переименовать доску",exact:true});
+  await fieldRu.fill("Доска — проверка");
+  await fieldRu.press("Enter");
+  await expect.poll(async()=>(await call("get_board_title")).title,options).toBe("Доска — проверка");
+  const russian=await call("get_board_title");
+  assert.equal(russian.version,renamed.version+1);
+  assert.deepEqual(await reader.callTool({name:"get_board_title",arguments:{board_id:board}}).then(success),russian);
+  await page.screenshot({path:join(evidence,"diagnostics","board-title-ru-430.png"),animations:"disabled"});
+  await reader.close();await client.close();
+  await save("board-title-result",{nativeToMcp:true,mcpToNative:true,viewerReadOnly:true,replay:true,staleDenied:true,compactRussian:true,version:russian.version});
+  console.log("BOARD_TITLE_PASS",JSON.stringify({nativeToMcp:true,mcpToNative:true,viewerReadOnly:true,replay:true,version:renamed.version}));
+}

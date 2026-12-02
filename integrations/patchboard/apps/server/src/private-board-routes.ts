@@ -1,10 +1,13 @@
+import {importCanvasAsset,readCanvasAsset,readBoundedAssetBytes} from "./canvas-assets.ts";
+import {documentParserCapabilities,parseConfiguredDocument,readBoundedPdf,DocumentParserError} from "./assistant-document-parser.ts";
+import { checkAccess } from "./canvas-entity-service.ts";
 import { webServiceCapabilities, searchConfiguredWeb, fetchConfiguredWeb, WebServiceError } from "./assistant-web-services.ts";
 import { readBoardTitle, renameBoardTitle, BoardTitleConflict } from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
 import {formatCanvasEntity,formatCanvasInput} from "./canvas-format.ts";
 import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchInput} from "./canvas-document.ts";
 import { CanvasAppletInvalid } from "./canvas-applet-source.ts";
-import { learnCanvasDiagram, learnCanvasApplet } from "./canvas-authoring-guide.ts";
+import { learnCanvasDiagram, learnCanvasApplet, learnCanvasHtmlWidget } from "./canvas-authoring-guide.ts";
 import { arrangeCanvasNotes, arrangeNotesInput } from "./canvas-layout.ts";
 import { searchCanvasNotes, searchInput } from "./canvas-note-search.ts";
 import { createTypedCanvasNote, writeNoteInput, createCanvasFolder, createFolderInput } from "./canvas-note-create.ts";
@@ -191,6 +194,43 @@ export async function privateBoardRequest(
   const accountId = await jazzAccountFor(session.user.id);
 
   try {
+    if(pathname==="/patchboard-private/api/assets"){
+      const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
+      if(request.method==="POST"){
+        if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+        await checkAccess(db,boardId,accountId,true);
+        const asset=await importCanvasAsset(db,boardId,accountId,await readBoundedAssetBytes(request),request.headers.get("content-type")??"");
+        return json({board_id:boardId,asset_id:asset.assetId,sha256:asset.sha256,mime:asset.mime,byte_length:asset.byteLength,
+          url:"/patchboard-private/api/assets?board_id="+encodeURIComponent(boardId)+"&asset_id="+encodeURIComponent(asset.assetId)});
+      }
+      if(request.method==="GET"){
+        const asset=await readCanvasAsset(db,boardId,accountId,boardIdSchema.parse(url.searchParams.get("asset_id")));
+        return new Response(Buffer.from(asset.bytes),{headers:{...noStore,"content-type":asset.mime,"x-content-type-options":"nosniff","content-length":String(asset.byteLength)}});
+      }
+      return json({error:"Method not allowed"},405);
+    }
+    if(pathname==="/patchboard-private/api/document-parser"){
+      const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
+      if(request.method==="GET"){
+        await checkAccess(db,boardId,accountId,false);
+        return json(documentParserCapabilities());
+      }
+      if(request.method!=="POST")return json({error:"Method not allowed"},405);
+      if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+      await checkAccess(db,boardId,accountId,true);
+      if(request.headers.get("content-type")!=="application/pdf")return json({error:"Upload must be a PDF"},400);
+      try {
+        const bytes=await readBoundedPdf(request);
+        await checkAccess(db,boardId,accountId,true);
+        const providerKey=request.headers.get("x-provider-key");
+        const parsed=await parseConfiguredDocument(bytes,providerKey?{providerKey}:{});
+        await checkAccess(db,boardId,accountId,true);
+        return json(parsed);
+      }catch(error){
+        if(error instanceof DocumentParserError)return json({error:error.message},error.status);
+        throw error;
+      }
+    }
     if(pathname==="/patchboard-private/api/board-title"){
       try{
         const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
@@ -558,6 +598,9 @@ export async function privateBoardRequest(
     if(pathname==="/patchboard-private/api/canvas/write-document"&&request.method==="POST"){
       const {board_id,...input}=writeDocumentInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,1_300_000));
       return json(await writeCanvasDocument(db,board_id,accountId,input),input.expected_version===0?201:200);
+    }
+    if(pathname==="/patchboard-private/api/canvas/learn-html-widget"&&request.method==="GET"){
+      return json(await learnCanvasHtmlWidget(db,boardIdSchema.parse(url.searchParams.get("board_id")),accountId));
     }
     if (pathname === "/patchboard-private/api/canvas/learn-applet" && request.method === "GET") {
       const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));

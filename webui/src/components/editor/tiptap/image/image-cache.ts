@@ -22,6 +22,7 @@ export function primeImageCache(filePath: string, dataUrl: string): void {
 /** True for URLs the browser can render natively — no resolution needed. */
 export function isDirectImageSrc(src: string): boolean {
   return (
+    isJazzAssetSrc(src) ||
     src.startsWith("data:") ||
     src.startsWith("http://") ||
     src.startsWith("https://") ||
@@ -39,6 +40,7 @@ export function isDirectImageSrc(src: string): boolean {
  * filename param always match the server's view of the file path.
  */
 export async function resolveImageSrc(filePath: string): Promise<string> {
+  if (isJazzAssetSrc(filePath)) return filePath
   let key = filePath
   try {
     key = decodeURI(filePath)
@@ -66,4 +68,9 @@ export async function resolveImageSrc(filePath: string): Promise<string> {
   })()
   _inflight.set(key, promise)
   return promise
+}
+
+/** Recognize only the canonical same-origin Jazz asset URL shape. */
+function isJazzAssetSrc(src: string): boolean {
+  return /^\/patchboard-private\/api\/assets\?board_id=[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}&asset_id=[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(src)
 }
