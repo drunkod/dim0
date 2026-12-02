@@ -101,6 +101,13 @@ export async function createBrowserDiagnostics(directory){
       diagnostic.control.visible=await control.isVisible().catch(()=>null);
       diagnostic.control.matches=await control.count().catch(()=>null);
       diagnostic.control.enabled=await control.isEnabled({timeout:1000}).catch(()=>null);
+      diagnostic.control.hitTest=await control.evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        const x=r.left+r.width/2,y=r.top+r.height/2;
+        const hit=document.elementFromPoint(x,y);
+        const describe=node=>node?{tag:node.tagName.toLowerCase(),role:node.getAttribute("role"),slot:node.getAttribute("data-slot"),className:typeof node.className==="string"?node.className.slice(0,120):""}:null;
+        return {center:{x:Math.round(x),y:Math.round(y)},target:describe(hit),inside:!!hit&&el.contains(hit)};
+      }).catch(()=>null);
     }
     try{
       await page.screenshot({path:join(directory,id+".png"),timeout:3000,

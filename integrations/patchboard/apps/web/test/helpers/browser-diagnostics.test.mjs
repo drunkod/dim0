@@ -27,6 +27,25 @@ test("setup diagnostic preserves sanitized exception and relevant source locatio
   assert.match(safeException(Error("Store lock failed: 17")).message,/Store lock failed: 17/);
 });
 
+test("failed interaction diagnostics record the center hit target",async()=>{
+  const directory=await mkdtemp(join(tmpdir(),"browser-diagnostics-hit-test-"));
+  const browser=await chromium.launch({headless:true});
+  try{
+    const page=await browser.newPage();
+    const diagnostics=await createBrowserDiagnostics(directory);
+    diagnostics.watch(page,"Synthetic Owner","https://fixture.invalid");
+    await page.route("**/*",route=>route.fulfill({status:200,contentType:"text/html",body:'<button id="target">Share</button><div style="position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:auto"></div>'}));
+    await page.goto("https://fixture.invalid/board");
+    const control=page.getByRole("button",{name:"Share"});
+    await assert.rejects(()=>diagnostics.step(page,"click Share",control,()=>control.click({timeout:1000})),/Timeout 1000ms exceeded/);
+    const file=(await readdir(directory)).find(x=>x.endsWith("-failure.json"));
+    const report=JSON.parse(await readFile(join(directory,file),"utf8"));
+    assert.equal(report.control.hitTest.inside,false);
+    assert.equal(report.control.hitTest.target.tag,"div");
+    assert.ok(Number.isFinite(report.control.hitTest.center.x));
+  }finally{await browser.close();await rm(directory,{recursive:true,force:true});}
+});
+
 test("real failed click writes sanitized evidence without masking the original failure",async()=>{
   const directory=await mkdtemp(join(tmpdir(),"browser-diagnostics-test-"));
   const browser=await chromium.launch({headless:true});
@@ -38,7 +57,7 @@ test("real failed click writes sanitized evidence without masking the original f
     await page.route("**/*",route=>route.fulfill({status:200,contentType:"text/html",body:'<button disabled>Disabled control</button><input value="fixture-secret-value">'}));
     await page.goto(origin+"/signup?token=fixture-secret-value");
     const control=page.getByRole("button",{name:"Disabled control"});
-    await assert.rejects(()=>diagnostics.step(page,"Synthetic Editor signup: click Disabled control",control,()=>control.click({timeout:150})),/Timeout 150ms exceeded/);
+    await assert.rejects(()=>diagnostics.step(page,"Synthetic Editor signup: click Disabled control",control,()=>control.click({timeout:1000})),/Timeout 1000ms exceeded/);
     const file=(await readdir(directory)).find(x=>x.endsWith("-failure.json"));
     assert.ok(file);
     const raw=await readFile(join(directory,file),"utf8");
