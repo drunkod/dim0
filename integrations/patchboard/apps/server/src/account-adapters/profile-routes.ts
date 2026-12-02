@@ -2,19 +2,25 @@
  * Real self-profile HTTP adapter. Outer private-board-routes.ts supplies the
  * authenticated Better Auth session; it never accepts a subject from JSON.
  * Display-name mutation goes through the installed Better Auth 1.7.1
- * auth.api.updateUser endpoint. Locale lives only in server-private SQLite.
+ * auth.api.updateUser endpoint. Locale and activity live in canonical Jazz;
+ * legacy SQL rows require explicit reconciliation before profile access.
  * No email is required or synthesized; no password/backup factor UI enabled.
  */
 import { z } from "zod";
 import type { DatabaseSync } from "node:sqlite";
 import { normalizedDisplayName, normalizedAccountLocale } from "@patchboard/account-domain/profile";
-import { ProfileConflict, readAccountPreferences, updateAccountPreferences } from "./profile-preferences.ts";
+import { ProfileConflict, type AccountPreferences, type UpdatePreferences, type UpdatedPreferences } from "./profile-preferences.ts";
 import { GrantOwnerError, GrantDrainPending, listCurrentSubjectGrants }
   from "./grant-admission.ts";
 import { disconnectAfterMcpWritesDrain } from "./grant-write-drain.ts";
 
 type VerifiedSessionUser = Readonly<{ id: string; name: string }>;
 type NameUpdater = (name: string, headers: Headers) => Promise<boolean>;
+type ProfilePreferences = Readonly<{
+  read(): Promise<AccountPreferences>;
+  update(input: UpdatePreferences): Promise<UpdatedPreferences>;
+  activity(): Promise<{events:{type:string;at:number;detail:unknown}[]}>;
+}>;
 const json = (data: unknown, status = 200) =>
   Response.json(data, {status, headers:{
     "cache-control":"no-store", "referrer-policy":"no-referrer"
@@ -38,7 +44,8 @@ export async function privateAccountProfileRequest(
   request: Request,
   verifiedUser: VerifiedSessionUser,
   db: DatabaseSync,
-  updateName: NameUpdater
+  updateName: NameUpdater,
+  preferences: ProfilePreferences
 ): Promise<Response | null> {
   const pathname = new URL(request.url).pathname;
   if (!pathname.startsWith("/patchboard-private/api/account/")) return null;
@@ -52,25 +59,25 @@ export async function privateAccountProfileRequest(
   const isConnectedRevoke = pathname === "/patchboard-private/api/account/connected-apps/revoke";
   if (!isProfile && !isPreferences && !isActivity && !isConnectedApps && !isConnectedRevoke)
     return json({error:"Not found"},404);
-  const preferences = readAccountPreferences(db, verifiedUser.id);
   if (request.method === "GET") {
     if (isConnectedApps) return json(listCurrentSubjectGrants(db,verifiedUser.id));
     if (isConnectedRevoke) return json({error:"METHOD_NOT_ALLOWED"},405);
-    if (isProfile) return json({
-      display_name:verifiedUser.name, locale:preferences.locale,
-      version:preferences.version, email_required:false,
-      backup_passkey_enrollment_available:false
-    });
-    if (isPreferences) return json(preferences);
-    const rows = db.prepare(`SELECT event_type,occurred_at_ms,safe_metadata
-      FROM patchboard_account_activity WHERE subject_id=?
-      ORDER BY occurred_at_ms DESC LIMIT 50`).all(verifiedUser.id) as
-      {event_type:string; occurred_at_ms:number; safe_metadata:string}[];
-    return json({events:rows.map(row => ({
-      type:row.event_type, at:row.occurred_at_ms,
-      // Only our own non-PII locale event currently uses this table.
-      detail:JSON.parse(row.safe_metadata) as unknown
-    }))});
+    if (isProfile || isPreferences || isActivity) {
+      try {
+        if (isActivity) return json(await preferences.activity());
+        const current = await preferences.read();
+        if (isProfile) return json({
+          display_name:verifiedUser.name, locale:current.locale,
+          version:current.version, email_required:false,
+          backup_passkey_enrollment_available:false
+        });
+        return json(current);
+      } catch(error) {
+        if (error instanceof ProfileMigrationRequired) return migrationRequired();
+        throw error;
+      }
+    }
+    return json({error:"METHOD_NOT_ALLOWED"},405);
   }
   if (isConnectedRevoke && request.method === "POST") {
     if (request.headers.get("origin") !== new URL(request.url).origin)
@@ -118,16 +125,25 @@ export async function privateAccountProfileRequest(
     }
     const parsed = localeCommand.parse(body);
     normalizedAccountLocale(parsed.locale);
-    const result = updateAccountPreferences(db, verifiedUser.id, {
+    const result = await preferences.update({
       locale:parsed.locale,expectedVersion:parsed.expected_version,
       requestId:parsed.request_id
     });
     return json({locale:result.locale,version:result.version,changed:result.changed});
   } catch (error) {
+    if (error instanceof ProfileMigrationRequired) return migrationRequired();
     if (error instanceof ProfileConflict) return json({error:error.code},409);
     if (error instanceof z.ZodError || error instanceof SyntaxError ||
         error instanceof Error && error.message.startsWith("INVALID_"))
       return json({error:"INVALID_ACCOUNT_PROFILE_INPUT"},400);
     throw error;
   }
+}
+
+/** Signals that this subject's legacy profile records need explicit reconciliation. */
+export class ProfileMigrationRequired extends Error {
+  constructor() { super("PROFILE_MIGRATION_REQUIRED"); }
+}
+function migrationRequired(): Response {
+  return json({error:"PROFILE_MIGRATION_REQUIRED"},503);
 }

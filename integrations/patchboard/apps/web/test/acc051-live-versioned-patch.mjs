@@ -161,7 +161,7 @@ export async function proveAcc051LiveCanvasPatch({
   const sdkWin=raceSdk.isError===undefined;
   assert.notEqual(httpWin,sdkWin,
     "exactly one independent browser/MCP CAS request must commit");
-  if(!httpWin)assert.equal(raceHttp.status,409);
+  if(!httpWin)assert.equal(raceHttp.status,409,"HTTP CAS loser: "+JSON.stringify({status:raceHttp.status,error:raceHttp.body?.error,retry_same_request_only:raceHttp.body?.retry_same_request_only}));
   if(!sdkWin)assert.match(raceSdk.content[0].text,/VERSION_CONFLICT/);
 
   // Negative real transport checks: Viewer, consent-only reader and sibling.

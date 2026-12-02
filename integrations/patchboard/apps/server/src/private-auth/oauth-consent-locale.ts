@@ -1,5 +1,4 @@
-import { readAccountPreferences } from "../account-adapters/profile-preferences.ts";
-import { privateAuthDatabase } from "./db.ts";
+import type { AccountPreferences } from "../account-adapters/profile-preferences.ts";
 
 const en = {
   "title": "{{app}} — authorize MCP",
@@ -67,9 +66,9 @@ function supported(value: string): Language | undefined {
 
 /** Same account preference and English fallback as the native UI.
  * Presentation only: the caller has already verified the session. */
-export function consentLanguage(verifiedSubject: string): Language {
+export async function consentLanguage(read: () => Promise<AccountPreferences>): Promise<Language> {
   try {
-    return supported(readAccountPreferences(privateAuthDatabase(), verifiedSubject).locale) ?? "en";
+    return supported((await read()).locale) ?? "en";
   } catch { return "en"; }
 }
 
