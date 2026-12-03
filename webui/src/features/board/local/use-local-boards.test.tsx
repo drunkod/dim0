@@ -18,8 +18,10 @@ it("waits for the existing storage open when a user creates before the catalogue
     listBoards: vi.fn(async () => [...rows]),
     createBoard: vi.fn(async (meta: BoardMeta) => { rows.push(meta) }),
   }
-  let release!: (value: { boards: typeof registry }) => void
-  const opening = new Promise<{ boards: typeof registry }>(resolve => { release = resolve })
+  const engine = { list: vi.fn(async () => []) }
+  type OpenedStores = { boards: typeof registry; engine: typeof engine }
+  let release!: (value: OpenedStores) => void
+  const opening = new Promise<OpenedStores>(resolve => { release = resolve })
   mocks.getLocalStores.mockReturnValue(opening)
   const { result } = renderHook(() => useLocalBoards())
   expect(result.current.ready).toBe(false)
@@ -28,7 +30,7 @@ it("waits for the existing storage open when a user creates before the catalogue
   expect(registry.createBoard).not.toHaveBeenCalled()
   let created: BoardMeta | null = null
   await act(async () => {
-    release({ boards: registry })
+    release({ boards: registry, engine })
     created = await pending
   })
   expect(created).toMatchObject({ title: "Early local board", kind: "local-only", visibility: "private" })
@@ -37,5 +39,7 @@ it("waits for the existing storage open when a user creates before the catalogue
   await waitFor(() => {
     expect(result.current.ready).toBe(true)
     expect(result.current.boards).toEqual([created])
+    expect(result.current.pendingSyncIds).toEqual(new Set())
+    expect(engine.list).toHaveBeenCalledWith("sync_meta")
   })
 })
