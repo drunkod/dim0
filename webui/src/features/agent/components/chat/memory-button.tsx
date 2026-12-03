@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
+import { useCopy } from "@/i18n"
 import { MemorySearchIcon } from "@/components/icons"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
@@ -33,29 +34,39 @@ const MemoryGroup = ({ label, records }: { label: string; records: MemoryRecord[
  * global). Opens a popover listing what the agent has saved for this board. v1 is
  * read-only; editing/deletion happens through the agent (or a later full panel).
  */
-export const MemoryButton = ({ boardId }: { boardId: string }) => {
+export const MemoryButton = ({ boardId, loadRecords }: { boardId: string; loadRecords?: () => Promise<{board:MemoryRecord[];global:MemoryRecord[]}> }) => {
+  const {t}=useCopy()
+  const epoch=useRef(0)
+  const [failed,setFailed]=useState(false)
   const [board, setBoard] = useState<MemoryRecord[]>([])
   const [global, setGlobal] = useState<MemoryRecord[]>([])
   const [loaded, setLoaded] = useState(false)
 
 
   const load = async () => {
-    const { memories } = await getLocalStores()
-    const [b, g] = await Promise.all([memories.list("board", boardId), memories.list("global", null)])
-    setBoard(b)
-    setGlobal(g)
-    setLoaded(true)
+    const request=++epoch.current
+    setBoard([]);setGlobal([]);setLoaded(false);setFailed(false)
+    try{
+      let b:MemoryRecord[],g:MemoryRecord[]
+      if(loadRecords){const result=await loadRecords();b=result.board;g=result.global}
+      else {
+        const {memories}=await getLocalStores()
+        ;[b,g]=await Promise.all([memories.list("board",boardId),memories.list("global",null)])
+      }
+      if(request!==epoch.current)return
+      setBoard(b);setGlobal(g);setLoaded(true)
+    }catch{if(request===epoch.current)setFailed(true)}
   }
 
 
   const total = board.length + global.length
   return (
-    <Popover onOpenChange={(open) => open && void load()}>
+    <Popover onOpenChange={open=>{if(open)void load();else{epoch.current++;setBoard([]);setGlobal([]);setLoaded(false);setFailed(false)}}}>
       <PopoverTrigger asChild>
         <button
           type="button"
-          title="Agent memory"
-          aria-label="Agent memory"
+          title={t("Agent memory")}
+          aria-label={t("Agent memory")}
           className={cn(
             "shrink-0 rounded-lg border border-transparent p-1.5 text-muted-foreground transition-colors",
             "hover:border-border hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-foreground/30",
@@ -66,18 +77,17 @@ export const MemoryButton = ({ boardId }: { boardId: string }) => {
       </PopoverTrigger>
       <PopoverContent align="start" className="max-h-[60vh] w-80 overflow-y-auto scrollbar-thin">
         <div className="mb-2 flex items-center justify-between">
-          <span className="text-sm font-medium">Memory</span>
+          <span className="text-sm font-medium">{t("Memory")}</span>
           {loaded && <span className="font-mono text-xs text-muted-foreground/70">{total}</span>}
         </div>
-        {loaded && total === 0 ? (
+        {failed ? <p role="status" className="text-xs text-muted-foreground">{t("Unable to load memory")}</p> : loaded && total === 0 ? (
           <p className="text-xs text-muted-foreground">
-            Nothing saved yet. The agent remembers durable facts here as you work — stable preferences, decisions, and what
-            this board is about.
+            {t("Nothing saved yet. The agent remembers durable facts here as you work — stable preferences, decisions, and what this board is about.")}
           </p>
         ) : (
           <>
-            <MemoryGroup label="This board" records={board} />
-            <MemoryGroup label="Global" records={global} />
+            <MemoryGroup label={t("This board")} records={board} />
+            <MemoryGroup label={t("Global")} records={global} />
           </>
         )}
       </PopoverContent>

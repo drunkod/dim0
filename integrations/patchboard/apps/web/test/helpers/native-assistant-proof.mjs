@@ -31,12 +31,12 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
     ["update_applet_state", {note_id:applet,expected_version:0,value:{count:7}}],
     ["search_notes",{query:"paired test"}],
   ]
-  const peers = {create_answer_diagram:"create_answer_diagram",write_canvas_artifact:"write_canvas_artifact",format_canvas_entity:"format_canvas_entity",doc_search:"doc_search",write_document:"write_document",learn_generate_applet:"learn_generate_applet",learn_generate_diagram:"learn_generate_diagram",learn_generate_html_widget:"learn_generate_html_widget",arrange_notes:"arrange_notes",group_canvas_entities:"group_canvas_entities",link_notes:"link_notes",delete_canvas_entity:"delete_canvas_entity",delete_sheet_subtree:"delete_sheet_subtree",move_canvas_entities:"move_canvas_entities",create_folder:"create_folder",navigate:"navigate",search_notes:"search_notes",get_applet_state:"get_applet_state",update_applet_state:"update_applet_state",list_canvas_entities:"list_canvas_entities",get_canvas_entity:"get_canvas_entity",write_note:"write_note",edit_note:"patch_canvas_entity",restore_latest_note_revision:"restore_latest_note_revision"}
-  const nativeTools=[...Object.keys(peers),"display_stock_widget"].sort();
+  const peers = {create_answer_diagram:"create_answer_diagram",write_canvas_artifact:"write_canvas_artifact",format_canvas_entity:"format_canvas_entity",doc_search:"doc_search",write_document:"write_document",learn_generate_applet:"learn_generate_applet",learn_generate_diagram:"learn_generate_diagram",learn_generate_html_widget:"learn_generate_html_widget",arrange_notes:"arrange_notes",group_canvas_entities:"group_canvas_entities",link_notes:"link_notes",delete_canvas_entity:"delete_canvas_entity",delete_sheet_subtree:"delete_sheet_subtree",move_canvas_entities:"move_canvas_entities",create_folder:"create_folder",navigate:"navigate",search_notes:"search_notes",get_applet_state:"get_applet_state",update_applet_state:"update_applet_state",list_canvas_entities:"list_canvas_entities",get_canvas_entity:"get_canvas_entity",write_note:"write_note",edit_note:"patch_canvas_entity",restore_latest_note_revision:"restore_latest_note_revision",get_board_title:"get_board_title",rename_board_title:"rename_board_title"}
+  const nativeTools=[...Object.keys(peers),"display_stock_widget","save_memory","update_memory","delete_memory","recall_memory"].sort();
   // Check BOTH discovered inventories. Explicitly track legacy/raw operations;
   // an unexpected new MCP tool must acquire a native peer or a reviewed boundary.
   const mappedContextMcp = ["list_boards"]
-  const unpairedMcp = ["canvas_generation","create_canvas_entity","create_note","get_board_title","read_board","rename_board_title","update_canvas_entity"]
+  const unpairedMcp = ["canvas_generation","create_canvas_entity","create_note","read_board","update_canvas_entity"]
   for (const name of mappedContextMcp) assert.ok(externalTools.has(name), name)
   assert.deepEqual([...externalTools].filter(name=>!Object.values(peers).includes(name)&&!mappedContextMcp.includes(name)).sort(),unpairedMcp)
   console.log("NATIVE_REVERSE_INVENTORY",JSON.stringify({paired:Object.keys(peers).length,mappedContextMcp,unpairedMcp}))
@@ -852,6 +852,34 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
     assert.equal(independent.status,200);assert.deepEqual(independent.body,committed)
   }
   console.log("NATIVE_ARTIFACT_PARITY_PASS",JSON.stringify({image:true,ink:true,anchors:true,exactReadback:true,independentViewer:true,replay:true,version:2}))
+  // Direct title tools use the same receipt-backed service as the external MCP.
+  const titleBefore=await call("get_board_title",{}),titleCommand={title:"Native model title",expected_version:titleBefore.version,request_id:randomUUID()};
+  const titleReader=await connect(await authorize(viewer,board,"board:read","Independent native title readback"));
+  let titleTurn=0,titleCommitted;
+  await page.unroute("https://api.openai.com/v1/chat/completions");
+  await page.route("https://api.openai.com/v1/chat/completions",async route=>{
+    const model=route.request().postDataJSON();if(await fulfillContextSummary(route,model))return;
+    const tool=(name,args)=>({tool_calls:[{index:0,id:"title-"+titleTurn,type:"function",function:{name,arguments:JSON.stringify(args)}}]});
+    let delta;
+    if(titleTurn===0)delta=tool("get_board_title",{});
+    else if(titleTurn===1){assert.deepEqual(JSON.parse(model.messages.at(-1).content),titleBefore);delta=tool("rename_board_title",titleCommand);}
+    else if(titleTurn===2){
+      titleCommitted=JSON.parse(model.messages.at(-1).content);
+      assert.equal(titleCommitted.version,titleBefore.version+1);assert.equal(titleCommitted.title,titleCommand.title);assert.equal(titleCommitted.origin,"user");
+      assert.deepEqual(await call("rename_board_title",titleCommand),titleCommitted);
+      const {changed,...canonical}=titleCommitted;
+      assert.deepEqual(await titleReader.callTool({name:"get_board_title",arguments:{board_id:board}}).then(success),canonical);
+      delta={content:"Native title parity complete."};
+    }else throw Error("Unexpected title turn");
+    titleTurn++;await route.fulfill({contentType:"text/event-stream",body:"data: "+JSON.stringify({choices:[{delta}]})+"\n\ndata: [DONE]\n\n"});
+  });
+  await page.getByLabel("Ask this board").fill("Rename this board to Native model title");
+  await page.getByRole("button",{name:"Send",exact:true}).click();
+  await expect(page.getByRole("log")).toContainText("Native title parity complete.",{timeout:30000});
+  assert.equal(titleTurn,3);
+  await expect(page.getByRole("navigation",{name:"Breadcrumb"})).toContainText(titleCommand.title,{timeout:30000});
+  await titleReader.close();
+  console.log("NATIVE_MODEL_TITLE_PASS",JSON.stringify({version:titleCommitted.version,replay:true,independentMcp:true,manualOrigin:true}));
   // Explicit opt-in persists the selected provider model across native reloads.
   await page.getByRole("button",{name:"Model settings",exact:true}).click()
   const modelInput=page.getByLabel("Model ID",{exact:true})

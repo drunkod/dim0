@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import type { ToolContext } from "../engine/types"
 import { jazzBoardTools } from "./board-tools"
 import { jazzCanvasPageQuery } from "@/features/board/jazz/jazz-canvas-api"
 
 
 describe("native assistant role-scoped discovery", () => {
-  const reads = ["doc_search", "get_applet_state", "get_canvas_entity", "learn_generate_applet", "learn_generate_diagram", "learn_generate_html_widget", "list_canvas_entities", "navigate", "search_notes"]
+  const reads = ["doc_search", "get_applet_state", "get_board_title", "get_canvas_entity", "learn_generate_applet", "learn_generate_diagram", "learn_generate_html_widget", "list_canvas_entities", "navigate", "search_notes"]
 
   it("only offers committed board reads to a viewer", () => {
     const tools = jazzBoardTools("board", null, false, () => {})
@@ -47,4 +48,54 @@ describe("native assistant role-scoped discovery", () => {
     expect(tool?.parameters.safeParse({ ...base, board_id: "another" }).success).toBe(false)
   })
 
+})
+
+describe("native model board title parity",()=>{
+  afterEach(()=>vi.unstubAllGlobals())
+  const id="5a1bcf50-5978-4229-a79d-3dc475cb5c4e"
+  const title={board_id:id,title:"Original",version:1,origin:"default"}
+  const ctx={} as ToolContext
+  it("binds read to the admitted board and keeps rename writer-only",async()=>{
+    const fetch=vi.fn().mockResolvedValue(new Response(JSON.stringify(title)))
+    vi.stubGlobal("fetch",fetch)
+    const guard=vi.fn()
+    const tools=jazzBoardTools(id,null,false,guard)
+    const read=tools.find(t=>t.name==="get_board_title")!
+    expect(tools.some(t=>t.name==="rename_board_title")).toBe(false)
+    expect(read.parameters.safeParse({board_id:"other"}).success).toBe(false)
+    expect(await read.run({},ctx)).toEqual(title)
+    expect(guard).toHaveBeenCalledTimes(2)
+    expect(fetch).toHaveBeenCalledWith("/patchboard-private/api/board-title?board_id="+id,expect.objectContaining({method:"GET",credentials:"include",cache:"no-store"}))
+  })
+  it("sends an exact manual versioned command and notifies the original views",async()=>{
+    const result={...title,title:"Renamed",origin:"user",version:2,changed:true}
+    const fetch=vi.fn().mockImplementation(()=>Promise.resolve(new Response(JSON.stringify(result))))
+    vi.stubGlobal("fetch",fetch)
+    const guard=vi.fn(),event=vi.fn()
+    window.addEventListener("sashai:jazz-board-title-changed",event)
+    try{
+      const tool=jazzBoardTools(id,null,true,guard).find(t=>t.name==="rename_board_title")!
+      const command={title:"Renamed",expected_version:1,request_id:"title-1"}
+      expect(tool.parameters.safeParse({...command,origin:"auto"}).success).toBe(false)
+      expect(tool.parameters.safeParse({...command,board_id:"other"}).success).toBe(false)
+      expect(tool.parameters.safeParse({...command,title:"x".repeat(81)}).success).toBe(false)
+      expect(tool.parameters.safeParse({...command,expected_version:0}).success).toBe(false)
+      expect(await tool.run(command,ctx)).toEqual(result)
+      expect(await tool.run(command,ctx)).toEqual(result)
+      expect(fetch).toHaveBeenCalledTimes(2)
+      expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({board_id:id,...command,origin:"user"})
+      expect(fetch.mock.calls[0][1].body).toBe(fetch.mock.calls[1][1].body)
+      expect(event.mock.calls[0][0].detail).toEqual({boardId:id})
+      expect(guard).toHaveBeenCalledTimes(4)
+      fetch.mockResolvedValueOnce(new Response("",{status:409}))
+      await expect(tool.run({...command,request_id:"stale"},ctx)).rejects.toThrow()
+      expect(event).toHaveBeenCalledTimes(2)
+    }finally{window.removeEventListener("sashai:jazz-board-title-changed",event)}
+  })
+  it("does not submit after a changed scope",async()=>{
+    const fetch=vi.fn();vi.stubGlobal("fetch",fetch)
+    const tool=jazzBoardTools(id,null,true,()=>{throw Error("Board context changed")}).find(t=>t.name==="rename_board_title")!
+    await expect(tool.run({title:"Renamed",expected_version:1,request_id:"x"},ctx)).rejects.toThrow("Board context changed")
+    expect(fetch).not.toHaveBeenCalled()
+  })
 })
