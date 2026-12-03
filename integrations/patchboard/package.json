@@ -58,6 +58,7 @@
     "test:native:nested-sheet-reference-undo": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --nested-sheet-reference-undo",
     "test:native:note-revision": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --note-revision",
     "test:native:profile-cutover": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --profile-cutover",
+    "test:native:presentation-camera": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --presentation-camera",
     "test:native:canvas-generation": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --canvas-generation",
     "test:native:canvas-layout-geometry": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --canvas-layout-geometry",
     "test:native:selection-draw": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --selection-draw",
