@@ -52,6 +52,8 @@
     "test:native:canvas-generation": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --canvas-generation",
     "test:native:selection-draw": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --selection-draw",
     "test:native:canvas-containment": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --canvas-containment",
+    "test:native:canvas-caption-edit": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --canvas-caption-edit",
+    "test:native:canvas-overview-edges": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --canvas-overview-edges",
     "test:native:canvas-caption-arrival": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --canvas-caption-arrival",
     "test:native:sashai-narrow-chrome": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome",
     "test:native:persistent-mcp-table-create": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --persistent-mcp",

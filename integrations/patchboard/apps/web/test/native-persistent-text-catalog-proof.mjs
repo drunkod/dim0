@@ -6,6 +6,8 @@ import {canvasGenerationProof} from "./helpers/canvas-generation-proof.mjs";
 import {canvasContainmentProof} from "./helpers/canvas-containment-proof.mjs";
 import {canvasCaptionArrivalProof} from "./helpers/canvas-caption-arrival-proof.mjs";
 import {canvasViewerOrderProof} from "./helpers/canvas-viewer-order-proof.mjs";
+import {canvasCaptionEditProof} from "./helpers/canvas-caption-edit-proof.mjs";
+import {canvasOverviewEdgesProof} from "./helpers/canvas-overview-edges-proof.mjs";
 import {viewportVisionProof} from "./helpers/viewport-vision-proof.mjs";
 import {imageAssetProof} from "./helpers/image-asset-proof.mjs";
 import {boardDeletionProof} from "./helpers/board-deletion-proof.mjs";
@@ -157,7 +159,7 @@ async function startBackend(enabled=backendMode,sharing=sharingMode,mcp=mcpMode)
 }
 async function startFrontend(sharing=filteredSharing||presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0"){
   const buildDir=join(root,"native-persistent-"+sharing);
-  if(process.argv.includes("--canvas-containment")||process.argv.includes("--canvas-caption-arrival")||sharedMiniAppState||process.argv.includes("--mini-app-lifecycle"))await execute(vite,["build","--config","vite.mini-app.config.ts"],webui);
+  if(process.argv.includes("--canvas-containment")||process.argv.includes("--canvas-caption-arrival")||process.argv.includes("--canvas-caption-edit")||sharedMiniAppState||process.argv.includes("--mini-app-lifecycle"))await execute(vite,["build","--config","vite.mini-app.config.ts"],webui);
   await execute(vite,["build","--outDir",buildDir],webui,{VITE_DIM0_PERSISTENT_FILTERED_SHARING:sharing});
   frontend=launch(vite,["preview","--outDir",buildDir,"--host","127.0.0.1","--port",String(uiPort),"--strictPort"],webui,{PATCHBOARD_PERSISTENT_TEXT_CATALOG:"1"});
   await ready(frontend,origin+"/signup");
@@ -1402,6 +1404,8 @@ try{
     else if(process.argv.includes("--profile-cutover"))await profileCutoverProof({owner,viewer:await account("Profile Viewer"),board,origin,api,authorize,connect,save});
     else if(process.argv.includes("--canvas-generation"))await canvasGenerationProof({owner,board,origin,api,authorize,connect,success,evidence,diagnostics});
     else if(process.argv.includes("--canvas-containment"))await canvasContainmentProof({owner,board,origin,authorize,connect,success,save,evidence});
+    else if(process.argv.includes("--canvas-overview-edges"))await canvasOverviewEdgesProof({owner,viewer:await account("Overview Reader"),board,origin,api,authorize,connect,success,save,evidence});
+    else if(process.argv.includes("--canvas-caption-edit"))await canvasCaptionEditProof({owner,board,origin,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--canvas-caption-arrival")){
       const {left}=await canvasCaptionArrivalProof({owner,board,origin,api,authorize,connect,success,save,evidence,diagnostics});
       await canvasViewerOrderProof({owner,viewer:await account("Canvas Ordering Viewer"),left,board,origin,api,authorize,connect,success,save,evidence,diagnostics});
