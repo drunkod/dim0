@@ -39,6 +39,7 @@ import {
 } from "./canvas-entity-service.ts";
 import { getSharedAppletState, saveSharedAppletState } from "./applet-state-service.ts";
 import { patchCanvasMarkdown, canvasFieldPatchSchema, canvasPatchOperationIdentity, CanvasPatchRequestConflict, CanvasPatchCommitUnknown } from "./canvas-versioned-patch.ts";
+import { restoreLatestNoteRevision, noteRestoreOperationIdentity, CanvasRevisionNotFound } from "./canvas-note-revisions.ts";
 import {createTextTable,textTableOperationIdentity,addTextRow,textRowOperationIdentity,TypedCatalogLimit,
   TypedCatalogInvalid,TypedCatalogConflict,TypedCatalogCommitUnknown
 } from "./typed-catalog.ts";
@@ -289,6 +290,7 @@ async function executePrivateMcp(
     error instanceof CanvasPatchAdmissionRevoked ? "GRANT_ADMISSION_EXPIRED_OR_INVALID"
       : error instanceof CanvasDiagramCanceled ? "DIAGRAM_REQUEST_CANCELED"
       : error instanceof CanvasPatchRequestConflict ? "REQUEST_ID_CONFLICT"
+      : error instanceof CanvasRevisionNotFound ? "NOTE_REVISION_NOT_FOUND"
       : error instanceof CanvasPatchCommitUnknown ? "COMMIT_OUTCOME_UNKNOWN: retry same request_id"
       : error instanceof CanvasPermissionDenied ? "BOARD_ACCESS_DENIED"
       : error instanceof CanvasHierarchyConflict ? error.code
@@ -625,6 +627,23 @@ async function executePrivateMcp(
       requestId:request_id,patch:field_patch,
     })} : {}),
   }));
+
+  if(canWrite())mcpServer.registerTool("restore_latest_note_revision",{
+    description:"Restore the latest saved revision of one ordinary note using its current version and a stable request_id. The note must be on the board approved in this grant.",
+    annotations:{readOnlyHint:false,destructiveHint:false},
+    inputSchema:z.object({board_id:boardId,entity_id:canvasId,
+      expected_version:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER-1),
+      request_id:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)}).strict(),
+  },async({board_id,entity_id,expected_version,request_id})=>withWriteLease(async()=>{
+    if(!admitted("board:write"))return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
+    if(!canWrite())return errorText("INSUFFICIENT_SCOPE: board:write required");
+    if(board_id!==grant.boardId)return errorText("BOARD_ACCESS_DENIED");
+    try{return output(await restoreLatestNoteRevision(db,{boardId:board_id,actorId,id:entity_id,
+      expectedVersion:expected_version,requestId:request_id},{beforeWriteSubmit}));}
+    catch(error){return canvasFailure(error);}
+  },request_id,{tool:"restore_latest_note_revision",...(board_id===grant.boardId && Number.isSafeInteger(expected_version) && /^[A-Za-z0-9_-]{1,128}$/.test(request_id)?{identity:noteRestoreOperationIdentity({
+    boardId:board_id,actorId,id:entity_id,expectedVersion:expected_version,requestId:request_id,
+  })}:{})}));
 
   // QA only; the native persistent Data route is unchanged. Current Owner
   // is enforced inside addTextRow, not inferred from OAuth consent.

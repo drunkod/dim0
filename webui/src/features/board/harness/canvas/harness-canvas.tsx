@@ -59,6 +59,7 @@ import { BoardRegistry } from "@/features/board/persist/local/board-registry"
 import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 import { isTauri } from "@/platform"
 import { NativeBoardDataControl } from "@/features/board/data/native-board-data"
+import { JazzOfflineDownloadControl } from "@/features/board/jazz/jazz-offline-download"
 import { ShareButton } from "@/features/sharing/share-button"
 import { BoardKindBadge } from "@/features/board/components/board-kind-badge"
 import { BoardBreadcrumb } from "@/features/board/components/breadcrumb/board-breadcrumb"
@@ -751,6 +752,7 @@ function HarnessCanvasInner({
       {jazzMode && !presenting && <JazzLogoutButton />}
       {canCollab && (jazzMode ? <JazzCollabStatus /> : <HarnessCollabStatus />)}
       {canCollab && jazzMode && <NativeBoardDataControl />}
+      {jazzMode && ready && scopeBoard && !presenting && <JazzOfflineDownloadControl key={scopeBoard} boardId={scopeBoard} />}
       {canCollab && <ShareButton jazz={jazzMode} />}
     </>
   )

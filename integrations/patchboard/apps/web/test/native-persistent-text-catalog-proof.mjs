@@ -1,3 +1,4 @@
+import {runOfflineNoteConflictProof} from "./helpers/offline-note-conflict-proof.mjs";
 import {assetPickerProof} from "./helpers/asset-picker-proof.mjs";
 import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
 import {profileCutoverProof} from "./helpers/profile-cutover-proof.mjs";
@@ -43,6 +44,10 @@ import {localBoardAdoptionProof} from "./helpers/local-board-adoption-proof.mjs"
 import {sharedMiniAppStateProof} from "./helpers/shared-mini-app-state-proof.mjs";
 import {sprintWorkspaceProof} from "./helpers/sprint-workspace-proof.mjs";
 import {pwaProof} from "./helpers/pwa-proof.mjs";
+import {offlinePositionProof} from "./helpers/offline-position-proof.mjs";
+import {offlineMarkdownEditProof} from "./helpers/offline-markdown-edit-proof.mjs";
+import {offlineImageReaderProof} from "./helpers/offline-image-reader-proof.mjs";
+import {offlineBoardReaderProof} from "./helpers/offline-board-reader-proof.mjs";
 import {runnableFormatProof} from "./helpers/runnable-format-proof.mjs";
 import {nestedSheetProof} from "./helpers/nested-sheet-proof.mjs";
 import {runOfflineNoteProof} from "./helpers/offline-note-proof.mjs";
@@ -53,7 +58,8 @@ const presentation=process.argv.includes("--presentation");
 const narrowChrome=process.argv.includes("--narrow-chrome");
 const passiveNote=process.argv.includes("--passive-note");
 const sharedMiniAppState=process.argv.includes("--shared-mini-app-state");
-const offlineNote=process.argv.includes("--offline-note");
+const offlineNoteConflict=process.argv.includes("--offline-note-conflict");
+const offlineNote=process.argv.includes("--offline-note")||offlineNoteConflict;
 const rowEditing=process.argv.includes("--row-editing");
 const assistant=process.argv.includes("--assistant");
 const uiRegressions=process.argv.includes("--ui-regressions");
@@ -163,11 +169,13 @@ const api=(page,path,data)=>page.evaluate(async({path,data})=>{
     ...(data===undefined?{}:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)})});
   return {status:r.status,body:await r.json()};
 },{path,data});
+const pwaEnabled=process.argv.includes("--pwa-proof")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")||process.argv.includes("--offline-markdown-edit")||process.argv.includes("--offline-position");
+const pwaLaunchArgs=()=>pwaEnabled?["--ignore-certificate-errors-spki-list="+createHash("sha256").update(execFileSync("openssl",["pkey","-pubin","-outform","DER"],{input:execFileSync("openssl",["x509","-in",cert,"-pubkey","-noout"])})).digest("base64")]:[];
 async function account(role,persistent=false){
   const userDataDir=persistent?join(root,"offline-note-browser-profile"):undefined;
   const context=userDataDir
-    ? await chromium.launchPersistentContext(userDataDir,{headless:true,viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:process.argv.includes("--pwa-proof")?"allow":"block",permissions:["clipboard-read","clipboard-write"]})
-    : await browser.newContext({viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:process.argv.includes("--pwa-proof")?"allow":"block",permissions:["clipboard-read","clipboard-write"]});
+    ? await chromium.launchPersistentContext(userDataDir,{headless:true,viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:pwaEnabled?"allow":"block",args:pwaLaunchArgs(),permissions:["clipboard-read","clipboard-write"]})
+    : await browser.newContext({viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:pwaEnabled?"allow":"block",args:pwaLaunchArgs(),permissions:["clipboard-read","clipboard-write"]});
   if(userDataDir)persistentContexts.add(context);
   await context.route("**/*",route=>{
     const u=new URL(route.request().url());
@@ -206,10 +214,11 @@ async function account(role,persistent=false){
   });
   return {context,page,identity,userDataDir};
 }
-async function restartOwnerProfile(owner){
+async function restartOwnerProfile(owner,offline=false){
   await owner.context.close();persistentContexts.delete(owner.context);
-  const context=await chromium.launchPersistentContext(owner.userDataDir,{headless:true,viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:process.argv.includes("--pwa-proof")?"allow":"block",permissions:["clipboard-read","clipboard-write"]});
+  const context=await chromium.launchPersistentContext(owner.userDataDir,{headless:true,viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:pwaEnabled?"allow":"block",args:pwaLaunchArgs(),permissions:["clipboard-read","clipboard-write"]});
   persistentContexts.add(context);
+  if(offline)await context.setOffline(true);
   await context.route("**/*",route=>{
     const u=new URL(route.request().url());
     return u.origin===origin||["data:","blob:"].includes(u.protocol)?route.continue():route.abort();
@@ -220,6 +229,12 @@ async function restartOwnerProfile(owner){
   page.on("response",response=>{const u=new URL(response.url());if(u.origin===origin&&response.status()>=400)console.log("LOCAL_BROWSER_HTTP",response.status(),safeRequestPath(response.url()));});
   const cdp=await context.newCDPSession(page);await cdp.send("WebAuthn.enable");
   await cdp.send("WebAuthn.addVirtualAuthenticator",{options:{protocol:"ctap2",transport:"internal",hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+  if(offline){
+    await context.setOffline(true);
+    await cdp.send("Network.enable");
+    await cdp.send("Network.emulateNetworkConditions",{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+    owner.offlineCdp=cdp;
+  }
   owner.context=context;owner.page=page;
   return page;
 }
@@ -1251,13 +1266,37 @@ async function runRestoreRehearsal(board,owner,recipient){
   console.log("STOPPED_STORE_RESTORE_PASS",JSON.stringify(result));
 }
 
+async function runPaginationFixture(paginationOwner,paginationBoard,closePages=[]){
+    const ids=Array.from({length:501},()=>randomUUID());
+    await Promise.all([...closePages,paginationOwner.page].map(page=>page.goto("about:blank")));
+    stage="pagination: seed known IDs in closed disposable store";
+    const template=JSON.parse(await readFile(join(patchboard,"packages/jazz-schema/canvas-note-templates.json"),"utf8")).rectangle;
+    await offline(async db=>{
+      const tx=await db.serializableTransaction(tx=>{
+        ids.forEach((id,index)=>{
+          const payload=structuredClone(template);
+          Object.assign(payload,{id,graphUid:paginationBoard,label:{markdown:"Fixture "+index},content:{markdown:"Synthetic note"}});
+          payload.properties.nodePosition.position={x:(index%25)*400,y:Math.floor(index/25)*260};
+          tx.insert(app.canvasEntities,{boardId:paginationBoard,kind:"node",payload,version:1,updatedBy:paginationOwner.identity.accountId},{id});
+        });
+      });
+      await tx.wait({timeoutMs:10000});
+    });
+    stage="pagination: compare real native agent and external MCP";
+    await navigateStyled(paginationOwner.page,origin+"/boards");
+    await expect(paginationOwner.page.getByRole("button",{name:"Create board",exact:true})).toBeVisible(options);
+    const pagination=await canvasPaginationProof({owner:paginationOwner,board:paginationBoard,origin,expectedIds:ids,authorize,connect,success});
+    await writeFile(join(evidence,"diagnostics","canvas-pagination-result.json"),JSON.stringify(pagination,null,2));
+  return pagination;
+}
+
 let stage="startup";
 try{
   await execute("pnpm",["auth:migrate:private"],patchboard);
   await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
-  const pwaArgs=process.argv.includes("--pwa-proof")?["--ignore-certificate-errors-spki-list="+createHash("sha256").update(execFileSync("openssl",["pkey","-pubin","-outform","DER"],{input:execFileSync("openssl",["x509","-in",cert,"-pubkey","-noout"])})).digest("base64")]:[];
+  const pwaArgs=pwaLaunchArgs();
   browser=await chromium.launch(helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",args:["--no-first-run","--no-default-browser-check","--disable-background-networking",...pwaArgs]}:{headless:true,args:pwaArgs});
-  const owner=await account("Owner",offlineNote||process.argv.includes("--local-board-adoption")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
+  const owner=await account("Owner",offlineNote||process.argv.includes("--local-board-adoption")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
   if(other)assert.notEqual(owner.identity.id,other.identity.id);
   stage="create native board: submit and verify POST 201";
   const createdBoard=op.waitForResponse(r=>r.url().endsWith("/api/boards")&&r.request().method()==="POST");
@@ -1301,26 +1340,7 @@ try{
     const paginationOwner=await account("Pagination Owner");
     const fresh=await api(paginationOwner.page,"boards",{title:"Fresh 501-ID fixture"});
     assert.equal(fresh.status,201);
-    const paginationBoard=fresh.body.board_id,ids=Array.from({length:501},()=>randomUUID());
-    await Promise.all([op,np,diagramOwner.page,diagramEditor.page,paginationOwner.page].map(page=>page.goto("about:blank")));
-    stage="pagination: seed known IDs in closed disposable store";
-    const template=JSON.parse(await readFile(join(patchboard,"packages/jazz-schema/canvas-note-templates.json"),"utf8")).rectangle;
-    await offline(async db=>{
-      const tx=await db.serializableTransaction(tx=>{
-        ids.forEach((id,index)=>{
-          const payload=structuredClone(template);
-          Object.assign(payload,{id,graphUid:paginationBoard,label:{markdown:"Fixture "+index},content:{markdown:"Synthetic note"}});
-          payload.properties.nodePosition.position={x:(index%25)*400,y:Math.floor(index/25)*260};
-          tx.insert(app.canvasEntities,{boardId:paginationBoard,kind:"node",payload,version:1,updatedBy:paginationOwner.identity.accountId},{id});
-        });
-      });
-      await tx.wait({timeoutMs:10000});
-    });
-    stage="pagination: compare real native agent and external MCP";
-    await navigateStyled(paginationOwner.page,origin+"/boards");
-    await expect(paginationOwner.page.getByRole("button",{name:"Create board",exact:true})).toBeVisible(options);
-    const pagination=await canvasPaginationProof({owner:paginationOwner,board:paginationBoard,origin,expectedIds:ids,authorize,connect,success});
-    await writeFile(join(evidence,"diagnostics","canvas-pagination-result.json"),JSON.stringify(pagination,null,2));
+    await runPaginationFixture(paginationOwner,fresh.body.board_id,[op,np,diagramOwner.page,diagramEditor.page]);
   }else if(typedAssistant){
     stage="typed assistant QA profile";
     await nativeTypedDataProof({board,owner,origin,authorize,connect,success,api});
@@ -1361,7 +1381,8 @@ try{
       importedLegacyId:legacyMcp.note_id});
     console.log("NATIVE_LEGACY_MIGRATION_PASS",JSON.stringify({legacyNativeAndMcpCreate:true,offlineCli:true,imported:2,secondRunDuplicates:0,originalReceiptReplay:true,exactNativeMcpReadback:true}));
   }else if(offlineNote){
-    await runOfflineNoteProof({owner,editor:other,board,origin,api,authorize,connect,success,save,evidence,restartOwner:()=>restartOwnerProfile(owner)});
+    if(offlineNoteConflict)await runOfflineNoteConflictProof({owner,editor:other,board,origin,api,authorize,connect,success,save,evidence,diagnostics,restartOwner:()=>restartOwnerProfile(owner)});
+    else await runOfflineNoteProof({owner,editor:other,board,origin,api,authorize,connect,success,save,evidence,restartOwner:()=>restartOwnerProfile(owner)});
   }else if(rowEditing){
     await runNativeRowEditing(board,owner,other,await account("Viewer"));
   }else if(sharedMiniAppState){
@@ -1371,7 +1392,8 @@ try{
     stage="three-client passive note";
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
-    if(process.argv.includes("--selection-draw"))await selectionDrawProof({owner,viewer:await account("Drawing Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
+    if(process.argv.includes("--canvas-pagination"))await runPaginationFixture(owner,board);
+    else if(process.argv.includes("--selection-draw"))await selectionDrawProof({owner,viewer:await account("Drawing Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
     else if(process.argv.includes("--mini-app-lifecycle"))await miniAppLifecycleProof({owner,editor:await account("Lifecycle Editor"),viewer:await account("Lifecycle Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
     else if(process.argv.includes("--local-board-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});
     else if(process.argv.includes("--board-deletion"))await boardDeletionProof({owner,editor:await account("Deletion Editor"),viewer:await account("Deletion Viewer"),board,origin,api,authorize,connect,success,save});
@@ -1388,6 +1410,16 @@ try{
     else if(process.argv.includes("--image-assets"))await imageAssetProof({owner,viewer:await account("Image Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--board-title"))await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--nested-sheet"))await nestedSheetProof({owner,viewer:await account("Sheet Viewer"),board,origin,api,authorize,connect,success,save,evidence});
+    else if(process.argv.includes("--offline-position")){
+      const editor=await account("Offline Position Editor",true);
+      await offlinePositionProof({owner,editor,viewer:await account("Offline Position Viewer"),board,origin,api,authorize,connect,success,save,evidence,restartEditor:(offline)=>restartOwnerProfile(editor,offline)});
+    }
+    else if(process.argv.includes("--offline-markdown-edit")){
+      const editor=await account("Offline Markdown Editor",true);
+      await offlineMarkdownEditProof({owner,editor,viewer:await account("Offline Markdown Viewer"),board,origin,api,authorize,connect,success,save,evidence,restartEditor:(offline)=>restartOwnerProfile(editor,offline)});
+    }
+    else if(process.argv.includes("--offline-image-reader"))await offlineImageReaderProof({owner,other:await account("Offline Image Other"),board,origin,api,authorize,connect,success,save,evidence,restartOwner:(offline)=>restartOwnerProfile(owner,offline)});
+    else if(process.argv.includes("--offline-board-reader"))await offlineBoardReaderProof({owner,other:await account("Offline Other"),board,origin,api,authorize,connect,success,save,evidence,restartOwner:(offline)=>restartOwnerProfile(owner,offline)});
     else if(process.argv.includes("--pwa-proof"))await pwaProof({browser,owner,board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--runnable-format"))await runnableFormatProof({browser,owner,board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--sprint-workspace"))await sprintWorkspaceProof({browser,owner,board,origin,api,save,evidence});

@@ -66,6 +66,16 @@ export async function canvasPaginationProof({owner,board,origin,expectedIds,auth
     await route.fulfill({contentType:"text/event-stream",body:"data: "+JSON.stringify({choices:[{delta}]})+"\n\ndata: [DONE]\n\n"});
     }catch(error){errors.push(safeException(error));await route.fulfill({status:400,contentType:"application/json",body:JSON.stringify({error:{message:"Fixture assertion failed"}})});}
   };
+  const writeErrors=[];
+  const onResponse=async response=>{
+    if(response.url().endsWith("/api/assistant/threads/mutate")&&response.status()>=400){
+      const error=await response.json().catch(()=>({}));
+      const code=typeof error.error==="string"&&/^[A-Z_]{1,60}$/.test(error.error)?error.error:"OTHER";
+      const result={status:response.status(),code,bytes:Buffer.byteLength(response.request().postData()??"")};
+      writeErrors.push(result);console.error("PAGINATION_THREAD_WRITE_FAILED",JSON.stringify(result));
+    }
+  };
+  page.on("response",onResponse);
   await page.route(pagePattern,observeNative);
   await page.route(provider,script);
   try{
@@ -79,6 +89,7 @@ export async function canvasPaginationProof({owner,board,origin,expectedIds,auth
     await page.getByRole("button",{name:"Send",exact:true}).click();
     await expect(page.getByRole("log")).toContainText("501-ID page verification complete.",{timeout:60000});
     assert.deepEqual(errors,[]);
+    assert.deepEqual(writeErrors,[]);
     assert.equal(turn,4);
     assert.deepEqual(check(native),expected);
     assert.deepEqual(native,pages,"Native REST responses and MCP pages must match exactly");
@@ -87,5 +98,5 @@ export async function canvasPaginationProof({owner,board,origin,expectedIds,auth
     const result={fixture:501,defaultFirst:100,explicitFirst:500,final:1,nextOffset:null,uniqueIds:501,completeDefaultWalk:true,nativeMcpExactPages:true,modelReceivedAllIdsAndContinuation:true};
     console.log("CANVAS_PAGINATION_PASS",JSON.stringify(result));
     return result;
-  }finally{await page.unroute(provider,script);await page.unroute(pagePattern,observeNative);await client.close();}
+  }finally{page.off("response",onResponse);await page.unroute(provider,script);await page.unroute(pagePattern,observeNative);await client.close();}
 }

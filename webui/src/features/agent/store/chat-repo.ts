@@ -79,6 +79,7 @@ export class ChatRepo {
         context: prev?.context,
         contextTurnAt: prev?.contextTurnAt,
         contextTokenAt: prev?.contextTokenAt,
+        jazzContextPrefixHash: prev?.jazzContextPrefixHash,
         createdAt: prev?.createdAt ?? now,
         updatedAt: now,
       })
