@@ -64,7 +64,6 @@ async function assertSupportedExtras(stores:LocalStores,id:string){
 }
 function captureEntities(content:Awaited<ReturnType<BoardPersistence["capture"]>>["content"],id:string,documents:AdoptionDocument[]=[],images:readonly AdoptionImage[]=[],legacyImage=false){
   const entities=jazzAdoptionPayload(content,id,documents,images)
-  if(images.length&&documents.length)throw new Error("Image and document adoption cannot be combined")
   const imageIds=new Set(images.map(image=>image.entityId))
   if(entities.some(entry=>!ordinaryNote(entry)&&!(entry.kind==="node"&&entry.payload.type==="document"&&documents.some(doc=>doc.id===entry.payload.id))&&!(entry.kind==="node"&&entry.payload.type==="note"&&imageIds.has(String(entry.payload.id)))))throw new Error("Only ordinary root notes can be synced in this version. Your board is still local.")
   assertAdoptionSnapshotSize(entities,documents,images,legacyImage)
@@ -104,6 +103,7 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
     if(journal.initial.boardId!==boardId||journal.initial.actorId!==identity.accountId||journal.initial.title!==meta.title)
       throw new Error("The pending sync belongs to another account or title. Your board is still local.")
     adoptionCommandImages(journal.initial)
+    if(journal.initial.image!==undefined&&journal.initial.documents!==undefined)throw new Error("Legacy image adoption commands cannot contain documents")
     await assertAccount(identity)
     const receipt=await post<JazzAdoptionReceipt>("",journal.initial)
     if(receipt.adopted!==true||receipt.boardId!==boardId||receipt.capturedSeq!==journal.initial.capturedSeq||

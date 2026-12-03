@@ -58,8 +58,8 @@ export type JazzBoardAdoptionDependencies = {
   hasExclusiveWriterFence: () => boolean
   withWriterFence: <T>(run: () => Promise<T>) => Promise<T>
   flushPersistence: () => Promise<void>
-  capture: () => Promise<{ content: BoardContent; seq: number }>
-  current: () => Promise<{ content: BoardContent; seq: number }>
+  capture: () => Promise<{ content: BoardContent; seq: number; documents?: AdoptionDocument[] }>
+  current: () => Promise<{ content: BoardContent; seq: number; documents?: AdoptionDocument[] }>
   requestId: () => string
   loadJournal: () => Promise<JazzAdoptionJournal | undefined>
   saveJournal: (journal: JazzAdoptionJournal) => Promise<void>
@@ -125,7 +125,6 @@ export function jazzAdoptionPayload(content: BoardContent, boardId: string, docu
     entities.push({ kind: "node", payload:JSON.parse(JSON.stringify(payload)) as CanvasPayload })
   }
   if(imageById.size)throw new Error("Local image has no matching canvas node")
-  if(images.length&&documents.length)throw new Error("Image and document adoption cannot be combined")
   if(docs.size)throw new Error("Local document has no matching canvas node")
   for (const edge of content.edges) {
     const link = edgeToLink(edge, nodes)
@@ -152,17 +151,20 @@ export async function adoptCapturedJazzBoard(deps: JazzBoardAdoptionDependencies
         if (finalCapture.content.nodes.some(node => {const parent=(node.data as Partial<NoteNodeData>|undefined)?.parentId;return parent!=null&&!finalCapture.content.nodes.some(candidate=>String(candidate.id)===parent)}))
           throw new Error("This local snapshot contains a nested page whose parent is missing")
         const images=await serializeCapturedImages(finalCapture.content, deps.boardId)
-        const entities=jazzAdoptionPayload(finalCapture.content, deps.boardId, [], images)
-        assertAdoptionSnapshotSize(entities,[],images)
+        const documents=finalCapture.documents??[]
+        const entities=jazzAdoptionPayload(finalCapture.content, deps.boardId, documents, images)
+        assertAdoptionSnapshotSize(entities,documents,images)
         const command: JazzAdoptionCommand = Object.freeze({
           boardId: deps.boardId, actorId: deps.actorId, title: deps.title.trim(),
           requestId: deps.requestId(), capturedSeq: finalCapture.seq,
-          entities, ...(images.length?{images}:{}),
+          entities, ...(documents.length?{documents}:{}), ...(images.length?{images}:{}),
         })
         journal = { command, contentFingerprint: stableJson(finalCapture.content), state: "pending" }
         await deps.saveJournal(journal)
       }
       adoptionCommandImages(journal.command)
+      if(journal.command.image!==undefined&&journal.command.documents!==undefined)
+        throw new Error("Legacy image adoption commands cannot contain documents")
       if(journal.command.boardId!==deps.boardId||journal.command.actorId!==deps.actorId)
         throw new Error("Adoption journal belongs to another account or board")
       const receipt = await deps.send(structuredClone(journal.command))
@@ -173,10 +175,11 @@ export async function adoptCapturedJazzBoard(deps: JazzBoardAdoptionDependencies
       const latest = await deps.current()
       const changed = {status:"blocked",reason:"newer-local-edits",message:"Local content changed after the confirmed capture. Keep this board local and reconcile before retrying."} as const
       if(latest.seq!==journal.command.capturedSeq||stableJson(latest.content)!==journal.contentFingerprint)return changed
+      if(stableJson(latest.documents??[])!==stableJson(journal.command.documents??[]))return changed
       const expectedImages=await serializeCapturedImages(latest.content,deps.boardId)
       const storedImages=adoptionCommandImages(journal.command)
       if(stableJson(expectedImages)!==stableJson(storedImages))return changed
-      const expectedEntities=jazzAdoptionPayload(latest.content,deps.boardId,[],expectedImages)
+      const expectedEntities=jazzAdoptionPayload(latest.content,deps.boardId,latest.documents??[],expectedImages)
       if(stableJson(expectedEntities)!==stableJson(journal.command.entities))return changed
       await deps.saveJournal({ ...journal, state: "confirmed" })
       await deps.confirmRegistryFlip(receipt)
@@ -219,8 +222,12 @@ export async function serializeCapturedImages(content:BoardContent,boardId:strin
 
 /** Enforce the exact serialized snapshot limit before persisting a command. */
 export function assertAdoptionSnapshotSize(entities:JazzAdoptionCommand["entities"],documents:AdoptionDocument[]=[],images:readonly AdoptionImage[]=[],legacyImage=false){
-  if(legacyImage&&images.length!==1)throw new Error("Invalid legacy image capture")
-  if(entities.length>500||new TextEncoder().encode(JSON.stringify(images.length?(legacyImage?{entities,image:images[0]}:{entities,images}):documents.length?{entities,documents}:entities)).byteLength>2*1024*1024)
+  if(legacyImage&&(images.length!==1||documents.length>0))throw new Error("Invalid legacy image capture")
+  const shape=legacyImage?{entities,image:images[0]}:
+    images.length&&documents.length?{entities,documents,images}:
+    images.length?{entities,images}:
+    documents.length?{entities,documents}:entities
+  if(entities.length>500||new TextEncoder().encode(JSON.stringify(shape)).byteLength>2*1024*1024)
     throw new Error("This board exceeds the supported sync size. Your board is still local.")
 }
 
@@ -240,7 +247,7 @@ export async function reconcileCapturedJazzBoardTail(deps: JazzBoardReconcileDep
       if (!deps.hasExclusiveWriterFence()) return { status: "blocked", reason: "fence-unavailable" } as const
       await deps.flushPersistence()
       let journal = await deps.loadReconcileJournal()
-      if(adoptionCommandImages(deps.initial).length)throw new Error("Image-bearing adoption tails cannot be reconciled yet")
+      if(deps.initial.documents!==undefined||adoptionCommandImages(deps.initial).length)throw new Error("Document/image-bearing adoption tails cannot be reconciled yet")
       if (!journal) {
         const capture = await deps.capture()
         if (capture.seq <= deps.previousCapturedSeq) throw new Error("Reconcile capture must advance beyond initial adoption")

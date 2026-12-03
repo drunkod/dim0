@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import type { BoardContent } from "@/features/board/model"
-import { adoptionCommandImages, serializeCapturedImages, adoptCapturedJazzBoard, jazzAdoptionPayload, reconcileCapturedJazzBoardTail, type JazzBoardAdoptionDependencies, type JazzAdoptionCommand, type JazzAdoptionReconcileJournal, type JazzBoardReconcileDependencies } from "./jazz-board-adoption"
+import { adoptionCommandImages, assertAdoptionSnapshotSize, serializeCapturedImages, adoptCapturedJazzBoard, jazzAdoptionPayload, reconcileCapturedJazzBoardTail, type JazzBoardAdoptionDependencies, type JazzAdoptionCommand, type JazzAdoptionReconcileJournal, type JazzBoardReconcileDependencies } from "./jazz-board-adoption"
 
 const board = (nodes: BoardContent["nodes"] = [], edges: BoardContent["edges"] = []): BoardContent => ({
   schemaVersion: 1 as BoardContent["schemaVersion"], nodes, edges, groups: [],
@@ -59,6 +59,76 @@ describe("Jazz board adoption", () => {
     expect(()=>jazzAdoptionPayload(board([document]),"board-id")).toThrow(/do not match/)
     expect(()=>jazzAdoptionPayload(board([]),"board-id",[sidecar])).toThrow(/no matching/)
     expect(()=>jazzAdoptionPayload(board([document]),"board-id",[{...sidecar,title:"wrong.md"}])).toThrow(/do not match/)
+  })
+
+  it("adopts mixed documents and images with canonical asset URLs and preserved IDs",async()=>{
+    const title="Mixed research.md",doc=node("doc-id",{noteType:"document",label:{markdown:title},properties:{status:{type:"keyword",value:"completed"}}})
+    const document={id:"doc-id",title,pages:1 as const,chunks:[{index:0,text:"The mixed quasar passage remains reproducible."}]}
+    const png=imageNode("z-png","image/png","iVBORw0KGgo="),jpeg=imageNode("a-jpeg","image/jpeg","/9j/AQID")
+    const content=board([doc,png,jpeg])
+    const {deps,getJournal}=makeDeps({capture:async()=>({content,seq:4,documents:[document]}),current:async()=>({content,seq:4,documents:[document]}),send:async command=>({boardId:command.boardId,adopted:true,capturedSeq:command.capturedSeq,entityCount:command.entities.length})})
+    expect(await adoptCapturedJazzBoard(deps)).toMatchObject({status:"adopted"})
+    const command=getJournal()?.command
+    expect(command?.entities.map(row=>row.payload.id)).toEqual(["doc-id","z-png","a-jpeg"])
+    expect(command?.documents).toEqual([document])
+    expect(command?.images?.map(image=>image.entityId)).toEqual(["a-jpeg","z-png"])
+    for(const image of command?.images??[]){
+      const payload=command?.entities.find(row=>row.payload.id===image.entityId)?.payload
+      expect((payload?.properties as {imageUrl:{image:{url:string}}}).imageUrl.image.url).toBe(`/patchboard-private/api/assets?board_id=board-id&asset_id=${image.assetId}`)
+    }
+  })
+
+  it("keeps legacy size shapes and allows mixed size shape",()=>{
+    const entities=jazzAdoptionPayload(board([node("a")]),"board-id")
+    expect(()=>assertAdoptionSnapshotSize(entities)).not.toThrow()
+    expect(()=>assertAdoptionSnapshotSize(entities,[],[{entityId:"a",mime:"image/png",base64:"x",sha256:"x",assetId:"x"}],true)).not.toThrow()
+    expect(()=>assertAdoptionSnapshotSize(entities,[{id:"doc",title:"d",pages:1,chunks:[{index:0,text:"x"}]}],[{entityId:"a",mime:"image/png",base64:"x",sha256:"x",assetId:"x"}],true)).toThrow(/legacy image/)
+  })
+
+  it("preserves mixed pending journal exactly across a structured clone without recapture",async()=>{
+    const title="Mixed research.md",doc=node("doc-id",{noteType:"document",label:{markdown:title},properties:{status:{type:"keyword",value:"completed"}}})
+    const document={id:"doc-id",title,pages:1 as const,chunks:[{index:0,text:"The mixed quasar passage remains reproducible."}]}
+    const content=board([doc,imageNode("img","image/png","iVBORw0KGgo="),imageNode("jpg","image/jpeg","/9j/AQID")]),shared={content,seq:4,documents:[document]}
+    let persisted: import("./jazz-board-adoption").JazzAdoptionJournal|undefined
+    const first=makeDeps({capture:async()=>shared,current:async()=>shared,loadJournal:async()=>persisted,saveJournal:async value=>{persisted=structuredClone(value)},send:async()=>{throw new Error("lost")}})
+    expect((await adoptCapturedJazzBoard(first.deps)).status).toBe("failed")
+    const original=structuredClone(persisted?.command)
+    const requestId=vi.fn(()=>"must-not-generate")
+    const second=makeDeps({requestId,capture:async()=>{throw new Error("must not recapture")},current:async()=>shared,loadJournal:async()=>structuredClone(persisted),saveJournal:async value=>{persisted=structuredClone(value)},send:async command=>{
+      expect(command).toEqual(original)
+      return {boardId:command.boardId,adopted:true,capturedSeq:command.capturedSeq,entityCount:command.entities.length}
+    }})
+    expect((await adoptCapturedJazzBoard(second.deps)).status).toBe("adopted")
+    expect(persisted?.command).toEqual(original)
+    expect(requestId).not.toHaveBeenCalled()
+  })
+
+  it("blocks registry flip when a mixed document or image changes",async()=>{
+    const title="Mixed research.md",document={id:"doc-id",title,pages:1 as const,chunks:[{index:0,text:"before"}]}
+    const doc=node("doc-id",{noteType:"document",label:{markdown:title},properties:{status:{type:"keyword",value:"completed"}}})
+    const content=board([doc,imageNode("img","image/png","iVBORw0KGgo=")])
+    for(const latest of [{content,seq:4,documents:[{...document,chunks:[{index:0,text:"after"}]}]},{content:board([doc,imageNode("img","image/png","iVBORw0KGgE=")]),seq:4,documents:[document]}]){
+      const {deps}=makeDeps({capture:async()=>({content,seq:4,documents:[document]}),current:async()=>latest,send:async command=>({boardId:command.boardId,adopted:true,capturedSeq:command.capturedSeq,entityCount:command.entities.length})})
+      expect(await adoptCapturedJazzBoard(deps)).toMatchObject({status:"blocked",reason:"newer-local-edits"})
+      expect(deps.confirmRegistryFlip).not.toHaveBeenCalled()
+    }
+  })
+
+  it("rejects mixed aggregate overflow before journaling or sending",async()=>{
+    const base64=btoa(String.fromCharCode(137,80,78,71,13,10,26,10)+"\0".repeat(900_000-8))
+    const documents=Array.from({length:3},(_,i)=>({id:"doc-"+i,title:"large-"+i+".md",pages:1 as const,chunks:Array.from({length:260},(_,index)=>({index,text:"x".repeat(1352)}))}))
+    const docs=documents.map(doc=>node(doc.id,{noteType:"document",label:{markdown:doc.title},properties:{status:{type:"keyword",value:"completed"}}}))
+    const content=board([...docs,imageNode("img","image/png",base64)])
+    const images=await serializeCapturedImages(content,"board-id")
+    const entities=jazzAdoptionPayload(content,"board-id",documents,images)
+    expect(()=>assertAdoptionSnapshotSize(entities.filter(row=>row.payload.type==="document"),documents)).not.toThrow()
+    expect(()=>assertAdoptionSnapshotSize(entities.filter(row=>row.payload.type==="note"),[],images)).not.toThrow()
+    expect(()=>assertAdoptionSnapshotSize(entities,documents,images)).toThrow(/exceeds the supported sync size/)
+    const {deps,getJournal}=makeDeps({capture:async()=>({content,seq:4,documents}),send:vi.fn()})
+    const result=await adoptCapturedJazzBoard(deps)
+    expect(result).toMatchObject({status:"failed",error:expect.objectContaining({message:expect.stringMatching(/exceeds the supported sync size/)})})
+    expect(getJournal()).toBeUndefined()
+    expect(deps.send).not.toHaveBeenCalled()
   })
 
   it("serializes multi-image PNG and JPEG sidecars in raw ID order and preserves identity",async()=>{
