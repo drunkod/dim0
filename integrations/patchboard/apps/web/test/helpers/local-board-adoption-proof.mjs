@@ -62,7 +62,13 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
       await expect.poll(folderFromOplog,opt).toBe(folderId);
       await a.getByRole("button",{name:"More actions",exact:true}).click();
       await a.getByRole("menuitem",{name:/^Sub-board/}).click();
-      await a.mouse.move(960,310);await a.mouse.down();await a.mouse.move(1200,570,{steps:10});await a.mouse.up();
+      await expect(a.getByRole("menu")).toHaveCount(0,opt);
+      // The More menu animates over the right-hand drag origin. Start on
+      // the blank left side, clear of the previous folder and menu chrome.
+      await a.mouse.move(270,310);
+      const pointerTarget=await a.evaluate(()=>{const el=document.elementFromPoint(270,310);return {tag:el?.tagName,className:typeof el?.className==="string"?el.className:"",menu:!!el?.closest("[role=menu]")}});
+      assert.equal(pointerTarget.menu,false);await save("second-folder-pointer-target",pointerTarget);
+      await a.mouse.down();await a.mouse.move(520,580,{steps:10});await a.mouse.up();
       const secondFolder=async()=>((await readLocal(a,id,"oplog"))??[]).flatMap(row=>row.batch.ops??[]).find(op=>op.type==="node.add"&&op.node.type==="folder"&&op.node.id!==folderId)?.node?.id??null;
       await expect.poll(secondFolder,opt).not.toBeNull();targetFolderId=await secondFolder();assert.notEqual(folderId,targetFolderId);
     }
