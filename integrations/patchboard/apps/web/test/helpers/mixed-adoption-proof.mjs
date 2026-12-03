@@ -4,11 +4,20 @@ import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
 import {fulfillContextSummary} from "./context-summary-fixture.mjs";
 
-export async function mixedAdoptionProof({owner,viewer,origin,api,authorize,connect,success,save,restartOwner}){
-  const opt={timeout:30000},title="Mixed adoption rehearsal",fileName="Mixed research.md";
+export async function mixedAdoptionProof({owner,viewer,origin,api,authorize,connect,success,save,restartOwner,recoverTail=false}){
+  const opt={timeout:30000},title=recoverTail?"Mixed adoption tail rehearsal":"Mixed adoption rehearsal",fileName="Mixed research.md";
   const passage="The mixed quasar passage remains reproducible.";
   const dir=origin+"/boards",endpoint="**/patchboard-private/api/boards/adopt";
-  let a=owner.page,reader,first,receipt;
+  let a=owner.page,b,reader,first,receipt,releaseCommit,tailCommand,tailReceipt,tailReplay;
+  const initialBody="Before mixed tail",editedBody="After mixed tail",count=recoverTail?4:3;
+  const gate=recoverTail?new Promise(resolve=>{releaseCommit=resolve}):Promise.resolve();
+  const edit=async(target,body,existing)=>{
+    if(existing)await target.getByText(existing,{exact:true}).dblclick();
+    else await target.getByTitle("Double-click to edit",{exact:true}).dblclick();
+    const editor=target.locator(".ProseMirror[contenteditable=true]");
+    await editor.click();await editor.press("ControlOrMeta+a");await editor.press("Backspace");await editor.fill(body);
+    await expect(editor).toHaveText(body,opt);await editor.press("Escape");await expect(target.getByText(body,{exact:true})).toBeVisible(opt);
+  };
   const list=()=>a.getByRole("list",{name:"On this device"});
   /** Read durable board records and board-indexed document content from local storage. */
   const readLocal=(store,id)=>a.evaluate(async({store,id})=>{
@@ -48,7 +57,12 @@ export async function mixedAdoptionProof({owner,viewer,origin,api,authorize,conn
     await navigateStyled(a,dir);
     await list().getByText("New Board",{exact:true}).click();
     await expect(a).toHaveURL(/\/local\/.+/,opt);
-    const id=new URL(a.url()).pathname.split("/")[2];
+    const localUrl=a.url(),id=new URL(localUrl).pathname.split("/")[2];
+    if(recoverTail){
+      await a.getByRole("button",{name:"Note",exact:true}).click();
+      await a.mouse.move(580,310);await a.mouse.down();await a.mouse.move(920,540,{steps:10});await a.mouse.up();
+      await edit(a,initialBody);await expect.poll(async()=>JSON.stringify(await readLocal("oplog",id)),opt).toContain(initialBody);
+    }
     await a.getByRole("button",{name:"More actions",exact:true}).click();
     await a.getByRole("menuitem",{name:/^Document/}).click();
     const dialog=a.getByRole("dialog",{name:"Upload a document"});
@@ -94,11 +108,20 @@ export async function mixedAdoptionProof({owner,viewer,origin,api,authorize,conn
     const promote=async()=>{await card().hover();await card().getByRole("button",{name:/^(Enable|Resume) sync$/}).click()};
     await a.route(endpoint,async route=>{
       first=route.request().postDataJSON();const response=await route.fetch();
-      receipt={status:response.status(),body:await response.json()};await route.abort("failed").catch(()=>{});
+      receipt={status:response.status(),body:await response.json()};await gate;await route.abort("failed").catch(()=>{});
     });
-    await promote();await expect.poll(()=>receipt?.status,opt).toBe(200);await expect(a.getByRole("alert")).toBeVisible(opt);
+    await promote();await expect.poll(()=>receipt?.status,opt).toBe(200);
+    const ordinary=recoverTail?first.entities.find(row=>row.payload.content?.markdown===initialBody):undefined;
+    if(recoverTail){
+      assert.ok(ordinary);b=await owner.context.newPage();await navigateStyled(b,localUrl);
+      await expect(b.getByText(initialBody,{exact:true})).toBeVisible(opt);await edit(b,editedBody,initialBody);
+      await expect.poll(async()=>JSON.stringify(await readLocal("oplog",id)),opt).toContain(editedBody);
+      assert.ok((await readLocal("oplog",id)).some(row=>row.seq>first.capturedSeq));
+      await b.close();b=undefined;releaseCommit();
+    }
+    await expect(a.getByRole("alert")).toBeVisible(opt);
     assert.equal(first.boardId,id);assert.equal(first.title,title);assert.match(first.requestId,/^[A-Za-z0-9_-]{1,128}$/);
-    assert.equal(first.entities.length,3);assert.equal(first.image,undefined);assert.equal(first.images.length,2);
+    assert.equal(first.entities.length,count);assert.equal(first.image,undefined);assert.equal(first.images.length,2);
     assert.deepEqual(first.documents,[{id:doc.id,title:doc.title,pages:1,chunks:[{index:0,text:passage}]}]);
     const documentEntity=first.entities.find(row=>row.payload.id===doc.id);assert.ok(documentEntity);
     assert.equal(documentEntity.payload.type,"document");
@@ -120,17 +143,39 @@ export async function mixedAdoptionProof({owner,viewer,origin,api,authorize,conn
     const replays=[];let replayResponse;
     await a.route(endpoint,async route=>{
       replays.push(route.request().postDataJSON());const response=await route.fetch();
-      replayResponse={status:response.status(),body:await response.json()};await route.abort("failed").catch(()=>{});
+      replayResponse={status:response.status(),body:await response.json()};
+      if(recoverTail)await route.fulfill({response});else await route.abort("failed").catch(()=>{});
+    });
+    if(recoverTail)await a.route(endpoint+"/reconcile",async route=>{
+      tailCommand=route.request().postDataJSON();const response=await route.fetch();
+      tailReceipt={status:response.status(),body:await response.json()};await route.abort("failed").catch(()=>{});
     });
     await promote();await expect.poll(()=>replayResponse?.status,opt).toBe(200);await expect(a.getByRole("alert")).toBeVisible(opt);
     assert.deepEqual(replays,[first]);assert.equal(replayResponse.body.replayed,true);
     assert.deepEqual((await readLocal("sync_meta",id)).jazzAdoption.initial,first);assert.equal((await readLocal("boards",id)).kind,"local-only");
+    if(recoverTail){
+      assert.equal(tailReceipt?.status,200);assert.equal(tailReceipt.body.replayed,false);
+      assert.deepEqual(tailCommand.initial,first);
+      assert.equal(tailCommand.previousCapturedSeq,first.capturedSeq);
+      assert.equal(tailCommand.entities.length,count);
+      assert.equal(tailCommand.entities.find(row=>row.payload.id===ordinary.payload.id).payload.content.markdown,editedBody);
+      const protectedIds=new Set([doc.id,...first.images.map(image=>image.entityId)]);
+      for(const row of first.entities.filter(row=>protectedIds.has(row.payload.id)))assert.deepEqual(tailCommand.entities.find(next=>next.payload.id===row.payload.id),row);
+      assert.deepEqual((await readLocal("sync_meta",id)).jazzAdoption.pending.command,tailCommand);
+      const canonical=(await api(a,"canvas?board_id="+id)).body.entities;
+      assert.equal(canonical.find(row=>row.id===ordinary.payload.id).version,2);
+      assert.ok(canonical.filter(row=>protectedIds.has(row.id)).every(row=>row.version===1));
+    }
 
     a=await restartOwner();await navigateStyled(a,dir);assert.equal((await api(a,"me")).body.signedIn,true);await expect(card()).toBeVisible(opt);
     const finalReplays=[];let finalResponse;
     await a.route(endpoint,async route=>{finalReplays.push(route.request().postDataJSON());const response=await route.fetch();finalResponse={status:response.status(),body:await response.json()};await route.fulfill({response})});
+    if(recoverTail)await a.route(endpoint+"/reconcile",async route=>{
+      assert.deepEqual(route.request().postDataJSON(),tailCommand);const response=await route.fetch();tailReplay={status:response.status(),body:await response.json()};await route.fulfill({response});
+    });
     await promote();await expect(a).toHaveURL(dir+"/"+id,opt);assert.deepEqual(finalReplays,[first]);
-    assert.equal(finalResponse.status,200);assert.equal(finalResponse.body.replayed,true);assert.equal(finalResponse.body.entityCount,3);
+    if(recoverTail){assert.equal(tailReplay?.status,200);assert.equal(tailReplay.body.replayed,true);assert.equal(tailReplay.body.receiptId,tailReceipt.body.receiptId);assert.equal(tailReplay.body.snapshotHash,tailReceipt.body.snapshotHash);}
+    assert.equal(finalResponse.status,200);assert.equal(finalResponse.body.replayed,true);assert.equal(finalResponse.body.entityCount,count);
     assert.equal((await readLocal("boards",id)).kind,"synced");
 
     const assetPaths=sorted.map(image=>first.entities.find(row=>row.payload.id===image.id).payload.properties.imageUrl.image.url);
@@ -140,7 +185,8 @@ export async function mixedAdoptionProof({owner,viewer,origin,api,authorize,conn
     assert.equal((await api(viewer.page,"join",{board_id:id,token})).status,200);
     reader=await connect(await authorize(viewer,id,"board:read","Mixed adoption independent QA"));
     const call=(name,args)=>reader.callTool({name,arguments:{board_id:id,...args}}).then(success);
-    const entities=(await call("list_canvas_entities",{limit:500})).entities;assert.equal(entities.length,3);
+    const entities=(await call("list_canvas_entities",{limit:500})).entities;assert.equal(entities.length,count);
+    if(recoverTail){const remote=await call("get_canvas_entity",{entity_id:ordinary.payload.id});assert.equal(remote.version,2);assert.equal(remote.payload.content.markdown,editedBody);}
     const remoteDoc=await call("get_canvas_entity",{entity_id:doc.id});
     assert.equal(remoteDoc.payload.id,doc.id);assert.equal(remoteDoc.payload.type,"document");assert.equal(remoteDoc.version,1);
     const citation=await call("doc_search",{query:"quasar"});
@@ -189,11 +235,12 @@ export async function mixedAdoptionProof({owner,viewer,origin,api,authorize,conn
     await a.getByRole("button",{name:"Send",exact:true}).click();
     await expect(a.getByRole("log")).toContainText("Mixed adopted document citation parity complete.",opt);assert.equal(turn,2);
     assert.equal((await api(a,"boards")).body.boards.filter(row=>row.board_id===id).length,1);
-    await save("mixed-adoption-result",{
+    await save(recoverTail?"mixed-adoption-tail-result":"mixed-adoption-result",{
       boardId:id,documentId:doc.id,images:evidence,citation: citation.results[0],requestId:first.requestId,
       requestReplay:true,lostResponseAfterCommit:true,twoRestarts:true,secondReplayLostResponse:true,
       oneBoard:true,oneDocument:true,twoImages:true,independentViewerBytes:true,independentMcp:true,nativeMcpCitationParity:true,
+      ...(recoverTail?{secondTabEdit:true,tailResponseLostAndReplayed:true,noteId:ordinary.payload.id,noteVersion:2,tailRequestId:tailCommand.requestId,tailReceiptId:tailReceipt.body.receiptId}:{}),
     });
-    console.log("MIXED_ADOPTION_PASS",id,doc.id,JSON.stringify(evidence));
-  }finally{await reader?.close()}
+    console.log(recoverTail?"MIXED_ADOPTION_TAIL_PASS":"MIXED_ADOPTION_PASS",id,doc.id,JSON.stringify(evidence));
+  }finally{releaseCommit?.();await b?.close();await reader?.close()}
 }

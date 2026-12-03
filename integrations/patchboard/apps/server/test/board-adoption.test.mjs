@@ -297,3 +297,63 @@ test("atomically adopts mixed documents and images with exact citations, authori
     await server.close();server=await open();assert.deepEqual(await adoptCapturedBoard(server.db,input),{...receipt,replayed:true});
   }finally{await server.close();await rm(path,{recursive:true,force:true});}
 });
+
+test("reconciles an asset-bearing adoption with one ordinary markdown tail and immutable assets",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"jazz-mixed-adoption-tail-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();let server=await open();
+  const boardId=uid(),actorId=uid(),docId=uid(),ids=[uid(),uid()].sort(),ordinaryId=uid();
+  const {createHash}=await import("node:crypto");
+  const makeImage=(entityId,mime,bytes)=>{const sha256=createHash("sha256").update(bytes).digest("hex"),hex=createHash("sha256").update(`dim0.canvas-asset.v1:${boardId}:${sha256}`).digest("hex").slice(0,32).split("");hex[12]="5";hex[16]=((parseInt(hex[16],16)&3)|8).toString(16);const raw=hex.join(""),assetId=`${raw.slice(0,8)}-${raw.slice(8,12)}-${raw.slice(12,16)}-${raw.slice(16,20)}-${raw.slice(20)}`;return{entityId,mime,base64:bytes.toString("base64"),sha256,assetId,url:`/patchboard-private/api/assets?board_id=${boardId}&asset_id=${assetId}`};};
+  const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAWJVMogAAAAASUVORK5CYII=","base64"),jpeg=Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==","base64");
+  const first=makeImage(ids[0],"image/png",png),second=makeImage(ids[1],"image/jpeg",jpeg),title="Mixed research.md",passage="The mixed quasar passage remains reproducible.";
+  const document={id:docId,title,pages:1,chunks:[{index:0,text:passage}]},images=[first,second].map(({url,...sidecar})=>sidecar);
+  const imageNode=image=>({kind:"node",payload:note(boardId,image.entityId,{type:"note",label:{markdown:image.entityId},style:{type:"image"},properties:{imageUrl:{type:"image",image:{url:image.url}}}})});
+  const docNode={kind:"node",payload:note(boardId,docId,{type:"document",label:{markdown:title},properties:{nodePosition:{type:"position",position:{x:2,y:3}},status:{type:"keyword",value:"completed"}}})};
+  const ordinary=note(boardId,ordinaryId,{content:{markdown:"Before mixed tail"}});
+  const initial={boardId,actorId,title:"Mixed tail board",requestId:"mixed_tail_adopt",capturedSeq:4,
+    entities:[{kind:"node",payload:ordinary},docNode,imageNode(first),imageNode(second)],documents:[document],images};
+  const wire=payload=>({kind:"node",version:1,payload:{...payload,version:1}});
+  const baseline=[ordinary,docNode.payload,imageNode(first).payload,imageNode(second).payload].map(wire).sort((a,b)=>a.payload.id.localeCompare(b.payload.id));
+  const after={...ordinary,content:{markdown:"After mixed tail"}};
+  const command={initial,previousCapturedSeq:4,previous:baseline,capturedSeq:6,requestId:"mixed_tail_6",entities:[after,docNode.payload,imageNode(first).payload,imageNode(second).payload].map(payload=>({kind:"node",payload}))};
+  try{
+    await adoptCapturedBoard(server.db,initial);
+    const originalReceipt=await server.db.one(app.boardAdoptionReceipts.where({id:boardId}));
+    const beforeText=await server.db.one(app.canvasDocumentTexts.where({id:docId}));
+    const beforeImages=await Promise.all([first,second].map(image=>readCanvasAsset(server.db,boardId,actorId,image.assetId)));
+    const committed=await reconcileBoardAdoptionTail(server.db,command);assert.equal(committed.replayed,false);
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,command),{...committed,replayed:true});
+    const rows=await listCanvasEntities(server.db,boardId,actorId);
+    assert.equal(rows.find(row=>row.id===ordinaryId).payload.content.markdown,"After mixed tail");
+    assert.equal(rows.find(row=>row.id===ordinaryId).version,2);
+    const cite=await searchCanvasDocuments(server.db,boardId,actorId,{query:"quasar"});
+    assert.deepEqual(cite.results,[{docId,docTitle:title,chunkId:docId+"#0",text:passage,documentVersion:1,entityVersion:1}]);
+    assert.ok(rows.filter(row=>row.id!==ordinaryId).every(row=>row.version===1&&row.payload.version===1));
+    assert.deepEqual(await server.db.one(app.canvasDocumentTexts.where({id:docId})),beforeText);
+    for(let index=0;index<2;index++)assert.deepEqual(Buffer.from((await readCanvasAsset(server.db,boardId,actorId,[first,second][index].assetId)).bytes),Buffer.from(beforeImages[index].bytes));
+    assert.deepEqual(await server.db.one(app.boardAdoptionReceipts.where({id:boardId})),originalReceipt);
+    const rejected=[
+      {...command,requestId:"protected_change",entities:command.entities.map(entry=>entry.payload.id===docId?{...entry,payload:{...entry.payload,label:{markdown:"Changed title"}}}:entry)},
+      {...command,requestId:"added",entities:[...command.entities,{kind:"node",payload:note(boardId,uid())}]},
+      {...command,requestId:"deleted",entities:command.entities.slice(1)},
+      {...command,requestId:"two_bodies",entities:command.entities.map(entry=>entry.payload.id===ordinaryId?entry:{...entry,payload:entry.payload.id===first.entityId?{...entry.payload,content:{markdown:"also changed"}}:entry.payload})},
+      {...command,initial:{...initial,images:[images[0],{...images[1],sha256:"0".repeat(64)}]},requestId:"altered_sidecar"},
+    ];
+    for(const value of rejected)await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,value),CanvasInvalid);
+    const latest=rows.map(({kind,version,payload})=>({kind,version,payload}));
+    const secondCommand={...command,previousCapturedSeq:6,previous:latest,capturedSeq:7,requestId:"second_tail",
+      entities:command.entities.map(entry=>entry.payload.id===ordinaryId?{...entry,payload:{...entry.payload,content:{markdown:"Second tail"}}}:entry)};
+    const secondReceipt=await reconcileBoardAdoptionTail(server.db,secondCommand);
+    assert.equal(secondReceipt.replayed,false);
+    const secondRows=await listCanvasEntities(server.db,boardId,actorId);
+    assert.equal(secondRows.find(row=>row.id===ordinaryId).version,3);
+    const thirdCommand={...secondCommand,previousCapturedSeq:7,previous:secondRows.map(({kind,version,payload})=>({kind,version,payload})),capturedSeq:8,requestId:"third_tail",
+      entities:command.entities.map(entry=>entry.payload.id===ordinaryId?{...entry,payload:{...entry.payload,content:{markdown:"Third local tail"}}}:entry)};
+    const remote=await server.db.serializableTransaction(async tx=>{const row=await tx.one(app.canvasEntities.where({id:ordinaryId}));const version=row.version+1;const payload={...row.payload,version,content:{markdown:"Remote winner"}};tx.update(app.canvasEntities,ordinaryId,{payload,version,updatedBy:actorId});});await remote.wait({tier:"global"});
+    const preConflict={entities:await server.db.all(app.canvasEntities.where({boardId})),receipts:await server.db.all(app.canvasBatchReceipts.where({boardId})),assets:await server.db.all(app.canvasAssets.where({boardId})),chunks:await server.db.all(app.canvasAssetChunks.where({boardId})),texts:await server.db.all(app.canvasDocumentTexts.where({boardId}))};
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,thirdCommand),CanvasConflict);
+    assert.deepEqual({entities:await server.db.all(app.canvasEntities.where({boardId})),receipts:await server.db.all(app.canvasBatchReceipts.where({boardId})),assets:await server.db.all(app.canvasAssets.where({boardId})),chunks:await server.db.all(app.canvasAssetChunks.where({boardId})),texts:await server.db.all(app.canvasDocumentTexts.where({boardId}))},preConflict);
+    await server.close();server=await open();
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,command),{...committed,replayed:true});
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
+});

@@ -78,6 +78,92 @@ export type JazzBoardReconcileDependencies = Pick<JazzBoardAdoptionDependencies,
 }
 
 const stableJson = (value: unknown) => JSON.stringify(value)
+const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical) :
+  value !== null && typeof value === "object" ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, child]) => [key, canonical(child)])) : value
+const stableCanonical = (value: unknown) => JSON.stringify(canonical(value))
+const ordinaryRootNote = ({ kind, payload }: JazzAdoptionCommand["entities"][number]) => {
+  const style = payload.style
+  return kind === "node" && payload.type === "note" && payload.parentId == null && !Object.hasOwn(payload, "sheetParentId") &&
+    !!style && typeof style === "object" && !Array.isArray(style) &&
+    ["rectangle", "ellipse", "diamond", "text", "sticky", "note", "sheet"].includes(String((style as Record<string, unknown>).type)) &&
+    !(Array.isArray((style as { groupIds?: unknown }).groupIds) && (style as { groupIds: unknown[] }).groupIds.length) &&
+    !/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(payload))
+}
+const withoutVersion = (payload: CanvasPayload): CanvasPayload => {
+  const result = structuredClone(payload)
+  delete result.version
+  return result
+}
+const entityId = (row: { payload: CanvasPayload }) => String(row.payload.id)
+
+/** Validate an asset-bearing tail against its frozen initial command and acknowledged baseline. */
+export function validateProtectedAdoptionTail(
+  initial: JazzAdoptionCommand,
+  previous: Array<{ kind: "node" | "link"; version: number; payload: CanvasPayload }>,
+  entities: JazzAdoptionCommand["entities"],
+): void {
+  const images = adoptionCommandImages(initial)
+  if (initial.documents === undefined && images.length === 0) return
+
+  const initialById = new Map(initial.entities.map(row => [entityId(row), row]))
+  const previousById = new Map(previous.map(row => [entityId(row), row]))
+  const desiredById = new Map(entities.map(row => [entityId(row), row]))
+  if (initialById.size !== initial.entities.length || previousById.size !== previous.length || desiredById.size !== entities.length)
+    throw new Error("Asset-bearing adoption tail contains duplicate entity IDs")
+
+  const protectedDocuments = new Set((initial.documents ?? []).map(document => document.id))
+  const protectedImages = new Set(images.map(image => image.entityId))
+  const protectedIds = new Set([...protectedDocuments, ...protectedImages])
+  if (protectedIds.size !== protectedDocuments.size + protectedImages.size)
+    throw new Error("Asset-bearing adoption command reuses a protected entity ID")
+
+  for (const id of protectedIds) {
+    const frozen = initialById.get(id)
+    const prior = previousById.get(id)
+    const desired = desiredById.get(id)
+    if (!frozen || !prior || !desired || frozen.kind !== prior.kind || frozen.kind !== desired.kind || prior.version !== 1 ||
+      stableCanonical(withoutVersion(frozen.payload)) !== stableCanonical(withoutVersion(prior.payload)) ||
+      stableCanonical(withoutVersion(frozen.payload)) !== stableCanonical(withoutVersion(desired.payload)))
+      throw new Error("Protected adoption assets changed after the initial capture")
+  }
+
+  if(initialById.size!==previousById.size||initialById.size!==desiredById.size)
+    throw new Error("Asset-bearing adoption tail cannot add or delete entities")
+  let changedBodies = 0
+  for (const [id,start] of initialById) {
+    const prior=previousById.get(id),desired=desiredById.get(id)
+    if(!prior||!desired||prior.payload.version!==prior.version||!Number.isSafeInteger(prior.version)||prior.version<1)
+      throw new Error("Invalid asset-bearing adoption baseline")
+    if(protectedIds.has(id))continue
+    if(!ordinaryRootNote(start)||!ordinaryRootNote(prior)||!ordinaryRootNote(desired)||start.kind!==prior.kind||prior.kind!==desired.kind)
+      throw new Error("Asset-bearing adoption tail changed ordinary entity scope")
+    const body = (payload: CanvasPayload) => {
+      const content = payload.content
+      return content !== null && typeof content === "object" && !Array.isArray(content) ? (content as Record<string, unknown>).markdown : undefined
+    }
+    const stripBody = (payload: CanvasPayload) => {
+      const result = withoutVersion(payload)
+      const content = result.content
+      if (content !== null && typeof content === "object" && !Array.isArray(content)) {
+        const copy = { ...(content as Record<string, unknown>) }
+        delete copy.markdown
+        if (Object.keys(copy).length) result.content = copy
+        else delete result.content
+      }
+      return result
+    }
+    if (stableCanonical(stripBody(start.payload)) !== stableCanonical(stripBody(prior.payload)) ||
+      stableCanonical(stripBody(prior.payload)) !== stableCanonical(stripBody(desired.payload)))
+      throw new Error("Asset-bearing adoption tails may change only ordinary note markdown")
+    if (stableCanonical(withoutVersion(prior.payload)) !== stableCanonical(withoutVersion(desired.payload))) {
+      changedBodies++
+      const next = body(desired.payload)
+      if (typeof next !== "string" || next===body(prior.payload) || next.length > 16000 || /(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(next))
+        throw new Error("Ordinary note markdown is not eligible for asset-bearing adoption tails")
+    }
+  }
+  if (changedBodies > 1) throw new Error("Asset-bearing adoption tails may change at most one ordinary note body")
+}
 
 /** Convert every captured harness entity into the lossless Dim0 wire snapshot. */
 export function jazzAdoptionPayload(content: BoardContent, boardId: string, documents: AdoptionDocument[] = [], images: readonly AdoptionImage[] = []): JazzAdoptionCommand["entities"] {
@@ -247,17 +333,27 @@ export async function reconcileCapturedJazzBoardTail(deps: JazzBoardReconcileDep
       if (!deps.hasExclusiveWriterFence()) return { status: "blocked", reason: "fence-unavailable" } as const
       await deps.flushPersistence()
       let journal = await deps.loadReconcileJournal()
-      if(deps.initial.documents!==undefined||adoptionCommandImages(deps.initial).length)throw new Error("Document/image-bearing adoption tails cannot be reconciled yet")
       if (!journal) {
         const capture = await deps.capture()
         if (capture.seq <= deps.previousCapturedSeq) throw new Error("Reconcile capture must advance beyond initial adoption")
+        const images = await serializeCapturedImages(capture.content, deps.boardId)
+        const documents = capture.documents ?? []
+        const sortedDocuments = documents.slice().sort((a, b) => a.id.localeCompare(b.id))
+        if (stableCanonical(sortedDocuments) !== stableCanonical((deps.initial.documents ?? []).slice().sort((a, b) => a.id.localeCompare(b.id))) ||
+          stableCanonical(images) !== stableCanonical(adoptionCommandImages(deps.initial)))
+          throw new Error("Asset-bearing adoption sidecars changed after the initial capture")
+        const entities = jazzAdoptionPayload(capture.content, deps.boardId, documents, images)
+        assertAdoptionSnapshotSize(entities, documents, images, deps.initial.image !== undefined)
+        validateProtectedAdoptionTail(deps.initial, deps.previous, entities)
         journal = { state: "pending", command: Object.freeze({ initial: structuredClone(deps.initial), previousCapturedSeq: deps.previousCapturedSeq, previous: structuredClone(deps.previous),
-          capturedSeq: capture.seq, requestId: deps.requestId(), entities: jazzAdoptionPayload(capture.content, deps.boardId) }) }
+          capturedSeq: capture.seq, requestId: deps.requestId(), entities }) }
         await deps.saveReconcileJournal(journal)
       }
       if(journal.command.initial.boardId!==deps.boardId||journal.command.initial.actorId!==deps.actorId||
-         stableJson(journal.command.initial)!==stableJson(deps.initial)||journal.command.previousCapturedSeq!==deps.previousCapturedSeq)
+         stableJson(journal.command.initial)!==stableJson(deps.initial)||journal.command.previousCapturedSeq!==deps.previousCapturedSeq||
+         stableCanonical(journal.command.previous)!==stableCanonical(deps.previous)||journal.command.capturedSeq<=journal.command.previousCapturedSeq)
         throw new Error("Reconcile journal scope changed")
+      validateProtectedAdoptionTail(journal.command.initial, journal.command.previous, journal.command.entities)
       const receipt = await deps.sendReconcile(structuredClone(journal.command))
       if (receipt.capturedSeq !== journal.command.capturedSeq || !receipt.receiptId || !/^[a-f0-9]{64}$/.test(receipt.snapshotHash)) throw new Error("Reconcile receipt does not match the journaled capture")
       if (!deps.hasExclusiveWriterFence()) return { status: "blocked", reason: "fence-unavailable" } as const
