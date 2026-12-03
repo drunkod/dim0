@@ -29,7 +29,10 @@ vi.mock("@/features/local-stores", () => ({
 
 
 import { buildJazzTurnContext } from "./jazz-turn-context"
-import type { JazzChatScope } from "./jazz-chat-history"
+import { jazzChatKey, type JazzChatScope } from "./jazz-chat-history"
+import { compactHistory, estimatePromptTokens, toLlmHistory } from "../local/chat-history"
+import { estimateTokens, shouldRefreshConversation } from "../local/conversation-context"
+import { jazzTranscriptPrefix } from "../store/chat-repo"
 
 const scope: JazzChatScope = { subjectId: "user-1", accountId: "account-1", boardId: "board-1" }
 
@@ -52,6 +55,46 @@ const input = (overrides: Partial<Parameters<typeof buildJazzTurnContext>[0]> = 
   system: "Keep the original Jazz tools and instructions.", llm: mocks.llm, verify: vi.fn(async () => {}),
   ...overrides,
 })
+
+const transcriptHash = async (messages: ChatMessage[]): Promise<string> => {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(jazzTranscriptPrefix(messages)))
+  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("")
+}
+
+const oldFact = "amber lighthouse"
+const pendingFact = "copper kestrel"
+const oldSummary = "The old durable fact is " + oldFact + "."
+const boundaryFixture = async () => {
+  const priorMessages = Array.from({ length: 8 }, (_, i) => message(
+    `boundary-${i}`, i % 2 ? "assistant" : "user",
+    i === 1 ? "old durable fact: " + oldFact : i === 7 ? "uncovered distinctive fact: " + pendingFact : `row ${i} unique fixture marker`,
+  ))
+  const history = toLlmHistory(priorMessages, priorMessages.length)
+  const contextTokenAt = history.slice(0, 4).reduce((sum, row) => sum + estimateTokens(row.content), 0)
+  const tokenAt = history.reduce((sum, row) => sum + estimateTokens(row.content), 0)
+  const checkpoint = {
+    context: oldSummary, contextTurnAt: 4, contextTokenAt,
+    jazzContextPrefixHash: await transcriptHash(priorMessages.slice(0, 4)),
+  }
+  expect(history).toHaveLength(8)
+  expect(shouldRefreshConversation(checkpoint, priorMessages.length, tokenAt)).toBe(false)
+  mocks.getChat.mockResolvedValue(checkpoint)
+  const question = "Short question"
+  const baseline = await buildJazzTurnContext(input({ priorMessages, question }))
+  expect(baseline.history).toEqual(history)
+  expect(baseline.system).toContain(oldSummary)
+  expect(mocks.llm.complete).not.toHaveBeenCalled()
+  const withoutSummary = (system: string) => system.split("\n\n## CONVERSATION\n")[0]
+  const composed = withoutSummary(baseline.system)
+  const baseTokens = estimatePromptTokens(composed, history, baseline.userMessage)
+  const buildAt = async (target: number) => {
+    const padding = "x".repeat(4 * (target - baseTokens))
+    const result = await buildJazzTurnContext(input({ priorMessages, question, system: input().system + padding }))
+    expect(estimatePromptTokens(withoutSummary(result.system), history, result.userMessage)).toBe(target)
+    return result
+  }
+  return { priorMessages, history, tokenAt, buildAt }
+}
 
 describe("buildJazzTurnContext", () => {
   beforeEach(() => {
@@ -124,5 +167,53 @@ describe("buildJazzTurnContext", () => {
     const result = await buildJazzTurnContext(input({ priorMessages }))
     expect(result.history[0].content).toContain("tool result")
     expect(result.history[1].content).toContain("older user text")
+  })
+
+  it("keeps all eight prior rows at exactly 40,000 estimated tokens", async () => {
+    const { history, buildAt } = await boundaryFixture()
+    const result = await buildAt(40000)
+    expect(result.history).toEqual(history)
+    expect(result.system).toContain(oldSummary)
+    expect(mocks.llm.complete).not.toHaveBeenCalled()
+    expect(mocks.setJazzContextCheckpoint).not.toHaveBeenCalled()
+  })
+
+  it("refreshes solely above 40,000 tokens and compacts after checkpoint success", async () => {
+    const { priorMessages, history, tokenAt, buildAt } = await boundaryFixture()
+    const nextSummary = oldSummary + " The uncovered fact is " + pendingFact + "."
+    mocks.llm.complete.mockImplementationOnce(async (messages, tools) => {
+      const request = JSON.parse(messages[1].content)
+      expect(request.summary).toBe(oldSummary)
+      expect(request.latest).toBe(history.slice(4).map(row => row.role + ": " + row.content).join("\n\n"))
+      expect(tools).toEqual([])
+      return { kind: "text", text: nextSummary }
+    })
+    const result = await buildAt(40001)
+    expect(mocks.llm.complete).toHaveBeenCalledTimes(1)
+    expect(mocks.setJazzContextCheckpoint).toHaveBeenCalledTimes(1)
+    expect(mocks.setJazzContextCheckpoint).toHaveBeenCalledWith(
+      jazzChatKey(scope), priorMessages, nextSummary, await transcriptHash(priorMessages), tokenAt,
+    )
+    expect(result.history).toEqual(compactHistory(history))
+    expect(result.history).toHaveLength(6)
+    expect(result.history.map(row => row.content).join("\n")).not.toContain(oldFact)
+    expect(result.system).toContain(nextSummary)
+  })
+
+  it.each(["provider failure", "checkpoint refusal"])("keeps uncovered history above 40,000 on %s", async failure => {
+    const { history, buildAt } = await boundaryFixture()
+    if (failure === "provider failure") {
+      mocks.llm.complete.mockRejectedValueOnce(new Error("summary unavailable"))
+    } else {
+      mocks.llm.complete.mockResolvedValueOnce({ kind: "text", text: "unverified replacement summary" })
+      mocks.setJazzContextCheckpoint.mockResolvedValueOnce(false)
+    }
+    const result = await buildAt(40001)
+    expect(mocks.llm.complete).toHaveBeenCalledTimes(1)
+    expect(mocks.setJazzContextCheckpoint).toHaveBeenCalledTimes(failure === "provider failure" ? 0 : 1)
+    expect(result.history).toEqual(history)
+    expect(result.history.map(row => row.content).join("\n")).toContain(pendingFact)
+    expect(result.system).toContain(oldSummary)
+    expect(result.system).not.toContain("unverified replacement summary")
   })
 })

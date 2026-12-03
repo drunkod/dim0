@@ -14,10 +14,33 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     finally{db.close()}
   },{id,store});
   const edit=async(page,body)=>{
-    await page.getByTitle("Double-click to edit",{exact:true}).dblclick();
-    const editor=page.locator(".ProseMirror[contenteditable=true]");
-    await editor.fill(body);await editor.press("Escape");
-    await expect(page.getByText(body,{exact:true})).toBeVisible(opt);
+    const tab=page===a?"A":"B";
+    const inspect=()=>page.evaluate(expected=>({
+      focused:document.hasFocus(),
+      editorCount:document.querySelectorAll(".ProseMirror[contenteditable=true]").length,
+      editorHasExpectedText:Array.from(document.querySelectorAll(".ProseMirror[contenteditable=true]")).some(e=>e.textContent===expected),
+      activeEditor:document.activeElement?.matches(".ProseMirror[contenteditable=true]")??false,
+      bodyHasExpectedText:document.body.innerText.includes(expected),
+    }),body);
+    let beforeEscape,afterEscape;
+    try{
+      await page.getByTitle("Double-click to edit",{exact:true}).dblclick();
+      const editor=page.locator(".ProseMirror[contenteditable=true]");
+      await editor.fill(body);
+      await expect(editor).toHaveText(body,opt);
+      beforeEscape=await inspect();
+      await editor.press("Escape");
+      afterEscape=await inspect();
+      await expect(page.getByText(body,{exact:true})).toBeVisible(opt);
+      const oplog=await readLocal(page,id,"oplog");
+      await save("local-adoption-edit-"+tab,{tab,beforeEscape,afterEscape,rendered:true,oplogHasExpectedText:JSON.stringify(oplog).includes(body)});
+    }catch(error){
+      const current=await inspect().catch(()=>null);
+      const oplog=await readLocal(page,id,"oplog").catch(()=>null);
+      await save("local-adoption-edit-failure",{tab,beforeEscape,afterEscape,current,oplogHasExpectedText:oplog!==null&&JSON.stringify(oplog).includes(body)});
+      console.error("LOCAL_ADOPTION_EDIT_FAILURE",tab,JSON.stringify({beforeEscape,afterEscape,current,oplogHasExpectedText:oplog!==null&&JSON.stringify(oplog).includes(body)}));
+      throw error;
+    }
   };
   await navigateStyled(a,dir);
   await list(a).getByText("New Board",{exact:true}).click();
