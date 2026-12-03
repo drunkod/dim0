@@ -22,8 +22,10 @@ export async function nativeMemoryProof({owner,viewer,board,origin,api,authorize
   };
   const full=async p=>{
     const button=p.locator('[data-coachmark="ai-island"]').getByRole("button",{name:"Open full chat",exact:true});
+    const memory=p.getByRole("button",{name:"Agent memory",exact:true});
+    await expect(button.or(memory).first()).toBeVisible(options);
     if(await button.isVisible())await button.click();
-    await expect(p.getByRole("button",{name:"Agent memory",exact:true})).toBeVisible(options);
+    await expect(memory).toBeVisible(options);
   };
   const run=async(p,question,answer,steps)=>{
     let index=0;
