@@ -1,0 +1,27 @@
+{
+  "remotePage": "c78816aa-33dc-4f58-8057-751f260fa408",
+  "hoverResults": [
+    {
+      "tag": "before",
+      "title": "Cross-layer destination",
+      "snippet": "Cross-layer original body"
+    },
+    {
+      "tag": "after-rename",
+      "title": "Renamed cross-layer destination",
+      "snippet": "Cross-layer original body"
+    },
+    {
+      "tag": "viewer-reopen",
+      "title": "Renamed cross-layer destination",
+      "snippet": "Cross-layer original body"
+    },
+    {
+      "tag": "viewer-after-destination-reload",
+      "title": "Renamed cross-layer destination",
+      "snippet": "Cross-layer original body"
+    }
+  ],
+  "originalReferenceMarkupUnchanged": true,
+  "independentViewer": true
+}
