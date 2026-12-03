@@ -41,7 +41,8 @@ import { MemoryButton } from "../components/chat/memory-button"
 import { JazzTradingAttachment } from "./jazz-trading-attachment"
 import { makeJazzTradingTool } from "./jazz-trading-tool"
 import { discoverTypedData, disabledTypedData, jazzTypedDataTools, parseAssistantViewLink, type TypedDataCapabilities } from "./typed-data-tools"
-import { useToolConfirm } from "../engine/tool-confirm-store"
+import { useToolConfirm, resolveConfirmDecision } from "../engine/tool-confirm-store"
+import {createJazzCodeTools,disabledJazzCodeCapabilities,discoverJazzCodeCapabilities,emptyJazzCodeSettings,jazzCodeAvailable,loadJazzCodeSettings,saveJazzCodeSettings,type JazzCodeSettings} from "./jazz-code-services"
 import { registerJazzSelectionRunner, runJazzSelectionAction } from "./jazz-selection-actions"
 import { registerJazzTranslationUndo } from "@/features/board/jazz/jazz-translation-undo"
 import { isJazzThreadOriginSelected, jazzThreadMessagesFromWire, jazzThreadMessagesToWire, listJazzAssistantThreads, readScopedJazzThread, sendJournaledJazzCommand } from "./jazz-assistant-thread-api"
@@ -112,6 +113,14 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     saveJazzWebSettings(modelScopeKey,next)
     setTaggedWeb({scopeKey:modelScopeKey,settings:next})
   }
+  const [codeCaps,setCodeCaps]=useState(disabledJazzCodeCapabilities)
+  const [taggedCode,setTaggedCode]=useState<{scopeKey:string;settings:JazzCodeSettings}|null>(null)
+  const codeSettings=modelScopeKey&&taggedCode?.scopeKey===modelScopeKey?taggedCode.settings:emptyJazzCodeSettings()
+  const updateCodeSettings=(next:JazzCodeSettings)=>{
+    if(!modelScopeKey||!alive.current||account.current?.boardId!==boardId)return
+    saveJazzCodeSettings(modelScopeKey,next)
+    setTaggedCode({scopeKey:modelScopeKey,settings:next})
+  }
   const updateModelSettings = (updater: (settings: JazzModelSettings) => JazzModelSettings) => {
     const scope = account.current
     if (!scope || scope.boardId !== boardId || !historyReady || !alive.current) return
@@ -127,7 +136,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     alive.current = true
     return () => {
       alive.current = false
-      if (["delete_canvas_entity","delete_sheet_subtree","restore_latest_note_revision","create_table","write_document","web_search","fetch","preview_link"].includes(useToolConfirm.getState().pending?.name ?? "")) useToolConfirm.getState().resolve("deny")
+      if (["delete_canvas_entity","delete_sheet_subtree","restore_latest_note_revision","create_table","write_document","web_search","fetch","preview_link","code_interpreter"].includes(useToolConfirm.getState().pending?.name ?? "")) useToolConfirm.getState().resolve("deny")
     }
   }, [])
 
@@ -146,6 +155,8 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     setTaggedModelSettings(null)
     setTaggedWeb(null)
     setWebCaps(disabledJazzWebCapabilities)
+    setTaggedCode(null)
+    setCodeCaps(disabledJazzCodeCapabilities)
     setDiagramRecovery(null)
     setHistoryReady(false)
     setMessages([])
@@ -210,11 +221,14 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         if (cancelled || !alive.current || generation.current !== run) return
         setTaggedModelSettings({ scopeKey: jazzModelStorageKey(scope), settings: loadJazzModelSettings(scope) })
         setTaggedWeb({scopeKey:jazzModelStorageKey(scope),settings:loadJazzWebSettings(jazzModelStorageKey(scope))})
+        setTaggedCode({scopeKey:jazzModelStorageKey(scope),settings:loadJazzCodeSettings(jazzModelStorageKey(scope))})
         setHistoryReady(true)
         const capabilities = await discoverTypedData(boardId).catch(() => disabledTypedData)
         if (!cancelled && alive.current && generation.current === run) setTypedData(capabilities)
         const web=await discoverJazzWebCapabilities()
         if(!cancelled&&alive.current&&generation.current===run)setWebCaps(web)
+        const code=await discoverJazzCodeCapabilities(scope)
+        if(!cancelled&&alive.current&&generation.current===run)setCodeCaps(code)
       } catch (error) {
         if(cancelled||!alive.current||generation.current!==run)return
         recoveringCommands.current = true
@@ -386,7 +400,10 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       const currentWebCaps=await discoverJazzWebCapabilities()
       await verifyAccount()
       setWebCaps(currentWebCaps)
-      const tools = [...createJazzWebTools(currentWebCaps,webSettings,verifyAccount),...jazzBoardTools(boardId, scope.rootId, writable, checkScope), ...memoryTools, makeJazzTradingTool(),
+      const currentCodeCaps=await discoverJazzCodeCapabilities(conversation)
+      await verifyAccount()
+      setCodeCaps(currentCodeCaps)
+      const tools = [...createJazzCodeTools(currentCodeCaps,codeSettings,conversation,verifyAccount),...createJazzWebTools(currentWebCaps,webSettings,verifyAccount),...jazzBoardTools(boardId, scope.rootId, writable, checkScope), ...memoryTools, makeJazzTradingTool(),
         ...jazzTypedDataTools(boardId, capabilities, writable, checkScope, credential)].map(tool => ({
         ...tool, run: async (...args: Parameters<typeof tool.run>) => {
           await verifyAccount()
@@ -396,7 +413,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       let answer = ""
       let toolArgs: unknown = {}
       await verifyAccount()
-      for await (const event of runAgent({ llm, tools, ctx: { store, boardId, rootId: scope.rootId, memory, confirmTool: useToolConfirm.getState().request },
+      for await (const event of runAgent({ llm, tools, ctx: { store, boardId, rootId: scope.rootId, memory, confirmTool: request=>resolveConfirmDecision(request.name,name=>name==="code_interpreter"&&codeSettings.autoAllow,()=>useToolConfirm.getState().request(request)) },
         history: turnContext.history, userMessage: turnContext.userMessage + (viewportImages?.length
           ? "\n\n<board_screenshot>The attached image is a screenshot of the user's current board — read-only context showing what they've drawn or arranged. It is NOT a task to reproduce or redraw; use it to understand and answer.</board_screenshot>"
           : ""), ...(viewportImages?.length ? { images:viewportImages } : {}), maxTurns: 8,
@@ -766,7 +783,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         <DialogTitle className="sr-only">{t("Model settings")}</DialogTitle>
         <div className="flex flex-col sm:flex-row h-[min(560px,80vh)]">
           <AgentSettingsNavigation section={settingsSection} onSelect={setSettingsSection}
-            status={{models:ready,search:false,code:false,documents:true}} />
+            status={{models:ready,search:false,code:jazzCodeAvailable(codeCaps,codeSettings),documents:true}} />
           <div className="flex-1 min-w-0 overflow-y-auto p-5 space-y-4">
             {settingsSection==="models"&&<><h2 className="font-semibold">{t("Model providers")}</h2>
             <p className="text-sm text-muted-foreground">{t("Use a configured OpenAI or OpenRouter model.")}</p>
@@ -831,7 +848,23 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
                 checked={!!webSettings.previewEnabled&&webCaps.preview} onChange={e=>updateWebSettings({...webSettings,previewEnabled:e.target.checked})}/>{t("Enable URL previews")}</label>
               {!webCaps.preview&&<p className="text-sm text-muted-foreground">{t("URL preview provider is not configured.")}</p>}
             </>}
-            {settingsSection==="code"&&<><h2 className="font-semibold">{t("Code interpreter")}</h2><p>{t("Not available in native chat yet")}</p></>}
+            {settingsSection==="code"&&<><h2 className="font-semibold">{t("Code interpreter")}</h2>
+              <p className="text-sm text-muted-foreground">{t("Runs in an isolated Daytona sandbox.")}</p>
+              {!codeCaps.byok&&<p className="text-sm text-muted-foreground">{t("Code interpreter provider is not configured.")}</p>}
+              <label className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady||pending||!codeCaps.byok}
+                checked={codeSettings.enabled} onChange={e=>updateCodeSettings({...codeSettings,enabled:e.target.checked})}/>{t("Enable code interpreter")}</label>
+              <label className="grid gap-1">{t("Daytona API key")}
+                <input type="password" autoComplete="off" maxLength={4096} disabled={!historyReady||pending}
+                  className="rounded-lg border border-border bg-background px-2.5 py-2" value={codeSettings.key}
+                  onChange={e=>updateCodeSettings({...codeSettings,key:e.target.value})}/>
+              </label>
+              <label className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady||pending}
+                checked={codeSettings.rememberKey} onChange={e=>updateCodeSettings({...codeSettings,rememberKey:e.target.checked})}/>{t("Remember Daytona key on this device")}</label>
+              <Button variant="outline" disabled={!historyReady||pending||!codeSettings.key} onClick={()=>updateCodeSettings({...codeSettings,key:"",rememberKey:false})}>{t("Forget Daytona key")}</Button>
+              <label className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady||pending||!jazzCodeAvailable(codeCaps,codeSettings)}
+                checked={codeSettings.autoAllow} onChange={e=>updateCodeSettings({...codeSettings,autoAllow:e.target.checked})}/>{t("Always allow running code")}</label>
+              <p className="text-xs text-muted-foreground">{t("Only enable automatic approval if you understand the risk.")}</p>
+            </>}
             {settingsSection==="documents"&&<><h2 className="font-semibold">{t("Documents")}</h2>
               <p>{t("Markdown and text documents can be uploaded and searched on shared boards.")}</p>
               <p className="text-sm text-muted-foreground">{t("PDF parsing requires a configured parser. Scanned PDF OCR is not yet available in native chat.")}</p></>}

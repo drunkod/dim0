@@ -1,6 +1,7 @@
 import { deleteSheetSubtreeInput, deleteSheetSubtree } from "./canvas-sheet-subtree.ts";
 import {createAssistantThread,listAssistantThreads,readAssistantThread,mutateAssistantThread,AssistantThreadConflict,AssistantThreadInvalid} from "./assistant-chat-threads.ts";
 import {listAssistantMemory,mutateAssistantMemory,memoryCommandSchema,AssistantMemoryConflict} from "./assistant-memory.ts";
+import {codeInput,codeServiceCapabilities,runConfiguredCode,CodeServiceError} from "./assistant-code-service.ts";
 import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoptionImagesSchema,BoardAdoptionConflict} from "./board-adoption.ts";
 import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
 import {folderNestedAdoptionTailId} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
@@ -212,6 +213,21 @@ export async function privateBoardRequest(
   const accountId = await jazzAccountFor(session.user.id);
 
   try {
+    if(pathname==="/patchboard-private/api/assistant-code/capabilities"||pathname==="/patchboard-private/api/assistant-code/run"){
+      const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
+      if(boardIdSchema.parse(url.searchParams.get("expected_account_id"))!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
+      await checkAccess(db,boardId,accountId,false);
+      if(pathname.endsWith("/capabilities")&&request.method==="GET")return json(codeServiceCapabilities());
+      if(!pathname.endsWith("/run")||request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
+      if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+      const byokKey=z.string().trim().min(1).max(4096).optional().parse(request.headers.get("X-Provider-Key")??undefined);
+      try{
+        return json(await runConfiguredCode(codeInput.parse(await safeJson(request,262144)),{...(byokKey?{byokKey}:{}),signal:request.signal}));
+      }catch(error){
+        if(error instanceof CodeServiceError)return json({error:error.message},error.status);
+        throw error;
+      }
+    }
     if(pathname==="/patchboard-private/api/assistant/memory"){
       const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
       // The session, not the expected ID, is authority. The additional fence
