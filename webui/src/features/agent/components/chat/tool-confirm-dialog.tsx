@@ -42,6 +42,15 @@ const describe = (req: ToolConfirmRequest): { title: string; hint: string; previ
       Icon: GlobeIcon,
     }
   }
+  if (req.name === "delete_sheet_subtree") {
+    const entities = Array.isArray(req.args.entities) ? req.args.entities as { entity_id?: unknown; expected_version?: unknown }[] : []
+    return {
+      title: "Delete this Sheet and its subtree?",
+      hint: "The Sheet, its owned pages, and the listed incident connectors will be permanently removed. This action cannot be undone.",
+      preview: [`Root: ${asString(req.args.root_id)}`, ...entities.map(entity => `${asString(entity.entity_id)} @ version ${String(entity.expected_version ?? "")}`)].join("\n"),
+      Icon: GlobeIcon,
+    }
+  }
   if (req.name === "fetch") {
     return {
       title: "Allow the assistant to fetch a web page?",
@@ -102,7 +111,7 @@ export const ToolConfirmDialog = () => {
           {/* "Allow once" gates the next call again; "Allow for this request"
               auto-approves further calls to this tool for the rest of the run. */}
           <Button variant="outline" onClick={() => resolve("once")}>Allow once</Button>
-          {!["delete_canvas_entity","restore_latest_note_revision","create_table","write_document"].includes(pending.name) && <Button onClick={() => resolve("always")}>Allow for this request</Button>}
+          {!["delete_canvas_entity","delete_sheet_subtree","restore_latest_note_revision","create_table","write_document"].includes(pending.name) && <Button onClick={() => resolve("always")}>Allow for this request</Button>}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

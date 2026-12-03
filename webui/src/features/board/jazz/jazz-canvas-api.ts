@@ -23,6 +23,18 @@ export type JazzCanvasSnapshot = {
   generation?: { active: boolean; revision: number }
 }
 
+export type SheetSubtreeCommand = {
+  root_id: string
+  entities: { entity_id: string; expected_version: number }[]
+  request_id: string
+}
+
+export type SheetSubtreeReceipt = {
+  receiptId: string
+  entities: { id: string; version: number; updatedBy: string; deleted: true }[]
+  replayed: boolean
+}
+
 export class JazzCanvasApiError extends Error {
   readonly status: number
   readonly operation: string
@@ -140,6 +152,13 @@ export function deleteJazzCanvasEntity(
   return jsonRequest("delete", "/delete", {
     method: "POST",
     data: { board_id: boardId, entity_id: id, expected_version: expectedVersion },
+  })
+}
+
+/** Permanently delete one approved Sheet subtree as a single server command. */
+export function deleteJazzSheetSubtree(boardId: string, input: SheetSubtreeCommand): Promise<SheetSubtreeReceipt> {
+  return jsonRequest("delete Sheet subtree", "/delete-sheet-subtree", {
+    method: "POST", data: { board_id: boardId, ...input },
   })
 }
 

@@ -1,3 +1,4 @@
+import { deleteSheetSubtreeInput, deleteSheetSubtree, canvasSheetSubtreeIdentity } from "./canvas-sheet-subtree.ts";
 import {boardTitleOperationIdentity,readBoardTitle,renameBoardTitle,BoardTitleConflict} from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
 import {describeCanvasBoard} from "./canvas-entity-service.ts";
@@ -738,6 +739,19 @@ async function executePrivateMcp(
       }));
     } catch (error) { return canvasFailure(error); }
   },undefined,{tool:"delete_canvas_entity"}));
+
+  if (canWrite()) mcpServer.registerTool("delete_sheet_subtree", {
+    description: "Permanently delete a Sheet, its owned descendants, and the explicitly approved incident connectors. Supply the complete current entity ID and version set and a stable request_id; never refresh or rebase the set after approval.",
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    inputSchema: deleteSheetSubtreeInput.extend({ board_id: boardId }),
+  }, async ({ board_id, ...input }) => withWriteLease(async () => {
+    if (!admitted("board:write")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
+    if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
+    try { return output(await deleteSheetSubtree(db, board_id, actorId, input, { beforeWriteSubmit })); }
+    catch (error) { return canvasFailure(error); }
+  }, input.request_id, { tool: "delete_sheet_subtree",
+    ...(board_id === grant.boardId ? { identity: canvasSheetSubtreeIdentity(board_id, actorId, input) } : {}),
+  }));
 
   // Applet runtime data uses a separate Jazz state revision so a counter
   // click never mutates its canvas geometry/source version.
