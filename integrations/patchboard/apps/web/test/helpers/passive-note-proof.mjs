@@ -11,7 +11,8 @@ export async function runPassiveNoteProof({owner,editor,viewer,board,origin,api,
   const url=origin+"/boards/"+board;
   const options={timeout:30000};
   const title="Editor closeout note",body="Edited by Helium Editor - closeout body";
-  const trace=[],callbacks=[],requests=new Map();
+  const trace=[],callbacks=[],requests=new Map(),receipts=[],receiptReads=[],observations=[];
+  let editorBeforeEscape,renamed;
   let stage="invite",noteId,baseline,result="FAIL";
   assert.equal(new Set(Object.values(people).map(p=>p.identity.accountId)).size,3);
   for(const [who,{page}] of Object.entries(people)){
@@ -20,9 +21,20 @@ export async function runPassiveNoteProof({owner,editor,viewer,board,origin,api,
       if(r.method()!=="POST"||!/^\/patchboard-private\/api\/canvas\/(create|update|delete|patch)$/.test(path))return;
       const data=r.postDataJSON();
       const entry={who,stage,path,at:new Date().toISOString(),id:data.entity_id??data.payload?.id,expectedVersion:data.expected_version};
+      if(who==="editor"&&stage==="editor renames and edits note"&&entry.id===noteId){
+        entry.bodyMarkdown=data.field_patch?.content_markdown??data.payload?.content?.markdown;
+        entry.requestId=data.request_id;
+      }
       requests.set(r,entry);trace.push(entry);
     });
-    page.on("response",r=>{const entry=requests.get(r.request());if(entry)entry.status=r.status();});
+    page.on("response",r=>{
+      const entry=requests.get(r.request());if(!entry)return;
+      entry.status=r.status();
+      if(entry.who!=="editor"||entry.stage!=="editor renames and edits note"||entry.id!==noteId)return;
+      receiptReads.push(r.json().then(data=>{
+        receipts.push({path:entry.path,requestId:entry.requestId,status:r.status(),id:data.id,version:data.version,previousVersion:data.previousVersion,receiptId:data.receiptId,replayed:data.replayed,writer:data.updatedBy,markdown:data.payload?.content?.markdown});
+      }).catch(error=>{receipts.push({path:entry.path,status:r.status(),error:String(error)});}));
+    });
     // Optional source-level diagnostics during the red reproduction.
     page.on("console",msg=>{
       if(msg.text().startsWith("SHEET_UPDATE_TRACE "))callbacks.push({who,stage,at:new Date().toISOString(),...JSON.parse(msg.text().slice(19))});
@@ -82,10 +94,21 @@ export async function runPassiveNoteProof({owner,editor,viewer,board,origin,api,
     const titleInput=ep.getByPlaceholder("Untitled",{exact:true});
     await titleInput.fill(title);await titleInput.press("Enter");
     await expect.poll(async()=>(await read(ep))?.payload.label?.markdown,options).toBe(title);
+    renamed=await read(ep);
     await ep.getByTitle("Double-click to edit",{exact:true}).dblclick();
     const editable=ep.locator(".ProseMirror[contenteditable=true]");
-    await editable.fill(body);await editable.press("Escape");
+    await editable.fill(body);
+    editorBeforeEscape=await editable.evaluate(el=>({text:el.textContent,document:el.editor?.getJSON()??null,markdown:el.editor?.storage?.markdown?.getMarkdown()??null}));
+    await editable.press("Escape");
     await expect(editable).toHaveCount(0,options);
+    // A stable pre-edit record is not a successful commit. Require the exact
+    // expected canonical body before starting the existing stability window.
+    await expect.poll(async()=>{
+      const current=await read(op);
+      const next={version:current?.version,writer:current?.updatedBy,markdown:current?.payload.content?.markdown};
+      if(JSON.stringify(observations.at(-1))!==JSON.stringify(next))observations.push(next);
+      return next.markdown;
+    },{...options,message:"Owner must independently read the Editor body before stability check"}).toBe(body);
     const settled=await settle();
     baseline=settled;
     assert.deepEqual(trace.filter(r=>r.stage!=="owner creates empty note"&&r.who!=="editor"),[],"Passive clients emitted canvas mutations");
@@ -93,6 +116,11 @@ export async function runPassiveNoteProof({owner,editor,viewer,board,origin,api,
     assert.equal(settled.payload.label.markdown,title);
     assert.equal(settled.updatedBy,editor.identity.accountId);
     assert.ok(settled.version>note.version);
+    assert.ok(settled.version>renamed.version,"body edit advances the version after rename");
+    await Promise.all(receiptReads);
+    const patches=trace.filter(r=>r.who==="editor"&&r.path.endsWith("/patch")&&r.id===noteId&&r.bodyMarkdown===body);
+    assert.ok(patches.some(p=>p.status===200),"expected body patch must commit successfully");
+    assert.ok(receipts.some(r=>r.status===200&&r.markdown===body&&r.writer===editor.identity.accountId&&r.receiptId&&r.version>renamed.version),"expected Editor receipt must attest the committed body");
     stage="passive clients see remote edit and reload";
     for(const person of Object.values(people)){
       await visible(person.page);
@@ -144,6 +172,9 @@ export async function runPassiveNoteProof({owner,editor,viewer,board,origin,api,
     result="PASS";
     console.log("PASSIVE_NOTE_PROOF_PASS",JSON.stringify({noteId,version:baseline.version,writer:baseline.updatedBy,stale:409,denied:403}));
   }finally{
+    await Promise.all(receiptReads);
+    await save("diagnostics/passive-note-write-evidence",{result,stage,noteId,renamed,editorBeforeEscape,observations,receipts,trace});
+    console.log("PASSIVE_NOTE_WRITE_EVIDENCE",JSON.stringify({result,stage,editorBeforeEscape,observations,receipts}));
     await save("passive-note-trace",{result,stage,browser,method:"automated visible browser controls; virtual passkeys",actors:Object.fromEntries(Object.entries(people).map(([who,p])=>[who,p.identity.accountId])),noteId,baseline,trace,callbacks});
     console.log("PASSIVE_NOTE_TRACE",JSON.stringify({result,stage,trace,callbacks}));
   }
