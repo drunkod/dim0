@@ -1,4 +1,5 @@
 import type { Node, RenderEnv } from "@canvas-harness/core"
+import { drawOverviewTitle } from "../../shared-views/draw-overview-title"
 
 
 /**
@@ -39,6 +40,11 @@ export const drawCodeSandboxPlaceholder = (
   ctx.fill()
   ctx.globalAlpha = 0.5
   ctx.stroke()
+
+  if (drawOverviewTitle(ctx, node, env)) {
+    ctx.restore()
+    return
+  }
 
   // Centered `< / >` glyph — three strokes forming the code icon.
   ctx.globalAlpha = 0.4

@@ -7,6 +7,7 @@
 // widget's bar-chart glyph.
 
 import type { Node, RenderEnv } from "@canvas-harness/core"
+import { drawOverviewTitle } from "../../shared-views/draw-overview-title"
 
 
 export const drawMiniAppPlaceholder = (
@@ -41,6 +42,11 @@ export const drawMiniAppPlaceholder = (
   ctx.fill()
   ctx.globalAlpha = 0.5
   ctx.stroke()
+
+  if (drawOverviewTitle(ctx, node, env)) {
+    ctx.restore()
+    return
+  }
 
   // Inner panel + a small "button" rectangle below it — reads as a
   // mini-app surface (panel + control).

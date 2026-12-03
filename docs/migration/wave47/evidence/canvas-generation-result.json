@@ -1,0 +1,205 @@
+{
+  "initial": {
+    "x": 0,
+    "y": 0,
+    "z": 1,
+    "left": 0,
+    "top": 0,
+    "width": 1192,
+    "height": 756,
+    "safeTop": 104,
+    "safeBottom": 600
+  },
+  "trace": [
+    {
+      "label": "generation-active",
+      "camera": [
+        {
+          "ms": 757.8000000119209,
+          "transform": "translate(0px, 0px) scale(1)"
+        }
+      ],
+      "entities": 14
+    },
+    {
+      "label": "desktop-overview",
+      "geometry": {
+        "x": -1922.844789937986,
+        "y": -559.7519434011704,
+        "z": 0.22898,
+        "left": 0,
+        "top": 0,
+        "width": 1192,
+        "height": 756,
+        "safeTop": 104,
+        "safeBottom": 600
+      },
+      "nodes": 9,
+      "links": 5
+    },
+    {
+      "label": "generation-completed",
+      "camera": [
+        {
+          "ms": 757.8000000119209,
+          "transform": "translate(0px, 0px) scale(1)"
+        },
+        {
+          "ms": 10955.699999988079,
+          "transform": "translate(440.293px, 128.172px) scale(0.22898)"
+        }
+      ]
+    },
+    {
+      "label": "mobile-overview",
+      "geometry": {
+        "x": -356.0784143644013,
+        "y": -819.9775435755832,
+        "z": 0.207513,
+        "left": 0,
+        "top": 0,
+        "width": 430,
+        "height": 756,
+        "safeTop": 146,
+        "safeBottom": 583.5
+      },
+      "nodes": 9,
+      "links": 5
+    },
+    {
+      "label": "desktop-resized",
+      "geometry": {
+        "x": -1922.844789937986,
+        "y": -559.7519434011704,
+        "z": 0.22898,
+        "left": 0,
+        "top": 0,
+        "width": 1192,
+        "height": 756,
+        "safeTop": 104,
+        "safeBottom": 600
+      },
+      "nodes": 9,
+      "links": 5
+    },
+    {
+      "label": "manual-reload",
+      "geometry": {
+        "x": -1922.84,
+        "y": -559.75,
+        "z": 1,
+        "left": 0,
+        "top": 0,
+        "width": 1192,
+        "height": 756,
+        "safeTop": 104,
+        "safeBottom": 600
+      }
+    },
+    {
+      "label": "explicit-fit",
+      "geometry": {
+        "x": -1922.844789937986,
+        "y": -559.7519434011704,
+        "z": 0.22898,
+        "left": 0,
+        "top": 0,
+        "width": 1192,
+        "height": 756,
+        "safeTop": 104,
+        "safeBottom": 600
+      },
+      "nodes": 9,
+      "links": 5
+    },
+    {
+      "label": "reload-overview",
+      "geometry": {
+        "x": -1922.844789937986,
+        "y": -559.7519434011704,
+        "z": 0.22898,
+        "left": 0,
+        "top": 0,
+        "width": 1192,
+        "height": 756,
+        "safeTop": 104,
+        "safeBottom": 600
+      },
+      "nodes": 9,
+      "links": 5
+    },
+    {
+      "label": "deep-link",
+      "geometry": {
+        "x": 444,
+        "y": 667,
+        "z": 1,
+        "left": 0,
+        "top": 0,
+        "width": 1192,
+        "height": 756,
+        "safeTop": 104,
+        "safeBottom": 600
+      }
+    },
+    {
+      "label": "restored-overview",
+      "geometry": {
+        "x": -1922.844789937986,
+        "y": -559.7519434011704,
+        "z": 0.22898,
+        "left": 0,
+        "top": 0,
+        "width": 1192,
+        "height": 756,
+        "safeTop": 104,
+        "safeBottom": 600
+      },
+      "nodes": 9,
+      "links": 5
+    },
+    {
+      "label": "manual-pan-during-generation",
+      "camera": [
+        {
+          "ms": 2798.599999964237,
+          "transform": "translate(440.293px, 128.172px) scale(0.22898)"
+        },
+        {
+          "ms": 4710.300000011921,
+          "transform": "translate(422.293px, 138.172px) scale(0.22898)"
+        },
+        {
+          "ms": 4725,
+          "transform": "translate(404.293px, 148.172px) scale(0.22898)"
+        },
+        {
+          "ms": 4741.599999964237,
+          "transform": "translate(386.293px, 158.172px) scale(0.22898)"
+        },
+        {
+          "ms": 4758.599999964237,
+          "transform": "translate(368.293px, 168.172px) scale(0.22898)"
+        },
+        {
+          "ms": 4774.099999964237,
+          "transform": "translate(350.293px, 178.172px) scale(0.22898)"
+        }
+      ],
+      "manual": {
+        "x": -1529.7973622150407,
+        "y": -778.1116254694733,
+        "z": 0.22898,
+        "left": 0,
+        "top": 0,
+        "width": 1192,
+        "height": 756,
+        "safeTop": 104,
+        "safeBottom": 600
+      }
+    }
+  ],
+  "zeroBeforeComplete": true,
+  "oneAfterComplete": true,
+  "manualPanPreserved": true
+}

@@ -76,6 +76,20 @@ export async function canvasGenerationProof({board,origin,owner,api,authorize,co
   const client=await connect(grant);
   const call=(name,args)=>client.callTool({name,arguments:args}).then(success);
   const fit=()=>page.getByRole("button",{name:/Fit board|Показать всю доску/});
+  // Observe actual canvas paint calls from the existing renderer. No production
+  // debug state or renderer substitution: forward each original call untouched.
+  await page.addInitScript(()=>{
+    const paints=[];window.__overviewTitlePaints=paints;
+    const original=CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText=function(text,x,y,...rest){
+      if(/^600 [0-9.]+px sans-serif$/.test(this.font)&&this.globalAlpha===1){
+        const m=this.getTransform();
+        paints.push({text:String(text),font:this.font,x,y,worldWidth:this.measureText(String(text)).width,transform:[m.a,m.b,m.c,m.d,m.e,m.f]});
+        if(paints.length>3000)paints.splice(0,1000);
+      }
+      return original.call(this,text,x,y,...rest);
+    };
+  });
   await page.setViewportSize({width:1192,height:756});
   await navigateStyled(page,url);
   await expect(fit()).toBeVisible({timeout:30000});
@@ -112,6 +126,30 @@ export async function canvasGenerationProof({board,origin,owner,api,authorize,co
     const rows=await snapshot(page,api,board);
     assert.ok(rows.filter(r=>r.kind==="node").every(r=>inside(g,r.payload)),label);
     trace.push({label,geometry:g,nodes:9,links:5});
+    if(label==="desktop-overview"||label==="mobile-overview"){
+      const named=entities.filter(e=>e.kind==="node"&&["mini-app","code-sandbox"].includes(e.payload.style.type));
+      assert.equal(named.length,4);
+      const capture=async()=>page.evaluate(z=>window.__overviewTitlePaints.filter(p=>Math.abs(Number.parseFloat(p.font.split(" ")[1])*z-12)<0.2),g.z);
+      const rendered=async()=>{
+        const groups=new Map();
+        for(const p of await capture()){
+          const key=p.transform.map(n=>Math.round(n*100)/100).join(",");
+          const lines=groups.get(key)??new Map();lines.set(p.y,p);groups.set(key,lines);
+        }
+        return [...groups.values()].map(lines=>[...lines.values()].sort((a,b)=>a.y-b.y));
+      };
+      const expected=named.map(e=>e.payload.label.markdown.trim().replace(/\s+/g," "));
+      await expect.poll(async()=>{const groups=await rendered();return expected.every(title=>groups.some(lines=>lines.map(p=>p.text).join(" ")===title));},{timeout:10000,message:"actual readable custom-card titles at "+label}).toBe(true);
+      const groups=await rendered();
+      for(const row of named){
+        const title=row.payload.label.markdown.trim().replace(/\s+/g," ");
+        const lines=groups.find(items=>items.map(p=>p.text).join(" ")===title);
+        const size=row.payload.properties.nodeSize.size;
+        assert.ok(lines.every(p=>p.x>=0&&p.x+p.worldWidth<=size.width&&p.y+12/g.z<=size.height),title+" stays inside card");
+      }
+      await writeFile(join(shots,label+"-titles.json"),JSON.stringify({zoom:g.z,expected,screenFont:12,actualPaint:true,contained:true},null,2));
+      console.log("OVERVIEW_TITLE_PAINT_PASS",label,JSON.stringify(expected));
+    }
     await page.screenshot({path:join(shots,label+".png")});
     console.log("CANVAS_LAYOUT_PASS",label,JSON.stringify(g));
     return g;
@@ -189,6 +227,23 @@ export async function canvasGenerationProof({board,origin,owner,api,authorize,co
     await navigateStyled(page,page.url());await expect(fit()).toBeVisible({timeout:30000});
     await expect.poll(async()=>cameraEqual(await geometry(page),manual)).toBe(true);
     trace.push({label:"manual-pan-during-generation",camera:panTrace,manual});
+  });
+  await step("tiny placeholder retains glyph without unreadable title",async()=>{
+    const sample=entities.find(e=>e.key==="workbench").payload;
+    const tiny={...structuredClone(sample),id:randomUUID(),label:{markdown:"TINY PLACEHOLDER SENTINEL"},
+      properties:{...structuredClone(sample.properties),nodePosition:{type:"position",position:{x:1500,y:100}},nodeSize:{type:"size",size:{width:60,height:60}}}};
+    await call("create_canvas_entity",{board_id:board,kind:"node",payload:tiny});
+    await expect.poll(async()=> (await snapshot(page,api,board)).some(r=>r.id===tiny.id)).toBe(true);
+    await fit().click();
+    await expect.poll(async()=>{const g=await geometry(page);return g.z<0.35&&inside(g,tiny)}, {timeout:30000}).toBe(true);
+    await pause(500);
+    const g=await geometry(page);
+    assert.ok(60*g.z<72);
+    assert.equal(await page.evaluate(()=>window.__overviewTitlePaints.some(p=>p.text.includes("TINY PLACEHOLDER"))),false);
+    assert.equal(await page.locator('[data-node-id="'+tiny.id+'"]').count(),0);
+    const canonical=(await snapshot(page,api,board)).find(r=>r.id===tiny.id);
+    assert.deepEqual(canonical.payload.properties.nodeSize.size,{width:60,height:60});
+    await page.screenshot({path:join(shots,"tiny-overview-placeholder.png")});
   });
   await writeFile(join(shots,"canvas-generation-result.json"),JSON.stringify({initial,trace,zeroBeforeComplete:true,oneAfterComplete:true,manualPanPreserved:true},null,2));
   await client.close();
