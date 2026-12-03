@@ -11,6 +11,9 @@ import { applyGraphToStore } from "../harness/persist/snapshot-load"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { JazzNoteOutbox } from "./jazz-note-outbox"
 import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
+import { installJazzSheetDeleteHandler } from "./jazz-sheet-subtree"
+import { deleteJazzSheetSubtree, type SheetSubtreeCommand } from "./jazz-canvas-api"
+import { useToolConfirm } from "@/features/agent/engine/tool-confirm-store"
 import type { JazzNoteOutboxScope } from "./jazz-note-outbox"
 import type { JazzNoteOutboxRecord } from "@/features/board/persist/local/idb"
 import {
@@ -474,6 +477,108 @@ export function useJazzCanvasSync(
         inFlight.delete(sequence)
       }
     }
+
+    const uncertainSheetDeletes = new Map<string, SheetSubtreeCommand>()
+    let sheetConfirmPending: ReturnType<typeof useToolConfirm.getState>["pending"] = null
+    const canDeleteSheet = () => !disposed && !accessClosed && !blocked && !positionFence &&
+      dirty.size === 0 && !busy && hydrated && navigator.onLine &&
+      (snapshotRole === "owner" || snapshotRole === "member")
+    const unregisterSheetDelete = installJazzSheetDeleteHandler(store, async (roots) => {
+      const norm = (id: string) => id.replaceAll("-", "").toLowerCase()
+      const rootNodes = roots.map((id) => store.getNode(id))
+      const sheetRoots = rootNodes.filter((node) => node?.type === "sheet")
+      if (sheetRoots.length === 0) return false
+      const fail = (message: string): true => { if (!disposed) callbacksRef.current.onError(message); return true }
+      if (roots.length !== 1) return fail("Select one Sheet at a time to delete its subtree.")
+      const root = rootNodes[0]
+      if (!root || root.type !== "sheet") return false
+      if (!canDeleteSheet())
+        return fail("This Sheet cannot be deleted while the board is syncing, blocked, or read-only.")
+      const rootRecord = [...versions.values()].find(record => norm(record.id) === norm(String(root.id)))
+      if (!rootRecord || rootRecord.kind !== "node" || rootRecord.payload.type !== "note" ||
+          !rootRecord.payload.style || typeof rootRecord.payload.style !== "object" ||
+          (rootRecord.payload.style as Record<string, unknown>).type !== "sheet")
+        return fail("The current canonical Sheet record is unavailable.")
+      const records = [...versions.values()]
+      const nodes = records.filter(record => record.kind === "node")
+      const descendantIds = new Set([norm(rootRecord.id)])
+      let changed = true
+      while (changed) {
+        changed = false
+        for (const record of nodes) {
+          const parent = record.payload.sheetParentId
+          if (typeof parent === "string" && [...descendantIds].some(id => id === norm(parent)) && !descendantIds.has(norm(record.id))) {
+            descendantIds.add(norm(record.id)); changed = true
+          }
+        }
+      }
+      const subtreeNodeIds = nodes.filter(record => descendantIds.has(norm(record.id)))
+      const malformed = subtreeNodeIds.some(record => record.payload.type !== "note" ||
+        !record.payload.style || typeof record.payload.style !== "object" ||
+        (record.payload.style as Record<string, unknown>).type !== "sheet" ||
+        record.boardId !== boardId || record.payload.graphUid !== boardId)
+      if (malformed) return fail("The Sheet hierarchy contains a non-Sheet or out-of-board record; deletion was refused.")
+      const parentById = new Map(nodes.map(record => [norm(record.id), typeof record.payload.sheetParentId === "string" ? norm(record.payload.sheetParentId) : null]))
+      for (const id of descendantIds) {
+        const path = new Set<string>()
+        let current: string | null = id
+        while (current && descendantIds.has(current)) {
+          if (path.has(current)) return fail("The Sheet hierarchy contains a cycle; deletion was refused.")
+          path.add(current)
+          current = parentById.get(current) ?? null
+        }
+      }
+      const links = records.filter(record => record.kind === "link" &&
+        [record.payload.source, record.payload.target].some(value => typeof value === "string" && descendantIds.has(norm(value))))
+      const nonempty = subtreeNodeIds.length > 1 || links.length > 0
+      if (!nonempty && !uncertainSheetDeletes.has(norm(rootRecord.id))) return false
+      if (subtreeNodeIds.length + links.length > 100) return fail("This Sheet subtree exceeds the 100 entity command limit.")
+      const approved = [...subtreeNodeIds, ...links].sort((a,b) => norm(a.id).localeCompare(norm(b.id)))
+      const command: SheetSubtreeCommand = uncertainSheetDeletes.get(norm(rootRecord.id)) ?? {
+        root_id: rootRecord.id,
+        entities: approved.map(record => ({ entity_id: record.id, expected_version: record.version })),
+        request_id: crypto.randomUUID().replaceAll("-", ""),
+      }
+      if (useToolConfirm.getState().pending) return fail("Another confirmation is open.")
+      const approval = useToolConfirm.getState().request({ name: "delete_sheet_subtree", args: structuredClone(command) as unknown as Record<string, unknown> })
+      sheetConfirmPending = useToolConfirm.getState().pending
+      const decision = await approval
+      sheetConfirmPending = null
+      if (decision !== "once") return true
+      let acquired = false
+      try {
+        if (!canDeleteSheet()) return fail("The board changed state before deletion; nothing was removed.")
+        const { scope } = await getOutbox()
+        const identity = await currentJazzIdentity()
+        const journal = await pendingJournal()
+        if (!identity || identity.accountId !== scope.accountId || journal.length || !canDeleteSheet())
+          return fail("The board identity, permissions, or pending edits changed. Nothing was removed.")
+        busy = true
+        acquired = true
+        writeEpoch++
+        const receipt = await deleteJazzSheetSubtree(boardId, command)
+        const expected = command.entities.map(record => [norm(record.entity_id), record.expected_version + 1, identity.accountId]).sort((a,b) => String(a[0]).localeCompare(String(b[0])))
+        const actual = receipt.entities.map(record => [norm(record.id), record.version, record.updatedBy]).sort((a,b) => String(a[0]).localeCompare(String(b[0])))
+        if (!receipt.receiptId || typeof receipt.replayed !== "boolean" ||
+          JSON.stringify(expected) !== JSON.stringify(actual) || receipt.entities.some(record => record.deleted !== true))
+          throw new Error("Sheet deletion receipt did not match the approved command")
+        uncertainSheetDeletes.delete(norm(rootRecord.id))
+        return true
+      } catch (error) {
+        if (acquired && (!(error instanceof JazzCanvasApiError) || error.status >= 500)) {
+          uncertainSheetDeletes.set(norm(rootRecord.id), structuredClone(command))
+          return fail("Sheet deletion outcome unknown. Retry the same approved command to verify it.")
+        }
+        if (acquired) uncertainSheetDeletes.delete(norm(rootRecord.id))
+        return fail(error instanceof Error ? error.message : "Unable to delete Sheet subtree")
+      } finally {
+        if (acquired) {
+          busy = false
+          appliedSignature = null
+          if (!disposed && !accessClosed) void refresh("after-write")
+        }
+      }
+    })
     void refresh()
     const fallbackPoll = setInterval(() => { void refresh() }, 1500)
 
@@ -493,6 +598,8 @@ export function useJazzCanvasSync(
       clearInterval(fallbackPoll)
       if (debounce) clearTimeout(debounce)
       unsubscribe()
+      if (sheetConfirmPending && useToolConfirm.getState().pending === sheetConfirmPending) useToolConfirm.getState().resolve("deny")
+      unregisterSheetDelete()
       onLocalChange()
       setGenerationActive(store, false)
     }

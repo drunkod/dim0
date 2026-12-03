@@ -23,6 +23,7 @@ import { makeBatch } from "@/features/board/harness/make-batch"
 import { isDurableDelete } from "@/features/board/harness/node-types/durable-delete"
 import { cascadeRemovedDocs } from "@/features/board/harness/agent/use-doc-node-cascade"
 import { useBoardAppStore } from "@/features/board/harness/store/board-app-store"
+import { tryJazzSheetDelete } from "@/features/board/jazz/jazz-sheet-subtree"
 
 
 /**
@@ -142,6 +143,8 @@ const buildLoadedRemovalOps = (store: CanvasStore, ids: Set<NodeId>): Op[] => {
  */
 export const removeNodesSubtreeAsync = async (store: CanvasStore, roots: NodeId[]): Promise<void> => {
   if (roots.length === 0) return
+  const jazzHandled = tryJazzSheetDelete(store, roots)
+  if (jazzHandled !== null && await jazzHandled) return
   const loaded = collectSubtreeIds(store.getAllNodes() as DimNode[], roots)
   // If ANY node in the removed set is a durable type (see DURABLE_DELETE) its
   // state lives outside the store, so undo can't losslessly restore it — take
