@@ -1,6 +1,6 @@
 import { useCopy } from "@/i18n"
 import { JazzLogoutButton } from "@/features/signin/components/jazz-logout-button"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { LocalBoardUrl } from "@/routes"
@@ -74,6 +74,7 @@ import { useThemeColorProjection } from "../theme/use-theme-color-projection"
 import { useBoardKeyboard } from "./use-board-keyboard"
 import { useCenterFromUrl } from "./use-center-from-url"
 import { useCreateHandlers } from "./use-create-handlers"
+import { useJazzCreationReadiness } from "./use-jazz-creation-readiness"
 import { useHarnessDropFiles } from "./use-drop-files"
 import { useHydrateIconNodes } from "./use-hydrate-icon-nodes"
 import { usePresentationMode } from "./use-presentation-mode"
@@ -150,6 +151,16 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
   const [ready, setReady] = useState(false)
   const [localHydratedScope, setLocalHydratedScope] = useState<string | null>(null)
   const localScopeKey = JSON.stringify([boardId, rootId ?? null])
+  const jazzCreation = useJazzCreationReadiness(jazzEnabled, boardId, rootId ?? null)
+  // Never queue a Note selected before its scope has hydrated or after a
+  // downgrade. The rendered tool also falls back immediately before effects.
+  const effectiveTool = jazzEnabled && !jazzCreation.allowed && tool === "sheet" ? "select" : tool
+  useLayoutEffect(() => {
+    if (jazzEnabled && !jazzCreation.allowed && useBoardAppStore.getState().tool === "sheet") {
+      useBoardAppStore.getState().setTool("select")
+      if (store.getInteractionState().mode === "creating-shape") store.resetInteractionState()
+    }
+  }, [jazzEnabled, jazzCreation.allowed, tool, store])
   const wrapRef = useRef<HTMLDivElement>(null)
   // Captured via `<Canvas onRenderer>`; presentation mode toggles
   // `setHideFrames` on this so slide chrome (border + label) drops out
@@ -246,7 +257,7 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
   // dropped by batch-id dedup (local oplog + relay). Must precede persistence
   // + collab so they observe the rewritten id.
   useHistoryBatchIds(store)
-  useBoardKeyboard(store)
+  useBoardKeyboard(store, jazzEnabled ? jazzCreation.canCreateNow : undefined)
   const overview = useViewportPersistence(store, boardId, rootId, ready, wrapRef)
   // Tracks camera-at-rest so heavy node views (e.g. mini-app iframes) can defer
   // mounting until a pan/scroll stops instead of booting for every node crossed.
@@ -300,10 +311,12 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
   useDocNodeCascade(store, boardId ?? "", agentLocalIndexes && !jazzEnabled)
 
   useJazzCanvasSync(store, boardId, jazzEnabled, rootId ?? null, {
+    isCurrentScope: jazzCreation.isCurrentScope,
     onContents: items => useBoardAppStore.getState().setJazzBreadcrumbItems(items),
     onConnection: status => useBoardAppStore.getState().setJazzConnection(status),
     onRole: (role) => {
       if (role === null) {
+        jazzCreation.clearHydrated()
         setReady(false)
         setIsLoading(true)
       }
@@ -311,6 +324,7 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
       setCanEdit(role === "owner" || role === "member")
     },
     onAccessRemoved: (status) => {
+      jazzCreation.clearHydrated()
       setCanEdit(false)
       setBoardRole(null)
       setReady(false)
@@ -318,6 +332,7 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
       window.location.replace(status === 401 ? "/signin" : "/boards?access=removed")
     },
     onReady: () => {
+      jazzCreation.markHydrated()
       setIsLoading(false)
       setReady(true)
       setBoardVisibility("private")
@@ -366,7 +381,9 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
   useLocalPresence(store, wrapRef, ready)
   useJazzPresence(store, boardId ?? null, rootId ?? null, jazzEnabled && ready)
 
-  const { handleCreateDrag } = useCreateHandlers(store, boardId, rootId, styleMemory)
+  const { handleCreateDrag, beginCreateDrag, cancelCreateDrag } = useCreateHandlers(
+    store, boardId, rootId, styleMemory, jazzEnabled ? jazzCreation.canCreateNow : undefined,
+  )
   // Recompute every render — NOT memoized on `styleMemory`. The memory
   // object is intentionally identity-stable for its whole lifetime, so a
   // `useMemo([styleMemory])` would compute once at mount and freeze the
@@ -666,12 +683,19 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
           }
           onDragOver={onDragOver}
           onDrop={onDrop}
+          onPointerDownCapture={jazzEnabled ? e => {
+            if (e.target instanceof Element && e.target.closest("[data-canvas-host]")) beginCreateDrag(e.nativeEvent)
+            else cancelCreateDrag()
+          } : undefined}
+          onPointerUp={jazzEnabled ? cancelCreateDrag : undefined}
+          onPointerCancelCapture={jazzEnabled ? cancelCreateDrag : undefined}
         >
           {(!local || localHydratedScope === localScopeKey) && <HarnessCanvasInner
             overview={overview}
             theme={theme}
-            tool={tool}
+            tool={effectiveTool}
             ready={ready}
+            noteCreationAllowed={jazzCreation.allowed}
             viewMode={viewMode}
             canCollab={!local}
             arrowDefaults={arrowDefaults}
@@ -693,6 +717,7 @@ type InnerProps = {
   theme: ReturnType<typeof useBoardTheme>
   tool: string
   ready: boolean
+  noteCreationAllowed: boolean
   viewMode: "board" | "files" | "list"
   canCollab: boolean
   arrowDefaults: ArrowToolDefaults
@@ -709,6 +734,7 @@ function HarnessCanvasInner({
   theme,
   tool,
   ready,
+  noteCreationAllowed,
   viewMode,
   canCollab,
   arrowDefaults,
@@ -833,7 +859,7 @@ function HarnessCanvasInner({
               {boardActions}
             </div>
           </div>
-          {!presenting && <HarnessToolbar local={!canCollab} responsiveWeb runnableFormat={runnableFormat} />}
+          {!presenting && <HarnessToolbar local={!canCollab} responsiveWeb noteCreationAllowed={noteCreationAllowed} runnableFormat={runnableFormat} />}
         </div>
       ) : !canCollab && !isTauri() ? (
         <div data-fit-edge="top" className="pointer-events-none absolute inset-x-0 top-16 z-40">
@@ -848,11 +874,11 @@ function HarnessCanvasInner({
               {boardActions}
             </div>
           </div>
-          {!presenting && <HarnessToolbar local responsiveWeb runnableFormat={runnableFormat} />}
+          {!presenting && <HarnessToolbar local responsiveWeb noteCreationAllowed={noteCreationAllowed} runnableFormat={runnableFormat} />}
         </div>
       ) : (
         <>
-          {!presenting && <HarnessToolbar local={!canCollab} runnableFormat={runnableFormat} />}
+          {!presenting && <HarnessToolbar local={!canCollab} noteCreationAllowed={noteCreationAllowed} runnableFormat={runnableFormat} />}
           {!presenting && !isTauri() && (
             <BoardBreadcrumb
               local={!canCollab}
@@ -879,6 +905,7 @@ function HarnessCanvasInner({
  * panel is up (you can still pan / pick a slide on the canvas).
  */
 function SlidesSheet() {
+  const { t } = useCopy()
   const open = useBoardAppStore((s) => s.slidesPanelOpen)
   const setOpen = useBoardAppStore((s) => s.setSlidesPanelOpen)
   return (
@@ -890,7 +917,7 @@ function SlidesSheet() {
         className="w-[360px] max-w-[92vw] border-l border-border bg-sidebar p-0 text-sidebar-foreground"
       >
         <SheetHeader className="sr-only">
-          <SheetTitle>Slides</SheetTitle>
+          <SheetTitle>{t("Slides")}</SheetTitle>
         </SheetHeader>
         <SlidesPanel />
       </SheetContent>

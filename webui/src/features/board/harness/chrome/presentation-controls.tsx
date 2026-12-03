@@ -1,3 +1,4 @@
+import { useCopy } from "@/i18n"
 import { useCallback, useEffect, useState } from "react"
 import type { CanvasStore, NodeId } from "@canvas-harness/core"
 import { useCanvasStore } from "@canvas-harness/react"
@@ -19,6 +20,7 @@ import { useBoardAppStore } from "../store/board-app-store"
  * `usePresentationMode`).
  */
 export function PresentationControls() {
+  const { t } = useCopy()
   const store = useCanvasStore()
   const wrapRef = useHarnessWrapRef()
   const activeSlideId = useBoardAppStore((s) => s.activeSlideId)
@@ -49,7 +51,7 @@ export function PresentationControls() {
   return (
     <div
       role="toolbar"
-      aria-label="Presentation controls"
+      aria-label={t("Presentation controls")}
       className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-border bg-sidebar/90 px-3 py-2 shadow-lg backdrop-blur-md [.tauri-webkit_&]:backdrop-blur-none"
     >
       <Button
@@ -57,8 +59,8 @@ export function PresentationControls() {
         variant="ghost"
         disabled={!canPrev}
         onClick={() => go(-1)}
-        title="Previous slide"
-        aria-label="Previous slide"
+        title={t("Previous slide")}
+        aria-label={t("Previous slide")}
       >
         <ChevronLeftIcon className="size-4" />
       </Button>
@@ -67,8 +69,8 @@ export function PresentationControls() {
         variant="ghost"
         disabled={!canNext}
         onClick={() => go(1)}
-        title="Next slide"
-        aria-label="Next slide"
+        title={t("Next slide")}
+        aria-label={t("Next slide")}
       >
         <ChevronRightIcon className="size-4" />
       </Button>
@@ -76,8 +78,8 @@ export function PresentationControls() {
         size="icon"
         variant="destructive"
         onClick={handleStop}
-        title="Stop presenting"
-        aria-label="Stop presenting"
+        title={t("Stop presenting")}
+        aria-label={t("Stop presenting")}
       >
         <StopPresentationIcon className="size-4" />
       </Button>

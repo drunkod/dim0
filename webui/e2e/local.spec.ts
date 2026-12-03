@@ -47,9 +47,55 @@ const deviceGroup = (page: Page) => page.getByRole("list", { name: "On this devi
 
 
 /** Create a local board from the dashboard and land on it. */
+const localCatalogueEvidence = async (page: Page) => page.evaluate(async () => {
+  const base = { path: location.pathname, alerts: [...document.querySelectorAll('[role="alert"]')].map(e => e.textContent), statuses: [...document.querySelectorAll('[role="status"]')].map(e => e.textContent) }
+  if (!(await indexedDB.databases()).some(db => db.name === "dim0")) return { ...base, boards: [] }
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open("dim0")
+    req.onupgradeneeded = () => req.transaction?.abort()
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+  try {
+    const rows = await new Promise<Array<{ id: string; title: string; kind: string; deletedAt?: number }>>((resolve, reject) => {
+      const req = db.transaction("boards", "readonly").objectStore("boards").getAll()
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    return { ...base, boards: rows.filter(row => !row.deletedAt).map(({ id, title, kind }) => ({ id, title, kind })) }
+  } finally { db.close() }
+})
+
 const createLocalBoard = async (page: Page): Promise<void> => {
-  await deviceGroup(page).getByText("New Board").click()
-  await expect(page).toHaveURL(/\/local\/.+/)
+  const tile = deviceGroup(page).getByText("New Board")
+  const routes: string[] = []
+  const onNavigation = (frame: import("@playwright/test").Frame) => { if (frame === page.mainFrame()) routes.push(new URL(frame.url()).pathname) }
+  page.on("framenavigated", onNavigation)
+  let before: Awaited<ReturnType<typeof localCatalogueEvidence>> | undefined
+  let clickTarget: unknown
+  let after: Awaited<ReturnType<typeof localCatalogueEvidence>> | undefined
+  try {
+    await expect(tile).toBeVisible()
+    before = await localCatalogueEvidence(page)
+    clickTarget = await tile.evaluate(el => {
+      const r = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+      const button = el.closest("button")
+      return { tag: el.tagName, hitTag: hit?.tagName, hitWithinButton: !!button && button.contains(hit), disabled: button?.disabled, text: el.textContent }
+    })
+    await tile.click()
+    await expect(page).toHaveURL(/\/local\/.+/)
+    after = await localCatalogueEvidence(page)
+    const id = decodeURIComponent(new URL(page.url()).pathname.split("/").at(-1)!)
+    expect(after.boards.filter(row => row.id === id && row.kind === "local-only" && row.title === "Untitled board")).toHaveLength(1)
+    expect(before.boards.some(row => row.id === id)).toBe(false)
+  } finally {
+    page.off("framenavigated", onNavigation)
+    const final = after ?? await localCatalogueEvidence(page).catch(error => ({ error: String(error) }))
+    const evidence = { before, clickTarget, routes, final, finalPath: new URL(page.url()).pathname }
+    await test.info().attach("local-board-create-evidence", { body: JSON.stringify(evidence, null, 2), contentType: "application/json" })
+    console.log("LOCAL_BOARD_CREATE_EVIDENCE", JSON.stringify(evidence))
+  }
 }
 
 

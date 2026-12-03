@@ -1,3 +1,4 @@
+import { useCopy } from "@/i18n"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import {
   DndContext,
@@ -70,6 +71,7 @@ const rowButtonClass =
  * presenting.
  */
 export function SlidesPanel() {
+  const { t } = useCopy()
   const store = useCanvasStore()
   const wrapRef = useHarnessWrapRef()
   const boardId = useBoardAppStore((s) => s.boardId)
@@ -129,16 +131,16 @@ export function SlidesPanel() {
           <button
             type="button"
             onClick={() => setSlidesPanelOpen(false)}
-            aria-label="Close slides panel"
+            aria-label={t("Close slides panel")}
             className="rounded-md p-1 transition hover:bg-secondary"
           >
             <ChevronRightIcon className="size-4 text-muted-foreground" />
           </button>
-          Slides
+          {t("Slides")}
         </div>
         <div className="flex items-center gap-2">
           <button type="button" className={rowButtonClass} onClick={handleAddSlide}>
-            Add Slide
+            {t("Add Slide")}
           </button>
           <button
             type="button"
@@ -147,7 +149,7 @@ export function SlidesPanel() {
             disabled={frames.length === 0}
           >
             <PresentationIcon className="mr-1 inline-block size-4" />
-            Present
+            {t("Present")}
           </button>
         </div>
       </div>
@@ -167,7 +169,7 @@ export function SlidesPanel() {
               ))}
               {frames.length === 0 && (
                 <div className="px-2 py-6 text-sm text-muted-foreground">
-                  No slides yet. Click "Add Slide" to create one.
+                  {t('No slides yet. Click "Add Slide" to create one.')}
                 </div>
               )}
             </div>

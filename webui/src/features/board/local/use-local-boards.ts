@@ -79,7 +79,10 @@ export function useLocalBoards() {
 
   const createBoard = useCallback(
     async (title: string): Promise<BoardMeta | null> => {
-      const registry = registryRef.current
+      // A dashboard/sidebar click can arrive before the mounting effect has
+      // installed its registry. Join the composition root's single-flight open
+      // instead of silently dropping that user's create request.
+      const registry = registryRef.current ?? await getLocalStores().then(stores => stores.boards, () => null)
       if (!registry) return null
       const meta = newLocalBoard(title.trim() || "Untitled board", Date.now())
       await registry.createBoard(meta)
