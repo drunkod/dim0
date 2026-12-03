@@ -1,0 +1,5 @@
+# Configured scanned-PDF acceptance
+
+Issue #124. Pinned main b2dbc4c95a63a9bb29fef12d007ced4ce9bb7159. Existing fixture: https://github.com/drunkod/dim0/blob/b2dbc4c95a63a9bb29fef12d007ced4ce9bb7159/integrations/patchboard/apps/web/test/helpers/pdf-document-proof.mjs. It generates actual raster PDF bytes and embedded-text PDFs, tests real Jazz ingestion/search, and distinguishes controlledText mode from actual configured Mistral OCR. A prior text-citation proof is not scanned OCR.
+
+Use an authorized configured managed parser or DIM0_QA_MISTRAL_OCR_KEY (never print or commit credentials). Run the existing full fixture, verify actualOcr=true, configuredParser=true, independentMcp=true, sameNativeToolResults=true and identical page citation after reload. The fixture explicitly emits blocked-no-configured-parser and noWrites=true when unavailable. No authorized parser is established in this wave; do not invent provider results. Keep #124 open. Preserve the local-only adapter, replace/cancel and chunk-index lifecycle; these are additional acceptance scope, not a reason to fake OCR.

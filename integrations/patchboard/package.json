@@ -67,7 +67,7 @@
     "test:native:document-adoption": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --document-adoption",
     "test:native:board-deletion": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --board-deletion",
     "test:native:nested-sheet": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --nested-sheet-reference-undo",
-    "test:native:sheet-visible-deletion": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --sheet-visible-deletion",
+    "test:native:sheet-visible-deletion": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --sheet-entity-deletion",
     "test:native:nested-sheet-reference-undo": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --nested-sheet-reference-undo",
     "test:native:note-revision": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --note-revision",
     "test:native:profile-cutover": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --profile-cutover",

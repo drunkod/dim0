@@ -1,0 +1,7 @@
+# Supported declarative applet authoring
+
+Issue #53. Pinned main b2dbc4c95a63a9bb29fef12d007ced4ce9bb7159. Existing native assistant browser fixture explicitly compares canonical applet guidance, native invalid rejection (no persisted entity), native typed creation, native edit with version 2, exact external replay, invalid external source patch rejection, external edit to version 3, shared state preservation and independent Viewer read after reload. See https://github.com/drunkod/dim0/blob/b2dbc4c95a63a9bb29fef12d007ced4ce9bb7159/integrations/patchboard/apps/web/test/helpers/native-assistant-proof.mjs (NATIVE_APPLET_SOURCE_PARITY_PASS).
+
+The Wave46 folder-scale fixture adds external typed create, validated invalid-source rejection, actual interactive counter and generated chart rendering, preserved applet state and six viewer folder reloads. It must execute successfully before being counted as acceptance. Shared compiler: https://github.com/drunkod/dim0/blob/b2dbc4c95a63a9bb29fef12d007ced4ce9bb7159/integrations/patchboard/apps/server/src/canvas-applet-source.ts; exact chart syntax: https://github.com/drunkod/dim0/blob/b2dbc4c95a63a9bb29fef12d007ced4ce9bb7159/webui/src/features/agent/prompts/skills/applet.md.
+
+The legacy raw-HTML authoring/source-edit limitation belongs to #128; do not claim arbitrary JS/host capabilities. Keep #53 open until the new actual browser proof is available and the original legacy edit boundary is documented.

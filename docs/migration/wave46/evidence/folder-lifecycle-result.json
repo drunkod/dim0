@@ -1,0 +1,21 @@
+{
+  "board": "01a23dc6-6d93-78d1-9b6a-6c6f017afeb2",
+  "folders": [
+    "8f0930c8-f5b2-4086-a725-30af21da3671",
+    "da0e8461-ef73-4b65-a3b6-81f78b82b21c",
+    "b71dbea1-22dc-4e91-98c1-c0e4cd21643e",
+    "a45d75c9-ed9b-488f-bb87-baf75b369a04",
+    "aae5ec64-c211-4f5b-b558-7930e80d037d",
+    "02455c10-021d-4200-be37-e883cd38265d"
+  ],
+  "appletId": "57e68138-ca59-4bad-8ea9-f4737a321b03",
+  "parentId": "02455c10-021d-4200-be37-e883cd38265d",
+  "version": 2,
+  "stateVersion": 1,
+  "sixFoldersReloaded": true,
+  "oldLayerEmptyOfApplet": true,
+  "ownerAndViewerReadback": true,
+  "independentMcp": true,
+  "exactReplay": true,
+  "allOtherRecordsUnchanged": true
+}
