@@ -2,6 +2,7 @@ import type { ChatMessage } from "../types/chat"
 import { jazzChatKey, type JazzChatScope } from "./jazz-chat-history"
 import { getLocalStores } from "@/features/local-stores"
 import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
+import { jazzCommandWireBody, clearPendingJazzCommand, journalJazzCommand, type JazzThreadCommand, type PendingJazzCommand } from "./jazz-thread-command-journal"
 
 const ROOT = "/patchboard-private/api/assistant/threads"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -27,17 +28,44 @@ export const isJazzThreadOriginSelected = (originId: string | null | undefined, 
 
 /** Reject malformed service responses rather than accepting partial private state. */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  // Retry an uncertain POST once with precisely the same serialized command.
   const send = () => fetch(path, { ...init, credentials: "same-origin", cache: "no-store", redirect: "error", headers: { Accept: "application/json", ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers } })
-  let response: Response
-  try { response = await send() } catch (error) {
-    if (init?.method !== "POST") throw error
-    response = await send()
-  }
+  const response = await send()
   if (!response.ok) throw new Error(`Assistant threads request failed (${response.status})`)
   const body: unknown = await response.json()
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid assistant threads response")
   return body as T
+}
+
+/** Send a journaled POST with identity checks around every attempt. */
+async function sendJournaledRequest<T>(path: string, body: string, verify: () => Promise<void>): Promise<T> {
+  const send = async () => {
+    await verify()
+    const response = await fetch(path, { method: "POST", body, credentials: "same-origin", cache: "no-store", redirect: "error", headers: { Accept: "application/json", "Content-Type": "application/json" } })
+    await verify()
+    return response
+  }
+  let response: Response
+  try { response = await send() }
+  catch (error) {
+    if (error instanceof Error && error.message === "Account changed") throw error
+    await verify()
+    try { response = await send() }
+    catch (retryError) {
+      if (retryError instanceof Error && retryError.message === "Account changed") throw retryError
+      throw new Error("Command outcome unknown; the immutable command remains pending")
+    }
+  }
+  if (response.status === 409) {
+    const body=await response.json().catch(()=>({})) as {error?:unknown}
+    const code=typeof body.error==="string"&&["RECEIPT_STALE","STALE_STATE","REQUEST_ID_CONFLICT","THREAD_ID_CONFLICT"].includes(body.error)?body.error:"CONFLICT"
+    throw new Error(code+": reconcile this conversation before retrying")
+  }
+  if(response.status===503)throw new Error("Command outcome unknown; the immutable command remains pending")
+  if (!response.ok) throw new Error(`Assistant threads request failed (${response.status})`)
+  const value: unknown = await response.json()
+  await verify()
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid assistant threads response")
+  return value as T
 }
 
 /** Convert local messages to the strict server contract; ordering remains the batch order. */
@@ -94,6 +122,27 @@ export async function mutateJazzAssistantThread(command: { threadId: string; exp
   const result = await request<MutationResult>(`${ROOT}/mutate`, { method: "POST", body: JSON.stringify(command) })
   if (!validThread(result.thread) || result.thread.threadId !== command.threadId || typeof result.replayed !== "boolean") throw new Error("Invalid assistant thread response")
   return result
+}
+
+/** Send an immutable journal entry, retrying uncertain failures only under its original account. */
+export async function sendJournaledJazzCommand(scope: JazzChatScope, command: JazzThreadCommand, existing?: PendingJazzCommand): Promise<MutationResult & { confirmed: true }> {
+  const entry = existing ?? await journalJazzCommand(scope, command)
+  if (entry.subjectId !== scope.subjectId || entry.accountId !== scope.accountId || entry.boardId !== scope.boardId) throw new Error("Account changed")
+  if (entry.threadId !== command.threadId || entry.requestId !== command.requestId || entry.body !== jazzCommandWireBody(command)) throw new Error("A previous immutable command is pending")
+  if (entry.body !== jazzCommandWireBody(entry.command)||entry.command.scopeKey!==scope.boardId) throw new Error("Journal command is corrupt")
+  const verify = async () => {
+    const identity = await currentJazzIdentity()
+    if (!identity || identity.id !== entry.subjectId || identity.accountId !== entry.accountId || scope.boardId !== entry.boardId) throw new Error("Account changed")
+  }
+  await verify()
+  const path = entry.command.change.kind === "create" ? ROOT : `${ROOT}/mutate`
+  const send=()=>sendJournaledRequest<MutationResult>(path, entry.body, verify)
+  const lock="sashai-thread:"+[entry.subjectId,entry.accountId,entry.boardId,entry.threadId].map(encodeURIComponent).join(":")
+  const result = navigator.locks ? await navigator.locks.request(lock,send) : await send()
+  if (!validThread(result.thread) || result.thread.threadId !== entry.threadId || result.thread.scopeKey!==scope.boardId || result.thread.version!==("expectedVersion" in entry.command?entry.command.expectedVersion+1:1) || result.thread.deleted!==(entry.command.change.kind==="delete") || typeof result.replayed !== "boolean") throw new Error("Invalid assistant thread response")
+  await verify()
+  await clearPendingJazzCommand(entry)
+  return { ...result, confirmed: true }
 }
 
 /** An online read is authoritative; the account-keyed cache is never a fallback for server history. */
