@@ -1,4 +1,5 @@
 import {selectionActionProof} from "./helpers/selection-action-proof.mjs";
+import {pdfDocumentProof} from "./helpers/pdf-document-proof.mjs";
 import {runOfflineNoteConflictProof} from "./helpers/offline-note-conflict-proof.mjs";
 import {assetPickerProof} from "./helpers/asset-picker-proof.mjs";
 import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
@@ -1444,6 +1445,7 @@ try{
       await viewportVisionProof({owner,board,origin,authorize,connect,success,save});
       await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     }
+    else if(process.argv.includes("--pdf-document"))await pdfDocumentProof({owner,viewer:await account("PDF Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
     else if(process.argv.includes("--asset-picker"))await assetPickerProof({owner,viewer:await account("Picker Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
     else if(process.argv.includes("--image-assets"))await imageAssetProof({owner,viewer:await account("Image Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--board-title"))await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
