@@ -156,11 +156,13 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     await save("nested-sheet-reference-selection-arrow-left",{parent,child,...afterArrowLeft});
 
     stage="restore real node selection from the gap cursor";
-    // The pinned browser trace shows the normal ArrowLeft gesture leaves a
-    // gapcursor at the start of the selected atom. Reverse that movement.
-    await page.keyboard.press("ArrowRight");
+    // ArrowLeft can land directly on the atom or on its adjacent gap,
+    // depending on the browser selection transition. Reverse only when
+    // it has not already selected the exact real node.
+    const alreadySelected=afterArrowLeft.tiptap?.selection.type==="node"&&afterArrowLeft.tiptap?.selection.anchor===0&&afterArrowLeft.dom[0]?.className.includes("ProseMirror-selectednode")&&afterArrowLeft.focused;
+    if(!alreadySelected)await page.keyboard.press("ArrowRight");
     await expect(block).toHaveClass(/ProseMirror-selectednode/,options);
-    const selected=await snapshot("ArrowRight");
+    const selected=await snapshot(alreadySelected?"ArrowLeft-direct-node":"ArrowRight");
     await save("nested-sheet-reference-selection-restored",{parent,child,...selected});
     assert.equal(selected.tiptap?.selection.type,"node");
     assert.equal(selected.tiptap?.selection.anchor,0);

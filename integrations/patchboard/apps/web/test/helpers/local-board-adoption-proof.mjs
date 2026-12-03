@@ -55,9 +55,14 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     await expect.poll(folderFromOplog,opt).not.toBeNull();
     folderId=await folderFromOplog();assert.ok(folderId);
     if(moveFolder){
+      // Creation retains the current tool/selection. Put it away, then
+      // reload the actual root so the second drag starts in a fresh scope.
+      await a.keyboard.press("Escape");await a.keyboard.press("Escape");
+      await navigateStyled(a,localUrl);
+      await expect.poll(folderFromOplog,opt).toBe(folderId);
       await a.getByRole("button",{name:"More actions",exact:true}).click();
       await a.getByRole("menuitem",{name:/^Sub-board/}).click();
-      await a.mouse.move(950,310);await a.mouse.down();await a.mouse.move(1190,570,{steps:10});await a.mouse.up();
+      await a.mouse.move(960,310);await a.mouse.down();await a.mouse.move(1200,570,{steps:10});await a.mouse.up();
       const secondFolder=async()=>((await readLocal(a,id,"oplog"))??[]).flatMap(row=>row.batch.ops??[]).find(op=>op.type==="node.add"&&op.node.type==="folder"&&op.node.id!==folderId)?.node?.id??null;
       await expect.poll(secondFolder,opt).not.toBeNull();targetFolderId=await secondFolder();assert.notEqual(folderId,targetFolderId);
     }

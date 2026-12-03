@@ -31,7 +31,7 @@ const isSafeNote=(entry:{kind:"node"|"link";payload:CanvasPayload})=>{
     (!Array.isArray(style.groupIds)||style.groupIds.length===0)&&
     !/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(p));
 };
-const normalize=(payload:CanvasPayload,version:number)=>({...payload,version});
+const normalize=(payload:CanvasPayload,version:number):CanvasPayload=>({...payload,version});
 const withoutMarkdown=(payload:CanvasPayload):CanvasPayload=>{
   const content=payload.content;
   if(content===undefined)return payload;
