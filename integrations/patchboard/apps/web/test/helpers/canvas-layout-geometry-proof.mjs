@@ -197,6 +197,175 @@ export async function canvasLayoutGeometryProof({owner,viewer,board,origin,api,a
     result.reloaded=reloaded;result.cameraTrace=cameraTrace;result.cameraPreserved=true;
     await save("canvas-layout-geometry-result",result);
     await writeFile(join(evidence,"diagnostics","canvas-layout-geometry-result.json"),JSON.stringify(result,null,2));
+    stage="rectangle raster and post-layout mini-app growth";
+    const growthFolder=randomUUID(),rectId=randomUUID(),miniId=randomUUID(),miniTitle="Measured growing mini-app";
+    const growthParent=await call(ownerClient,"create_folder",{id:growthFolder,title:"Rectangle and growing runtime fixture",x:1600,y:0});
+    const newBase=(id,title,body,type,x,y,w,h)=>({id,type:"note",version:1,graphUid:board,parentId:growthFolder,
+      label:{markdown:title},content:{markdown:body},properties:{nodePosition:{type:"position",position:{x,y}},
+      nodeSize:{type:"size",size:{width:w,height:h}},nodeZIndex:{type:"number",number:0}},
+      style:{type,angle:0,groupIds:[],fillStyle:"solid",strokeColor:"#00000000",strokeWidth:0,strokeStyle:"solid",
+        backgroundColor:type==="rectangle"?"#ed287b":"#ffffff",roughness:0,roundness:0,opacity:100,
+        fontFamily:"sans-serif",fontSize:"M",textAlign:"left",textColor:"#172033",textStyle:"normal"}});
+    const rectPayload=newBase(rectId,"Raster geometry rectangle","","rectangle",-120,0,320,180);
+    const miniSource='function Widget(){const [grown,setGrown]=React.useState(false);return <div><button onClick={()=>setGrown(true)}>Grow fixture content</button><div data-testid="growth-content" style={{height:grown?720:70,background:"#ddd"}}>{grown?"Expanded fixture":"Compact fixture"}</div></div>}';
+    const miniPayload=newBase(miniId,miniTitle,miniSource,"mini-app",40,30,320,240);
+    const rectInitial=await call(ownerClient,"create_canvas_entity",{kind:"node",payload:rectPayload});
+    const miniInitial=await call(ownerClient,"create_canvas_entity",{kind:"node",payload:miniPayload});
+    const growthLink=await call(ownerClient,"link_notes",{id:randomUUID(),source_id:rectId,target_id:miniId});
+    const growthUrl=url+"?root_id="+growthFolder;
+    await navigateStyled(page,growthUrl);
+    const miniTitleIn=p=>p.locator("[data-canvas-host]").getByTitle(miniTitle,{exact:true});
+    const frameIn=p=>p.frameLocator('[data-testid="mini-app-iframe"]');
+    await expect(miniTitleIn(page)).toBeVisible(opt);
+    await expect(page.getByRole("button",{name:"Reset zoom to 100%"})).toBeVisible(opt);
+    await page.getByRole("button",{name:"Reset zoom to 100%"}).click();
+    await expect.poll(async()=>(await geometry()).z,opt).toBe(1);
+    await pause(450);
+    // The layout preserves the selection centroid, so use its read-only
+    // preview to position the Viewer camera BEFORE the observed interval.
+    // The actual preview below still proves no camera change; do not pan
+    // or fit between that preview, commit, growth, replay and measurement.
+    const setupSnapshot=await Promise.all([growthFolder,rectId,miniId,growthLink.id].map(read));
+    const setupInput={entities:[rectInitial,miniInitial].map(row=>({entity_id:row.id,expected_version:row.version})),
+      direction:"LR",request_id:randomUUID()};
+    const setupBefore=await geometry();
+    const planned=await call(ownerClient,"arrange_notes",{...setupInput,preview:true});
+    assert.equal(planned.preview,true);assert.deepEqual(await Promise.all([growthFolder,rectId,miniId,growthLink.id].map(read)),setupSnapshot);
+    assert.deepEqual(await geometry(),setupBefore);
+    const targetX=planned.bounds.x+planned.bounds.w/2-setupBefore.host.width/2;
+    const targetY=planned.bounds.y+planned.bounds.h/2-setupBefore.host.height/2;
+    const dx=setupBefore.x-targetX,dy=setupBefore.y-targetY;
+    const steps=Math.max(1,Math.ceil(Math.abs(dx)/(setupBefore.host.width-200)),Math.ceil(Math.abs(dy)/(setupBefore.host.height-180)));
+    await page.keyboard.press("h");
+    for(let i=0;i<steps;i++){
+      const dX=dx/steps,dY=dy/steps,box=setupBefore.host;
+      const x=box.left+box.width/2-dX/2,y=box.top+box.height/2-dY/2;
+      await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dX,y+dY,{steps:10});await page.mouse.up();
+    }
+    await pause(400);
+    const growthCamera=await geometry();
+    assert.ok(planned.bounds.x-growthCamera.x>12&&planned.bounds.y-growthCamera.y>12&&
+      planned.bounds.x+planned.bounds.w-growthCamera.x<growthCamera.host.width-12&&
+      planned.bounds.y+planned.bounds.h-growthCamera.y<growthCamera.host.height-12,
+      "planned layout must fit in the independently positioned camera before observing it");
+    await page.evaluate(()=>{
+      const overlay=document.querySelector("[data-canvas-host]").children[1];
+      window.__growthCameraTrace=[overlay.style.transform];
+      window.__growthCameraObserver=new MutationObserver(records=>{
+        for(const entry of records){const style=document.createElement("div").style;style.cssText=entry.oldValue??"";
+          if(window.__growthCameraTrace.at(-1)!==style.transform)window.__growthCameraTrace.push(style.transform);}
+        if(window.__growthCameraTrace.at(-1)!==overlay.style.transform)window.__growthCameraTrace.push(overlay.style.transform);
+      });
+      window.__growthCameraObserver.observe(overlay,{attributes:true,attributeFilter:["style"],attributeOldValue:true});
+    });
+    const traceGrowth=()=>page.evaluate(()=>window.__growthCameraTrace.slice());
+    const growthTraceBefore=await traceGrowth();
+    const growthSnapshot=()=>Promise.all([growthFolder,rectId,miniId,growthLink.id].map(read));
+    const growthBefore=await growthSnapshot();
+    const growthInput=setupInput;
+    const growthPreview=await call(ownerClient,"arrange_notes",{...growthInput,preview:true});
+    assert.equal(growthPreview.preview,true);assert.deepEqual(growthPreview.bounds,planned.bounds);assert.deepEqual(await growthSnapshot(),growthBefore);
+    assert.deepEqual(await traceGrowth(),growthTraceBefore);
+    const growthReceipt=await call(ownerClient,"arrange_notes",{...growthInput,preview:false});
+    assert.equal(growthReceipt.preview,false);assert.deepEqual(growthReceipt.bounds,growthPreview.bounds);
+    const miniExpected=growthReceipt.entities.find(row=>row.id===miniId).bounds;
+    const rectExpected=growthReceipt.entities.find(row=>row.id===rectId).bounds;
+    const measureMini=p=>miniTitleIn(p).evaluate(el=>{
+      const host=el.closest("[data-canvas-host]"),overlay=host.children[1],h=host.getBoundingClientRect();
+      let card=el;while(card&&card.parentElement!==overlay)card=card.parentElement;
+      if(!card)throw new Error("Missing mini-app overlay card");
+      const m=new DOMMatrix(getComputedStyle(overlay).transform);
+      const world=r=>({x:(r.left-h.left-m.e)/m.a,y:(r.top-h.top-m.f)/m.d,w:r.width/m.a,h:r.height/m.d});
+      return {card:world(card.getBoundingClientRect()),caption:world(el.getBoundingClientRect())};
+    });
+    const contained=({card,caption})=>caption.x>=card.x-2&&caption.y>=card.y-2&&caption.x+caption.w<=card.x+card.w+2&&caption.y+caption.h<=card.y+card.h+2;
+    await expect.poll(async()=>physicalMatch((await measureMini(page)).card,miniExpected),opt).toBe(true);
+    // Measure the actual painted rectangle, not its stored coordinates.
+    // The unique opaque fill gives an independent CSS-pixel raster extent.
+    const measureRectangle=async()=>{
+      const camera=await geometry();
+      const png=await page.screenshot({scale:"css"});
+      const pixels=await page.evaluate(async base64=>{
+        const img=new Image();img.src="data:image/png;base64,"+base64;await img.decode();
+        const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;
+        const ctx=c.getContext("2d");ctx.drawImage(img,0,0);const {data}=ctx.getImageData(0,0,c.width,c.height);
+        // The minimap paints the same note color. Measure the largest
+        // connected painted region, not a union of unrelated pixel islands.
+        const width=c.width,height=c.height,n=width*height,mask=new Uint8Array(n),queue=new Int32Array(n);
+        for(let p=0;p<n;p++){
+          const i=p*4;
+          // The renderer adds visible tonal grain. A real 320x180 screenshot
+          // had 70.79% coverage at tolerance 8 and 99.61% at tolerance 12.
+          // Preserve the connected-component, area and 2-unit bounds checks.
+          if(data[i+3]>=240&&Math.abs(data[i]-237)<=12&&Math.abs(data[i+1]-40)<=12&&Math.abs(data[i+2]-123)<=12)mask[p]=1;
+        }
+        let best={x0:width,y0:height,x1:-1,y1:-1,count:0};
+        for(let p=0;p<n;p++){
+          if(!mask[p])continue;
+          let head=0,tail=1,x0=width,y0=height,x1=-1,y1=-1;
+          mask[p]=0;queue[0]=p;
+          const visit=q=>{if(mask[q]){mask[q]=0;queue[tail++]=q}};
+          while(head<tail){
+            const q=queue[head++],x=q%width,y=Math.floor(q/width);
+            x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);
+            if(x>0)visit(q-1);if(x+1<width)visit(q+1);
+            if(y>0)visit(q-width);if(y+1<height)visit(q+width);
+          }
+          if(tail>best.count)best={x0,y0,x1,y1,count:tail};
+        }
+        return best;
+      },png.toString("base64"));
+      if(pixels.count<100)return null;
+      const {x0,y0,x1,y1,count}=pixels;
+      assert.ok(x0>camera.host.left&&y0>camera.host.top&&x1<camera.host.left+camera.host.width-1&&y1<camera.host.top+camera.host.height-1,"raster note must be entirely visible: "+JSON.stringify({pixels,camera,rectExpected}));
+      return {x:camera.x+(x0-camera.host.left)/camera.z,y:camera.y+(y0-camera.host.top)/camera.z,
+        w:(x1-x0+1)/camera.z,h:(y1-y0+1)/camera.z,count};
+    };
+    await expect.poll(async()=>{const raster=await measureRectangle();measurement={raster,rectExpected,miniExpected,camera:await geometry()};return !!raster&&physicalMatch(raster,rectExpected)},opt).toBe(true);
+    const rectangleBeforeGrowth=await measureRectangle();
+    const miniBeforeGrowth=await measureMini(page);
+    assert.ok(contained(miniBeforeGrowth));
+    assert.ok(rectangleBeforeGrowth.count>rectExpected.w*rectExpected.h*0.9,"raster sample is not a filled rectangle");
+    const measuredUnion=unionOf([rectangleBeforeGrowth,miniBeforeGrowth.card,miniBeforeGrowth.caption]);
+    assert.ok(physicalMatch(measuredUnion,growthPreview.bounds),"preview bounds differ from actual raster and DOM union");
+    const committedGrowth=await growthSnapshot();
+    assert.deepEqual(committedGrowth[0],growthParent);assert.deepEqual(committedGrowth[3],growthLink);
+    assert.deepEqual(committedGrowth[1].payload.properties.nodeSize,rectPayload.properties.nodeSize);
+    assert.deepEqual(committedGrowth[2].payload.properties.nodeSize,miniPayload.properties.nodeSize);
+    await expect(frameIn(page).getByText("Compact fixture",{exact:true})).toBeVisible(opt);
+    // Exercise content growth on the authorized writer, not a read-only client.
+    // The Viewer keeps its independently observed camera and geometry.
+    await owner.page.setViewportSize({width:1440,height:900});
+    await navigateStyled(owner.page,growthUrl+"&center="+miniId);
+    const ownerFrame=frameIn(owner.page),grow=ownerFrame.getByRole("button",{name:"Grow fixture content",exact:true});
+    const compact=ownerFrame.getByTestId("growth-content");
+    await expect(compact).toContainText("Compact fixture",opt);
+    const inside=()=>compact.evaluate(el=>({height:el.getBoundingClientRect().height,scrollHeight:document.documentElement.scrollHeight,viewport:window.innerHeight}));
+    const innerBefore=await inside(),ownerCardBefore=await measureMini(owner.page);
+    await expect(grow).toBeVisible(opt);const growBox=await grow.boundingBox();assert.ok(growBox);
+    await owner.page.mouse.click(growBox.x+growBox.width/2,growBox.y+growBox.height/2);
+    await expect(compact).toContainText("Expanded fixture",opt);
+    const innerAfter=await inside();assert.ok(innerAfter.height>innerBefore.height+500);
+    assert.ok(innerAfter.scrollHeight>innerAfter.viewport,"expanded content must scroll inside the iframe");
+    await pause(1900);
+    const ownerCardAfter=await measureMini(owner.page),miniAfterGrowth=await measureMini(page),rectangleAfterGrowth=await measureRectangle();
+    assert.ok(physicalMatch(ownerCardAfter.card,ownerCardBefore.card));
+    assert.ok(physicalMatch(miniAfterGrowth.card,miniBeforeGrowth.card)&&contained(miniAfterGrowth)&&contained(ownerCardAfter));
+    assert.ok(physicalMatch(rectangleAfterGrowth,rectangleBeforeGrowth));
+    assert.deepEqual(await growthSnapshot(),committedGrowth,"widget content growth changed shared canonical geometry or state");
+    assert.deepEqual(await call(ownerClient,"arrange_notes",{...growthInput,preview:false}),{...growthReceipt,replayed:true});
+    assert.deepEqual(await growthSnapshot(),committedGrowth);
+    assert.deepEqual(await traceGrowth(),growthTraceBefore,"viewer camera moved during layout, growth or replay");
+    assert.deepEqual(await geometry(),growthCamera);
+    const growthResult={folderId:growthFolder,rectId,miniId,preview:growthPreview,receipt:growthReceipt,
+      rectangleBeforeGrowth,rectangleAfterGrowth,miniBeforeGrowth,miniAfterGrowth,ownerCardBefore,ownerCardAfter,
+      innerBefore,innerAfter,measuredUnion,rectangleRasterMeasured:true,miniAppContentActuallyGrew:true,authoredDimensionsUnchanged:true,
+      independentViewerCameraUnchanged:true,canonicalReplay:true,fullIssuePass:false};
+    await page.screenshot({path:join(evidence,"diagnostics","layout-raster-and-growth-viewer.png")});
+    await owner.page.screenshot({path:join(evidence,"diagnostics","layout-raster-and-growth-owner.png")});
+    await save("canvas-layout-raster-growth-result",growthResult);
+    await writeFile(join(evidence,"diagnostics","canvas-layout-raster-growth-result.json"),JSON.stringify(growthResult,null,2));
+    console.log("CANVAS_LAYOUT_RASTER_GROWTH_PASS",JSON.stringify({rectangle:rectangleAfterGrowth,innerBefore,innerAfter,viewerCameraPreserved:true}));
     console.log("CANVAS_LAYOUT_GEOMETRY_PASS",JSON.stringify({boundsExact,boundsDelta,fullIssuePass:false}));
   }catch(error){
     const failure={stage,error:String(error),measurement};

@@ -177,7 +177,7 @@ async function startBackend(enabled=backendMode,sharing=sharingMode,mcp=mcpMode)
 }
 async function startFrontend(sharing=filteredSharing||presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0"){
   const buildDir=join(root,"native-persistent-"+sharing);
-  if(process.argv.includes("--canvas-containment")||process.argv.includes("--canvas-caption-arrival")||process.argv.includes("--canvas-caption-edit")||sharedMiniAppState||process.argv.includes("--mini-app-lifecycle"))await execute(vite,["build","--config","vite.mini-app.config.ts"],webui);
+  if(process.argv.includes("--canvas-layout-geometry")||process.argv.includes("--canvas-containment")||process.argv.includes("--canvas-caption-arrival")||process.argv.includes("--canvas-caption-edit")||sharedMiniAppState||process.argv.includes("--mini-app-lifecycle"))await execute(vite,["build","--config","vite.mini-app.config.ts"],webui);
   await execute(vite,["build","--outDir",buildDir],webui,{VITE_DIM0_PERSISTENT_FILTERED_SHARING:sharing});
   frontend=launch(vite,["preview","--outDir",buildDir,"--host","127.0.0.1","--port",String(uiPort),"--strictPort"],webui,{PATCHBOARD_PERSISTENT_TEXT_CATALOG:"1"});
   await ready(frontend,origin+"/signup");
