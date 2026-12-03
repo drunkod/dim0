@@ -13,7 +13,7 @@ import type { JazzCanvasRecord } from "./jazz-canvas-api"
 import { offlineLayer, offlineNodeKind, offlineNodeTitle } from "./jazz-offline-access"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import { offlineAssetDataUrl, offlineAssetIdFromUrl, offlineImageUrls, type ReplicaScope } from "./jazz-offline-replica"
-import { eligibleOfflineMarkdown, eligibleOfflinePosition, readOfflineNotePosition, listOfflineMarkdown, replayOfflineMarkdown, saveOfflineMarkdown, saveOfflinePosition } from "./jazz-offline-markdown"
+import { eligibleOfflineMarkdown, eligibleOfflinePosition, eligibleOfflineSize, readOfflineNotePosition, readOfflineNoteSize, listOfflineMarkdown, replayOfflineMarkdown, saveOfflineMarkdown, saveOfflinePosition, saveOfflineSize } from "./jazz-offline-markdown"
 
 import { useDownloadedBoards } from "./use-downloaded-boards"
 
@@ -28,9 +28,10 @@ function OfflineCanvasPreview({graph,record,scope,entries}:{graph:Graph;record:J
     setUrl(null)
     const render=async()=>{
       const localGraph=structuredClone(graph)
-      for(const row of entries??[])if("position" in row.patch&&row.state==="pending"){
+      for(const row of entries??[])if(row.state==="pending"){
         const node=localGraph.nodes?.find(candidate=>String(candidate.id)===row.entityId)
-        if(node){node.properties={...node.properties,nodePosition:{type:"position",position:{...row.patch.position}}}}
+        if(node&&"position" in row.patch){node.properties={...node.properties,nodePosition:{type:"position",position:{...row.patch.position}}}}
+        if(node&&"size" in row.patch){node.properties={...node.properties,nodeSize:{type:"size",size:{...row.patch.size}}}}
       }
       const cache=new Map<string,HTMLImageElement>()
       for(const node of localGraph.nodes??[]) {
@@ -114,28 +115,35 @@ function useOfflineMarkdown(scope:ReplicaScope,online:boolean) {
 
 function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entity:JazzCanvasRecord;record:JazzBoardReplicaRecord;scope:ReplicaScope;online:boolean;entries:JazzNoteOutboxRecord[]|null;onSaved:(entry:JazzNoteOutboxRecord)=>void}) {
   const {t}=useCopy()
-  const [editing,setEditing]=useState<"markdown"|"position"|null>(null)
+  const [editing,setEditing]=useState<"markdown"|"position"|"size"|null>(null)
   const [draft,setDraft]=useState("")
   const [x,setX]=useState("")
   const [y,setY]=useState("")
+  const [width,setWidth]=useState("")
+  const [height,setHeight]=useState("")
   const [saving,setSaving]=useState(false)
   const [error,setError]=useState(false)
   const noteEntries=entries?.filter(candidate=>candidate.entityId===entity.id)??[]
   const entry=noteEntries.at(-1),hasConflict=noteEntries.some(row=>row.state==="conflict")
   const content=entity.payload.content as {markdown?:unknown}|undefined
   const position=readOfflineNotePosition(entity.payload)
+  const size=readOfflineNoteSize(entity.payload)
   const body=entry&&"content_markdown" in entry.patch?entry.patch.content_markdown:(typeof content?.markdown==="string"?content.markdown:"")
   const canEdit=!online&&entries!==null&&["owner","member"].includes(record.snapshot.role??"")&&!entry
   const canMarkdown=canEdit&&eligibleOfflineMarkdown(entity)
   const canMove=canEdit&&eligibleOfflinePosition(entity)&&!!position
+  const canResize=canEdit&&eligibleOfflineSize(entity)&&!!size
+  const nextSize={width:Number(width),height:Number(height)}
+  const validResize=!!size&&width.trim()!==""&&height.trim()!==""&&Number.isFinite(nextSize.width)&&Number.isFinite(nextSize.height)&&
+    nextSize.width>=Math.max(1,Number(entity.payload.minWidth??1))&&nextSize.height>=Math.max(1,Number(entity.payload.minHeight??1))&&nextSize.width<=10000&&nextSize.height<=10000&&(nextSize.width!==size.width||nextSize.height!==size.height)
   const next={x:Number(x),y:Number(y)}
   const validMove=!!position&&x.trim()!==""&&y.trim()!==""&&Number.isFinite(next.x)&&Number.isFinite(next.y)&&
     Math.abs(next.x)<=1e6&&Math.abs(next.y)<=1e6&&(next.x!==position.x||next.y!==position.y)
   const save=async()=>{
-    if(saving||editing==="markdown"&&!canMarkdown||editing==="position"&&(!canMove||!validMove)||!editing)return
+    if(saving||editing==="markdown"&&!canMarkdown||editing==="position"&&(!canMove||!validMove)||editing==="size"&&(!canResize||!validResize)||!editing)return
     setSaving(true);setError(false)
     try{
-      const saved=editing==="markdown"?await saveOfflineMarkdown(record,scope,entity.id,draft):await saveOfflinePosition(record,scope,entity.id,next)
+      const saved=editing==="markdown"?await saveOfflineMarkdown(record,scope,entity.id,draft):editing==="position"?await saveOfflinePosition(record,scope,entity.id,next):await saveOfflineSize(record,scope,entity.id,nextSize)
       if(sameOfflineIdentity(scope,readOfflineIdentity())){onSaved(saved);setEditing(null)}
     }catch{setError(true)}
     finally{setSaving(false)}
@@ -143,11 +151,14 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   return <>
     <p className="whitespace-pre-wrap select-text">{body}</p>
     {position&&<p>{t("Downloaded position:")} <span>{position.x}, {position.y}</span></p>}
+    {size&&<p>{t("Downloaded size:")} <span>{size.width}, {size.height}</span></p>}
     {entry&&<p role="status">{t(hasConflict?"Draft needs attention":"Pending sync")}</p>}
     {entry&&"position" in entry.patch&&<p className="select-text">{t("Draft position: {{x}}, {{y}}",{x:String(entry.patch.position.x),y:String(entry.patch.position.y)})}</p>}
+    {entry&&"size" in entry.patch&&<p className="select-text">{t("Draft size: {{width}}, {{height}}",{width:String(entry.patch.size.width),height:String(entry.patch.size.height)})}</p>}
     {!editing&&<div className="flex flex-wrap gap-2">
       {canMarkdown&&<Button variant="outline" onClick={()=>{setDraft(body);setEditing("markdown");setError(false)}}>{t("Edit offline Markdown")}</Button>}
       {canMove&&position&&<Button variant="outline" onClick={()=>{setX(String(position.x));setY(String(position.y));setEditing("position");setError(false)}}>{t("Move offline note")}</Button>}
+      {canResize&&size&&<Button variant="outline" onClick={()=>{setWidth(String(size.width));setHeight(String(size.height));setEditing("size");setError(false)}}>{t("Resize offline note")}</Button>}
     </div>}
     {editing==="markdown"&&canMarkdown&&<div className="grid gap-2">
       <textarea aria-label={t("Offline Markdown draft")} value={draft} maxLength={16000} onChange={event=>setDraft(event.target.value)} className="min-h-40 w-full rounded-md border bg-background p-2"/>
@@ -159,6 +170,12 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
       <label>{t("Offline Y")}<input aria-label={t("Offline Y")} type="number" step="any" value={y} onChange={event=>setY(event.target.value)} className="ml-2 rounded border px-2"/></label>
       <Button variant="outline" disabled={saving||!validMove} onClick={()=>void save()}>{t("Save offline position")}</Button>
       {error&&<p role="alert">{t("Could not save offline position. The original position is unchanged.")}</p>}
+    </div>}
+    {editing==="size"&&canResize&&<div className="grid gap-2">
+      <label>{t("Offline width")}<input aria-label={t("Offline width")} type="number" step="any" value={width} onChange={event=>setWidth(event.target.value)} className="ml-2 rounded border px-2"/></label>
+      <label>{t("Offline height")}<input aria-label={t("Offline height")} type="number" step="any" value={height} onChange={event=>setHeight(event.target.value)} className="ml-2 rounded border px-2"/></label>
+      <Button variant="outline" disabled={saving||!validResize} onClick={()=>void save()}>{t("Save offline size")}</Button>
+      {error&&<p role="alert">{t("Could not save offline size. The original size is unchanged.")}</p>}
     </div>}
     {editing&&<Button variant="ghost" disabled={saving} onClick={()=>{setEditing(null);setError(false)}}>{t("Cancel")}</Button>}
   </>
@@ -209,7 +226,7 @@ function OfflineDraftRecovery({scope}:{scope:ReplicaScope}) {
   return <section aria-label={t("Recoverable offline drafts")} className="grid gap-3">
     <h2 className="text-lg font-medium">{t("Recoverable offline drafts")}</h2>
     {entries.map(row=><article key={row.id} className="rounded-md border p-3 break-words">
-      <p className="whitespace-pre-wrap select-text">{"content_markdown" in row.patch?row.patch.content_markdown:t("Draft position: {{x}}, {{y}}",{x:String(row.patch.position.x),y:String(row.patch.position.y)})}</p>
+      <p className="whitespace-pre-wrap select-text">{"content_markdown" in row.patch?row.patch.content_markdown:"size" in row.patch?t("Draft size: {{width}}, {{height}}",{width:String(row.patch.size.width),height:String(row.patch.size.height)}):t("Draft position: {{x}}, {{y}}",{x:String(row.patch.position.x),y:String(row.patch.position.y)})}</p>
       <p role="status">{t(row.state==="conflict"?"Draft needs attention":"Pending sync")}</p>
       <p>{t("Note ID")}: {row.entityId}</p>
     </article>)}

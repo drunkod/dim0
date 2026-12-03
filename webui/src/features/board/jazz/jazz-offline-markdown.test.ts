@@ -9,7 +9,7 @@ import { JazzCanvasApiError,loadJazzCanvas,patchJazzCanvasMarkdown,formatJazzCan
 import { rememberVerifiedOfflineIdentity,forgetOfflineIdentity } from "./jazz-offline-identity"
 import { JazzOfflineReplica } from "./jazz-offline-replica"
 import { JazzNoteOutbox } from "./jazz-note-outbox"
-import { eligibleOfflineMarkdown,eligibleOfflinePosition,listOfflineMarkdown,saveOfflineMarkdown,saveOfflinePosition,replayOfflineMarkdown } from "./jazz-offline-markdown"
+import { eligibleOfflineMarkdown,eligibleOfflinePosition,eligibleOfflineSize,listOfflineMarkdown,saveOfflineMarkdown,saveOfflinePosition,saveOfflineSize,replayOfflineMarkdown } from "./jazz-offline-markdown"
 
 vi.mock("./jazz-auth-client",()=>({currentJazzIdentity:vi.fn()}))
 vi.mock("./jazz-canvas-api",async original=>({
@@ -21,7 +21,7 @@ vi.mock("@/features/local-stores",async original=>({
 const identity={id:"subject-a",accountId:"account-a",name:"Account A"}
 const scope={subjectId:identity.id,accountId:identity.accountId,boardId:"board-a"}
 const note:JazzCanvasRecord={id:"note-a",boardId:scope.boardId,kind:"node",version:1,updatedBy:"owner",
-  payload:{id:"note-a",graphUid:scope.boardId,type:"note",style:{type:"rectangle"},content:{markdown:"Original body"},properties:{nodePosition:{type:"position",position:{x:40,y:40}}},version:1}}
+  payload:{id:"note-a",graphUid:scope.boardId,type:"note",style:{type:"rectangle"},content:{markdown:"Original body"},minWidth:80,minHeight:60,properties:{nodePosition:{type:"position",position:{x:40,y:40}},nodeSize:{type:"size",size:{width:320,height:180}}},version:1}}
 const snapshot:JazzCanvasSnapshot={board_id:scope.boardId,role:"member",entities:[note]}
 const setOnline=(value:boolean)=>vi.spyOn(navigator,"onLine","get").mockReturnValue(value)
 const prepare=async(engine:StorageEngine,role:JazzCanvasSnapshot["role"]="member")=>{
@@ -205,6 +205,43 @@ for(const {label,make} of engineCases)describe("offline Markdown drafts ("+label
     expect(formatJazzCanvasEntity).toHaveBeenCalledTimes(1)
   })
 
+  it("journals an exclusive size-only edit and replays its exact receipt after transport failure",async()=>{
+    for(const size of [{width:320,height:180},{width:79,height:180},{width:320,height:59},{width:NaN,height:100},{width:10001,height:180},{width:320,height:Infinity}])
+      await expect(saveOfflineSize(record,scope,note.id,size)).rejects.toThrow()
+    const saved=await saveOfflineSize(record,scope,note.id,{width:480,height:240})
+    expect(saved).toMatchObject({expectedVersion:1,patch:{size:{width:480,height:240}},state:"pending"})
+    await expect(saveOfflinePosition(record,scope,note.id,{x:2,y:3})).rejects.toThrow("already exists")
+    await expect(saveOfflineMarkdown(record,scope,note.id,"body edit")).rejects.toThrow("already exists")
+    expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
+    setOnline(true)
+    vi.mocked(formatJazzCanvasEntity).mockRejectedValueOnce(new Error("lost response"))
+    await replayOfflineMarkdown(scope)
+    expect(await listOfflineMarkdown(scope)).toEqual([saved])
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(formatJazzCanvasEntity).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(formatJazzCanvasEntity).mock.calls[0]).toEqual([scope.boardId,{entity_id:note.id,expected_version:1,request_id:saved.requestId,patch:saved.patch}])
+    expect(vi.mocked(formatJazzCanvasEntity).mock.calls[1]).toEqual(vi.mocked(formatJazzCanvasEntity).mock.calls[0])
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+    expect((await new JazzOfflineReplica(engine).read(scope))?.snapshot).toEqual(snapshot)
+  })
+  it("retains a stale resize without rebasing",async()=>{
+    const saved=await saveOfflineSize(record,scope,note.id,{width:480,height:240})
+    setOnline(true)
+    vi.mocked(loadJazzCanvas).mockResolvedValue({...snapshot,entities:[{...note,version:2}]})
+    vi.mocked(formatJazzCanvasEntity).mockRejectedValueOnce(new JazzCanvasApiError(409,"format"))
+    await replayOfflineMarkdown(scope);await replayOfflineMarkdown(scope)
+    expect(formatJazzCanvasEntity).toHaveBeenCalledExactlyOnceWith(scope.boardId,{entity_id:note.id,expected_version:1,request_id:saved.requestId,patch:saved.patch})
+    expect(await listOfflineMarkdown(scope)).toEqual([{...saved,state:"conflict"}])
+  })
+  it("retains a size draft after confirmed downgrade without a write",async()=>{
+    const saved=await saveOfflineSize(record,scope,note.id,{width:480,height:240})
+    setOnline(true);vi.mocked(loadJazzCanvas).mockResolvedValue({...snapshot,role:"viewer"})
+    await replayOfflineMarkdown(scope)
+    expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
+    expect(await listOfflineMarkdown(scope)).toEqual([{...saved,state:"conflict"}])
+  })
+
 })
 
 it("cold IndexedDB reopen restores the exact offline Markdown entry",async()=>{
@@ -246,4 +283,21 @@ it("cold IndexedDB reopen restores the exact immutable offline position",async()
     expect(await listOfflineMarkdown(scope)).toEqual([saved])
     expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
   }finally{second.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
+})
+
+
+it("limits offline resizing to valid ordinary root note size and preserves its journal on cold reopen",async()=>{
+  expect(eligibleOfflineSize(note)).toBe(true)
+  for(const payload of [{...note.payload,minWidth:321},{...note.payload,minHeight:NaN},{...note.payload,parentId:"folder"},{...note.payload,style:{type:"rectangle",groupIds:["g"]}},{...note.payload,properties:{...note.payload.properties as object,pinned:{boolean:true}}}])
+    expect(eligibleOfflineSize({...note,payload})).toBe(false)
+  const name="offline-size-"+crypto.randomUUID(),first=await IndexedDbEngine.open(name)
+  vi.clearAllMocks();setup(first)
+  const record=await prepare(first),saved=await saveOfflineSize(record,scope,note.id,{width:480,height:240})
+  first.close()
+  const second=await IndexedDbEngine.open(name)
+  try {
+    vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(second))
+    expect(await listOfflineMarkdown(scope)).toEqual([saved])
+    expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
+  } finally {second.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
 })
