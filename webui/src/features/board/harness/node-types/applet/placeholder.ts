@@ -5,6 +5,7 @@
 // bar-chart glyph to read as "data/interactive app" at a glance.
 
 import type { Node, RenderEnv } from "@canvas-harness/core"
+import { drawOverviewTitle } from "../../shared-views/draw-overview-title"
 
 
 /** Draw the applet placeholder card + a mini bar-chart glyph onto the canvas. */
@@ -36,6 +37,11 @@ export const drawAppletPlaceholder = (ctx: CanvasRenderingContext2D, node: Node,
   ctx.fill()
   ctx.globalAlpha = 0.5
   ctx.stroke()
+
+  if (drawOverviewTitle(ctx, node, env)) {
+    ctx.restore()
+    return
+  }
 
   // Mini LINE chart: a polyline with small node dots — distinct from the widget
   // placeholder's bar-chart glyph so the two read differently when zoomed out.

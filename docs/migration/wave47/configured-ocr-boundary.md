@@ -1,0 +1,3 @@
+# Configured OCR boundary
+
+Checked the MacBook shell environment without printing secrets: SASH_AI_MISTRAL_OCR_KEY (managed capability) and DIM0_QA_MISTRAL_OCR_KEY (test BYOK) are both absent. Server assistant-document-parser.ts resolves the managed flag from the former, and the raster browser fixture uses the latter if supplied. This establishes no authorized provider in the inspected environment, not that no user has an account key elsewhere. No live OCR request was attempted. Preserve existing controlled text proof and provider-gated raster fixture. Actual configured parser, native and independent MCP page citation and reload remain required.

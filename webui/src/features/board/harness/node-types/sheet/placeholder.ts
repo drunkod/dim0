@@ -1,4 +1,5 @@
 import type { Node, RenderEnv } from "@canvas-harness/core"
+import { drawOverviewTitle } from "../../shared-views/draw-overview-title"
 
 
 /**
@@ -38,6 +39,11 @@ export const drawSheetPlaceholder = (
   ctx.fill()
   ctx.globalAlpha = 0.5
   ctx.stroke()
+
+  if (drawOverviewTitle(ctx, node, env)) {
+    ctx.restore()
+    return
+  }
 
   // A few centered horizontal "text" lines so the silhouette reads
   // as a sheet without showing real content.

@@ -57,6 +57,7 @@ import {miniAppLifecycleProof} from "./helpers/mini-app-lifecycle-proof.mjs";
 import {folderLifecycleProof} from "./helpers/folder-lifecycle-proof.mjs";
 import {compactAssistantProof} from "./helpers/compact-assistant-proof.mjs";
 import {nativeMemoryProof} from "./helpers/native-memory-proof.mjs";
+import {nativeCodeProof} from "./helpers/native-code-proof.mjs";
 import {localSheetImageProof} from "./helpers/local-sheet-image-proof.mjs";
 import {localBoardAdoptionProof} from "./helpers/local-board-adoption-proof.mjs";
 import {mixedTwoNoteAdoptionProof} from "./helpers/mixed-two-note-adoption-proof.mjs";
@@ -1448,6 +1449,7 @@ try{
     else if(process.argv.includes("--folder-lifecycle"))await folderLifecycleProof({owner,viewer:await account("Folder Lifecycle Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--mini-app-lifecycle"))await miniAppLifecycleProof({owner,editor:await account("Lifecycle Editor"),viewer:await account("Lifecycle Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
     else if(process.argv.includes("--native-memory"))await nativeMemoryProof({owner,viewer:await account("Private Memory Viewer"),board,origin,api,authorize,connect,success,save,evidence});
+    else if(process.argv.includes("--native-code"))await nativeCodeProof({owner,board,origin,api,save,evidence,diagnostics});
     else if(process.argv.includes("--compact-assistant"))await compactAssistantProof({owner,board,origin,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--local-sheet-image"))await localSheetImageProof({owner,origin,save,evidence});
     else if(process.argv.includes("--two-folder-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Two Folder Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner),nestedFolder:true,moveFolder:true});

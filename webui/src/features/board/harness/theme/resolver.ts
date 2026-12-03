@@ -33,6 +33,7 @@ export const makeBoardThemeResolver = (themeId: ThemeId, mode: Mode): ThemeResol
     "edge.strokeColor": primary,
     "edge.label.background": bg,
     card: readCssVar("--card") ?? bg,
+    "card-foreground": readCssVar("--card-foreground") ?? primary,
     "card.border": readCssVar("--border") ?? primary,
     "muted-foreground": readCssVar("--muted-foreground") ?? primary,
   }
