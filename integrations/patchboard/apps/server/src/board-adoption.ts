@@ -10,16 +10,19 @@ import {
 } from "./canvas-entity-service.ts";
 import { CanvasPatchCommitUnknown } from "./canvas-versioned-patch.ts";
 import { assertAppletSource } from "./canvas-applet-source.ts";
+import { canvasAssetId, decodeCanvasAssetBase64, stageCanvasAsset } from "./canvas-assets.ts";
 
 const adoptionChunkSchema=z.object({index:z.number().int().nonnegative(),text:z.string().min(1).max(1352).refine(t=>!!t.trim())}).strict();
 export const adoptionDocumentsSchema=z.array(z.object({
   id:z.string().regex(canvasEntityIdPattern),title:z.string().min(1).max(2000).refine(t=>t===t.trim()&&/\.(md|markdown|txt)$/i.test(t)),
   pages:z.literal(1),chunks:z.array(adoptionChunkSchema).min(1).max(300),
 }).strict()).min(1).max(500);
+export const adoptionImageSchema=z.object({entityId:z.string().regex(canvasEntityIdPattern),mime:z.enum(["image/png","image/jpeg"]),base64:z.string().min(4).max(2*1024*1024),sha256:z.string().regex(/^[a-f0-9]{64}$/),assetId:z.string().uuid()}).strict();
 export type BoardAdoptionInput = {
   boardId: string; actorId: string; title: string; requestId: string; capturedSeq: number;
   entities: Array<{ kind: "node" | "link"; payload: CanvasPayload }>;
   documents?: z.infer<typeof adoptionDocumentsSchema> | undefined;
+  image?: z.infer<typeof adoptionImageSchema> | undefined;
 };
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -51,7 +54,8 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
     byDoc.set(storageId,doc);titles.add(doc.title);chunkCount+=doc.chunks.length;
   }
   if(chunkCount>10000)throw new CanvasInvalid("Too many document chunks");
-  const json = JSON.stringify(input.documents===undefined?input.entities:{entities:input.entities,documents});
+  const json = JSON.stringify(input.image!==undefined?{entities:input.entities,...(input.documents===undefined?{}:{documents}),image:input.image}:
+    input.documents===undefined?input.entities:{entities:input.entities,documents});
   if (new TextEncoder().encode(json).byteLength > MAX_SNAPSHOT_BYTES) throw new CanvasInvalid("Board snapshot exceeds 2 MiB");
 
   const ids = new Set<string>();
@@ -62,7 +66,7 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
     const storageId = jazzCanvasStorageId(rawId);
     if (ids.has(storageId)) throw new CanvasInvalid("Duplicate canonical canvas entity ID");
     ids.add(storageId);
-    if (kind === "node" && /(?:file:\/\/|blob:|asset:|data:image\/)/i.test(JSON.stringify(payload.properties??{})))throw new CanvasInvalid("Local asset references require a separate transfer");
+    if (kind === "node" && /(?:file:\/\/|blob:|asset:|data:image\/)/i.test(JSON.stringify(payload.properties??{})) && !input.image)throw new CanvasInvalid("Local asset references require a separate transfer");
     if (kind === "node" && payload.type === "document") {
       const doc=byDoc.get(storageId);
       const style=payload.style as CanvasPayload|undefined;
@@ -83,15 +87,33 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
       if (typeof markdown !== "string") throw new CanvasInvalid("Applet source is missing");
       assertAppletSource(markdown);
     }
-    if (kind === "node" && payload.style && typeof payload.style === "object" && !Array.isArray(payload.style) &&
-        (payload.style as Record<string, unknown>).type === "image")
-      throw new CanvasInvalid("Asset-backed image nodes cannot be adopted until assets are supported");
     return { kind, payload: { ...payload }, storageId };
   });
+  if(input.image!==undefined){
+    if(!adoptionImageSchema.safeParse(input.image).success)throw new CanvasInvalid("Invalid image sidecar");
+    if(input.documents!==undefined)throw new CanvasInvalid("Image and document adoption cannot be combined");
+    const matches=entities.filter(entry=>entry.kind==="node"&&entry.payload.id===input.image!.entityId);
+    const image=matches[0]?.payload;
+    if(matches.length!==1||!image||image.type!=="note"||image.parentId!=null||Object.hasOwn(image,"sheetParentId")||
+      (image.style as Record<string,unknown>|undefined)?.type!=="image"||((image.style as {groupIds?:unknown[]}).groupIds?.length??0)>0)throw new CanvasInvalid("Image sidecar must match exactly one root image node");
+    const decoded=decodeCanvasAssetBase64(input.image.base64,input.image.mime);
+    const expectedId=canvasAssetId(input.boardId,decoded.sha256);
+    if(decoded.sha256!==input.image.sha256||expectedId!==input.image.assetId)throw new CanvasInvalid("Image sidecar digest or asset ID does not match its bytes");
+    const url=`/patchboard-private/api/assets?board_id=${input.boardId}&asset_id=${expectedId}`;
+    const props=image.properties as Record<string,unknown>|undefined;
+    const imageUrl=props?.imageUrl as Record<string,unknown>|undefined;
+    const nested=imageUrl?.image as Record<string,unknown>|undefined;
+    if(imageUrl?.type!=="image"||nested?.url!==url)throw new CanvasInvalid("Image node URL does not match its canonical sidecar URL");
+    if(entities.some(entry=>entry.kind==="node"&&entry.payload.id!==input.image!.entityId&&["image","icon"].includes(String((entry.payload.style as {type?:unknown}|undefined)?.type))))throw new CanvasInvalid("Only one image can be adopted");
+    const refs=entities.flatMap(entry=>JSON.stringify(entry.payload).match(/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/gi)??[]);
+    if(refs.length!==1)throw new CanvasInvalid("Only the sidecar image may reference a canvas asset");
+  }else if(entities.some(entry=>(entry.kind==="node"&&(entry.payload.style as {type?:string}|undefined)?.type==="image")||/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(entry.payload)))){
+    throw new CanvasInvalid("Local asset references require a separate transfer");
+  }
   if(byDoc.size)throw new CanvasInvalid("Captured text is missing its document node");
   const fingerprint = createHash("sha256").update(JSON.stringify({ title, capturedSeq: input.capturedSeq,
-    entities: entities.map(({ kind, payload }) => ({ kind, payload })), ...(input.documents===undefined?{}:{documents}) })).digest("hex");
-  return { title, entities, documents, fingerprint };
+    entities: entities.map(({ kind, payload }) => ({ kind, payload })), ...(input.documents===undefined?{}:{documents}), ...(input.image===undefined?{}:{image:input.image}) })).digest("hex");
+  return { title, entities, documents, image: input.image, fingerprint };
 }
 
 /** Commit the final local snapshot and its immutable receipt atomically. */
@@ -119,6 +141,13 @@ export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput): Pro
     }
     const prior = await tx.one(app.boardAdoptionReceipts.where({ id: receiptId }));
     if (prior) throw new CanvasConflict();
+    let stagedImage: {bytes:Uint8Array;mime:string}|undefined;
+    if(prepared.image){
+      const {bytes,sha256}=decodeCanvasAssetBase64(prepared.image.base64,prepared.image.mime);
+      if(sha256!==prepared.image.sha256||canvasAssetId(input.boardId,sha256)!==prepared.image.assetId||
+        await tx.one(app.canvasAssets.where({id:prepared.image.assetId})))throw new CanvasConflict();
+      stagedImage={bytes,mime:prepared.image.mime};
+    }
 
     // Validate the hierarchy against a pure in-memory reader, then stage parents
     // before descendants and defer links until all nodes are known.
@@ -217,6 +246,7 @@ export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput): Pro
       if(await tx.one(app.canvasDocumentTexts.where({id:jazzCanvasStorageId(doc.id)})))throw new CanvasConflict();
     }
     tx.insert(app.boards, { title: prepared.title, ownerId: input.actorId, titleOrigin: "user" }, { id: input.boardId });
+    if(stagedImage)stageCanvasAsset(tx,input.boardId,input.actorId,stagedImage.bytes,stagedImage.mime);
     for (const entry of orderedNodes) {
       const row = staged.get(entry.storageId)!;
       tx.insert(app.canvasEntities, { boardId: input.boardId, kind: "node", payload: row.payload,

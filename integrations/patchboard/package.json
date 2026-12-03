@@ -49,6 +49,7 @@
     "test:native:offline-image-reader": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --offline-image-reader",
     "test:native:offline-board-reader": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --offline-board-reader",
     "test:native:local-board-adoption": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --local-board-adoption",
+    "test:native:image-adoption": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --image-adoption",
     "test:native:document-adoption": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --document-adoption",
     "test:native:board-deletion": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --board-deletion",
     "test:native:nested-sheet": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --nested-sheet-reference-undo",
