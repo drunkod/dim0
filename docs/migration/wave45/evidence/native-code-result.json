@@ -1,0 +1,64 @@
+{
+  "passed": true,
+  "controlledService": true,
+  "liveProvider": false,
+  "realSession": true,
+  "accountFence": true,
+  "unconfiguredService": true,
+  "requests": [
+    {
+      "phase": "success",
+      "byok": false
+    },
+    {
+      "phase": "timeout",
+      "byok": false
+    },
+    {
+      "phase": "fallback",
+      "byok": false
+    },
+    {
+      "phase": "fallback",
+      "byok": true
+    }
+  ],
+  "results": [
+    {
+      "phase": "denied",
+      "result": {
+        "ok": false,
+        "error": "user_declined",
+        "tool": "code_interpreter",
+        "message": "The user declined this \"code_interpreter\" request — a permission choice, not a failure or a transient error. Don't repeat this exact call. A genuinely different \"code_interpreter\" request may still be allowed if the task needs it; otherwise continue with what you already have and, if it matters, tell the user this request wasn't approved."
+      }
+    },
+    {
+      "phase": "success",
+      "result": {
+        "ok": true,
+        "stdout": "4\n",
+        "stderr": ""
+      }
+    },
+    {
+      "phase": "timeout",
+      "result": {
+        "ok": false,
+        "stdout": "",
+        "stderr": "Code execution exceeded its time limit",
+        "error": "Code execution exceeded its time limit"
+      }
+    },
+    {
+      "phase": "fallback",
+      "result": {
+        "ok": true,
+        "stdout": "4\n",
+        "stderr": ""
+      }
+    }
+  ],
+  "reload": true,
+  "forgotKey": true
+}

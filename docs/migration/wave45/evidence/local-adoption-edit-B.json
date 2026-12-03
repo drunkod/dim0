@@ -1,0 +1,32 @@
+{
+  "tab": "B",
+  "noteId": "b7bcad7f408f422ca4ee85819e9bc1b7",
+  "beforeEscape": {
+    "focused": true,
+    "editorCount": 1,
+    "editorHasExpectedText": true,
+    "activeEditor": true,
+    "bodyHasExpectedText": true,
+    "targetNoteId": "b7bcad7f408f422ca4ee85819e9bc1b7",
+    "editors": [
+      {
+        "nodeId": null,
+        "text": "Saved by second local tab",
+        "innerText": "Saved by second local tab",
+        "focused": true
+      }
+    ]
+  },
+  "afterEscape": {
+    "focused": true,
+    "editorCount": 0,
+    "editorHasExpectedText": false,
+    "activeEditor": false,
+    "bodyHasExpectedText": true,
+    "targetNoteId": "b7bcad7f408f422ca4ee85819e9bc1b7",
+    "editors": []
+  },
+  "rendered": true,
+  "exactNoteEdit": true,
+  "oplogHasExpectedText": true
+}
