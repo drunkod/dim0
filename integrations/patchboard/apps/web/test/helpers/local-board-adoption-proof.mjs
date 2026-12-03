@@ -14,10 +14,33 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     finally{db.close()}
   },{id,store});
   const edit=async(page,body)=>{
-    await page.getByTitle("Double-click to edit",{exact:true}).dblclick();
-    const editor=page.locator(".ProseMirror[contenteditable=true]");
-    await editor.fill(body);await editor.press("Escape");
-    await expect(page.getByText(body,{exact:true})).toBeVisible(opt);
+    const tab=page===a?"A":"B";
+    const inspect=()=>page.evaluate(expected=>({
+      focused:document.hasFocus(),
+      editorCount:document.querySelectorAll(".ProseMirror[contenteditable=true]").length,
+      editorHasExpectedText:Array.from(document.querySelectorAll(".ProseMirror[contenteditable=true]")).some(e=>e.textContent===expected),
+      activeEditor:document.activeElement?.matches(".ProseMirror[contenteditable=true]")??false,
+      bodyHasExpectedText:document.body.innerText.includes(expected),
+    }),body);
+    let beforeEscape,afterEscape;
+    try{
+      await page.getByTitle("Double-click to edit",{exact:true}).dblclick();
+      const editor=page.locator(".ProseMirror[contenteditable=true]");
+      await editor.fill(body);
+      await expect(editor).toHaveText(body,opt);
+      beforeEscape=await inspect();
+      await editor.press("Escape");
+      afterEscape=await inspect();
+      await expect(page.getByText(body,{exact:true})).toBeVisible(opt);
+      const oplog=await readLocal(page,id,"oplog");
+      await save("local-adoption-edit-"+tab,{tab,beforeEscape,afterEscape,rendered:true,oplogHasExpectedText:JSON.stringify(oplog).includes(body)});
+    }catch(error){
+      const current=await inspect().catch(()=>null);
+      const oplog=await readLocal(page,id,"oplog").catch(()=>null);
+      await save("local-adoption-edit-failure",{tab,beforeEscape,afterEscape,current,oplogHasExpectedText:oplog!==null&&JSON.stringify(oplog).includes(body)});
+      console.error("LOCAL_ADOPTION_EDIT_FAILURE",tab,JSON.stringify({beforeEscape,afterEscape,current,oplogHasExpectedText:oplog!==null&&JSON.stringify(oplog).includes(body)}));
+      throw error;
+    }
   };
   await navigateStyled(a,dir);
   await list(a).getByText("New Board",{exact:true}).click();
@@ -88,13 +111,27 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     await navigateStyled(a,localUrl);await expect(a).toHaveURL(dir+"/"+id,opt);
     const deletion=await api(a,"boards/delete",{board_id:id,request_id:randomUUID()});
     assert.equal(deletion.status,200);assert.equal(deletion.body.deleted,true);
-    const delayed=await api(a,"boards/adopt",first);
-    assert.equal(delayed.status,409);
+    // Deletion can redirect either page. The authenticated context request
+    // shares cookies with its page but does not depend on a live JS document.
+    const contextApi=async(context,path,data)=>{
+      const response=await context.request.fetch(origin+"/patchboard-private/api/"+path,{
+        method:data===undefined?"GET":"POST",headers:{"cache-control":"no-cache",...(data===undefined?{}:{"content-type":"application/json",origin})},
+        ...(data===undefined?{}:{data})});
+      try{return {status:response.status(),body:await response.json()}}
+      finally{await response.dispose()}
+    };
+    const delayed=await contextApi(a.context(),"boards/adopt",first);
+    assert.equal(delayed.status,409,JSON.stringify(delayed.body));
     assert.equal(delayed.body.error,"ADOPTION_REQUEST_CONFLICT");
-    assert.equal((await api(a,"boards/adopt/reconcile",tails[0])).status,403);
-    assert.equal((await api(a,"canvas?board_id="+id)).status,403);
-    assert.equal((await api(viewer.page,"canvas?board_id="+id)).status,403);
-    for(const person of [a,viewer.page])assert.ok(!(await api(person,"boards")).body.boards.some(row=>row.board_id===id));
+    const rejectedTail=await contextApi(a.context(),"boards/adopt/reconcile",tails[0]);
+    assert.equal(rejectedTail.status,403,JSON.stringify(rejectedTail.body));
+    assert.notEqual(rejectedTail.body.error,"ORIGIN_MISMATCH");
+    assert.equal((await contextApi(a.context(),"canvas?board_id="+id)).status,403);
+    assert.equal((await contextApi(viewer.page.context(),"canvas?board_id="+id)).status,403);
+    for(const context of [a.context(),viewer.page.context()]){
+      const directory=await contextApi(context,"boards");assert.equal(directory.status,200);
+      assert.ok(!directory.body.boards.some(row=>row.board_id===id));
+    }
     const denied=await mcp.callTool({name:"get_canvas_entity",arguments:{board_id:id,entity_id:entity.id}}).catch(()=>({isError:true}));
     assert.equal(denied.isError,true);
     await save("local-adoption-result",{boardId:id,requestReplay:true,secondTabEdit:true,processRestart:true,originalEntityId:entity.id,entityVersion:entity.version,oneBoard:true,oldRouteRedirect:true,deletedBoardCannotBeReadopted:true,deletedBoardReadDenied:true});
