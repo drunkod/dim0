@@ -2,7 +2,7 @@ import type { StorageEngine } from "@/features/board/persist/local/engine"
 import type { JazzNoteOutboxRecord } from "@/features/board/persist/local/idb"
 
 
-export type JazzNotePatch = { content_markdown: string }
+export type JazzNotePatch = { content_markdown: string } | { position: { x: number; y: number } }
 
 export type JazzNoteOutboxScope = {
   accountId: string
@@ -37,7 +37,24 @@ export class JazzNoteOutbox {
     baseVersion: number
     requestId: string
     patch: JazzNotePatch
+    requireEmpty?: boolean
+    beforeCommit?: () => void
   }): Promise<JazzNoteOutboxRecord> {
+    const keys = input.patch && typeof input.patch === "object" ? Object.keys(input.patch) : []
+    if (keys.length !== 1 || (keys[0] !== "content_markdown" && keys[0] !== "position")) {
+      throw new Error("Invalid Jazz note patch")
+    }
+    if (keys[0] === "position") {
+      const position = (input.patch as { position: unknown }).position
+      if (!position || typeof position !== "object" || Array.isArray(position) ||
+          Object.keys(position).sort().join(",") !== "x,y" ||
+          !Number.isFinite((position as { x: unknown }).x) || !Number.isFinite((position as { y: unknown }).y)) {
+        throw new Error("Invalid Jazz note position")
+      }
+    }
+    if (keys[0] === "content_markdown" && typeof (input.patch as {content_markdown:unknown}).content_markdown !== "string") {
+      throw new Error("Invalid Jazz Markdown patch")
+    }
     const accountBoard = accountBoardKey(input)
     const id = JSON.stringify([input.accountId, input.boardId, input.entityId, input.requestId])
     return this.engine.tx(["jazz_note_outbox"], async (tx) => {
@@ -49,6 +66,9 @@ export class JazzNoteOutbox {
         range: { lower: accountBoard, upper: accountBoard },
       })
       const entityEntries = entries.filter((entry) => entry.entityId === input.entityId)
+      if ((input.requireEmpty || keys[0] === "position" || entityEntries.some((entry) => "position" in entry.patch)) && entityEntries.length) {
+        throw new Error("Jazz note draft already exists")
+      }
       const expectedVersion = entityEntries.length
         ? Math.max(...entityEntries.map((entry) => entry.expectedVersion)) + 1
         : input.baseVersion
@@ -64,6 +84,7 @@ export class JazzNoteOutbox {
         state: "pending",
         createdAt: Date.now(),
       }
+      input.beforeCommit?.()
       await tx.put("jazz_note_outbox", entry)
       return entry
     })
@@ -103,9 +124,13 @@ export class JazzNoteOutbox {
         index: "by-account-board",
         range: { lower: key, upper: key },
       })).filter((candidate) => candidate.entityId === saved.entityId).sort(compareEntries)
+      const samePayload = "content_markdown" in saved.patch && "content_markdown" in entry.patch
+        ? saved.patch.content_markdown === entry.patch.content_markdown
+        : "position" in saved.patch && "position" in entry.patch &&
+          saved.patch.position.x === entry.patch.position.x && saved.patch.position.y === entry.patch.position.y
       const sameEntry = saved.expectedVersion === entry.expectedVersion &&
         saved.requestId === entry.requestId &&
-        saved.patch.content_markdown === entry.patch.content_markdown
+        samePayload
       if (saved.state !== "pending" || entries[0]?.id !== saved.id || !sameEntry) {
         throw new Error("Jazz note patch receipt does not match the journal entry")
       }

@@ -163,6 +163,7 @@ export default defineConfig({
         navigateFallback: "/index.html",
         navigateFallbackAllowlist: [
           /^\/(?:\?.*)?$/,
+          /^\/offline(?:\/[^/?#]+)?\/?(?:\?.*)?$/,
           /^\/(?:boards|local)(?:\/[^/?#]+(?:\/(?:sheets|code-sandbox|widgets|mini-apps|applets)\/[^/?#]+)?)?\/?(?:\?.*)?$/,
           /^\/(?:signin(?:\/google\/callback)?|signup|jazz-signin|verify-email|forgot-password|reset-password|home|install|settings(?:\/billing)?)\/?(?:\?.*)?$/,
           /^\/chats(?:\/[^/?#]+)?\/?(?:\?.*)?$/,

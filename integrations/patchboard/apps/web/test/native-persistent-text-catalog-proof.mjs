@@ -44,6 +44,10 @@ import {localBoardAdoptionProof} from "./helpers/local-board-adoption-proof.mjs"
 import {sharedMiniAppStateProof} from "./helpers/shared-mini-app-state-proof.mjs";
 import {sprintWorkspaceProof} from "./helpers/sprint-workspace-proof.mjs";
 import {pwaProof} from "./helpers/pwa-proof.mjs";
+import {offlinePositionProof} from "./helpers/offline-position-proof.mjs";
+import {offlineMarkdownEditProof} from "./helpers/offline-markdown-edit-proof.mjs";
+import {offlineImageReaderProof} from "./helpers/offline-image-reader-proof.mjs";
+import {offlineBoardReaderProof} from "./helpers/offline-board-reader-proof.mjs";
 import {runnableFormatProof} from "./helpers/runnable-format-proof.mjs";
 import {nestedSheetProof} from "./helpers/nested-sheet-proof.mjs";
 import {runOfflineNoteProof} from "./helpers/offline-note-proof.mjs";
@@ -165,11 +169,13 @@ const api=(page,path,data)=>page.evaluate(async({path,data})=>{
     ...(data===undefined?{}:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)})});
   return {status:r.status,body:await r.json()};
 },{path,data});
+const pwaEnabled=process.argv.includes("--pwa-proof")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")||process.argv.includes("--offline-markdown-edit")||process.argv.includes("--offline-position");
+const pwaLaunchArgs=()=>pwaEnabled?["--ignore-certificate-errors-spki-list="+createHash("sha256").update(execFileSync("openssl",["pkey","-pubin","-outform","DER"],{input:execFileSync("openssl",["x509","-in",cert,"-pubkey","-noout"])})).digest("base64")]:[];
 async function account(role,persistent=false){
   const userDataDir=persistent?join(root,"offline-note-browser-profile"):undefined;
   const context=userDataDir
-    ? await chromium.launchPersistentContext(userDataDir,{headless:true,viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:process.argv.includes("--pwa-proof")?"allow":"block",permissions:["clipboard-read","clipboard-write"]})
-    : await browser.newContext({viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:process.argv.includes("--pwa-proof")?"allow":"block",permissions:["clipboard-read","clipboard-write"]});
+    ? await chromium.launchPersistentContext(userDataDir,{headless:true,viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:pwaEnabled?"allow":"block",args:pwaLaunchArgs(),permissions:["clipboard-read","clipboard-write"]})
+    : await browser.newContext({viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:pwaEnabled?"allow":"block",args:pwaLaunchArgs(),permissions:["clipboard-read","clipboard-write"]});
   if(userDataDir)persistentContexts.add(context);
   await context.route("**/*",route=>{
     const u=new URL(route.request().url());
@@ -208,10 +214,11 @@ async function account(role,persistent=false){
   });
   return {context,page,identity,userDataDir};
 }
-async function restartOwnerProfile(owner){
+async function restartOwnerProfile(owner,offline=false){
   await owner.context.close();persistentContexts.delete(owner.context);
-  const context=await chromium.launchPersistentContext(owner.userDataDir,{headless:true,viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:process.argv.includes("--pwa-proof")?"allow":"block",permissions:["clipboard-read","clipboard-write"]});
+  const context=await chromium.launchPersistentContext(owner.userDataDir,{headless:true,viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:pwaEnabled?"allow":"block",args:pwaLaunchArgs(),permissions:["clipboard-read","clipboard-write"]});
   persistentContexts.add(context);
+  if(offline)await context.setOffline(true);
   await context.route("**/*",route=>{
     const u=new URL(route.request().url());
     return u.origin===origin||["data:","blob:"].includes(u.protocol)?route.continue():route.abort();
@@ -222,6 +229,12 @@ async function restartOwnerProfile(owner){
   page.on("response",response=>{const u=new URL(response.url());if(u.origin===origin&&response.status()>=400)console.log("LOCAL_BROWSER_HTTP",response.status(),safeRequestPath(response.url()));});
   const cdp=await context.newCDPSession(page);await cdp.send("WebAuthn.enable");
   await cdp.send("WebAuthn.addVirtualAuthenticator",{options:{protocol:"ctap2",transport:"internal",hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+  if(offline){
+    await context.setOffline(true);
+    await cdp.send("Network.enable");
+    await cdp.send("Network.emulateNetworkConditions",{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+    owner.offlineCdp=cdp;
+  }
   owner.context=context;owner.page=page;
   return page;
 }
@@ -1281,9 +1294,9 @@ let stage="startup";
 try{
   await execute("pnpm",["auth:migrate:private"],patchboard);
   await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
-  const pwaArgs=process.argv.includes("--pwa-proof")?["--ignore-certificate-errors-spki-list="+createHash("sha256").update(execFileSync("openssl",["pkey","-pubin","-outform","DER"],{input:execFileSync("openssl",["x509","-in",cert,"-pubkey","-noout"])})).digest("base64")]:[];
+  const pwaArgs=pwaLaunchArgs();
   browser=await chromium.launch(helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",args:["--no-first-run","--no-default-browser-check","--disable-background-networking",...pwaArgs]}:{headless:true,args:pwaArgs});
-  const owner=await account("Owner",offlineNote||process.argv.includes("--local-board-adoption")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
+  const owner=await account("Owner",offlineNote||process.argv.includes("--local-board-adoption")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
   if(other)assert.notEqual(owner.identity.id,other.identity.id);
   stage="create native board: submit and verify POST 201";
   const createdBoard=op.waitForResponse(r=>r.url().endsWith("/api/boards")&&r.request().method()==="POST");
@@ -1397,6 +1410,16 @@ try{
     else if(process.argv.includes("--image-assets"))await imageAssetProof({owner,viewer:await account("Image Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--board-title"))await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--nested-sheet"))await nestedSheetProof({owner,viewer:await account("Sheet Viewer"),board,origin,api,authorize,connect,success,save,evidence});
+    else if(process.argv.includes("--offline-position")){
+      const editor=await account("Offline Position Editor",true);
+      await offlinePositionProof({owner,editor,viewer:await account("Offline Position Viewer"),board,origin,api,authorize,connect,success,save,evidence,restartEditor:(offline)=>restartOwnerProfile(editor,offline)});
+    }
+    else if(process.argv.includes("--offline-markdown-edit")){
+      const editor=await account("Offline Markdown Editor",true);
+      await offlineMarkdownEditProof({owner,editor,viewer:await account("Offline Markdown Viewer"),board,origin,api,authorize,connect,success,save,evidence,restartEditor:(offline)=>restartOwnerProfile(editor,offline)});
+    }
+    else if(process.argv.includes("--offline-image-reader"))await offlineImageReaderProof({owner,other:await account("Offline Image Other"),board,origin,api,authorize,connect,success,save,evidence,restartOwner:(offline)=>restartOwnerProfile(owner,offline)});
+    else if(process.argv.includes("--offline-board-reader"))await offlineBoardReaderProof({owner,other:await account("Offline Other"),board,origin,api,authorize,connect,success,save,evidence,restartOwner:(offline)=>restartOwnerProfile(owner,offline)});
     else if(process.argv.includes("--pwa-proof"))await pwaProof({browser,owner,board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--runnable-format"))await runnableFormatProof({browser,owner,board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--sprint-workspace"))await sprintWorkspaceProof({browser,owner,board,origin,api,save,evidence});

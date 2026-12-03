@@ -1,4 +1,5 @@
 import { useRouter, type ErrorComponentProps } from "@tanstack/react-router"
+import { useCopy } from "@/i18n"
 import { Button } from "@/components/ui/button"
 
 export class JazzSessionCheckError extends Error {
@@ -14,6 +15,7 @@ export class JazzSessionCheckError extends Error {
  */
 export function JazzSessionUnavailable({ error }: ErrorComponentProps) {
   const router = useRouter()
+  const {t}=useCopy()
   const sessionFailure = error instanceof JazzSessionCheckError
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col items-start justify-center gap-4 px-6">
@@ -27,6 +29,7 @@ export function JazzSessionUnavailable({ error }: ErrorComponentProps) {
       <div className="flex gap-3">
         <Button onClick={() => void router.invalidate()}>Retry connection</Button>
         <Button variant="outline" asChild><a href="/local">Local boards</a></Button>
+        <Button variant="outline" asChild><a href="/offline">{t("Downloaded boards")}</a></Button>
       </div>
     </main>
   )

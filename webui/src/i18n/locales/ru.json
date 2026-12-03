@@ -1,4 +1,13 @@
 {
+  "Edit offline Markdown": "\u0420\u0435\u0434\u0430\u043a\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c Markdown \u0431\u0435\u0437 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442\u0430",
+  "Offline Markdown draft": "\u041b\u043e\u043a\u0430\u043b\u044c\u043d\u044b\u0439 \u0447\u0435\u0440\u043d\u043e\u0432\u0438\u043a Markdown",
+  "Save offline draft": "\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u043b\u043e\u043a\u0430\u043b\u044c\u043d\u044b\u0439 \u0447\u0435\u0440\u043d\u043e\u0432\u0438\u043a",
+  "Pending sync": "\u041e\u0436\u0438\u0434\u0430\u0435\u0442 \u0441\u0438\u043d\u0445\u0440\u043e\u043d\u0438\u0437\u0430\u0446\u0438\u0438",
+  "Draft needs attention": "\u0427\u0435\u0440\u043d\u043e\u0432\u0438\u043a \u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u0432\u043d\u0438\u043c\u0430\u043d\u0438\u044f",
+  "Draft synced — refresh offline copy": "\u0427\u0435\u0440\u043d\u043e\u0432\u0438\u043a \u0441\u0438\u043d\u0445\u0440\u043e\u043d\u0438\u0437\u0438\u0440\u043e\u0432\u0430\u043d. \u041e\u0431\u043d\u043e\u0432\u0438\u0442\u0435 \u043e\u0444\u043b\u0430\u0439\u043d-\u043a\u043e\u043f\u0438\u044e.",
+  "Offline copy — local drafts only": "\u041e\u0444\u043b\u0430\u0439\u043d-\u043a\u043e\u043f\u0438\u044f \u2014 \u0442\u043e\u043b\u044c\u043a\u043e \u043b\u043e\u043a\u0430\u043b\u044c\u043d\u044b\u0435 \u0447\u0435\u0440\u043d\u043e\u0432\u0438\u043a\u0438",
+  "Recoverable offline drafts": "\u0421\u043e\u0445\u0440\u0430\u043d\u0451\u043d\u043d\u044b\u0435 \u043b\u043e\u043a\u0430\u043b\u044c\u043d\u044b\u0435 \u0447\u0435\u0440\u043d\u043e\u0432\u0438\u043a\u0438",
+  "Could not save offline draft. Your text is retained in the editor.": "\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u0447\u0435\u0440\u043d\u043e\u0432\u0438\u043a. \u0422\u0435\u043a\u0441\u0442 \u043e\u0441\u0442\u0430\u043b\u0441\u044f \u0432 \u0440\u0435\u0434\u0430\u043a\u0442\u043e\u0440\u0435.",
   "Conversation": "Разговор",
   "Device-local legacy conversation": "Локальный разговор на устройстве",
   "New chat": "Новый чат",
@@ -353,5 +362,35 @@
   "Board is full — try again later": "Доска переполнена — попробуйте позже",
   "Retry deletion": "Повторить удаление",
   "Could not delete board. Retry to safely check the same request.": "Не удалось удалить доску. Повторите попытку, чтобы проверить тот же запрос.",
-  "Delete this board for everyone? Shared access and its contents will be removed. This action cannot be undone.": "Удалить эту доску для всех? Общий доступ и содержимое будут удалены. Это действие нельзя отменить."
+  "Delete this board for everyone? Shared access and its contents will be removed. This action cannot be undone.": "Удалить эту доску для всех? Общий доступ и содержимое будут удалены. Это действие нельзя отменить.",
+  "Download for offline use": "Скачать для работы без интернета",
+  "Refresh offline copy": "Обновить офлайн-копию",
+  "Available offline": "Доступно офлайн",
+  "Could not download this board. Try again.": "Не удалось скачать доску. Повторите попытку.",
+  "Downloaded boards": "Скачанные доски",
+  "Online boards": "Доски онлайн",
+  "Offline copy — read only": "Офлайн-копия — только чтение",
+  "This is a saved snapshot, not a live board.": "Это сохранённый снимок, а не актуальная доска.",
+  "Last downloaded": "Последнее скачивание",
+  "Could not verify access to downloaded boards.": "Не удалось проверить доступ к скачанным доскам.",
+  "This board is not available offline.": "Эта доска недоступна офлайн.",
+  "No downloaded boards for this account.": "Для этого аккаунта нет скачанных досок.",
+  "This folder is not in the downloaded copy.": "В скачанной копии нет этой папки.",
+  "Board layers": "Слои доски",
+  "Board root": "Корень доски",
+  "Parent folder": "Родительская папка",
+  "Image not available offline": "\u0418\u0437\u043e\u0431\u0440\u0430\u0436\u0435\u043d\u0438\u0435 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u043e \u0431\u0435\u0437 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442\u0430",
+  "Downloaded canvas preview": "Предпросмотр скачанной доски",
+  "Downloaded board contents": "Содержимое скачанной доски",
+  "Open folder": "Открыть папку",
+  "Open note": "Открыть заметку",
+  "Note ID": "Идентификатор заметки",
+  "This layer is empty.": "Этот слой пуст."
+  ,"Move offline note": "Переместить заметку офлайн"
+  ,"Offline X": "Офлайн X"
+  ,"Offline Y": "Офлайн Y"
+  ,"Save offline position": "Сохранить офлайн-позицию"
+  ,"Draft position: {{x}}, {{y}}": "Позиция черновика: {{x}}, {{y}}"
+  ,"Could not save offline position. The original position is unchanged.": "Не удалось сохранить офлайн-позицию. Исходная позиция не изменена.",
+  "Downloaded position:": "Позиция в скачанной копии:"
 }
