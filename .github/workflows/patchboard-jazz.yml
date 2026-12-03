@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        journey: [passive-note, row-editing, assistant-parity, assistant-typed-qa, ui-regressions, viewport-vision, canvas-generation, selection-draw, canvas-containment, note-revision, board-deletion, local-board-adoption, profile-cutover, shared-mini-app-state, mini-app-lifecycle]
+        journey: [passive-note, row-editing, assistant-parity, assistant-typed-qa, ui-regressions, viewport-vision, canvas-generation, selection-draw, canvas-containment, note-revision, board-deletion, local-board-adoption, offline-board-reader, offline-image-reader, offline-markdown-edit, offline-position, profile-cutover, shared-mini-app-state, mini-app-lifecycle, offline-note-conflict, asset-picker]
     defaults:
       run:
         working-directory: integrations/patchboard
@@ -89,6 +89,9 @@ jobs:
         working-directory: webui
       - name: Verify sanitized diagnostic capture
         run: pnpm --filter @patchboard/web exec node --test test/helpers/browser-diagnostics.test.mjs
+      - name: Verify canvas text raster measurement
+        if: matrix.journey == 'canvas-containment'
+        run: pnpm --filter @patchboard/web exec node --test test/helpers/text-ink-bands.test.mjs
       - name: Run independent native browser rehearsal
         run: pnpm test:native:${{ matrix.journey }}
       - name: Upload sanitized browser evidence

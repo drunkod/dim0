@@ -58,6 +58,7 @@ async function jsonRequest<T>(
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { error?: string; detail?:string } | null
     const code = body?.error
+    if (code === "NOTE_REVISION_NOT_FOUND") throw new JazzCanvasApiError(response.status, operation, code)
     if(code==="APPLET_SOURCE_INVALID")throw new JazzCanvasApiError(response.status,operation,code,typeof body?.detail==="string"?body.detail.slice(0,600):undefined)
     // Surface only documented domain errors, never arbitrary server content.
     throw new JazzCanvasApiError(response.status, operation,
@@ -187,6 +188,14 @@ export function patchJazzCanvasMarkdown(boardId: string, id: string, version: nu
   return jsonRequest("patch", "/patch", { method: "POST", data: {
     board_id: boardId, entity_id: id, expected_version: version,
     request_id: requestId, field_patch: patch,
+  } })
+}
+
+/** Restore the latest saved note revision through the shared server command. */
+export function restoreJazzLatestNoteRevision(boardId: string, id: string, version: number,
+  requestId: string): Promise<{entity: JazzCanvasRecord; replayed: boolean}> {
+  return jsonRequest("restore note revision", "/restore-latest", { method: "POST", data: {
+    board_id: boardId, entity_id: id, expected_version: version, request_id: requestId,
   } })
 }
 
@@ -346,8 +355,9 @@ export function searchJazzDocuments(boardId: string, query: string): Promise<{re
 
 
 /** Typed formatting preserves unrelated committed entity fields. */
-export function formatJazzCanvasEntity(boardId:string,input:Record<string,unknown>){
-  return jsonRequest("format entity","/format",{method:"POST",data:{board_id:boardId,...input}})
+export type JazzFormatReceipt = { receiptId: string; entities: { id: string; version: number; updatedBy: string }[]; replayed: boolean }
+export function formatJazzCanvasEntity(boardId:string,input:Record<string,unknown>):Promise<JazzFormatReceipt>{
+  return jsonRequest<JazzFormatReceipt>("format entity","/format",{method:"POST",data:{board_id:boardId,...input}})
 }
 
 

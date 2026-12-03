@@ -9,7 +9,7 @@ import { isGenerationActive } from "../harness/canvas/generation-barrier"
 import { JazzCanvasApiError, type JazzCanvasRecord, type JazzCanvasSnapshot } from "./jazz-canvas-api"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { getLocalStores, createLocalStores } from "@/features/local-stores"
-import { loadJazzCanvas, patchJazzCanvasMarkdown, subscribeJazzCanvas } from "./jazz-canvas-api"
+import { loadJazzCanvas, patchJazzCanvasMarkdown, formatJazzCanvasEntity, updateJazzCanvasEntity, subscribeJazzCanvas } from "./jazz-canvas-api"
 
 
 vi.mock("./jazz-auth-client", () => ({ currentJazzIdentity: vi.fn() }))
@@ -23,6 +23,7 @@ vi.mock("./jazz-canvas-api", async (importOriginal) => {
     ...actual,
     loadJazzCanvas: vi.fn(),
     patchJazzCanvasMarkdown: vi.fn(),
+    formatJazzCanvasEntity: vi.fn(),
     subscribeJazzCanvas: vi.fn(() => () => {}),
     createJazzCanvasEntity: vi.fn(),
     deleteJazzCanvasEntity: vi.fn(),
@@ -217,6 +218,43 @@ describe("useJazzCanvasSync", () => {
   })
 
 
+  it("replays an offline position via format and refreshes canonical coordinates before reopening editing", async () => {
+    const outbox=new JazzNoteOutbox(engine)
+    const scope={accountId:ACCOUNT_ID,boardId:BOARD_ID}
+    const draft=await outbox.enqueue({...scope,entityId:NOTE_ID,baseVersion:3,requestId:"move",patch:{position:{x:140,y:160}}})
+    vi.mocked(formatJazzCanvasEntity).mockImplementation(async()=>{
+      const next=record(4)
+      next.payload.properties={...next.payload.properties as object,nodePosition:{type:"position",position:{x:140,y:160}}}
+      vi.mocked(loadJazzCanvas).mockResolvedValue(snapshot(next))
+      return {receiptId:"move",replayed:false,entities:[{id:NOTE_ID,version:4,updatedBy:ACCOUNT_ID}]}
+    })
+    mount()
+    await waitForReady()
+    await vi.waitFor(()=>expect(callbacks.roles.at(-1)).toBe("owner"))
+    expect(formatJazzCanvasEntity).toHaveBeenCalledExactlyOnceWith(BOARD_ID,{entity_id:NOTE_ID,expected_version:3,request_id:draft.requestId,patch:draft.patch})
+    expect(store.getNode(asNodeId(NOTE_ID))).toMatchObject({x:140,y:160})
+    expect(await outbox.list(scope)).toEqual([])
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+    expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+  })
+
+  it("keeps canonical geometry on a stale offline position conflict",async()=>{
+    const outbox=new JazzNoteOutbox(engine)
+    const scope={accountId:ACCOUNT_ID,boardId:BOARD_ID}
+    const draft=await outbox.enqueue({...scope,entityId:NOTE_ID,baseVersion:3,requestId:"stale-move",patch:{position:{x:140,y:160}}})
+    const remote=record(4)
+    remote.payload.properties={...remote.payload.properties as object,nodePosition:{type:"position",position:{x:500,y:310}}}
+    vi.mocked(loadJazzCanvas).mockResolvedValue(snapshot(remote))
+    vi.mocked(formatJazzCanvasEntity).mockRejectedValueOnce(new JazzCanvasApiError(409,"format"))
+    mount()
+    await waitForReady()
+    await vi.waitFor(()=>expect(callbacks.errors.some(message=>message.includes("Position draft needs attention"))).toBe(true))
+    expect(store.getNode(asNodeId(NOTE_ID))).toMatchObject({x:500,y:310})
+    expect(await outbox.list(scope)).toEqual([{...draft,state:"conflict"}])
+    expect(callbacks.roles.at(-1)).toBe("viewer")
+    expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+  })
+
   it("keeps later queued drafts intact when the first request conflicts", async () => {
     const outbox = new JazzNoteOutbox(engine)
     await outbox.enqueue({
@@ -237,8 +275,8 @@ describe("useJazzCanvasSync", () => {
     )
     expect((await outbox.list({ accountId: ACCOUNT_ID, boardId: BOARD_ID })).map(({ requestId, state }) => [requestId, state]))
       .toEqual([["chain-a", "conflict"], ["chain-b", "pending"]])
-    expect((await outbox.list({ accountId: ACCOUNT_ID, boardId: BOARD_ID })).filter((row) => row.entityId === NOTE_ID).at(-1)?.patch.content_markdown)
-      .toBe("offline B")
+    expect((await outbox.list({ accountId: ACCOUNT_ID, boardId: BOARD_ID })).filter((row) => row.entityId === NOTE_ID).at(-1)?.patch)
+      .toEqual({content_markdown:"offline B"})
     await vi.waitFor(() => expect(store.getNode(asNodeId(NOTE_ID))?.content).toBe("offline B"))
     expect(callbacks.errors.some((message) => message.includes("Copy local draft"))).toBe(true)
     expect(callbacks.roles.at(-1)).toBe("viewer")
