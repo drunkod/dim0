@@ -12,7 +12,7 @@ export async function runPassiveNoteProof({owner,editor,viewer,board,origin,api,
   const options={timeout:30000};
   const title="Editor closeout note",body="Edited by Helium Editor - closeout body";
   const trace=[],callbacks=[],requests=new Map(),receipts=[],receiptReads=[],observations=[];
-  let editorBeforeEscape,renamed;
+  let editorBeforeEscape,renamed,gesture={};
   let stage="invite",noteId,baseline,result="FAIL";
   assert.equal(new Set(Object.values(people).map(p=>p.identity.accountId)).size,3);
   for(const [who,{page}] of Object.entries(people)){
@@ -67,6 +67,23 @@ export async function runPassiveNoteProof({owner,editor,viewer,board,origin,api,
     await expect(person.page).toHaveURL(url,options);
     assert.equal((await canvas(person.page)).role,role==="editor"?"member":"viewer");
   }
+  // Observe the actual native wrapper, not the two paint-only canvases.
+  // These listeners only read synthetic test input; they never alter dispatch.
+  const beginGestureTrace=()=>op.evaluate(()=>{
+    const host=document.querySelector("[data-canvas-host]");
+    const rect=el=>{const r=el?.getBoundingClientRect();return r?{x:r.x,y:r.y,width:r.width,height:r.height}:null;};
+    const desc=el=>el instanceof Element?{tag:el.tagName,role:el.getAttribute("role"),slot:el.getAttribute("data-slot"),label:el.getAttribute("aria-label"),canvasHost:el===host,inHost:!!host?.contains(el),pointerEvents:getComputedStyle(el).pointerEvents}:null;
+    const selected=()=>Array.from(document.querySelectorAll('button[aria-pressed="true"]')).map(el=>el.getAttribute("aria-label")).filter(Boolean);
+    const snapshot=()=>({viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},focus:document.hasFocus(),visibility:document.visibilityState,host:rect(host),hostCursor:host&&getComputedStyle(host).cursor,readyCoachmark:!!document.querySelector(".coachmark-layer"),offlineControl:!!document.querySelector('button[aria-label="Download for offline use"],button[aria-label="Refresh offline copy"]'),selected:selected(),points:[{x:580,y:310},{x:920,y:540}].map(p=>({...p,hit:desc(document.elementFromPoint(p.x,p.y)),stack:document.elementsFromPoint(p.x,p.y).slice(0,6).map(desc)}))});
+    const events=[];
+    const record=phase=>e=>{if(events.length>=160)return;events.push({phase,type:e.type,ms:performance.now(),x:e.clientX,y:e.clientY,button:e.button,buttons:e.buttons,pointerId:e.pointerId,isTrusted:e.isTrusted,target:desc(e.target),pathHasHost:e.composedPath().includes(host),hostCapture:!!host?.hasPointerCapture(e.pointerId),hit:desc(document.elementFromPoint(e.clientX,e.clientY)),selected:selected(),defaultPrevented:e.defaultPrevented});};
+    const types=["pointerdown","pointermove","pointerup","pointercancel","gotpointercapture","lostpointercapture"];
+    const capture=record("document-capture"),bubble=record("host-bubble");
+    for(const type of types){document.addEventListener(type,capture,{capture:true,passive:true});host?.addEventListener(type,bubble,{passive:true});}
+    window.__wave36NoteGesture={events,snapshot,dispose:()=>{for(const type of types){document.removeEventListener(type,capture,true);host?.removeEventListener(type,bubble);}}};
+    return snapshot();
+  });
+  const captureGesture=()=>op.evaluate(()=>{const t=window.__wave36NoteGesture;return t?{state:t.snapshot(),events:t.events.slice()}:null;});
   const settle=async()=>{
     let last="",since=0;
     await expect.poll(async()=>{
@@ -80,11 +97,20 @@ export async function runPassiveNoteProof({owner,editor,viewer,board,origin,api,
     await invite(editor,"editor");await invite(viewer,"viewer");
     stage="owner creates empty note";
     await open(op);
+    gesture.beforeTool=await beginGestureTrace();
     await op.getByRole("button",{name:"Note",exact:true}).click();
+    gesture.beforeDrag=await captureGesture();
     const created=op.waitForResponse(r=>r.url().endsWith("/canvas/create")&&r.request().method()==="POST");
+    void created.catch(()=>{});
+    // Keep the original fixed coordinates and real pointer gesture for this reproduction.
     await op.mouse.move(580,310);await op.mouse.down();await op.mouse.move(920,540,{steps:14});await op.mouse.up();
+    gesture.afterDrag=await captureGesture();
     const response=await created;assert.equal(response.status(),201);
     const note=await response.json();noteId=note.id;
+    assert.ok(noteId);
+    await expect.poll(async()=>(await read(op))?.id,options).toBe(noteId);
+    assert.equal(trace.filter(r=>r.who==="owner"&&r.path.endsWith("/create")&&r.stage==="owner creates empty note").length,1,"one real Owner create request");
+    assert.equal(trace.find(r=>r.who==="owner"&&r.path.endsWith("/create")&&r.stage==="owner creates empty note")?.status,201);
     stage="passive clients remain open";
     await open(vp);await open(ep);
     for(const {page} of Object.values(people))await expect(page.getByRole("button",{name:"Untitled",exact:true})).toBeVisible(options);
@@ -169,9 +195,14 @@ export async function runPassiveNoteProof({owner,editor,viewer,board,origin,api,
     assert.deepEqual(trace.filter(r=>r.stage!=="owner creates empty note"&&r.who!=="editor"),[]);
     assert.deepEqual(trace.filter(r=>r.stage==="downgrade editor"),[]);
     await snap(ep,"downgraded-editor");
+    assert.equal(trace.filter(r=>r.path.endsWith("/create")).length,1,"exactly one canvas create across all three clients");
     result="PASS";
     console.log("PASSIVE_NOTE_PROOF_PASS",JSON.stringify({noteId,version:baseline.version,writer:baseline.updatedBy,stale:409,denied:403}));
   }finally{
+    gesture.final=await captureGesture().catch(error=>({error:String(error)}));
+    await op.evaluate(()=>window.__wave36NoteGesture?.dispose()).catch(()=>{});
+    await save("diagnostics/passive-note-gesture",{result,stage,gesture,creates:trace.filter(r=>r.path.endsWith("/create"))});
+    console.log("PASSIVE_NOTE_GESTURE",JSON.stringify({result,stage,beforeTool:gesture.beforeTool,beforeDrag:gesture.beforeDrag?.state,afterDrag:gesture.afterDrag?.state,events:gesture.afterDrag?.events??gesture.final?.events,creates:trace.filter(r=>r.path.endsWith("/create"))}));
     await Promise.all(receiptReads);
     await save("diagnostics/passive-note-write-evidence",{result,stage,noteId,renamed,editorBeforeEscape,observations,receipts,trace});
     console.log("PASSIVE_NOTE_WRITE_EVIDENCE",JSON.stringify({result,stage,editorBeforeEscape,observations,receipts}));
