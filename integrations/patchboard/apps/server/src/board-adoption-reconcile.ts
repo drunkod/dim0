@@ -106,7 +106,7 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
           throw new CanvasInvalid("Invalid ordinary note markdown edit");
       }
     }
-    if(editedBodies>1)throw new CanvasInvalid("At most one ordinary note body may change per tail");
+    if(editedBodies>2)throw new CanvasInvalid("At most two ordinary note bodies may change per tail");
   }
   const initialHash=snapshotDigest(initial.entities.map(e=>({kind:e.kind,version:1,payload:normalize(e.payload,1)})));
   const baselineHash=snapshotDigest(input.previous);

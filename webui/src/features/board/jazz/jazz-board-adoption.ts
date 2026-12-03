@@ -162,7 +162,7 @@ export function validateProtectedAdoptionTail(
         throw new Error("Ordinary note markdown is not eligible for asset-bearing adoption tails")
     }
   }
-  if (changedBodies > 1) throw new Error("Asset-bearing adoption tails may change at most one ordinary note body")
+  if (changedBodies > 2) throw new Error("Asset-bearing adoption tails may change at most two ordinary note bodies")
 }
 
 /** Convert every captured harness entity into the lossless Dim0 wire snapshot. */
