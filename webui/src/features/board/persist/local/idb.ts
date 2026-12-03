@@ -23,6 +23,9 @@ import type { JazzCanvasSnapshot } from "@/features/board/jazz/jazz-canvas-api"
 
 export type SnapshotRecord = { content: BoardContent; seq: number }
 
+/** Verified same-board image bytes bundled atomically with an offline Jazz snapshot. */
+export type JazzOfflineAsset = { assetId:string; mime:"image/png"|"image/jpeg"; base64:string; sha256:string; byteLength:number }
+
 
 /**
  * One committed batch in the local op-log.
@@ -90,6 +93,7 @@ export type JazzBoardReplicaRecord = {
   title: string
   downloadedAt: number
   snapshot: JazzCanvasSnapshot
+  assets?: JazzOfflineAsset[]
 }
 
 
@@ -101,7 +105,7 @@ export type JazzNoteOutboxRecord = {
   entityId: string
   expectedVersion: number
   requestId: string
-  patch: { content_markdown: string }
+  patch: { content_markdown: string } | { position: { x: number; y: number } }
   state: "pending" | "conflict"
   createdAt: number
 }
