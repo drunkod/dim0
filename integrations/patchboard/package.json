@@ -37,6 +37,7 @@
     "test:native:scoped-canvas-discovery": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --scoped-canvas-discovery",
     "test:native:canvas-page-transport": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --canvas-page-transport",
     "test:native:viewport-vision": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --viewport-vision",
+    "test:native:native-trading-attachment": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --native-trading-attachment",
     "test:native:native-preview": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --native-preview",
     "test:native:assistant-parity": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --assistant",
     "test:native:assistant-typed-qa": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --assistant-typed-qa",
