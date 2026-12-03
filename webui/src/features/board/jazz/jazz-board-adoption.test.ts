@@ -413,3 +413,38 @@ async function mixedTailFixture(options:{secondBody?:string}={}){
   })
   return {initial,previous,tail,tailEntities,reconcile}
 }
+
+
+describe("folder-nested adoption tail",()=>{
+  it("admits only a frozen existing child body edit and replays its exact journal",async()=>{
+    const folder=node("folder-id",{styleType:"folder"});folder.type="folder"
+    const child=node("child-id",{parentId:"folder-id"});child.content="Before nested edit"
+    const initial:JazzAdoptionCommand={boardId:"board-id",actorId:"actor-id",title:"Nested",requestId:"nested-initial",capturedSeq:4,
+      entities:jazzAdoptionPayload(board([folder,child]),"board-id")}
+    const previous=initial.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))
+    const edited={...child,content:"After nested edit"}
+    const tail={content:board([folder,edited]),seq:5}
+    const desired=jazzAdoptionPayload(tail.content,"board-id")
+    expect(()=>validateProtectedAdoptionTail(initial,previous,desired)).not.toThrow()
+    const variants=[
+      desired.map(row=>row.payload.id==="folder-id"?{...row,payload:{...row.payload,label:{markdown:"Changed"}}}:row),
+      desired.map(row=>row.payload.id==="child-id"?{...row,payload:{...row.payload,parentId:null}}:row),
+      desired.map(row=>row.payload.id==="child-id"?{...row,payload:{...row.payload,content:{markdown:"file://missing"}}}:row),
+      desired.slice(0,1),
+      [...desired,...jazzAdoptionPayload(board([node("extra")]),"board-id")],
+    ]
+    for(const entities of variants)expect(()=>validateProtectedAdoptionTail(initial,previous,entities)).toThrow()
+    let saved:JazzAdoptionReconcileJournal|undefined
+    const sent:unknown[]=[]
+    const deps:JazzBoardReconcileDependencies={boardId:"board-id",actorId:"actor-id",hasExclusiveWriterFence:()=>true,withWriterFence:async run=>run(),flushPersistence:async()=>{},
+      capture:async()=>tail,initial,previous,previousCapturedSeq:4,requestId:()=>"nested-tail",
+      loadReconcileJournal:async()=>saved,saveReconcileJournal:async journal=>{saved=structuredClone(journal)},
+      sendReconcile:async command=>{sent.push(structuredClone(command));if(sent.length===1)throw new Error("response lost");return {receiptId:"nested-receipt",capturedSeq:5,replayed:true,snapshotHash:"a".repeat(64)}}}
+    expect((await reconcileCapturedJazzBoardTail(deps)).status).toBe("failed")
+    expect(saved?.state).toBe("pending")
+    const capture=vi.fn(async()=>{throw new Error("must replay frozen journal")})
+    expect((await reconcileCapturedJazzBoardTail({...deps,capture})).status).toBe("reconciled")
+    expect(capture).not.toHaveBeenCalled();expect(sent).toHaveLength(2);expect(sent[0]).toEqual(sent[1])
+    expect(saved?.state).toBe("confirmed")
+  })
+})

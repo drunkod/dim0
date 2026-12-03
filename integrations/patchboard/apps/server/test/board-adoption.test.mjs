@@ -370,3 +370,54 @@ test("reconciles an asset-bearing adoption with two ordinary markdown bodies and
     assert.deepEqual(await reconcileBoardAdoptionTail(server.db,command),{...committed,replayed:true});
   }finally{await server.close();await rm(path,{recursive:true,force:true});}
 });
+
+
+test("reconciles one existing folder-nested note body with immutable parent and exact replay",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"jazz-nested-adoption-tail-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();let server=await open();
+  const boardId=uid(),actorId=uid(),viewer=uid(),folderId=uid(),noteId=uid();
+  const folder=note(boardId,folderId,{version:1,style:{type:"folder"}});
+  const child=note(boardId,noteId,{version:1,parentId:folderId,style:{type:"sheet"},content:{markdown:"Before nested edit"}});
+  const entities=[folder,child].map(payload=>({kind:"node",payload}));
+  const initial={boardId,actorId,title:"Nested promotion",requestId:"nested_initial",capturedSeq:4,entities};
+  const previous=entities.map(row=>({...row,version:1}));
+  const desired=entities.map(row=>row.payload.id===noteId?{...row,payload:{...row.payload,content:{markdown:"After nested edit"}}}:row);
+  const command={initial,previousCapturedSeq:4,previous,capturedSeq:5,requestId:"nested_tail",entities:desired};
+  const snapshot=async()=>{
+    const db=server.db;
+    return (await Promise.all([db.all(app.canvasEntities.where({boardId})),db.all(app.canvasBatchReceipts.where({boardId})),
+      db.all(app.canvasNoteRevisionHeads.where({boardId})),db.all(app.canvasNoteRevisions.where({boardId})),
+      db.all(app.boardAdoptionReceipts.where({boardId}))])).map(rows=>rows.sort((a,b)=>a.id.localeCompare(b.id)));
+  };
+  try{
+    await adoptCapturedBoard(server.db,initial);
+    await server.db.insert(app.boardMembers,{boardId,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    const original=await listCanvasEntities(server.db,boardId,viewer);
+    assert.equal(original.length,2);
+    const parent=original.find(row=>row.id===folderId);
+    const rejected=[
+      {...command,requestId:"changed_folder",entities:desired.map(row=>row.payload.id===folderId?{...row,payload:{...row.payload,label:{markdown:"Changed parent"}}}:row)},
+      {...command,requestId:"moved_child",entities:desired.map(row=>row.payload.id===noteId?{...row,payload:{...row.payload,parentId:null}}:row)},
+      {...command,requestId:"changed_geometry",entities:desired.map(row=>row.payload.id===noteId?{...row,payload:{...row.payload,properties:{nodePosition:{type:"position",position:{x:99,y:99}}}}}:row)},
+      {...command,requestId:"new_child",entities:[...desired,{kind:"node",payload:note(boardId,uid(),{parentId:folderId})}]},
+      {...command,requestId:"deleted_child",entities:desired.slice(0,1)},
+      {...command,requestId:"asset_body",entities:desired.map(row=>row.payload.id===noteId?{...row,payload:{...row.payload,content:{markdown:"file://missing"}}}:row)}
+    ];
+    for(const variant of rejected){const before=await snapshot();await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,variant),CanvasInvalid);assert.deepEqual(await snapshot(),before);}
+    const beforeDenied=await snapshot();
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...command,initial:{...initial,actorId:viewer}}),CanvasPermissionDenied);
+    assert.deepEqual(await snapshot(),beforeDenied);
+    const result=await reconcileBoardAdoptionTail(server.db,command);assert.equal(result.replayed,false);
+    const rows=await listCanvasEntities(server.db,boardId,viewer),changed=rows.find(row=>row.id===noteId);
+    assert.equal(rows.length,2);assert.deepEqual(rows.find(row=>row.id===folderId),parent);
+    assert.equal(changed.version,2);assert.equal(changed.updatedBy,actorId);
+    assert.deepEqual(changed.payload,{...child,version:2,content:{markdown:"After nested edit"}});
+    const after=await snapshot();
+    await server.close();server=await open();
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,command),{...result,replayed:true});
+    assert.deepEqual(await snapshot(),after);
+    assert.deepEqual(await listCanvasEntities(server.db,boardId,viewer),rows);
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...command,requestId:"stale_baseline"}),CanvasConflict);
+    assert.deepEqual(await snapshot(),after);
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
+});

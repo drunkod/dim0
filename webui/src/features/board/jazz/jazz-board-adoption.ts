@@ -4,6 +4,7 @@ import type { NoteNodeData } from "../harness/convert/note-to-node"
 type CanvasPayload=Record<string,unknown>
 import { nodeToNote } from "../harness/convert/node-to-note"
 import { edgeToLink } from "../harness/convert/edge-to-link"
+import { folderNestedAdoptionTailId } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
 
 export type JazzAdoptionCommand = {
   boardId: string
@@ -103,7 +104,13 @@ export function validateProtectedAdoptionTail(
   entities: JazzAdoptionCommand["entities"],
 ): void {
   const images = adoptionCommandImages(initial)
-  if (initial.documents === undefined && images.length === 0) return
+  if (initial.documents === undefined && images.length === 0) {
+    // Match server admission for hierarchical asset-free tails. Root-only
+    // creation/reconciliation keeps the existing behavior.
+    if ([...initial.entities,...previous,...entities].some(row=>!ordinaryRootNote(row)))
+      folderNestedAdoptionTailId(initial.entities,previous,entities,true)
+    return
+  }
 
   const initialById = new Map(initial.entities.map(row => [entityId(row), row]))
   const previousById = new Map(previous.map(row => [entityId(row), row]))
