@@ -52,16 +52,72 @@ export async function canvasOverviewEdgesProof({owner,viewer,board,origin,api,au
     const canonical=await Promise.all([...rows.map(row=>row.id),folder.id,...grouped.map(row=>row.id),link.id].map(read));
     await page.setViewportSize({width:1192,height:756});
     const scoped=url+"?root_id="+folderId;
+    // The dependency rasterizes text into detached bitmap canvases and blits
+    // them into a scene cache. Bitmap raster scale is NOT camera zoom.
+    // Identify text bitmaps by their real fillText calls and measure their
+    // subsequent world-space blits, normalized by the visible scene DPR.
+    await page.addInitScript(()=>{
+      const bitmaps=new WeakMap(),proto=CanvasRenderingContext2D.prototype;
+      window.__ordinaryTextBlits=[];window.__ordinarySceneDraws={};
+      const scale=ctx=>{const m=ctx.getTransform();return Math.hypot(m.c,m.d)};
+      const fillText=proto.fillText,drawImage=proto.drawImage,stroke=proto.stroke;
+      proto.fillText=function(text,x,y,...rest){
+        if(/Group|service|Alpha|Beta|Separate/.test(String(text))){
+          const metrics=this.measureText(String(text)),font=Number(this.font.match(/([0-9.]+)px/)?.[1]??0);
+          const parts=bitmaps.get(this.canvas)??[];
+          parts.push({text:String(text),font:this.font,fontWorldPx:font,inkHeightWorldPx:metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent});
+          bitmaps.set(this.canvas,parts);
+        }
+        return fillText.call(this,text,x,y,...rest);
+      };
+      proto.drawImage=function(source,...args){
+        const parts=bitmaps.get(source);
+        if(parts&&args.length===4){
+          window.__ordinaryTextBlits.push({deviceScale:scale(this),viewportWidth:innerWidth,viewportHeight:innerHeight,parts});
+          if(window.__ordinaryTextBlits.length>3000)window.__ordinaryTextBlits.splice(0,1000);
+        }
+        return drawImage.call(this,source,...args);
+      };
+      proto.stroke=function(...args){
+        const key=[innerWidth,innerHeight,scale(this).toFixed(5)].join(":");
+        window.__ordinarySceneDraws[key]=(window.__ordinarySceneDraws[key]??0)+1;
+        return stroke.apply(this,args);
+      };
+    });
+    async function measure(camera){
+      return page.evaluate(({zoom})=>{
+        const host=document.querySelector("[data-canvas-host]");
+        const canvases=[...host.querySelectorAll("canvas")].map(c=>{const r=c.getBoundingClientRect();return {width:r.width,height:r.height,ratio:r.width?c.width/r.width:0}}).filter(c=>c.width>100&&c.height>100&&c.ratio>0);
+        const dpr=canvases[0]?.ratio;
+        if(!dpr)throw Error("No visible scene canvas DPR");
+        const matching=window.__ordinaryTextBlits.filter(b=>b.viewportWidth===innerWidth&&b.viewportHeight===innerHeight&&Math.abs(b.deviceScale/dpr-zoom)<0.002);
+        const actualPaint=[...new Map(matching.flatMap(b=>b.parts.map(p=>({text:p.text,font:p.font,fontCssPx:p.fontWorldPx*b.deviceScale/dpr,inkHeightCssPx:p.inkHeightWorldPx*b.deviceScale/dpr}))).map(p=>[JSON.stringify(p),p])).values()];
+        const sceneStrokes=Object.entries(window.__ordinarySceneDraws).filter(([k])=>{const [w,h,s]=k.split(":").map(Number);return w===innerWidth&&h===innerHeight&&Math.abs(s/dpr-zoom)<0.002}).reduce((n,[,v])=>n+v,0);
+        return {viewport:{width:innerWidth,height:innerHeight},zoom,dpr,sceneStrokes,textBitmapBlits:matching.length,actualPaint};
+      },{zoom:camera.z});
+    }
     await navigateStyled(page,scoped);await expect(page).toHaveURL(u=>u.searchParams.get("root_id")===folderId,opt);
     await checkFit("grouped-folder-desktop",grouped);
+    const desktopCamera=await finite();
+    await expect.poll(async()=>{const p=await measure(desktopCamera);return p.actualPaint.some(p=>p.text.includes("Alpha"))&&p.actualPaint.some(p=>p.text.includes("Beta"))},opt).toBe(true);
+    const desktopPaint=await measure(desktopCamera);
     await page.setViewportSize({width:430,height:756});
     await expect.poll(async()=>{const g=await finite();return grouped.every(row=>inside(g,row.payload))},opt).toBe(true);
     const groupedCamera=await finite();stages.push({label:"grouped-folder-430",camera:groupedCamera});
     await page.screenshot({path:join(evidence,"diagnostics","grouped-folder-430.png"),animations:"disabled"});
+    // A cold reload resets all bitmap observations. Only accept paints at the
+    // actual restored mobile camera zoom, not during loading or transitions.
     await page.reload({waitUntil:"load"});
     await expect.poll(async()=>{const g=await finite();return grouped.every(row=>inside(g,row.payload))},opt).toBe(true);
     await expect(page).toHaveURL(u=>u.searchParams.get("root_id")===folderId,opt);
+    const restored=await finite();
+    await expect.poll(async()=>(await measure(restored)).sceneStrokes,opt).toBeGreaterThan(0);
+    const mobilePaint=await measure(restored);
+    const projected=grouped.map(row=>({id:row.id,title:row.payload.label?.markdown,cssWidth:row.payload.properties.nodeSize.size.width*restored.z,cssHeight:row.payload.properties.nodeSize.size.height*restored.z}));
+    await page.screenshot({path:join(evidence,"diagnostics","grouped-folder-430-reloaded.png"),animations:"disabled"});
     assert.deepEqual(await Promise.all(canonical.map(row=>read(row.id))),canonical);
+    await save("wave51-ordinary-shape-paint",{desktop:desktopPaint,mobile:mobilePaint,projected,measurement:"Observed text bitmap blits at actual scene camera scale divided by visible canvas DPR; cold mobile reload excludes desktop samples.",canonicalUnchanged:true});
+    console.log("WAVE51_ORDINARY_SHAPE_MEASUREMENT",JSON.stringify({desktop:desktopPaint,mobile:mobilePaint,projected}));
     await save("canvas-overview-grouped-folder-result",{folderId,groupId,grouped:grouped.map(row=>row.id),groupedCamera,canonicalUnchanged:true,
       desktopAnd430Fit:true,reload:true,linkedGroup:true,designerReadabilityApproval:false});
     await save("canvas-overview-edges-result",{passed:true,stages,canonicalUnchanged:true});

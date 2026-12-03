@@ -45,6 +45,8 @@ import {canvasPageTransportProof} from "./helpers/canvas-page-transport-proof.mj
 import {scopedCanvasDiscoveryProof} from "./helpers/scoped-canvas-discovery-proof.mjs";
 import {threadRetryProof} from "./helpers/thread-retry-proof.mjs";
 import {globalChatProof} from "./helpers/global-chat-proof.mjs";
+import {wave51GlobalProof} from "./helpers/wave51-global-proof.mjs";
+import {wave51ResponseActionsProof} from "./helpers/wave51-response-actions-proof.mjs";
 import {wave50WidgetJourney} from "./helpers/wave50-widget-journey.mjs";
 import {canvasPaginationProof} from "./helpers/canvas-pagination-proof.mjs";
 import {answerDiagramFollowupProof} from "./helpers/answer-diagram-followup-proof.mjs";
@@ -89,7 +91,9 @@ const offlineNoteConflict=process.argv.includes("--offline-note-conflict");
 const offlineNote=process.argv.includes("--offline-note")||offlineNoteConflict;
 const threadRetry=process.argv.includes("--thread-retry");
 const wave50Closeout=process.argv.includes("--wave50-closeout");
-const globalChat=wave50Closeout||process.argv.includes("--wave50-global");
+const wave51Closeout=process.argv.includes("--wave51-closeout");
+const wave51GlobalOnly=process.argv.includes("--wave51-global-only");
+const globalChat=wave51GlobalOnly||wave51Closeout||wave50Closeout||process.argv.includes("--wave50-global");
 const rowEditing=process.argv.includes("--row-editing");
 const assistant=process.argv.includes("--assistant");
 const uiRegressions=process.argv.includes("--ui-regressions");
@@ -1424,7 +1428,30 @@ try{
     stage="three-client passive note";
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
-    if(wave50Closeout){
+    if(wave51GlobalOnly){
+      stage="Wave 51 global attachment, fetch and account switch";
+      await wave51GlobalProof({owner,board,origin,api,authorize,connect,success,save});
+    }else if(wave51Closeout){
+      const results=[];
+      const run=async(name,fn)=>{
+        stage="Wave 51 "+name;
+        try{await fn();results.push({name,passed:true});}
+        catch(error){results.push({name,passed:false,error:safeException(error)});console.error("WAVE51_JOURNEY_FAILURE",name,JSON.stringify(safeException(error)));}
+      };
+      const fresh=async(label)=>{
+        const accountOwner=await account(label);
+        const created=await api(accountOwner.page,"boards",{title:label});
+        assert.equal(created.status,201);
+        return {owner:accountOwner,board:created.body.board_id,viewer:await account(label+" Viewer")};
+      };
+      await run("global-attachment-fetch-account",()=>wave51GlobalProof({owner,board,origin,api,authorize,connect,success,save}));
+      await run("response-actions",async()=>wave51ResponseActionsProof({...await fresh("Wave51 action"),origin,api,authorize,connect,success,save,evidence}));
+      await run("ordinary-shape-paint",async()=>canvasOverviewEdgesProof({...await fresh("Wave51 overview"),origin,api,authorize,connect,success,save,evidence}));
+      const summary={browser:helium?"Helium":"Chromium",results};
+      await save("wave51-closeout-result",summary);
+      await writeFile(join(evidence,"diagnostics","wave51-closeout-result.json"),JSON.stringify(summary,null,2));
+      assert.ok(results.every(r=>r.passed),JSON.stringify(results));
+    }else if(wave50Closeout){
       const results=[];
       const run=async(name,fn)=>{
         stage="Wave 50 "+name;

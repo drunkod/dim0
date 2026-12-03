@@ -1,0 +1,77 @@
+{
+  "desktop": {
+    "viewport": {
+      "width": 1192,
+      "height": 756
+    },
+    "zoom": 0.354992,
+    "dpr": 1,
+    "sceneStrokes": 2,
+    "textBitmapBlits": 6,
+    "actualPaint": [
+      {
+        "text": "Separate",
+        "font": "16px \"Architects Daughter\", cursive",
+        "fontCssPx": 5.679872989654541,
+        "inkHeightCssPx": 5.8906495263800025
+      },
+      {
+        "text": "service",
+        "font": "16px \"Architects Daughter\", cursive",
+        "fontCssPx": 5.679872989654541,
+        "inkHeightCssPx": 3.7163231475278735
+      },
+      {
+        "text": "Group",
+        "font": "16px \"Architects Daughter\", cursive",
+        "fontCssPx": 5.679872989654541,
+        "inkHeightCssPx": 5.735340499319136
+      },
+      {
+        "text": "Beta",
+        "font": "16px \"Architects Daughter\", cursive",
+        "fontCssPx": 5.679872989654541,
+        "inkHeightCssPx": 3.8771789255551994
+      },
+      {
+        "text": "Alpha",
+        "font": "16px \"Architects Daughter\", cursive",
+        "fontCssPx": 5.679872989654541,
+        "inkHeightCssPx": 5.990491043776274
+      }
+    ]
+  },
+  "mobile": {
+    "viewport": {
+      "width": 430,
+      "height": 756
+    },
+    "zoom": 0.1382,
+    "dpr": 1,
+    "sceneStrokes": 1,
+    "textBitmapBlits": 0,
+    "actualPaint": []
+  },
+  "projected": [
+    {
+      "id": "8bf8e541-a092-4822-b6e3-205fbd8116bd",
+      "title": "Group service Alpha",
+      "cssWidth": 44.224,
+      "cssHeight": 24.875999999999998
+    },
+    {
+      "id": "1d35bf0e-3ef1-499b-a337-7bba5e488023",
+      "title": "Group service Beta",
+      "cssWidth": 44.224,
+      "cssHeight": 24.875999999999998
+    },
+    {
+      "id": "0bf7eef7-0195-4570-9b61-0ed499ead646",
+      "title": "Separate service",
+      "cssWidth": 44.224,
+      "cssHeight": 24.875999999999998
+    }
+  ],
+  "measurement": "Observed text bitmap blits at actual scene camera scale divided by visible canvas DPR; cold mobile reload excludes desktop samples.",
+  "canonicalUnchanged": true
+}

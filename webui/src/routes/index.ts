@@ -202,6 +202,7 @@ export const NewChatUrl = "/chats"
 const chatsIndexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: NewChatUrl,
+  validateSearch: (search:Record<string,unknown>)=>({board_id:typeof search.board_id==="string"?search.board_id:undefined}),
   beforeLoad: requireBoardAuth,
   errorComponent: import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? JazzSessionUnavailable : undefined,
   component: import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? JazzGlobalChatScreen : ChatScreen,

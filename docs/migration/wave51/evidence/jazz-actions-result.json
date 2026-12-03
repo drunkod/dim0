@@ -1,0 +1,44 @@
+{
+  "scriptedProvider": true,
+  "clipboardExact": true,
+  "actions": [
+    {
+      "kind": "Notify",
+      "nodeDelta": 1,
+      "edgeDelta": 0,
+      "providerCalls": 0,
+      "independentRead": true,
+      "confirmation": "direct response action",
+      "createdIds": [
+        "4feec2c2-7ebc-4211-8ba9-9042feb5a33d"
+      ]
+    },
+    {
+      "kind": "Mapify",
+      "nodeDelta": 2,
+      "edgeDelta": 1,
+      "providerCalls": 1,
+      "independentRead": true,
+      "confirmation": "direct response action",
+      "createdIds": [
+        "37374209-9168-4739-a4eb-8da08a1ca104",
+        "ea8f0dfc-1b5e-4e6a-886e-ecbbc270f653",
+        "eb59cfe4-dc2b-4729-93d7-c9104f5a7e39"
+      ]
+    },
+    {
+      "kind": "Schemify",
+      "nodeDelta": 2,
+      "edgeDelta": 1,
+      "providerCalls": 1,
+      "independentRead": true,
+      "confirmation": "direct response action",
+      "createdIds": [
+        "5943b83f-08f2-4dc6-aa29-e0498c868c05",
+        "f2c844d0-9ac5-4b2c-b0ed-1b0cb8d02245",
+        "f9d2f1c6-3a06-46e6-883a-c9f070782868"
+      ]
+    }
+  ],
+  "independentMcp": true
+}
