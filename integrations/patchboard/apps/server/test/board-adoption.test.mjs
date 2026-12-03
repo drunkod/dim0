@@ -188,6 +188,8 @@ test("atomically adopts one captured root image and authorizes independent membe
     assert.equal((await server.db.all(app.canvasAssets.where({boardId}))).length,0);
     const receipt=await adoptCapturedBoard(server.db,input);
     assert.equal(receipt.entityCount,1);
+    const legacyFingerprint=createHash("sha256").update(JSON.stringify({title:input.title,capturedSeq:input.capturedSeq,entities:input.entities,image})).digest("hex");
+    assert.equal((await server.db.one(app.boardAdoptionReceipts.where({id:boardId}))).fingerprint,legacyFingerprint);
     await server.db.insert(app.boardMembers,{boardId,userId:viewerId,role:"viewer"},{id:uid()}).wait({tier:"global"});
     const read=await readCanvasAsset(server.db,boardId,viewerId,assetId);
     assert.deepEqual(Buffer.from(read.bytes),bytes);
@@ -196,4 +198,53 @@ test("atomically adopts one captured root image and authorizes independent membe
     await server.close();server=await open();
     assert.deepEqual(await adoptCapturedBoard(server.db,input),{...receipt,replayed:true});
   }finally{await server.close();await rm(path,{recursive:true,force:true});}
+});
+
+test("atomically adopts multiple captured images, deduplicates bytes, and rejects invalid lists without partial writes",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"jazz-images-adoption-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();let server=await open();
+  const boardId=uid(),actorId=uid(),viewerId=uid(),ids=[uid(),uid()].sort();
+  const {createHash}=await import("node:crypto");
+  const makeImage=(entityId,mime,bytes)=>{const sha256=createHash("sha256").update(bytes).digest("hex"),hex=createHash("sha256").update(`dim0.canvas-asset.v1:${boardId}:${sha256}`).digest("hex").slice(0,32).split("");hex[12]="5";hex[16]=((parseInt(hex[16],16)&3)|8).toString(16);const raw=hex.join(""),assetId=`${raw.slice(0,8)}-${raw.slice(8,12)}-${raw.slice(12,16)}-${raw.slice(16,20)}-${raw.slice(20)}`;return{entityId,mime,base64:bytes.toString("base64"),sha256,assetId,url:`/patchboard-private/api/assets?board_id=${boardId}&asset_id=${assetId}`};};
+  const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAWJVMogAAAAASUVORK5CYII=","base64"),jpeg=Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==","base64");
+  const first=makeImage(ids[0],"image/png",png),second=makeImage(ids[1],"image/jpeg",jpeg);
+  const node=(image)=>({kind:"node",payload:note(boardId,image.entityId,{type:"note",style:{type:"image"},properties:{imageUrl:{type:"image",image:{url:image.url}}}})});
+  const wire=({url,...sidecar})=>sidecar;
+  const input={boardId,actorId,title:"Images board",requestId:"images_adopt",capturedSeq:3,images:[wire(first),wire(second)],entities:[node(first),node(second)]};
+  try{
+    const invalid=[
+      {...input,images:[wire(first),{...wire(second),base64:"not_base64"}]},
+      {...input,images:[wire(first),{...wire(second),sha256:"0".repeat(64)}]},
+      {...input,entities:[input.entities[0],{...input.entities[1],payload:{...input.entities[1].payload,properties:{imageUrl:{type:"image",image:{url:first.url}}}}}]},
+      {...input,images:[wire(first),{...wire(second),entityId:first.entityId}]},
+      {...input,images:[wire(second),wire(first)]},
+      {...input,image:wire(first)},
+      {...input,images:[]},
+      {...input,images:[wire(first),{...wire(second),base64:"A".repeat(2*1024*1024)}]},
+    ];
+    for(const value of invalid)await assert.rejects(()=>adoptCapturedBoard(server.db,value),CanvasInvalid);
+    assert.equal(await server.db.one(app.boards.where({id:boardId})),null);assert.equal((await server.db.all(app.canvasEntities.where({boardId}))).length,0);
+    assert.equal((await server.db.all(app.canvasAssets.where({boardId}))).length,0);assert.equal((await server.db.all(app.canvasAssetChunks.where({boardId}))).length,0);assert.equal(await server.db.one(app.boardAdoptionReceipts.where({id:boardId})),null);
+    const receipt=await adoptCapturedBoard(server.db,input);assert.equal(receipt.entityCount,2);
+    await server.db.insert(app.boardMembers,{boardId,userId:viewerId,role:"viewer"},{id:uid()}).wait({tier:"global"});
+    assert.deepEqual(Buffer.from((await readCanvasAsset(server.db,boardId,viewerId,first.assetId)).bytes),png);
+    assert.deepEqual(Buffer.from((await readCanvasAsset(server.db,boardId,viewerId,second.assetId)).bytes),jpeg);
+    await assert.rejects(()=>readCanvasAsset(server.db,boardId,uid(),first.assetId),CanvasPermissionDenied);
+    assert.deepEqual(await adoptCapturedBoard(server.db,input),{...receipt,replayed:true});
+    await assert.rejects(()=>readCanvasAsset(server.db,boardId,uid(),second.assetId),CanvasPermissionDenied);
+    const swappedFirst=makeImage(ids[0],"image/jpeg",jpeg),swappedSecond=makeImage(ids[1],"image/png",png);
+    await assert.rejects(()=>adoptCapturedBoard(server.db,{...input,images:[wire(swappedFirst),wire(swappedSecond)],entities:[node(swappedFirst),node(swappedSecond)]}),BoardAdoptionConflict);
+    assert.equal((await server.db.all(app.canvasAssets.where({boardId}))).length,2);
+    assert.equal((await server.db.all(app.canvasEntities.where({boardId}))).length,2);
+    await server.close();server=await open();assert.deepEqual(await adoptCapturedBoard(server.db,input),{...receipt,replayed:true});
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
+});
+
+test("multiple image nodes may share one identical staged asset",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"jazz-images-dedupe-")),server=await createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  const boardId=uid(),actorId=uid(),ids=[uid(),uid()].sort(),bytes=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAWJVMogAAAAASUVORK5CYII=","base64"),{createHash}=await import("node:crypto");
+  const sha256=createHash("sha256").update(bytes).digest("hex"),hex=createHash("sha256").update(`dim0.canvas-asset.v1:${boardId}:${sha256}`).digest("hex").slice(0,32).split("");hex[12]="5";hex[16]=((parseInt(hex[16],16)&3)|8).toString(16);const raw=hex.join(""),assetId=`${raw.slice(0,8)}-${raw.slice(8,12)}-${raw.slice(12,16)}-${raw.slice(16,20)}-${raw.slice(20)}`;
+  const images=ids.map(entityId=>({entityId,mime:"image/png",base64:bytes.toString("base64"),sha256,assetId})),entities=images.map(image=>({kind:"node",payload:note(boardId,image.entityId,{type:"note",style:{type:"image"},properties:{imageUrl:{type:"image",image:{url:`/patchboard-private/api/assets?board_id=${boardId}&asset_id=${assetId}`}}}})}));
+  try{const receipt=await adoptCapturedBoard(server.db,{boardId,actorId,title:"Shared asset",requestId:"shared_asset",capturedSeq:1,entities,images});assert.equal(receipt.entityCount,2);assert.equal((await server.db.all(app.canvasAssets.where({boardId}))).length,1);}
+  finally{await server.close();await rm(path,{recursive:true,force:true});}
 });

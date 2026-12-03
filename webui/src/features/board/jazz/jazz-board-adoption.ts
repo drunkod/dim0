@@ -13,7 +13,17 @@ export type JazzAdoptionCommand = {
   capturedSeq: number
   entities: Array<{ kind: "node" | "link"; payload: CanvasPayload }>
   documents?: AdoptionDocument[]
-  image?: { entityId: string; mime: "image/png" | "image/jpeg"; base64: string; sha256: string; assetId: string }
+  image?: AdoptionImage
+  images?: AdoptionImage[]
+}
+
+export type AdoptionImage = { entityId: string; mime: "image/png" | "image/jpeg"; base64: string; sha256: string; assetId: string }
+
+/** Return the frozen image sidecars while rejecting ambiguous or invalid command shapes. */
+export function adoptionCommandImages(command: Pick<JazzAdoptionCommand, "image" | "images">): readonly AdoptionImage[] {
+  if (command.image !== undefined && command.images !== undefined) throw new Error("Adoption command cannot contain both image and images")
+  if (command.images !== undefined && (command.images.length === 0 || command.images.length > 16)) throw new Error("Adoption image list must contain 1 to 16 images")
+  return command.images ?? (command.image ? [command.image] : [])
 }
 
 export type JazzAdoptionReceipt = {
@@ -70,8 +80,11 @@ export type JazzBoardReconcileDependencies = Pick<JazzBoardAdoptionDependencies,
 const stableJson = (value: unknown) => JSON.stringify(value)
 
 /** Convert every captured harness entity into the lossless Dim0 wire snapshot. */
-export function jazzAdoptionPayload(content: BoardContent, boardId: string, documents: AdoptionDocument[] = [], image?: JazzAdoptionCommand["image"]): JazzAdoptionCommand["entities"] {
+export function jazzAdoptionPayload(content: BoardContent, boardId: string, documents: AdoptionDocument[] = [], images: readonly AdoptionImage[] = []): JazzAdoptionCommand["entities"] {
   if(content.groups.length || content.frameOrder?.length) throw new Error("Group and frame order metadata require a separate transfer")
+  if(images.length>16)throw new Error("Adoption supports at most 16 local images")
+  const imageById=new Map(images.map(image=>[image.entityId,image]))
+  if(imageById.size!==images.length)throw new Error("Duplicate local image sidecar")
   const nodes = new Map(content.nodes.map(node => [String(node.id), node]))
   const entities: JazzAdoptionCommand["entities"] = []
   const docs = new Map(documents.map(doc => [doc.id,doc]))
@@ -92,22 +105,27 @@ export function jazzAdoptionPayload(content: BoardContent, boardId: string, docu
         throw new Error("Document node and local text do not match")
       docs.delete(String(note.id))
     }
-    const sidecarImage = node.type === "image" && image?.entityId === String(note.id)
+    const sidecar=imageById.get(String(note.id))
+    const sidecarImage = node.type === "image" && !!sidecar
     if ((node.type === "image" && !sidecarImage) || node.type === "icon" || (!sidecarImage && /(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(note.properties??{}))))
       throw new Error("Asset-backed nodes are not supported by Jazz board adoption yet")
     if(sidecarImage){
-      if(note.parentId!=null||parent&&nodeToNote(parent).style.type==="sheet")throw new Error("Only a root image node can be adopted")
-      const url=`/patchboard-private/api/assets?board_id=${boardId}&asset_id=${image.assetId}`
+      if(note.type!=="note"||note.style.type!=="image"||note.parentId!=null||note.style.groupIds?.length||parent&&nodeToNote(parent).style.type==="sheet")throw new Error("Only a root image node can be adopted")
+      const originalUrl=note.properties?.imageUrl?.image?.url
+      if(originalUrl!==`data:${sidecar.mime};base64,${sidecar.base64}`)throw new Error("Image node and captured sidecar do not match")
+      const url=`/patchboard-private/api/assets?board_id=${boardId}&asset_id=${sidecar.assetId}`
       const props=payload.properties as Record<string,unknown>|undefined
       const imageUrl=props?.imageUrl as {type?:unknown;image?:{url?:unknown}}|undefined
       if(imageUrl?.type!=="image"||typeof imageUrl.image?.url!=="string")throw new Error("Image node must include an image URL")
       payload.properties={...props,imageUrl:{...imageUrl,image:{...imageUrl.image,url}}}
+      imageById.delete(String(note.id))
     }else if(node.type==="image"){
       throw new Error("Image node is missing its captured sidecar")
     }
     entities.push({ kind: "node", payload:JSON.parse(JSON.stringify(payload)) as CanvasPayload })
   }
-  if(image&&!entities.some(row=>row.kind==="node"&&row.payload.id===image.entityId))throw new Error("Local image has no matching canvas node")
+  if(imageById.size)throw new Error("Local image has no matching canvas node")
+  if(images.length&&documents.length)throw new Error("Image and document adoption cannot be combined")
   if(docs.size)throw new Error("Local document has no matching canvas node")
   for (const edge of content.edges) {
     const link = edgeToLink(edge, nodes)
@@ -133,15 +151,18 @@ export async function adoptCapturedJazzBoard(deps: JazzBoardAdoptionDependencies
         const finalCapture = await deps.capture()
         if (finalCapture.content.nodes.some(node => {const parent=(node.data as Partial<NoteNodeData>|undefined)?.parentId;return parent!=null&&!finalCapture.content.nodes.some(candidate=>String(candidate.id)===parent)}))
           throw new Error("This local snapshot contains a nested page whose parent is missing")
-        const image=await serializeCapturedImage(finalCapture.content, deps.boardId)
+        const images=await serializeCapturedImages(finalCapture.content, deps.boardId)
+        const entities=jazzAdoptionPayload(finalCapture.content, deps.boardId, [], images)
+        assertAdoptionSnapshotSize(entities,[],images)
         const command: JazzAdoptionCommand = Object.freeze({
           boardId: deps.boardId, actorId: deps.actorId, title: deps.title.trim(),
           requestId: deps.requestId(), capturedSeq: finalCapture.seq,
-          entities: jazzAdoptionPayload(finalCapture.content, deps.boardId, [], image), ...(image?{image}:{}),
+          entities, ...(images.length?{images}:{}),
         })
         journal = { command, contentFingerprint: stableJson(finalCapture.content), state: "pending" }
         await deps.saveJournal(journal)
       }
+      adoptionCommandImages(journal.command)
       if(journal.command.boardId!==deps.boardId||journal.command.actorId!==deps.actorId)
         throw new Error("Adoption journal belongs to another account or board")
       const receipt = await deps.send(structuredClone(journal.command))
@@ -150,13 +171,13 @@ export async function adoptCapturedJazzBoard(deps: JazzBoardAdoptionDependencies
       if(!deps.hasExclusiveWriterFence())return {status:"blocked",reason:"fence-unavailable",message:"Writer fence lost"} as const
       await deps.flushPersistence()
       const latest = await deps.current()
-      const expectedEntities=jazzAdoptionPayload(latest.content,deps.boardId,[],journal.command.image)
-      if (latest.seq !== journal.command.capturedSeq ||
-          stableJson(latest.content) !== journal.contentFingerprint ||
-          stableJson(expectedEntities)!==stableJson(journal.command.entities)) {
-        return { status: "blocked", reason: "newer-local-edits",
-          message: "Local content changed after the confirmed capture. Keep this board local and reconcile before retrying." }
-      }
+      const changed = {status:"blocked",reason:"newer-local-edits",message:"Local content changed after the confirmed capture. Keep this board local and reconcile before retrying."} as const
+      if(latest.seq!==journal.command.capturedSeq||stableJson(latest.content)!==journal.contentFingerprint)return changed
+      const expectedImages=await serializeCapturedImages(latest.content,deps.boardId)
+      const storedImages=adoptionCommandImages(journal.command)
+      if(stableJson(expectedImages)!==stableJson(storedImages))return changed
+      const expectedEntities=jazzAdoptionPayload(latest.content,deps.boardId,[],expectedImages)
+      if(stableJson(expectedEntities)!==stableJson(journal.command.entities))return changed
       await deps.saveJournal({ ...journal, state: "confirmed" })
       await deps.confirmRegistryFlip(receipt)
       return { status: "adopted", receipt }
@@ -166,26 +187,41 @@ export async function adoptCapturedJazzBoard(deps: JazzBoardAdoptionDependencies
   }
 }
 
-/** Freeze the single supported local image as a verified transfer sidecar. */
-export async function serializeCapturedImage(content:BoardContent,boardId:string):Promise<NonNullable<JazzAdoptionCommand["image"]>|undefined>{
-  const images=content.nodes.filter(node=>node.type==="image")
-  if(images.length===0)return undefined
-  if(images.length!==1)throw new Error("Adoption supports at most one local image")
-  const node=images[0]!,note=nodeToNote(node),url=note.properties?.imageUrl?.image?.url
-  if(typeof url!=="string")throw new Error("Local image data is missing")
-  const match=/^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/]+={0,2})$/.exec(url)
-  if(!match)throw new Error("Only canonical PNG or JPEG data URLs can be adopted")
-  const mime=match[1] as "image/png"|"image/jpeg",base64=match[2]!
-  if(base64.length>2*1024*1024)throw new Error("Local image exceeds adoption size limit")
-  const binary=atob(base64),bytes=Uint8Array.from(binary,char=>char.charCodeAt(0))
-  if(btoa(binary)!==base64||bytes.length===0||bytes.length>5*1024*1024)throw new Error("Local image bytes are invalid")
-  const png=mime==="image/png"&&bytes.length>=8&&[137,80,78,71,13,10,26,10].every((value,index)=>bytes[index]===value)
-  const jpeg=mime==="image/jpeg"&&bytes.length>=3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255
-  if(!png&&!jpeg)throw new Error("Local image signature does not match its MIME type")
-  const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))
-  const sha256=[...digest].map(value=>value.toString(16).padStart(2,"0")).join("")
-  const assetId=await deterministicAssetId(boardId,sha256)
-  return {entityId:String(note.id),mime,base64,sha256,assetId}
+/** Freeze captured local images as verified, deterministically ordered sidecars. */
+export async function serializeCapturedImages(content:BoardContent,boardId:string):Promise<AdoptionImage[]>{
+  const nodes=content.nodes.filter(node=>node.type==="image").slice().sort((a,b)=>String(a.id)<String(b.id)?-1:String(a.id)>String(b.id)?1:0)
+  if(nodes.length>16)throw new Error("Adoption supports at most 16 local images")
+  const ids=new Set(nodes.map(node=>String(node.id)))
+  if(ids.size!==nodes.length)throw new Error("Duplicate local image ID")
+  const pending=nodes.map(node=>{
+    const note=nodeToNote(node),url=note.properties?.imageUrl?.image?.url
+    if(typeof url!=="string")throw new Error("Local image data is missing")
+    const match=/^data:(image\/(?:png|jpeg));base64,([A-Za-z0-9+/]+={0,2})$/.exec(url)
+    if(!match)throw new Error("Only canonical PNG or JPEG data URLs can be adopted")
+    return {entityId:String(note.id),mime:match[1] as AdoptionImage["mime"],base64:match[2]!}
+  })
+  if(pending.reduce((total,image)=>total+image.base64.length,0)>2*1024*1024)throw new Error("Local images exceed adoption size limit")
+  const result:AdoptionImage[]=[]
+  for(const image of pending){
+    const {entityId,mime,base64}=image
+    const binary=atob(base64),bytes=Uint8Array.from(binary,char=>char.charCodeAt(0))
+    if(btoa(binary)!==base64||bytes.length===0||bytes.length>5*1024*1024)throw new Error("Local image bytes are invalid")
+    const png=mime==="image/png"&&bytes.length>=8&&[137,80,78,71,13,10,26,10].every((value,index)=>bytes[index]===value)
+    const jpeg=mime==="image/jpeg"&&bytes.length>=3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255
+    if(!png&&!jpeg)throw new Error("Local image signature does not match its MIME type")
+    const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))
+    const sha256=[...digest].map(value=>value.toString(16).padStart(2,"0")).join("")
+    const assetId=await deterministicAssetId(boardId,sha256)
+    result.push({entityId,mime,base64,sha256,assetId})
+  }
+  return result
+}
+
+/** Enforce the exact serialized snapshot limit before persisting a command. */
+export function assertAdoptionSnapshotSize(entities:JazzAdoptionCommand["entities"],documents:AdoptionDocument[]=[],images:readonly AdoptionImage[]=[],legacyImage=false){
+  if(legacyImage&&images.length!==1)throw new Error("Invalid legacy image capture")
+  if(entities.length>500||new TextEncoder().encode(JSON.stringify(images.length?(legacyImage?{entities,image:images[0]}:{entities,images}):documents.length?{entities,documents}:entities)).byteLength>2*1024*1024)
+    throw new Error("This board exceeds the supported sync size. Your board is still local.")
 }
 
 async function deterministicAssetId(boardId:string,sha256:string){
@@ -204,6 +240,7 @@ export async function reconcileCapturedJazzBoardTail(deps: JazzBoardReconcileDep
       if (!deps.hasExclusiveWriterFence()) return { status: "blocked", reason: "fence-unavailable" } as const
       await deps.flushPersistence()
       let journal = await deps.loadReconcileJournal()
+      if(adoptionCommandImages(deps.initial).length)throw new Error("Image-bearing adoption tails cannot be reconciled yet")
       if (!journal) {
         const capture = await deps.capture()
         if (capture.seq <= deps.previousCapturedSeq) throw new Error("Reconcile capture must advance beyond initial adoption")

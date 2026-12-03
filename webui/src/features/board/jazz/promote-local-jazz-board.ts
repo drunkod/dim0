@@ -3,7 +3,7 @@ import { isTauri } from "@/platform"
 import { BoardPersistence } from "../persist/local/board-persistence"
 import { withExclusiveLocalBoardWriter } from "../persist/local/local-writer-fence"
 import { currentJazzIdentity, type JazzIdentity } from "./jazz-auth-client"
-import { jazzAdoptionPayload, serializeCapturedImage, reconcileCapturedJazzBoardTail, type JazzAdoptionCommand,
+import { adoptionCommandImages, assertAdoptionSnapshotSize, jazzAdoptionPayload, serializeCapturedImages, reconcileCapturedJazzBoardTail, type AdoptionImage, type JazzAdoptionCommand,
   type JazzAdoptionReceipt, type JazzAdoptionReconcileJournal, type JazzAdoptionReconcileCommand } from "./jazz-board-adoption"
 import type { AdoptionDocument } from "../persist/local/adoption-documents"
 import { loadJazzCanvas } from "./jazz-canvas-api"
@@ -62,12 +62,12 @@ async function assertSupportedExtras(stores:LocalStores,id:string){
     if((await stores.chats.getMessages(chat.id)).length)throw new Error("This board contains local conversations that cannot be synced yet. Your board is still local.")
   }
 }
-function captureEntities(content:Awaited<ReturnType<BoardPersistence["capture"]>>["content"],id:string,documents:AdoptionDocument[]=[],image?:JazzAdoptionCommand["image"]){
-  const entities=jazzAdoptionPayload(content,id,documents,image)
-  if(image&&documents.length)throw new Error("Image and document adoption cannot be combined")
-  if(entities.some(entry=>!ordinaryNote(entry)&&!(entry.kind==="node"&&entry.payload.type==="document"&&documents.some(doc=>doc.id===entry.payload.id))&&!(entry.kind==="node"&&entry.payload.type==="note"&&entry.payload.id===image?.entityId)))throw new Error("Only ordinary root notes can be synced in this version. Your board is still local.")
-  if(entities.length>500||new TextEncoder().encode(JSON.stringify(image?{entities,image}:documents.length?{entities,documents}:entities)).byteLength>2*1024*1024)
-    throw new Error("This board exceeds the supported sync size. Your board is still local.")
+function captureEntities(content:Awaited<ReturnType<BoardPersistence["capture"]>>["content"],id:string,documents:AdoptionDocument[]=[],images:readonly AdoptionImage[]=[],legacyImage=false){
+  const entities=jazzAdoptionPayload(content,id,documents,images)
+  if(images.length&&documents.length)throw new Error("Image and document adoption cannot be combined")
+  const imageIds=new Set(images.map(image=>image.entityId))
+  if(entities.some(entry=>!ordinaryNote(entry)&&!(entry.kind==="node"&&entry.payload.type==="document"&&documents.some(doc=>doc.id===entry.payload.id))&&!(entry.kind==="node"&&entry.payload.type==="note"&&imageIds.has(String(entry.payload.id)))))throw new Error("Only ordinary root notes can be synced in this version. Your board is still local.")
+  assertAdoptionSnapshotSize(entities,documents,images,legacyImage)
   return entities
 }
 export const canPromoteLocalJazzBoard=()=>!isTauri()&&typeof navigator!=="undefined"&&!!navigator.locks&&!!globalThis.crypto?.subtle
@@ -96,13 +96,14 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
     }
     let journal=(await read())?.jazzAdoption
     if(!journal){
-      const capture=await persistence.captureWithDocuments(),image=await serializeCapturedImage(capture.content,boardId),entities=captureEntities(capture.content,boardId,capture.documents,image)
-      const initial:JazzAdoptionCommand={boardId,actorId:identity.accountId,title:meta.title.trim(),requestId:crypto.randomUUID(),capturedSeq:capture.seq,entities,...(capture.documents.length?{documents:capture.documents}:{}),...(image?{image}:{})}
+      const capture=await persistence.captureWithDocuments(),images=await serializeCapturedImages(capture.content,boardId),entities=captureEntities(capture.content,boardId,capture.documents,images)
+      const initial:JazzAdoptionCommand={boardId,actorId:identity.accountId,title:meta.title.trim(),requestId:crypto.randomUUID(),capturedSeq:capture.seq,entities,...(capture.documents.length?{documents:capture.documents}:{}),...(images.length?{images}:{})}
       journal={initial,acknowledgedSeq:capture.seq,baseline:entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))}
       await save(journal)
     }
     if(journal.initial.boardId!==boardId||journal.initial.actorId!==identity.accountId||journal.initial.title!==meta.title)
       throw new Error("The pending sync belongs to another account or title. Your board is still local.")
+    adoptionCommandImages(journal.initial)
     await assertAccount(identity)
     const receipt=await post<JazzAdoptionReceipt>("",journal.initial)
     if(receipt.adopted!==true||receipt.boardId!==boardId||receipt.capturedSeq!==journal.initial.capturedSeq||
@@ -118,10 +119,11 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
         let active=journal
         if(!active)throw new Error("Missing adoption journal")
         const capture=await persistence.captureWithDocuments()
-        const image=await serializeCapturedImage(capture.content,boardId)
-        const desired=captureEntities(capture.content,boardId,capture.documents,image)
-        if(stable(capture.documents)!==stable(active.initial.documents??[])||stable(image)!==stable(active.initial.image)||
-          ((capture.documents.length>0||!!image)&&(active.pending||capture.seq!==active.acknowledgedSeq||
+        const images=await serializeCapturedImages(capture.content,boardId)
+        const initialImages=adoptionCommandImages(active.initial)
+        const desired=captureEntities(capture.content,boardId,capture.documents,images,active.initial.image!==undefined)
+        if(stable(capture.documents)!==stable(active.initial.documents??[])||stable(images)!==stable(initialImages)||
+          ((capture.documents.length>0||images.length>0||initialImages.length>0)&&(active.pending||capture.seq!==active.acknowledgedSeq||
           stable(normalize(expectedAdoptionTail(active.baseline,desired)))!==stable(normalize(active.baseline)))))
           throw new Error("Document or image-bearing board changed; your board stays local. Asset-tail reconciliation is not supported yet.")
         // Replay an already frozen tail first, then reconcile any newer saved

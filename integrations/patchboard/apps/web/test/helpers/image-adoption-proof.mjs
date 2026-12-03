@@ -16,22 +16,24 @@ export async function imageAdoptionProof({owner,viewer,origin,api,authorize,conn
       r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
     })}finally{db.close()}
   },{store,id});
-  const captureLocalImage=async id=>{
+  /** Reconstruct image nodes from the durable snapshot and operation tail. */
+  const captureLocalImages=async id=>{
     const snapshot=await readLocal("snapshots",id),tail=await readLocal("oplog",id);
     const nodes=new Map((snapshot?.content?.nodes??[]).map(node=>[node.id,node]));
     for(const entry of tail??[]){
       if(entry.seq<=(snapshot?.seq??0))continue;
       for(const op of entry.batch.ops??[]){
         if(op.type==="node.add")nodes.set(op.node.id,op.node);
-        if(op.type==="node.remove")nodes.delete(op.id);
+        if(op.type==="node.remove")nodes.delete(op.node.id);
+        if(op.type==="node.update"){
+          const current=nodes.get(op.id);
+          if(current)nodes.set(op.id,{...current,...op.patch,data:{...current.data,...op.patch?.data,properties:{...current.data?.properties,...op.patch?.data?.properties}}});
+        }
       }
     }
-    const images=[...nodes.values()].filter(node=>node.type==="image");
-    if(images.length!==1)return null;
-    const node=images[0];
-    const url=node.data?.properties?.imageUrl?.image?.url??node.data?.src;
-    if(typeof url!=="string"||!url.startsWith("data:image/"))return null;
-    return {id:node.id,url};
+    return [...nodes.values()].filter(node=>node.type==="image").map(node=>({
+      id:node.id,url:node.data?.properties?.imageUrl?.image?.url??node.data?.src,
+    })).filter(image=>typeof image.url==="string"&&image.url.startsWith("data:image/")).sort((x,y)=>x.id<y.id?-1:x.id>y.id?1:0);
   };
   const fetchBytes=(page,path)=>page.evaluate(async path=>{
     const response=await fetch(path,{cache:"no-store"});
@@ -44,24 +46,34 @@ export async function imageAdoptionProof({owner,viewer,origin,api,authorize,conn
     await list().getByText("New Board",{exact:true}).click();
     await expect(a).toHaveURL(/\/local\/.+/,opt);
     const id=new URL(a.url()).pathname.split("/")[2];
-    const canvas=a.locator("canvas").first();
-    await expect(canvas).toBeVisible(opt);
-    const dt=await a.evaluateHandle(async()=>{
-      const c=document.createElement("canvas");c.width=64;c.height=48;
-      const ctx=c.getContext("2d");ctx.fillStyle="#1259af";ctx.fillRect(0,0,64,48);
-      ctx.fillStyle="#fff";ctx.fillRect(8,8,24,24);
-      const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));
-      const t=new DataTransfer();t.items.add(new File([blob],"adopted-image.png",{type:"image/png"}));return t;
-    });
-    const rect=await canvas.boundingBox();
-    assert.ok(rect);
-    await canvas.dispatchEvent("dragover",{dataTransfer:dt,clientX:rect.x+rect.width/2,clientY:rect.y+rect.height/2});
-    await canvas.dispatchEvent("drop",{dataTransfer:dt,clientX:rect.x+rect.width/2,clientY:rect.y+rect.height/2});
-    await expect.poll(async()=>!!await captureLocalImage(id),opt).toBe(true);
-    const image=await captureLocalImage(id);
-    const match=/^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(image.url);
-    assert.ok(match);
-    const bytes=Buffer.from(match[2],"base64"),sha256=createHash("sha256").update(bytes).digest("hex");
+    const canvas=a.locator("canvas").first();await expect(canvas).toBeVisible(opt);
+    const rect=await canvas.boundingBox();assert.ok(rect);
+    const drops=[
+      {mime:"image/png",name:"adopted-image.png",color:"#1259af",x:0.38,y:0.40},
+      {mime:"image/jpeg",name:"adopted-image.jpg",color:"#bf4218",x:0.64,y:0.62},
+    ];
+    const images=[];
+    for(const drop of drops){
+      const dt=await a.evaluateHandle(async({mime,name,color})=>{
+        const c=document.createElement("canvas");c.width=64;c.height=48;
+        const ctx=c.getContext("2d");ctx.fillStyle=color;ctx.fillRect(0,0,64,48);
+        ctx.fillStyle="#fff";ctx.fillRect(8,8,24,24);
+        const blob=await new Promise(resolve=>c.toBlob(resolve,mime));
+        const t=new DataTransfer();t.items.add(new File([blob],name,{type:mime}));return t;
+      },drop);
+      const before=(await captureLocalImages(id)).map(image=>image.id);
+      await canvas.dispatchEvent("dragover",{dataTransfer:dt,clientX:rect.x+rect.width*drop.x,clientY:rect.y+rect.height*drop.y});
+      await canvas.dispatchEvent("drop",{dataTransfer:dt,clientX:rect.x+rect.width*drop.x,clientY:rect.y+rect.height*drop.y});
+      await expect.poll(async()=>{
+        const current=await captureLocalImages(id);return current.length===before.length+1&&current.some(image=>!before.includes(image.id));
+      },opt).toBe(true);
+      const current=await captureLocalImages(id);
+      const added=current.find(image=>!before.includes(image.id));assert.ok(added);
+      const match=/^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(added.url);assert.ok(match);
+      const bytes=Buffer.from(match[2],"base64"),sha256=createHash("sha256").update(bytes).digest("hex");
+      images.push({id:added.id,mime:match[1],base64:match[2],sha256,byteLength:bytes.length});
+    }
+    assert.equal((await captureLocalImages(id)).length,2);
     await navigateStyled(a,dir);
     await list().getByRole("heading",{name:"Untitled board",exact:true}).dispatchEvent("dblclick");
     await list().getByRole("textbox").fill(title);await list().getByRole("textbox").press("Enter");
@@ -69,48 +81,79 @@ export async function imageAdoptionProof({owner,viewer,origin,api,authorize,conn
     const promote=async()=>{await card().hover();await card().getByRole("button",{name:/^(Enable|Resume) sync$/}).click()};
     await a.route(endpoint,async route=>{
       first=route.request().postDataJSON();const response=await route.fetch();
-      receipt={status:response.status(),body:await response.json()};
-      await route.abort("failed").catch(()=>{});
+      receipt={status:response.status(),body:await response.json()};await route.abort("failed").catch(()=>{});
     });
     await promote();await expect.poll(()=>receipt?.status,opt).toBe(200);
     await expect(a.getByRole("alert")).toBeVisible(opt);
-    assert.equal(first.boardId,id);assert.equal(first.entities.length,1);
-    assert.equal(first.image.entityId,image.id);assert.equal(first.image.sha256,sha256);
-    assert.equal(first.image.base64,match[2]);assert.equal(first.image.mime,match[1]);
-    const path=first.entities[0].payload.properties.imageUrl.image.url;
-    assert.equal(path,"/patchboard-private/api/assets?board_id="+id+"&asset_id="+first.image.assetId);
+    assert.equal(first.boardId,id);assert.equal(first.title,title);assert.match(first.requestId,/^[A-Za-z0-9_-]{1,128}$/);
+    assert.equal(first.entities.length,2);assert.equal(first.image,undefined);assert.equal(first.images.length,2);
+    const sorted=[...images].sort((x,y)=>x.id<y.id?-1:x.id>y.id?1:0);
+    assert.deepEqual(first.images.map(image=>image.entityId),sorted.map(image=>image.id));
+    for(let i=0;i<sorted.length;i++){
+      const sidecar=first.images[i],expected=sorted[i],entity=first.entities.find(row=>row.payload.id===expected.id);
+      assert.ok(entity);assert.equal(sidecar.mime,expected.mime);assert.equal(sidecar.sha256,expected.sha256);assert.equal(sidecar.base64,expected.base64);
+      const path=entity.payload.properties.imageUrl.image.url;
+      assert.equal(path,"/patchboard-private/api/assets?board_id="+id+"&asset_id="+sidecar.assetId);
+    }
     assert.equal((await readLocal("boards",id)).kind,"local-only");
-    assert.deepEqual(await captureLocalImage(id),image);
+    const journal=await readLocal("sync_meta",id);
+    assert.deepEqual(journal.jazzAdoption.initial,first);
+    assert.deepEqual(await captureLocalImages(id),sorted.map(image=>({id:image.id,url:`data:${image.mime};base64,${image.base64}`})) );
+    assert.deepEqual(sorted.map(image=>image.mime).sort(),["image/jpeg","image/png"]);
+    assert.notEqual(sorted[0].sha256,sorted[1].sha256);
     a=await restartOwner();
     await navigateStyled(a,dir);assert.equal((await api(a,"me")).body.signedIn,true);
-    await expect(card()).toBeVisible(opt);
-    await card().hover();await expect(card().getByRole("button",{name:"Resume sync",exact:true})).toBeVisible(opt);
+    await expect(card()).toBeVisible(opt);await card().hover();
+    await expect(card().getByRole("button",{name:"Resume sync",exact:true})).toBeVisible(opt);
     const replays=[];let replayResponse;
     await a.route(endpoint,async route=>{
       replays.push(route.request().postDataJSON());const response=await route.fetch();
-      replayResponse={status:response.status(),body:await response.json()};await route.fulfill({response});
+      replayResponse={status:response.status(),body:await response.json()};await route.abort("failed").catch(()=>{});
     });
+    await promote();await expect.poll(()=>replayResponse?.status,opt).toBe(200);await expect(a.getByRole("alert")).toBeVisible(opt);
+    assert.deepEqual(replays,[first]);assert.equal(replayResponse.body.replayed,true);
+    assert.deepEqual((await readLocal("sync_meta",id)).jazzAdoption.initial,first);
+    assert.equal((await readLocal("boards",id)).kind,"local-only");
+    a=await restartOwner();await navigateStyled(a,dir);assert.equal((await api(a,"me")).body.signedIn,true);
+    await expect(card()).toBeVisible(opt);
+    const finalReplays=[];let finalResponse;
+    await a.route(endpoint,async route=>{finalReplays.push(route.request().postDataJSON());const response=await route.fetch();finalResponse={status:response.status(),body:await response.json()};await route.fulfill({response})});
     await promote();await expect(a).toHaveURL(dir+"/"+id,opt);
-    assert.deepEqual(replays,[first]);assert.equal(replayResponse?.status,200);assert.equal(replayResponse.body.replayed,true);
+    assert.deepEqual(finalReplays,[first]);
+    // The successful retry response is the real response; a repeated Resume cannot duplicate records.
+    assert.equal(finalResponse.status,200);assert.equal(finalResponse.body.replayed,true);assert.equal(finalResponse.body.entityCount,2);
     assert.equal((await readLocal("boards",id)).kind,"synced");
-    const denied=await fetchBytes(viewer.page,origin+path);assert.equal(denied.status,403);
+    const assetPaths=sorted.map(image=>{
+      const entity=first.entities.find(row=>row.payload.id===image.id);
+      return entity.payload.properties.imageUrl.image.url;
+    });
+    for(const path of assetPaths)assert.equal((await fetchBytes(viewer.page,origin+path)).status,403);
     const invite=await api(a,"invite",{board_id:id,role:"viewer"});assert.equal(invite.status,201);
     assert.equal((await api(viewer.page,"join",{board_id:id,token:new URL(invite.body.invite_url).searchParams.get("invite")})).status,200);
-    reader=await connect(await authorize(viewer,id,"board:read","Adopted image independent QA"));
+    reader=await connect(await authorize(viewer,id,"board:read","Adopted images independent QA"));
     const call=(name,args)=>reader.callTool({name,arguments:{board_id:id,...args}}).then(success);
-    const record=await call("get_canvas_entity",{entity_id:image.id});
-    assert.equal(record.payload.id,image.id);assert.equal(record.payload.style.type,"image");
-    assert.equal(record.version,1);assert.equal(record.payload.properties.imageUrl.image.url,path);
     const entities=(await call("list_canvas_entities",{limit:500})).entities;
-    assert.equal(entities.length,1);
+    assert.equal(entities.length,2);
     assert.equal((await api(a,"boards")).body.boards.filter(row=>row.board_id===id).length,1);
+    for(const image of sorted){
+      const path=assetPaths[sorted.indexOf(image)];
+      const record=await call("get_canvas_entity",{entity_id:image.id});
+      assert.equal(record.payload.id,image.id);assert.equal(record.payload.style.type,"image");assert.equal(record.version,1);
+      assert.equal(record.payload.properties.imageUrl.image.url,path);
+    }
     await navigateStyled(viewer.page,dir+"/"+id);
-    const read=await fetchBytes(viewer.page,origin+path);assert.equal(read.status,200);
-    assert.equal(read.mime,match[1]);assert.equal(read.base64,match[2]);
-    assert.equal(createHash("sha256").update(Buffer.from(read.base64,"base64")).digest("hex"),sha256);
-    await navigateStyled(viewer.page,dir+"/"+id);
-    assert.deepEqual(await fetchBytes(viewer.page,origin+path),read);
-    await save("image-adoption-result",{boardId:id,imageId:image.id,assetId:first.image.assetId,sha256,byteLength:bytes.length,mime:match[1],requestReplay:true,lostResponseAfterCommit:true,processRestart:true,oneBoard:true,oneImage:true,independentViewerBytes:true,independentMcp:true,deniedOutsider:true});
-    console.log("IMAGE_ADOPTION_PASS",id,image.id);
+    const evidence=[];
+    for(let i=0;i<sorted.length;i++){
+      const image=sorted[i],read=await fetchBytes(viewer.page,origin+assetPaths[i]);
+      assert.equal(read.status,200);assert.equal(read.mime,image.mime);assert.equal(read.base64,image.base64);
+      assert.equal(createHash("sha256").update(Buffer.from(read.base64,"base64")).digest("hex"),image.sha256);
+      await navigateStyled(viewer.page,dir+"/"+id);
+      assert.deepEqual(await fetchBytes(viewer.page,origin+assetPaths[i]),read);
+      evidence.push({entityId:image.id,assetId:first.images.find(sidecar=>sidecar.entityId===image.id).assetId,sha256:image.sha256,byteLength:image.byteLength,mime:image.mime});
+    }
+    assert.deepEqual((await call("list_canvas_entities",{limit:500})).entities,entities);
+    assert.equal((await api(a,"boards")).body.boards.filter(row=>row.board_id===id).length,1);
+    await save("image-adoption-result",{boardId:id,images:evidence,requestId:first.requestId,requestReplay:true,lostResponseAfterCommit:true,twoRestarts:true,secondReplayLostResponse:true,oneBoard:true,twoImages:true,independentViewerBytes:true,independentMcp:true,deniedOutsider:true});
+    console.log("IMAGE_ADOPTION_PASS",id,JSON.stringify(evidence));
   }finally{await reader?.close()}
 }
