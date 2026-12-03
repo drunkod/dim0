@@ -1,4 +1,4 @@
-import { useCallback } from "react"
+import { useCallback, useLayoutEffect, useRef } from "react"
 import { toast } from "sonner"
 import type { CanvasStore, Node } from "@canvas-harness/core"
 import type { CanvasCreateDragEvent } from "@canvas-harness/react"
@@ -123,11 +123,44 @@ export const useCreateHandlers = (
   boardId: string | null,
   rootId: string | null,
   styleMemory: StyleMemoryApi,
+  canCreateNow?: () => boolean,
 ): {
   handleCreateDrag: (e: CanvasCreateDragEvent) => void
+  beginCreateDrag: (e: PointerEvent) => void
+  cancelCreateDrag: () => void
 } => {
   const userPlan = useAppStore((s) => s.userPlan)
   const currentFolderDepth = useBoardAppStore((s) => s.currentFolderDepth)
+  const ticket = useRef<{ pointerId: number; tool: string } | null>(null)
+
+  // A ticket belongs to this scope and the original pointer/tool. Clear it
+  // synchronously on loss of the current role or scope, even if permission
+  // is restored before pointerup. Local/legacy callers omit the gate.
+  const cancelCreateDrag = useCallback(() => {
+    if (!ticket.current) return
+    ticket.current = null
+    if (store.getInteractionState().mode === "creating-shape") store.resetInteractionState()
+  }, [store])
+
+  useLayoutEffect(() => {
+    if (!canCreateNow) return
+    const unsubscribe = useBoardAppStore.subscribe((next, prev) => {
+      if (next.boardId !== prev.boardId || next.rootId !== prev.rootId ||
+          next.tool !== prev.tool || !next.canEdit ||
+          (next.boardRole !== "owner" && next.boardRole !== "member")) cancelCreateDrag()
+    })
+    return () => { unsubscribe(); cancelCreateDrag() }
+  }, [canCreateNow, boardId, rootId, cancelCreateDrag])
+
+  const beginCreateDrag = useCallback((e: PointerEvent) => {
+    if (!canCreateNow) return
+    cancelCreateDrag()
+    const current = useBoardAppStore.getState()
+    if (e.button !== 0 || !isShapeTool(current.tool) || !canCreateNow() ||
+        current.boardId !== boardId || (current.rootId ?? null) !== (rootId ?? null) ||
+        !current.canEdit || (current.boardRole !== "owner" && current.boardRole !== "member")) return
+    ticket.current = { pointerId: e.pointerId, tool: current.tool }
+  }, [canCreateNow, boardId, rootId, cancelCreateDrag])
 
   // Enforce per-board node limits + folder nesting depth at materialization
   // time (defense-in-depth alongside the toolbar's disabled affordances).
@@ -154,6 +187,16 @@ export const useCreateHandlers = (
   const handleCreateDrag = useCallback(
     (e: CanvasCreateDragEvent): void => {
       if (!isShapeTool(e.tool)) return
+      if (canCreateNow) {
+        const admitted = ticket.current
+        ticket.current = null
+        const current = useBoardAppStore.getState()
+        if (!admitted || admitted.pointerId !== e.native.pointerId ||
+            admitted.tool !== e.tool || current.tool !== e.tool || e.native.type !== "pointerup" ||
+            current.boardId !== boardId || (current.rootId ?? null) !== (rootId ?? null) ||
+            !current.canEdit || (current.boardRole !== "owner" && current.boardRole !== "member") ||
+            !canCreateNow()) return
+      }
       const dim0Type = canvasTypeToDim0(e.tool)
       if (!guardCreate(dim0Type)) return
       const note = createDefaultNote({ boardId: boardId ?? "", nodeType: dim0Type })
@@ -173,8 +216,8 @@ export const useCreateHandlers = (
       const id = store.addNode(applyStyleMemory(noteToNode(note), styleMemory))
       store.setSelection([id])
     },
-    [store, boardId, rootId, styleMemory, guardCreate],
+    [store, boardId, rootId, styleMemory, guardCreate, canCreateNow],
   )
 
-  return { handleCreateDrag }
+  return { handleCreateDrag, beginCreateDrag, cancelCreateDrag }
 }

@@ -242,7 +242,7 @@ function FlaredTray({
 }
 
 
-export function HarnessToolbar({ local = false, responsiveWeb = false, runnableFormat }: { local?: boolean; responsiveWeb?: boolean; runnableFormat?: { open: boolean; toggle: () => void } } = {}) {
+export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreationAllowed = true, runnableFormat }: { local?: boolean; responsiveWeb?: boolean; noteCreationAllowed?: boolean; runnableFormat?: { open: boolean; toggle: () => void } } = {}) {
   const { t } = useCopy()
   const tool = useBoardAppStore((s) => s.tool)
   const setTool = useBoardAppStore((s) => s.setTool)
@@ -464,15 +464,16 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, runnableF
         <TooltipTrigger asChild>
           <button
             type="button"
-            onClick={() => setTool("sheet")}
+            onClick={() => setTool(noteCreationAllowed ? "sheet" : "select")}
             aria-label="Note"
-            aria-pressed={tool === "sheet"}
-            className={tool === "sheet" ? activeClass : inactiveClass}
+            disabled={!noteCreationAllowed}
+            aria-pressed={noteCreationAllowed && tool === "sheet"}
+            className={cn(noteCreationAllowed && tool === "sheet" ? activeClass : inactiveClass, !noteCreationAllowed && "cursor-not-allowed opacity-50")}
           >
             <div className="relative">
               <NotepadIcon
                 className="size-4 shrink-0"
-                weight={tool === "sheet" ? "fill" : undefined}
+                weight={noteCreationAllowed && tool === "sheet" ? "fill" : undefined}
               />
               <ShortcutHint shortcut="N" />
             </div>

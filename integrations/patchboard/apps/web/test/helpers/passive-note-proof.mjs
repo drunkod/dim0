@@ -95,8 +95,64 @@ export async function runPassiveNoteProof({owner,editor,viewer,board,origin,api,
   };
   try{
     await invite(editor,"editor");await invite(viewer,"viewer");
+    stage="blocked pre-hydration Owner gesture";
+    let release,heldReads=0,releasedReads=0;
+    const routeErrors=[],pending=new Set();
+    const gate=new Promise(resolve=>{release=resolve;});
+    const match=url=>url.pathname==="/patchboard-private/api/canvas"&&url.searchParams.get("board_id")===board;
+    const hold=route=>{
+      heldReads++;
+      const task=(async()=>{await gate;try{await route.continue();releasedReads++;}catch(error){routeErrors.push(String(error));}})();
+      pending.add(task);void task.then(()=>pending.delete(task));return task;
+    };
+    await op.route(match,hold);
+    let controlled;
+    try{
+      await open(op);
+      await expect.poll(()=>heldReads,options).toBeGreaterThan(0);
+      gesture.beforeTool=await beginGestureTrace();
+      assert.equal(gesture.beforeTool.readyCoachmark,false);
+      assert.equal(gesture.beforeTool.offlineControl,false);
+      const tool=op.getByRole("button",{name:"Note",exact:true});
+      await expect(tool).toBeVisible(options);
+      await expect(tool).toBeDisabled(options);
+      const button=await tool.boundingBox();assert.ok(button);
+      await op.mouse.click(button.x+button.width/2,button.y+button.height/2);
+      await expect(tool).toHaveAttribute("aria-pressed","false",options);
+      await op.keyboard.press("n");
+      await expect(op.getByRole("button",{name:"Select",exact:true})).toHaveAttribute("aria-pressed","true",options);
+      await expect(tool).toHaveAttribute("aria-pressed","false",options);
+      gesture.earlyBeforeDrag=await captureGesture();
+      await op.mouse.move(580,310);await op.mouse.down();await op.mouse.move(920,540,{steps:14});await op.mouse.up();
+      await op.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      gesture.earlyAfterDrag=await captureGesture();
+      const earlyNote=op.getByRole("button",{name:"Untitled",exact:true});
+      await expect(earlyNote).toHaveCount(0,options);
+      controlled={heldReads,enabled:await tool.isEnabled(),localBeforeRelease:await earlyNote.isVisible(),requestsBeforeRelease:trace.filter(r=>r.path.endsWith("/create"))};
+      assert.equal(controlled.enabled,false);
+      assert.equal(controlled.localBeforeRelease,false);
+      assert.deepEqual(controlled.requestsBeforeRelease,[]);
+    }finally{release();await Promise.all([...pending]);}
+    try{
+      await expect(op.getByRole("button",{name:"Download for offline use",exact:true})).toBeVisible(options);
+      await expect.poll(()=>releasedReads,options).toBeGreaterThan(0);
+      controlled.releasedReads=releasedReads;controlled.routeErrors=routeErrors;
+      assert.deepEqual(routeErrors,[]);
+      await expect(op.getByRole("button",{name:"Note",exact:true})).toBeEnabled(options);
+      await expect(op.getByRole("button",{name:"Note",exact:true})).toHaveAttribute("aria-pressed","false",options);
+      await expect(op.getByRole("button",{name:"Select",exact:true})).toHaveAttribute("aria-pressed","true",options);
+    }finally{await Promise.all([...pending]);await op.unroute(match,hold);}
+    controlled.canonicalAfter=(await canvas(op)).entities.length;
+    controlled.localAfter=await op.getByRole("button",{name:"Untitled",exact:true}).isVisible();
+    controlled.creates=trace.filter(r=>r.path.endsWith("/create"));
+    assert.equal(controlled.canonicalAfter,0);
+    assert.equal(controlled.localAfter,false);
+    assert.deepEqual(controlled.creates,[]);
+    await save("diagnostics/pre-hydration-owner-gesture",{controlled,gesture});
+    console.log("PRE_HYDRATION_OWNER_GESTURE_BLOCKED_PASS",JSON.stringify(controlled));
     stage="owner creates empty note";
-    await open(op);
+    // Continue on the same now-hydrated page. No retry or route reload.
+    await op.evaluate(()=>window.__wave36NoteGesture?.dispose());
     gesture.beforeTool=await beginGestureTrace();
     await op.getByRole("button",{name:"Note",exact:true}).click();
     gesture.beforeDrag=await captureGesture();
@@ -113,6 +169,8 @@ export async function runPassiveNoteProof({owner,editor,viewer,board,origin,api,
     assert.equal(trace.find(r=>r.who==="owner"&&r.path.endsWith("/create")&&r.stage==="owner creates empty note")?.status,201);
     stage="passive clients remain open";
     await open(vp);await open(ep);
+    await expect(vp.getByRole("button",{name:"Note",exact:true})).toBeDisabled(options);
+    await expect(ep.getByRole("button",{name:"Note",exact:true})).toBeEnabled(options);
     for(const {page} of Object.values(people))await expect(page.getByRole("button",{name:"Untitled",exact:true})).toBeVisible(options);
     stage="editor renames and edits note";
     await ep.bringToFront();
@@ -188,6 +246,15 @@ export async function runPassiveNoteProof({owner,editor,viewer,board,origin,api,
     const noteBody=ep.locator(".ProseMirror");
     await diagnostics.step(ep,"Downgraded Editor: double-click note body",noteBody,()=>noteBody.dblclick({force:true}));
     await diagnostics.step(ep,"Downgraded Editor: verify body stays read-only",noteBody,()=>expect(ep.locator(".ProseMirror[contenteditable=true]")).toHaveCount(0));
+    const downgradedNote=ep.getByRole("button",{name:"Note",exact:true});
+    await expect(downgradedNote).toBeDisabled(options);
+    await ep.keyboard.press("Escape");
+    await ep.keyboard.press("n");
+    await expect(downgradedNote).toHaveAttribute("aria-pressed","false",options);
+    await expect(ep.getByRole("button",{name:"Select",exact:true})).toHaveAttribute("aria-pressed","true",options);
+    await ep.mouse.move(300,650);await ep.mouse.down();await ep.mouse.move(500,800,{steps:14});await ep.mouse.up();
+    await expect(ep.getByRole("button",{name:"Untitled",exact:true})).toHaveCount(0,options);
+    assert.deepEqual((await canvas(ep)).entities.map(e=>e.id),[noteId]);
     stage="deliberate denied control";
     assert.equal((await api(ep,"canvas/update",attempt)).status,403);
     await settle();

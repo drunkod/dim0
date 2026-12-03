@@ -48,6 +48,8 @@ const bodyPatchFrom = (
 
 
 type SyncCallbacks = {
+  /** Optional committed UI scope fence, captured by the originating effect. */
+  isCurrentScope?: () => boolean
   onRole: (role: BoardRole) => void
   onReady: () => void
   onContents?: (items: JazzBreadcrumbItem[]) => void
@@ -70,6 +72,13 @@ export function useJazzCanvasSync(
 
   useEffect(() => {
     if (!enabled || !boardId) return
+    // A previous effect must not notify a newly rendered scope via the mutable
+    // callbacks ref. Pin lifecycle callbacks and the scope check together.
+    const scopeCallbacks = callbacksRef.current
+    const currentScope = () => scopeCallbacks.isCurrentScope?.() ?? true
+    const notifyRole = (role: BoardRole) => {
+      if (currentScope()) scopeCallbacks.onRole(role)
+    }
 
     let disposed = false
     let hydrated = false
@@ -130,11 +139,11 @@ export function useJazzCanvasSync(
     const suspendForConflict = (position = false): void => {
       if (disposed || accessClosed || blocked) return
       blocked = true
-      callbacksRef.current.onRole("viewer")
+      notifyRole("viewer")
       callbacksRef.current.onError(position ? "Position draft needs attention. Recover it in the downloaded board. No changes were automatically overwritten." : conflictMessage)
     }
 
-    callbacksRef.current.onRole(null)
+    notifyRole(null)
     setGenerationActive(store, false)
     callbacksRef.current.onContents?.([])
     callbacksRef.current.onConnection?.("connecting")
@@ -144,7 +153,7 @@ export function useJazzCanvasSync(
     const closeRevokedBoard = (error: unknown): boolean => {
       if (!(error instanceof JazzCanvasApiError) ||
           (error.status !== 401 && error.status !== 403)) return false
-      if (disposed || accessClosed) return true
+      if (disposed || accessClosed || !currentScope()) return true
       accessClosed = true
       blocked = true
       if (debounce) clearTimeout(debounce)
@@ -155,10 +164,10 @@ export function useJazzCanvasSync(
         readonly: true, visibility: "private", createdAt: new Date(0).toISOString(),
       }
       applyGraphToStore(store, empty, { mode: "replace" })
-      callbacksRef.current.onRole(null)
+      notifyRole(null)
       callbacksRef.current.onContents?.([])
       callbacksRef.current.onConnection?.("reconnecting")
-      callbacksRef.current.onAccessRemoved(error.status)
+      if (currentScope()) scopeCallbacks.onAccessRemoved(error.status)
       return true
     }
 
@@ -221,10 +230,10 @@ export function useJazzCanvasSync(
       if (!generating) setGenerationActive(store, false)
       versions.clear()
       for (const record of snapshot.entities) versions.set(record.id, record)
-      if (!hasConflict) callbacksRef.current.onRole(positionFence ? "viewer" : snapshotRole)
+      if (!hasConflict) notifyRole(positionFence ? "viewer" : snapshotRole)
       if (!hydrated) {
         hydrated = true
-        callbacksRef.current.onReady()
+        if (currentScope()) scopeCallbacks.onReady()
       }
       if (hasConflict) suspendForConflict(drafts.some(row=>"position" in row.patch))
       return true
@@ -247,7 +256,7 @@ export function useJazzCanvasSync(
         }
         if (hasPosition) {
           positionFence = true
-          callbacksRef.current.onRole("viewer")
+          notifyRole("viewer")
           if (dirty.size > 0) {
             blocked = true
             callbacksRef.current.onError("Position draft pending sync. Recover it in the downloaded board before editing. Copy unsaved local changes before leaving.")
@@ -350,7 +359,7 @@ export function useJazzCanvasSync(
               const detail = error instanceof JazzCanvasApiError
                 ? (error.code ?? `Jazz ${error.operation} HTTP ${error.status}`)
                 : "Jazz write failed"
-              callbacksRef.current.onRole("viewer")
+              notifyRole("viewer")
               callbacksRef.current.onError(error instanceof JazzCanvasApiError && error.status === 409 && !error.code
                 ? `${detail}. Another person or agent changed this card first. Editing suspended; copy your unsaved board draft before reloading. No changes were automatically overwritten.`
                 : `${detail}. Editing suspended; local unsaved changes were not discarded. Copy a draft before refreshing.`
@@ -391,7 +400,7 @@ export function useJazzCanvasSync(
     const onLocalChange = store.subscribe("change", (batch) => {
       // Undo/redo and durable subtree operations use "history" origin.
       // Only remote hydration is excluded from persistence.
-      if (!hydrated || blocked || positionFence || batch.origin === "remote") return
+      if (!hydrated || blocked || positionFence || !currentScope() || batch.origin === "remote") return
       let hasGenericChanges = false
       for (const op of batch.ops) {
         if (op.type === "node.add" || op.type === "node.remove") {
@@ -434,12 +443,12 @@ export function useJazzCanvasSync(
     // canvas entirely. Polling is a bounded fallback for edge proxies that
     // buffer event streams (the server still uses native Jazz Db.subscribe).
     async function refresh(reason: "normal" | "after-write" | "access-check" = "normal"): Promise<void> {
-      if (!boardId || disposed || accessClosed || (busy && reason !== "access-check") ||
+      if (!boardId || disposed || accessClosed || !currentScope() || (busy && reason !== "access-check") ||
           (reason === "normal" && inFlight.size >= 2)) return
       const sequence = ++readSequence
       const epoch = writeEpoch
       inFlight.add(sequence)
-      const stale = () => disposed || accessClosed || epoch !== writeEpoch || sequence <= acceptedRead
+      const stale = () => disposed || accessClosed || !currentScope() || epoch !== writeEpoch || sequence <= acceptedRead
       try {
         // Even when a conflict leaves a local draft blocked, continue checking
         // the canonical READ grant. Never paint a remote snapshot over a dirty

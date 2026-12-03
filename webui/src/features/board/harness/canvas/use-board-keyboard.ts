@@ -118,7 +118,7 @@ export const decideBoardEscape = (
  * inline editing keeps the native shortcuts. canvas-harness already
  * wires Cmd+C/X/V/[]/]} internally — see Canvas.tsx.
  */
-export const useBoardKeyboard = (store: CanvasStore): void => {
+export const useBoardKeyboard = (store: CanvasStore, canCreateNote?: () => boolean): void => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (isTypingTarget(e.target)) return
@@ -160,7 +160,7 @@ export const useBoardKeyboard = (store: CanvasStore): void => {
       const tool = TOOL_SHORTCUTS[key]
       if (tool) {
         e.preventDefault()
-        app.setTool(tool)
+        app.setTool(tool === "sheet" && canCreateNote?.() === false ? "select" : tool)
         return
       }
 
@@ -218,5 +218,5 @@ export const useBoardKeyboard = (store: CanvasStore): void => {
       window.removeEventListener("keydown", onKey)
       window.removeEventListener("keydown", onEscape, true)
     }
-  }, [store])
+  }, [store, canCreateNote])
 }
