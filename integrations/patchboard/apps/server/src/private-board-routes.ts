@@ -9,7 +9,7 @@ import {restoreLatestNoteRevision,CanvasRevisionNotFound} from "./canvas-note-re
 import {createProductionProfilePreferences} from "./account-adapters/production-profile-preferences.ts";
 import {importCanvasAsset,readCanvasAsset,readBoundedAssetBytes} from "./canvas-assets.ts";
 import {documentParserCapabilities,parseConfiguredDocument,readBoundedPdf,DocumentParserError} from "./assistant-document-parser.ts";
-import { checkAccess } from "./canvas-entity-service.ts";
+import { checkAccess, canvasPageQuery, queryCanvasEntityPage } from "./canvas-entity-service.ts";
 import { webServiceCapabilities, searchConfiguredWeb, fetchConfiguredWeb, WebServiceError } from "./assistant-web-services.ts";
 import { readBoardTitle, renameBoardTitle, BoardTitleConflict } from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
@@ -42,7 +42,7 @@ import { changeNativeBoardMemberRole } from "./account-adapters/board-member-rol
 import { claimBearerInvitation } from "./account-adapters/bearer-invitation-claim.ts";
 import { BoardRoleChangeError } from "@patchboard/account-domain/native-board-member";
 import {
-  canvasEntityIdPattern, canvasBoardRole, describeCanvasBoard, listCanvasEntities, listCanvasEntityPage, getCanvasEntity, createCanvasEntity,
+  canvasEntityIdPattern, canvasBoardRole, describeCanvasBoard, listCanvasEntities, getCanvasEntity, createCanvasEntity,
   updateCanvasEntity, deleteCanvasEntity,
   CanvasPermissionDenied, CanvasConflict, CanvasInvalid, CanvasHierarchyConflict, type CanvasPayload,
 } from "./canvas-entity-service.ts";
@@ -681,10 +681,24 @@ export async function privateBoardRequest(
       return json(await canvasPresence.update(db,accountId,session.user.id,session.user.name,input));
     }
     if(pathname==="/patchboard-private/api/canvas/page"&&request.method==="GET"){
-      const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
-      const offset=z.coerce.number().int().nonnegative().safe().parse(url.searchParams.get("offset")??"0");
-      const limit=z.coerce.number().int().min(1).max(500).parse(url.searchParams.get("limit")??"100");
-      return json(await listCanvasEntityPage(db,boardId,accountId,offset,limit));
+      const allowed=new Set(["board_id",...Object.keys(canvasPageQuery.shape)]);
+      for(const key of url.searchParams.keys()){
+        if(!allowed.has(key)||url.searchParams.getAll(key).length!==1)throw new z.ZodError([]);
+      }
+      const rawBoardId=url.searchParams.get("board_id");
+      const boardId=boardIdSchema.parse(rawBoardId);
+      const values:Record<string,unknown>={board_id:boardId};
+      for(const key of Object.keys(canvasPageQuery.shape)){
+        const raw=url.searchParams.get(key);
+        if(raw===null)continue;
+        if(key==="offset"||key==="limit"){
+          if(!/^[0-9]+$/.test(raw))throw new z.ZodError([]);
+          values[key]=Number(raw);
+        }else if((key==="parent_id"||key==="cursor")&&raw==="null")values[key]=null;
+        else values[key]=raw;
+      }
+      const {board_id:parsedBoardId,...input}=canvasPageQuery.extend({board_id:boardIdSchema}).strict().parse(values);
+      return json(await queryCanvasEntityPage(db,parsedBoardId,accountId,input));
     }
     if(pathname==="/patchboard-private/api/canvas/doc-search"&&request.method==="POST"){
       const {board_id,...input}=docSearchInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,4096));

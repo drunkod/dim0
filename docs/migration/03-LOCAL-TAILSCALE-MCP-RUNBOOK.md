@@ -51,7 +51,7 @@ Tests generate temporary Jazz stores and ephemeral HTTP ports; they must not cal
 
 | Tool | Scope | Operation | Protection |
 |---|---|---|---|
-| `list_canvas_entities` | `board:read` | Read Jazz node/link entities in pages (default 100, max 500, follow next_offset until null) | board grant + current membership |
+| `list_canvas_entities` | `board:read` | Read Jazz node/link entities in offset or scoped cursor pages; optional metadata projection | board grant + current membership |
 | `get_canvas_entity` | `board:read` | Read one entity | board grant + current membership |
 | `create_canvas_entity` | `board:write` | Create full Dim0 JSON node/link | server trust, board+type validation |
 | `create_answer_diagram` | `board:write` | Atomically create new planned rectangle diagram and layout | board grant, current edit role, write lease, stable IDs and exact receipt replay |
@@ -59,6 +59,30 @@ Tests generate temporary Jazz stores and ephemeral HTTP ports; they must not cal
 | `delete_canvas_entity` | `board:write` | Delete with `expected_version` | CAS, marked destructive |
 
 Legacy `create_note`, `read_board`, `list_boards` remain for Patchboard compatibility. Both browser API and MCP route to the same Jazz domain commands.
+
+### Scoped entity discovery (#51)
+
+Legacy calls containing only `board_id`, optional `offset` and optional `limit` retain the exact `{board_id, entities, next_offset}` shape. Default limit is 100; maximum 500. Follow `next_offset` until null. Offsets can shift after concurrent writes.
+
+For large boards prefer metadata-only scoped reads. Examples (replace IDs with authorized board/folder UUIDs):
+
+```json
+{"board_id":"00000000-0000-4000-8000-000000000001","projection":"metadata","limit":50,"cursor":null}
+```
+```json
+{"board_id":"00000000-0000-4000-8000-000000000001","parent_id":null,"kind":"node","node_type":"rectangle","projection":"metadata","limit":50}
+```
+
+Omit `parent_id` for all layers (including off-scene Sheet children); explicit null means direct root canvas entities; a UUID means direct canvas children of that authorized folder. Off-scene Sheet children are not members of a canvas layer. The optional kind and node-type filters are combined. Document nodes use `document`; links have no node type. Metadata contains only id, boardId, kind, version, updatedBy, parent_id, sheet_parent_id, node_type and title (bounded label, no note body/applet source). Fetch full content by `get_canvas_entity` when needed.
+
+Supplying any scoped field selects keyset mode. Omit offset. The response has `board_id, entities, next_offset: null, projection, next_cursor, has_more, truncated`. Repeat the same query filters/projection with the returned cursor until has_more=false. Cursor binds the board and normalized query; it is a resume hint, not an authorization credential. Each request checks current access. Limit may change. The server applies filters before limiting rows and caps aggregate item JSON at 7,000 characters for metadata and 192,000 for full pages; truncated=true means a character cap stopped the page before the row limit. Metadata pages stay below the assistant's 8,000-character projection threshold. Large full pages may be represented in native model context by all entity IDs plus continuation. MCP retains the full response.
+
+These are live pages ordered by canonical Jazz UUID, not a snapshot. A deleted anchor does not block continuation. Inserts/moves at or before the cursor may be missed; later rows reflect current versions and membership. The installed Jazz SDK does not expose UUID range predicates or JSON-field indexes, so the server discovers ordered IDs then loads canonical payloads in batches of at most 64. It does not load all full payloads into a single page query. A cross-board cursor or changed filters are invalid, even for an otherwise authorized actor.
+
+The `navigate` tool returns the current folder's `child_count` and direct `children`, with an additional `child_count` on each child folder only. Counts include live visible nodes and links, exclude off-scene Sheet children and tombstones, and do not recursively count descendants. Breadcrumbs and nonfolder child objects are unchanged. For example, an outer folder with a nested folder and one note has count 2; the nested folder's own two notes count only inside it. Empty folders return 0. Use the same board-scoped authorization and caller-local navigation semantics.
+
+The same wire contract is available at private HTTP GET `/patchboard-private/api/canvas/page` (session auth). Encode explicit null as the literal query value `null`; omit absent fields. Native chat uses this adapter. No new board scopes are granted.
+
 
 ### OAuth acceptance scenarios
 
