@@ -34,6 +34,8 @@ import permissions from "@patchboard/jazz-schema/private.permissions.json" with 
 import {chromium,expect} from "@playwright/test";
 import {uiRegressionProof} from "./helpers/ui-regression-proof.mjs";
 import {navigateStyled} from "./helpers/styled-navigation.mjs";
+import {canvasPageTransportProof} from "./helpers/canvas-page-transport-proof.mjs";
+import {scopedCanvasDiscoveryProof} from "./helpers/scoped-canvas-discovery-proof.mjs";
 import {canvasPaginationProof} from "./helpers/canvas-pagination-proof.mjs";
 import {answerDiagramFollowupProof} from "./helpers/answer-diagram-followup-proof.mjs";
 import {selectionDrawProof} from "./helpers/selection-draw-proof.mjs";
@@ -1409,6 +1411,8 @@ try{
     else if(process.argv.includes("--asset-picker"))await assetPickerProof({owner,viewer:await account("Picker Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
     else if(process.argv.includes("--image-assets"))await imageAssetProof({owner,viewer:await account("Image Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--board-title"))await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
+    else if(process.argv.includes("--scoped-canvas-discovery"))await scopedCanvasDiscoveryProof({owner,viewer:await account("Discovery Viewer"),board,origin,api,authorize,connect,success,save});
+    else if(process.argv.includes("--canvas-page-transport"))await canvasPageTransportProof({owner,viewer:await account("Transport Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--nested-sheet"))await nestedSheetProof({owner,viewer:await account("Sheet Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--offline-position")){
       const editor=await account("Offline Position Editor",true);

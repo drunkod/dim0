@@ -48,17 +48,21 @@ type ToolMessage = Extract<LlmMessage, { role: "tool" }>
 function projectCanvasPage(message:ToolMessage,toolName:string):ToolMessage {
   if(toolName!=="list_canvas_entities"||message.content.length<=BULKY_RESULT_CHARS)return message
   try{
-    const page=JSON.parse(message.content) as {board_id?:unknown;entities?:unknown;next_offset?:unknown}
+    const page=JSON.parse(message.content) as {board_id?:unknown;entities?:unknown;next_offset?:unknown;projection?:unknown;next_cursor?:unknown;has_more?:unknown;truncated?:unknown}
     const idPattern=/^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i
     if(typeof page.board_id!=="string"||!idPattern.test(page.board_id)||
       !Array.isArray(page.entities)||page.entities.length>500||
       !(page.next_offset===null||(Number.isSafeInteger(page.next_offset)&&Number(page.next_offset)>=0)))return message
+    const scoped = page.projection !== undefined || page.next_cursor !== undefined || page.has_more !== undefined || page.truncated !== undefined
+    if (scoped && (page.next_offset !== null || (page.projection !== "full" && page.projection !== "metadata") || !(page.next_cursor === null || (typeof page.next_cursor === "string" && /^[A-Za-z0-9_.-]{1,160}$/.test(page.next_cursor))) ||
+      typeof page.has_more !== "boolean" || page.has_more !== (page.next_cursor !== null) || typeof page.truncated !== "boolean")) return message
     const ids=page.entities.map((entity:unknown)=>{
       if(!entity||typeof entity!=="object"||!("id" in entity)||typeof entity.id!=="string"||!idPattern.test(entity.id))throw Error("Invalid canvas ID")
       return entity.id
     })
     // 500 UUID strings take at most 19,501 characters; the envelope fits 20k.
     const content=JSON.stringify({board_id:page.board_id,next_offset:page.next_offset,entity_ids:ids,projection:"ids_only",
+      ...(scoped ? {next_cursor:page.next_cursor,has_more:page.has_more,truncated:page.truncated} : {}),
       details:"Use get_canvas_entity for full records."})
     if(content.length<=RESULT_CEILING_CHARS)return {...message,content}
   }catch{/* Non-page/legacy/error content follows the normal policy. */}

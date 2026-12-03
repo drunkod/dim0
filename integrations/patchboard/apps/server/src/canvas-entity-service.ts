@@ -1,4 +1,6 @@
 import type { Db, JsonValue } from "jazz-tools";
+import { createHash } from "node:crypto";
+import { z } from "zod";
 import { app } from "@patchboard/jazz-schema";
 import { recordNoteRevision,reserveRecreatedCanvasId } from "./canvas-note-revisions.ts";
 import folderLimits from "@patchboard/jazz-schema/canvas-folder-limits.json" with { type: "json" };
@@ -37,6 +39,18 @@ export class CanvasHierarchyConflict extends Error {
 /** Dim0 emits 32-character UUIDs; Jazz requires canonical 36-character keys. */
 export const canvasEntityIdPattern =
   /^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i;
+
+/** Query options shared by transport adapters for legacy and scoped pages. */
+export const canvasPageQuery = z.object({
+  offset: z.number().int().nonnegative().safe().optional(),
+  limit: z.number().int().min(1).max(500).optional(),
+  parent_id: z.union([z.string().regex(canvasEntityIdPattern), z.null()]).optional(),
+  kind: z.enum(["node", "link"]).optional(),
+  node_type: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/).optional(),
+  projection: z.enum(["full", "metadata"]).optional(),
+  cursor: z.union([z.string().regex(/^[A-Za-z0-9_.-]{1,160}$/), z.null()]).optional(),
+}).strict();
+export type CanvasPageQuery = z.infer<typeof canvasPageQuery>;
 
 /** Map an original Dim0 entity ID to the deterministic Jazz row ID. */
 export function jazzCanvasStorageId(id: string): string {
@@ -144,6 +158,121 @@ export async function listCanvasEntityPage(db: Db, boardId: string, actorId: str
   const rows = await db.all(app.canvasEntities.where({ boardId,deleted:false }).orderBy("id", "asc").offset(offset).limit(limit+1));
   return { board_id: boardId, entities: rows.slice(0,limit).map(projectCanvasEntity),
     next_offset: rows.length > limit ? offset+limit : null };
+}
+
+type CanvasMetadata = {
+  id: string; boardId: string; kind: CanvasEntityKind; version: number; updatedBy: string;
+  parent_id: string | null; sheet_parent_id: string | null; node_type: string | null; title: string | null;
+};
+
+function canvasNodeType(entity: CanvasEntity): string | null {
+  if (entity.kind !== "node") return null;
+  if (entity.payload.type === "document") return "document";
+  const style = entity.payload.style;
+  return style && typeof style === "object" && !Array.isArray(style) && typeof style.type === "string" && /^[a-z][a-z0-9_-]{0,63}$/.test(style.type)
+    ? style.type : null;
+}
+
+function canvasMetadata(entity: CanvasEntity): CanvasMetadata {
+  const label = entity.payload.label;
+  const rawTitle = label && typeof label === "object" && !Array.isArray(label) &&
+    typeof label.markdown === "string" ? label.markdown : null;
+  let title = rawTitle?.slice(0, 160) ?? null;
+  if (title && /[\uD800-\uDBFF]$/.test(title)) title = title.slice(0, -1);
+  const parent = entity.payload.parentId;
+  const sheet = entity.payload.sheetParentId;
+  return {
+    id: entity.id, boardId: entity.boardId, kind: entity.kind, version: entity.version,
+    updatedBy: entity.updatedBy,
+    parent_id: typeof parent === "string" && canvasEntityIdPattern.test(parent) ? parent : null,
+    sheet_parent_id: typeof sheet === "string" && canvasEntityIdPattern.test(sheet) ? sheet : null,
+    node_type: canvasNodeType(entity), title,
+  };
+}
+
+/** Read a live keyset page; pages are not snapshots, so inserts or moves at/before
+ * the cursor may be missed while current rows after it resume without repeats.
+ */
+async function scopedCanvasEntityPage(db: Db, boardId: string, actorId: string, input: CanvasPageQuery) {
+  const limit = input.limit ?? 100;
+  const projection = input.projection ?? "full";
+  const parentScope = input.parent_id === undefined ? "all" : input.parent_id === null ? null : jazzCanvasStorageId(input.parent_id);
+  const fingerprint = createHash("sha256").update(JSON.stringify([
+    boardId.toLowerCase(), parentScope, input.kind ?? null, input.node_type ?? null, projection,
+  ])).digest("base64url");
+  let after: string | null = null;
+  if (input.cursor != null) {
+    const parts = input.cursor.split(".");
+    if (parts.length !== 3 || parts[0] !== "v1" || parts[1] !== fingerprint ||
+        !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(parts[2]!))
+      throw new CanvasInvalid("Invalid canvas cursor");
+    after = parts[2]!;
+  }
+  let folderId: string | null = null;
+  if (typeof input.parent_id === "string") {
+    const path = await resolveCanvasFolderPath(db, boardId, input.parent_id);
+    folderId = jazzCanvasStorageId(path.at(-1)!.id);
+  }
+
+  const idRows = await db.all(app.canvasEntities.where({
+    boardId, deleted: false, ...(input.kind ? { kind: input.kind } : {}),
+  }).select("id").orderBy("id", "asc"));
+  const ids = [...new Set(idRows.map(row => row.id.toLowerCase()))].filter(id => after === null || id > after).sort();
+  const entities: (CanvasEntity | CanvasMetadata)[] = [];
+  const itemBudget = projection === "metadata" ? 7000 : 192000;
+  let used = 0, truncated = false, hasMore = false;
+  let last: string | null = null;
+  for (let start = 0; start < ids.length; start += 64) {
+    const batch = ids.slice(start, start + 64);
+    const rows = await db.all(app.canvasEntities.where({
+      boardId, deleted: false, ...(input.kind ? { kind: input.kind } : {}), id: { in: batch },
+    }));
+    const ordered = rows.slice().sort((a, b) => a.id.toLowerCase() < b.id.toLowerCase() ? -1 : a.id.toLowerCase() > b.id.toLowerCase() ? 1 : 0);
+    for (const row of ordered) {
+      const key = row.id.toLowerCase();
+      if (after !== null && key <= after) continue;
+      const entity = projectCanvasEntity(row);
+      const payload = entity.payload;
+      if (parentScope !== "all") {
+        if (Object.hasOwn(payload, "sheetParentId")) continue;
+        const parent = payload.parentId;
+        if (parent != null && (typeof parent !== "string" || !canvasEntityIdPattern.test(parent))) continue;
+        const actualParent = typeof parent === "string" ? jazzCanvasStorageId(parent) : null;
+        if (actualParent !== folderId) continue;
+      }
+      const nodeType = canvasNodeType(entity);
+      if (input.node_type !== undefined && nodeType !== input.node_type) continue;
+      if (entities.length >= limit) { hasMore = true; break; }
+      const projected = projection === "metadata" ? canvasMetadata(entity) : entity;
+      const serialized = JSON.stringify(projected);
+      const added = serialized.length + (entities.length ? 1 : 0);
+      if (used + added > itemBudget && entities.length > 0) { truncated = true; hasMore = true; break; }
+      entities.push(projected);
+      used += added;
+      last = key;
+    }
+    if (hasMore) break;
+  }
+  await checkAccess(db, boardId, actorId, false);
+  const next_cursor = hasMore && last !== null ? `v1.${fingerprint}.${last}` : null;
+  return { board_id: boardId, entities, next_offset: null, projection, next_cursor, has_more: hasMore, truncated };
+}
+
+/** Dispatch legacy offset requests unchanged and scoped requests to keyset paging. */
+export async function queryCanvasEntityPage(db: Db, boardId: string, actorId: string, input: CanvasPageQuery) {
+  await checkAccess(db, boardId, actorId, false);
+  const parsed = canvasPageQuery.safeParse(input);
+  if (!parsed.success) throw new CanvasInvalid("Invalid canvas page query");
+  const query = parsed.data;
+  const scoped = query.parent_id !== undefined || query.kind !== undefined || query.node_type !== undefined ||
+    query.projection !== undefined || query.cursor !== undefined;
+  if (!scoped) {
+    const result = await listCanvasEntityPage(db, boardId, actorId, query.offset ?? 0, query.limit ?? 100);
+    await checkAccess(db, boardId, actorId, false);
+    return result;
+  }
+  if (query.offset !== undefined) throw new CanvasInvalid("Offset is unavailable for scoped canvas pages");
+  return scopedCanvasEntityPage(db, boardId, actorId, query);
 }
 
 /** Read one entity without exposing another board's IDs. */

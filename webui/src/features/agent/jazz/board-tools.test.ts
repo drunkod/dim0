@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { jazzBoardTools } from "./board-tools"
+import { jazzCanvasPageQuery } from "@/features/board/jazz/jazz-canvas-api"
 
 
 describe("native assistant role-scoped discovery", () => {
@@ -8,6 +9,13 @@ describe("native assistant role-scoped discovery", () => {
   it("only offers committed board reads to a viewer", () => {
     const tools = jazzBoardTools("board", null, false, () => {})
     expect(tools.map(tool => tool.name).sort()).toEqual(reads)
+  })
+
+  it("validates the shared canvas page query without accepting board overrides", () => {
+    expect(jazzCanvasPageQuery.safeParse({parent_id:null,cursor:null}).success).toBe(true)
+    expect(jazzCanvasPageQuery.safeParse({}).success).toBe(true)
+    for (const invalid of [{board_id:"other"},{kind:"edge"},{parent_id:"bad"},{node_type:"Upper"},{cursor:"bad cursor"},{limit:501}])
+      expect(jazzCanvasPageQuery.safeParse(invalid).success).toBe(false)
   })
 
   it("offers state version zero to a writer and rejects attempts to change board scope", () => {
