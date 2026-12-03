@@ -879,6 +879,9 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   assert.equal(titleTurn,3);
   await expect(page.getByRole("navigation",{name:"Breadcrumb"})).toContainText(titleCommand.title,{timeout:30000});
   await titleReader.close();
+  // OAuth consent intentionally leaves the Viewer at /settings. Restore the board before later reload assertions.
+  await viewer.page.goto(origin+"/boards/"+board);
+  await ensureStyled(viewer.page);
   console.log("NATIVE_MODEL_TITLE_PASS",JSON.stringify({version:titleCommitted.version,replay:true,independentMcp:true,manualOrigin:true}));
   // Explicit opt-in persists the selected provider model across native reloads.
   await page.getByRole("button",{name:"Model settings",exact:true}).click()
