@@ -25,22 +25,16 @@ export function canvasArrangeIdentity(boardId:string,actorId:string,input:Input)
 const object=(value:JsonValue|undefined):CanvasPayload=>value&&typeof value==="object"&&!Array.isArray(value)?value:{};
 const finite=(value:JsonValue|undefined,fallback:number)=>typeof value==="number"&&Number.isFinite(value)?value:fallback;
 const positive=(value:JsonValue|undefined,fallback:number)=>Math.max(1,finite(value,fallback));
-const captionTypes=new Set(["folder","sheet","applet","mini-app","widget","code-sandbox","document"]);
-
-/** World-space AABB of persisted card geometry plus the existing caption's
- * max three text-sm lines (20px each) and mt-2 (8px). No DOM measurement or
- * camera changes are implied; dynamic growth uses the last committed size.
- */
-function geometry(entity:CanvasEntity){
+/** Return the rotated world-space AABB of the persisted card rectangle. */
+export function canvasCardGeometry(entity:CanvasEntity){
   const properties=object(entity.payload.properties), style=object(entity.payload.style);
   const position=object(object(properties.nodePosition).position);
   const size=object(object(properties.nodeSize).size);
   const x=finite(position.x,0),y=finite(position.y,0);
   const w=positive(size.width,320),h=positive(size.height,180);
-  const caption=captionTypes.has(String(entity.payload.type==="document"?"document":style.type))?68:0;
   const angle=finite(style.angle,0)*Math.PI/180;
   const cx=w/2,cy=h/2,c=Math.cos(angle),s=Math.sin(angle);
-  const corners=[[0,0],[w,0],[0,h+caption],[w,h+caption]].map(([px,py])=>({
+  const corners=[[0,0],[w,0],[0,h],[w,h]].map(([px,py])=>({
     x:cx+(px!-cx)*c-(py!-cy)*s,y:cy+(px!-cx)*s+(py!-cy)*c,
   }));
   const dx=Math.min(...corners.map(p=>p.x)),dy=Math.min(...corners.map(p=>p.y));
@@ -48,7 +42,7 @@ function geometry(entity:CanvasEntity){
   return {x,y,dx,dy,w:bw,h:bh};
 }
 function project(entity:CanvasEntity):Projection{
-  const g=geometry(entity);
+  const g=canvasCardGeometry(entity);
   return {id:entity.id,version:entity.version,updatedBy:entity.updatedBy,
     position:{x:g.x,y:g.y},bounds:{x:g.x+g.dx,y:g.y+g.dy,w:g.w,h:g.h}};
 }
@@ -56,7 +50,9 @@ export async function planLayout(rows:ReadonlyMap<string,CanvasEntity>,selected:
   const parent=selected[0]!.payload.parentId??null;
   if(selected.some(e=>e.kind!=="node"||(e.payload.parentId??null)!==parent))
     throw new CanvasInvalid("Arrange only nodes in the same folder");
-  const gs=new Map(selected.map(e=>[e.id,geometry(e)]));
+  if(selected.some(e=>Object.hasOwn(e.payload,"sheetParentId")))
+    throw new CanvasInvalid("Arrange only nodes in the same folder");
+  const gs=new Map(selected.map(e=>[e.id,canvasCardGeometry(e)]));
   const lookup=new Map(selected.map(e=>[jazzCanvasStorageId(e.id),e.id]));
   const edges:SimpleEdge[]=[];
   for(const [,edge] of [...rows.entries()].sort(([a],[b])=>a.localeCompare(b))){
@@ -79,8 +75,8 @@ export async function planLayout(rows:ReadonlyMap<string,CanvasEntity>,selected:
     const chosen=new Set(selected.map(entity=>entity.id));
     let minX=Infinity,maxY=-Infinity;
     for(const entity of rows.values()){
-      if(entity.kind!=="node"||chosen.has(entity.id)||(entity.payload.parentId??null)!==parent)continue;
-      const g=geometry(entity);
+      if(entity.kind!=="node"||Object.hasOwn(entity.payload,"sheetParentId")||chosen.has(entity.id)||(entity.payload.parentId??null)!==parent)continue;
+      const g=canvasCardGeometry(entity);
       minX=Math.min(minX,g.x+g.dx);maxY=Math.max(maxY,g.y+g.dy+g.h);
     }
     const origin={x:Number.isFinite(minX)?minX:0,y:Number.isFinite(maxY)?maxY+80:0};

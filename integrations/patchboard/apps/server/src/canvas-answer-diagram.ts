@@ -8,7 +8,7 @@ import { CanvasConflict, CanvasInvalid, checkAccess, canvasEntityIdPattern, jazz
 import { CanvasPatchCommitUnknown, CanvasPatchRequestConflict } from "./canvas-versioned-patch.ts";
 import { buildTypedCanvasPayload } from "./canvas-note-create.ts";
 import { buildCanvasLinkPayload } from "./canvas-link-create.ts";
-import { planLayout } from "./canvas-layout.ts";
+import { canvasCardGeometry, planLayout } from "./canvas-layout.ts";
 
 const id=z.string().uuid();
 const color=z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/);
@@ -214,19 +214,11 @@ export async function createAnswerDiagram(db:Db,boardId:string,actorId:string,ra
         const size=(properties.nodeSize as {size:{width:number;height:number}}).size;
         return {entity:n,x:position.x,y:position.y,width:size.width,height:size.height};
       });
-      const minY=Math.min(...positions.map(n=>n.y));
+      const minY=Math.min(...nodes.map(n=>{const g=canvasCardGeometry(n);return g.y+g.dy;}));
       let maxExistingBottom=-Infinity;
       for(const row of rows.values())if(row.kind==="node"&&(row.payload.parentId??null)===parent&&!Object.hasOwn(row.payload,"sheetParentId")&&!positions.some(n=>n.entity.id===row.id)){
-        const props=row.payload.properties as {nodePosition?:{position?:{y?:number}},nodeSize?:{size?:{width?:number;height?:number}}}|undefined;
-        const style=row.payload.style as {type?:string;angle?:number}|undefined;
-        const y=props?.nodePosition?.position?.y;
-        const h=props?.nodeSize?.size?.height??180,w=props?.nodeSize?.size?.width??320;
-        if(!Number.isFinite(y)||!Number.isFinite(h)||!Number.isFinite(w))continue;
-        const caption=["folder","sheet","applet","mini-app","widget","code-sandbox","document"].includes(style?.type??"")?68:0;
-        const angle=(style?.angle??0)*Math.PI/180;
-        if(!Number.isFinite(angle))continue;
-        const bottom=y!+h/2+Math.abs(Math.sin(angle))*w/2+Math.abs(Math.cos(angle))*h/2+caption;
-        maxExistingBottom=Math.max(maxExistingBottom,bottom);
+        const g=canvasCardGeometry(row);
+        maxExistingBottom=Math.max(maxExistingBottom,g.y+g.dy+g.h);
       }
       const offsetY=Number.isFinite(maxExistingBottom)?maxExistingBottom+80-minY:0;
       const offsetX=0;
