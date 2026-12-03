@@ -131,7 +131,7 @@ export function useJazzCanvasSync(
       if (disposed || accessClosed || blocked) return
       blocked = true
       callbacksRef.current.onRole("viewer")
-      callbacksRef.current.onError(position ? "Position draft needs attention. Recover it in the downloaded board. No changes were automatically overwritten." : conflictMessage)
+      callbacksRef.current.onError(position ? "Geometry draft needs attention. Recover it in the downloaded board. No changes were automatically overwritten." : conflictMessage)
     }
 
     callbacksRef.current.onRole(null)
@@ -172,7 +172,7 @@ export function useJazzCanvasSync(
       const generating = snapshot.generation?.active === true
       if (generating) setGenerationActive(store, true)
       const hasConflict = drafts.some((row) => row.state === "conflict")
-        positionFence = drafts.some(row => "position" in row.patch)
+      positionFence = drafts.some(row => "position" in row.patch || "size" in row.patch)
       snapshotRole = snapshot.role ?? "viewer"
       const signature = snapshot.role + ":" + JSON.stringify(drafts.map(row=>[row.id,row.state])) + ":" + snapshot.entities
         .map(({ id, version }) => `${id}:${version}`).sort().join("|")
@@ -226,7 +226,7 @@ export function useJazzCanvasSync(
         hydrated = true
         callbacksRef.current.onReady()
       }
-      if (hasConflict) suspendForConflict(drafts.some(row=>"position" in row.patch))
+      if (hasConflict) suspendForConflict(drafts.some(row=>"position" in row.patch || "size" in row.patch))
       return true
     }
 
@@ -240,7 +240,7 @@ export function useJazzCanvasSync(
         const queued = await pendingJournal()
         const { outbox, scope } = await getOutbox()
         if (disposed || accessClosed || blocked) return
-        const hasPosition = queued.some(entry=>"position" in entry.patch)
+        const hasPosition = queued.some(entry=>"position" in entry.patch || "size" in entry.patch)
         if (queued.some((entry) => entry.state === "conflict")) {
           suspendForConflict(hasPosition)
           return
@@ -250,11 +250,11 @@ export function useJazzCanvasSync(
           callbacksRef.current.onRole("viewer")
           if (dirty.size > 0) {
             blocked = true
-            callbacksRef.current.onError("Position draft pending sync. Recover it in the downloaded board before editing. Copy unsaved local changes before leaving.")
+            callbacksRef.current.onError("Geometry draft pending sync. Recover it in the downloaded board before editing. Copy unsaved local changes before leaving.")
             return
           }
           if (snapshotRole === "viewer") {
-            for (const entry of queued) if ("position" in entry.patch) await outbox.markConflict(entry)
+            for (const entry of queued) if ("position" in entry.patch || "size" in entry.patch) await outbox.markConflict(entry)
             suspendForConflict(true)
             return
           }
@@ -272,7 +272,7 @@ export function useJazzCanvasSync(
           if (disposed || accessClosed || blocked) return
           try {
             const submitted = await submitJazzNoteOutboxEntry(entry)
-            if (submitted.kind === "position") {
+            if (submitted.kind === "position" || submitted.kind === "size") {
               await outbox.acknowledge(entry, submitted.receipt.entities[0])
               // A formatting receipt contains metadata only. Refresh canonical
               // geometry and version before allowing any generic canvas write.
@@ -282,9 +282,9 @@ export function useJazzCanvasSync(
             await outbox.acknowledge(entry, submitted.record)
             if (!disposed && !accessClosed) versions.set(entry.entityId, submitted.record)
           } catch (error) {
-            if (error instanceof JazzCanvasApiError && (error.status === 409 || "position" in entry.patch && [403,404].includes(error.status))) {
+            if (error instanceof JazzCanvasApiError && (error.status === 409 || ("position" in entry.patch || "size" in entry.patch) && [403,404].includes(error.status))) {
               await outbox.markConflict(entry)
-              suspendForConflict("position" in entry.patch)
+              suspendForConflict("position" in entry.patch || "size" in entry.patch)
             } else {
               callbacksRef.current.onConnection?.("reconnecting")
             }

@@ -390,5 +390,12 @@
   ,"Save offline position": "Сохранить офлайн-позицию"
   ,"Draft position: {{x}}, {{y}}": "Позиция черновика: {{x}}, {{y}}"
   ,"Could not save offline position. The original position is unchanged.": "Не удалось сохранить офлайн-позицию. Исходная позиция не изменена.",
-  "Downloaded position:": "Позиция в скачанной копии:"
+  "Downloaded position:": "Позиция в скачанной копии:",
+  "Resize offline note": "Изменить размер заметки офлайн",
+  "Offline width": "Ширина офлайн",
+  "Offline height": "Высота офлайн",
+  "Save offline size": "Сохранить размер офлайн",
+  "Downloaded size:": "Размер в скачанной копии:",
+  "Draft size: {{width}}, {{height}}": "Размер черновика: {{width}}, {{height}}",
+  "Could not save offline size. The original size is unchanged.": "Не удалось сохранить офлайн-размер. Исходный размер не изменён."
 }

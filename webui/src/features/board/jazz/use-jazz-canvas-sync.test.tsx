@@ -248,8 +248,45 @@ describe("useJazzCanvasSync", () => {
     vi.mocked(formatJazzCanvasEntity).mockRejectedValueOnce(new JazzCanvasApiError(409,"format"))
     mount()
     await waitForReady()
-    await vi.waitFor(()=>expect(callbacks.errors.some(message=>message.includes("Position draft needs attention"))).toBe(true))
+    await vi.waitFor(()=>expect(callbacks.errors.some(message=>message.includes("Geometry draft needs attention"))).toBe(true))
     expect(store.getNode(asNodeId(NOTE_ID))).toMatchObject({x:500,y:310})
+    expect(await outbox.list(scope)).toEqual([{...draft,state:"conflict"}])
+    expect(callbacks.roles.at(-1)).toBe("viewer")
+    expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+  })
+
+  it("replays an offline size via format and refreshes canonical dimensions before reopening editing", async () => {
+    const outbox=new JazzNoteOutbox(engine)
+    const scope={accountId:ACCOUNT_ID,boardId:BOARD_ID}
+    const draft=await outbox.enqueue({...scope,entityId:NOTE_ID,baseVersion:3,requestId:"resize",patch:{size:{width:480,height:240}}})
+    vi.mocked(formatJazzCanvasEntity).mockImplementation(async()=>{
+      const next=record(4)
+      next.payload.properties={...next.payload.properties as object,nodeSize:{type:"size",size:{width:480,height:240}}}
+      vi.mocked(loadJazzCanvas).mockResolvedValue(snapshot(next))
+      return {receiptId:"resize",replayed:false,entities:[{id:NOTE_ID,version:4,updatedBy:ACCOUNT_ID}]}
+    })
+    mount()
+    await waitForReady()
+    await vi.waitFor(()=>expect(callbacks.roles.at(-1)).toBe("owner"))
+    expect(formatJazzCanvasEntity).toHaveBeenCalledExactlyOnceWith(BOARD_ID,{entity_id:NOTE_ID,expected_version:3,request_id:draft.requestId,patch:draft.patch})
+    expect(store.getNode(asNodeId(NOTE_ID))).toMatchObject({w:480,h:240,x:0,y:0})
+    expect(await outbox.list(scope)).toEqual([])
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+    expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+  })
+
+  it("keeps canonical geometry on a stale offline size conflict",async()=>{
+    const outbox=new JazzNoteOutbox(engine)
+    const scope={accountId:ACCOUNT_ID,boardId:BOARD_ID}
+    const draft=await outbox.enqueue({...scope,entityId:NOTE_ID,baseVersion:3,requestId:"stale-resize",patch:{size:{width:480,height:240}}})
+    const remote=record(4)
+    remote.payload.properties={...remote.payload.properties as object,nodeSize:{type:"size",size:{width:600,height:300}}}
+    vi.mocked(loadJazzCanvas).mockResolvedValue(snapshot(remote))
+    vi.mocked(formatJazzCanvasEntity).mockRejectedValueOnce(new JazzCanvasApiError(409,"format"))
+    mount()
+    await waitForReady()
+    await vi.waitFor(()=>expect(callbacks.errors.some(message=>message.includes("Geometry draft needs attention"))).toBe(true))
+    expect(store.getNode(asNodeId(NOTE_ID))).toMatchObject({w:600,h:300,x:0,y:0})
     expect(await outbox.list(scope)).toEqual([{...draft,state:"conflict"}])
     expect(callbacks.roles.at(-1)).toBe("viewer")
     expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
