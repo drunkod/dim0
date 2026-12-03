@@ -11,9 +11,10 @@ import { createJazz, sqlite } from "jazz-tools/backend";
 import { app } from "@patchboard/jazz-schema";
 import permissions from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
 import { createAnswerDiagram, resolveAnswerDiagram, canvasAnswerDiagramIdentity, CanvasDiagramCanceled } from "../src/canvas-answer-diagram.ts";
-import { CanvasConflict, CanvasInvalid, CanvasPermissionDenied, listCanvasEntities, deleteCanvasEntity, updateCanvasEntity } from "../src/canvas-entity-service.ts";
+import { CanvasConflict, CanvasInvalid, CanvasPermissionDenied, listCanvasEntities, deleteCanvasEntity, updateCanvasEntity, createCanvasEntity } from "../src/canvas-entity-service.ts";
 import { CanvasPatchRequestConflict } from "../src/canvas-versioned-patch.ts";
 import { createCanvasFolder, createTypedCanvasNote } from "../src/canvas-note-create.ts";
+import templates from "@patchboard/jazz-schema/canvas-note-templates.json" with {type:"json"};
 
 process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
 const open=path=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();
@@ -42,7 +43,10 @@ for(const kind of ["Mapify","Schemify"]){
       await db.insert(app.boards,{title:"Other",ownerId:actor},{id:other}).wait({tier:"global"});
       await db.insert(app.boardMembers,{boardId:board,userId:viewer,role:"viewer"}).wait({tier:"global"});
       const folder=await createCanvasFolder(db,board,actor,{id:randomUUID().replaceAll("-",""),title:"Folder",x:0,y:0,parent_id:null});
-      const previous=await createTypedCanvasNote(db,board,actor,{id:randomUUID(),title:"Existing",markdown:"Existing",note_type:"rectangle",x:10,y:100,parent_id:folder.id});
+      const sheet=structuredClone(templates.sheet);
+      const previous=await createCanvasEntity(db,{boardId:board,actorId:actor,kind:"node",payload:{...sheet,id:randomUUID(),graphUid:board,version:1,parentId:folder.id,
+        label:{markdown:"Existing rotated Sheet"},content:{markdown:"Existing rotated Sheet"},style:{...sheet.style,angle:25},properties:{...sheet.properties,
+          nodePosition:{...sheet.properties.nodePosition,position:{x:10,y:100}},nodeSize:{...sheet.properties.nodeSize,size:{width:320,height:240}}}}});
       const command=plan(kind,folder.id);
       const run=(input=command,opts={},who=actor,target=board)=>createAnswerDiagram(server.db,target,who,input,opts);
       const all=()=>listCanvasEntities(server.db,board,actor);
@@ -71,8 +75,9 @@ for(const kind of ["Mapify","Schemify"]){
       const newLink=created.find(e=>e.kind==="link");
       assert.equal(newLink.payload.source,command.nodes[0].id);
       assert.equal(newLink.payload.target,command.nodes[1].id);
-      const oldBottom=previous.payload.properties.nodePosition.position.y+previous.payload.properties.nodeSize.size.height;
-      assert.ok(created.filter(e=>e.kind==="node").every(e=>e.payload.properties.nodePosition.position.y>=oldBottom+80-1e-8));
+      const oldPosition=previous.payload.properties.nodePosition.position,oldSize=previous.payload.properties.nodeSize.size,angle=25*Math.PI/180;
+      const rotatedBottom=oldPosition.y+oldSize.height/2+Math.abs(oldSize.width/2*Math.sin(angle))+Math.abs(oldSize.height/2*Math.cos(angle));
+      assert.ok(Math.abs(Math.min(...created.filter(e=>e.kind==="node").map(e=>e.payload.properties.nodePosition.position.y))-(rotatedBottom+80))<1e-8);
       assert.deepEqual(await run(),{...committed,replayed:true});
       assert.deepEqual(await all(),after);
       assert.equal((await db.all(app.canvasBatchReceipts.where({boardId:board}))).length,1);
@@ -100,7 +105,9 @@ test("Drawify preserves model geometry and styles through receipt replay; valida
     await db.insert(app.boards,{title:"Drawing",ownerId:actor},{id:board}).wait({tier:"global"});
     await db.insert(app.boards,{title:"Other",ownerId:actor},{id:other}).wait({tier:"global"});
     const folder=await createCanvasFolder(db,board,actor,{id:randomUUID().replaceAll("-",""),title:"Folder",x:0,y:0,parent_id:null});
-    const existing=await createTypedCanvasNote(db,board,actor,{id:randomUUID(),title:"Existing",markdown:"",note_type:"rectangle",x:400,y:600,parent_id:folder.id});
+    const sheet=structuredClone(templates.sheet);
+    const existing=await createCanvasEntity(db,{boardId:board,actorId:actor,kind:"node",payload:{...sheet,id:randomUUID(),graphUid:board,version:1,parentId:folder.id,
+      label:{markdown:"Existing rotated Sheet"},content:{markdown:"Existing"},style:{...sheet.style,angle:25},properties:{...sheet.properties,nodePosition:{type:"position",position:{x:400,y:600}},nodeSize:{type:"size",size:{width:320,height:240}}}}});
     await db.insert(app.boardMembers,{boardId:board,userId:viewer,role:"viewer"}).wait({tier:"global"});
     const command=drawPlan(folder.id),run=(input=command,target=board)=>createAnswerDiagram(db,target,actor,input);
     await assert.rejects(()=>run(command,other),CanvasPermissionDenied);
@@ -113,10 +120,11 @@ test("Drawify preserves model geometry and styles through receipt replay; valida
     await assert.rejects(()=>createAnswerDiagram(db,board,viewer,command),CanvasPermissionDenied);
     const receipt=await run();
     const entities=await listCanvasEntities(db,board,actor),created=entities.filter(e=>receipt.entities.some(r=>r.id===e.id));
-    const bottom=existing.payload.properties.nodePosition.position.y+existing.payload.properties.nodeSize.size.height;
+    const theta=25*Math.PI/180;const bottom=600+120+160*Math.sin(theta)+120*Math.cos(theta);
     const inputTop=Math.min(...command.nodes.map(n=>n.y));
     const savedTop=Math.min(...created.filter(e=>e.kind==="node").map(e=>e.payload.properties.nodePosition.position.y));
-    assert.equal(savedTop-inputTop,bottom+80-inputTop);
+    const actualTop=Math.min(...created.filter(e=>e.kind==="node").map(e=>{const p=e.payload.properties.nodePosition.position,z=e.payload.properties.nodeSize.size,angle=(e.payload.style.angle??0)*Math.PI/180;return p.y+z.height/2-Math.abs(z.width/2*Math.sin(angle))-Math.abs(z.height/2*Math.cos(angle));}));
+    assert.ok(Math.abs(actualTop-(bottom+80))<1e-8);
     for(const node of command.nodes){
       const saved=created.find(e=>e.id===node.id);
       assert.equal(saved.payload.properties.nodePosition.position.x,node.x);

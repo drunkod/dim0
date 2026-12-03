@@ -2,6 +2,7 @@ import {runOfflineNoteConflictProof} from "./helpers/offline-note-conflict-proof
 import {assetPickerProof} from "./helpers/asset-picker-proof.mjs";
 import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
 import {profileCutoverProof} from "./helpers/profile-cutover-proof.mjs";
+import {canvasLayoutGeometryProof} from "./helpers/canvas-layout-geometry-proof.mjs";
 import {canvasGenerationProof} from "./helpers/canvas-generation-proof.mjs";
 import {canvasContainmentProof} from "./helpers/canvas-containment-proof.mjs";
 import {viewportVisionProof} from "./helpers/viewport-vision-proof.mjs";
@@ -50,6 +51,7 @@ import {offlineMarkdownEditProof} from "./helpers/offline-markdown-edit-proof.mj
 import {offlineImageReaderProof} from "./helpers/offline-image-reader-proof.mjs";
 import {offlineBoardReaderProof} from "./helpers/offline-board-reader-proof.mjs";
 import {runnableFormatProof} from "./helpers/runnable-format-proof.mjs";
+import {assistantContextCompactionProof} from "./helpers/assistant-context-compaction-proof.mjs";
 import {sheetEntityDeletionProof} from "./helpers/sheet-entity-deletion-proof.mjs";
 import {sheetSubtreeInterfacesProof} from "./helpers/sheet-subtree-interfaces-proof.mjs";
 import {nestedSheetProof} from "./helpers/nested-sheet-proof.mjs";
@@ -1403,6 +1405,7 @@ try{
     else if(process.argv.includes("--note-revision"))await noteRevisionProof({owner,viewer:await account("Revision Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--profile-cutover"))await profileCutoverProof({owner,viewer:await account("Profile Viewer"),board,origin,api,authorize,connect,save});
     else if(process.argv.includes("--canvas-generation"))await canvasGenerationProof({owner,board,origin,api,authorize,connect,success,evidence,diagnostics});
+    else if(process.argv.includes("--canvas-layout-geometry"))await canvasLayoutGeometryProof({owner,viewer:await account("Layout Geometry Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--canvas-containment"))await canvasContainmentProof({owner,board,origin,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--viewport-vision")){
       await viewportVisionProof({owner,board,origin,authorize,connect,success,save});
@@ -1411,6 +1414,7 @@ try{
     else if(process.argv.includes("--asset-picker"))await assetPickerProof({owner,viewer:await account("Picker Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
     else if(process.argv.includes("--image-assets"))await imageAssetProof({owner,viewer:await account("Image Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--board-title"))await boardTitleProof({owner,viewer:await account("Title Viewer"),board,origin,api,authorize,connect,success,save,evidence});
+    else if(process.argv.includes("--assistant-context-compaction"))await assistantContextCompactionProof({owner,board,origin,authorize,connect,success,save});
     else if(process.argv.includes("--scoped-canvas-discovery"))await scopedCanvasDiscoveryProof({owner,viewer:await account("Discovery Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--canvas-page-transport"))await canvasPageTransportProof({owner,viewer:await account("Transport Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--nested-sheet")||process.argv.includes("--nested-sheet-reference-undo"))await nestedSheetProof({owner,viewer:await account("Sheet Viewer"),board,origin,api,authorize,connect,success,save,evidence,referenceUndo:process.argv.includes("--nested-sheet-reference-undo")});
