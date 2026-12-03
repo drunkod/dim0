@@ -21,7 +21,18 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     await navigateStyled(page,parentUrl);
     await expect(page.getByRole("navigation",{name:"Breadcrumb"})).toContainText(parentTitle,options);
     const edit=editor(page);await expect(edit).toHaveAttribute("contenteditable","true",options);
-    await edit.click();await edit.press("End");await edit.press("Enter");await edit.pressSequentially("/subpage");
+    const observeCreation=async label=>{
+      const state=await edit.evaluate(el=>{
+        const tiptap=el.editor??el.__tiptapEditor??null;
+        return {dom:Array.from(el.children,c=>({tag:c.tagName,className:typeof c.className==="string"?c.className:"",text:c.textContent})),selection:tiptap?.state.selection.toJSON()??null,document:tiptap?.getJSON()??null};
+      });
+      await save("nested-sheet-creation-"+label,state);
+      console.log("NESTED_SHEET_CREATION_STATE",JSON.stringify({label,...state}));
+    };
+    await edit.click();await observeCreation("after-click");
+    await edit.press("End");await observeCreation("after-end");
+    await edit.press("Enter");await observeCreation("after-enter");
+    await edit.pressSequentially("/subpage");await observeCreation("after-slash");
     await page.getByRole("button",{name:"Sub-page",exact:true}).click();
     await expect.poll(()=>new URL(page.url()).pathname.split("/sheets/")[1],options).not.toBe(parent);
     const child=new URL(page.url()).pathname.split("/sheets/")[1];
@@ -61,6 +72,31 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
 
     if(!referenceUndo)return;
 
+    stage="establish canonical leading-reference fixture";
+    // Slash creation above intentionally remains a native user action. Its
+    // insertion position varies with the browser caret. The separate Undo
+    // scenario requires a leading atom and must not infer that position.
+    const naturalParent=await get(parent),naturalChild=await get(child);
+    const naturalMarkdown=String(naturalParent.payload.content?.markdown??"");
+    const directive=`:::page ${child}\nUntitled\n:::`;
+    const fixtureMarkdown=directive+"\n\nParent content";
+    assert.ok([fixtureMarkdown,"Parent content\n\n"+directive].includes(naturalMarkdown.trim()),"slash creation must preserve exactly the reference and parent paragraph");
+    let fixtureVersion=naturalParent.version;
+    if(naturalMarkdown!==fixtureMarkdown){
+      const seeded=await call("patch_canvas_entity",{entity_id:parent,expected_version:naturalParent.version,request_id:randomUUID(),field_patch:{content_markdown:fixtureMarkdown}});
+      fixtureVersion=naturalParent.version+1;
+      assert.equal(seeded.version,fixtureVersion);
+      assert.deepEqual(seeded.payload,{...naturalParent.payload,version:fixtureVersion,content:{markdown:fixtureMarkdown}});
+    }
+    const seededParent=await get(parent);
+    assert.equal(seededParent.version,fixtureVersion);
+    assert.equal(seededParent.payload.content?.markdown,fixtureMarkdown);
+    assert.deepEqual(await get(child),naturalChild,"fixture preparation must not change the child");
+    assert.deepEqual(success(await reader.callTool({name:"get_canvas_entity",arguments:{board_id:board,entity_id:parent}})),seededParent);
+    const setup={parent,child,naturalMarkdown,fixtureMarkdown,naturalVersion:naturalParent.version,fixtureVersion,childUnchanged:true};
+    await save("diagnostics/nested-sheet-leading-fixture",setup);
+    console.log("NESTED_SHEET_LEADING_FIXTURE",JSON.stringify(setup));
+
     stage="capture parent before reference removal";
     await navigateStyled(page,parentUrl);
     const parentBefore=await get(parent);
@@ -68,6 +104,10 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     assert.equal(childBefore.payload.id,child);
     const parentMarkdown=String(parentBefore.payload.content?.markdown??"");
     assert.ok(parentMarkdown.includes(child),"committed parent markdown did not contain child id before removal");
+    assert.deepEqual(parentBefore,seededParent,"opening the seeded parent must preserve canonical content and version");
+    assert.deepEqual(childBefore,naturalChild,"opening the seeded parent must preserve the child");
+    assert.equal(parentMarkdown,fixtureMarkdown);
+    assert.equal((parentMarkdown.match(new RegExp(child,"g"))??[]).length,1);
     await expect(editor(page).locator(".subpage-card")).toHaveCount(1,options);
 
     stage="capture parent reference editor state";
@@ -92,6 +132,9 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     },label);
     const initial=await snapshot("initial");
     await save("nested-sheet-before-reference-removal",{parent,child,parentBefore,childBefore,...initial});
+    const referenceEvidence={parent,child,parentMarkdown,...initial};
+    console.log("NESTED_SHEET_REFERENCE_DOM",JSON.stringify(referenceEvidence));
+    await save("diagnostics/nested-sheet-reference-dom",referenceEvidence);
     const dom=initial.dom;
     assert.equal(dom.length,2);
     assert.ok(dom[0].className.includes("node-subpage"));
