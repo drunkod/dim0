@@ -1,0 +1,50 @@
+{
+  "command": {
+    "board_id": "01a23dc5-c71b-7ed0-8245-2ad615f74279",
+    "root_id": "e7feeda0-d3ec-4179-afa0-f9aaecddb3a8",
+    "entities": [
+      {
+        "entity_id": "4234827a5f4b4883820414f1dfc8ef27",
+        "expected_version": 2
+      },
+      {
+        "entity_id": "74ab05db-cbc1-4b80-ae31-98789fc015aa",
+        "expected_version": 1
+      },
+      {
+        "entity_id": "e7feeda0-d3ec-4179-afa0-f9aaecddb3a8",
+        "expected_version": 2
+      }
+    ],
+    "request_id": "063d91b985f24ef9b590874dc39eaa7c"
+  },
+  "receipt": {
+    "receiptId": "bf13bcf0-0e73-5545-9296-6cf914210c90",
+    "entities": [
+      {
+        "id": "4234827a5f4b4883820414f1dfc8ef27",
+        "version": 3,
+        "updatedBy": "b1e9df31-791a-4b1d-b454-4f71e032b57a",
+        "deleted": true
+      },
+      {
+        "id": "74ab05db-cbc1-4b80-ae31-98789fc015aa",
+        "version": 2,
+        "updatedBy": "b1e9df31-791a-4b1d-b454-4f71e032b57a",
+        "deleted": true
+      },
+      {
+        "id": "e7feeda0-d3ec-4179-afa0-f9aaecddb3a8",
+        "version": 3,
+        "updatedBy": "b1e9df31-791a-4b1d-b454-4f71e032b57a",
+        "deleted": true
+      }
+    ],
+    "replayed": false
+  },
+  "canceledWithoutWrite": true,
+  "readerMissing": true,
+  "externalUnchanged": true,
+  "replayed": true,
+  "viewerDeletedFallback": true
+}

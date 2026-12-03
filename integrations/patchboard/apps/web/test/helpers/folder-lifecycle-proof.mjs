@@ -3,6 +3,7 @@ import {randomUUID} from "node:crypto";
 import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
 import {join} from "node:path";
+import {folderScaleProof} from "./folder-scale-proof.mjs";
 
 export async function folderLifecycleProof({owner,viewer,board,origin,api,authorize,connect,success,save,evidence}){
   const page=owner.page,other=viewer.page,url=origin+"/boards/"+board,opt={timeout:30000};
@@ -95,6 +96,7 @@ export async function folderLifecycleProof({owner,viewer,board,origin,api,author
     await other.screenshot({path:join(evidence,"diagnostics","folder-lifecycle-viewer.png")});
     await save("folder-lifecycle-result",{board,folders:folders.map(row=>row.id),appletId,parentId:folders[5].id,version:moved.version,stateVersion:state.version,
       sixFoldersReloaded:true,oldLayerEmptyOfApplet:true,ownerAndViewerReadback:true,independentMcp:true,exactReplay:true,allOtherRecordsUnchanged:true});
+    await folderScaleProof({page,other,board,call,read,writer,nav,get,folders,notes,appletId,folderUrl,save,evidence});
     console.log("FOLDER_LIFECYCLE_PASS");
   }finally{await Promise.allSettled([writer.close(),reader?.close()])}
 }

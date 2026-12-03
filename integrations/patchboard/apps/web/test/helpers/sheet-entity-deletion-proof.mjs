@@ -63,7 +63,7 @@ export async function sheetEntityDeletionProof({owner,viewer,board,origin,api,au
     console.log("SHEET_VISIBLE_ENTITY_DELETE_PASS",JSON.stringify({target,referenceOwner,http:visibleDelete,parentUnchanged:true}));
 
     // The verified visible-delete behavior is a permanent acceptance gate.
-    // The known nested-parent gap is opt-in until an atomic cascade is implemented.
+    // The complete gate includes the atomic cascade; the visible-only CLI mode remains available for targeted diagnosis.
     if(!nestedGap)return;
     stage="create nested off-scene child fixture";
     await call("write_note",{id:nestedParent,title:nestedTitle,markdown:"Nested parent text",note_type:"sheet",x:60,y:700});

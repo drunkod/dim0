@@ -1,0 +1,17 @@
+{
+  "target": "55a49435-ce19-473e-b5c1-2216a1077d7e",
+  "referenceOwner": "58b57265-5813-4675-b0ef-e85b2cbce71c",
+  "targetTitle": "Visible reference target",
+  "ownerTitle": "Reference owner",
+  "http": {
+    "status": 200,
+    "body": {
+      "id": "55a49435-ce19-473e-b5c1-2216a1077d7e",
+      "deleted": true
+    }
+  },
+  "targetMissingForIndependentReader": true,
+  "parentUnchanged": true,
+  "ownerReloadDeletedFallback": true,
+  "viewerReloadDeletedFallback": true
+}

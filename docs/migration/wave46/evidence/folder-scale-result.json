@@ -1,0 +1,34 @@
+{
+  "cards": 38,
+  "folders": 6,
+  "links": 6,
+  "allRecords": 57,
+  "inventoryPages": 3,
+  "groups": [
+    7,
+    7,
+    6,
+    6,
+    6,
+    6
+  ],
+  "receipts": [
+    "c807eb30-c73d-5ad0-93d2-c0eedf36e5b6",
+    "d6884a1f-f408-57e3-b73c-27a9cdff47a0",
+    "c213b4b0-c9d1-50d9-b321-10dac7797eea",
+    "92f559c3-3eb9-57a9-b5d3-4eb3f6692298",
+    "eaa40307-806c-5c86-9069-7ce13bea1164",
+    "4d1904b7-3f16-5944-a86b-9326e28d0977"
+  ],
+  "rootBefore": 50,
+  "rootAfter": 6,
+  "sourceStateAndIdsPreserved": true,
+  "partialLinkMoveDenied": true,
+  "staleDenied": true,
+  "nonemptyDeleteDenied": true,
+  "exactReplays": true,
+  "independentViewerReloads": 6,
+  "explicitPairRefocusAfterReload": true,
+  "chartRendered": true,
+  "invalidAppletDenied": true
+}

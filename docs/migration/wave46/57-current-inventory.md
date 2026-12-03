@@ -1,0 +1,11 @@
+# Native/MCP inventory at merged Wave 44
+
+Pinned main: b2dbc4c95a63a9bb29fef12d007ced4ce9bb7159. Actual inventory assertion: https://github.com/drunkod/dim0/blob/b2dbc4c95a63a9bb29fef12d007ced4ce9bb7159/integrations/patchboard/apps/web/test/helpers/native-assistant-proof.mjs (peers and native reverse inventory). Hosted checks: https://github.com/drunkod/dim0/actions/runs/47197719275.
+
+26 default pairs: create_answer_diagram, write_canvas_artifact, format_canvas_entity, doc_search, write_document, learn_generate_applet, learn_generate_diagram, learn_generate_html_widget, arrange_notes, group_canvas_entities, link_notes, delete_canvas_entity, delete_sheet_subtree, move_canvas_entities, create_folder, navigate, search_notes, get_applet_state, update_applet_state, list_canvas_entities, get_canvas_entity, write_note, edit_note to patch_canvas_entity, restore_latest_note_revision, get_board_title, rename_board_title.
+
+Four conditional typed-data pairs remain QA/profile gated: read_typed_view, patch_typed_record, create_table to call-api-write (dataset.create.v1), add_text_row. Do not count as default.
+
+The actual test classifies list_boards as board context, not a native model registration. Five other MCP registrations are unpaired: canvas_generation (coordination protocol), create_canvas_entity and update_canvas_entity (arbitrary raw authoring beyond typed tools), read_board and create_note (legacy compatibility collection, not canonical canvas). Retire or migrate compatibility only by explicit product decision. Raw canvas creation/update are the next concrete board-operation coverage gaps: define supported typed operations rather than bypass validators. display_stock_widget is native-only (#127). Four memory tools are deliberately account-private, out of board MCP. Configured web search/fetch and code interpreter are separate native services; #203 is unmerged. Client-local selection/camera and account settings are not board-model peers. Do not close #57: live model edit plus independent MCP read is not yet demonstrated.
+
+See the earlier unpaired analysis: https://github.com/drunkod/dim0/blob/b2dbc4c95a63a9bb29fef12d007ced4ce9bb7159/docs/migration/wave43/57-unpaired.md and the merged title/memory evidence: https://github.com/drunkod/dim0/blob/b2dbc4c95a63a9bb29fef12d007ced4ce9bb7159/docs/migration/wave44/acceptance.md.
