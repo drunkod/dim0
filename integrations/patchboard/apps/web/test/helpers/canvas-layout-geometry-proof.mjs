@@ -8,7 +8,7 @@ import {navigateStyled} from "./styled-navigation.mjs";
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const close=(a,b,tolerance=2)=>Math.abs(a-b)<=tolerance;
 
-/** Prove layout against live canonical reads and browser-rendered sheet geometry. */
+/** Prove layout against live canonical reads and browser-rendered card geometry. */
 export async function canvasLayoutGeometryProof({owner,viewer,board,origin,api,authorize,connect,success,save,evidence}){
   const page=viewer.page,opt={timeout:30000},folderId=randomUUID(),url=origin+"/boards/"+board;
   const templates=JSON.parse(await readFile(new URL("../../../../packages/jazz-schema/canvas-note-templates.json",import.meta.url),"utf8"));
@@ -25,6 +25,11 @@ export async function canvasLayoutGeometryProof({owner,viewer,board,origin,api,a
       label:{markdown:spec.title},content:{markdown:spec.body},properties:{...payload.properties,
         nodePosition:{type:"position",position:spec.position},nodeSize:{type:"size",size:spec.size}},style:{...payload.style,angle:spec.angle}}};
   });
+  const folderSpec={title:"Measured folder caption",id:randomUUID(),position:{x:100,y:400},size:{width:150,height:150},angle:0};
+  const folderTemplate=structuredClone(templates.folder);
+  folderSpec.payload={...folderTemplate,id:folderSpec.id,graphUid:board,version:1,parentId:folderId,
+    label:{markdown:folderSpec.title},content:{markdown:"Folder geometry"},properties:{...folderTemplate.properties,
+      nodePosition:{type:"position",position:folderSpec.position},nodeSize:{type:"size",size:folderSpec.size}}};
   const created=[];
   let stage="fixture-create",measurement=null,viewerClient;
   try{
@@ -33,6 +38,8 @@ export async function canvasLayoutGeometryProof({owner,viewer,board,origin,api,a
       const result=await call(ownerClient,"create_canvas_entity",{kind:"node",payload:spec.payload});
       assert.equal(result.id,spec.id);created.push(result);
     }
+    const folderCard=await call(ownerClient,"create_canvas_entity",{kind:"node",payload:folderSpec.payload});
+    assert.equal(folderCard.id,folderSpec.id);created.push(folderCard);
     const linkAB=await call(ownerClient,"link_notes",{id:randomUUID(),source_id:specs[0].id,target_id:specs[1].id});
     const linkBC=await call(ownerClient,"link_notes",{id:randomUUID(),source_id:specs[1].id,target_id:specs[2].id});
 
@@ -42,14 +49,14 @@ export async function canvasLayoutGeometryProof({owner,viewer,board,origin,api,a
     assert.equal(members.status,200);
     viewerClient=await connect(await authorize(viewer,board,"board:read","Shared layout geometry viewer"));
     const read=async id=>call(viewerClient,"get_canvas_entity",{entity_id:id});
-    const allIds=[folderRecord.id,...specs.map(s=>s.id),linkAB.id,linkBC.id];
+    const allIds=[folderRecord.id,...specs.map(s=>s.id),folderSpec.id,linkAB.id,linkBC.id];
     const snapshot=()=>Promise.all(allIds.map(read));
 
     stage="browser-open";
     await page.setViewportSize({width:1440,height:900});
     await navigateStyled(page,url+"?root_id="+folderId);
     const host=page.locator("[data-canvas-host]");
-    const titles=specs.map(s=>host.getByTitle(s.title,{exact:true}));
+    const titles=[...specs.map(s=>host.getByTitle(s.title,{exact:true})),host.getByTitle(folderSpec.title,{exact:true})];
     for(const title of titles)await expect(title).toBeVisible(opt);
     const geometry=async()=>page.locator("[data-canvas-host]").evaluate(host=>{
       const r=host.getBoundingClientRect(),overlay=host.children[1],m=new DOMMatrix(getComputedStyle(overlay).transform);
@@ -64,7 +71,7 @@ export async function canvasLayoutGeometryProof({owner,viewer,board,origin,api,a
     const manual=await geometry();
     assert.ok(close(manual.z,1,1e-5));
     assert.ok(!close(manual.x,beforePan.x,0.5)||!close(manual.y,beforePan.y,0.5),"manual pan did not change camera transform");
-    const measure=async()=>Promise.all(specs.map(async spec=>{
+    const measure=async()=>Promise.all([...specs,folderSpec].map(async spec=>{
       const title=host.getByTitle(spec.title,{exact:true});
       return title.evaluate((el,{id,title:expectedTitle})=>{
         const host=el.closest("[data-canvas-host]"),overlay=host.children[1];let card=el;
@@ -72,16 +79,32 @@ export async function canvasLayoutGeometryProof({owner,viewer,board,origin,api,a
         if(!card)throw new Error("title is not under the canvas overlay: "+expectedTitle);
         const h=host.getBoundingClientRect(),m=new DOMMatrix(getComputedStyle(overlay).transform);
         const world=r=>({x:(r.left-h.left-m.e)/m.a,y:(r.top-h.top-m.f)/m.d,w:r.width/m.a,h:r.height/m.d});
-        const cr=world(card.getBoundingClientRect()),tr=world(el.getBoundingClientRect());
-        return {id,title:expectedTitle,card:cr,caption:tr,rotation:getComputedStyle(card).transform,captionContainer:world(el.parentElement.getBoundingClientRect())};
+        const cr=world(card.getBoundingClientRect()),rawCaption=world(el.getBoundingClientRect());
+        // CSS clips overflowing caption text. DOMRect of the inner button can
+        // include invisible lines; intersect with each clipping ancestor's
+        // world AABB, which conservatively encloses the actual rotated clip.
+        let caption={...rawCaption};
+        const clips=[];
+        for(let ancestor=el.parentElement;ancestor&&ancestor!==overlay;ancestor=ancestor.parentElement){
+          const style=getComputedStyle(ancestor);
+          if(!["hidden","clip"].includes(style.overflowX)&&!["hidden","clip"].includes(style.overflowY))continue;
+          const clip=world(ancestor.getBoundingClientRect());clips.push(clip);
+          const x=["hidden","clip"].includes(style.overflowX)?Math.max(caption.x,clip.x):caption.x;
+          const right=["hidden","clip"].includes(style.overflowX)?Math.min(caption.x+caption.w,clip.x+clip.w):caption.x+caption.w;
+          const y=["hidden","clip"].includes(style.overflowY)?Math.max(caption.y,clip.y):caption.y;
+          const bottom=["hidden","clip"].includes(style.overflowY)?Math.min(caption.y+caption.h,clip.y+clip.h):caption.y+caption.h;
+          caption={x,y,w:Math.max(0,right-x),h:Math.max(0,bottom-y)};
+        }
+        if(!clips.length||caption.w<=0||caption.h<=0)throw new Error("Missing visible caption clip: "+expectedTitle);
+        return {id,title:expectedTitle,card:cr,caption,rawCaption,clips,rotation:getComputedStyle(card).transform};
       },{id:spec.id,title:spec.title});
     }));
     const before=await measure();measurement=before;
     await page.screenshot({path:join(evidence,"diagnostics","layout-geometry-before.png")});
 
     const allBefore=await snapshot();
-    const initial=await Promise.all(specs.map(s=>read(s.id)));
-    const input={entities:initial.slice(0,2).map(e=>({entity_id:e.id,expected_version:e.version})),direction:"LR",request_id:randomUUID()};
+    const initial=await Promise.all([...specs,folderSpec].map(s=>read(s.id)));
+    const input={entities:initial.slice(0,2).concat(initial[3]).map(e=>({entity_id:e.id,expected_version:e.version})),direction:"LR",request_id:randomUUID()};
     const trace=await page.evaluate(()=>{
       const overlay=document.querySelector("[data-canvas-host]").children[1];window.__layoutGeometryTrace=[];
       const record=value=>{const style=document.createElement("div").style;style.cssText=value||"";const transform=style.transform||"none";
@@ -108,10 +131,11 @@ export async function canvasLayoutGeometryProof({owner,viewer,board,origin,api,a
       return {id:spec.id,x:pos.x+Math.min(...xs),y:pos.y+Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)};
     };
     const physicalMatch=(a,b)=>["x","y","w","h"].every(k=>close(a[k],b[k]));
-    const expectedPhysical=specs.slice(0,2).map(spec=>physical(spec,receipt.entities.find(e=>e.id===spec.id).position));
+    const selectedSpecs=[...specs.slice(0,2),folderSpec];
+    const expectedPhysical=selectedSpecs.map(spec=>physical(spec,receipt.entities.find(e=>e.id===spec.id).position));
     await expect.poll(async()=>{
       const current=await measure();measurement={actual:current,expectedPhysical};
-      return current.slice(0,2).every((g,i)=>physicalMatch(g.card,expectedPhysical[i]));
+      return selectedSpecs.every((spec,i)=>physicalMatch(current.find(g=>g.id===spec.id).card,expectedPhysical[i]));
     },opt).toBe(true);
     const actual=await measure();measurement={actual,expectedPhysical};
     await page.screenshot({path:join(evidence,"diagnostics","layout-geometry-after.png")});
@@ -119,28 +143,42 @@ export async function canvasLayoutGeometryProof({owner,viewer,board,origin,api,a
       const x=Math.min(...rs.map(r=>r.x)),y=Math.min(...rs.map(r=>r.y));
       return {x,y,w:Math.max(...rs.map(r=>r.x+r.w))-x,h:Math.max(...rs.map(r=>r.y+r.h))-y};
     };
-    const actualSelected=actual.slice(0,2).map(g=>unionOf([g.card,g.caption]));
+    const selectedActual=selectedSpecs.map(spec=>actual.find(g=>g.id===spec.id));
+    const actualSelected=selectedActual.map(g=>unionOf([g.card,g.caption]));
     const expectedUnion={x:Math.min(...actualSelected.map(r=>r.x)),y:Math.min(...actualSelected.map(r=>r.y)),
       right:Math.max(...actualSelected.map(r=>r.x+r.w)),bottom:Math.max(...actualSelected.map(r=>r.y+r.h))};
     const predicted=preview.bounds;
     const boundsDelta={x:expectedUnion.x-predicted.x,y:expectedUnion.y-predicted.y,
       right:expectedUnion.right-(predicted.x+predicted.w),bottom:expectedUnion.bottom-(predicted.y+predicted.h)};
     const boundsExact=Object.values(boundsDelta).every(value=>close(value,0));
-    const overlap=actualSelected[0].x+actualSelected[0].w<=actualSelected[1].x||actualSelected[1].x+actualSelected[1].w<=actualSelected[0].x||
-      actualSelected[0].y+actualSelected[0].h<=actualSelected[1].y||actualSelected[1].y+actualSelected[1].h<=actualSelected[0].y;
-    assert.ok(overlap,"selected rendered cards overlap");
-    for(let i=0;i<2;i++){
-      const g=actual[i],p=expectedPhysical[i];
-      assert.ok(close(g.card.x,p.x)&&close(g.card.y,p.y)&&close(g.card.w,p.w)&&close(g.card.h,p.h),JSON.stringify({actual:g.card,expected:p}));
+    for(let i=0;i<actualSelected.length;i++)for(let j=i+1;j<actualSelected.length;j++){
+      const a=actualSelected[i],b=actualSelected[j];
+      assert.ok(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y,"selected rendered cards overlap");
+    }
+    const perCardDeltas=selectedActual.map((g,i)=>{
+      const actualRect=unionOf([g.card,g.caption]),expected=receipt.entities.find(e=>e.id===g.id).bounds;
+      return {id:g.id,title:g.title,x:actualRect.x-expected.x,y:actualRect.y-expected.y,
+        right:actualRect.x+actualRect.w-(expected.x+expected.w),bottom:actualRect.y+actualRect.h-(expected.y+expected.h)};
+    });
+    measurement={actual,expectedPhysical,boundsDelta,perCardDeltas,boundsExact};
+    const canonical=await Promise.all([...specs,folderSpec].map(s=>read(s.id)));
+    const result={folderId,entities:[...specs.map(s=>s.id),folderSpec.id],links:[linkAB.id,linkBC.id],preview,receipt,manual,cameraTrace:await cameraRecords(),
+      before,actual,expectedPhysical,boundsDelta,perCardDeltas,boundsExact,roundingTolerance:2,rectangleDomMeasurementUnavailable:true,
+      serviceVsActualCaptionUnion:{service:predicted,actual:expectedUnion},fullIssuePass:false};
+    await save("canvas-layout-geometry-result",result);
+    await writeFile(join(evidence,"diagnostics","canvas-layout-geometry-result.json"),JSON.stringify(result,null,2));
+    for(let i=0;i<selectedSpecs.length;i++){
+      const g=selectedActual[i],delta=perCardDeltas[i];
+      assert.ok(Object.values(delta).filter(v=>typeof v==="number").every(value=>close(value,0)),"rendered card+caption differs from service projection: "+JSON.stringify(delta));
       assert.ok(g.caption.x>=g.card.x-2&&g.caption.y>=g.card.y-2&&g.caption.x+g.caption.w<=g.card.x+g.card.w+2&&g.caption.y+g.caption.h<=g.card.y+g.card.h+2,
         "caption escapes physical card: "+JSON.stringify(g));
     }
-    const canonical=await Promise.all(specs.map(s=>read(s.id)));
+    assert.ok(boundsExact,"service projected bounds differ from rendered card+caption union: "+JSON.stringify(boundsDelta));
     assert.deepEqual(canonical[2],initial[2],"unselected neighbor changed");
     for(const e of receipt.entities){const saved=canonical.find(r=>r.id===e.id);assert.equal(saved.version,e.version);assert.deepEqual(saved.payload.properties.nodePosition.position,e.position);}
     assert.deepEqual(await read(linkAB.id),linkAB);assert.deepEqual(await read(linkBC.id),linkBC);assert.deepEqual(await read(folderRecord.id),folderRecord);
     const afterCommit=await snapshot();
-    assert.ok(physicalMatch(actual[2].card,before[2].card),"neighbor moved in viewer");
+    assert.ok(physicalMatch(actual.find(g=>g.id===specs[2].id).card,before.find(g=>g.id===specs[2].id).card),"neighbor moved in viewer");
     stage="replay";
     assert.deepEqual(await call(ownerClient,"arrange_notes",{...input,preview:false}),{...receipt,replayed:true});
     assert.deepEqual(await snapshot(),afterCommit);
@@ -156,12 +194,9 @@ export async function canvasLayoutGeometryProof({owner,viewer,board,origin,api,a
     assert.ok(reloaded.every((g,i)=>physicalMatch(g.card,actual[i].card)));
     assert.deepEqual(await snapshot(),afterCommit);
     await page.screenshot({path:join(evidence,"diagnostics","layout-geometry-reload.png")});
-    const result={folderId,entities:specs.map(s=>s.id),links:[linkAB.id,linkBC.id],preview,receipt,manual,cameraTrace,
-      before,actual,reloaded,expectedPhysical,boundsDelta,boundsExact,serviceExtentIsConservativeAllowance:!boundsExact&&boundsDelta.x>=-2&&boundsDelta.y>=-2&&boundsDelta.right<=2&&boundsDelta.bottom<=2,
-      serviceVsActualCaptionUnion:{service:predicted,actual:expectedUnion},fullIssuePass:false};
+    result.reloaded=reloaded;result.cameraTrace=cameraTrace;result.cameraPreserved=true;
     await save("canvas-layout-geometry-result",result);
     await writeFile(join(evidence,"diagnostics","canvas-layout-geometry-result.json"),JSON.stringify(result,null,2));
-    assert.ok(boundsExact||result.serviceExtentIsConservativeAllowance,"service bounds fail to contain rendered caption union: "+JSON.stringify(boundsDelta));
     console.log("CANVAS_LAYOUT_GEOMETRY_PASS",JSON.stringify({boundsExact,boundsDelta,fullIssuePass:false}));
   }catch(error){
     const failure={stage,error:String(error),measurement};
