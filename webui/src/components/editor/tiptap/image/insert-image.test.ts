@@ -4,6 +4,7 @@ import { downscaleImage } from "@/features/board/components/flow/utils/downscale
 import { uploadImage } from "@/features/board/api/upload-image"
 import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 import { insertImageFromFile } from "./insert-image"
+import { primeImageCache } from "./image-cache"
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }))
 vi.mock("@/features/board/components/flow/utils/downscale-image", () => ({ downscaleImage: vi.fn() }))
@@ -38,6 +39,24 @@ describe("original image attachment boundary", () => {
     expect(downscaleImage).not.toHaveBeenCalled()
     expect(uploadImage).not.toHaveBeenCalled()
     expect(chain).not.toHaveBeenCalled()
+  })
+
+  it("inserts a local-only image as a data URL without Jazz identity or network mode", async () => {
+    window.history.replaceState({}, "", "/local/fixture-board")
+    const file = new File(["fixture"], "fixture.png", { type: "image/png" })
+    const dataUrl = "data:image/png;base64,Zml4dHVyZQ=="
+    vi.mocked(downscaleImage).mockResolvedValue({ blob: file, width: 1, height: 1, mimeType: "image/png" })
+    vi.mocked(uploadImage).mockResolvedValue({ dataUrl, filePath: dataUrl })
+    const run = vi.fn(() => true)
+    const insertContentAt = vi.fn(() => ({ run }))
+    const focus = vi.fn(() => ({ insertContentAt }))
+    chain.mockReturnValue({ focus })
+    expect(await insertImageFromFile(editor, file, 3)).toBe(true)
+    expect(uploadImage).toHaveBeenCalledWith(file, "fixture.png", { mode: "local", boardId: undefined })
+    expect(currentJazzIdentity).not.toHaveBeenCalled()
+    expect(primeImageCache).toHaveBeenCalledWith(dataUrl, dataUrl)
+    expect(insertContentAt).toHaveBeenCalledWith(3, { type: "image", attrs: { src: dataUrl, alt: "fixture" } })
+    expect(run).toHaveBeenCalledTimes(1)
   })
 
   it("does not insert an image reference when the Jazz upload fails", async () => {

@@ -269,6 +269,47 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
       existingMention:true,originalBodyPreserved:true,oneReference:true,noDuplicateEntity:true,ownerExactUrlReload:true,viewerExactUrlReload:true,
       independentMcp:true,staleRejected:true,destinationAndFolderUnchanged:true});
     console.log("NESTED_SHEET_CROSS_LAYER_PASS",JSON.stringify({child,remoteFolder,remotePage,staleRejected:true}));
+    stage="renamed and moved referenced Sheet, history and breadcrumb";
+    const renamedTitle="Renamed cross-layer destination",nextFolder=randomUUID(),nextFolderTitle="Moved reference folder";
+    const nextFolderRecord=await call("create_folder",{id:nextFolder,title:nextFolderTitle,x:1400,y:0});
+    await call("patch_canvas_entity",{entity_id:remotePage,expected_version:destinationBefore.version,request_id:randomUUID(),field_patch:{label_markdown:renamedTitle}});
+    const renamed=await get(remotePage);
+    assert.equal(renamed.version,destinationBefore.version+1);
+    assert.deepEqual(renamed.payload,{...destinationBefore.payload,version:renamed.version,label:{markdown:renamedTitle}});
+    const move={entities:[{entity_id:remotePage,expected_version:renamed.version}],parent_id:nextFolder,request_id:randomUUID()};
+    const movedReceipt=await call("move_canvas_entities",move),moved=await get(remotePage);
+    assert.deepEqual(moved.payload,{...renamed.payload,version:renamed.version+1,parentId:nextFolder});
+    assert.equal(moved.version,renamed.version+1);
+    assert.deepEqual(await call("move_canvas_entities",move),{...movedReceipt,replayed:true});
+    assert.deepEqual(await independentRead(remotePage),moved);
+    assert.deepEqual(await get(child),sourceAfter);
+    assert.deepEqual(await get(remoteFolder),folderRecord);
+    assert.deepEqual(await get(nextFolder),nextFolderRecord);
+    assert.deepEqual(await inventory(),[...beforeIds,nextFolder].sort());
+    await navigateStyled(page,childUrl);
+    const renamedRef=editor(page).locator(".page-ref").filter({hasText:renamedTitle});
+    await expect(renamedRef).toHaveCount(1,options);await expect(renamedRef).toBeEnabled(options);
+    await renamedRef.click();
+    await expect(page).toHaveURL(remoteUrl,options);await expect(editor(page)).toContainText(remoteBody,options);
+    const breadcrumb=page.getByRole("navigation",{name:"Breadcrumb",exact:true});
+    await expect(breadcrumb).toContainText(renamedTitle,options);
+    await page.goBack({waitUntil:"domcontentloaded"});
+    await expect(page).toHaveURL(childUrl,options);await expect(renamedRef).toBeEnabled(options);
+    await page.goForward({waitUntil:"domcontentloaded"});
+    await expect(page).toHaveURL(remoteUrl,options);await expect(editor(page)).toContainText(remoteBody,options);
+    await navigateStyled(other,childUrl);
+    const viewerRenamed=editor(other).locator(".page-ref").filter({hasText:renamedTitle});
+    await expect(viewerRenamed).toBeEnabled(options);await viewerRenamed.click();
+    await expect(other).toHaveURL(remoteUrl,options);await other.reload({waitUntil:"load"});
+    await expect(editor(other)).toContainText(remoteBody,options);
+    await expect(other.getByRole("navigation",{name:"Breadcrumb",exact:true})).toContainText(renamedTitle,options);
+    assert.deepEqual(await independentRead(remotePage),moved);
+    assert.deepEqual(await independentRead(child),sourceAfter);
+    await save("nested-sheet-renamed-moved-result",{child,remotePage,oldFolder:remoteFolder,nextFolder,version:moved.version,
+      sourceReferenceUnchanged:true,liveTitleResolved:true,ownerHistoryBackForward:true,ownerAndViewerBreadcrumb:true,
+      independentMcp:true,moveReplay:true,exactUrlUnchanged:true});
+    console.log("NESTED_SHEET_RENAME_MOVE_PASS",JSON.stringify({remotePage,nextFolder,version:moved.version}));
+
   } catch(error) {
     console.error("NESTED_SHEET_STAGE_FAILURE",JSON.stringify({stage,error:String(error)}));
     throw error;

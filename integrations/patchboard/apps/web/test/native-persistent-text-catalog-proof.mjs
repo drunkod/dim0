@@ -52,6 +52,7 @@ import {nativePreviewProof} from "./helpers/native-preview-proof.mjs";
 import {nativeAssistantProof} from "./helpers/native-assistant-proof.mjs";
 import {runPassiveNoteProof} from "./helpers/passive-note-proof.mjs";
 import {miniAppLifecycleProof} from "./helpers/mini-app-lifecycle-proof.mjs";
+import {folderLifecycleProof} from "./helpers/folder-lifecycle-proof.mjs";
 import {localBoardAdoptionProof} from "./helpers/local-board-adoption-proof.mjs";
 import {mixedTwoNoteAdoptionProof} from "./helpers/mixed-two-note-adoption-proof.mjs";
 import {mixedAdoptionProof} from "./helpers/mixed-adoption-proof.mjs";
@@ -1421,6 +1422,7 @@ try{
     else if(process.argv.includes("--canvas-pagination"))await runPaginationFixture(owner,board);
     else if(process.argv.includes("--selection-draw"))await selectionDrawProof({owner,viewer:await account("Drawing Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
     else if(process.argv.includes("--selection-actions")||process.argv.includes("--selection-undo"))await selectionActionProof({owner,editor:await account("Selection Editor"),board,origin,api,authorize,connect,success,save,evidence,diagnostics,checkUndo:process.argv.includes("--selection-undo")});
+    else if(process.argv.includes("--folder-lifecycle"))await folderLifecycleProof({owner,viewer:await account("Folder Lifecycle Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--mini-app-lifecycle"))await miniAppLifecycleProof({owner,editor:await account("Lifecycle Editor"),viewer:await account("Lifecycle Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
     else if(process.argv.includes("--nested-folder-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Nested Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner),nestedFolder:true});
     else if(process.argv.includes("--local-board-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});

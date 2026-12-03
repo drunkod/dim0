@@ -89,7 +89,7 @@ test("restore submit fence runs after current access and before replay or mutati
 });
 
 
-test("deleted grouped note refuses single-note restoration after peer changes without partial writes",async()=>{
+for(const peerChanged of [false,true])test("deleted grouped note refuses single-note restoration "+(peerChanged?"after peer changes":"with peer unchanged")+" without partial writes",async()=>{
   const path=await mkdtemp(join(tmpdir(),"dim0-grouped-revision-"));
   const server=await createJazz({app,permissions:privatePermissions,store:sqlite({path}),authenticate:()=>null}).ready();
   const db=server.db,boardId=uid(),actorId=uid(),viewer=uid(),id=uid(),peerId=uid(),groupId=uid();
@@ -113,11 +113,14 @@ test("deleted grouped note refuses single-note restoration after peer changes wi
     assert.deepEqual(grouped.payload.style.groupIds,[groupId]);
     assert.deepEqual(groupedPeer.payload.style.groupIds,[groupId]);
     await deleteCanvasEntity(db,{boardId,actorId,id,expectedVersion:grouped.version});
-    await groupCanvasEntities(db,boardId,actorId,{entities:[{entity_id:peerId,expected_version:groupedPeer.version}],mode:"ungroup",group_id:groupId,request_id:uid()});
-    const ungrouped=await getCanvasEntity(db,boardId,actorId,peerId);
-    await updateCanvasEntity(db,{boardId,actorId,id:peerId,expectedVersion:ungrouped.version,payload:{...ungrouped.payload,content:{markdown:"Peer changed after deletion"}}});
+    if(peerChanged){
+      await groupCanvasEntities(db,boardId,actorId,{entities:[{entity_id:peerId,expected_version:groupedPeer.version}],mode:"ungroup",group_id:groupId,request_id:uid()});
+      const ungrouped=await getCanvasEntity(db,boardId,actorId,peerId);
+      await updateCanvasEntity(db,{boardId,actorId,id:peerId,expectedVersion:ungrouped.version,payload:{...ungrouped.payload,content:{markdown:"Peer changed after deletion"}}});
+    }
     const changedPeer=await getCanvasEntity(db,boardId,actorId,peerId);
-    assert.deepEqual(changedPeer.payload.style.groupIds,[]);
+    assert.deepEqual(changedPeer.payload.style.groupIds,peerChanged?[]:[groupId]);
+    if(!peerChanged)assert.deepEqual(changedPeer,groupedPeer);
     const before=await snapshot();
     const requestId=uid();
     const restore=()=>restoreLatestNoteRevision(db,{boardId,actorId,id,expectedVersion:grouped.version+1,requestId});
