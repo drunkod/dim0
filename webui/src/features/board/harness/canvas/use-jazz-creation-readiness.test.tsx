@@ -36,7 +36,7 @@ describe("Jazz creation readiness", () => {
   it("cannot reuse a previous folder or late hydration callback, including return to the same folder", () => {
     const { result, rerender } = renderHook(
       ({ rootId }: { rootId: string | null }) => useJazzCreationReadiness(true, "A", rootId),
-      { initialProps: { rootId: null } },
+      { initialProps: { rootId: null as string | null } },
     )
     act(() => useBoardAppStore.setState({ boardRole: "owner", canEdit: true }))
     act(() => result.current.markHydrated())
