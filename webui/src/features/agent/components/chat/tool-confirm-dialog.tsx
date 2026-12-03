@@ -13,6 +13,10 @@ import { useToolConfirm, type ToolConfirmRequest } from "@/features/agent/engine
 
 
 const asString = (value: unknown): string => (typeof value === "string" ? value : "")
+const asVersion = (value: unknown): string =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 1 && value < Number.MAX_SAFE_INTEGER
+    ? value.toString()
+    : ""
 
 
 /** Human-facing copy + preview for a pending off-board tool request. */
@@ -47,7 +51,7 @@ const describe = (req: ToolConfirmRequest): { title: string; hint: string; previ
     return {
       title: "Delete this Sheet and its subtree?",
       hint: "The Sheet, its owned pages, and the listed incident connectors will be permanently removed. This action cannot be undone.",
-      preview: [`Root: ${asString(req.args.root_id)}`, ...entities.map(entity => `${asString(entity.entity_id)} @ version ${String(entity.expected_version ?? "")}`)].join("\n"),
+      preview: [`Root: ${asString(req.args.root_id)}`, ...entities.map(entity => `${asString(entity.entity_id)} @ version ${asVersion(entity.expected_version)}`)].join("\n"),
       Icon: GlobeIcon,
     }
   }

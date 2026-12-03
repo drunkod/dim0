@@ -505,6 +505,12 @@ try {
           return response.json();
         }));
       };
+      const deniedSheetId = randomUUID();
+      const deniedSheet = await writer.callTool({ name: "write_note", arguments: {
+        board_id: boardId, id: deniedSheetId, note_type: "sheet", title: "Admission fence Sheet", markdown: "Must survive denied subtree deletion", x: 100, y: 100,
+      } });
+      assert.equal(deniedSheet.isError, undefined, "Seed valid Sheet before callback fault injection");
+      assert.equal(JSON.parse(deniedSheet.content[0].text).version, 1);
       const before = await snapshot();
       const deniedCalls = [
         ["list_boards", {}],
@@ -540,6 +546,7 @@ try {
         ["patch_canvas_entity", { board_id: boardId, entity_id: canvasId, expected_version: 2,
           request_id: randomUUID(), field_patch: { label_markdown: "Denied patch callback" } }],
         ["delete_canvas_entity", { board_id: boardId, entity_id: canvasId, expected_version: 2 }],
+        ["delete_sheet_subtree", { board_id: boardId, root_id: deniedSheetId, entities: [{ entity_id: deniedSheetId, expected_version: 1 }], request_id: randomUUID() }],
         ["restore_latest_note_revision", { board_id: boardId, entity_id: canvasId, expected_version: 2, request_id: randomUUID() }],
         ["update_applet_state", { board_id: boardId, note_id: canvasId, expected_version: 1,
           value: { count: 999 } }],
