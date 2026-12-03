@@ -2,7 +2,7 @@ import type { StorageEngine } from "@/features/board/persist/local/engine"
 import type { JazzNoteOutboxRecord } from "@/features/board/persist/local/idb"
 
 
-export type JazzNotePatch = { content_markdown: string } | { position: { x: number; y: number } }
+export type JazzNotePatch = { content_markdown: string } | { position: { x: number; y: number } } | { size: { width: number; height: number } }
 
 export type JazzNoteOutboxScope = {
   accountId: string
@@ -41,7 +41,7 @@ export class JazzNoteOutbox {
     beforeCommit?: () => void
   }): Promise<JazzNoteOutboxRecord> {
     const keys = input.patch && typeof input.patch === "object" ? Object.keys(input.patch) : []
-    if (keys.length !== 1 || (keys[0] !== "content_markdown" && keys[0] !== "position")) {
+    if (keys.length !== 1 || (keys[0] !== "content_markdown" && keys[0] !== "position" && keys[0] !== "size")) {
       throw new Error("Invalid Jazz note patch")
     }
     if (keys[0] === "position") {
@@ -50,6 +50,16 @@ export class JazzNoteOutbox {
           Object.keys(position).sort().join(",") !== "x,y" ||
           !Number.isFinite((position as { x: unknown }).x) || !Number.isFinite((position as { y: unknown }).y)) {
         throw new Error("Invalid Jazz note position")
+      }
+    }
+    if (keys[0] === "size") {
+      const size = (input.patch as { size: unknown }).size
+      if (!size || typeof size !== "object" || Array.isArray(size) ||
+          Object.keys(size).sort().join(",") !== "height,width" ||
+          !Number.isFinite((size as { width: unknown }).width) || !Number.isFinite((size as { height: unknown }).height) ||
+          (size as { width: number }).width < 1 || (size as { width: number }).width > 10000 ||
+          (size as { height: number }).height < 1 || (size as { height: number }).height > 10000) {
+        throw new Error("Invalid Jazz note size")
       }
     }
     if (keys[0] === "content_markdown" && typeof (input.patch as {content_markdown:unknown}).content_markdown !== "string") {
@@ -66,7 +76,8 @@ export class JazzNoteOutbox {
         range: { lower: accountBoard, upper: accountBoard },
       })
       const entityEntries = entries.filter((entry) => entry.entityId === input.entityId)
-      if ((input.requireEmpty || keys[0] === "position" || entityEntries.some((entry) => "position" in entry.patch)) && entityEntries.length) {
+      const geometry = keys[0] === "position" || keys[0] === "size"
+      if ((input.requireEmpty || geometry || entityEntries.some((entry) => "position" in entry.patch || "size" in entry.patch)) && entityEntries.length) {
         throw new Error("Jazz note draft already exists")
       }
       const expectedVersion = entityEntries.length
@@ -126,8 +137,10 @@ export class JazzNoteOutbox {
       })).filter((candidate) => candidate.entityId === saved.entityId).sort(compareEntries)
       const samePayload = "content_markdown" in saved.patch && "content_markdown" in entry.patch
         ? saved.patch.content_markdown === entry.patch.content_markdown
-        : "position" in saved.patch && "position" in entry.patch &&
+        : "position" in saved.patch && "position" in entry.patch ?
           saved.patch.position.x === entry.patch.position.x && saved.patch.position.y === entry.patch.position.y
+          : "size" in saved.patch && "size" in entry.patch &&
+            saved.patch.size.width === entry.patch.size.width && saved.patch.size.height === entry.patch.size.height
       const sameEntry = saved.expectedVersion === entry.expectedVersion &&
         saved.requestId === entry.requestId &&
         samePayload

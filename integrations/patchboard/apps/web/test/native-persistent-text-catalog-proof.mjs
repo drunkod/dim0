@@ -51,6 +51,7 @@ import {documentAdoptionProof} from "./helpers/document-adoption-proof.mjs";
 import {sharedMiniAppStateProof} from "./helpers/shared-mini-app-state-proof.mjs";
 import {sprintWorkspaceProof} from "./helpers/sprint-workspace-proof.mjs";
 import {pwaProof} from "./helpers/pwa-proof.mjs";
+import {offlineSizeProof} from "./helpers/offline-size-proof.mjs";
 import {offlinePositionProof} from "./helpers/offline-position-proof.mjs";
 import {offlineMarkdownEditProof} from "./helpers/offline-markdown-edit-proof.mjs";
 import {offlineImageReaderProof} from "./helpers/offline-image-reader-proof.mjs";
@@ -179,7 +180,7 @@ const api=(page,path,data)=>page.evaluate(async({path,data})=>{
     ...(data===undefined?{}:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)})});
   return {status:r.status,body:await r.json()};
 },{path,data});
-const pwaEnabled=process.argv.includes("--pwa-proof")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")||process.argv.includes("--offline-markdown-edit")||process.argv.includes("--offline-position");
+const pwaEnabled=process.argv.includes("--pwa-proof")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")||process.argv.includes("--offline-markdown-edit")||process.argv.includes("--offline-position")||process.argv.includes("--offline-size");
 const pwaLaunchArgs=()=>pwaEnabled?["--ignore-certificate-errors-spki-list="+createHash("sha256").update(execFileSync("openssl",["pkey","-pubin","-outform","DER"],{input:execFileSync("openssl",["x509","-in",cert,"-pubkey","-noout"])})).digest("base64")]:[];
 async function account(role,persistent=false){
   const userDataDir=persistent?join(root,"offline-note-browser-profile"):undefined;
@@ -1432,6 +1433,10 @@ try{
     else if(process.argv.includes("--nested-sheet")||process.argv.includes("--nested-sheet-reference-undo"))await nestedSheetProof({owner,viewer:await account("Sheet Viewer"),board,origin,api,authorize,connect,success,save,evidence,referenceUndo:process.argv.includes("--nested-sheet-reference-undo")});
     else if(process.argv.includes("--sheet-subtree-interfaces"))await sheetSubtreeInterfacesProof({owner,viewer:await account("Subtree Interface Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--sheet-entity-deletion")||process.argv.includes("--sheet-visible-deletion"))await sheetEntityDeletionProof({owner,viewer:await account("Sheet Deletion Viewer"),board,origin,api,authorize,connect,success,save,evidence,nestedGap:process.argv.includes("--sheet-entity-deletion")});
+    else if(process.argv.includes("--offline-size")){
+      const editor=await account("Offline Size Editor",true);
+      await offlineSizeProof({owner,editor,viewer:await account("Offline Size Viewer"),board,origin,api,authorize,connect,success,save,evidence,restartEditor:(offline)=>restartOwnerProfile(editor,offline)});
+    }
     else if(process.argv.includes("--offline-position")){
       const editor=await account("Offline Position Editor",true);
       await offlinePositionProof({owner,editor,viewer:await account("Offline Position Viewer"),board,origin,api,authorize,connect,success,save,evidence,restartEditor:(offline)=>restartOwnerProfile(editor,offline)});

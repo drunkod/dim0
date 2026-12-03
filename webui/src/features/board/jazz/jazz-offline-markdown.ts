@@ -8,7 +8,7 @@ import { JazzNoteOutbox } from "./jazz-note-outbox"
 import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
 
 // This increment deliberately excludes applets, documents, image-bearing notes,
-// nested sheet pages, executable artifacts, and non-position geometry/metadata edits.
+// nested sheet pages, executable artifacts, and unsupported geometry/metadata edits.
 const markdownTypes = new Set(["rectangle","ellipse","diamond","sheet","text","layered-rectangle","thought-cloud","capsule","layered-diamond","soft-diamond","layered-circle","tag"])
 const assetRef = /(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i
 const bound = (scope:ReplicaScope) => sameOfflineIdentity(scope,readOfflineIdentity())
@@ -50,6 +50,33 @@ export function eligibleOfflinePosition(row:JazzCanvasRecord):boolean {
   return eligibleOfflineMarkdown(row)&&(p.parentId??null)===null&&
     (style?.groupIds===undefined||Array.isArray(style.groupIds)&&style.groupIds.length===0)&&
     properties?.pinned?.boolean!==true&&!!readOfflineNotePosition(p)
+}
+
+/** Read the canonical persisted size envelope when dimensions are valid. */
+export function readOfflineNoteSize(payload:Record<string,unknown>):{width:number;height:number}|null {
+  const properties=payload.properties as {nodeSize?:{type?:unknown;size?:{width?:unknown;height?:unknown}}}|undefined
+  const p=properties?.nodeSize,width=p?.size?.width,height=p?.size?.height
+  return p?.type==="size"&&typeof width==="number"&&typeof height==="number"&&Number.isFinite(width)&&Number.isFinite(height)?{width,height}:null
+}
+export function eligibleOfflineSize(row:JazzCanvasRecord):boolean {
+  if(!eligibleOfflinePosition(row))return false
+  const size=readOfflineNoteSize(row.payload)
+  if(!size)return false
+  const min=(value:unknown)=>value===undefined?1:typeof value==="number"&&Number.isFinite(value)&&value>=1?value:null
+  const widthMin=min(row.payload.minWidth),heightMin=min(row.payload.minHeight)
+  return widthMin!==null&&heightMin!==null&&size.width>=widthMin&&size.height>=heightMin&&size.width<=10000&&size.height<=10000
+}
+/** Save one eligible note size against its downloaded revision. */
+export async function saveOfflineSize(record:JazzBoardReplicaRecord,scope:ReplicaScope,entityId:string,size:{width:number;height:number}):Promise<JazzNoteOutboxRecord>{
+  const check=()=>{if(navigator.onLine||!bound(scope))throw new Error("Offline identity or network state changed")}
+  check()
+  if(!validScope(record,scope)||!editableRole(record.snapshot.role)||!Number.isFinite(size.width)||!Number.isFinite(size.height)||size.width<1||size.height<1||size.width>10000||size.height>10000)throw new Error("Offline size draft is not eligible")
+  const {engine}=await getLocalStores();check()
+  const saved=await new JazzOfflineReplica(engine).read(scope);check()
+  if(!saved||!editableRole(saved.snapshot.role)||saved.downloadedAt!==record.downloadedAt)throw new Error("Offline copy changed; reopen the note")
+  const entity=saved.snapshot.entities.find(candidate=>candidate.id===entityId),displayed=record.snapshot.entities.find(candidate=>candidate.id===entityId),old=entity&&readOfflineNoteSize(entity.payload)
+  if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineSize(entity)||!old||size.width<Math.max(1,(entity.payload.minWidth as number|undefined)??1)||size.height<Math.max(1,(entity.payload.minHeight as number|undefined)??1)||old.width===size.width&&old.height===size.height)throw new Error("Offline size draft is not eligible")
+  return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,boardId:scope.boardId,entityId,baseVersion:entity.version,requestId:crypto.randomUUID(),patch:{size:{width:size.width,height:size.height}},requireEmpty:true,beforeCommit:check})
 }
 
 export async function listOfflineMarkdown(scope:ReplicaScope):Promise<JazzNoteOutboxRecord[]> {
