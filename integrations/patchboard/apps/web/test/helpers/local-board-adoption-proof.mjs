@@ -3,8 +3,8 @@ import {randomUUID} from "node:crypto";
 import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
 
-export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize,connect,success,save,restartOwner,nestedFolder=false}) {
-  const opt={timeout:30000},title=nestedFolder?"Nested two-tab adoption rehearsal":"Two-tab adoption rehearsal",initialBody="Initial local note",editedBody="Saved by second local tab";
+export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize,connect,success,save,restartOwner,nestedFolder=false,moveFolder=false}) {
+  const opt={timeout:30000},title=moveFolder?"Two-folder move adoption rehearsal":nestedFolder?"Nested two-tab adoption rehearsal":"Two-tab adoption rehearsal",initialBody="Initial local note",editedBody=moveFolder?initialBody:"Saved by second local tab";
   let a=owner.page,b,releaseCommit;
   const dir=origin+"/boards";
   const list=page=>page.getByRole("list",{name:"On this device"});
@@ -46,7 +46,7 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
   await list(a).getByText("New Board",{exact:true}).click();
   await expect(a).toHaveURL(/\/local\/.+/,opt);
   const localUrl=a.url(),id=new URL(localUrl).pathname.split("/")[2];
-  let folderId=null,editUrl=localUrl;
+  let folderId=null,targetFolderId=null,editUrl=localUrl;
   if(nestedFolder){
     await a.getByRole("button",{name:"More actions",exact:true}).click();
     await a.getByRole("menuitem",{name:/^Sub-board/}).click();
@@ -54,6 +54,13 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     const folderFromOplog=async()=>((await readLocal(a,id,"oplog"))??[]).flatMap(row=>row.batch.ops??[]).find(op=>op.type==="node.add"&&op.node.type==="folder")?.node?.id??null;
     await expect.poll(folderFromOplog,opt).not.toBeNull();
     folderId=await folderFromOplog();assert.ok(folderId);
+    if(moveFolder){
+      await a.getByRole("button",{name:"More actions",exact:true}).click();
+      await a.getByRole("menuitem",{name:/^Sub-board/}).click();
+      await a.mouse.move(950,310);await a.mouse.down();await a.mouse.move(1190,570,{steps:10});await a.mouse.up();
+      const secondFolder=async()=>((await readLocal(a,id,"oplog"))??[]).flatMap(row=>row.batch.ops??[]).find(op=>op.type==="node.add"&&op.node.type==="folder"&&op.node.id!==folderId)?.node?.id??null;
+      await expect.poll(secondFolder,opt).not.toBeNull();targetFolderId=await secondFolder();assert.notEqual(folderId,targetFolderId);
+    }
     editUrl=localUrl+"?root_id="+folderId;await navigateStyled(a,editUrl);
     await expect(a).toHaveURL(url=>url.searchParams.get("root_id")===folderId,opt);
   }
@@ -80,11 +87,13 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
   try{
     await promote();
     await expect.poll(()=>receipt?.status,opt).toBe(200);
-    assert.equal(first.boardId,id);assert.equal(first.entities.length,nestedFolder?2:1);
+    assert.equal(first.boardId,id);assert.equal(first.entities.length,moveFolder?3:nestedFolder?2:1);
     const initialNote=first.entities.find(row=>row.payload.content?.markdown===initialBody);
     assert.ok(initialNote);
     const noteId=initialNote.payload.id;
     const initialFolder=nestedFolder?first.entities.find(row=>row.payload.id===folderId):null;
+    const targetFolder=moveFolder?first.entities.find(row=>row.payload.id===targetFolderId):null;
+    if(moveFolder)assert.equal(targetFolder?.payload.style.type,"folder");
     if(nestedFolder){assert.ok(initialFolder);assert.equal(initialFolder.payload.style.type,"folder");assert.equal(initialNote.payload.parentId,folderId);}
     assert.equal(receipt.body.boardId,id);
     assert.equal((await readLocal(a,id,"boards")).kind,"local-only");
@@ -93,8 +102,51 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     b=await owner.context.newPage();
     await navigateStyled(b,editUrl);
     await expect(b.getByText(initialBody,{exact:true})).toBeVisible(opt);
-    await edit(b,editedBody);
-    await expect.poll(async()=>JSON.stringify(await readLocal(b,id,"oplog")),opt).toContain(editedBody);
+    if(moveFolder){
+      // A test-only persisted structural operation, not a claimed UI move
+      // gesture. Use the actual local oplog envelope and shared writer lock;
+      // the application must reload and materialize it before promotion.
+      await navigateStyled(b,dir);
+      const committed=await b.evaluate(({id,noteId,folderId,targetFolderId,capturedSeq})=>navigator.locks.request("dim0-local-board:"+id,{mode:"shared"},async()=>{
+        const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("dim0");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+        try{return await new Promise((resolve,reject)=>{
+          const tx=db.transaction(["boards","snapshots","oplog"],"readwrite"),meta=tx.objectStore("boards").get(id),snap=tx.objectStore("snapshots").get(id),
+            log=tx.objectStore("oplog").getAll(IDBKeyRange.bound([id,0],[id,Number.MAX_SAFE_INTEGER]));
+          let result,reason;
+          tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(reason??tx.error);
+          const ready=()=>{
+            if([meta,snap,log].some(req=>req.readyState!=="done"))return;
+            try{
+              if(meta.result.kind!=="local-only"||meta.result.jazzAdoptedAccountId)throw Error("Not a writable disposable local board");
+              const snapshot=snap.result,tail=log.result.filter(row=>row.seq>(snapshot?.seq??0));
+              const nodes=new Map((snapshot?.content?.nodes??[]).map(node=>[node.id,node]));
+              for(const row of tail)for(const op of row.batch.ops??[]){
+                if(op.type==="node.add")nodes.set(op.node.id,op.node);
+                if(op.type==="node.remove")nodes.delete(op.id??op.node.id);
+                if(op.type==="node.update"){const prev=nodes.get(op.id);if(prev)nodes.set(op.id,{...prev,...op.patch,data:{...prev.data,...op.patch.data}})}
+              }
+              const current=nodes.get(noteId);
+              if(nodes.size!==3||current?.data?.parentId!==folderId||nodes.get(folderId)?.type!=="folder"||nodes.get(targetFolderId)?.type!=="folder")throw Error("Unexpected local fixture shape");
+              const seq=Math.max(snapshot?.seq??0,...log.result.map(row=>row.seq));
+              if(seq!==capturedSeq)throw Error("Unacknowledged extra edits in fixture");
+              const data={...current.data,parentId:targetFolderId};
+              const batch={id:crypto.randomUUID(),clientId:crypto.randomUUID(),ts:Date.now(),origin:"history",ops:[{type:"node.update",id:noteId,patch:{data},prev:{data:current.data}}]};
+              tx.objectStore("oplog").put({boardId:id,seq:seq+1,batch});result={seq:seq+1,batchId:batch.id};
+            }catch(error){reason=error;tx.abort()}
+          };
+          meta.onsuccess=ready;snap.onsuccess=ready;log.onsuccess=ready;
+        })}finally{db.close()}
+      }),{id,noteId,folderId,targetFolderId,capturedSeq:first.capturedSeq});
+      assert.equal(committed.seq,first.capturedSeq+1);
+      await navigateStyled(b,localUrl+"?root_id="+targetFolderId);
+      await expect(b.getByText(initialBody,{exact:true})).toBeVisible(opt);
+      await navigateStyled(b,editUrl);
+      await expect(b.getByText(initialBody,{exact:true})).toHaveCount(0,opt);
+      await save("local-adoption-structural-operation",{...committed,noteId,folderId,targetFolderId,actualUiMove:false,localReloaded:true});
+    }else{
+      await edit(b,editedBody);
+      await expect.poll(async()=>JSON.stringify(await readLocal(b,id,"oplog")),opt).toContain(editedBody);
+    }
     assert.ok((await readLocal(b,id,"oplog")).some(row=>row.seq>first.capturedSeq));
     await b.close();b=undefined;
     // Lose the response after the real server commit and restart the entire profile.
@@ -118,7 +170,8 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     assert.equal(lostTail.entities.find(row=>row.payload.id===noteId).payload.content.markdown,editedBody);
     assert.deepEqual((await readLocal(a,id,"sync_meta")).jazzAdoption.pending.command,lostTail);
     assert.equal((await readLocal(a,id,"boards")).kind,"local-only");
-    if(nestedFolder){assert.deepEqual(lostTail.entities.find(row=>row.payload.id===folderId),initialFolder);assert.equal(lostTail.entities.find(row=>row.payload.id===noteId).payload.parentId,folderId);}
+    if(nestedFolder){assert.deepEqual(lostTail.entities.find(row=>row.payload.id===folderId),initialFolder);assert.equal(lostTail.entities.find(row=>row.payload.id===noteId).payload.parentId,moveFolder?targetFolderId:folderId);}
+    if(moveFolder){assert.deepEqual(lostTail.entities.find(row=>row.payload.id===targetFolderId),targetFolder);assert.deepEqual(lostTail.entities.find(row=>row.payload.id===noteId).payload,{...initialNote.payload,parentId:targetFolderId});}
     const committedTail=await api(a,"canvas?board_id="+id);assert.equal(committedTail.status,200);
     assert.equal(committedTail.body.entities.find(e=>e.id===noteId).version,2);
     a=await restartOwner();
@@ -135,7 +188,7 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     assert.equal(tails[0].entities.find(row=>row.payload.id===noteId).payload.content.markdown,editedBody);
     const meta=await readLocal(a,id,"boards");
     assert.equal(meta.kind,"synced");assert.equal(meta.jazzAdoptedAccountId,owner.identity.accountId);
-    if(nestedFolder)await navigateStyled(a,dir+"/"+id+"?root_id="+folderId);
+    if(nestedFolder)await navigateStyled(a,dir+"/"+id+"?root_id="+(moveFolder?targetFolderId:folderId));
     await expect(a.getByText(editedBody,{exact:true})).toBeVisible(opt);
     const issued=await api(a,"invite",{board_id:id,role:"viewer"});assert.equal(issued.status,201);
     const token=new URL(issued.body.invite_url).searchParams.get("invite");assert.ok(token);
@@ -146,16 +199,22 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     if(nestedFolder){
       const read=entity_id=>mcp.callTool({name:"get_canvas_entity",arguments:{board_id:id,entity_id}}).then(success);
       const parent=await read(folderId);
-      assert.equal(entity.payload.parentId,folderId);
+      assert.equal(entity.payload.parentId,moveFolder?targetFolderId:folderId);
+      if(moveFolder){const target=await read(targetFolderId);assert.deepEqual(target.payload,{...targetFolder.payload,version:1});assert.equal(target.version,1);}
       assert.deepEqual(parent.payload,{...initialFolder.payload,version:1});assert.equal(parent.version,1);
       const inventory=success(await mcp.callTool({name:"list_canvas_entities",arguments:{board_id:id,limit:500}})).entities;
-      assert.deepEqual(inventory.map(row=>row.id).sort(),[folderId,noteId].sort());
-      await navigateStyled(viewer.page,dir+"/"+id+"?root_id="+folderId);
+      assert.deepEqual(inventory.map(row=>row.id).sort(),(moveFolder?[folderId,targetFolderId,noteId]:[folderId,noteId]).sort());
+      await navigateStyled(viewer.page,dir+"/"+id+"?root_id="+(moveFolder?targetFolderId:folderId));
       await expect(viewer.page.getByText(editedBody,{exact:true})).toBeVisible(opt);
       await viewer.page.reload({waitUntil:"load"});
       await expect(viewer.page.getByText(editedBody,{exact:true})).toBeVisible(opt);
       assert.deepEqual(await read(noteId),entity);assert.deepEqual(await read(folderId),parent);
-      await save("nested-folder-adoption-result",{boardId:id,folderId,noteId,version:entity.version,parentVersion:parent.version,
+      if(moveFolder){
+        assert.deepEqual(entity.payload,{...initialNote.payload,parentId:targetFolderId,version:2});
+        await navigateStyled(viewer.page,dir+"/"+id+"?root_id="+folderId);await expect(viewer.page.getByText(initialBody,{exact:true})).toHaveCount(0,opt);
+        assert.deepEqual(await read(noteId),entity);
+        await save("two-folder-adoption-result",{boardId:id,folderId,targetFolderId,noteId,version:entity.version,parentVersion:parent.version,oneBoard:true,oneNote:true,originalIds:true,oneFinalParent:true,independentMcp:true,independentViewerReload:true,secondTabDurableOp:true,actualUiMove:false,twoRestarts:true,exactTailReplay:true});
+      }else await save("nested-folder-adoption-result",{boardId:id,folderId,noteId,version:entity.version,parentVersion:parent.version,
         originalHierarchy:true,oneCommittedEdit:true,independentMcp:true,independentViewerReload:true,secondTabEdit:true,twoRestarts:true,exactTailReplay:true});
     }
     const directory=(await api(a,"boards")).body.boards;
@@ -190,6 +249,6 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     const denied=await mcp.callTool({name:"get_canvas_entity",arguments:{board_id:id,entity_id:entity.id}}).catch(()=>({isError:true}));
     assert.equal(denied.isError,true);
     await save("local-adoption-result",{boardId:id,requestReplay:true,tailResponseLostAndReplayed:true,secondTabEdit:true,processRestart:true,originalEntityId:entity.id,entityVersion:entity.version,oneBoard:true,oldRouteRedirect:true,deletedBoardCannotBeReadopted:true,deletedBoardReadDenied:true});
-    console.log(nestedFolder?"NESTED_FOLDER_ADOPTION_PASS":"LOCAL_ADOPTION_PASS",id,entity.version);
+    console.log(moveFolder?"TWO_FOLDER_ADOPTION_PASS":nestedFolder?"NESTED_FOLDER_ADOPTION_PASS":"LOCAL_ADOPTION_PASS",id,entity.version);
   }finally{releaseCommit?.();await b?.close();await mcp?.close()}
 }

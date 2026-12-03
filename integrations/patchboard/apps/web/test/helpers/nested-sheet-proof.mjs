@@ -239,6 +239,19 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     await expect(choice).toHaveCount(1,options);await choice.click();
     const ref=sourceEditor.locator(".page-ref").filter({hasText:remoteTitle});
     await expect(ref).toHaveCount(1,options);await expect(ref).toBeEnabled(options);
+    const hoverResults=[];
+    const assertPreview=async(p,chip,title,tag)=>{
+      await chip.hover();
+      const card=p.locator('[data-slot="hover-card-content"]').filter({hasText:remoteBody});
+      await expect(card).toBeVisible(options);
+      await expect(card.getByText(title,{exact:true})).toBeVisible(options);
+      await expect(card.getByText(remoteBody,{exact:true})).toBeVisible(options);
+      hoverResults.push({tag,title,snippet:remoteBody});
+      await p.screenshot({path:join(evidence,"diagnostics","page-reference-hover-"+tag+".png"),animations:"disabled"});
+      await p.mouse.move(1,1);await expect(card).toBeHidden(options);
+    };
+    await assertPreview(page,ref,remoteTitle,"before");
+
     const referenceMarkdown="["+remoteTitle+"](page://"+remotePage+")";
     await expect.poll(async()=>String((await get(child)).payload.content?.markdown??""),options).toContain(referenceMarkdown);
     const sourceAfter=await get(child);
@@ -289,6 +302,7 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     await navigateStyled(page,childUrl);
     const renamedRef=editor(page).locator(".page-ref").filter({hasText:renamedTitle});
     await expect(renamedRef).toHaveCount(1,options);await expect(renamedRef).toBeEnabled(options);
+    await assertPreview(page,renamedRef,renamedTitle,"after-rename");
     await renamedRef.click();
     await expect(page).toHaveURL(remoteUrl,options);await expect(editor(page)).toContainText(remoteBody,options);
     const breadcrumb=page.getByRole("navigation",{name:"Breadcrumb",exact:true});
@@ -299,7 +313,7 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     await expect(page).toHaveURL(remoteUrl,options);await expect(editor(page)).toContainText(remoteBody,options);
     await navigateStyled(other,childUrl);
     const viewerRenamed=editor(other).locator(".page-ref").filter({hasText:renamedTitle});
-    await expect(viewerRenamed).toBeEnabled(options);await viewerRenamed.click();
+    await expect(viewerRenamed).toBeEnabled(options);await assertPreview(other,viewerRenamed,renamedTitle,"viewer-reopen");await viewerRenamed.click();
     await expect(other).toHaveURL(remoteUrl,options);await other.reload({waitUntil:"load"});
     await expect(editor(other)).toContainText(remoteBody,options);
     await expect(other.getByRole("navigation",{name:"Breadcrumb",exact:true})).toContainText(renamedTitle,options);
@@ -309,6 +323,12 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
       sourceReferenceUnchanged:true,liveTitleResolved:true,ownerHistoryBackForward:true,ownerAndViewerBreadcrumb:true,
       independentMcp:true,moveReplay:true,exactUrlUnchanged:true});
     console.log("NESTED_SHEET_RENAME_MOVE_PASS",JSON.stringify({remotePage,nextFolder,version:moved.version}));
+    await navigateStyled(other,childUrl);
+    await assertPreview(other,viewerRenamed,renamedTitle,"viewer-after-destination-reload");
+    assert.deepEqual(await independentRead(remotePage),moved);assert.deepEqual(await independentRead(child),sourceAfter);
+    await save("nested-sheet-hover-result",{remotePage,hoverResults,originalReferenceMarkupUnchanged:true,independentViewer:true});
+    console.log("NESTED_SHEET_HOVER_PASS");
+
 
   } catch(error) {
     console.error("NESTED_SHEET_STAGE_FAILURE",JSON.stringify({stage,error:String(error)}));

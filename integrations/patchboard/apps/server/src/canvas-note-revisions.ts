@@ -22,6 +22,39 @@ function isRevisionNote(entity: CanvasEntity): boolean {
     (!Array.isArray(style.groupIds)||style.groupIds.length===0);
 }
 type RevisionTx=Parameters<Parameters<Db["serializableTransaction"]>[0]>[0];
+// No schema change: ordinary history keeps its original raw payload shape.
+// Only a deleted ordinary note in exactly one group uses the private tagged
+// snapshot envelope. Capture all live peer identities and their exact records
+// in the deletion transaction; never synthesize or modify a peer on restore.
+function restorableGroupId(entity:CanvasEntity):string|null{
+  const style=entity.payload.style;
+  if(!style||typeof style!=="object"||Array.isArray(style)||!Array.isArray(style.groupIds)||style.groupIds.length!==1)return null;
+  const groupId=style.groupIds[0];
+  if(typeof groupId!=="string"||! /^[A-Za-z0-9_-]{1,128}$/.test(groupId))return null;
+  if(!isRevisionNote({...entity,payload:{...entity.payload,style:{...style,groupIds:[]}}}))return null;
+  return groupId;
+}
+const stableRevisionValue=(value:unknown):unknown=>Array.isArray(value)?value.map(stableRevisionValue):
+  value!==null&&typeof value==="object"?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,stableRevisionValue(v)])):value;
+const revisionDigest=(value:unknown)=>createHash("sha256").update(JSON.stringify(stableRevisionValue(value))).digest("hex");
+type RevisionPeer={id:string;version:number;updatedBy:string;digest:string};
+async function groupedDeletionPeers(tx:RevisionTx,entity:CanvasEntity):Promise<RevisionPeer[]|null>{
+  const groupId=restorableGroupId(entity);
+  if(!groupId)return null;
+  const rows=await tx.all(app.canvasEntities.where({boardId:entity.boardId,deleted:false}));
+  const peers:RevisionPeer[]=[];
+  for(const row of rows){
+    if(row.id===jazzCanvasStorageId(entity.id))continue;
+    const peer=projectCanvasEntity(row),style=peer.payload.style;
+    if(!style||typeof style!=="object"||Array.isArray(style)||!Array.isArray(style.groupIds)||!style.groupIds.includes(groupId))continue;
+    if(restorableGroupId(peer)!==groupId||(peer.payload.parentId??null)!==(entity.payload.parentId??null)||
+      !Number.isSafeInteger(peer.version)||peer.version<1||peer.payload.version!==peer.version)return null;
+    peers.push({id:peer.id,version:peer.version,updatedBy:peer.updatedBy,digest:revisionDigest(peer.payload)});
+    if(peers.length>99)return null;
+  }
+  return peers.length?peers.sort((a,b)=>a.id.localeCompare(b.id)):null;
+}
+
 async function clearHistory(tx:RevisionTx,boardId:string,entityId:string){
   for(const row of await tx.all(app.canvasNoteRevisions.where({boardId,entityId})))tx.delete(app.canvasNoteRevisions,row.id);
 }
@@ -51,14 +84,17 @@ export async function recordNoteRevision(
   const head=await tx.one(app.canvasNoteRevisionHeads.where({id:entityId}));
   if(head&&(head.boardId!==entity.boardId||head.deleted))throw new CanvasPermissionDenied();
   if(head&&head.lastVersion!==entity.version)throw new CanvasConflict();
-  const supported=isRevisionNote(entity);
+  const groupedPeers=deleted&&!isRevisionNote(entity)?await groupedDeletionPeers(tx,entity):null;
+  const supported=isRevisionNote(entity)||groupedPeers!==null;
   const compatible=deleted||!nextPayload||(isRevisionNote({...entity,payload:nextPayload})&&
     (entity.payload.parentId??null)===(nextPayload.parentId??null));
   if(!supported&&!head)return false;
   const sequence=head?.nextSequence??1;
   if(supported&&compatible){
+    if(groupedPeers)await clearHistory(tx,entity.boardId,entityId);
+    const snapshot=groupedPeers?{kind:"grouped-deletion-v1",payload:entity.payload,peers:groupedPeers}:entity.payload;
     tx.insert(app.canvasNoteRevisions,{boardId:entity.boardId,entityId,sequence,snapshotVersion:entity.version,
-      snapshot:entity.payload,previousWriter:entity.updatedBy,savedBy:actorId,consumed:false},
+      snapshot,previousWriter:entity.updatedBy,savedBy:actorId,consumed:false},
       {id:uuidFromHash("dim0:note-revision:v1",entity.boardId,entityId,String(sequence))});
     for(const row of await tx.all(app.canvasNoteRevisions.where({boardId:entity.boardId,entityId})))
       if(row.sequence<=sequence-HISTORY_LIMIT)tx.delete(app.canvasNoteRevisions,row.id);
@@ -122,11 +158,18 @@ export async function restoreLatestNoteRevision(db: Db, input: {
     const revisions = await tx.all(app.canvasNoteRevisions.where({ boardId: input.boardId, entityId }));
     const revision = revisions.filter(row => !row.consumed).sort((a, b) => b.sequence - a.sequence)[0];
     if (!revision) throw new CanvasRevisionNotFound();
-    const payload = structuredClone(revision.snapshot) as CanvasPayload;
+    const saved=revision.snapshot as CanvasPayload;
+    const grouped=!!saved&&!Object.hasOwn(saved,"id")&&saved.kind==="grouped-deletion-v1";
+    const payload = structuredClone(grouped?saved.payload:saved) as CanvasPayload;
     validateCanvasPayload(input.boardId, "node", payload);
-    if (payload.id !== input.id || payload.type !== "note" || !isRevisionNote({
-      id: input.id, boardId: input.boardId, kind: "node", payload, version: revision.snapshotVersion, updatedBy: revision.previousWriter,
-    })) throw new CanvasInvalid("Incompatible note revision");
+    const savedEntity:CanvasEntity={id:input.id,boardId:input.boardId,kind:"node",payload,version:revision.snapshotVersion,updatedBy:revision.previousWriter};
+    if(payload.id!==input.id||payload.type!=="note")throw new CanvasInvalid("Incompatible note revision");
+    if(grouped){
+      if(live||!head.deleted||payload.version!==revision.snapshotVersion||
+        !Array.isArray(saved.peers)||!restorableGroupId(savedEntity))throw new CanvasRevisionNotFound();
+      const peers=await groupedDeletionPeers(tx,savedEntity);
+      if(!peers||revisionDigest(peers)!==revisionDigest(saved.peers))throw new CanvasRevisionNotFound();
+    }else if(!isRevisionNote(savedEntity))throw new CanvasInvalid("Incompatible note revision");
     if (live) {
       const current = projectCanvasEntity(live);
       if (!isRevisionNote(current)||current.id!==input.id||(current.payload.parentId ?? null) !== (payload.parentId ?? null) ||

@@ -11,7 +11,7 @@ import { adoptCapturedBoard, BoardAdoptionConflict, prepareBoardAdoptionSnapshot
 import { searchCanvasDocuments } from "../src/canvas-document.ts";
 import { reconcileBoardAdoptionTail } from "../src/board-adoption-reconcile.ts";
 import { readCanvasAsset } from "../src/canvas-assets.ts";
-import { CanvasConflict, CanvasInvalid, CanvasPermissionDenied, listCanvasEntities } from "../src/canvas-entity-service.ts";
+import { CanvasConflict, CanvasInvalid, CanvasPermissionDenied, listCanvasEntities, updateCanvasEntity } from "../src/canvas-entity-service.ts";
 
 process.env.JAZZ_APP_DIR = new URL("../../../packages/jazz-schema", import.meta.url).pathname;
 const uid = () => randomUUID();
@@ -420,4 +420,52 @@ test("reconciles one existing folder-nested note body with immutable parent and 
     await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...command,requestId:"stale_baseline"}),CanvasConflict);
     assert.deepEqual(await snapshot(),after);
   }finally{await server.close();await rm(path,{recursive:true,force:true});}
+});
+
+for(const stale of ["none","source","destination","note"])test("two-folder parent-only promotion tail: "+stale,async()=>{
+  const path=await mkdtemp(join(tmpdir(),"jazz-two-folder-tail-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();let server=await open();
+  const boardId=uid(),actorId=uid(),viewer=uid(),from=uid(),to=uid(),childId=uid();
+  const source=note(boardId,from,{version:1,style:{type:"folder"}}),destination=note(boardId,to,{version:1,style:{type:"folder"}});
+  const child=note(boardId,childId,{version:1,parentId:from,style:{type:"rectangle"},content:{markdown:"Keep exact content"}});
+  const entities=[source,destination,child].map(payload=>({kind:"node",payload}));
+  const initial={boardId,actorId,title:"Two folders",requestId:"initial",capturedSeq:4,entities};
+  const previous=entities.map(row=>({...row,version:1}));
+  const desired=entities.map(row=>row.payload.id===childId?{...row,payload:{...row.payload,parentId:to}}:row);
+  const input={initial,previousCapturedSeq:4,previous,capturedSeq:5,requestId:"move_tail",entities:desired};
+  const snapshot=async()=>{const db=server.db;return (await Promise.all([
+    db.all(app.canvasEntities.where({boardId})),db.all(app.canvasBatchReceipts.where({boardId})),db.all(app.boardAdoptionReceipts.where({boardId})),
+    db.all(app.canvasNoteRevisionHeads.where({boardId})),db.all(app.canvasNoteRevisions.where({boardId}))
+  ])).map(rows=>rows.sort((a,b)=>a.id.localeCompare(b.id)))};
+  try{
+    await adoptCapturedBoard(server.db,initial);
+    await server.db.insert(app.boardMembers,{boardId,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    const original=await listCanvasEntities(server.db,boardId,viewer);
+    assert.equal(original.length,3);
+    const mutate=(id,patch)=>desired.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...patch}}:row);
+    for(const bad of [
+      mutate(childId,{parentId:null}),mutate(childId,{parentId:uid()}),mutate(childId,{content:{markdown:"Changed body"}}),
+      mutate(from,{label:{markdown:"Changed folder"}}),mutate(childId,{properties:{}}),desired.slice(0,2),
+      [...desired.slice(0,2),desired[0]],mutate(childId,{style:{type:"rectangle",groupIds:["group"]}})
+    ]){const before=await snapshot();await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...input,entities:bad}),CanvasInvalid);assert.deepEqual(await snapshot(),before)}
+    if(stale!=="none"){
+      const id=stale==="source"?from:stale==="destination"?to:childId,row=original.find(row=>row.id===id);
+      await updateCanvasEntity(server.db,{boardId,actorId,id,expectedVersion:row.version,payload:{...row.payload,label:{markdown:"Independent change"}}});
+      const before=await snapshot();await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,input),CanvasConflict);
+      assert.deepEqual(await snapshot(),before);return;
+    }
+    const beforeDenied=await snapshot();
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...input,initial:{...initial,actorId:viewer}}),CanvasPermissionDenied);
+    assert.deepEqual(await snapshot(),beforeDenied);
+    const result=await reconcileBoardAdoptionTail(server.db,input);assert.equal(result.replayed,false);
+    const rows=await listCanvasEntities(server.db,boardId,viewer),moved=rows.find(row=>row.id===childId);
+    assert.equal(rows.length,3);assert.equal(moved.version,2);assert.equal(moved.updatedBy,actorId);
+    assert.deepEqual(moved.payload,{...child,parentId:to,version:2});
+    for(const id of [from,to])assert.deepEqual(rows.find(row=>row.id===id),original.find(row=>row.id===id));
+    const after=await snapshot();await server.close();server=await open();
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,input),{...result,replayed:true});
+    assert.deepEqual(await snapshot(),after);assert.deepEqual(await listCanvasEntities(server.db,boardId,viewer),rows);
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...input,requestId:"stale_again"}),CanvasConflict);
+    assert.deepEqual(await snapshot(),after);
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
 });

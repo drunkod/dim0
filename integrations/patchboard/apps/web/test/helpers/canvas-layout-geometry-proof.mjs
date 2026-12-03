@@ -102,7 +102,18 @@ export async function canvasLayoutGeometryProof({owner,viewer,board,origin,api,a
     const before=await measure();measurement=before;
     await page.screenshot({path:join(evidence,"diagnostics","layout-geometry-before.png")});
 
+    const beforeGroup=await snapshot(),groupId=randomUUID();
+    const groupTargets=beforeGroup.filter(row=>specs.slice(0,2).some(spec=>spec.id===row.id));
+    const groupCmd={entities:groupTargets.map(row=>({entity_id:row.id,expected_version:row.version})),mode:"group",group_id:groupId,request_id:randomUUID()};
+    const groupReceipt=await call(ownerClient,"group_canvas_entities",groupCmd);
+    assert.deepEqual(await call(ownerClient,"group_canvas_entities",groupCmd),{...groupReceipt,replayed:true});
     const allBefore=await snapshot();
+    for(const row of allBefore){
+      const old=beforeGroup.find(other=>other.id===row.id);
+      if(groupTargets.some(target=>target.id===row.id))assert.deepEqual(row.payload,{...old.payload,version:old.version+1,style:{...old.payload.style,groupIds:[groupId]}});
+      else assert.deepEqual(row,old);
+    }
+    await pause(450);assert.deepEqual(await geometry(),manual);
     const initial=await Promise.all([...specs,folderSpec].map(s=>read(s.id)));
     const input={entities:initial.slice(0,2).concat(initial[3]).map(e=>({entity_id:e.id,expected_version:e.version})),direction:"LR",request_id:randomUUID()};
     const trace=await page.evaluate(()=>{
@@ -197,6 +208,30 @@ export async function canvasLayoutGeometryProof({owner,viewer,board,origin,api,a
     result.reloaded=reloaded;result.cameraTrace=cameraTrace;result.cameraPreserved=true;
     await save("canvas-layout-geometry-result",result);
     await writeFile(join(evidence,"diagnostics","canvas-layout-geometry-result.json"),JSON.stringify(result,null,2));
+    stage="grouped subset ungroup and reload";
+    const grouped=await Promise.all(groupTargets.map(row=>read(row.id)));
+    assert.deepEqual(grouped.map(row=>row.payload.style.groupIds),[[groupId],[groupId]]);
+    const ungroupCmd={entities:grouped.map(row=>({entity_id:row.id,expected_version:row.version})),mode:"ungroup",group_id:groupId,request_id:randomUUID()};
+    const ungroupReceipt=await call(ownerClient,"group_canvas_entities",ungroupCmd);
+    assert.deepEqual(await call(ownerClient,"group_canvas_entities",ungroupCmd),{...ungroupReceipt,replayed:true});
+    const ungrouped=await snapshot();
+    for(const row of ungrouped){
+      const old=afterCommit.find(other=>other.id===row.id);
+      if(grouped.some(target=>target.id===row.id)){
+        assert.equal(row.version,old.version+1);
+        assert.deepEqual(row.payload,{...old.payload,version:row.version,style:{...old.payload.style,groupIds:[]}});
+      }else assert.deepEqual(row,old);
+    }
+    await pause(1900);assert.deepEqual(await geometry(),manual);
+    const ungroupedGeometry=await measure();assert.ok(ungroupedGeometry.every((row,i)=>physicalMatch(row.card,reloaded[i].card)));
+    await navigateStyled(page,page.url());for(const title of titles)await expect(title).toBeVisible(opt);
+    await expect.poll(async()=>close((await geometry()).z,manual.z,1e-5)&&close((await geometry()).x,manual.x,1e-3)&&close((await geometry()).y,manual.y,1e-3),opt).toBe(true);
+    const finalGeometry=await measure();assert.ok(finalGeometry.every((row,i)=>physicalMatch(row.card,ungroupedGeometry[i].card)));
+    assert.deepEqual(await snapshot(),ungrouped);
+    await page.screenshot({path:join(evidence,"diagnostics","group-layout-ungroup-reload.png")});
+    await save("canvas-group-layout-lifecycle-result",{folderId,groupId,selected:groupTargets.map(row=>row.id),groupReceipt,receipt,ungroupReceipt,
+      previewNoWrites:true,exactReplays:true,unrelatedNeighborAndLinksUnchanged:true,groupMembershipRemoved:true,viewerCameraPreserved:true,committedGeometryReloaded:true,independentMcp:true});
+    console.log("CANVAS_GROUP_LAYOUT_LIFECYCLE_PASS");
     stage="rectangle raster and post-layout mini-app growth";
     const growthFolder=randomUUID(),rectId=randomUUID(),miniId=randomUUID(),miniTitle="Measured growing mini-app";
     const growthParent=await call(ownerClient,"create_folder",{id:growthFolder,title:"Rectangle and growing runtime fixture",x:1600,y:0});
