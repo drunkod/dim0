@@ -7,12 +7,12 @@ import {navigateStyled} from "./styled-navigation.mjs";
 /** Prove offline size drafts replay once or remain recoverable after a version conflict. */
 export async function offlineSizeProof({owner,editor,viewer,board,origin,api,authorize,connect,success,save,evidence,restartEditor}){
   const options={timeout:30000},boardUrl=origin+"/boards/"+board;
-  const successfulId=randomUUID(),conflictId=randomUUID();
-  const successfulTitle="Offline size success note",conflictTitle="Offline size conflict note";
-  const successfulBody="Original success body",conflictBody="Original conflict body";
+  const successfulId=randomUUID(),conflictId=randomUUID(),deniedId=randomUUID();
+  const successfulTitle="Offline size success note",conflictTitle="Offline size conflict note",deniedTitle="Offline size downgrade note";
+  const successfulBody="Original success body",conflictBody="Original conflict body",deniedBody="Original downgrade body";
   const trace=[],offlineWrites=[],unexpectedWrites=[],requests=new Map(),clients=[];
   let disconnected=false,measuring=false;
-  let page=editor.page,stage="invite editor and viewer",successfulBaseline,conflictBaseline,successRow,conflictPendingRow,conflictRow,error;
+  let page=editor.page,stage="invite editor and viewer",successfulBaseline,conflictBaseline,successRow,conflictPendingRow,conflictRow,deniedBaseline,deniedPending,deniedRow,error;
 
   const attachTrace=target=>{
     target.on("request",request=>{
@@ -22,7 +22,7 @@ export async function offlineSizeProof({owner,editor,viewer,board,origin,api,aut
       if(measuring&&request.method()!=="GET"&&url.pathname.startsWith("/patchboard-private/api/canvas/")&&url.pathname!=="/patchboard-private/api/canvas/format"&&url.pathname!=="/patchboard-private/api/canvas/presence")unexpectedWrites.push({path:url.pathname,method:request.method()});
       if(request.method()!=="POST"||url.pathname!=="/patchboard-private/api/canvas/format")return;
       let payload;try{payload=request.postDataJSON()}catch{return;}
-      if(![successfulId,conflictId].includes(payload.entity_id))return;
+      if(![successfulId,conflictId,deniedId].includes(payload.entity_id))return;
       const entry={path:url.pathname,payload:structuredClone(payload),at:new Date().toISOString()};
       requests.set(request,entry);trace.push(entry);
     });
@@ -47,7 +47,7 @@ export async function offlineSizeProof({owner,editor,viewer,board,origin,api,aut
       });
       return rows.sort((a,b)=>a.entityId.localeCompare(b.entityId));
     }finally{db.close();}
-  },{boardId:board,accountId:editor.identity.accountId,ids:[successfulId,conflictId]});
+  },{boardId:board,accountId:editor.identity.accountId,ids:[successfulId,conflictId,deniedId]});
   const role=async target=>{
     const result=await api(target,"canvas?board_id="+board);assert.equal(result.status,200);return result.body.role;
   };
@@ -120,10 +120,12 @@ export async function offlineSizeProof({owner,editor,viewer,board,origin,api,aut
     const ownerClient=await connect(await authorize(owner,board,"board:read board:write","Offline size fixture owner"));clients.push(ownerClient);
     const editorClient=await connect(await authorize(editor,board,"board:read board:write","Offline size fixture editor"));clients.push(editorClient);
 
-    stage="owner creates two independent ordinary Markdown fixtures";
+    stage="owner creates three independent ordinary Markdown fixtures";
     await call(ownerClient,"write_note",{id:successfulId,title:successfulTitle,markdown:successfulBody,note_type:"rectangle",x:40,y:40});
     await call(ownerClient,"write_note",{id:conflictId,title:conflictTitle,markdown:conflictBody,note_type:"rectangle",x:280,y:40});
-    successfulBaseline=await readEntity(ownerClient,successfulId);conflictBaseline=await readEntity(ownerClient,conflictId);
+    await call(ownerClient,"write_note",{id:deniedId,title:deniedTitle,markdown:deniedBody,note_type:"rectangle",x:520,y:40});
+    successfulBaseline=await readEntity(ownerClient,successfulId);conflictBaseline=await readEntity(ownerClient,conflictId);deniedBaseline=await readEntity(ownerClient,deniedId);
+    assert.equal(deniedBaseline.version,1);assert.equal(deniedBaseline.payload.content.markdown,deniedBody);
     for(const [entity,title,body,position] of [[successfulBaseline,successfulTitle,successfulBody,{x:40,y:40}],[conflictBaseline,conflictTitle,conflictBody,{x:280,y:40}]]){
       assert.equal(entity.version,1);assert.equal(entity.payload.label.markdown,title);assert.equal(entity.payload.content.markdown,body);
       assert.equal(entity.payload.style.type,"rectangle");assert.deepEqual(positionOf(entity),position);
@@ -258,12 +260,54 @@ export async function offlineSizeProof({owner,editor,viewer,board,origin,api,aut
     assert.deepEqual(await readEntity(ownerClient,conflictId),remote);
     await page.screenshot({path:join(evidence,"offline-size-conflict-reloaded.png"),animations:"disabled"});
 
+    stage="refresh downloaded copy and save a new size before downgrade";
+    await navigateStyled(page,boardUrl);
+    const refreshDenied=page.waitForResponse(response=>response.url().includes("/patchboard-private/api/canvas?board_id="+board)&&response.request().method()==="GET");
+    await page.getByRole("button",{name:"Refresh offline copy",exact:true}).click();assert.equal((await refreshDenied).status(),200);
+    await expect(page.getByRole("button",{name:"Refresh offline copy",exact:true})).toBeEnabled(options);
+    await navigateStyled(page,origin+"/offline");
+    disconnected=true;await setOffline(page,true);
+    page=await restartEditor(true);editor.page=page;attachTrace(page);await openOfflineBoard(page);
+    const deniedArticle=await articleFor(page,deniedId,deniedTitle,deniedBody);
+    await assertSizeDraft(deniedArticle,560,280);
+    deniedPending=journalRow(await readJournal(page),deniedId);
+    assert.ok(deniedPending);assert.equal(deniedPending.state,"pending");assert.equal(deniedPending.expectedVersion,deniedBaseline.version);
+    assert.deepEqual(deniedPending.patch,{size:{width:560,height:280}});
+    assert.deepEqual(await readEntity(ownerClient,deniedId),deniedBaseline);
+    const members=await api(owner.page,"members?board_id="+board);assert.equal(members.status,200);
+    const member=members.body.members.find(row=>row.id===editor.identity.accountId);assert.ok(member);assert.equal(member.role,"editor");assert.ok(Number.isInteger(member.role_version));
+    const changed=await api(owner.page,"members/role",{board_id:board,user_id:member.id,role:"viewer",expected_version:member.role_version,request_id:randomUUID()});
+    assert.equal(changed.status,200);assert.equal(changed.body.assigned_role,"viewer");
+    page=await restartEditor(true);editor.page=page;attachTrace(page);await openOfflineBoard(page);
+    const deniedRestored=await articleFor(page,deniedId,deniedTitle,deniedBody);
+    await expect(deniedRestored.getByText("Draft size: 560, 280",{exact:true})).toBeVisible(options);
+    assert.deepEqual(journalRow(await readJournal(page),deniedId),deniedPending);
+    assert.equal(trace.filter(entry=>entry.payload.entity_id===deniedId).length,0);
+    stage="downgraded Viewer reconnect retains size with zero format requests";
+    disconnected=false;await setOffline(page,false);
+    await expect.poll(()=>role(page),options).toBe("viewer");
+    await expect.poll(async()=>journalRow(await readJournal(page),deniedId)?.state,options).toBe("conflict");
+    await navigateStyled(page,origin+"/offline/"+board);
+    const deniedRecovered=await articleFor(page,deniedId,deniedTitle,deniedBody);
+    await expect(deniedRecovered.getByText("Draft needs attention",{exact:true})).toBeVisible(options);
+    await expect(deniedRecovered.getByText("Draft size: 560, 280",{exact:true})).toBeVisible(options);
+    await expect(deniedRecovered.getByRole("button",{name:"Resize offline note",exact:true})).toHaveCount(0,options);
+    deniedRow=journalRow(await readJournal(page),deniedId);assert.ok(deniedRow);
+    assert.equal(deniedRow.requestId,deniedPending.requestId);assert.equal(deniedRow.expectedVersion,deniedPending.expectedVersion);assert.deepEqual(deniedRow.patch,deniedPending.patch);
+    await navigateStyled(page,origin+"/offline/"+board);
+    const deniedReloaded=await articleFor(page,deniedId,deniedTitle,deniedBody);
+    await expect(deniedReloaded.getByText("Draft size: 560, 280",{exact:true})).toBeVisible(options);
+    assert.deepEqual(journalRow(await readJournal(page),deniedId),deniedRow);
+    assert.equal(trace.filter(entry=>entry.payload.entity_id===deniedId).length,0);
+    assert.deepEqual(await readEntity(ownerClient,deniedId),deniedBaseline);
+    await page.screenshot({path:join(evidence,"offline-size-downgrade-recovered.png"),animations:"disabled"});
+    await save("offline-size-downgrade-result",{passed:true,deniedId,requestId:deniedRow.requestId,state:deniedRow.state,formatWrites:0,version:deniedBaseline.version,canonicalSize:sizeOf(deniedBaseline),draftSize:deniedRow.patch.size});
     assert.deepEqual(offlineWrites,[]);assertNoOtherPrivateMutations();
     const result={boardId:board,successfulId,conflictId,successVersionBefore:1,successVersionAfter:saved.version,
       successRequestId:successRow.requestId,successFormatCount:trace.filter(entry=>entry.payload.entity_id===successfulId).length,
       conflictRequestId:conflictRow.requestId,conflictState:conflictRow.state,remoteConflictVersion:remote.version,
       viewerNoResizeControl:true,offlineRestart:true,noPrivateWritesOffline:true,noWritesOpeningNote:true,
-      successSizePreservedBodyAndPosition:true,conflictingSizeRecoverable:true,noRebaseOrRetry:true};
+      successSizePreservedBodyAndPosition:true,conflictingSizeRecoverable:true,noRebaseOrRetry:true,downgradedViewerZeroFormatWrites:true,deniedDraftRecoverable:true};
     await save("offline-size-result",result);
     console.log("OFFLINE_SIZE_PASS",JSON.stringify(result));
     return result;
@@ -275,6 +319,6 @@ export async function offlineSizeProof({owner,editor,viewer,board,origin,api,aut
       const cdp=target===editor.page?editor.offlineCdp:networkSessions.get(target);
       if(cdp)await cdp.send("Network.emulateNetworkConditions",{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1}).catch(()=>{});
     }
-    await save("offline-size-trace",{stage,boardId:board,successfulId,conflictId,successfulBaseline,conflictBaseline,successRow,conflictPendingRow,conflictRow,requests:trace,offlineWrites,unexpectedWrites,error:error?.message??null});
+    await save("offline-size-trace",{stage,boardId:board,successfulId,conflictId,successfulBaseline,conflictBaseline,successRow,conflictPendingRow,conflictRow,deniedId,deniedBaseline,deniedPending,deniedRow,requests:trace,offlineWrites,unexpectedWrites,error:error?.message??null});
   }
 }
