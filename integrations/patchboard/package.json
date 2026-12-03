@@ -33,6 +33,7 @@
     "test:native:sashai-presentation": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --presentation",
     "test:native:row-editing": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --row-editing",
     "test:native:ui-regressions": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --ui-regressions",
+    "test:native:assistant-context-compaction": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --assistant-context-compaction",
     "test:native:scoped-canvas-discovery": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --scoped-canvas-discovery",
     "test:native:canvas-page-transport": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --canvas-page-transport",
     "test:native:viewport-vision": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --viewport-vision",
