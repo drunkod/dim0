@@ -1,0 +1,27 @@
+{
+  "directReturn": true,
+  "zeroJoinBeforeAccept": true,
+  "anonymousPreview": true,
+  "roleUpgradeOnly": true,
+  "reusableReplay": true,
+  "revokedDenied": true,
+  "stages": [
+    {
+      "stage": "direct return after signup",
+      "joins": 0,
+      "members": 1
+    },
+    {
+      "stage": "explicit viewer acceptance",
+      "joins": 1,
+      "members": 2,
+      "roleVersion": 1
+    },
+    {
+      "stage": "upgrade then viewer replay and revoked refusal",
+      "joins": 4,
+      "members": 2,
+      "roleVersion": 2
+    }
+  ]
+}

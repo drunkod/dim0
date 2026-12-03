@@ -84,6 +84,49 @@ export async function noteRevisionProof({owner,viewer,board,origin,api,authorize
       }
     }
     await save("grouped-note-revision-result",{results});
+    const linkedResults=[];
+    for(const competing of [false,true]){
+      const noteId=randomUUID(),peerId=randomUUID(),linkId=randomUUID(),get=entity_id=>reader.callTool({name:"get_canvas_entity",arguments:{board_id:board,entity_id}}).then(success);
+      await call("write_note",{id:noteId,title:"Linked saved note",markdown:"Saved linked body",note_type:"rectangle",x:20,y:90});
+      await call("write_note",{id:peerId,title:"Linked peer",markdown:"Peer unchanged",note_type:"rectangle",x:440,y:90});
+      await call("link_notes",{id:linkId,source_id:peerId,target_id:noteId,label:"Original reference"});
+      const original=await get(noteId),peer=await get(peerId),link=await get(linkId);
+      const approved={board_id:board,entity_id:noteId,expected_version:original.version,incident_link:{entity_id:linkId,expected_version:link.version}};
+      const denied=await api(other,"canvas/delete",approved);assert.equal(denied.status,403);
+      assert.equal((await api(page,"canvas/delete",{...approved,incident_link:undefined})).status,409);
+      const stale={...approved,incident_link:{...approved.incident_link,expected_version:link.version+1}};
+      assert.equal((await api(page,"canvas/delete",stale)).status,409);
+      assert.deepEqual(await get(noteId),original);assert.deepEqual(await get(linkId),link);
+      const removed=await writer.callTool({name:"delete_canvas_entity",arguments:approved}).then(success);
+      assert.equal(removed.id,noteId);assert.equal(removed.deleted,true);
+      assert.equal(await get(noteId),null);assert.equal(await get(linkId),null);
+      assert.deepEqual(await get(peerId),peer);
+      if(competing)await call("patch_canvas_entity",{entity_id:peerId,expected_version:peer.version,request_id:randomUUID(),field_patch:{content_markdown:"Competing endpoint edit"}});
+      const fixed=await get(peerId);
+      const command={board_id:board,entity_id:noteId,expected_version:original.version+1,request_id:randomUUID()};
+      assert.equal((await api(other,"canvas/restore-latest",command)).status,403);
+      if(competing){
+        assert.equal((await api(page,"canvas/restore-latest",command)).status,409);
+        assert.equal((await writer.callTool({name:"restore_latest_note_revision",arguments:command})).isError,true);
+        assert.equal(await get(noteId),null);assert.equal(await get(linkId),null);
+        linkedResults.push({competing:true,conflict:true,zeroPartialWrites:true,peerUnchanged:true});
+      }else{
+        const result=await writer.callTool({name:"restore_latest_note_revision",arguments:command}).then(success);
+        assert.deepEqual(result.entity,{...original,version:original.version+2,payload:{...original.payload,version:original.version+2}});
+        const revived=await get(linkId);
+        assert.deepEqual(revived,{...link,version:link.version+2,payload:{...link.payload,version:link.version+2}});
+        assert.deepEqual(await get(noteId),result.entity);
+        const replay=await api(page,"canvas/restore-latest",command);assert.equal(replay.status,200);assert.deepEqual(replay.body,{...result,replayed:true});
+        assert.deepEqual(await get(linkId),revived);
+        await navigateStyled(other,origin+"/boards/"+board+"?center="+noteId);
+        await expect(other.locator("[data-canvas-host]")).toBeVisible({timeout:30000});
+        assert.deepEqual(await get(noteId),result.entity);assert.deepEqual(await get(linkId),revived);
+        linkedResults.push({competing:false,noteId,linkId,noteVersion:result.entity.version,linkVersion:revived.version,exactReplay:true,independentMcp:true,originalReferences:true});
+      }
+      assert.deepEqual(await get(peerId),fixed);
+    }
+    await save("linked-note-revision-result",{results:linkedResults,viewerDenied:true,unapprovedDeleteDenied:true,staleConnectorDenied:true});
+    console.log("LINKED_NOTE_REVISION_PASS");
     console.log("GROUPED_NOTE_REVISION_PASS");
     console.log("NOTE_REVISION_PROOF_PASS");
   }finally{if(reader)await reader.close();await writer.close();}

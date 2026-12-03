@@ -1,0 +1,9 @@
+{
+  "phase": "returning",
+  "status": 200,
+  "elapsedMs": 6,
+  "signedIn": true,
+  "hasId": true,
+  "hasAccount": true,
+  "accountMatches": true
+}

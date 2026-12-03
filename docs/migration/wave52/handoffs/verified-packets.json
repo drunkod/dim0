@@ -1,0 +1,160 @@
+{
+  "base": "73b323ab152663b9cb5259f3bc95a7cccd117b7d",
+  "review_base": "e40f6f1c71776654aa847c514f3e3a3d82390e5e",
+  "initialWorkers": 10,
+  "corrections": 3,
+  "uniqueFinalFiles": 26,
+  "packets": [
+    {
+      "packet": "01-linked-note-revision-transaction",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "integrations/patchboard/apps/server/src/canvas-note-revisions.ts": "9aa1ea99cb6a6d7692ea872bfb49c1ae447fa33a727563500b89ef31134b0a83",
+        "integrations/patchboard/apps/server/src/canvas-entity-service.ts": "30ee520403e59ccaf4cb3472261e3fa79979e58f8d6602403e4f7f5b1d304332",
+        "integrations/patchboard/apps/server/src/private-board-routes.ts": "4ef57a146a3dc84d07259687f67c22037423c35f5518a2c070423704c5df4e47",
+        "integrations/patchboard/apps/server/src/private-mcp.ts": "039384a875d6c7ac93989b29722ec0c8acfc552b366e780df2d0f21ba5aea6c1",
+        "webui/src/features/agent/jazz/board-tools.ts": "908eda69ce49c51bd7b0a2d8be263e42e089704a2ec65d790ed8572759bb0945",
+        "webui/src/features/board/jazz/jazz-canvas-api.ts": "0c853bd0dc08ae7863322a74db940b91fd470835d8f4e527e82f841fcf0c9dca",
+        "webui/src/features/agent/components/chat/tool-confirm-dialog.tsx": "06492071025cf232fa799e26b5e2fb3462e13e84202b1f29f3cbf1ad18d0e670"
+      }
+    },
+    {
+      "packet": "02-linked-restore-regressions",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "integrations/patchboard/apps/server/test/canvas-note-revisions.test.mjs": "cc932ea927e07f8249eb4a7b92ac75f205644093316a5485ec30792edfe0f9b0",
+        "integrations/patchboard/apps/web/test/helpers/note-revision-proof.mjs": "2f0dff16d04e2d437811027c441e91bd429bce8df1494e83cec5849e154cbe7a",
+        "webui/src/features/agent/jazz/board-tools.test.ts": "9f0ae2da27c304d4e3704cd90fc1eb6ec2dfb78bf24b68f83073bcb3f6a16a93"
+      }
+    },
+    {
+      "packet": "03-invite-return-and-explicit-review",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "webui/src/features/signin/components/passkey-form.tsx": "bceaab9bd8d403078fd918ed3f83aa1565238a269da8a9d82b3289955d7b1068",
+        "webui/src/features/board/jazz/jazz-invite-landing-page.tsx": "e7612e7db8088eb813ea474e5f6744c2b720ed0c0eb1912903b6b86f4b337e30"
+      }
+    },
+    {
+      "packet": "04-invitation-role-and-original-fixture",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "integrations/patchboard/apps/server/test/bearer-invite-role-version.test.mjs": "ff56dd1b5a673fbfd5f7582c0a3a505eaa87aabd4094bbb78d7d4a9d73761d30",
+        "integrations/patchboard/apps/web/test/native-invitation-proof.mjs": "6e342881cb97f8d4bd5c670510460e2f4f7271e887505d1bee762e9f5e151820"
+      }
+    },
+    {
+      "packet": "05-global-chat-closure-review",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "docs/migration/wave52/117-closure-review.md": "f010a456fc32555f42cf509461b89746d4e5b0ac2d0500db76543daae2111944"
+      }
+    },
+    {
+      "packet": "06-assistant-attachment-context-review",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "docs/migration/wave52/81-attachment-context-review.md": "ab0c657bbf8ee54e0c6d2bd6b167f1a397e2223bba76f4da4da478072a4eae83"
+      }
+    },
+    {
+      "packet": "07-session-route-observation",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "integrations/patchboard/apps/web/test/helpers/wave52-session-proof.mjs": "596aa21e4a6c78a31a6ac9fb7ecc5e94499486b4944f254ce4ea035b87ce8660"
+      }
+    },
+    {
+      "packet": "08-private-board-visibility-matrix",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "integrations/patchboard/apps/web/test/helpers/wave52-visibility-proof.mjs": "34e8556d190a695d5abbe722c1528b17a26155dd56a853bf97b8800a27784dbd",
+        "docs/migration/wave52/133-visibility-contract.md": "566b42ab6cf3f370c9f4584b5984c6f7594bc4ae9a8eaa772581d75c43a208d3"
+      }
+    },
+    {
+      "packet": "09-live-provider-boundary",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "docs/migration/wave52/57-59-live-provider.md": "14366d115d91d30d06ccf45360837c35708e7457cb7e15603499e87e0b516b96"
+      }
+    },
+    {
+      "packet": "10-compact-identity-mockup-and-shared-gate",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "integrations/patchboard/apps/web/test/helpers/wave52-invitation-proof.mjs": "326071060982b8579f3e11d5b33db7eef3161aaf436915b0612dc9f713960e3d",
+        "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "22a2f6f423ce7ba134454d43dfeeb3845e7a6cae40ef3b72ac26cdce9a8390e7",
+        "integrations/patchboard/package.json": "a0c2dabe2aa987c061edca5ed5e4b95d6fb416b37ac470ae8f6c373583b468bb",
+        ".github/workflows/patchboard-jazz.yml": "55eb7fdbeec54bce66b1a2f58004508db2c93cd62b75d71abcb3143f1b66bec3",
+        "docs/migration/wave52/compact-shape-review.html": "2243c6676c20613312b28cff71205d6cf67bbd0884c2ed71f621e500dcce1287",
+        "docs/migration/wave52/compact-shape-source.png": "f33a70442e5c8aa0f3c0587a716a55f171fc93e98dddf2a27be002b5d63fce91"
+      }
+    },
+    {
+      "packet": "11-exact-optional-and-submit-fence",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "integrations/patchboard/apps/server/src/private-board-routes.ts": "13116cc512d03c54cc0e2489b5b5df59b52654022b2d08795357e85dd8fabba6",
+        "integrations/patchboard/apps/server/src/private-mcp.ts": "3f9675b91d5777ba015cf665cfddcf79f7e6f93c0407d9e380e065d270dd7756",
+        "integrations/patchboard/apps/server/src/canvas-entity-service.ts": "1c36cc4e7d760074f52b28877de03a5d734473a128afbeb10cb162ec65886cb5"
+      }
+    },
+    {
+      "packet": "12-invite-readonly-document-navigation",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "30716f28d6f4417bdb201329703940cb636869985a25e955bab6c73892569d4d",
+        "integrations/patchboard/apps/web/test/helpers/wave52-invitation-proof.mjs": "9ccb0e9eee35edde159b0b9c74b56e66bfffb124b72da1637fb4a92b42924029"
+      }
+    },
+    {
+      "packet": "13-real-built-css-transport",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "integrations/patchboard/apps/web/test/helpers/wave52-invitation-proof.mjs": "10502d64263aef9b35826e464b8c272549175a8aad9d4a5696ea03e004e09178"
+      }
+    }
+  ],
+  "finalHashes": {
+    "integrations/patchboard/apps/server/src/canvas-note-revisions.ts": "9aa1ea99cb6a6d7692ea872bfb49c1ae447fa33a727563500b89ef31134b0a83",
+    "integrations/patchboard/apps/server/src/canvas-entity-service.ts": "1c36cc4e7d760074f52b28877de03a5d734473a128afbeb10cb162ec65886cb5",
+    "integrations/patchboard/apps/server/src/private-board-routes.ts": "13116cc512d03c54cc0e2489b5b5df59b52654022b2d08795357e85dd8fabba6",
+    "integrations/patchboard/apps/server/src/private-mcp.ts": "3f9675b91d5777ba015cf665cfddcf79f7e6f93c0407d9e380e065d270dd7756",
+    "webui/src/features/agent/jazz/board-tools.ts": "908eda69ce49c51bd7b0a2d8be263e42e089704a2ec65d790ed8572759bb0945",
+    "webui/src/features/board/jazz/jazz-canvas-api.ts": "0c853bd0dc08ae7863322a74db940b91fd470835d8f4e527e82f841fcf0c9dca",
+    "webui/src/features/agent/components/chat/tool-confirm-dialog.tsx": "06492071025cf232fa799e26b5e2fb3462e13e84202b1f29f3cbf1ad18d0e670",
+    "integrations/patchboard/apps/server/test/canvas-note-revisions.test.mjs": "cc932ea927e07f8249eb4a7b92ac75f205644093316a5485ec30792edfe0f9b0",
+    "integrations/patchboard/apps/web/test/helpers/note-revision-proof.mjs": "2f0dff16d04e2d437811027c441e91bd429bce8df1494e83cec5849e154cbe7a",
+    "webui/src/features/agent/jazz/board-tools.test.ts": "9f0ae2da27c304d4e3704cd90fc1eb6ec2dfb78bf24b68f83073bcb3f6a16a93",
+    "webui/src/features/signin/components/passkey-form.tsx": "bceaab9bd8d403078fd918ed3f83aa1565238a269da8a9d82b3289955d7b1068",
+    "webui/src/features/board/jazz/jazz-invite-landing-page.tsx": "e7612e7db8088eb813ea474e5f6744c2b720ed0c0eb1912903b6b86f4b337e30",
+    "integrations/patchboard/apps/server/test/bearer-invite-role-version.test.mjs": "ff56dd1b5a673fbfd5f7582c0a3a505eaa87aabd4094bbb78d7d4a9d73761d30",
+    "integrations/patchboard/apps/web/test/native-invitation-proof.mjs": "6e342881cb97f8d4bd5c670510460e2f4f7271e887505d1bee762e9f5e151820",
+    "docs/migration/wave52/117-closure-review.md": "f010a456fc32555f42cf509461b89746d4e5b0ac2d0500db76543daae2111944",
+    "docs/migration/wave52/81-attachment-context-review.md": "ab0c657bbf8ee54e0c6d2bd6b167f1a397e2223bba76f4da4da478072a4eae83",
+    "integrations/patchboard/apps/web/test/helpers/wave52-session-proof.mjs": "596aa21e4a6c78a31a6ac9fb7ecc5e94499486b4944f254ce4ea035b87ce8660",
+    "integrations/patchboard/apps/web/test/helpers/wave52-visibility-proof.mjs": "34e8556d190a695d5abbe722c1528b17a26155dd56a853bf97b8800a27784dbd",
+    "docs/migration/wave52/133-visibility-contract.md": "566b42ab6cf3f370c9f4584b5984c6f7594bc4ae9a8eaa772581d75c43a208d3",
+    "docs/migration/wave52/57-59-live-provider.md": "14366d115d91d30d06ccf45360837c35708e7457cb7e15603499e87e0b516b96",
+    "integrations/patchboard/apps/web/test/helpers/wave52-invitation-proof.mjs": "10502d64263aef9b35826e464b8c272549175a8aad9d4a5696ea03e004e09178",
+    "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "30716f28d6f4417bdb201329703940cb636869985a25e955bab6c73892569d4d",
+    "integrations/patchboard/package.json": "a0c2dabe2aa987c061edca5ed5e4b95d6fb416b37ac470ae8f6c373583b468bb",
+    ".github/workflows/patchboard-jazz.yml": "55eb7fdbeec54bce66b1a2f58004508db2c93cd62b75d71abcb3143f1b66bec3",
+    "docs/migration/wave52/compact-shape-review.html": "2243c6676c20613312b28cff71205d6cf67bbd0884c2ed71f621e500dcce1287",
+    "docs/migration/wave52/compact-shape-source.png": "f33a70442e5c8aa0f3c0587a716a55f171fc93e98dddf2a27be002b5d63fce91"
+  }
+}

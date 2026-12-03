@@ -1,0 +1,12 @@
+{
+  "missingSnapshot": true,
+  "staleRejected": true,
+  "viewerDenied": true,
+  "viewerToolAbsent": true,
+  "replay": true,
+  "deletedHidden": true,
+  "originalId": true,
+  "independentMcp": true,
+  "httpSharedReceipt": true,
+  "version": 5
+}
