@@ -5,15 +5,15 @@ import type { StorageEngine } from "../persist/local/engine"
 import { IndexedDbEngine } from "../persist/local/indexeddb-engine"
 import type { JazzBoardReplicaRecord } from "../persist/local/idb"
 import { currentJazzIdentity } from "./jazz-auth-client"
-import { JazzCanvasApiError,loadJazzCanvas,patchJazzCanvasMarkdown,type JazzCanvasRecord,type JazzCanvasSnapshot } from "./jazz-canvas-api"
+import { JazzCanvasApiError,loadJazzCanvas,patchJazzCanvasMarkdown,formatJazzCanvasEntity,type JazzCanvasRecord,type JazzCanvasSnapshot } from "./jazz-canvas-api"
 import { rememberVerifiedOfflineIdentity,forgetOfflineIdentity } from "./jazz-offline-identity"
 import { JazzOfflineReplica } from "./jazz-offline-replica"
 import { JazzNoteOutbox } from "./jazz-note-outbox"
-import { eligibleOfflineMarkdown,listOfflineMarkdown,saveOfflineMarkdown,replayOfflineMarkdown } from "./jazz-offline-markdown"
+import { eligibleOfflineMarkdown,eligibleOfflinePosition,listOfflineMarkdown,saveOfflineMarkdown,saveOfflinePosition,replayOfflineMarkdown } from "./jazz-offline-markdown"
 
 vi.mock("./jazz-auth-client",()=>({currentJazzIdentity:vi.fn()}))
 vi.mock("./jazz-canvas-api",async original=>({
-  ...(await original<typeof import("./jazz-canvas-api")>()),loadJazzCanvas:vi.fn(),patchJazzCanvasMarkdown:vi.fn(),
+  ...(await original<typeof import("./jazz-canvas-api")>()),loadJazzCanvas:vi.fn(),patchJazzCanvasMarkdown:vi.fn(),formatJazzCanvasEntity:vi.fn(),
 }))
 vi.mock("@/features/local-stores",async original=>({
   ...(await original<typeof import("@/features/local-stores")>()),getLocalStores:vi.fn(),
@@ -21,7 +21,7 @@ vi.mock("@/features/local-stores",async original=>({
 const identity={id:"subject-a",accountId:"account-a",name:"Account A"}
 const scope={subjectId:identity.id,accountId:identity.accountId,boardId:"board-a"}
 const note:JazzCanvasRecord={id:"note-a",boardId:scope.boardId,kind:"node",version:1,updatedBy:"owner",
-  payload:{id:"note-a",graphUid:scope.boardId,type:"note",style:{type:"rectangle"},content:{markdown:"Original body"},version:1}}
+  payload:{id:"note-a",graphUid:scope.boardId,type:"note",style:{type:"rectangle"},content:{markdown:"Original body"},properties:{nodePosition:{type:"position",position:{x:40,y:40}}},version:1}}
 const snapshot:JazzCanvasSnapshot={board_id:scope.boardId,role:"member",entities:[note]}
 const setOnline=(value:boolean)=>vi.spyOn(navigator,"onLine","get").mockReturnValue(value)
 const prepare=async(engine:StorageEngine,role:JazzCanvasSnapshot["role"]="member")=>{
@@ -39,6 +39,9 @@ function setup(engine:StorageEngine){
   vi.mocked(patchJazzCanvasMarkdown).mockImplementation(async(boardId,id,version,_requestId,patch)=>({
     ...note,boardId,id,version:version+1,updatedBy:identity.accountId,receiptId:"receipt",eventId:"event",previousVersion:version,replayed:false,
     payload:{...note.payload,version:version+1,content:{markdown:"content_markdown" in patch?patch.content_markdown:"unexpected"}},
+  }))
+  vi.mocked(formatJazzCanvasEntity).mockImplementation(async(_board,input)=>({
+    receiptId:"format-receipt",replayed:false,entities:[{id:String(input.entity_id),version:Number(input.expected_version)+1,updatedBy:identity.accountId}],
   }))
   setOnline(false)
 }
@@ -142,6 +145,66 @@ for(const {label,make} of engineCases)describe("offline Markdown drafts ("+label
     await replayOfflineMarkdown(scope)
     expect(await listOfflineMarkdown(scope)).toEqual([saved])
   })
+  it("journals a position-only edit, submits the exact versioned format operation and preserves the replica",async()=>{
+    const saved=await saveOfflinePosition(record,scope,note.id,{x:140,y:160})
+    expect(saved).toMatchObject({expectedVersion:1,patch:{position:{x:140,y:160}},state:"pending"})
+    expect(currentJazzIdentity).not.toHaveBeenCalled()
+    expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
+    await expect(saveOfflineMarkdown(record,scope,note.id,"body edit")).rejects.toThrow("already exists")
+    setOnline(true)
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(formatJazzCanvasEntity).toHaveBeenCalledExactlyOnceWith(scope.boardId,{entity_id:note.id,expected_version:1,request_id:saved.requestId,patch:saved.patch})
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+    expect((await new JazzOfflineReplica(engine).read(scope))?.snapshot).toEqual(snapshot)
+  })
+
+  it("rejects no-op and invalid positions and a position behind a Markdown draft",async()=>{
+    for(const position of [{x:40,y:40},{x:NaN,y:1},{x:1,y:Infinity},{x:1e6+1,y:1}]){
+      await expect(saveOfflinePosition(record,scope,note.id,position)).rejects.toThrow()
+    }
+    const markdown=await saveOfflineMarkdown(record,scope,note.id,"body edit")
+    await expect(saveOfflinePosition(record,scope,note.id,{x:1,y:2})).rejects.toThrow("already exists")
+    expect(await listOfflineMarkdown(scope)).toEqual([markdown])
+  })
+
+  it("retains a lost format response, retries the original receipt request, and only then acknowledges",async()=>{
+    const saved=await saveOfflinePosition(record,scope,note.id,{x:140,y:160})
+    setOnline(true)
+    vi.mocked(formatJazzCanvasEntity).mockRejectedValueOnce(new Error("lost response"))
+    await replayOfflineMarkdown(scope)
+    expect(await listOfflineMarkdown(scope)).toEqual([saved])
+    vi.mocked(formatJazzCanvasEntity).mockResolvedValueOnce({receiptId:"format-receipt",replayed:true,entities:[{id:note.id,version:2,updatedBy:identity.accountId}]})
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(formatJazzCanvasEntity).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(formatJazzCanvasEntity).mock.calls[0]).toEqual(vi.mocked(formatJazzCanvasEntity).mock.calls[1])
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+  })
+
+  it("keeps a stale position for recovery and never rebases over a remote move",async()=>{
+    const saved=await saveOfflinePosition(record,scope,note.id,{x:380,y:220})
+    setOnline(true)
+    vi.mocked(loadJazzCanvas).mockResolvedValue({...snapshot,entities:[{...note,version:2}]})
+    vi.mocked(formatJazzCanvasEntity).mockRejectedValueOnce(new JazzCanvasApiError(409,"format"))
+    await replayOfflineMarkdown(scope)
+    expect(formatJazzCanvasEntity).toHaveBeenCalledExactlyOnceWith(scope.boardId,{entity_id:note.id,expected_version:1,request_id:saved.requestId,patch:saved.patch})
+    expect(await listOfflineMarkdown(scope)).toEqual([{...saved,state:"conflict"}])
+    await replayOfflineMarkdown(scope)
+    expect(formatJazzCanvasEntity).toHaveBeenCalledTimes(1)
+  })
+
+  it("rejects mismatched format receipts and preserves a downgraded viewer's local position",async()=>{
+    const saved=await saveOfflinePosition(record,scope,note.id,{x:140,y:160})
+    setOnline(true)
+    vi.mocked(formatJazzCanvasEntity).mockResolvedValueOnce({receiptId:"wrong",replayed:false,entities:[{id:note.id,version:3,updatedBy:identity.accountId}]})
+    await replayOfflineMarkdown(scope)
+    expect(await listOfflineMarkdown(scope)).toEqual([saved])
+    vi.mocked(loadJazzCanvas).mockResolvedValue({...snapshot,role:"viewer"})
+    await replayOfflineMarkdown(scope)
+    expect(await listOfflineMarkdown(scope)).toEqual([{...saved,state:"conflict"}])
+    expect(formatJazzCanvasEntity).toHaveBeenCalledTimes(1)
+  })
+
 })
 
 it("cold IndexedDB reopen restores the exact offline Markdown entry",async()=>{
@@ -164,4 +227,23 @@ it("excludes documents, images, nested sheet pages, executable artifacts, and as
   expect(eligibleOfflineMarkdown({...note,payload:{...note.payload,type:"document"}})).toBe(false)
   expect(eligibleOfflineMarkdown({...note,payload:{...note.payload,sheetParentId:"parent"}})).toBe(false)
   expect(eligibleOfflineMarkdown({...note,payload:{...note.payload,content:{markdown:"![x](/patchboard-private/api/assets?board_id=x&asset_id=y)"}}})).toBe(false)
+})
+
+it("limits offline moves to ordinary ungrouped unpinned root notes with real finite coordinates",()=>{
+  expect(eligibleOfflinePosition(note)).toBe(true)
+  for(const payload of [{...note.payload,parentId:"folder"},{...note.payload,sheetParentId:"sheet"},{...note.payload,style:{type:"rectangle",groupIds:["group"]}},{...note.payload,properties:{...note.payload.properties as object,pinned:{type:"boolean",boolean:true}}},{...note.payload,properties:{}}]){
+    expect(eligibleOfflinePosition({...note,payload})).toBe(false)
+  }
+})
+it("cold IndexedDB reopen restores the exact immutable offline position",async()=>{
+  const name="offline-position-"+crypto.randomUUID(),first=await IndexedDbEngine.open(name)
+  vi.clearAllMocks();setup(first)
+  const record=await prepare(first),saved=await saveOfflinePosition(record,scope,note.id,{x:140,y:160})
+  first.close()
+  const second=await IndexedDbEngine.open(name)
+  try{
+    vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(second))
+    expect(await listOfflineMarkdown(scope)).toEqual([saved])
+    expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
+  }finally{second.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
 })
