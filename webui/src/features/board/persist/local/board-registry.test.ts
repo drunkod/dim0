@@ -35,6 +35,19 @@ for (const { label, make } of engineCases) describe(`BoardRegistry (${label})`, 
   })
 
 
+  it("pins board metadata and content while an adoption journal is pending", async () => {
+    const reg = new BoardRegistry({ engine })
+    const board = newLocalBoard("Pending", 1000)
+    await reg.createBoard(board)
+    await engine.put("sync_meta", { boardId: board.id, syncedSeq: 0, jazzAdoption: { state: "pending" } })
+
+    await expect(reg.renameBoard(board.id, "Changed")).rejects.toThrow(/Resume sync/)
+    await expect(reg.deleteBoard(board.id)).rejects.toThrow(/Resume sync/)
+    expect((await reg.getBoard(board.id))?.title).toBe("Pending")
+    expect(await engine.get("sync_meta", board.id)).toMatchObject({ jazzAdoption: { state: "pending" } })
+  })
+
+
   it("setBoardContext stores the purpose + drift baseline, leaving title/kind intact", async () => {
     const reg = new BoardRegistry({ engine })
     const board = newLocalBoard("Ideas", 1000)
@@ -203,6 +216,24 @@ for (const { label, make } of engineCases) describe(`BoardRegistry (${label})`, 
     await expect(reg.markJazzAdopted(board.id, { actorId: "acct", title: board.title, expectedSeq: 0 })).rejects.toThrow(/documents/)
     await engine.delete("documents", "doc")
     expect((await reg.markJazzAdopted(board.id, { actorId: "acct", title: board.title, expectedSeq: 0 })).kind).toBe("synced")
+  })
+
+
+  it("compares captured document chunks again in the final adoption transaction",async()=>{
+    const reg=new BoardRegistry({engine})
+    const board=newLocalBoard("Document",1000)
+    await reg.createBoard(board)
+    const doc={id:"doc",boardId:board.id,title:"fixture.md",pages:1,createdAt:1}
+    const chunk={chunkId:"doc#0",docId:"doc",boardId:board.id,index:0,text:"old text"}
+    await engine.put("documents",doc)
+    await engine.put("chunks",chunk)
+    const expectedDocuments=[{id:doc.id,title:doc.title,pages:1 as const,chunks:[{index:0,text:chunk.text}]}]
+    const opts={actorId:"acct",title:board.title,expectedSeq:0,expectedDocuments}
+    await engine.put("chunks",{...chunk,text:"new text"})
+    await expect(reg.markJazzAdopted(board.id,opts)).rejects.toThrow(/documents changed/)
+    expect((await reg.getBoard(board.id))?.kind).toBe("local-only")
+    await engine.put("chunks",chunk)
+    expect((await reg.markJazzAdopted(board.id,opts)).kind).toBe("synced")
   })
 
 

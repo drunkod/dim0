@@ -21,8 +21,11 @@ import type { BoardContent } from "@/features/board/model"
 import { contentToScene, emptyContent, readContent } from "./codec"
 import { pruneDanglingEdges } from "./integrity"
 import { IndexedDbEngine } from "./indexeddb-engine"
-import type { StorageEngine } from "./engine"
+import type { StorageEngine, Collection } from "./engine"
+import { readAdoptionDocuments, type AdoptionDocument } from "./adoption-documents"
 import type { SnapshotRecord, OplogRecord } from "./idb"
+import type { ChunkRecord, DocumentRecord } from "./idb"
+import { asNodeId } from "@canvas-harness/core"
 
 
 export type BoardPersistenceOptions = { engine?: StorageEngine; dbName?: string; debounceMs?: number }
@@ -39,6 +42,59 @@ export class BoardPersistence {
   private readonly boardId: string
   private readonly dbName?: string
   private readonly debounceMs: number
+
+  /** Report whether this persistence instance owns the requested board. */
+  belongsToBoard(boardId: string): boolean { return this.boardId === boardId }
+
+  /** Atomically commit imported document data and its validated canvas op. */
+  async commitDocumentImport(doc: DocumentRecord, chunks: ChunkRecord[], expectedExistingId: string | null, batch: OpBatch | null): Promise<void> {
+    const engine = this.requireEngine()
+    if (doc.boardId !== this.boardId) throw new Error("Document board mismatch")
+    if (chunks.length === 0 || chunks.some((c,index) => c.docId !== doc.id || c.boardId !== this.boardId || c.index!==index || c.chunkId!==doc.id+"#"+index || !c.text.trim())) throw new Error("Invalid document chunks")
+    if (expectedExistingId === null && !batch) throw new Error("Fresh document import requires a canvas batch")
+    if (expectedExistingId !== null && (expectedExistingId !== doc.id || batch !== null)) throw new Error("Invalid document replacement")
+    // Register the whole commit in the same queue synchronously, before any
+    // await. Canvas cleanup flushes this queue before releasing the writer fence.
+    const run = this.flush().then(async () => {
+      const seq = await engine.tx(["boards", "snapshots", "oplog", "documents", "chunks"], async t => {
+        const meta = await t.get<{ kind?: string; jazzAdoptedAccountId?: string; deletedAt?: number }>("boards", this.boardId)
+        if (!meta || meta.kind !== "local-only" || meta.deletedAt || meta.jazzAdoptedAccountId) throw new Error("Local board is no longer writable")
+        const allDocs = await t.list<DocumentRecord>("documents", { index: "by-board", range: { lower: this.boardId, upper: this.boardId } })
+        if (allDocs.some(d => d.id !== doc.id && d.title === doc.title)) throw new Error("A document with this title already exists")
+        const current = allDocs.find(d => d.title === doc.title)
+        if ((current?.id ?? null) !== expectedExistingId) throw new Error("Document changed during import")
+        if (expectedExistingId === null && await t.get<DocumentRecord>("documents", doc.id)) throw new Error("Document id already exists")
+        const snap = await t.get<SnapshotRecord>("snapshots", this.boardId)
+        const baseSeq = snap?.seq ?? 0
+        const tail = await t.list<OplogRecord>("oplog", { range: { lower: [this.boardId, baseSeq], upper: [this.boardId, Number.MAX_SAFE_INTEGER], lowerOpen: true } })
+        const ordered = [...tail].sort((a,b) => { const x=a.serverSeq ?? Number.MAX_SAFE_INTEGER, y=b.serverSeq ?? Number.MAX_SAFE_INTEGER; return x !== y ? x-y : a.seq-b.seq })
+        const scene = createCanvasStore({ initial: contentToScene(snap?.content ?? emptyContent()) })
+        for (const record of ordered) scene.applyBatch({ ...record.batch, origin: "remote" })
+        const durable = scene.getNode(asNodeId(doc.id))
+        const namedNodes = scene.getAllNodes().filter(n => n.type === "document" &&
+          (n.data as { graphUid?: string } | undefined)?.graphUid === this.boardId &&
+          (n.data as { label?: { markdown?: string } } | undefined)?.label?.markdown === doc.title)
+        if (expectedExistingId === null ? !!durable || namedNodes.length!==0 :
+          !durable || namedNodes.length!==1 || namedNodes[0].id!==durable.id)
+          throw new Error("Document canvas node is missing or mismatched")
+        let nextSeq: number | undefined
+        if (batch) {
+          const op = batch.ops.length === 1 ? batch.ops[0] : undefined
+          if (batch.origin !== "history" || op?.type !== "node.add" || op.node.id !== asNodeId(doc.id) || op.node.type !== "document" || (op.node.data as { graphUid?: string } | undefined)?.graphUid !== this.boardId || (op.node.data as { label?: { markdown?: string }; properties?: { status?: {value?:string} } } | undefined)?.label?.markdown !== doc.title || (op.node.data as {properties?:{status?:{value?:string}}}|undefined)?.properties?.status?.value!=="completed") throw new Error("Invalid document node batch")
+          nextSeq = tail.reduce((max,r)=>Math.max(max,r.seq),Math.max(this.seq,baseSeq)) + 1
+          await t.put<OplogRecord>("oplog", { boardId: this.boardId, seq: nextSeq, batch })
+        }
+        const old = await t.list<ChunkRecord>("chunks", { index: "by-doc", range: { lower: doc.id, upper: doc.id } })
+        for (const chunk of old) await t.delete("chunks", chunk.chunkId)
+        await t.put("documents", doc)
+        for (const chunk of chunks) await t.put("chunks", chunk)
+        return nextSeq
+      })
+      if (seq !== undefined && batch) { this.seq = Math.max(this.seq, seq); this.seen.add(batch.id) }
+    })
+    this.queue = run
+    await run
+  }
 
 
   constructor(boardId: string, opts: BoardPersistenceOptions = {}) {
@@ -70,7 +126,7 @@ export class BoardPersistence {
    * coordinator), so a reload reconstructs the converged (local + remote) state.
    */
   record(batch: OpBatch): void {
-    if (batch.origin === "remote") return
+    if (batch.origin === "remote" || this.seen.has(batch.id)) return
     this.enqueue(batch)
   }
 
@@ -163,6 +219,12 @@ export class BoardPersistence {
     return this.materialize()
   }
 
+  /** Freeze document metadata and exact retrieval chunks with the canvas seq. */
+  async captureWithDocuments(): Promise<{ content: BoardContent; seq: number; documents: AdoptionDocument[] }> {
+    const result = await this.materialize(true)
+    return { ...result, documents: result.documents ?? [] }
+  }
+
 
   /**
    * Write `content` as the snapshot base, truncating the oplog ONLY up to `seq`.
@@ -238,20 +300,22 @@ export class BoardPersistence {
    * Materialize current full content (snapshot + replayed oplog tail) and the
    * highest seq it reflects. Also seeds the dedupe set with replayed batch ids.
    */
-  private async materialize(): Promise<{ content: BoardContent; seq: number }> {
+  private async materialize(includeDocuments = false): Promise<{ content: BoardContent; seq: number; documents?: AdoptionDocument[] }> {
     const engine = this.requireEngine()
-    const { snap, records } = await engine.tx(["snapshots", "oplog"], async (t) => {
+    const collections: Collection[] = ["snapshots", "oplog"]
+    if (includeDocuments) collections.push("documents", "chunks")
+    const { snap, records, documents } = await engine.tx(collections, async (t) => {
       const snapshot = await t.get<SnapshotRecord>("snapshots", this.boardId)
       const baseSeq = snapshot?.seq ?? 0
       const tail = await t.list<OplogRecord>("oplog", {
         range: { lower: [this.boardId, baseSeq], upper: [this.boardId, Number.MAX_SAFE_INTEGER], lowerOpen: true },
       })
-      return { snap: snapshot, records: tail }
+      return { snap: snapshot, records: tail, documents: includeDocuments ? await readAdoptionDocuments(t, this.boardId) : undefined }
     })
     const base = snap?.content ?? emptyContent()
     const baseSeq = snap?.seq ?? 0
     const seq = records.length > 0 ? records[records.length - 1].seq : baseSeq
-    if (records.length === 0) return { content: base, seq }
+    if (records.length === 0) return { content: base, seq, ...(includeDocuments ? { documents } : {}) }
     // Replay in relay (`serverSeq`) order so a reload converges the same way live
     // sync did; unacked-local ops (no `serverSeq`) sort last, then by local seq.
     // Stable within a serverSeq bucket, so all-local logs keep append order.
@@ -267,7 +331,7 @@ export class BoardPersistence {
     pruneDanglingEdges(store)
     for (const r of records) this.seen.add(r.batch.id)
     this.seq = Math.max(this.seq, seq)
-    return { content: readContent(store), seq }
+    return { content: readContent(store), seq, ...(includeDocuments ? { documents } : {}) }
   }
 
 

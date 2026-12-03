@@ -18,11 +18,20 @@ import { v4 as uuidv4 } from "uuid"
 import type { BoardMeta, BoardView } from "@/features/board/model"
 import { IndexedDbEngine } from "./indexeddb-engine"
 import type { Collection, StorageEngine } from "./engine"
+import { readAdoptionDocuments, type AdoptionDocument } from "./adoption-documents"
 import type { OplogRecord, SnapshotRecord, DocumentRecord } from "./idb"
 import type { LocalChat, LocalMessage } from "@/features/agent/types/chat"
 
 
 export type BoardRegistryOptions = { engine?: StorageEngine; dbName?: string }
+
+type JazzAdoptionMeta = { jazzAdoption?: unknown }
+
+/** Return whether a durable adoption journal still needs an explicit retry. */
+export async function pendingJazzAdoptionIds(engine: StorageEngine): Promise<Set<string>> {
+  const rows = await engine.list<{ boardId: string } & JazzAdoptionMeta>("sync_meta")
+  return new Set(rows.filter(row => row.jazzAdoption).map(row => row.boardId))
+}
 
 
 // Every store a board's data spans — the cascade-delete transaction covers all.
@@ -63,9 +72,9 @@ export class BoardRegistry {
 
   /** Insert or replace a board's metadata. */
   async createBoard(meta: BoardMeta): Promise<void> {
-    await this.requireEngine().tx(["boards"], async (t) => {
+    await this.requireEngine().tx(["boards", "sync_meta"], async (t) => {
       const current = await t.get<BoardMeta>("boards", meta.id)
-      if (current?.jazzAdoptedAccountId) return
+      if (current?.jazzAdoptedAccountId || await hasPendingJournal(t, meta.id)) return
       await t.put("boards", meta)
     })
   }
@@ -87,9 +96,10 @@ export class BoardRegistry {
   /** Rename a board (no-op if it doesn't exist). Used by describe_board auto-label. */
   async renameBoard(id: string, title: string, now: number = Date.now()): Promise<void> {
     const engine = this.requireEngine()
-    await engine.tx(["boards"], async (t) => {
+    await engine.tx(["boards", "sync_meta"], async (t) => {
       const existing = await t.get<BoardMeta>("boards", id)
       if (!existing || existing.jazzAdoptedAccountId) return
+      if (await hasPendingJournal(t, id)) throw new Error("Sync is pending. Resume sync before renaming this board.")
       await t.put("boards", { ...existing, title, updatedAt: now })
     })
   }
@@ -129,9 +139,9 @@ export class BoardRegistry {
     now: number = Date.now(),
   ): Promise<void> {
     const engine = this.requireEngine()
-    await engine.tx(["boards"], async (t) => {
+    await engine.tx(["boards", "sync_meta"], async (t) => {
       const existing = await t.get<BoardMeta>("boards", id)
-      if (!existing || existing.jazzAdoptedAccountId) return
+      if (!existing || existing.jazzAdoptedAccountId || await hasPendingJournal(t, id)) return
       await t.put("boards", { ...existing, syncEngine, updatedAt: now })
     })
   }
@@ -148,9 +158,9 @@ export class BoardRegistry {
     now: number = Date.now(),
   ): Promise<void> {
     const engine = this.requireEngine()
-    await engine.tx(["boards"], async (t) => {
+    await engine.tx(["boards", "sync_meta"], async (t) => {
       const existing = await t.get<BoardMeta>("boards", id)
-      if (!existing || existing.jazzAdoptedAccountId) return
+      if (!existing || existing.jazzAdoptedAccountId || await hasPendingJournal(t, id)) return
       await t.put("boards", {
         ...existing,
         kind: "synced",
@@ -165,10 +175,10 @@ export class BoardRegistry {
   /** Atomically mark a frozen local board as adopted by its Jazz account. */
   async markJazzAdopted(
     id: string,
-    opts: { actorId: string; title: string; expectedSeq: number },
+    opts: { actorId: string; title: string; expectedSeq: number; expectedDocuments?: AdoptionDocument[] },
     now: number = Date.now(),
   ): Promise<BoardMeta> {
-    return this.requireEngine().tx(["boards", "snapshots", "oplog", "sync_meta", "chats", "chat_messages", "documents"], async (t) => {
+    return this.requireEngine().tx(["boards", "snapshots", "oplog", "sync_meta", "chats", "chat_messages", "documents", "chunks"], async (t) => {
       const meta = await t.get<BoardMeta>("boards", id)
       if (!meta || meta.kind !== "local-only" || meta.jazzAdoptedAccountId) throw new Error("Board is no longer an adoptable local board")
       if (meta.title !== opts.title) throw new Error("Board title changed during promotion; retry with the current title")
@@ -182,7 +192,13 @@ export class BoardRegistry {
         if (messages.length) throw new Error("Boards with existing assistant transcripts cannot be promoted yet")
       }
       const documents = await t.list<DocumentRecord>("documents", { index: "by-board", range: { lower: id, upper: id } })
-      if (documents.length) throw new Error("Boards with uploaded documents cannot be promoted yet")
+      if (opts.expectedDocuments) {
+        const captured=await readAdoptionDocuments(t,id)
+        if(JSON.stringify(captured)!==JSON.stringify(opts.expectedDocuments))throw new Error("Local documents changed during promotion")
+      } else {
+        const chunks=await t.list("chunks",{index:"by-board",range:{lower:id,upper:id}})
+        if(documents.length||chunks.length)throw new Error("Boards with uploaded documents cannot be promoted yet")
+      }
       const adopted: BoardMeta = { ...meta, kind: "synced", ownerId: opts.actorId, jazzAdoptedAccountId: opts.actorId, syncEngine: undefined, updatedAt: now }
       await t.put("boards", adopted)
       return adopted
@@ -206,6 +222,7 @@ export class BoardRegistry {
     await this.requireEngine().tx(BOARD_COLLECTIONS, async (t) => {
       const meta = await t.get<BoardMeta>("boards", id)
       if (meta?.jazzAdoptedAccountId) return
+      if (await hasPendingJournal(t, id)) throw new Error("Sync is pending. Resume sync before deleting this board.")
       await t.delete("boards", id)
       await t.delete("views", id)
       await t.delete("snapshots", id)
@@ -261,4 +278,10 @@ export class BoardRegistry {
     if (!this.engine) throw new Error("BoardRegistry.init() must be called first")
     return this.engine
   }
+}
+
+/** Check the journal in the same transaction as a metadata mutation. */
+async function hasPendingJournal(tx: import("./engine").Txn, id: string): Promise<boolean> {
+  const meta = await tx.get<{ jazzAdoption?: unknown }>("sync_meta", id)
+  return Boolean(meta?.jazzAdoption)
 }

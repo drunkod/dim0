@@ -21,6 +21,7 @@ export function LocalBoardCard({
   onRename,
   onEnableSync,
   syncing = false,
+  pendingSync = false,
 }: {
   board: BoardMeta
   onOpen: () => void
@@ -28,6 +29,7 @@ export function LocalBoardCard({
   onRename: (title: string) => void
   onEnableSync?: () => void
   syncing?: boolean
+  pendingSync?: boolean
 }) {
   const { t } = useCopy()
   const [editing, setEditing] = useState(false)
@@ -39,7 +41,7 @@ export function LocalBoardCard({
   const commit = (): void => {
     setEditing(false)
     const next = draft.trim()
-    if (next && next !== board.title) onRename(next)
+    if (!pendingSync && !syncing && next && next !== board.title) onRename(next)
     else setDraft(board.title)
   }
 
@@ -55,6 +57,7 @@ export function LocalBoardCard({
         type="button"
         aria-label={t("Delete board")}
         title={t("Delete board")}
+        disabled={pendingSync || syncing}
         className="absolute right-2 top-2 z-10 hidden rounded-md bg-background/80 p-1 text-muted-foreground shadow-sm hover:text-destructive group-hover:block"
         onClick={(e) => {
           e.stopPropagation()
@@ -67,8 +70,8 @@ export function LocalBoardCard({
       {onEnableSync && (
         <button
           type="button"
-          aria-label="Enable sync"
-          title="Enable sync — back up + share this board"
+          aria-label={t(pendingSync ? "Resume sync" : "Enable sync")}
+          title={t(pendingSync ? "Resume pending sync" : "Enable sync — back up + share this board")}
           disabled={syncing}
           className="absolute left-2 top-2 z-10 hidden items-center gap-1 rounded-md bg-background/80 px-1.5 py-1 text-xs text-muted-foreground shadow-sm hover:text-secondary-foreground disabled:opacity-60 group-hover:flex"
           onClick={(e) => {
@@ -77,7 +80,7 @@ export function LocalBoardCard({
           }}
         >
           <CloudArrowUpIcon className="size-3.5" strokeWidth={2} />
-          {syncing ? "Syncing…" : "Enable sync"}
+          {t(syncing ? "Syncing…" : pendingSync ? "Resume sync" : "Enable sync")}
         </button>
       )}
 
@@ -113,7 +116,7 @@ export function LocalBoardCard({
             className="inline-block font-medium text-sm"
             onDoubleClick={(e) => {
               e.stopPropagation()
-              setEditing(true)
+              if (!pendingSync && !syncing) setEditing(true)
             }}
             title={t("Double-click to rename")}
           >
@@ -126,6 +129,7 @@ export function LocalBoardCard({
             <span className="text-xs text-muted-foreground font-mono">{dateString}</span>
           )}
         </div>
+        {pendingSync && <p role="status" className="px-0 text-xs text-amber-700">{t("Sync pending — resume with the same account")}</p>}
       </div>
     </div>
 

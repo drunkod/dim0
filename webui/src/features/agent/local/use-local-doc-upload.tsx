@@ -18,9 +18,8 @@ import { useByokStore } from "@/features/agent/byok/byok-store"
 import { getLocalStores } from "@/features/local-stores"
 import { getCanvasStoreRef } from "@/features/board/harness/canvas-store-ref"
 import { useBoardAppStore } from "@/features/board/harness/store/board-app-store"
-import { addDocumentNode } from "@/features/board/harness/agent/doc-node"
 import { resolveParseClient } from "@/features/agent/engine/doc-parse"
-import { ingestDocument } from "@/features/agent/local/ingest-doc"
+import { ingestCanvasDocument } from "@/features/agent/local/ingest-canvas-document"
 
 
 // Instant client-side reject (saves the upload); the /ai/parse endpoint enforces
@@ -61,30 +60,28 @@ export const useLocalDocUpload = (boardId: string): LocalDocUpload => {
   // pick could slip through before it flips. A ref closes that window.
   const inFlight = useRef(false)
   const [busy, setBusy] = useState(false)
-  const [override, setOverride] = useState<File | null>(null)
+  const [override, setOverride] = useState<{ file: File; expectedId: string } | null>(null)
   const canParse = resolveParseClient({ signedIn, byokKey }) !== null
 
   const ingest = useCallback(
-    async (file: File): Promise<void> => {
+    async (file: File, expectedExistingId: string | null): Promise<void> => {
       const client = resolveParseClient({ signedIn, runId: generateUuid(), byokKey })
       if (!client) {
         toast.error("Sign in or add a Mistral key to upload documents.")
         return
       }
-      setBusy(true)
+      const store = getCanvasStoreRef()
+      const scope = useBoardAppStore.getState()
+      if (!store || scope.boardId !== boardId || !scope.canEdit) { setBusy(false); toast.error("Board context changed"); return }
       const id = toast(`Reading ${file.name}…`, { icon: <Spinner />, duration: Infinity })
       try {
         const { markdown, pages } = await client.parse(file)
-        const { docId, chunks, replaced } = await ingestDocument({ boardId, title: file.name, markdown, pages })
+        const { docId, chunks, replaced } = await ingestCanvasDocument({ store, boardId, rootId: scope.rootId, title: file.name, markdown, pages, expectedExistingId })
         toast.dismiss(id)
         if (chunks === 0 || !docId) {
           toast.error("No readable text found in that PDF.")
           return
         }
-        // Surface the document as a node on the canvas (id = docId). No-op on a
-        // same-name override (the node already exists).
-        const store = getCanvasStoreRef()
-        if (store) addDocumentNode(store, { docId, title: file.name, boardId, rootId: useBoardAppStore.getState().rootId })
         toast.success(`${replaced ? "Replaced" : "Added"} ${file.name} — ${chunks} passages ready to ask about.`)
       } catch (err) {
         toast.dismiss(id)
@@ -109,8 +106,8 @@ export const useLocalDocUpload = (boardId: string): LocalDocUpload => {
         // decides, so a cancelled override never spends an OCR call).
         const { docs } = await getLocalStores()
         const existing = await docs.findByTitle(boardId, file.name)
-        if (existing) setOverride(file)
-        else await ingest(file)
+        if (existing) setOverride({ file, expectedId: existing.id })
+        else await ingest(file, null)
       } finally {
         inFlight.current = false
       }
@@ -139,7 +136,7 @@ export const useLocalDocUpload = (boardId: string): LocalDocUpload => {
       <AlertDialog open={override !== null} onOpenChange={(o) => !o && setOverride(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Replace “{override?.name}”?</AlertDialogTitle>
+            <AlertDialogTitle>Replace “{override?.file.name}”?</AlertDialogTitle>
             <AlertDialogDescription>
               A document with this name is already on this board. Uploading will replace its contents.
             </AlertDialogDescription>
@@ -148,9 +145,9 @@ export const useLocalDocUpload = (boardId: string): LocalDocUpload => {
             <AlertDialogCancel onClick={() => setOverride(null)}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                const file = override
+                const pending = override
                 setOverride(null)
-                if (file) void ingest(file)
+                if (pending) void ingest(pending.file, pending.expectedId)
               }}
             >
               Replace

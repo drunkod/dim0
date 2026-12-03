@@ -8,6 +8,7 @@ import { createJazz, sqlite } from "jazz-tools/backend";
 import { app } from "@patchboard/jazz-schema";
 import permissions from "@patchboard/jazz-schema/private.permissions.json" with { type: "json" };
 import { adoptCapturedBoard, BoardAdoptionConflict } from "../src/board-adoption.ts";
+import { searchCanvasDocuments } from "../src/canvas-document.ts";
 import { reconcileBoardAdoptionTail } from "../src/board-adoption-reconcile.ts";
 import { CanvasConflict, CanvasInvalid, CanvasPermissionDenied, listCanvasEntities } from "../src/canvas-entity-service.ts";
 
@@ -127,4 +128,37 @@ test("reconciles an exact note tail by canonical baseline and replays its domain
     assert.equal(after.find(row=>row.id===id).version,2);
     assert.equal((await server.db.one(app.boardAdoptionReceipts.where({id:boardId}))).capturedSeq, 4);
   } finally { await server.close(); await rm(path, { recursive: true, force: true }); }
+});
+
+test("document text and canvas metadata are adopted together and preserve original citations",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"jazz-document-adoption-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  let server=await open();
+  const boardId=uid(),actorId=uid(),viewerId=uid(),docId=uid(),ordinary=uid();
+  const title="fixture.md",passage="A quasar marker proves exact passage preservation.";
+  const documents=[{id:docId,title,pages:1,chunks:[{index:0,text:passage},{index:1,text:"Second independent passage."}]}];
+  const entities=[{kind:"node",payload:note(boardId,ordinary)},{kind:"node",payload:note(boardId,docId,{type:"document",
+    label:{markdown:title},properties:{nodePosition:{type:"position",position:{x:2,y:3}},status:{type:"keyword",value:"completed"}}})}];
+  const input={boardId,actorId,title:"Document board",requestId:"adopt_document",capturedSeq:5,entities,documents};
+  try{
+    await assert.rejects(()=>adoptCapturedBoard(server.db,{...input,documents:undefined}),CanvasInvalid);
+    await assert.rejects(()=>adoptCapturedBoard(server.db,{...input,documents:[{...documents[0],id:uid()}]}),CanvasInvalid);
+    await assert.rejects(()=>adoptCapturedBoard(server.db,{...input,documents:[{...documents[0],chunks:[{index:1,text:passage}]}]}),CanvasInvalid);
+    assert.equal(await server.db.one(app.boards.where({id:boardId})),null);
+    assert.equal((await server.db.all(app.canvasDocumentTexts.where({boardId}))).length,0);
+    const receipt=await adoptCapturedBoard(server.db,input);
+    assert.equal(receipt.entityCount,2);
+    await server.db.insert(app.boardMembers,{boardId,userId:viewerId,role:"viewer"},{id:uid()}).wait({tier:"global"});
+    const hit=await searchCanvasDocuments(server.db,boardId,viewerId,{query:"quasar"});
+    assert.equal(hit.results.length,1);
+    assert.equal(hit.results[0].docId,docId);assert.equal(hit.results[0].chunkId,docId+"#0");
+    assert.equal(hit.results[0].text,passage);assert.equal(hit.results[0].documentVersion,1);
+    assert.equal(hit.results[0].entityVersion,1);assert.equal(hit.results[0].page,undefined);
+    assert.deepEqual(await adoptCapturedBoard(server.db,input),{...receipt,replayed:true});
+    await assert.rejects(()=>adoptCapturedBoard(server.db,{...input,documents:[{...documents[0],chunks:[{index:0,text:"Different text"}]}]}),BoardAdoptionConflict);
+    await server.close();server=await open();
+    assert.deepEqual(await adoptCapturedBoard(server.db,input),{...receipt,replayed:true});
+    assert.deepEqual(await searchCanvasDocuments(server.db,boardId,viewerId,{query:"quasar"}),hit);
+    assert.equal((await listCanvasEntities(server.db,boardId,viewerId)).filter(e=>e.payload.type==="document").length,1);
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
 });

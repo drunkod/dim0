@@ -39,11 +39,13 @@ const open = (name: string) => {
 
 beforeEach(() => {
   clearAccountLocale()
+  vi.stubEnv("VITE_DIM0_JAZZ_CANVAS","0")
   state.canParse = false
   vi.clearAllMocks()
 })
 afterEach(() => {
   cleanup()
+  vi.unstubAllEnvs()
   clearAccountLocale()
 })
 
@@ -94,4 +96,15 @@ test("synced document action is still enabled without a local parser", () => {
   expect(document.hasAttribute("title")).toBe(false)
   fireEvent.keyDown(document, { key: "Enter" })
   expect(state.setChromeDialog).toHaveBeenCalledExactlyOnceWith("document-upload")
+})
+
+test("Jazz local board opens the text-capable document dialog without an OCR key",()=>{
+  vi.stubEnv("VITE_DIM0_JAZZ_CANVAS","1")
+  render(<HarnessToolbarMore local />)
+  open("More actions")
+  const document=screen.getByRole("menuitem",{name:/Document/})
+  expect(document.hasAttribute("aria-disabled")).toBe(false)
+  fireEvent.keyDown(document,{key:"Enter"})
+  expect(state.setChromeDialog).toHaveBeenCalledExactlyOnceWith("document-upload")
+  expect(state.pick).not.toHaveBeenCalled()
 })

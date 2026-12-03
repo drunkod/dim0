@@ -1,3 +1,4 @@
+import type { AdoptionDocument } from "../persist/local/adoption-documents"
 import type { BoardContent } from "@/features/board/model"
 import type { NoteNodeData } from "../harness/convert/note-to-node"
 type CanvasPayload=Record<string,unknown>
@@ -11,6 +12,7 @@ export type JazzAdoptionCommand = {
   requestId: string
   capturedSeq: number
   entities: Array<{ kind: "node" | "link"; payload: CanvasPayload }>
+  documents?: AdoptionDocument[]
 }
 
 export type JazzAdoptionReceipt = {
@@ -67,10 +69,12 @@ export type JazzBoardReconcileDependencies = Pick<JazzBoardAdoptionDependencies,
 const stableJson = (value: unknown) => JSON.stringify(value)
 
 /** Convert every captured harness entity into the lossless Dim0 wire snapshot. */
-export function jazzAdoptionPayload(content: BoardContent, boardId: string): JazzAdoptionCommand["entities"] {
+export function jazzAdoptionPayload(content: BoardContent, boardId: string, documents: AdoptionDocument[] = []): JazzAdoptionCommand["entities"] {
   if(content.groups.length || content.frameOrder?.length) throw new Error("Group and frame order metadata require a separate transfer")
   const nodes = new Map(content.nodes.map(node => [String(node.id), node]))
   const entities: JazzAdoptionCommand["entities"] = []
+  const docs = new Map(documents.map(doc => [doc.id,doc]))
+  if(docs.size!==documents.length)throw new Error("Duplicate local document")
   for (const node of content.nodes) {
     const note = nodeToNote(node)
     const payload = { ...note, graphUid: boardId } as CanvasPayload
@@ -80,11 +84,18 @@ export function jazzAdoptionPayload(content: BoardContent, boardId: string): Jaz
       payload.sheetParentId=note.parentId
       delete payload.parentId
     }
-    if (note.type === "document") throw new Error("Document nodes are not supported by Jazz board adoption yet")
+    if (note.type === "document") {
+      const doc=docs.get(String(note.id))
+      if(!doc||note.parentId!=null||Object.hasOwn(payload,"sheetParentId")||note.style.type!=="rectangle"||
+          note.label?.markdown!==doc.title||note.properties?.status?.value!=="completed")
+        throw new Error("Document node and local text do not match")
+      docs.delete(String(note.id))
+    }
     if (node.type === "image" || node.type === "icon" || /(?:file:\/\/|blob:|asset:|data:image\/)/i.test(JSON.stringify(note.properties??{})))
       throw new Error("Asset-backed nodes are not supported by Jazz board adoption yet")
     entities.push({ kind: "node", payload:JSON.parse(JSON.stringify(payload)) as CanvasPayload })
   }
+  if(docs.size)throw new Error("Local document has no matching canvas node")
   for (const edge of content.edges) {
     const link = edgeToLink(edge, nodes)
     entities.push({ kind: "link", payload: JSON.parse(JSON.stringify({...link,graphUid:boardId})) as CanvasPayload })

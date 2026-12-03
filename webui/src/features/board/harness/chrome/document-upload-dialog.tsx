@@ -54,7 +54,8 @@ const DocumentUploadDialogBody = ({
   const userPlan = useAppStore((s) => s.userPlan)
 
   const local=useIsLocalBoard()
-  const jazz=!local&&import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"
+  const jazzProfile=import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"
+  const jazz=!local&&jazzProfile
   const [file, setFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [capabilities, setCapabilities] = useState<JazzDocumentParserCapabilities | null>(null)
@@ -131,10 +132,10 @@ const DocumentUploadDialogBody = ({
       <div className="space-y-2">
         <Input
           type="file"
-          accept={jazz?"application/pdf,.pdf,.md,.markdown,.txt":"application/pdf"}
+          accept={jazzProfile?"application/pdf,.pdf,.md,.markdown,.txt":"application/pdf"}
           onChange={(event) => setFile(event.target.files?.[0] ?? null)}
         />
-        <p className="text-xs text-muted-foreground">{jazz?"PDF (configured parser), Markdown and text files.":"PDF files only."}</p>
+        <p className="text-xs text-muted-foreground">{jazzProfile?"PDF (configured parser), Markdown and text files.":"PDF files only."}</p>
         <p className="text-xs text-muted-foreground">
           Document must stay within both limits: 30 pages max and 5 MB max.
         </p>
