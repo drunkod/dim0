@@ -1,0 +1,17 @@
+# Wave 44 acceptance
+
+Pinned main parent: `e91fdf632b3b7a647f7fa3aa930bad6a1022cf27`. Tested implementation candidate: `6f90dac6685e41fb15c95496ffff10949907a9f3`. Ten exact-copy printing-press workers, all file hashes verified; three additional exact-copy correction packets. No worker builds, commits, pushes or redesign.
+
+## Changes
+
+- [#57](https://github.com/drunkod/dim0/issues/57): native get_board_title and rename_board_title reuse the existing receipt-backed Jazz service, with manual title origin, scope/version validation and role-specific tools. The independent Viewer MCP read returns the exact committed title; repeating the native rename through MCP replays the original receipt. Default direct native/MCP pairs rise from 24 to 26; the four conditional typed-data pairs remain registered. The four memory tools are deliberately private, not board-facing MCP capabilities. Other unpaired registrations and the live-provider parity roadmap remain open.
+- [#121](https://github.com/drunkod/dim0/issues/121): restore save_memory, recall_memory, update_memory and delete_memory, original memory list UI, summary-only fenced prompt index, account-private board/global Jazz buckets and CAS receipts. Each scope keeps the original 4000-character capacity; normalized-body dedup, timestamps, exact replay and authorization remain enforced. The server requires verified session account and current board access. Viewers manage only their own private records. Neither raw Jazz client policy nor MCP grants expose memory tables or receipts. Existing local repository remains in use for local-only boards.
+- Boundary: no old memory database import; no real inference/provider key used. Delete removes a record from the live memory bucket, not old conversation text or historical backups. Account/board deletion lifecycle and broader parity are separate work. The memory UI is the original read-only list/popover with the original tools for mutation.
+
+## Verification
+
+97 focused frontend tests, 12 real Jazz service tests, 2 schema runtime tests; frontend/server typechecks and schema/permission generation checks passed. Browser journeys: private memory, native assistant parity with title readback/replay, compact assistant. All disposable synthetic accounts and facts. Model transport scripted; Jazz storage, UI, role checks and MCP transport are real. 48 CI browser registrations retain the previous 47; hosted checks not yet run on the publication head.
+
+Corrections: first server typecheck required explicit preservation of required fields in partial memory updates; corrected server typecheck and real service suite passed. First memory browser attempt passed mutation and isolation assertions but timed out opening the chat after owner reload. Corrected readiness wait preserves all original assertions. Initial parity run hit the local QA sharing-mode cache restriction; rerun uses its original sharing mode and independently tagged build. The subsequent parity run passed the new title test but left the Viewer on account settings after OAuth; the fixture now restores board navigation before the existing credential-retention assertions. No assertions were removed. The local cache override is not included in this branch.
+
+Evidence: [memory](evidence/private-memory.json), [title](evidence/title-parity.json), [compact chat](evidence/compact-assistant.json). Previous Wave43 #52 typed layout issue closed after #200 merged at e91fdf63 (51/51 hosted); remaining #48/#49 renderer/camera tracking stays open.

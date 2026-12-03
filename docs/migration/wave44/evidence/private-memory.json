@@ -1,0 +1,15 @@
+{
+  "boardScope": true,
+  "globalScope": true,
+  "originalTools": true,
+  "originalViewer": true,
+  "correction": true,
+  "deletion": true,
+  "accountIsolation": true,
+  "foreignBoardIsolation": true,
+  "mcpExcluded": true,
+  "reload": true,
+  "liveProvider": false,
+  "boardVersion": 2,
+  "globalVersion": 2
+}
