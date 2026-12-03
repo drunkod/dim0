@@ -118,7 +118,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     alive.current = true
     return () => {
       alive.current = false
-      if (["delete_canvas_entity","restore_latest_note_revision","create_table","write_document","web_search","fetch"].includes(useToolConfirm.getState().pending?.name ?? "")) useToolConfirm.getState().resolve("deny")
+      if (["delete_canvas_entity","delete_sheet_subtree","restore_latest_note_revision","create_table","write_document","web_search","fetch"].includes(useToolConfirm.getState().pending?.name ?? "")) useToolConfirm.getState().resolve("deny")
     }
   }, [])
 

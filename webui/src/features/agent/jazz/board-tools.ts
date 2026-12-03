@@ -2,7 +2,7 @@ import { readJazzAppletState, writeJazzAppletState } from "@/features/applet/ren
 import { z } from "zod"
 import {writeArtifactInput,connectorAnchorsInput,imageReferenceInput,inkStrokeInput} from "./artifact-tool-schemas"
 import { defineTool } from "../engine/types"
-import { jazzAnswerDiagramToolSchema, jazzAnswerDiagramCommandSchema, createJazzAnswerDiagram, createJazzArtifact, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, jazzCanvasPageQuery, searchJazzCanvasNotes, patchJazzCanvasMarkdown, restoreJazzLatestNoteRevision } from "@/features/board/jazz/jazz-canvas-api"
+import { jazzAnswerDiagramToolSchema, jazzAnswerDiagramCommandSchema, createJazzAnswerDiagram, createJazzArtifact, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, deleteJazzSheetSubtree, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, jazzCanvasPageQuery, searchJazzCanvasNotes, patchJazzCanvasMarkdown, restoreJazzLatestNoteRevision } from "@/features/board/jazz/jazz-canvas-api"
 
 
 // Ordinary Markdown nodes; executable sources, media and hierarchy have dedicated contracts.
@@ -238,6 +238,20 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
           if (error instanceof JazzCanvasApiError && error.code) return { error: error.code }
           throw error
         }
+      },
+    }),
+    defineTool({
+      name: "delete_sheet_subtree",
+      description: "Permanently delete a Sheet, its owned descendants, and explicitly listed incident connectors atomically. Read all board pages, include exact current versions, and never refresh or rebase the approved set.",
+      parameters: z.object({ root_id: entityId, entities: z.array(z.object({ entity_id: entityId,
+        expected_version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1) }).strict()).min(1).max(100),
+        request_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/) }).strict(),
+      run: async (input, ctx) => {
+        checkScope()
+        if (!ctx.confirmTool || await ctx.confirmTool({ name: "delete_sheet_subtree", args: input as unknown as Record<string, unknown> }) !== "once")
+          return { error: "user_declined" }
+        checkScope()
+        return deleteJazzSheetSubtree(boardId, input)
       },
     }),
     defineTool({

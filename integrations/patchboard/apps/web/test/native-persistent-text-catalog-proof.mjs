@@ -52,6 +52,8 @@ import {offlineImageReaderProof} from "./helpers/offline-image-reader-proof.mjs"
 import {offlineBoardReaderProof} from "./helpers/offline-board-reader-proof.mjs";
 import {runnableFormatProof} from "./helpers/runnable-format-proof.mjs";
 import {assistantContextCompactionProof} from "./helpers/assistant-context-compaction-proof.mjs";
+import {sheetEntityDeletionProof} from "./helpers/sheet-entity-deletion-proof.mjs";
+import {sheetSubtreeInterfacesProof} from "./helpers/sheet-subtree-interfaces-proof.mjs";
 import {nestedSheetProof} from "./helpers/nested-sheet-proof.mjs";
 import {runOfflineNoteProof} from "./helpers/offline-note-proof.mjs";
 import {createBrowserDiagnostics,safeRequestPath,safeException} from "./helpers/browser-diagnostics.mjs";
@@ -1415,7 +1417,9 @@ try{
     else if(process.argv.includes("--assistant-context-compaction"))await assistantContextCompactionProof({owner,board,origin,authorize,connect,success,save});
     else if(process.argv.includes("--scoped-canvas-discovery"))await scopedCanvasDiscoveryProof({owner,viewer:await account("Discovery Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--canvas-page-transport"))await canvasPageTransportProof({owner,viewer:await account("Transport Viewer"),board,origin,api,authorize,connect,success,save});
-    else if(process.argv.includes("--nested-sheet"))await nestedSheetProof({owner,viewer:await account("Sheet Viewer"),board,origin,api,authorize,connect,success,save,evidence});
+    else if(process.argv.includes("--nested-sheet")||process.argv.includes("--nested-sheet-reference-undo"))await nestedSheetProof({owner,viewer:await account("Sheet Viewer"),board,origin,api,authorize,connect,success,save,evidence,referenceUndo:process.argv.includes("--nested-sheet-reference-undo")});
+    else if(process.argv.includes("--sheet-subtree-interfaces"))await sheetSubtreeInterfacesProof({owner,viewer:await account("Subtree Interface Viewer"),board,origin,api,authorize,connect,success,save,evidence});
+    else if(process.argv.includes("--sheet-entity-deletion")||process.argv.includes("--sheet-visible-deletion"))await sheetEntityDeletionProof({owner,viewer:await account("Sheet Deletion Viewer"),board,origin,api,authorize,connect,success,save,evidence,nestedGap:process.argv.includes("--sheet-entity-deletion")});
     else if(process.argv.includes("--offline-position")){
       const editor=await account("Offline Position Editor",true);
       await offlinePositionProof({owner,editor,viewer:await account("Offline Position Viewer"),board,origin,api,authorize,connect,success,save,evidence,restartEditor:(offline)=>restartOwnerProfile(editor,offline)});

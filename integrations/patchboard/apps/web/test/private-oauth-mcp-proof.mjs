@@ -401,7 +401,7 @@ try {
   try {
     await connectWriter();
     assert.deepEqual((await writer.listTools()).tools.map(t => t.name).sort(),
-      [...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["add_text_row"]:[]),"arrange_notes", "canvas_generation", "create_answer_diagram", "create_canvas_entity", "create_folder", "create_note", "delete_canvas_entity", "doc_search", "format_canvas_entity", "get_applet_state",
+      [...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["add_text_row"]:[]),"arrange_notes", "canvas_generation", "create_answer_diagram", "create_canvas_entity", "create_folder", "create_note", "delete_canvas_entity", "delete_sheet_subtree", "doc_search", "format_canvas_entity", "get_applet_state",
        "get_board_title", "get_canvas_entity", "group_canvas_entities", "learn_generate_applet", "learn_generate_diagram", "learn_generate_html_widget", "link_notes", "list_boards", "list_canvas_entities", "move_canvas_entities", "navigate", "patch_canvas_entity",
        ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1" ? ["patch_typed_record"] : []),
        "read_board", ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["read_typed_view"]:[]), "rename_board_title", "restore_latest_note_revision",
@@ -505,6 +505,12 @@ try {
           return response.json();
         }));
       };
+      const deniedSheetId = randomUUID();
+      const deniedSheet = await writer.callTool({ name: "write_note", arguments: {
+        board_id: boardId, id: deniedSheetId, note_type: "sheet", title: "Admission fence Sheet", markdown: "Must survive denied subtree deletion", x: 100, y: 100,
+      } });
+      assert.equal(deniedSheet.isError, undefined, "Seed valid Sheet before callback fault injection");
+      assert.equal(JSON.parse(deniedSheet.content[0].text).version, 1);
       const before = await snapshot();
       const deniedCalls = [
         ["list_boards", {}],
@@ -540,6 +546,7 @@ try {
         ["patch_canvas_entity", { board_id: boardId, entity_id: canvasId, expected_version: 2,
           request_id: randomUUID(), field_patch: { label_markdown: "Denied patch callback" } }],
         ["delete_canvas_entity", { board_id: boardId, entity_id: canvasId, expected_version: 2 }],
+        ["delete_sheet_subtree", { board_id: boardId, root_id: deniedSheetId, entities: [{ entity_id: deniedSheetId, expected_version: 1 }], request_id: randomUUID() }],
         ["restore_latest_note_revision", { board_id: boardId, entity_id: canvasId, expected_version: 2, request_id: randomUUID() }],
         ["update_applet_state", { board_id: boardId, note_id: canvasId, expected_version: 1,
           value: { count: 999 } }],

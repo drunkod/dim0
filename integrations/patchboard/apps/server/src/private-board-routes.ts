@@ -1,3 +1,4 @@
+import { deleteSheetSubtreeInput, deleteSheetSubtree } from "./canvas-sheet-subtree.ts";
 import {createAssistantThread,listAssistantThreads,readAssistantThread,mutateAssistantThread,AssistantThreadConflict,AssistantThreadInvalid} from "./assistant-chat-threads.ts";
 import {adoptCapturedBoard,BoardAdoptionConflict} from "./board-adoption.ts";
 import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
@@ -981,6 +982,13 @@ export async function privateBoardRequest(
       return json(await deleteCanvasEntity(db, {
         boardId: parsed.board_id, actorId: accountId, id: parsed.entity_id,
         expectedVersion: parsed.expected_version,
+      }));
+    }
+    if (pathname === "/patchboard-private/api/canvas/delete-sheet-subtree" && request.method === "POST") {
+      const parsed = z.object({ board_id: boardIdSchema, ...deleteSheetSubtreeInput.shape }).strict()
+        .parse(await safeJson(request, 32_768));
+      return json(await deleteSheetSubtree(db, parsed.board_id, accountId, {
+        root_id: parsed.root_id, entities: parsed.entities, request_id: parsed.request_id,
       }));
     }
     return json({ error: "Not found" }, 404);
