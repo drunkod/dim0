@@ -55,6 +55,14 @@ const describe = (req: ToolConfirmRequest): { title: string; hint: string; previ
       Icon: GlobeIcon,
     }
   }
+  if (req.name === "preview_link") {
+    return {
+      title: "Allow the assistant to preview a web page?",
+      hint: "This sends the URL to the configured preview provider. Only allow URLs you trust.",
+      preview: asString(req.args.url),
+      Icon: GlobeIcon,
+    }
+  }
   if (req.name === "fetch") {
     return {
       title: "Allow the assistant to fetch a web page?",

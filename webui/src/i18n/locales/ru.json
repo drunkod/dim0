@@ -113,6 +113,8 @@
   "Search provider": "Провайдер поиска",
   "Enable URL fetch": "Разрешить загрузку страниц",
   "URL fetch provider is not configured.": "Провайдер загрузки страниц не настроен.",
+  "Enable URL previews": "Разрешить предпросмотр ссылок",
+  "URL preview provider is not configured.": "Провайдер предпросмотра ссылок не настроен.",
   "Link previews are not available in native chat yet.": "Предпросмотр ссылок пока недоступен в чате.",
   "Invalid board title": "Недопустимое название доски",
   "Board title could not be saved. Retry or reopen the title.": "Не удалось сохранить название доски. Повторите попытку или откройте поле названия заново.",

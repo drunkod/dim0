@@ -61,4 +61,32 @@ describe("Jazz web services", () => {
     expect(events.some(event=>event.type==="assistant_text"&&event.text==="Declined.")).toBe(true)
   })
 
+  it("only exposes previews when explicitly enabled and configured",()=>{
+    const enabled={engine:null,fetchEnabled:false,previewEnabled:true}
+    expect(createJazzWebTools(caps,enabled,async()=>{})).toEqual([])
+    expect(createJazzWebTools({...caps,preview:true},{engine:null,fetchEnabled:false},async()=>{})).toEqual([])
+    expect(createJazzWebTools({...caps,preview:true},enabled,async()=>{}).map(tool=>tool.name)).toEqual(["preview_link"])
+  })
+  it("declines URL preview before network access and approves exactly the selected URL",async()=>{
+    const verify=vi.fn(async()=>{})
+    const url="https://example.com/a"
+    const result={url,title:"Fixture title",description:"Preview"}
+    const provider=vi.spyOn(globalThis,"fetch").mockImplementation(async()=>new Response(JSON.stringify(result)))
+    const tools=createJazzWebTools({...caps,preview:true},{engine:null,fetchEnabled:false,previewEnabled:true},verify)
+    expect(await tools[0].run({url},{} as never)).toHaveProperty("error")
+    const run=async(decision:"deny"|"once")=>{
+      const confirm=vi.fn(async()=>decision)
+      const llm=new ScriptedLlm([toolTurn("preview_link",{url}),{kind:"text",text:"Done"}])
+      const events=[]
+      for await(const event of runAgent({userMessage:"Preview",llm,tools,ctx:{store:freshStore("web"),confirmTool:confirm}}))events.push(event)
+      expect(confirm).toHaveBeenCalledWith({name:"preview_link",args:{url}})
+      return events
+    }
+    await run("deny")
+    expect(provider).not.toHaveBeenCalled();expect(verify).not.toHaveBeenCalled()
+    const events=await run("once")
+    expect(provider).toHaveBeenCalledTimes(1);expect(verify).toHaveBeenCalledTimes(1)
+    expect(provider).toHaveBeenCalledWith("/patchboard-private/api/assistant-web/preview",expect.objectContaining({body:JSON.stringify({url}),credentials:"include"}))
+    expect(events.some(event=>event.type==="tool_result"&&JSON.stringify(event.result)===JSON.stringify(result))).toBe(true)
+  })
 })

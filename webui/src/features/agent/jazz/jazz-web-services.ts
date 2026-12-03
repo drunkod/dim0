@@ -1,6 +1,6 @@
 /** Jazz adapters for explicitly configured web services. */
 import { z } from "zod"
-import type { Tool, ToolContext } from "../engine/types"
+import { defineTool, type Tool, type ToolContext } from "../engine/types"
 import type { SearchClient, FetchClient, SearchResult } from "../engine/services/clients"
 import { makeWebSearchTool, managedSearchClient } from "../engine/web-search"
 import { makeFetchTool, managedFetchClient } from "../engine/fetch-url"
@@ -21,9 +21,9 @@ export const discoverJazzWebCapabilities = async (): Promise<JazzWebCapabilities
   } catch { return disabledJazzWebCapabilities }
 }
 
-export type JazzWebSettings = { engine: string | null; fetchEnabled: boolean }
-export const emptyJazzWebSettings=():JazzWebSettings=>({engine:null,fetchEnabled:false})
-const settingsSchema=z.object({engine:z.enum(["parallel","linkup","tavily","perplexity","exa"]).nullable(),fetchEnabled:z.boolean()})
+export type JazzWebSettings = { engine: string | null; fetchEnabled: boolean; previewEnabled?: boolean }
+export const emptyJazzWebSettings=():JazzWebSettings=>({engine:null,fetchEnabled:false,previewEnabled:false})
+const settingsSchema=z.object({engine:z.enum(["parallel","linkup","tavily","perplexity","exa"]).nullable(),fetchEnabled:z.boolean(),previewEnabled:z.boolean().optional()})
 export function loadJazzWebSettings(accountKey:string):JazzWebSettings {
   try {
     const raw=localStorage.getItem(accountKey+":web")
@@ -40,6 +40,7 @@ type FetchPost = (body: { url: string }) => Promise<{ url: string; title: string
 const urlSchema=z.url({protocol:/^https?$/}).max(2048).refine(value=>{const parsed=new URL(value);return !parsed.username&&!parsed.password})
 const searchSchema=z.object({answer:z.string(),results:z.array(z.object({url:urlSchema,title:z.string().optional(),content:z.string().optional()})).max(10)})
 const fetchSchema=z.object({url:urlSchema,title:z.string().nullable(),text:z.string().max(20000)})
+const previewSchema=z.object({url:urlSchema,title:z.string().nullable(),description:z.string().max(500)})
 
 
 const jsonPost = async <T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> => {
@@ -88,6 +89,17 @@ export const createJazzWebTools = (
     }
     const client: FetchClient = managedFetchClient({ post })
     tools.push(guarded(makeFetchTool(client)))
+  }
+  if (settings.previewEnabled && caps.preview) {
+    tools.push(guarded(defineTool({
+      name: "preview_link",
+      description: "Get the title and short preview of a URL using the configured provider, only with user permission.",
+      parameters: z.object({url:urlSchema}),
+      run: async ({url}) => {
+        await verify()
+        return jsonPost("/patchboard-private/api/assistant-web/preview",{url},previewSchema)
+      },
+    })))
   }
   return tools
 }
