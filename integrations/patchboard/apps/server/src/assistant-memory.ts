@@ -89,7 +89,9 @@ export async function mutateAssistantMemory(db:Db,accountId:string,boardId:strin
         if(i<0)return {result:{ok:false,reason:"not_found"},wrote:false};
         if(op.kind==="delete"){records.splice(i,1);changed=true;}
         else{
-          const previous=records[i]!,next={...previous,...op.fields};
+          const previous=records[i]!,next:Fact={...previous,
+            kind:op.fields.kind??previous.kind,title:op.fields.title??previous.title,
+            summary:op.fields.summary??previous.summary,body:op.fields.body??previous.body};
           if(hash(previous)!==hash(next)){records[i]={...next,updatedAt:now};changed=true;}
         }
       }
