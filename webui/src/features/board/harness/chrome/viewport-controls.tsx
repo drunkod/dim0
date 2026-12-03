@@ -32,6 +32,7 @@ import {
   type BoardBackgroundTexture,
 } from "@/features/board/utils/board-background"
 import { useBoardAppStore } from "../store/board-app-store"
+import { useJazzTranslationUndo, undoJazzTranslationOrCanvas } from "../../jazz/jazz-translation-undo"
 
 
 type TextureOption = {
@@ -63,7 +64,9 @@ export function HarnessViewportControls({ fit, limited }: { fit: () => void; lim
   const camera = useCamera()
   const nodes = useNodes()
   const store = useCanvasStore()
-  const canUndo = useCanUndo()
+  const nativeCanUndo = useCanUndo()
+  const translationUndo = useJazzTranslationUndo(store)
+  const canUndo = translationUndo !== "busy" && (translationUndo === "ready" || nativeCanUndo)
   const canRedo = useCanRedo()
   const boardBackground = useBoardAppStore((s) => s.boardBackground)
   const boardBackgroundTexture = useBoardAppStore(
@@ -147,7 +150,7 @@ export function HarnessViewportControls({ fit, limited }: { fit: () => void; lim
           <TooltipTrigger asChild>
             <button
               type="button"
-              onClick={() => store.undo()}
+              onClick={() => void undoJazzTranslationOrCanvas(store)}
               disabled={!canUndo}
               className={clsx(
                 BTN_CLASS,

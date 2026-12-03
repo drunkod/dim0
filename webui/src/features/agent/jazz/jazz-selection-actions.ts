@@ -55,7 +55,7 @@ const matches=(record:JazzCanvasRecord|null,boardId:string,plan:TranslationPlan)
 }
 
 /** Build only from canonical authorized selected records and commit through the shared commands. */
-export async function runJazzSelectionAction(input: JazzSelectionRequest & { store: CanvasStore; llm?: LlmClient; verify: () => Promise<void>; accountKey: string; onCreated?: (id: string) => void }): Promise<JazzSelectionResult> {
+export async function runJazzSelectionAction(input: JazzSelectionRequest & { store: CanvasStore; llm?: LlmClient; verify: () => Promise<void>; accountKey: string; onCreated?: (id: string) => void; onTranslated?: (record: JazzCanvasRecord) => void }): Promise<JazzSelectionResult> {
   const { action, boardId, rootId, selectedIds, store, llm, verify, accountKey, onCreated } = input
   if (!selectedIds.length || selectedIds.length > 100 || new Set(selectedIds).size!==selectedIds.length) throw new Error("Invalid selection")
   const check=async()=>{
@@ -102,9 +102,10 @@ export async function runJazzSelectionAction(input: JazzSelectionRequest & { sto
       catch(error){await check();note=await getJazzCanvasEntity(boardId,plan.id);if(!note)throw error}
     }
     await check()
-    if(!matches(note,boardId,plan))throw new Error("Translation commit not confirmed")
+    if(!note||!matches(note,boardId,plan))throw new Error("Translation commit not confirmed")
     sessionStorage.removeItem(key)
     done(plan.id)
+    input.onTranslated?.(note)
     return {status:frozen?"confirmed":"created",createdIds}
   }
   if(!Object.hasOwn(actions,action))throw new Error("Unsupported action")
