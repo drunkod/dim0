@@ -1,0 +1,13 @@
+{
+  "paired": 27,
+  "mappedContextMcp": [
+    "list_boards"
+  ],
+  "unpairedMcp": [
+    "canvas_generation",
+    "create_canvas_entity",
+    "create_note",
+    "read_board",
+    "update_canvas_entity"
+  ]
+}

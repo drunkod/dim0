@@ -1,0 +1,8 @@
+{
+  "global": 2,
+  "board": 2,
+  "restart": true,
+  "replay": true,
+  "privateAccount": true,
+  "otherThreadUnchanged": true
+}

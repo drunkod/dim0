@@ -449,7 +449,7 @@ async function executePrivateMcp(
   }));
 
   if(canWrite())mcpServer.registerTool("format_canvas_entity",{
-    description:"Versioned node position, size, z-index, pinning, slide name and visual style; or connector label, visual style and same-folder endpoints. Preserves unrelated payload, group, content and runtime state. Read the current entity first; supply stable request_id. Use endpoints for node centers or connector_anchors for free points/local offsets/control point; image_reference replaces an image reference, ink_stroke replaces normalized ink geometry.",
+    description:"Versioned node position, size, z-index, pinning, slide name, visual style and shape_type (ordinary drawn shapes only); or connector label, visual style and same-folder endpoints. Preserves unrelated payload, group, content and runtime state. Read the current entity first; supply stable request_id. Use endpoints for node centers or connector_anchors for free points/local offsets/control point; image_reference replaces an image reference, ink_stroke replaces normalized ink geometry.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:formatCanvasInput.extend({board_id:boardId}),
   },async({board_id,...input})=>withWriteLease(async()=>{

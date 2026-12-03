@@ -11,7 +11,7 @@ import permissions from "@patchboard/jazz-schema/private.permissions.json" with 
 import {createTypedCanvasNote,createCanvasFolder} from "../src/canvas-note-create.ts";
 import {createCanvasLink} from "../src/canvas-link-create.ts";
 import {formatCanvasEntity,formatCanvasInput,canvasFormatIdentity} from "../src/canvas-format.ts";
-import {describeCanvasBoard,getCanvasEntity,CanvasConflict,CanvasInvalid,CanvasPermissionDenied} from "../src/canvas-entity-service.ts";
+import {describeCanvasBoard,getCanvasEntity,updateCanvasEntity,CanvasConflict,CanvasInvalid,CanvasPermissionDenied} from "../src/canvas-entity-service.ts";
 import {CanvasPatchRequestConflict} from "../src/canvas-versioned-patch.ts";
 import {installGrantAdmissionLedger,admitVerifiedMcpGrant} from "../src/account-adapters/grant-admission.ts";
 import {beginProtectedMcpWriteLease,reconcileTerminatedCanvasWriteLease} from "../src/account-adapters/grant-write-drain.ts";
@@ -66,6 +66,27 @@ test("typed formatting preserves content and groups, reattaches only same-layer 
     assert.deepEqual(await run(reconnect),{...reconnected,replayed:true});
     assert.deepEqual(await reconcileTerminatedCanvasWriteLease(sql,db,lease.id,{workerTerminated:true}),{status:"PROVED_COMMITTED",settled:true});
     assert.deepEqual(await read(b.id),b);
+    // Raw CAS can express this existing visual outcome, but typed format
+    // previously rejected it. Compare equivalent same-shape conversions.
+    const rawShape=await createTypedCanvasNote(db,boardId,owner,{...pos("Raw shape",folder.id),markdown:"Preserve shape body",note_type:"rectangle"});
+    const typedShape=await createTypedCanvasNote(db,boardId,owner,{...pos("Typed shape",folder.id),markdown:"Preserve shape body",note_type:"rectangle"});
+    const rawChanged=await updateCanvasEntity(db,{boardId,actorId:owner,id:rawShape.id,expectedVersion:1,
+      payload:{...rawShape.payload,version:2,style:{...rawShape.payload.style,type:"ellipse"}}});
+    const shapeCommand={entity_id:typedShape.id,expected_version:1,request_id:randomUUID(),patch:{shape_type:"ellipse"}};
+    const converted=await run(shapeCommand);
+    const typedChanged=await read(typedShape.id);
+    assert.deepEqual(rawChanged.payload,{...rawShape.payload,version:2,style:{...rawShape.payload.style,type:"ellipse"}});
+    assert.deepEqual(typedChanged.payload,{...typedShape.payload,version:2,style:{...typedShape.payload.style,type:"ellipse"}});
+    assert.equal(converted.entities[0].version,2);
+    assert.deepEqual(await run(shapeCommand),{...converted,replayed:true});
+    await assert.rejects(()=>run({...shapeCommand,request_id:randomUUID()}),CanvasConflict);
+    await assert.rejects(()=>run({...shapeCommand,entity_id:a.id,expected_version:2,request_id:randomUUID()}),CanvasInvalid);
+    await assert.rejects(()=>run({...shapeCommand,entity_id:folder.id,request_id:randomUUID()}),CanvasInvalid);
+    await assert.rejects(()=>run({...shapeCommand,entity_id:link.id,expected_version:2,request_id:randomUUID()}),CanvasInvalid);
+    for(const target of ["folder","sheet","applet","widget","image","ink","slide","text"])
+      assert.equal(formatCanvasInput.safeParse({...shapeCommand,patch:{shape_type:target}}).success,false);
+    assert.deepEqual(await read(typedShape.id),typedChanged);
+    console.log("TYPED_SHAPE_CONVERSION_SERVICE_PASS",JSON.stringify({rawFrom:"rectangle",rawTo:"ellipse",typedFrom:"rectangle",typedTo:"ellipse",version:2,replay:true,staleDenied:true,semanticTypesDenied:true}));
     const slide=await createTypedCanvasNote(db,boardId,owner,{...pos("Slide"),markdown:"",note_type:"slide"});
     assert.equal(slide.payload.properties.slideName.text,"Slide");
     await run({entity_id:slide.id,expected_version:1,request_id:randomUUID(),patch:{slide_name:"Introduction"}});

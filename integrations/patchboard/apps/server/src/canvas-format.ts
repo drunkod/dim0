@@ -9,6 +9,11 @@ const color=z.string().regex(/^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i);
 const point=z.object({x:z.number().finite(),y:z.number().finite()}).strict();
 const size=z.object({width:z.number().finite().positive(),height:z.number().finite().positive()}).strict();
 const arrow=z.enum(["none","arrow","barb","arrow-filled"]);
+// Only ordinary drawn shape-to-shape conversions. Sheet/slide/text, media,
+ // applet and hierarchy transitions retain their dedicated contracts.
+const ordinaryShapeTypes=["rectangle","ellipse","diamond","soft-diamond","tag","layered-circle",
+  "layered-rectangle","thought-cloud","capsule","layered-diamond"] as const;
+const ordinaryShapeTypeSet=new Set<string>(ordinaryShapeTypes);
 const formatStyle=z.object({
   angle:z.number().finite().optional(),strokeColor:color.optional(),backgroundColor:color.optional(),
   textColor:color.optional(),strokeWidth:z.number().finite().positive().max(64).optional(),
@@ -24,7 +29,7 @@ const formatStyle=z.object({
   sourceArrowhead:arrow.optional(),targetArrowhead:arrow.optional(),
 }).strict().refine(value=>Object.keys(value).length>0,"Provide at least one style field");
 export const canvasFormatPatch=z.object({
-  position:point.optional(),size:size.optional(),style:formatStyle.optional(),
+  position:point.optional(),size:size.optional(),style:formatStyle.optional(),shape_type:z.enum(ordinaryShapeTypes).optional(),
   z_index:z.number().int().safe().optional(),pinned:z.boolean().optional(),
   link_label:z.string().max(2000).optional(),slide_name:z.string().max(2000).optional(),
   image_reference:imageReferenceInput.optional(),ink_stroke:inkStrokeInput.optional(),connector_anchors:connectorAnchorsInput.optional(),
@@ -57,11 +62,17 @@ function planFormat(rows:ReadonlyMap<string,CanvasEntity>,selected:CanvasEntity[
   if(patch.endpoints&&patch.connector_anchors)throw new CanvasInvalid("Choose endpoints or connector_anchors, not both");
   if(patch.image_reference&&(isLink||obj(old.style).type!=="image"))throw new CanvasInvalid("Image reference applies only to image nodes");
   if(patch.ink_stroke&&(isLink||obj(old.style).type!=="ink"||patch.position||patch.size))throw new CanvasInvalid("Ink stroke applies only to ink nodes and determines position and size");
+  if(patch.shape_type!==undefined){
+    const from=obj(old.style).type;
+    if(isLink||old.type!=="note"||typeof from!=="string"||!ordinaryShapeTypeSet.has(from)||Object.hasOwn(old,"sheetParentId"))
+      throw new CanvasInvalid("Shape conversion requires an ordinary drawn shape");
+  }
   const next:CanvasPayload={...old};
-  if(patch.style){
+  if(patch.style||patch.shape_type!==undefined){
     const style=obj(old.style);
     const nextStyle={...style};
-    for(const [key,value] of Object.entries(patch.style))if(value!==undefined)nextStyle[key]=value;
+    for(const [key,value] of Object.entries(patch.style??{}))if(value!==undefined)nextStyle[key]=value;
+    if(patch.shape_type!==undefined)nextStyle.type=patch.shape_type;
     next.style=nextStyle;
   }
   const properties={...obj(old.properties)};

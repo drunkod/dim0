@@ -19,6 +19,7 @@ import {createTextTable,textTableOperationIdentity} from "../src/typed-catalog.t
 import {listOwnerSavedTypedViews,querySavedTypedView} from "../src/typed-shared-view.ts";
 import assert from "node:assert/strict";
 import {patchCanvasLabelMarkdown} from "../src/canvas-versioned-patch.ts";
+import {createSheetChild,canvasSheetChildIdentity} from "../src/canvas-sheet-child.ts";
 
 const config=JSON.parse(await readFile(process.argv[2],"utf8"));
 const mode=process.argv[3];
@@ -47,7 +48,14 @@ try{
       const jazz=await createJazz({app,permissions,
         store:sqlite({path:config.jazzDir}),authenticate:()=>null}).ready();
       try{
-        const result=await patchCanvasLabelMarkdown(jazz.db,config.command);
+        let result;
+        if(config.operation.tool==="create_sheet_child"){
+          const {boardId,actorId,input}=config.command;
+          assert.deepEqual(config.operation.identity,canvasSheetChildIdentity(boardId,actorId,input));
+          result=await createSheetChild(jazz.db,boardId,actorId,input,{beforeWriteSubmit:()=>{
+            assert.ok(authorizeProtectedMcpInvocation(db,config.admission,config.grant,"board:write",Date.now(),lease.id));
+          }});
+        }else result=await patchCanvasLabelMarkdown(jazz.db,config.command);
         // Signal only after the authoritative wait succeeds, while the SQL lease remains held.
         await write("committed",result);
         await write("unfenced",await reconcileTerminatedCanvasWriteLease(

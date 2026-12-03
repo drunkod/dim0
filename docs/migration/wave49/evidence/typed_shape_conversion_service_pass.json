@@ -1,0 +1,10 @@
+{
+  "rawFrom": "rectangle",
+  "rawTo": "ellipse",
+  "typedFrom": "rectangle",
+  "typedTo": "ellipse",
+  "version": 2,
+  "replay": true,
+  "staleDenied": true,
+  "semanticTypesDenied": true
+}

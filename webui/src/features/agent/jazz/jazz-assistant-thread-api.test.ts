@@ -114,3 +114,19 @@ describe("private Jazz assistant thread API", () => {
     expect(isJazzThreadOriginSelected(threadId, threadId)).toBe(true)
   })
 })
+
+
+describe("global thread listing boundary",()=>{
+  it("accepts only explicit global or UUID board scopes and validates the returned scope",async()=>{
+    const {listJazzAssistantThreads}=await import("./jazz-assistant-thread-api")
+    const row={threadId:"5a1bcf50-5978-4229-a79d-3dc475cb5c4e",scopeKey:"global",label:"Global",version:1,nextOrder:0,createdAtEpochMs:1,updatedAtEpochMs:1,deleted:false}
+    const fetch=vi.fn().mockImplementation(()=>Promise.resolve(new Response(JSON.stringify({threads:[row],nextOffset:null}))))
+    vi.stubGlobal("fetch",fetch)
+    try{
+      expect(await listJazzAssistantThreads("global")).toEqual({threads:[row],nextOffset:null})
+      expect(fetch.mock.calls[0][0]).toBe("/patchboard-private/api/assistant/threads?scope_key=global")
+      await expect(listJazzAssistantThreads("all")).rejects.toThrow("Invalid assistant thread scope")
+      await expect(listJazzAssistantThreads("00000000-0000-4000-8000-000000000001")).rejects.toThrow("Invalid assistant threads response")
+    }finally{vi.unstubAllGlobals()}
+  })
+})

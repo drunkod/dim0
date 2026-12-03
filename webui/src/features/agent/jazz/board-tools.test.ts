@@ -134,3 +134,21 @@ describe("typed Sheet child and two-field transport",()=>{
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({board_id:id,entity_id:child,expected_version:1,request_id:"pair",field_patch:{label_markdown:"New title",content_markdown:"New body"}})
   })
 })
+
+describe("ordinary shape conversion",()=>{
+  afterEach(()=>vi.unstubAllGlobals())
+  it("uses the existing scoped format route and rejects semantic target types",async()=>{
+    const board="5a1bcf50-5978-4229-a79d-3dc475cb5c4e",id="00000000-0000-4000-8000-000000000001"
+    const command={entity_id:id,expected_version:1,request_id:"shape",patch:{shape_type:"ellipse"}}
+    const result={receiptId:id,entities:[{id,version:2,updatedBy:board}],replayed:false}
+    const fetch=vi.fn().mockResolvedValue(new Response(JSON.stringify(result)));vi.stubGlobal("fetch",fetch)
+    const tool=jazzBoardTools(board,null,true,()=>{}).find(t=>t.name==="format_canvas_entity")!
+    expect(tool.parameters.safeParse(command).success).toBe(true)
+    for(const shape_type of ["folder","sheet","slide","applet","image","text"])
+      expect(tool.parameters.safeParse({...command,patch:{shape_type}}).success).toBe(false)
+    expect(await tool.run(command,{} as ToolContext)).toEqual(result)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch.mock.calls[0][0]).toBe("/patchboard-private/api/canvas/format")
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({board_id:board,...command})
+  })
+})

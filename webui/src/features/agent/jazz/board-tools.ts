@@ -33,6 +33,7 @@ const formatStyle=z.object({
 }).strict().refine(value=>Object.keys(value).length>0,"Provide at least one style field");
 export const canvasFormatPatch=z.object({
   position:point.optional(),size:size.optional(),style:formatStyle.optional(),
+  shape_type:z.enum(["rectangle","ellipse","diamond","soft-diamond","tag","layered-circle","layered-rectangle","thought-cloud","capsule","layered-diamond"]).optional(),
   z_index:z.number().int().safe().optional(),pinned:z.boolean().optional(),
   link_label:z.string().max(2000).optional(),slide_name:z.string().max(2000).optional(),
   image_reference:imageReferenceInput.optional(),ink_stroke:inkStrokeInput.optional(),connector_anchors:connectorAnchorsInput.optional(),
@@ -165,7 +166,7 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name:"format_canvas_entity",
-      description:"Versioned node position, size, z-index, pinning, slide name and visual style; or connector label, visual style and same-folder endpoints. Preserves content, groups and state. Read current version, use stable request_id, Use endpoints for node centers or connector_anchors for free points/local offsets/control point; image_reference replaces an image reference, ink_stroke replaces normalized ink geometry.",
+      description:"Versioned node position, size, z-index, pinning, slide name, visual style and shape_type (ordinary drawn shapes only); or connector label, visual style and same-folder endpoints. Preserves content, groups and state. Read current version, use stable request_id, Use endpoints for node centers or connector_anchors for free points/local offsets/control point; image_reference replaces an image reference, ink_stroke replaces normalized ink geometry.",
       parameters:formatCanvasInput,
       run:async input=>{
         checkScope()

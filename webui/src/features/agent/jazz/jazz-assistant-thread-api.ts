@@ -94,9 +94,9 @@ export function jazzThreadMessagesFromWire(messages: readonly ChatMessage[], sco
   return messages.map(message => ({ ...message, chatUid: key }))
 }
 
-/** List server-authoritative threads for one Jazz board. */
+/** List server-authoritative threads for one Jazz board or the account-private global scope. */
 export async function listJazzAssistantThreads(boardId: string, offset = 0): Promise<ListResult> {
-  if (!UUID.test(boardId)) throw new Error("Invalid assistant thread scope")
+  if (boardId !== "global" && !UUID.test(boardId)) throw new Error("Invalid assistant thread scope")
   const result = await request<ListResult>(`${ROOT}?scope_key=${encodeURIComponent(boardId)}${offset ? "&offset="+offset : ""}`)
   if (!Array.isArray(result.threads) || !result.threads.every(thread=>validThread(thread)&&thread.scopeKey===boardId) || (result.nextOffset !== null && !Number.isSafeInteger(result.nextOffset))) throw new Error("Invalid assistant threads response")
   return result

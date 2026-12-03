@@ -1,0 +1,74 @@
+{
+  "scriptedProvider": true,
+  "viewport": [
+    {
+      "width": 1192,
+      "height": 756,
+      "composerVisible": true,
+      "answerVisible": true,
+      "buttons": [
+        {
+          "label": "Copy current answer to the clipboard",
+          "disabled": false,
+          "visible": true
+        },
+        {
+          "label": "Notify",
+          "disabled": false,
+          "visible": true
+        },
+        {
+          "label": "Mapify",
+          "disabled": false,
+          "visible": true
+        },
+        {
+          "label": "Schemify",
+          "disabled": false,
+          "visible": true
+        },
+        {
+          "label": "Open full chat",
+          "disabled": false,
+          "visible": true
+        },
+        {
+          "label": "Dismiss",
+          "disabled": false,
+          "visible": true
+        }
+      ],
+      "contextBadge": true,
+      "attachment": true
+    },
+    {
+      "width": 430,
+      "height": 756,
+      "composerVisible": true,
+      "answerVisible": true,
+      "buttons": [
+        {
+          "label": "Open full chat",
+          "disabled": false,
+          "visible": true
+        },
+        {
+          "label": "Dismiss",
+          "disabled": false,
+          "visible": true
+        }
+      ],
+      "contextBadge": true,
+      "attachment": true
+    }
+  ],
+  "modelCalls": 1,
+  "dismissed": true,
+  "drawer430": {
+    "x": 40,
+    "y": 0,
+    "width": 430,
+    "height": 756
+  },
+  "passed": true
+}

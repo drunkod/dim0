@@ -1,6 +1,9 @@
 import { fulfillContextSummary } from "./context-summary-fixture.mjs"
 import {sheetChildParityProof} from "./sheet-child-parity-proof.mjs"
 import {atomicEditParityProof} from "./atomic-edit-parity-proof.mjs"
+import {shapeFormatParityProof} from "./shape-format-parity-proof.mjs"
+import {wave49CompactResponseProof} from "./wave49-compact-response-proof.mjs"
+import {historicalWidgetProof} from "./historical-widget-proof.mjs"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { expect } from "@playwright/test"
@@ -859,6 +862,13 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   const titleReader=await connect(await authorize(viewer,board,"board:read","Independent native parity readback"));
   await sheetChildParityProof({page,viewer,board,origin,reader:titleReader,success,call,nativeTools});
   await atomicEditParityProof({page,viewer,board,origin,reader:titleReader,success,call,nativeTools,client});
+  await shapeFormatParityProof({page,board,reader:titleReader,success,call,nativeTools,client});
+  // Historical widget and compact UI are separate review checkpoints. Keep
+  // them opt-in so the parity gate remains focused on shared board commands.
+  if(process.env.DIM0_WAVE49_INTERFACE_REVIEW==="1"){
+    await wave49CompactResponseProof({page,board,origin,call,nativeTools});
+    await historicalWidgetProof({page,viewer,board,origin,reader:titleReader,success,call,client});
+  }
   // Direct title tools use the same receipt-backed service as the external MCP.
   const titleBefore=await call("get_board_title",{}),titleCommand={title:"Native model title",expected_version:titleBefore.version,request_id:randomUUID()};
   let titleTurn=0,titleCommitted;
