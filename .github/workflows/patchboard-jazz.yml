@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        journey: [passive-note, row-editing, assistant-parity, assistant-typed-qa, ui-regressions, viewport-vision, canvas-generation, selection-draw, canvas-containment, note-revision, board-deletion, local-board-adoption, document-adoption, image-adoption, mixed-adoption, mixed-adoption-tail, offline-board-reader, offline-image-reader, offline-markdown-edit, offline-position, profile-cutover, shared-mini-app-state, mini-app-lifecycle, offline-note-conflict, asset-picker]
+        journey: [passive-note, row-editing, assistant-parity, assistant-typed-qa, ui-regressions, viewport-vision, canvas-generation, canvas-layout-geometry, selection-draw, canvas-containment, note-revision, board-deletion, local-board-adoption, offline-board-reader, offline-image-reader, offline-markdown-edit, offline-position, profile-cutover, shared-mini-app-state, mini-app-lifecycle, offline-note-conflict, asset-picker, scoped-canvas-discovery, canvas-page-transport, assistant-context-compaction, nested-sheet, sheet-visible-deletion, sheet-subtree-interfaces, document-adoption, image-adoption, mixed-adoption, mixed-adoption-tail]
     defaults:
       run:
         working-directory: integrations/patchboard

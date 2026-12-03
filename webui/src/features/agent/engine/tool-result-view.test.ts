@@ -141,6 +141,26 @@ describe("buildModelMessages", () => {
     expect(result.content.length).toBeLessThanOrEqual(RESULT_CEILING_CHARS)
     expect(original.content).toBe(before)
   })
+  it("preserves scoped cursor metadata when projecting a large full page",()=>{
+    const board_id=randomUUID(),ids=Array.from({length:500},()=>randomUUID())
+    const next_cursor="v1."+"a".repeat(43)+"."+randomUUID()
+    const original:Extract<LlmMessage,{role:"tool"}>={role:"tool",toolCallId:"scoped",toolName:"list_canvas_entities",
+      content:JSON.stringify({board_id,next_offset:null,projection:"full",next_cursor,has_more:true,truncated:false,
+        entities:ids.map(id=>({id,payload:{markdown:"x".repeat(100)}}))})}
+    const [result]=tools(buildModelMessages([original],meta,new Set()))
+    const projected=JSON.parse(result.content)
+    expect(projected.entity_ids).toEqual(ids);expect(projected.next_cursor).toBe(next_cursor)
+    expect(projected.has_more).toBe(true);expect(projected.truncated).toBe(false);expect(projected.projection).toBe("ids_only")
+  })
+  it("does not reinterpret malformed scoped continuation as a valid page",()=>{
+    const original:Extract<LlmMessage,{role:"tool"}>={role:"tool",toolCallId:"bad-scoped",toolName:"list_canvas_entities",
+      content:JSON.stringify({board_id:randomUUID(),next_offset:null,projection:"full",next_cursor:"bad cursor",has_more:true,truncated:false,
+        entities:Array.from({length:500},()=>({id:randomUUID(),payload:{markdown:"x".repeat(100)}}))})}
+    const [result]=tools(buildModelMessages([original],meta,new Set()))
+    expect(result.content).toContain("more chars omitted")
+    expect(()=>JSON.parse(result.content)).toThrow()
+    expect(result.content).not.toContain("\"entity_ids\"")
+  })
   it("retains default page IDs across a complete six-page walk",()=>{
     const board_id=randomUUID(),shown=new Set<string>()
     const msgs:Extract<LlmMessage,{role:"tool"}>[]=[]
