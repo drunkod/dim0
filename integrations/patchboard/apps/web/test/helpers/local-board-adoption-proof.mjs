@@ -13,27 +13,49 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     try{return await new Promise((resolve,reject)=>{const s=db.transaction(store,"readonly").objectStore(store);const r=store==="oplog"?s.getAll(IDBKeyRange.bound([id,0],[id,Number.MAX_SAFE_INTEGER])):s.get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
     finally{db.close()}
   },{id,store});
-  const edit=async(page,body)=>{
+  const edit=async(page,body,noteId,previous)=>{
     const tab=page===a?"A":"B";
-    const inspect=()=>page.evaluate(expected=>({
+    // Local Sheet wrappers do not expose a stable DOM node-id attribute.
+    // The fixture contains one editable Sheet; prove its ID using the oplog.
+    const control=page.getByTitle("Double-click to edit",{exact:true});
+    const inspect=()=>page.evaluate(({expected,noteId})=>({
       focused:document.hasFocus(),
       editorCount:document.querySelectorAll(".ProseMirror[contenteditable=true]").length,
       editorHasExpectedText:Array.from(document.querySelectorAll(".ProseMirror[contenteditable=true]")).some(e=>e.textContent===expected),
       activeEditor:document.activeElement?.matches(".ProseMirror[contenteditable=true]")??false,
       bodyHasExpectedText:document.body.innerText.includes(expected),
-    }),body);
+      targetNoteId:noteId,
+      editors:Array.from(document.querySelectorAll(".ProseMirror[contenteditable=true]")).map(e=>({
+        nodeId:e.closest("[data-node-id]")?.getAttribute("data-node-id")??null,
+        text:e.textContent,innerText:e.innerText,focused:document.activeElement===e,
+      })),
+    }),{expected:body,noteId});
     let beforeEscape,afterEscape;
     try{
-      await page.getByTitle("Double-click to edit",{exact:true}).dblclick();
+      await page.bringToFront();
+      await expect(control).toHaveCount(1,opt);
+      await expect(control.getByText(previous??"Empty sheet",{exact:true})).toBeVisible(opt);
+      await control.dblclick();
       const editor=page.locator(".ProseMirror[contenteditable=true]");
+      await expect(page.locator(".ProseMirror[contenteditable=true]")).toHaveCount(1,opt);
+      await expect(editor).toBeVisible(opt);
+      await editor.click();
+      await expect(editor).toBeFocused(opt);
+      // Match the explicit replacement gesture used by the mixed-adoption proof.
+      // Avoid fill racing the editor's initial click-position caret selection.
+      await editor.press("ControlOrMeta+a");
+      await editor.press("Backspace");
       await editor.fill(body);
+      console.log("LOCAL_ADOPTION_EDIT_AFTER_FILL",tab,JSON.stringify(await inspect()));
       await expect(editor).toHaveText(body,opt);
       beforeEscape=await inspect();
       await editor.press("Escape");
       afterEscape=await inspect();
-      await expect(page.getByText(body,{exact:true})).toBeVisible(opt);
+      await expect(control.getByText(body,{exact:true})).toBeVisible(opt);
+      const exactEdit=async()=>((await readLocal(page,id,"oplog"))??[]).some(row=>row.batch.ops?.some(op=>op.type==="node.update"&&op.id===noteId&&op.patch?.content===body));
+      await expect.poll(exactEdit,opt).toBe(true);
       const oplog=await readLocal(page,id,"oplog");
-      await save("local-adoption-edit-"+tab,{tab,beforeEscape,afterEscape,rendered:true,oplogHasExpectedText:JSON.stringify(oplog).includes(body)});
+      await save("local-adoption-edit-"+tab,{tab,noteId,beforeEscape,afterEscape,rendered:true,exactNoteEdit:true,oplogHasExpectedText:JSON.stringify(oplog).includes(body)});
     }catch(error){
       const current=await inspect().catch(()=>null);
       const oplog=await readLocal(page,id,"oplog").catch(()=>null);
@@ -78,7 +100,10 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
   await expect(a.getByRole("button",{name:"Note",exact:true})).toBeVisible(opt);
   await a.getByRole("button",{name:"Note",exact:true}).click();
   await a.mouse.move(580,310);await a.mouse.down();await a.mouse.move(920,540,{steps:10});await a.mouse.up();
-  await edit(a,initialBody);
+  const newNoteId=async()=>((await readLocal(a,id,"oplog"))??[]).flatMap(row=>row.batch.ops??[]).find(op=>op.type==="node.add"&&op.node.type==="sheet")?.node?.id??null;
+  await expect.poll(newNoteId,opt).not.toBeNull();
+  const createdNoteId=await newNoteId();
+  await edit(a,initialBody,createdNoteId);
   await expect.poll(async()=>JSON.stringify(await readLocal(a,id,"oplog")),opt).toContain(initialBody);
   await navigateStyled(a,dir);
   await list(a).getByRole("heading",{name:"Untitled board",exact:true}).dispatchEvent("dblclick");
@@ -102,6 +127,7 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     const initialNote=first.entities.find(row=>row.payload.content?.markdown===initialBody);
     assert.ok(initialNote);
     const noteId=initialNote.payload.id;
+    assert.equal(noteId,createdNoteId);
     const initialFolder=nestedFolder?first.entities.find(row=>row.payload.id===folderId):null;
     const targetFolder=moveFolder?first.entities.find(row=>row.payload.id===targetFolderId):null;
     if(moveFolder)assert.equal(targetFolder?.payload.style.type,"folder");
@@ -155,7 +181,7 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
       await expect(b.getByText(initialBody,{exact:true})).toHaveCount(0,opt);
       await save("local-adoption-structural-operation",{...committed,noteId,folderId,targetFolderId,actualUiMove:false,localReloaded:true});
     }else{
-      await edit(b,editedBody);
+      await edit(b,editedBody,noteId,initialBody);
       await expect.poll(async()=>JSON.stringify(await readLocal(b,id,"oplog")),opt).toContain(editedBody);
     }
     assert.ok((await readLocal(b,id,"oplog")).some(row=>row.seq>first.capturedSeq));
