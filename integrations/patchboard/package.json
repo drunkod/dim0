@@ -41,6 +41,8 @@
     "test:native:mini-app-lifecycle": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --mini-app-lifecycle",
     "test:native:shared-mini-app-state": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --shared-mini-app-state",
     "test:native:passive-note": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --passive-note",
+    "test:native:offline-position": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --offline-position",
+    "test:native:offline-markdown-edit": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --offline-markdown-edit",
     "test:native:offline-image-reader": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --offline-image-reader",
     "test:native:offline-board-reader": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --offline-board-reader",
     "test:native:local-board-adoption": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --local-board-adoption",
