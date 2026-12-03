@@ -21,6 +21,9 @@ import {
 } from "../src/canvas-versioned-patch.ts";
 
 import {getCanvasEntity} from "../src/canvas-entity-service.ts";
+import {createTypedCanvasNote} from "../src/canvas-note-create.ts";
+import {createSheetChild,canvasSheetChildIdentity} from "../src/canvas-sheet-child.ts";
+import {authorizeProtectedMcpInvocation} from "../src/account-adapters/grant-admission.ts";
 
 process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
 const helper=fileURLToPath(new URL("./grant-drain-worker.mjs",import.meta.url));
@@ -73,7 +76,7 @@ test("MCP grant drain: distinct OS processes serialize SQL while one Jazz author
     boardId,actorId:actor,id,expectedVersion:7,requestId,
     patch:{label_markdown:"written-"+requestId}
   });
-  const grants=Object.fromEntries(["A","B","C","D","E","F"].map(key=>[
+  const grants=Object.fromEntries(["A","B","C","D","E","F","G"].map(key=>[
     key,{id:randomUUID(),userId:subject,clientId:"qa-worker-"+key,boardId}
   ]));
   for(const grant of Object.values(grants))sql.prepare(`INSERT INTO patchboard_oauth_grant
@@ -270,6 +273,54 @@ test("MCP grant drain: distinct OS processes serialize SQL while one Jazz author
       assert.equal((await jazz.db.all(app.canvasPatchReceipts.where({entityId:rows.recovered}))).length,1);
       assert.equal((await jazz.db.all(app.canvasPatchEvents.where({entityId:rows.recovered}))).length,1);
       console.log("CRASH_AFTER_COMMIT",JSON.stringify({exit:"SIGKILL",version:saved.version,writer:saved.updatedBy,owner,leases:0,receipts:1,events:1,disconnect:[503,200],recovery:["WORKER_MAY_STILL_COMMIT","PROVED_COMMITTED","ALREADY_SETTLED"],receiptId:receipt.id,eventId:event.id,admissionPruned:true}));
+    });
+
+    await t.test("Sheet child: real process death after authoritative commit, exact recovery, revocation and no duplicate",async()=>{
+      const parent=await createTypedCanvasNote(jazz.db,boardId,owner,{id:randomUUID().replaceAll("-",""),title:"Recovery parent",markdown:"Parent unchanged",note_type:"sheet",x:0,y:0});
+      const input={id:randomUUID(),sheet_parent_id:parent.id,title:"Recovered child",markdown:"Durable body",request_id:"sheet-child-crash-"+randomUUID()};
+      const identity=canvasSheetChildIdentity(boardId,actor,input);
+      const operation={tool:"create_sheet_child",identity};
+      const command={boardId,actorId:actor,input};
+      await jazz.close();
+      const A=await spawnWorker("reserve",{grant:grants.G,admission:admissions.G,operation,command});
+      const held=await A.get("ready"),committed=await A.get("committed");
+      assert.ok(held.lease?.id);
+      assert.equal(committed.receiptId,identity.receiptId);
+      assert.deepEqual(committed.entities,[{id:input.id,version:1,updatedBy:actor,sheetParentId:parent.id}]);
+      assert.deepEqual(await A.get("unfenced"),{status:"WORKER_MAY_STILL_COMMIT",settled:false});
+      assert.equal(outstandingMcpWrites(sql,grants.G.id),1);
+      assert.equal(A.child.exitCode,null);
+      A.child.kill("SIGKILL");assert.equal((await A.exit).signal,"SIGKILL");
+      const blocked=await spawnWorker("disconnect",{grant:grants.G,requestId:"crossproc-revoke-G",maxWaitMs:100});
+      assert.equal((await blocked.get("result")).status,503);assert.equal((await blocked.exit).code,0);
+      assert.equal(grantState("G").revoked_at_ms,null);
+      // A deliberately wrong immutable parent correlation must not settle.
+      sql.prepare("UPDATE patchboard_mcp_write_lease SET operation_identity=? WHERE id=?").run(JSON.stringify({...identity,sheetParentId:randomUUID()}),held.lease.id);
+      const bad=await spawnWorker("reconcile",{leaseId:held.lease.id,workerTerminated:true});
+      assert.deepEqual(await bad.get("result"),{status:"RECEIPT_MISMATCH",settled:false});assert.equal((await bad.exit).code,0);
+      assert.equal(outstandingMcpWrites(sql,grants.G.id),1);
+      sql.prepare("UPDATE patchboard_mcp_write_lease SET operation_identity=? WHERE id=?").run(JSON.stringify(identity),held.lease.id);
+      const recovered=await spawnWorker("reconcile",{leaseId:held.lease.id,workerTerminated:true});
+      assert.deepEqual(await recovered.get("result"),{status:"PROVED_COMMITTED",settled:true});assert.equal((await recovered.exit).code,0);
+      const again=await spawnWorker("reconcile",{leaseId:held.lease.id,workerTerminated:true});
+      assert.deepEqual(await again.get("result"),{status:"ALREADY_SETTLED",settled:true});assert.equal((await again.exit).code,0);
+      const revoked=await spawnWorker("disconnect",{grant:grants.G,requestId:"crossproc-revoke-G"});
+      const disconnected=await revoked.get("result");assert.equal(disconnected.status,200);assert.equal((await revoked.exit).code,0);
+      assert.ok(grantState("G").revoked_at_ms);
+      assert.equal(outstandingMcpWrites(sql,grants.G.id),0);
+      assert.equal(authorizeProtectedMcpInvocation(sql,admissions.G,grants.G,"board:write"),false);
+      assert.equal(beginProtectedMcpWriteLease(sql,admissions.G,grants.G,operation),null);
+      // Independent, still-authorized session with the same Jazz actor can
+      // recover the immutable receipt. The revoked OAuth grant cannot.
+      jazz=await openJazz();
+      const saved=await getCanvasEntity(jazz.db,boardId,owner,input.id);
+      assert.equal(saved.version,1);assert.equal(saved.updatedBy,actor);
+      assert.equal(saved.payload.sheetParentId,parent.id);assert.equal(saved.payload.content.markdown,input.markdown);
+      assert.deepEqual(await getCanvasEntity(jazz.db,boardId,owner,parent.id),parent);
+      assert.deepEqual(await createSheetChild(jazz.db,boardId,actor,input),{...committed,replayed:true});
+      assert.equal((await jazz.db.all(app.canvasBatchReceipts.where({boardId}))).filter(r=>r.operation==="create_sheet_child").length,1);
+      assert.equal((await jazz.db.all(app.canvasEntities.where({boardId,deleted:false}))).filter(r=>r.payload.sheetParentId===parent.id).length,1);
+      console.log("SHEET_CHILD_CRASH_RECOVERY_PASS",JSON.stringify({childId:input.id,parentId:parent.id,receiptId:identity.receiptId,version:1,workerSignal:"SIGKILL",disconnect:[503,200],recovery:["WORKER_MAY_STILL_COMMIT","RECEIPT_MISMATCH","PROVED_COMMITTED","ALREADY_SETTLED"],revokedGrantDenied:true,independentReplay:true,children:1,receipts:1}));
     });
 
     await t.test("other client still commits; forged fingerprint never releases its pending lease",async()=>{

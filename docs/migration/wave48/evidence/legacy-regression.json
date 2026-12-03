@@ -1,0 +1,8 @@
+{
+  "legacyNativeAndMcpCreate": true,
+  "offlineCli": true,
+  "imported": 2,
+  "secondRunDuplicates": 0,
+  "originalReceiptReplay": true,
+  "exactNativeMcpReadback": true
+}

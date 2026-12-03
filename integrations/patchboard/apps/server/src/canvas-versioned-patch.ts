@@ -1,6 +1,6 @@
 import { assertAppletSource } from "./canvas-applet-source.ts";
 /**
- * ACC-051 canvas-only, single-field versioned mutation. Typed Teable record
+ * ACC-051 canvas-only, typed versioned mutation. Typed Teable record
  * parity is OUT OF SCOPE. Both private HTTP and MCP route to this command.
  *
  * Only the authenticated issuer passes actorId. The callback's current Jazz
@@ -19,10 +19,11 @@ import {
   type CanvasEntity,
 } from "./canvas-entity-service.ts";
 
-/** Exactly one typed markdown field; preserve the legacy label contract. */
+/** Ordinary title and body may be patched together; applet source remains exclusive. */
 export const canvasFieldPatchSchema = z.union([
   z.object({label_markdown:z.string().max(2000)}).strict(),
   z.object({content_markdown:z.string().max(16000)}).strict(),
+  z.object({label_markdown:z.string().max(2000),content_markdown:z.string().max(16000)}).strict(),
   z.object({applet_source:z.string().max(16000)}).strict(),
 ]);
 export type CanvasFieldPatch = Readonly<z.infer<typeof canvasFieldPatchSchema>>;
@@ -54,7 +55,12 @@ function ids(input:CanvasVersionedPatchInput) {
 const fingerprint=(input:CanvasVersionedPatchInput)=>createHash("sha256")
   .update(JSON.stringify({
     boardId:input.boardId,entityId:jazzCanvasStorageId(input.id),
-    expectedVersion:input.expectedVersion,patch:input.patch
+    expectedVersion:input.expectedVersion,
+    // Preserve the single-field fingerprint byte format. For the new pair,
+    // fix field order so semantically identical transport replays agree.
+    patch:"label_markdown" in input.patch && "content_markdown" in input.patch
+      ? {label_markdown:input.patch.label_markdown,content_markdown:input.patch.content_markdown}
+      : input.patch
   })).digest("hex");
 
 /**
@@ -136,7 +142,6 @@ export async function patchCanvasMarkdown(
     const old=projectCanvasEntity(entity);
     const applet="applet_source" in input.patch;
     const body="content_markdown" in input.patch || applet;
-    const field=body?"content":"label";
     if(body){
       const style=old.payload.style;
       if(old.payload.type!=="note" || !style || typeof style!=="object" ||
@@ -144,17 +149,20 @@ export async function patchCanvasMarkdown(
         throw new CanvasInvalid(applet?"Applet source patch requires an applet note":"Content patch requires an ordinary markdown note");
       if("applet_source" in input.patch)assertAppletSource(input.patch.applet_source);
     }
-    const previous=old.payload[field];
-    // Ordinary notes can have no body yet; do not silently overwrite malformed rich text.
-    if((!body || previous!==undefined) &&
-      (!previous || typeof previous!=="object" || Array.isArray(previous)))
-      throw new CanvasInvalid("Canvas node has no valid "+field+" object");
-    const markdown="applet_source" in input.patch?input.patch.applet_source:"content_markdown" in input.patch?input.patch.content_markdown:input.patch.label_markdown;
     const nextVersion=entity.version+1;
-    const payload={...old.payload,
-      version:nextVersion,
-      [field]:{...(previous as Record<string,unknown> | undefined),markdown}
+    const payload:typeof old.payload={...old.payload,version:nextVersion};
+    const updateMarkdown=(field:"label"|"content",markdown:string)=>{
+      const previous=old.payload[field];
+      // Validate both selected fields before any write. Only a missing body
+      // may be initialized; malformed structured values are never overwritten.
+      if((field==="label" || previous!==undefined) &&
+        (!previous || typeof previous!=="object" || Array.isArray(previous)))
+        throw new CanvasInvalid("Canvas node has no valid "+field+" object");
+      payload[field]={...(previous && typeof previous==="object"&&!Array.isArray(previous)?previous:{}),markdown};
     };
+    if("label_markdown" in input.patch)updateMarkdown("label",input.patch.label_markdown);
+    if("content_markdown" in input.patch)updateMarkdown("content",input.patch.content_markdown);
+    if("applet_source" in input.patch)updateMarkdown("content",input.patch.applet_source);
 
     validateCanvasPayload(input.boardId,"node",payload);
     await recordNoteRevision(tx,old,input.actorId,false,payload);
@@ -173,6 +181,9 @@ export async function patchCanvasMarkdown(
       boardId:input.boardId,entityId:storageId,actorId:input.actorId,
       requestId:input.requestId,receiptId,
       previousVersion:entity.version,committedVersion:nextVersion,
+      // Existing event classification is content whenever the body changes.
+      // The receipt fingerprint and full committed snapshot bind BOTH fields;
+      // keep old schema and write-drain identity compatible.
       field:body?"content.markdown":"label.markdown"
     },{id:eventId});
     return {...old,payload,version:nextVersion,updatedBy:input.actorId,

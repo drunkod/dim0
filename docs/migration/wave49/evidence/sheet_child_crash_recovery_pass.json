@@ -1,0 +1,21 @@
+{
+  "childId": "060d64c9-7bd7-42a0-9cb0-ae772d55bccc",
+  "parentId": "0e1cb8d0f250471eac35bf338945a524",
+  "receiptId": "4ed3ed82-7e08-5ff2-a65e-44f056ffce49",
+  "version": 1,
+  "workerSignal": "SIGKILL",
+  "disconnect": [
+    503,
+    200
+  ],
+  "recovery": [
+    "WORKER_MAY_STILL_COMMIT",
+    "RECEIPT_MISMATCH",
+    "PROVED_COMMITTED",
+    "ALREADY_SETTLED"
+  ],
+  "revokedGrantDenied": true,
+  "independentReplay": true,
+  "children": 1,
+  "receipts": 1
+}

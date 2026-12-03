@@ -1,4 +1,5 @@
 import { deleteSheetSubtreeInput, deleteSheetSubtree } from "./canvas-sheet-subtree.ts";
+import { createSheetChildInput, createSheetChild } from "./canvas-sheet-child.ts";
 import {createAssistantThread,listAssistantThreads,readAssistantThread,mutateAssistantThread,AssistantThreadConflict,AssistantThreadInvalid} from "./assistant-chat-threads.ts";
 import {listAssistantMemory,mutateAssistantMemory,memoryCommandSchema,AssistantMemoryConflict} from "./assistant-memory.ts";
 import {codeInput,codeServiceCapabilities,runConfiguredCode,CodeServiceError} from "./assistant-code-service.ts";
@@ -969,6 +970,10 @@ export async function privateBoardRequest(
     if (pathname === "/patchboard-private/api/canvas/create-folder" && request.method === "POST") {
       const { board_id, ...input } = createFolderInput.extend({ board_id: boardIdSchema }).parse(await safeJson(request, 16_384));
       return json(await createCanvasFolder(db, board_id, accountId, input), 201);
+    }
+    if (pathname === "/patchboard-private/api/canvas/create-sheet-child" && request.method === "POST") {
+      const {board_id,...input}=createSheetChildInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,128_000));
+      return json(await createSheetChild(db,board_id,accountId,input));
     }
     if (pathname === "/patchboard-private/api/canvas/write-note" && request.method === "POST") {
       const { board_id, ...input } = writeNoteInput.extend({ board_id: boardIdSchema }).parse(await safeJson(request, 128_000));

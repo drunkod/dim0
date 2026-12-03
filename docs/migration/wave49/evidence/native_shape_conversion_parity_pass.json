@@ -1,0 +1,11 @@
+{
+  "id": "ea99fc62-1e79-45e6-92ed-3a9969aecc7f",
+  "receiptId": "86455d1e-ba75-53f5-b2f7-9ab4ffc7556a",
+  "native": "ellipse",
+  "mcp": "diamond",
+  "version": 3,
+  "independentReader": true,
+  "exactReplay": true,
+  "staleDenied": true,
+  "geometryAndContentPreserved": true
+}

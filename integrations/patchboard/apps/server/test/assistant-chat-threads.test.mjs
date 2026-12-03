@@ -37,6 +37,26 @@ try{
     await assert.rejects(()=>readAssistantThread(server.db,viewer,thread));
     await assert.rejects(()=>listAssistantThreads(server.db,owner,otherBoard));
   });
+  await test("fresh account-private global transcript survives restart without entering board lists",async()=>{
+    const before=(await listAssistantThreads(server.db,owner,board)).threads;
+    const secondGlobal=randomUUID();
+    await createAssistantThread(server.db,owner,{threadId:secondGlobal,scopeKey:"global",label:"Independent global",requestId:"global-create-2"});
+    const prompt=message(randomUUID(),"Global sentinel",globalThread);
+    const answer={...message(randomUUID(),"Global answer",globalThread),role:"assistant"};
+    const write={threadId:globalThread,expectedVersion:1,requestId:"global-merge",change:{kind:"merge",messages:[prompt,answer]}};
+    const result=await mutateAssistantThread(server.db,owner,write);assert.equal(result.thread.version,2);
+    assert.deepEqual(await mutateAssistantThread(server.db,owner,write),{...result,replayed:true});
+    await server.close();server=await open();
+    const restored=await readAssistantThread(server.db,owner,globalThread);
+    assert.equal(restored.thread.scopeKey,"global");assert.deepEqual(restored.messages,[prompt,answer]);
+    assert.deepEqual((await listAssistantThreads(server.db,owner,board)).threads,before);
+    assert.deepEqual((await readAssistantThread(server.db,owner,secondGlobal)).messages,[]);
+    assert.equal((await listAssistantThreads(server.db,owner,"global")).threads.length,2);
+    assert.equal((await listAssistantThreads(server.db,other,"global")).threads.length,0);
+    await assert.rejects(()=>readAssistantThread(server.db,other,globalThread),/THREAD_NOT_FOUND/);
+    await assert.rejects(()=>mutateAssistantThread(server.db,other,{...write,expectedVersion:2,requestId:"global-foreign"}));
+    console.log("GLOBAL_THREAD_STORAGE_PASS",JSON.stringify({global:2,board:before.length,restart:true,replay:true,privateAccount:true,otherThreadUnchanged:true}));
+  });
   await test("merge is exact-replay safe, versioned and restart durable",async()=>{
     const first=message();
     const command={threadId:thread,expectedVersion:1,requestId:"merge-1",change:{kind:"merge",messages:[first]}};

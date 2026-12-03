@@ -233,9 +233,9 @@ export type JazzCanvasPatchReceipt = JazzCanvasRecord & {
 }
 
 
-/** Edit one markdown field with the same version and receipt contract as MCP. */
+/** Edit title, body, or both ordinary-note fields with one version and receipt. */
 export function patchJazzCanvasMarkdown(boardId: string, id: string, version: number, requestId: string,
-  patch: { label_markdown: string } | { content_markdown: string } | { applet_source:string }): Promise<JazzCanvasPatchReceipt> {
+  patch: { label_markdown: string } | { content_markdown: string } | { label_markdown: string; content_markdown: string } | { applet_source:string }): Promise<JazzCanvasPatchReceipt> {
   return jsonRequest("patch", "/patch", { method: "POST", data: {
     board_id: boardId, entity_id: id, expected_version: version,
     request_id: requestId, field_patch: patch,
@@ -262,6 +262,14 @@ export function writeJazzNote(boardId: string, input: {
   note_type?: string; parent_id?: string | null;
 }): Promise<JazzCanvasRecord> {
   return jsonRequest("write note", "/write-note", { method: "POST", data: { board_id: boardId, ...input } })
+}
+
+
+/** Create an off-scene Sheet child; the parent's Markdown is not modified. */
+export type SheetChildCommand = { id: string; sheet_parent_id: string; title: string; markdown: string; request_id: string }
+export type SheetChildReceipt = { receiptId: string; entities: { id: string; sheetParentId: string; version: 1; updatedBy: string }[]; replayed: boolean }
+export function createJazzSheetChild(boardId: string, input: SheetChildCommand): Promise<SheetChildReceipt> {
+  return jsonRequest("create Sheet child", "/create-sheet-child", { method: "POST", data: { board_id: boardId, ...input } })
 }
 
 

@@ -1,0 +1,11 @@
+{
+  "parent": "616ed881-4cb4-4f2c-897d-7fec23c0fccf",
+  "first": "3d1a08b2-ae0e-4d25-90d9-47317035b05f",
+  "second": "4adcadcd-da4a-4a4c-aa08-6662a2a80a88",
+  "receiptId": "e455e87b-aa4f-56f0-8c90-74ddb980a543",
+  "externalReceiptId": "1ef9c2d6-c636-527d-95a3-99b8d35181fc",
+  "replay": true,
+  "version": 1,
+  "explicitReferences": true,
+  "independentViewerReload": true
+}

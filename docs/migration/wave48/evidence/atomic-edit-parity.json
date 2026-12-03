@@ -1,0 +1,11 @@
+{
+  "id": "78ef0942-5aab-43f1-ab88-0f600a27bf60",
+  "receiptId": "b9832989-ee3f-5bca-9439-f13a0c8cf4c0",
+  "eventId": "b69c639b-95ab-5e4f-bbbb-7edd2fab46ad",
+  "version": 2,
+  "lostResponse": true,
+  "externalReplay": true,
+  "nativeReplay": true,
+  "staleDenied": true,
+  "independentViewerReload": true
+}
