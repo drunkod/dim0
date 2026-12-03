@@ -18,7 +18,7 @@ export const canonicalBatchTargets = (targets: Target[]) => targets.map(t => ({
   ...t, entity_id: jazzCanvasStorageId(t.entity_id),
 })).sort((a,b) => a.entity_id.localeCompare(b.entity_id));
 
-export function canvasBatchIdentity<T extends "group_canvas_entities" | "arrange_notes" | "write_document" | "format_canvas_entity" | "create_answer_diagram">(
+export function canvasBatchIdentity<T extends "group_canvas_entities" | "arrange_notes" | "write_document" | "format_canvas_entity" | "create_answer_diagram" | "delete_sheet_subtree">(
   tool: T, boardId: string, actorId: string, requestId: string, command: unknown,
 ) {
   return {tool, boardId, actorId, requestId,
