@@ -23,7 +23,7 @@ afterEach(() => {
 describe("Note readiness affordance", () => {
   it.each([false, true])("disables Note in the existing toolbar (responsiveWeb=%s)", responsiveWeb => {
     const { rerender } = render(<HarnessToolbar responsiveWeb={responsiveWeb} noteCreationAllowed={false} />)
-    const note = screen.getByRole("button", { name: "Note", exact: true }) as HTMLButtonElement
+    const note = screen.getByRole("button", { name: "Note" }) as HTMLButtonElement
     expect(note.disabled).toBe(true)
     expect(note.getAttribute("aria-pressed")).toBe("false")
     fireEvent.click(note)
@@ -58,7 +58,7 @@ describe("Note readiness affordance", () => {
     fireEvent.keyDown(window, { key: "n" })
     expect(useBoardAppStore.getState().tool).toBe("sheet")
     render(<HarnessToolbar local />)
-    expect((screen.getByRole("button", { name: "Note", exact: true }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole("button", { name: "Note" }) as HTMLButtonElement).disabled).toBe(false)
     act(() => useBoardAppStore.getState().setTool("select"))
   })
 })
