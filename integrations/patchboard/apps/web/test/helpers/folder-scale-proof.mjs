@@ -119,8 +119,23 @@ export async function folderScaleProof({page,other,board,call,read,writer,nav,ge
     }
     for(const c of groups[f].cards)assert.deepEqual(await read("get_applet_state",{note_id:c.before.id}),c.state);
   }
-  const all=(await read("list_canvas_entities",{limit:500,projection:"metadata"})).entities;
+  // Metadata pages have a character budget even when limit is 500. Follow
+  // the stable cursor without changing filters; verify the exact full ID set.
+  const all=[],seenCursors=new Set();
+  let cursor=null,inventoryPages=0;
+  do{
+    const result=await read("list_canvas_entities",{limit:500,projection:"metadata",...(cursor===null?{}:{cursor})});
+    assert.equal(result.projection,"metadata");
+    assert.equal(result.has_more,result.next_cursor!==null);
+    assert.ok(result.entities.length>0);
+    all.push(...result.entities);inventoryPages++;
+    cursor=result.next_cursor;
+    if(cursor!==null){assert.ok(!seenCursors.has(cursor));seenCursors.add(cursor);}
+    assert.ok(inventoryPages<=57);
+  }while(cursor!==null);
+  const expectedIds=[...folders.map(row=>row.id),...notes.map(row=>row.id),appletId,...groups.flatMap(g=>[...g.cards.map(c=>c.before.id),g.link.id])];
   assert.equal(all.length,57);assert.equal(new Set(all.map(row=>row.id)).size,57);
-  await save("folder-scale-result",{cards:38,folders:6,links:6,allRecords:57,groups:sizes,receipts,rootBefore:50,rootAfter:6,sourceStateAndIdsPreserved:true,partialLinkMoveDenied:true,staleDenied:true,nonemptyDeleteDenied:true,exactReplays:true,independentViewerReloads:6,explicitPairRefocusAfterReload:true,chartRendered:true,invalidAppletDenied:true});
+  assert.deepEqual(all.map(row=>row.id).sort(),expectedIds.sort());
+  await save("folder-scale-result",{cards:38,folders:6,links:6,allRecords:57,inventoryPages,groups:sizes,receipts,rootBefore:50,rootAfter:6,sourceStateAndIdsPreserved:true,partialLinkMoveDenied:true,staleDenied:true,nonemptyDeleteDenied:true,exactReplays:true,independentViewerReloads:6,explicitPairRefocusAfterReload:true,chartRendered:true,invalidAppletDenied:true});
   console.log("FOLDER_SCALE_PASS",JSON.stringify({cards:38,folders:6,links:6,viewerReloads:6,chartRendered:true}));
 }
