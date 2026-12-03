@@ -14,7 +14,7 @@ import { WidgetPanel } from "./widget-panel"
  * board-app-store and renders the matching panel; closing dispatches
  * back to the store. Click on the backdrop closes.
  */
-export const NodeSurfaceHost = memo(function NodeSurfaceHost() {
+export const NodeSurfaceHost = memo(function NodeSurfaceHost({ hydrationReady = true, jazzMode = false }: { hydrationReady?: boolean; jazzMode?: boolean }) {
   const activeNodeSurface = useBoardAppStore((s) => s.activeNodeSurface)
   const closeNodeSurface = useBoardAppStore((s) => s.closeNodeSurface)
   const store = useCanvasStore()
@@ -24,10 +24,13 @@ export const NodeSurfaceHost = memo(function NodeSurfaceHost() {
   // that don't live on the canvas — those gate their own existence.
   useEffect(() => {
     if (!activeNodeSurface) return
-    if (activeNodeSurface.kind === "sheet") return
+    if (activeNodeSurface.kind === "sheet" || !hydrationReady) return
+    // WidgetPanel has its own explicit missing-item view. Do not navigate
+    // away from an authoritative missing widget URL after cold hydration.
+    if (jazzMode && activeNodeSurface.kind === "widget") return
     const node = store.getNode(activeNodeSurface.nodeId as never)
     if (!node) closeNodeSurface()
-  }, [activeNodeSurface, store, closeNodeSurface])
+  }, [activeNodeSurface, store, closeNodeSurface, hydrationReady, jazzMode])
 
   // Esc closes the surface (mirrors prod's affordance).
   useEffect(() => {
@@ -42,7 +45,7 @@ export const NodeSurfaceHost = memo(function NodeSurfaceHost() {
     return () => window.removeEventListener("keydown", onKey)
   }, [activeNodeSurface, closeNodeSurface])
 
-  if (!activeNodeSurface) return null
+  if (!activeNodeSurface || (!hydrationReady && activeNodeSurface.kind !== "sheet")) return null
 
   const backdrop = (
     <div

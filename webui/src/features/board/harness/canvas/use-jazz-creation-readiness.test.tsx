@@ -15,6 +15,7 @@ describe("Jazz creation readiness", () => {
   it("requires hydration and a current owner/member grant; live downgrade rejects even a captured getter", () => {
     const { result } = renderHook(() => useJazzCreationReadiness(true, "A", null))
     expect(result.current.allowed).toBe(false)
+    expect(result.current.surfaceReady).toBe(false)
     expect(result.current.canCreateNow()).toBe(false)
     act(() => useBoardAppStore.setState({ boardRole: "owner", canEdit: true }))
     expect(result.current.allowed).toBe(false)
@@ -27,6 +28,7 @@ describe("Jazz creation readiness", () => {
     act(() => useBoardAppStore.setState({ boardRole: "viewer", canEdit: true }))
     expect(captured()).toBe(false)
     expect(result.current.allowed).toBe(false)
+    expect(result.current.surfaceReady).toBe(true)
     act(() => useBoardAppStore.setState({ boardRole: "member", canEdit: false }))
     expect(captured()).toBe(false)
     act(() => useBoardAppStore.setState({ boardRole: null, canEdit: true }))
@@ -47,6 +49,7 @@ describe("Jazz creation readiness", () => {
       prior.markHydrated()
     })
     rerender({ rootId: "folder" })
+    expect(result.current.surfaceReady).toBe(false)
     act(() => useBoardAppStore.setState({ boardRole: "owner", canEdit: true }))
     expect(result.current.allowed).toBe(false)
     act(() => prior.markHydrated())

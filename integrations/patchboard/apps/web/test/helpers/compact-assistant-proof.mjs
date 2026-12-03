@@ -69,11 +69,18 @@ export async function compactAssistantProof({owner,board,origin,authorize,connec
         const drawer=page.getByRole("dialog",{name:c.title,exact:true});
         await expect(drawer).toBeVisible(opt);
         await expect(drawer.getByRole("log")).toBeVisible(opt);
+        // Visibility alone allows the entering transition's translated box.
+        await expect.poll(async()=>{const r=await drawer.boundingBox();return r?Math.round(r.x+r.width):null},opt).toBe(width);
         const drawerBox=await drawer.boundingBox();assert.ok(drawerBox);
         assert.ok(Math.abs(drawerBox.width-(width===430?430:500))<=2);
-        await drawer.getByRole("button",{name:c.close,exact:true}).click();
+        assert.ok(drawerBox.x>=-1&&drawerBox.x+drawerBox.width<=width+1);
+        const close=drawer.getByRole("button",{name:c.close,exact:true});
+        const hit=await close.evaluate(el=>{const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!hit&&(hit===el||el.contains(hit))});
+        assert.equal(hit,true,"Settled drawer Close is not pointer reachable");
+        await page.screenshot({path:join(evidence,"diagnostics","compact-drawer-settled-"+c.locale+"-"+width+".png"),animations:"disabled"});
+        await close.click();
         await expect(island).toBeVisible(opt);
-        results.push({locale:c.locale,width,height,boxes,pointerOpened,settingsAccessible:true,drawerAccessible:true,drawerWidth:drawerBox.width});
+        results.push({locale:c.locale,width,height,boxes,pointerOpened,settingsAccessible:true,drawerAccessible:true,drawerWidth:drawerBox.width,drawerX:drawerBox.x,drawerRight:drawerBox.x+drawerBox.width,closePointerHit:true});
       }
     }
     assert.deepEqual((await call("list_canvas_entities",{limit:500})).entities,before);

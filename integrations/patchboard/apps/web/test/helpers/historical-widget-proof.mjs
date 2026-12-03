@@ -19,28 +19,38 @@ export async function historicalWidgetProof({page,viewer,board,origin,reader,suc
   const url=origin+"/boards/"+board+"/widgets/"+id,opt={timeout:30000};
   try{
     await navigateStyled(page,url);
-    const rendered=page.getByRole("tab",{name:"Rendered",exact:true});
-    const code=page.getByRole("tab",{name:"Code",exact:true});
+    const panel=page.locator('[data-widget-panel="'+id+'"]');
+    const rendered=panel.getByRole("tab",{name:"Rendered",exact:true});
+    const code=panel.getByRole("tab",{name:"Code",exact:true});
     await expect(rendered).toBeVisible(opt);
-    const frame=page.locator('iframe[title="Widget"]:visible').last();
+    assert.equal(new URL(page.url()).pathname,new URL(url).pathname);
+    const frame=panel.locator('iframe[title="Widget"]:visible');
     await expect(frame).toHaveAttribute("sandbox","allow-scripts",opt);
     await expect(frame.contentFrame().getByRole("heading",{name:"Historical widget fixture"})).toBeVisible(opt);
     await code.click();
-    const editor=page.getByPlaceholder(/Hello widget/);
+    const editor=panel.getByPlaceholder(/Hello widget/);
     await expect(editor).toHaveValue(html,opt);
     const edited=html.replace("Warm parchment","Edited historical widget");
     await editor.fill(edited);
     await expect.poll(async()=> (await read()).payload.content.markdown,opt).toBe(edited);
     const saved=await read();assert.ok(saved.version>1);
     await navigateStyled(page,url);
-    await expect(page.locator('iframe[title="Widget"]:visible').last().contentFrame().getByText("Edited historical widget",{exact:true})).toBeVisible(opt);
+    await expect(panel.locator('iframe[title="Widget"]:visible').contentFrame().getByText("Edited historical widget",{exact:true})).toBeVisible(opt);
+    assert.equal(new URL(page.url()).pathname,new URL(url).pathname);
     await navigateStyled(viewer.page,url);
-    await expect(viewer.page.locator('iframe[title="Widget"]:visible').last().contentFrame().getByText("Edited historical widget",{exact:true})).toBeVisible(opt);
+    const viewerPanel=viewer.page.locator('[data-widget-panel="'+id+'"]');
+    await expect(viewerPanel.locator('iframe[title="Widget"]:visible').contentFrame().getByText("Edited historical widget",{exact:true})).toBeVisible(opt);
+    await viewerPanel.getByRole("tab",{name:"Code",exact:true}).click();
+    await expect(viewerPanel.getByPlaceholder(/Hello widget/)).not.toBeEditable(opt);
     assert.deepEqual(await read(),saved);
-    console.log("HISTORICAL_WIDGET_RENDER_EDIT_PASS",JSON.stringify({id,version:saved.version,legacyRawFixture:true,typedCreateDenied:true,iframeSandbox:"allow-scripts",nativeEdit:true,independentViewerReload:true}));
+    const missing=origin+"/boards/"+board+"/widgets/"+randomUUID();
+    await navigateStyled(page,missing);
+    await expect(page.getByText("This widget no longer exists.",{exact:true})).toBeVisible(opt);
+    assert.equal(new URL(page.url()).pathname,new URL(missing).pathname);
+    console.log("HISTORICAL_WIDGET_RENDER_EDIT_PASS",JSON.stringify({id,version:saved.version,legacyRawFixture:true,typedCreateDenied:true,iframeSandbox:"allow-scripts",nativeEdit:true,independentViewerReload:true,viewerReadOnly:true,missingState:true}));
   }finally{await navigateStyled(page,origin+"/boards/"+board);await navigateStyled(viewer.page,origin+"/boards/"+board);await page.bringToFront();
-    await page.getByRole("button",{name:"Model settings",exact:true}).click();
+    if(!process.argv.includes("--wave50-widget")&&!process.argv.includes("--wave50-closeout")){await page.getByRole("button",{name:"Model settings",exact:true}).click();
     await page.getByLabel("Model ID",{exact:true}).fill("fixture-model");
     await page.getByLabel("Provider API key").fill("synthetic-test-key");
-    await page.getByRole("button",{name:"Done",exact:true}).click();}
+    await page.getByRole("button",{name:"Done",exact:true}).click();}}
 }

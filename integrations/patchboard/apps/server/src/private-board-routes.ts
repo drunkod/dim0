@@ -226,6 +226,10 @@ export async function privateBoardRequest(
     }
     if(pathname.startsWith("/patchboard-private/api/assistant/threads")){
       const threadRoot="/patchboard-private/api/assistant/threads";
+      // Bind journal replay to the original authenticated account, including
+      // account switches between the client's identity check and the POST.
+      const expectedAccount=request.headers.get("x-expected-account-id");
+      if(expectedAccount!==null&&expectedAccount!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
       const scopeSchema=z.union([boardIdSchema,z.literal("global")]);
       const requestId=z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
       if(request.method==="POST"&&request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);

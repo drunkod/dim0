@@ -32,7 +32,11 @@ export const WidgetPanel = memo(function WidgetPanel({
   onClose,
 }: WidgetPanelProps) {
   const store = useCanvasStore()
-  const node = useNode(nodeId as NodeId)
+  const currentNode = useNode(nodeId as NodeId)
+  const node = currentNode?.type === "widget" ? currentNode : undefined
+  const canEdit = useBoardAppStore(s=>s.canEdit)
+  const scopeBoard = useBoardAppStore(s=>s.boardId)
+  const scopeRoot = useBoardAppStore(s=>s.rootId)
   const data = (node?.data ?? {}) as Partial<NoteNodeData>
   const setActiveSurfaceLabel = useBoardAppStore((s) => s.setActiveSurfaceLabel)
 
@@ -69,16 +73,19 @@ export const WidgetPanel = memo(function WidgetPanel({
 
   // Debounced autosave through the harness op log.
   useEffect(() => {
-    if (!node) return
+    if (!node || !canEdit) return
     const timer = window.setTimeout(() => {
+      const scope=useBoardAppStore.getState()
+      if (!scope.canEdit || scope.boardId!==scopeBoard || scope.rootId!==scopeRoot || scope.activeNodeSurface?.nodeId!==nodeId) return
       if (htmlDraft === (node.content ?? "")) return
       store.updateNode(nodeId as NodeId, { content: htmlDraft })
     }, 250)
     return () => window.clearTimeout(timer)
-  }, [htmlDraft, node, nodeId, store])
+  }, [htmlDraft, node, nodeId, store, canEdit, scopeBoard, scopeRoot])
 
   const commitTitle = useCallback(
     (next: string) => {
+      if (!useBoardAppStore.getState().canEdit) return
       const trimmed = next.trim()
       const prev = data.label?.markdown?.trim() ?? ""
       if (trimmed === prev) return
@@ -140,7 +147,7 @@ export const WidgetPanel = memo(function WidgetPanel({
   const displayTitle = data.label?.markdown?.trim() || "Untitled widget"
 
   return (
-    <div className={PANEL_CLASS} onClick={(e) => e.stopPropagation()}>
+    <div data-widget-panel={nodeId} className={PANEL_CLASS} onClick={(e) => e.stopPropagation()}>
       <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
         <div className="flex min-w-0 flex-1 items-center gap-2 pr-2">
           <LayoutIcon className="size-4 shrink-0" />
@@ -167,6 +174,7 @@ export const WidgetPanel = memo(function WidgetPanel({
             ) : (
               <button
                 type="button"
+                disabled={!canEdit}
                 onClick={() => setTitleEditing(true)}
                 className="block max-w-full truncate text-left text-sm font-semibold text-foreground hover:underline"
                 title={displayTitle}
@@ -227,6 +235,7 @@ export const WidgetPanel = memo(function WidgetPanel({
               value={htmlDraft}
               onChange={setHtmlDraft}
               language="html"
+              readOnly={!canEdit}
               placeholder={`<section style="padding:24px;">
   <h1>Hello widget</h1>
   <p>Use var(--card), var(--foreground), var(--border), var(--radius), and var(--shadow-sm).</p>
