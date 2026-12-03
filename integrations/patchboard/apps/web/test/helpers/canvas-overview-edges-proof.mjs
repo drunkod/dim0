@@ -40,6 +40,30 @@ export async function canvasOverviewEdgesProof({owner,viewer,board,origin,api,au
     await page.screenshot({path:join(evidence,"diagnostics","negative-disconnected-430.png"),animations:"disabled"});
     for(const row of rows)assert.deepEqual(await read(row.id),row,"Fit board must not mutate canonical geometry or version");
     assert.equal((await snapshot(page,api,board)).length,3);
+    const folderId=randomUUID(),folderTitle="Grouped service overview";
+    const folder=await call("create_folder",{id:folderId,title:folderTitle,x:1600,y:0});
+    const service=async(title,x,y)=>{const id=randomUUID();await call("write_note",{id,title,markdown:title,note_type:"rectangle",parent_id:folderId,x,y});return read(id)};
+    const a=await service("Group service Alpha",-1200,-560),b=await service("Group service Beta",1300,520),c=await service("Separate service",0,0);
+    const link=await call("link_notes",{id:randomUUID(),source_id:a.id,target_id:b.id});
+    const groupId=randomUUID();
+    await call("group_canvas_entities",{entities:[a,b].map(row=>({entity_id:row.id,expected_version:row.version})),mode:"group",group_id:groupId,request_id:randomUUID()});
+    const grouped=await Promise.all([a.id,b.id,c.id].map(read));
+    assert.deepEqual(grouped.slice(0,2).map(row=>row.payload.style.groupIds),[[groupId],[groupId]]);
+    const canonical=await Promise.all([...rows.map(row=>row.id),folder.id,...grouped.map(row=>row.id),link.id].map(read));
+    await page.setViewportSize({width:1192,height:756});
+    const scoped=url+"?root_id="+folderId;
+    await navigateStyled(page,scoped);await expect(page).toHaveURL(u=>u.searchParams.get("root_id")===folderId,opt);
+    await checkFit("grouped-folder-desktop",grouped);
+    await page.setViewportSize({width:430,height:756});
+    await expect.poll(async()=>{const g=await finite();return grouped.every(row=>inside(g,row.payload))},opt).toBe(true);
+    const groupedCamera=await finite();stages.push({label:"grouped-folder-430",camera:groupedCamera});
+    await page.screenshot({path:join(evidence,"diagnostics","grouped-folder-430.png"),animations:"disabled"});
+    await page.reload({waitUntil:"load"});
+    await expect.poll(async()=>{const g=await finite();return grouped.every(row=>inside(g,row.payload))},opt).toBe(true);
+    await expect(page).toHaveURL(u=>u.searchParams.get("root_id")===folderId,opt);
+    assert.deepEqual(await Promise.all(canonical.map(row=>read(row.id))),canonical);
+    await save("canvas-overview-grouped-folder-result",{folderId,groupId,grouped:grouped.map(row=>row.id),groupedCamera,canonicalUnchanged:true,
+      desktopAnd430Fit:true,reload:true,linkedGroup:true,designerReadabilityApproval:false});
     await save("canvas-overview-edges-result",{passed:true,stages,canonicalUnchanged:true});
     console.log("CANVAS_OVERVIEW_EDGES_PASS");
   }finally{await Promise.allSettled([writer.close(),reader?.close()])}

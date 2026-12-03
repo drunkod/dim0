@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import type { BoardContent } from "@/features/board/model"
+import { folderNestedAdoptionTailId } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
 import { adoptionCommandImages, assertAdoptionSnapshotSize, serializeCapturedImages, adoptCapturedJazzBoard, jazzAdoptionPayload, validateProtectedAdoptionTail, reconcileCapturedJazzBoardTail, type JazzBoardAdoptionDependencies, type JazzAdoptionCommand, type JazzAdoptionReconcileJournal, type JazzBoardReconcileDependencies } from "./jazz-board-adoption"
 
 const board = (nodes: BoardContent["nodes"] = [], edges: BoardContent["edges"] = []): BoardContent => ({
@@ -446,5 +447,41 @@ describe("folder-nested adoption tail",()=>{
     expect((await reconcileCapturedJazzBoardTail({...deps,capture})).status).toBe("reconciled")
     expect(capture).not.toHaveBeenCalled();expect(sent).toHaveLength(2);expect(sent[0]).toEqual(sent[1])
     expect(saved?.state).toBe("confirmed")
+  })
+})
+
+describe("unsupported two-folder structural promotion",()=>{
+  it("rejects initial two-folder capture and preserves a captured local move without sending a reconcile",async()=>{
+    const a=node("folder-a",{styleType:"folder"});a.type="folder"
+    const b=node("folder-b",{styleType:"folder"});b.type="folder"
+    const child=node("child",{parentId:"folder-a"});child.content="Local body stays"
+    const source=board([a,b,child])
+    const entities=jazzAdoptionPayload(source,"board-id")
+    const previous: JazzBoardReconcileDependencies["previous"] = entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))
+    // Same predicate as the real capture and initial HTTP admission.
+    expect(()=>folderNestedAdoptionTailId(entities,previous,entities,true)).toThrow(/Only one existing folder-nested note/)
+    const moved=node("child",{parentId:"folder-b"});moved.content=child.content
+    const savedLocal=structuredClone({content:board([a,b,moved]),seq:5})
+    const desired=jazzAdoptionPayload(savedLocal.content,"board-id")
+    expect(desired.find(row=>row.payload.id==="child")?.payload.parentId).toBe("folder-b")
+    const initial:JazzAdoptionCommand={boardId:"board-id",actorId:"actor-id",title:"Two folders",requestId:"initial",capturedSeq:4,entities}
+    expect(()=>validateProtectedAdoptionTail(initial,previous,desired)).toThrow()
+    const sendReconcile=vi.fn(),saveReconcileJournal=vi.fn()
+    // A hypothetical initial receipt (the real production route refuses it)
+    // exercises the second admission boundary. Simulate reconstructing the
+    // dependency object from the same durable capture twice.
+    for(let attempt=0;attempt<2;attempt++){
+      const deps:JazzBoardReconcileDependencies={boardId:"board-id",actorId:"actor-id",
+        hasExclusiveWriterFence:()=>true,withWriterFence:async run=>run(),flushPersistence:async()=>{},
+        capture:async()=>structuredClone(savedLocal),initial,previous,previousCapturedSeq:4,requestId:()=>"never-sent",
+        loadReconcileJournal:async()=>undefined,saveReconcileJournal,sendReconcile}
+      expect((await reconcileCapturedJazzBoardTail(deps)).status).toBe("failed")
+      expect(jazzAdoptionPayload(savedLocal.content,"board-id")).toEqual(desired)
+      expect(savedLocal.seq).toBe(5)
+    }
+    expect(sendReconcile).not.toHaveBeenCalled()
+    expect(saveReconcileJournal).not.toHaveBeenCalled()
+    expect(desired.filter(row=>row.payload.id==="child")).toHaveLength(1)
+    expect(previous.find(row=>row.payload.id==="child")?.payload.parentId).toBe("folder-a")
   })
 })
