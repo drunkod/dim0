@@ -5,7 +5,12 @@ function requireStringBody(body: unknown): string {
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { jazzThreadScope, jazzMessage, withJazzToolResult } from "./jazz-chat-history"
-import { createJazzAssistantThread, isJazzThreadOriginSelected, jazzThreadMessagesFromWire, jazzThreadMessagesToWire, listJazzAssistantThreads, mutateJazzAssistantThread, readJazzAssistantThread } from "./jazz-assistant-thread-api"
+import { createJazzAssistantThread, isJazzThreadOriginSelected, jazzThreadMessagesFromWire, jazzThreadMessagesToWire, listJazzAssistantThreads, mutateJazzAssistantThread, readJazzAssistantThread, sendJournaledJazzCommand } from "./jazz-assistant-thread-api"
+import { clearPendingJazzCommand, journalJazzCommand, listPendingJazzCommands, jazzCommandWireBody } from "./jazz-thread-command-journal"
+import { IDBFactory, IDBKeyRange } from "fake-indexeddb"
+import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
+
+vi.mock("@/features/board/jazz/jazz-auth-client", () => ({ currentJazzIdentity: vi.fn() }))
 
 const threadId = "123e4567-e89b-42d3-a456-426614174000"
 const thread={threadId,scopeKey:"global",label:"New chat",version:1,nextOrder:0,createdAtEpochMs:1,updatedAtEpochMs:1,deleted:false}
@@ -13,6 +18,29 @@ const scope = jazzThreadScope({ id: "subject", accountId: "actor", name: "Subjec
 
 describe("private Jazz assistant thread API", () => {
   beforeEach(() => vi.restoreAllMocks())
+
+  it("recovers an exact command after reopening the dedicated database", async () => {
+    Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: new IDBFactory() })
+    Object.defineProperty(globalThis, "IDBKeyRange", { configurable: true, value: IDBKeyRange })
+    const command = { threadId, scopeKey: "board", expectedVersion: 3, requestId: "stable", change: { kind: "merge" as const, messages: [] } }
+    const first = await journalJazzCommand(scope, command)
+    const recovered = await listPendingJazzCommands(scope)
+    expect(recovered).toHaveLength(1)
+    expect(recovered[0]?.body).toBe(first.body)
+    expect(recovered[0]?.command).toEqual(command)
+    await expect(journalJazzCommand(scope, { ...command, expectedVersion: 4 })).rejects.toThrow("immutable")
+  })
+
+  it("isolates pending commands by account and board and retains stale commands", async () => {
+    Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: new IDBFactory() })
+    Object.defineProperty(globalThis, "IDBKeyRange", { configurable: true, value: IDBKeyRange })
+    const entry = await journalJazzCommand(scope, { threadId, scopeKey: "board", expectedVersion: 3, requestId: "conflict", change: { kind: "delete" } })
+    expect(await listPendingJazzCommands({ ...scope, accountId: "other" })).toEqual([])
+    expect(await listPendingJazzCommands({ ...scope, boardId: "other-board" })).toEqual([])
+    expect(await listPendingJazzCommands(scope)).toHaveLength(1)
+    await clearPendingJazzCommand(entry)
+    expect(await listPendingJazzCommands(scope)).toEqual([])
+  })
 
   it("round trips structured trace fields and maps only the local chat key", () => {
     const user = jazzMessage(scope, "user", "Question", "context")
@@ -54,6 +82,33 @@ describe("private Jazz assistant thread API", () => {
     expect(bodies[1]).toEqual(command)
   })
 
+  it("retries a lost response with the same journaled body and clears only after confirmation", async () => {
+    Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: new IDBFactory() })
+    Object.defineProperty(globalThis, "IDBKeyRange", { configurable: true, value: IDBKeyRange })
+    const identity = { id: scope.subjectId, accountId: scope.accountId, name: "Subject" }
+    vi.mocked(currentJazzIdentity).mockResolvedValue(identity)
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("network"))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ thread: { ...thread, scopeKey: "board", version: 4, deleted: true }, replayed: true }), { status: 200 }))
+    const command = { threadId, scopeKey: "board", expectedVersion: 3, requestId: "lost-response", change: { kind: "delete" as const } }
+    const pending = await journalJazzCommand(scope, command)
+    await expect(sendJournaledJazzCommand(scope, command, pending)).resolves.toMatchObject({ confirmed: true, replayed: true })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls.map(call => call[1]?.body)).toEqual([pending.body, pending.body])
+    expect(await listPendingJazzCommands(scope)).toEqual([])
+  })
+
+  it("blocks a different pending command for the same thread across connections",async()=>{
+    Object.defineProperty(globalThis,"indexedDB",{configurable:true,value:new IDBFactory()})
+    const first={threadId,scopeKey:"board",expectedVersion:2,requestId:"first",change:{kind:"rename" as const,label:"first"}}
+    const second={...first,requestId:"second",change:{kind:"rename" as const,label:"second"}}
+    const outcomes=await Promise.allSettled([journalJazzCommand(scope,first),journalJazzCommand(scope,second)])
+    expect(outcomes.filter(x=>x.status==="fulfilled")).toHaveLength(1)
+    expect(await listPendingJazzCommands(scope)).toHaveLength(1)
+  })
+  it("journals strict create and mutate bodies without leaking local account metadata",()=>{
+    expect(JSON.parse(jazzCommandWireBody({threadId,scopeKey:"board",requestId:"new",change:{kind:"create",label:"New"}}))).toEqual({threadId,scopeKey:"board",requestId:"new",label:"New"})
+    expect(JSON.parse(jazzCommandWireBody({threadId,scopeKey:"board",expectedVersion:2,requestId:"rename",change:{kind:"rename",label:"Named"}}))).toEqual({threadId,expectedVersion:2,requestId:"rename",change:{kind:"rename",label:"Named"}})
+  })
   it("discards a delayed origin update while another thread is selected", () => {
     expect(isJazzThreadOriginSelected(threadId, "another-thread")).toBe(false)
     expect(isJazzThreadOriginSelected(threadId, threadId)).toBe(true)
