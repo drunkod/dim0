@@ -23,6 +23,27 @@ export type JazzCanvasSnapshot = {
   generation?: { active: boolean; revision: number }
 }
 
+/** Filters supported by the shared canvas page reader; board scope is bound separately. */
+export const jazzCanvasPageQuery = z.object({
+  offset: z.number().int().nonnegative().safe().optional(),
+  limit: z.number().int().min(1).max(500).optional(),
+  parent_id: z.union([z.string().regex(/^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i), z.null()]).optional(),
+  kind: z.enum(["node", "link"]).optional(),
+  node_type: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/).optional(),
+  projection: z.enum(["full", "metadata"]).optional(),
+  cursor: z.string().regex(/^[A-Za-z0-9_.-]{1,160}$/).nullable().optional(),
+}).strict()
+export type JazzCanvasPageQuery = z.infer<typeof jazzCanvasPageQuery>
+
+export type JazzCanvasMetadata = {
+  id: string; boardId: string; kind: "node" | "link"; version: number; updatedBy: string
+  parent_id: string | null; sheet_parent_id: string | null; node_type: string | null; title: string | null
+}
+export type JazzCanvasEntityPage =
+  | { board_id: string; entities: JazzCanvasRecord[]; next_offset: number | null }
+  | { board_id: string; entities: (JazzCanvasRecord | JazzCanvasMetadata)[]; next_offset: null;
+      projection: "full" | "metadata"; next_cursor: string | null; has_more: boolean; truncated: boolean }
+
 export class JazzCanvasApiError extends Error {
   readonly status: number
   readonly operation: string
@@ -73,9 +94,20 @@ export function loadJazzCanvas(boardId: string): Promise<JazzCanvasSnapshot> {
 }
 
 /** Page assistant reads through the same bounded service as external MCP. */
-export function listJazzCanvasEntityPage(boardId: string, offset = 0, limit = 100) {
-  return jsonRequest<{ board_id: string; entities: JazzCanvasRecord[]; next_offset: number | null }>(
-    "list entities", "/page?" + new URLSearchParams({ board_id: boardId, offset: String(offset), limit: String(limit) }))
+export function listJazzCanvasEntityPage(boardId: string, input: JazzCanvasPageQuery = {}) {
+  const scoped = [input.parent_id, input.kind, input.node_type, input.projection, input.cursor]
+    .some(value => value !== undefined)
+  const params = new URLSearchParams({ board_id: boardId })
+  if (scoped) {
+    for (const key of ["parent_id", "kind", "node_type", "projection", "cursor", "offset", "limit"] as const) {
+      const value = input[key]
+      if (value !== undefined) params.set(key, value === null ? "null" : String(value))
+    }
+  } else {
+    params.set("offset", String(input.offset ?? 0))
+    params.set("limit", String(input.limit ?? 100))
+  }
+  return jsonRequest<JazzCanvasEntityPage>("list entities", "/page?" + params)
 }
 
 /** Receive the authenticated Jazz live-query snapshots over a same-origin SSE bridge.
@@ -215,8 +247,16 @@ export function writeJazzNote(boardId: string, input: {
 
 
 /** Resolve one authorized folder, with explicit caller-local context. */
+export type JazzFolderNavigation = {
+  folder_id: string | null
+  parent_id: string | null
+  child_count: number
+  breadcrumb: { id: string; title: string }[]
+  children: { id: string; kind: "node" | "link"; version: number; type: unknown; title: string; child_count?: number }[]
+}
+
 export function navigateJazzFolder(boardId: string, target: string, currentFolder: string | null) {
-  return jsonRequest<{ folder_id: string | null; parent_id: string | null; breadcrumb: unknown[]; children: unknown[] }>(
+  return jsonRequest<JazzFolderNavigation>(
     "navigate", "/navigate", { method: "POST", data: { board_id: boardId, target, current_folder: currentFolder } })
 }
 
