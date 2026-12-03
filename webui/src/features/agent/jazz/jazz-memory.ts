@@ -26,7 +26,7 @@ type Change={kind:"add";id:string;fields:Pick<Fact,"kind"|"title"|"summary"|"bod
  * exact observed bucket version. No legacy IndexedDB or shared board fallback. */
 export function createJazzMemoryRepo(scope:JazzChatScope,verify:()=>Promise<void>):MemoryPort {
   const boardId=scope.boardId,accountId=scope.accountId
-  const path="/patchboard-private/api/assistant/memory?"+new URLSearchParams({board_id:boardId,expected_account_id:accountId})
+  const path="/patchboard-private/api/assistant/memory?"+new URLSearchParams({board_id:boardId,expected_account_id:accountId}).toString()
   const observed=new Map<string,{scope:MemoryScope;version:number}>()
   async function send(body?:string){
     const attempt=async()=>{
