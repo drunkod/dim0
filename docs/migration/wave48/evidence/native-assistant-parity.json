@@ -1,0 +1,32 @@
+{
+  "tools": [
+    "arrange_notes",
+    "create_answer_diagram",
+    "create_folder",
+    "create_sheet_child",
+    "delete_canvas_entity",
+    "delete_sheet_subtree",
+    "doc_search",
+    "edit_note",
+    "format_canvas_entity",
+    "get_applet_state",
+    "get_board_title",
+    "get_canvas_entity",
+    "group_canvas_entities",
+    "learn_generate_applet",
+    "learn_generate_diagram",
+    "learn_generate_html_widget",
+    "link_notes",
+    "list_canvas_entities",
+    "move_canvas_entities",
+    "navigate",
+    "rename_board_title",
+    "restore_latest_note_revision",
+    "search_notes",
+    "update_applet_state",
+    "write_canvas_artifact",
+    "write_document",
+    "write_note"
+  ],
+  "version": 3
+}

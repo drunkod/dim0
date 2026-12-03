@@ -108,6 +108,7 @@ export async function proveAcc051LiveTypedRecord({
       const tools=(await client.listTools()).tools.map(x=>x.name);
       assert.equal(tools.length,32);
       assert.ok(tools.includes("delete_sheet_subtree"));
+      assert.ok(tools.includes("create_sheet_child"));
       assert.ok(tools.includes("restore_latest_note_revision"));
       assert.ok(tools.includes("canvas_generation"));
       assert.ok(tools.includes("get_board_title"));
@@ -170,6 +171,8 @@ export async function proveAcc051LiveTypedRecord({
     assert.equal(editorTools.length,35);
     assert.ok(editorTools.includes("delete_sheet_subtree"));
     assert.ok(!readOnlyTools.includes("delete_sheet_subtree"));
+    assert.ok(editorTools.includes("create_sheet_child"));
+    assert.ok(!readOnlyTools.includes("create_sheet_child"));
     assert.ok(editorTools.includes("restore_latest_note_revision"));
     assert.ok(editorTools.includes("canvas_generation"));
     assert.ok(editorTools.includes("get_board_title"));

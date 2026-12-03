@@ -401,7 +401,7 @@ try {
   try {
     await connectWriter();
     assert.deepEqual((await writer.listTools()).tools.map(t => t.name).sort(),
-      [...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["add_text_row"]:[]),"arrange_notes", "canvas_generation", "create_answer_diagram", "create_canvas_entity", "create_folder", "create_note", "delete_canvas_entity", "delete_sheet_subtree", "doc_search", "format_canvas_entity", "get_applet_state",
+      [...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["add_text_row"]:[]),"arrange_notes", "canvas_generation", "create_answer_diagram", "create_canvas_entity", "create_folder", "create_note", "create_sheet_child", "delete_canvas_entity", "delete_sheet_subtree", "doc_search", "format_canvas_entity", "get_applet_state",
        "get_board_title", "get_canvas_entity", "group_canvas_entities", "learn_generate_applet", "learn_generate_diagram", "learn_generate_html_widget", "link_notes", "list_boards", "list_canvas_entities", "move_canvas_entities", "navigate", "patch_canvas_entity",
        ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1" ? ["patch_typed_record"] : []),
        "read_board", ...(process.env.PATCHBOARD_QA_TYPED_RECORD==="1"?["read_typed_view"]:[]), "rename_board_title", "restore_latest_note_revision",
@@ -533,6 +533,7 @@ try {
         ["write_document", { board_id: boardId, id: randomUUID(), expected_version: 0, request_id: randomUUID(), title: "Denied", markdown: "Denied", pages: 1, x: 0, y: 0 }],
         ["write_note", { board_id: boardId, id: randomUUID(), note_type: "sheet", title: "Denied", markdown: "Denied callback", x: 0, y: 0 }],
         ["create_folder", { board_id: boardId, id: randomUUID(), title: "Denied folder", x: 0, y: 0 }],
+        ["create_sheet_child",{board_id:boardId,id:randomUUID(),sheet_parent_id:deniedSheetId,title:"Denied child",markdown:"",request_id:randomUUID()}],
         ["link_notes", { board_id: boardId, id: randomUUID(), source_id: canvasId, target_id: canvasId }],
         ["format_canvas_entity", { board_id: boardId, entity_id: canvasId, expected_version: 2, request_id: randomUUID(), patch: {position:{x:4,y:5}} }],
         ["create_answer_diagram", { board_id:boardId,kind:"Mapify",parent_id:null,request_id:randomUUID(),

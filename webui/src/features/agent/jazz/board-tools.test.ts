@@ -27,14 +27,15 @@ describe("native assistant role-scoped discovery", () => {
     expect(tool?.parameters.safeParse({ ...input, expected_version: -1 }).success).toBe(false)
   })
 
-  it("edits one markdown field and rejects ambiguous or empty patches", () => {
+  it("edits title and body atomically, rejects applet combinations and empty patches", () => {
     const tool = jazzBoardTools("board", null, true, () => {}).find(t => t.name === "edit_note")
     const base = { entity_id: "00000000-0000-4000-8000-000000000001", expected_version: 1, request_id: "body" }
     expect(tool?.parameters.safeParse({ ...base, markdown: "New body" }).success).toBe(true)
     expect(tool?.parameters.safeParse({ ...base, title: "New title" }).success).toBe(true)
-    expect(tool?.parameters.safeParse({ ...base, title: "New title", markdown: "New body" }).success).toBe(false)
+    expect(tool?.parameters.safeParse({ ...base, title: "New title", markdown: "New body" }).success).toBe(true)
     expect(tool?.parameters.safeParse({...base, applet_source:"<Widget />"}).success).toBe(true)
     expect(tool?.parameters.safeParse({...base, applet_source:"<Widget />", markdown:"Body"}).success).toBe(false)
+    expect(tool?.parameters.safeParse({...base, applet_source:"<Widget />", title:"Title"}).success).toBe(false)
     expect(tool?.parameters.safeParse(base).success).toBe(false)
     expect(tool?.parameters.safeParse({ ...base, markdown: "x".repeat(16001) }).success).toBe(false)
   })
@@ -97,5 +98,39 @@ describe("native model board title parity",()=>{
     const tool=jazzBoardTools(id,null,true,()=>{throw Error("Board context changed")}).find(t=>t.name==="rename_board_title")!
     await expect(tool.run({title:"Renamed",expected_version:1,request_id:"x"},ctx)).rejects.toThrow("Board context changed")
     expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe("typed Sheet child and two-field transport",()=>{
+  afterEach(()=>vi.unstubAllGlobals())
+  const id="5a1bcf50-5978-4229-a79d-3dc475cb5c4e"
+  const parent="00000000-0000-4000-8000-000000000001"
+  const child="00000000-0000-4000-8000-000000000002"
+  const ctx={} as ToolContext
+  it("uses explicit Sheet ancestry, not the current folder",async()=>{
+    const result={receiptId:id,entities:[{id:child,sheetParentId:parent,version:1,updatedBy:id}],replayed:false}
+    const fetch=vi.fn().mockResolvedValue(new Response(JSON.stringify(result)));vi.stubGlobal("fetch",fetch)
+    const guard=vi.fn()
+    const tool=jazzBoardTools(id,"working-folder",true,guard).find(t=>t.name==="create_sheet_child")!
+    const command={id:child,sheet_parent_id:parent,title:"Child",markdown:"Body",request_id:"child-request"}
+    expect(tool.parameters.safeParse(command).success).toBe(true)
+    expect(tool.parameters.safeParse({...command,parent_id:parent}).success).toBe(false)
+    expect(tool.parameters.safeParse({...command,board_id:parent}).success).toBe(false)
+    expect(jazzBoardTools(id,null,false,guard).some(t=>t.name==="create_sheet_child")).toBe(false)
+    expect(await tool.run(command,ctx)).toEqual(result)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch.mock.calls[0][0]).toBe("/patchboard-private/api/canvas/create-sheet-child")
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({board_id:id,...command})
+    expect(guard).toHaveBeenCalledTimes(2)
+  })
+  it("sends both fields in one authenticated patch request",async()=>{
+    const result={id:child,version:2,receiptId:id}
+    const fetch=vi.fn().mockResolvedValue(new Response(JSON.stringify(result)));vi.stubGlobal("fetch",fetch)
+    const tool=jazzBoardTools(id,null,true,()=>{}).find(t=>t.name==="edit_note")!
+    const command={entity_id:child,expected_version:1,request_id:"pair",title:"New title",markdown:"New body"}
+    expect(await tool.run(command,ctx)).toEqual(result)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch.mock.calls[0][0]).toBe("/patchboard-private/api/canvas/patch")
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({board_id:id,entity_id:child,expected_version:1,request_id:"pair",field_patch:{label_markdown:"New title",content_markdown:"New body"}})
   })
 })

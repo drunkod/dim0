@@ -1,4 +1,5 @@
 import { deleteSheetSubtreeInput, deleteSheetSubtree, canvasSheetSubtreeIdentity } from "./canvas-sheet-subtree.ts";
+import { createSheetChildInput, createSheetChild, canvasSheetChildIdentity } from "./canvas-sheet-child.ts";
 import {boardTitleOperationIdentity,readBoardTitle,renameBoardTitle,BoardTitleConflict} from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
 import {describeCanvasBoard, canvasPageQuery, queryCanvasEntityPage} from "./canvas-entity-service.ts";
@@ -528,6 +529,18 @@ async function executePrivateMcp(
     catch (error) { return canvasFailure(error); }
   }, undefined, { tool: "create_folder" }));
 
+  if (canWrite()) mcpServer.registerTool("create_sheet_child", {
+    description: "Create an off-scene Sheet under an explicit existing Sheet ID (not a folder). Supply a fresh child UUID, title, Markdown and stable request_id; exact retry returns the original receipt. Does not edit the parent's body: add a page reference explicitly if wanted.",
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    inputSchema: createSheetChildInput.extend({ board_id: boardId }),
+  }, async ({board_id,...input}) => withWriteLease(async()=>{
+    if(!admitted("board:write"))return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
+    if(board_id!==grant.boardId)return errorText("BOARD_ACCESS_DENIED");
+    try{return output(await createSheetChild(db,board_id,actorId,input,{beforeWriteSubmit}));}
+    catch(error){return canvasFailure(error);}
+  },input.request_id,{tool:"create_sheet_child",
+    ...(board_id===grant.boardId?{identity:canvasSheetChildIdentity(board_id,actorId,input)}:{})}));
+
   if (canWrite()) mcpServer.registerTool("write_note", {
     description: "Create an ordinary Markdown note, presentation frame (note_type=slide), or compiler-validated applet (note_type=applet; markdown contains JSX) with canonical type, title, body and position. Optional parent_id selects an existing folder; omit for root. Use a fresh UUID; after an uncertain result read that ID before retrying.",
     annotations: { readOnlyHint: false, destructiveHint: false },
@@ -600,7 +613,7 @@ async function executePrivateMcp(
   },undefined,{tool:"update_canvas_entity"}));
 
   if (canWrite()) mcpServer.registerTool("patch_canvas_entity", {
-    description:"Patch exactly one note field: label_markdown (title), content_markdown (ordinary markdown body), or applet_source (validated JSX for applets only). Use version CAS and a stable request_id; Jazz commits the entity, receipt and event once.",
+    description:"Patch label_markdown (title), content_markdown (ordinary markdown body), or both title and body atomically. applet_source (validated JSX for applets only) must be the sole field. Use version CAS and a stable request_id; Jazz commits the entity, receipt and event once.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:z.object({
       board_id:boardId,entity_id:canvasId,

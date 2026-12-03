@@ -3,7 +3,7 @@ import { z } from "zod"
 import { getJazzBoardTitle, renameJazzBoardTitle, announceJazzBoardTitleChanged } from "@/features/board/jazz/jazz-board-title"
 import {writeArtifactInput,connectorAnchorsInput,imageReferenceInput,inkStrokeInput} from "./artifact-tool-schemas"
 import { defineTool } from "../engine/types"
-import { jazzAnswerDiagramToolSchema, jazzAnswerDiagramCommandSchema, createJazzAnswerDiagram, createJazzArtifact, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, deleteJazzSheetSubtree, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, jazzCanvasPageQuery, searchJazzCanvasNotes, patchJazzCanvasMarkdown, restoreJazzLatestNoteRevision } from "@/features/board/jazz/jazz-canvas-api"
+import { jazzAnswerDiagramToolSchema, jazzAnswerDiagramCommandSchema, createJazzAnswerDiagram, createJazzArtifact, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, createJazzSheetChild, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, deleteJazzSheetSubtree, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, jazzCanvasPageQuery, searchJazzCanvasNotes, patchJazzCanvasMarkdown, restoreJazzLatestNoteRevision } from "@/features/board/jazz/jazz-canvas-api"
 
 
 // Ordinary Markdown nodes; executable sources, media and hierarchy have dedicated contracts.
@@ -312,6 +312,18 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
       },
     }),
     defineTool({
+      name: "create_sheet_child",
+      description: "Create an off-scene Sheet under an explicit existing Sheet ID (not a folder). Supply a fresh child UUID, title, Markdown and stable request_id; exact retry returns the original receipt. Does not edit the parent's body: add a page reference explicitly if wanted.",
+      parameters: z.object({ id: entityId, sheet_parent_id: entityId, title: z.string().max(2000),
+        markdown: z.string().max(16000), request_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/) }).strict(),
+      run: async input => {
+        checkScope()
+        const result = await createJazzSheetChild(boardId,input)
+        checkScope()
+        return result
+      },
+    }),
+    defineTool({
       name: "write_note",
       description: "Create an ordinary Markdown note, presentation frame (note_type=slide), or compiler-validated applet (note_type=applet; markdown contains JSX) with a supported type, fresh UUID, title, body and world coordinates. Omit parent_id for the working folder; use null for root. After an uncertain result read that ID before retrying.",
       parameters: z.object({ id: entityId, title: z.string().max(2000), markdown: z.string().max(16000),
@@ -324,17 +336,21 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name: "edit_note",
-      description: "Edit exactly one field: title, markdown body of an ordinary note, or validated applet_source. Read the current version and reuse the request ID for identical retries.",
+      description: "Edit title, ordinary-note markdown body, or both atomically; validated applet_source must be the sole field. Read the current version and reuse the request ID for identical retries.",
       parameters: z.object({
         entity_id: entityId, expected_version: z.number().int().positive(),
         request_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
         title: z.string().max(2000).optional(), markdown: z.string().max(16000).optional(), applet_source:z.string().max(16000).optional(),
-      }).strict().refine(args => [args.title,args.markdown,args.applet_source].filter(v=>v!==undefined).length===1,
-        "Supply exactly one of title, markdown or applet_source"),
+      }).strict().refine(args => args.applet_source !== undefined
+        ? args.title === undefined && args.markdown === undefined
+        : args.title !== undefined || args.markdown !== undefined,
+        "Supply title, markdown, both ordinary-note fields, or applet_source alone"),
       run: async ({ entity_id, expected_version, request_id, title, markdown, applet_source }) => {
         checkScope()
-        return patchJazzCanvasMarkdown(boardId, entity_id, expected_version, request_id,
-          title !== undefined ? { label_markdown: title } : applet_source!==undefined ? {applet_source} : { content_markdown: markdown! })
+        const patch = applet_source !== undefined ? {applet_source}
+          : title !== undefined && markdown !== undefined ? {label_markdown:title,content_markdown:markdown}
+          : title !== undefined ? {label_markdown:title} : {content_markdown:markdown!}
+        return patchJazzCanvasMarkdown(boardId, entity_id, expected_version, request_id,patch)
       },
     }),
     defineTool({

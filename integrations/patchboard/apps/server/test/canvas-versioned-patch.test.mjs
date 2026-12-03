@@ -233,7 +233,7 @@ test("note body patch preserves unrelated fields, CAS, receipt and restart",asyn
     assert.equal((await patchCanvasLabelMarkdown(server.db,command)).replayed,true);
     await assert.rejects(()=>patchCanvasLabelMarkdown(server.db,{...command,patch:{label_markdown:"Other field"}}),CanvasPatchRequestConflict);
     await assert.rejects(()=>patchCanvasLabelMarkdown(server.db,{...command,requestId:"stale"}),CanvasConflict);
-    await assert.rejects(()=>patchCanvasLabelMarkdown(server.db,{...command,requestId:"invalid",patch:{label_markdown:"title",content_markdown:"body"}}),CanvasInvalid);
+    await assert.rejects(()=>patchCanvasLabelMarkdown(server.db,{...command,requestId:"invalid",patch:{label_markdown:"title",applet_source:"<Widget />"}}),CanvasInvalid);
     await assert.rejects(()=>patchCanvasLabelMarkdown(server.db,{...command,id:applet,requestId:"source"}),CanvasInvalid);
     await assert.rejects(()=>patchCanvasLabelMarkdown(server.db,{...command,actorId:viewer,requestId:"viewer",expectedVersion:2}),CanvasPermissionDenied);
     await server.close();server=await open();
@@ -243,4 +243,42 @@ test("note body patch preserves unrelated fields, CAS, receipt and restart",asyn
     assert.equal((await server.db.all(app.canvasPatchEvents.where({boardId}))).length,1);
     assert.equal((await patchCanvasLabelMarkdown(server.db,command)).receiptId,first.receiptId);
   }finally{sql.close();await server.close();await rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:250});}
+});
+
+test("atomic title and body patch commits one version and receipt, preserves unrelated data and stale writes",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"jazz-atomic-note-"));
+  const open=()=>createJazz({app,permissions:privatePermissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  let server=await open();
+  const boardId=randomUUID(),owner=randomUUID(),viewer=randomUUID(),id=randomUUID(),applet=randomUUID();
+  const payload={id,graphUid:boardId,type:"note",version:1,style:{type:"sheet"},label:{markdown:"Old title",other:"label metadata"},
+    content:{markdown:"Old body",metadata:"keep"},properties:{nodePosition:{position:{x:7,y:8}}}};
+  const command={boardId,actorId:owner,id,expectedVersion:1,requestId:"atomic-pair",patch:{label_markdown:"New title",content_markdown:"New body"}};
+  try{
+    let db=server.db;
+    await db.insert(app.boards,{title:"Atomic edit",ownerId:owner},{id:boardId}).wait({tier:"global"});
+    await db.insert(app.boardMembers,{boardId,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    for(const row of [payload,{...payload,id:applet,style:{type:"applet"}}])
+      await db.insert(app.canvasEntities,{boardId,kind:"node",payload:row,version:1,updatedBy:owner},{id:row.id}).wait({tier:"global"});
+    const first=await patchCanvasLabelMarkdown(db,command);
+    assert.equal(first.version,2);assert.equal(first.previousVersion,1);assert.equal(first.replayed,false);
+    assert.deepEqual(first.payload,{...payload,version:2,label:{...payload.label,markdown:"New title"},content:{...payload.content,markdown:"New body"}});
+    const reversed={...command,patch:{content_markdown:"New body",label_markdown:"New title"}};
+    assert.equal(canvasPatchOperationIdentity(command).fingerprint,canvasPatchOperationIdentity(reversed).fingerprint);
+    assert.deepEqual(await patchCanvasLabelMarkdown(db,reversed),{...first,replayed:true});
+    await assert.rejects(()=>patchCanvasLabelMarkdown(db,{...command,patch:{...command.patch,content_markdown:"Different"}}),CanvasPatchRequestConflict);
+    await assert.rejects(()=>patchCanvasLabelMarkdown(db,{...command,requestId:"stale",patch:{label_markdown:"Stale title",content_markdown:"Stale body"}}),CanvasConflict);
+    await assert.rejects(()=>patchCanvasLabelMarkdown(db,{...command,actorId:viewer,requestId:"viewer",expectedVersion:2}),CanvasPermissionDenied);
+    await assert.rejects(()=>patchCanvasLabelMarkdown(db,{...command,id:applet,requestId:"applet"}),CanvasInvalid);
+    const malformed=randomUUID();
+    await db.insert(app.canvasEntities,{boardId,kind:"node",payload:{...payload,id:malformed,content:"Malformed"},version:1,updatedBy:owner},{id:malformed}).wait({tier:"global"});
+    await assert.rejects(()=>patchCanvasLabelMarkdown(db,{...command,id:malformed,requestId:"invalid-body"}),CanvasInvalid);
+    assert.deepEqual((await db.one(app.canvasEntities.where({id:malformed}))).payload,{...payload,id:malformed,content:"Malformed"});
+    assert.equal((await db.one(app.canvasPatchEvents.where({id:first.eventId}))).field,"content.markdown");
+    assert.equal((await db.all(app.canvasPatchReceipts.where({boardId}))).length,1);
+    assert.equal((await db.all(app.canvasPatchEvents.where({boardId}))).length,1);
+    await server.close();server=await open();db=server.db;
+    assert.deepEqual((await db.one(app.canvasEntities.where({id}))).payload,first.payload);
+    assert.deepEqual(await patchCanvasLabelMarkdown(db,command),{...first,replayed:true});
+    console.log("ATOMIC_NOTE_PATCH_SERVICE_PASS");
+  }finally{await server.close();await rm(path,{recursive:true,force:true,maxRetries:5,retryDelay:250});}
 });
