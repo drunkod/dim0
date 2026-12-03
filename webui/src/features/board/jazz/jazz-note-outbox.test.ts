@@ -133,7 +133,7 @@ describe("JazzNoteOutbox (IndexedDB restart)", () => {
       expect(rows).toEqual([{ ...first, state: "conflict" }, second])
       expect(rows.map(({ id, requestId, patch }) => ({ id, requestId, patch })))
         .toEqual([first, second].map(({ id, requestId, patch }) => ({ id, requestId, patch })))
-      expect(rows[1].patch.content_markdown).toBe("B")
+      expect(rows[1].patch).toEqual({content_markdown:"B"})
       expect(await restarted.list({ accountId: "account-b", boardId: "board-a" })).toEqual([])
       expect(await restarted.list({ accountId: "account-a", boardId: "board-b" })).toEqual([])
       await expect(restarted.acknowledge(first, { id: "note-a", version: 4 })).rejects.toThrow()
