@@ -1,4 +1,5 @@
 import type { Node, RenderEnv } from "@canvas-harness/core"
+import { drawOverviewTitle } from "../../shared-views/draw-overview-title"
 
 
 /**
@@ -38,6 +39,11 @@ export const drawWidgetPlaceholder = (
   ctx.fill()
   ctx.globalAlpha = 0.5
   ctx.stroke()
+
+  if (drawOverviewTitle(ctx, node, env)) {
+    ctx.restore()
+    return
+  }
 
   // Centered bar-chart glyph — 4 rounded bars at varying heights.
   ctx.globalAlpha = 0.35

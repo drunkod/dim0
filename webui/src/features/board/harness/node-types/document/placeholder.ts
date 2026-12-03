@@ -1,4 +1,5 @@
 import type { Node, RenderEnv } from "@canvas-harness/core"
+import { drawOverviewTitle } from "../../shared-views/draw-overview-title"
 
 
 /**
@@ -49,5 +50,6 @@ export const drawDocumentPlaceholder = (
   ctx.closePath()
   ctx.fillStyle = stroke
   ctx.fill()
+  drawOverviewTitle(ctx, node, env, fold)
   ctx.restore()
 }

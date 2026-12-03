@@ -1,0 +1,12 @@
+{
+  "zoom": 0.22898,
+  "expected": [
+    "01 · Evidence workbench",
+    "02 · Configuration dependency graph",
+    "03 · Report & processor designer",
+    "04 · Python configuration indexer"
+  ],
+  "screenFont": 12,
+  "actualPaint": true,
+  "contained": true
+}
