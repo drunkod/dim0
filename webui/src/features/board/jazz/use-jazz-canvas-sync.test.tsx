@@ -185,6 +185,68 @@ describe("useJazzCanvasSync", () => {
   })
 
 
+  it("Viewer keeps terminal entities and inactive barrier after an older held partial response", async () => {
+    let invalidate: ((snapshot: JazzCanvasSnapshot) => void) | undefined
+    vi.mocked(subscribeJazzCanvas).mockImplementation((_board, onSnapshot) => {
+      invalidate = onSnapshot
+      return () => {}
+    })
+    const a = record(3)
+    const b = { ...record(1), id: "note-b", payload: { ...record(1).payload, id: "note-b" } }
+    const partial: JazzCanvasSnapshot = { ...snapshot(a, "viewer"), generation: { active: true, revision: 1 } }
+    const terminal: JazzCanvasSnapshot = { ...partial, entities: [a, b], generation: { active: false, revision: 2 } }
+    vi.mocked(loadJazzCanvas).mockResolvedValue(partial)
+    mount()
+    await waitForReady()
+    expect(isGenerationActive(store)).toBe(true)
+    let release!: (value: JazzCanvasSnapshot) => void
+    const held = new Promise<JazzCanvasSnapshot>(resolve => { release = resolve })
+    const before = vi.mocked(loadJazzCanvas).mock.calls.length
+    vi.mocked(loadJazzCanvas).mockReturnValueOnce(held)
+    await act(async () => { invalidate?.(partial) })
+    expect(loadJazzCanvas).toHaveBeenCalledTimes(before + 1)
+    vi.mocked(loadJazzCanvas).mockResolvedValue(terminal)
+    await act(async () => { invalidate?.(terminal) })
+    await vi.waitFor(() => expect(store.getNode(asNodeId("note-b"))).toBeTruthy())
+    expect(isGenerationActive(store)).toBe(false)
+    await act(async () => { release(partial) })
+    expect(store.getNode(asNodeId("note-b"))).toBeTruthy()
+    expect(isGenerationActive(store)).toBe(false)
+    expect(callbacks.errors).toEqual([])
+  })
+
+  it("equal-revision stale response cannot resurrect a removed entity or old coordinates", async () => {
+    let invalidate: ((snapshot: JazzCanvasSnapshot) => void) | undefined
+    vi.mocked(subscribeJazzCanvas).mockImplementation((_board, onSnapshot) => {
+      invalidate = onSnapshot
+      return () => {}
+    })
+    const a = record(3)
+    const b = { ...record(1), id: "note-b", payload: { ...record(1).payload, id: "note-b" } }
+    const initial: JazzCanvasSnapshot = { ...snapshot(a, "viewer"), entities: [a, b], generation: { active: false, revision: 2 } }
+    const moved = record(4)
+    moved.payload.properties = { ...(moved.payload.properties as Record<string, unknown>), nodePosition: { type: "position", position: { x: 250, y: 0 } } }
+    const latest: JazzCanvasSnapshot = { ...initial, entities: [moved] }
+    vi.mocked(loadJazzCanvas).mockResolvedValue(initial)
+    mount()
+    await waitForReady()
+    expect(store.getNode(asNodeId("note-b"))).toBeTruthy()
+    let release!: (value: JazzCanvasSnapshot) => void
+    const held = new Promise<JazzCanvasSnapshot>(resolve => { release = resolve })
+    const before = vi.mocked(loadJazzCanvas).mock.calls.length
+    vi.mocked(loadJazzCanvas).mockReturnValueOnce(held)
+    await act(async () => { invalidate?.(initial) })
+    expect(loadJazzCanvas).toHaveBeenCalledTimes(before + 1)
+    vi.mocked(loadJazzCanvas).mockResolvedValue(latest)
+    await act(async () => { invalidate?.(latest) })
+    await vi.waitFor(() => expect(store.getNode(asNodeId(NOTE_ID))?.x).toBe(250))
+    expect(store.getNode(asNodeId("note-b"))).toBeFalsy()
+    await act(async () => { release(initial) })
+    expect(store.getNode(asNodeId(NOTE_ID))?.x).toBe(250)
+    expect(store.getNode(asNodeId("note-b"))).toBeFalsy()
+    expect(callbacks.errors).toEqual([])
+  })
+
   it("journals an explicit empty body and retains it through conflict overlay", async () => {
     mount()
     await waitForReady()

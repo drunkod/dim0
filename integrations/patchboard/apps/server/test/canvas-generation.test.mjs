@@ -1,6 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { DatabaseSync } from "node:sqlite"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { installCanvasGenerationTable, canvasGenerationStatus, changeCanvasGeneration,
   readGenerationSnapshot, GENERATION_RETRY_WINDOW_MS } from "../src/canvas-generation.ts"
 import { CanvasConflict, CanvasInvalid } from "../src/canvas-entity-service.ts"
@@ -65,3 +68,58 @@ test("a generation beginning during an earlier snapshot conservatively holds the
   assert.equal(reads, 2)
   assert.equal(snapshot.generation.active, true)
 }))
+
+test("delayed begin A after complete A, begin B, complete B cannot reacquire the board",()=>fixture(async(db,base)=>{
+  const beginA={...base,generationId:"A",phase:"begin",entityIds:["n1"]};
+  const beginB={...beginA,generationId:"B",entityIds:["n2"]};
+  const finish=(begin,now)=>changeCanvasGeneration(db,{...begin,phase:"complete",presentIds:new Set(begin.entityIds)},now);
+  assert.deepEqual(changeCanvasGeneration(db,beginA,1000),{active:true,revision:1});
+  assert.deepEqual(finish(beginA,1001),{active:false,revision:2});
+  assert.deepEqual(changeCanvasGeneration(db,beginB,1002),{active:true,revision:3});
+  assert.deepEqual(finish(beginB,1003),{active:false,revision:4});
+  installCanvasGenerationTable(db); // idempotent schema installation on startup
+  assert.throws(()=>changeCanvasGeneration(db,beginA,1004),CanvasConflict);
+  assert.throws(()=>changeCanvasGeneration(db,{...beginA,grantId:"other"},1005),CanvasConflict);
+  assert.deepEqual(canvasGenerationStatus(db,"b",1006),{active:false,revision:4});
+  assert.throws(()=>changeCanvasGeneration(db,beginA,1002+GENERATION_RETRY_WINDOW_MS-1),CanvasConflict);
+  // A distinct fresh ID is not blocked by the delayed retry.
+  assert.deepEqual(changeCanvasGeneration(db,{...beginB,generationId:"C"},1002+GENERATION_RETRY_WINDOW_MS),{active:true,revision:5});
+  assert.equal(db.prepare("SELECT count(*) n FROM patchboard_canvas_generation_retired WHERE generation_id='A'").get().n,0);
+}));
+
+for(const reason of ["cancel","expiry","revoke"]){
+  test("retains abandoned "+reason+" ID when its slot is replaced",()=>fixture(async(db,base)=>{
+    const begin={...base,generationId:"A",phase:"begin",entityIds:["n"]};
+    changeCanvasGeneration(db,begin,1000);
+    if(reason==="cancel")changeCanvasGeneration(db,{...begin,phase:"cancel"},1001);
+    if(reason==="revoke")db.exec("UPDATE patchboard_oauth_grant SET revoked_at_ms=1001 WHERE id='g'");
+    const now=1000+30*60*1000;
+    const next={...begin,generationId:"B",grantId:"other"};
+    assert.equal(changeCanvasGeneration(db,next,now).active,true);
+    const terminal=changeCanvasGeneration(db,{...next,phase:"complete",presentIds:new Set(["n"])},now+1);
+    assert.throws(()=>changeCanvasGeneration(db,{...begin,grantId:"other"},now+2),CanvasConflict);
+    assert.deepEqual(canvasGenerationStatus(db,"b",now+2),terminal);
+  }));
+}
+
+test("retired generation fence survives closing and reopening the SQLite database",()=>{
+  const root=mkdtempSync(join(tmpdir(),"canvas-generation-fence-"));
+  const file=join(root,"auth.sqlite");
+  let db=new DatabaseSync(file);
+  const a={boardId:"board",grantId:"grant",generationId:"A",phase:"begin",entityIds:["n"]};
+  const b={...a,generationId:"B"};
+  try{
+    db.exec("CREATE TABLE patchboard_oauth_grant(id TEXT PRIMARY KEY,board_id TEXT,revoked_at_ms INTEGER)");
+    db.exec("INSERT INTO patchboard_oauth_grant VALUES ('grant','board',NULL)");
+    installCanvasGenerationTable(db);
+    changeCanvasGeneration(db,a,1000);
+    changeCanvasGeneration(db,{...a,phase:"complete",presentIds:new Set(["n"])},1001);
+    changeCanvasGeneration(db,b,1002);
+    changeCanvasGeneration(db,{...b,phase:"complete",presentIds:new Set(["n"])},1003);
+    db.close();
+    db=new DatabaseSync(file);
+    installCanvasGenerationTable(db);
+    assert.throws(()=>changeCanvasGeneration(db,a,1004),CanvasConflict);
+    assert.deepEqual(canvasGenerationStatus(db,"board",1004),{active:false,revision:4});
+  }finally{db.close();rmSync(root,{recursive:true,force:true});}
+});

@@ -1,0 +1,220 @@
+{
+  "entities": [
+    {
+      "key": "service-C01",
+      "kind": "node",
+      "payload": {
+        "id": "75c5f605-a132-438c-a406-241707e692ac",
+        "type": "note",
+        "version": 1,
+        "graphUid": "01a23201-f9c6-7600-83f9-a29c580ae5db",
+        "label": {
+          "markdown": "A · C01 · Configuration export reader"
+        },
+        "content": {
+          "markdown": "function Widget(){ const [expanded,setExpanded]=useState(false); useEffect(()=>{const t=setTimeout(()=>setExpanded(true),1200);return ()=>clearTimeout(t)},[]); return <div style={{height:expanded?700:100,padding:12}}>Delayed height fixture</div>; }"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 0,
+              "y": 1458
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 330,
+              "height": 284
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          }
+        },
+        "style": {
+          "type": "mini-app",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#16a34a",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#ffffff",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal"
+        }
+      }
+    },
+    {
+      "key": "service-C02",
+      "kind": "node",
+      "payload": {
+        "id": "21f939ce-88cf-4c47-83c8-622b0c1f14a3",
+        "type": "note",
+        "version": 1,
+        "graphUid": "01a23201-f9c6-7600-83f9-a29c580ae5db",
+        "label": {
+          "markdown": "A · C02 · BSL parser"
+        },
+        "content": {
+          "markdown": "function Widget(){ const [expanded,setExpanded]=useState(false); useEffect(()=>{const t=setTimeout(()=>setExpanded(true),1200);return ()=>clearTimeout(t)},[]); return <div style={{height:expanded?700:100,padding:12}}>Delayed height fixture</div>; }"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 350,
+              "y": 1458
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 330,
+              "height": 284
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          }
+        },
+        "style": {
+          "type": "mini-app",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#16a34a",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#ffffff",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal"
+        }
+      }
+    },
+    {
+      "key": "tag-C11",
+      "kind": "node",
+      "payload": {
+        "id": "32e63ef5-e542-442c-ac39-675f47a49c66",
+        "type": "note",
+        "version": 1,
+        "graphUid": "01a23201-f9c6-7600-83f9-a29c580ae5db",
+        "label": {
+          "markdown": "A · C11"
+        },
+        "content": {
+          "markdown": "**Status / Статус**"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 0,
+              "y": 1768
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 330,
+              "height": 61
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          }
+        },
+        "style": {
+          "type": "rectangle",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#16a34a",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#dcfce7",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal"
+        }
+      }
+    },
+    {
+      "key": "tag-C12",
+      "kind": "node",
+      "payload": {
+        "id": "89fe9af6-a72b-4797-bd09-b279febe754d",
+        "type": "note",
+        "version": 1,
+        "graphUid": "01a23201-f9c6-7600-83f9-a29c580ae5db",
+        "label": {
+          "markdown": "C · C12"
+        },
+        "content": {
+          "markdown": "**Status / Статус**"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 350,
+              "y": 1768
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 330,
+              "height": 61
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          }
+        },
+        "style": {
+          "type": "rectangle",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#e11d48",
+          "strokeWidth": 1.5,
+          "strokeStyle": "solid",
+          "backgroundColor": "#ffe4e6",
+          "roughness": 0,
+          "roundness": 1,
+          "opacity": 100,
+          "fontFamily": "sans-serif",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#172033",
+          "textStyle": "normal"
+        }
+      }
+    }
+  ]
+}
