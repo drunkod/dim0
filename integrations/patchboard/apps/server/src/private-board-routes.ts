@@ -1,3 +1,4 @@
+import {createAssistantThread,listAssistantThreads,readAssistantThread,mutateAssistantThread,AssistantThreadConflict,AssistantThreadInvalid} from "./assistant-chat-threads.ts";
 import {adoptCapturedBoard,BoardAdoptionConflict} from "./board-adoption.ts";
 import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
 import {deletePrivateBoard} from "./board-deletion.ts";
@@ -26,7 +27,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Effect } from "effect";
 import { z } from "zod";
 import { canvasPresence, presenceInput } from "./canvas-presence.ts";
-import { createAnswerDiagram, createAnswerDiagramInput, resolveAnswerDiagram, CanvasDiagramCanceled } from "./canvas-answer-diagram.ts";
+import { createAnswerDiagram, answerDiagramTransportInput, resolveAnswerDiagram, CanvasDiagramCanceled } from "./canvas-answer-diagram.ts";
 import type { Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { auth } from "./private-auth/auth.ts";
@@ -207,6 +208,34 @@ export async function privateBoardRequest(
   const accountId = await jazzAccountFor(session.user.id);
 
   try {
+    if(pathname.startsWith("/patchboard-private/api/assistant/threads")){
+      const threadRoot="/patchboard-private/api/assistant/threads";
+      const scopeSchema=z.union([boardIdSchema,z.literal("global")]);
+      const requestId=z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
+      if(request.method==="POST"&&request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+      if(pathname===threadRoot&&request.method==="GET"){
+        const scope=scopeSchema.parse(url.searchParams.get("scope_key"));
+        const offset=z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).parse(url.searchParams.get("offset")??"0");
+        const limit=z.coerce.number().int().min(1).max(100).parse(url.searchParams.get("limit")??"100");
+        return json(await listAssistantThreads(db,accountId,scope,offset,limit));
+      }
+      if(pathname===threadRoot&&request.method==="POST"){
+        const parsed=z.object({threadId:boardIdSchema,scopeKey:scopeSchema,label:z.string().max(120),requestId}).strict().parse(await safeJson(request));
+        return json(await createAssistantThread(db,accountId,parsed));
+      }
+      if(pathname===threadRoot+"/read"&&request.method==="GET")
+        return json(await readAssistantThread(db,accountId,boardIdSchema.parse(url.searchParams.get("thread_id"))));
+      if(pathname===threadRoot+"/mutate"&&request.method==="POST"){
+        const change=z.discriminatedUnion("kind",[
+          z.object({kind:z.literal("merge"),messages:z.array(z.unknown()).min(1).max(32)}).strict(),
+          z.object({kind:z.literal("rename"),label:z.string().max(120)}).strict(),
+          z.object({kind:z.literal("delete")}).strict()
+        ]);
+        const parsed=z.object({threadId:boardIdSchema,expectedVersion:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER-1),requestId,change}).strict().parse(await safeJson(request,2_200_000));
+        return json(await mutateAssistantThread(db,accountId,parsed));
+      }
+      return json({error:"METHOD_NOT_ALLOWED"},405);
+    }
     if(pathname==="/patchboard-private/api/assets"){
       const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
       if(request.method==="POST"){
@@ -860,11 +889,11 @@ export async function privateBoardRequest(
       return json(await formatCanvasEntity(db,board_id,accountId,input));
     }
     if (pathname === "/patchboard-private/api/canvas/resolve-answer-diagram" && request.method === "POST") {
-      const {board_id,...input}=createAnswerDiagramInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,100_000));
+      const {board_id,...input}=answerDiagramTransportInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,100_000));
       return json(await resolveAnswerDiagram(db,board_id,accountId,input));
     }
     if (pathname === "/patchboard-private/api/canvas/create-answer-diagram" && request.method === "POST") {
-      const {board_id,...input}=createAnswerDiagramInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,100_000));
+      const {board_id,...input}=answerDiagramTransportInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,100_000));
       return json(await createAnswerDiagram(db,board_id,accountId,input));
     }
     if (pathname === "/patchboard-private/api/canvas/arrange" && request.method === "POST") {
@@ -949,6 +978,8 @@ export async function privateBoardRequest(
     if (error instanceof CanvasPermissionDenied) return json({ error: "Canvas access denied" }, 403);
     if (error instanceof CanvasHierarchyConflict) return json({ error: error.code }, 409);
     if (error instanceof CanvasConflict) return json({ error: "Canvas version conflict" }, 409);
+    if(error instanceof AssistantThreadInvalid)return json({error:error.code},error.code==="THREAD_NOT_FOUND"?404:400);
+    if(error instanceof AssistantThreadConflict)return json({error:error.code,...(error.code==="COMMIT_OUTCOME_UNKNOWN"?{retry_same_request_only:true}:{})},error.code==="COMMIT_OUTCOME_UNKNOWN"?503:409);
     if (error instanceof CanvasRevisionNotFound) return json({error:"NOTE_REVISION_NOT_FOUND"},404);
     if (error instanceof CanvasDiagramCanceled) return json({error:"DIAGRAM_REQUEST_CANCELED"},409);
     if (error instanceof CanvasPatchRequestConflict) return json({error:"Request ID conflict"},409);

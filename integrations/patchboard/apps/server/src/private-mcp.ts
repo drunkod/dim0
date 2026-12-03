@@ -6,7 +6,7 @@ import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchIn
 import { CanvasAppletInvalid } from "./canvas-applet-source.ts";
 import { learnCanvasDiagram, learnCanvasApplet, learnCanvasHtmlWidget } from "./canvas-authoring-guide.ts";
 import { arrangeCanvasNotes, arrangeNotesInput, canvasArrangeIdentity } from "./canvas-layout.ts";
-import { createAnswerDiagram, createAnswerDiagramInput, canvasAnswerDiagramIdentity, CanvasDiagramCanceled } from "./canvas-answer-diagram.ts";
+import { createAnswerDiagram, answerDiagramTransportInput, canvasAnswerDiagramIdentity, CanvasDiagramCanceled } from "./canvas-answer-diagram.ts";
 import { searchCanvasNotes, searchInput } from "./canvas-note-search.ts";
 import { createTypedCanvasNote, writeNoteInput, createCanvasFolder, createFolderInput } from "./canvas-note-create.ts";
 import { navigateCanvasFolder, navigateFolderInput } from "./canvas-folder-navigation.ts";
@@ -39,6 +39,7 @@ import {
 } from "./canvas-entity-service.ts";
 import { getSharedAppletState, saveSharedAppletState } from "./applet-state-service.ts";
 import { patchCanvasMarkdown, canvasFieldPatchSchema, canvasPatchOperationIdentity, CanvasPatchRequestConflict, CanvasPatchCommitUnknown } from "./canvas-versioned-patch.ts";
+import { restoreLatestNoteRevision, noteRestoreOperationIdentity, CanvasRevisionNotFound } from "./canvas-note-revisions.ts";
 import {createTextTable,textTableOperationIdentity,addTextRow,textRowOperationIdentity,TypedCatalogLimit,
   TypedCatalogInvalid,TypedCatalogConflict,TypedCatalogCommitUnknown
 } from "./typed-catalog.ts";
@@ -289,6 +290,7 @@ async function executePrivateMcp(
     error instanceof CanvasPatchAdmissionRevoked ? "GRANT_ADMISSION_EXPIRED_OR_INVALID"
       : error instanceof CanvasDiagramCanceled ? "DIAGRAM_REQUEST_CANCELED"
       : error instanceof CanvasPatchRequestConflict ? "REQUEST_ID_CONFLICT"
+      : error instanceof CanvasRevisionNotFound ? "NOTE_REVISION_NOT_FOUND"
       : error instanceof CanvasPatchCommitUnknown ? "COMMIT_OUTCOME_UNKNOWN: retry same request_id"
       : error instanceof CanvasPermissionDenied ? "BOARD_ACCESS_DENIED"
       : error instanceof CanvasHierarchyConflict ? error.code
@@ -456,9 +458,9 @@ async function executePrivateMcp(
   },input.request_id,{tool:"format_canvas_entity",...(board_id===grant.boardId?{identity:canvasFormatIdentity(board_id,actorId,input)}:{})}));
 
   if(canWrite())mcpServer.registerTool("create_answer_diagram",{
-    description:"Atomically create 2-12 rectangle nodes and 1-30 links with automatic below-content layout. Supply a Mapify rooted tree or Schemify connected graph, stable caller UUIDs, explicit parent_id (folder or null for root) and request_id. Reuse the identical command on uncertain outcomes; a confirmed receipt returns original IDs. Changed input conflicts; a canceled request cannot commit. No model invocation.",
+    description:"Atomically create a Mapify rooted tree, Schemify connected graph, or Drawify drawing under one receipt. Drawify supplies 1-12 generated nodes with bounded explicit geometry/style and 0-30 styled links; positions receive only one translation below existing content. Use stable IDs, parent_id and request_id; reuse the identical command after uncertain outcomes. No model invocation.",
     annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true},
-    inputSchema:createAnswerDiagramInput.extend({board_id:boardId}),
+    inputSchema:answerDiagramTransportInput.extend({board_id:boardId}),
   },async({board_id,...input})=>withWriteLease(async()=>{
     if(!admitted("board:write"))return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
     if(board_id!==grant.boardId)return errorText("BOARD_ACCESS_DENIED");
@@ -625,6 +627,23 @@ async function executePrivateMcp(
       requestId:request_id,patch:field_patch,
     })} : {}),
   }));
+
+  if(canWrite())mcpServer.registerTool("restore_latest_note_revision",{
+    description:"Restore the latest saved revision of one ordinary note using its current version and a stable request_id. The note must be on the board approved in this grant.",
+    annotations:{readOnlyHint:false,destructiveHint:false},
+    inputSchema:z.object({board_id:boardId,entity_id:canvasId,
+      expected_version:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER-1),
+      request_id:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)}).strict(),
+  },async({board_id,entity_id,expected_version,request_id})=>withWriteLease(async()=>{
+    if(!admitted("board:write"))return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
+    if(!canWrite())return errorText("INSUFFICIENT_SCOPE: board:write required");
+    if(board_id!==grant.boardId)return errorText("BOARD_ACCESS_DENIED");
+    try{return output(await restoreLatestNoteRevision(db,{boardId:board_id,actorId,id:entity_id,
+      expectedVersion:expected_version,requestId:request_id},{beforeWriteSubmit}));}
+    catch(error){return canvasFailure(error);}
+  },request_id,{tool:"restore_latest_note_revision",...(board_id===grant.boardId && Number.isSafeInteger(expected_version) && /^[A-Za-z0-9_-]{1,128}$/.test(request_id)?{identity:noteRestoreOperationIdentity({
+    boardId:board_id,actorId,id:entity_id,expectedVersion:expected_version,requestId:request_id,
+  })}:{})}));
 
   // QA only; the native persistent Data route is unchanged. Current Owner
   // is enforced inside addTextRow, not inferred from OAuth consent.

@@ -2,7 +2,7 @@ import { readJazzAppletState, writeJazzAppletState } from "@/features/applet/ren
 import { z } from "zod"
 import {writeArtifactInput,connectorAnchorsInput,imageReferenceInput,inkStrokeInput} from "./artifact-tool-schemas"
 import { defineTool } from "../engine/types"
-import { createJazzAnswerDiagram, createJazzArtifact, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, searchJazzCanvasNotes, patchJazzCanvasMarkdown } from "@/features/board/jazz/jazz-canvas-api"
+import { jazzAnswerDiagramToolSchema, jazzAnswerDiagramCommandSchema, createJazzAnswerDiagram, createJazzArtifact, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, searchJazzCanvasNotes, patchJazzCanvasMarkdown, restoreJazzLatestNoteRevision } from "@/features/board/jazz/jazz-canvas-api"
 
 
 // Ordinary Markdown nodes; executable sources, media and hierarchy have dedicated contracts.
@@ -167,16 +167,11 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name:"create_answer_diagram",
-      description:"Atomically create 2-12 rectangle nodes and 1-30 links with below-content layout. Supply stable UUIDs, kind Mapify (rooted tree) or Schemify (connected graph), explicit parent_id (folder or null for root) and request_id. Retry the identical command on uncertain outcomes. Returns original entity IDs on replay; changed input conflicts. No second model invocation.",
-      parameters:z.object({
-        request_id:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
-        kind:z.enum(["Mapify","Schemify"]),parent_id:entityId.nullable(),
-        nodes:z.array(z.object({id:z.string().uuid(),title:z.string().min(1).max(200),markdown:z.string().max(1000)}).strict()).min(2).max(12),
-        links:z.array(z.object({id:z.string().uuid(),source_id:z.string().uuid(),target_id:z.string().uuid(),label:z.string().max(200)}).strict()).min(1).max(30),
-      }).strict(),
+      description:"Atomically create Mapify rooted tree or Schemify connected graph (2-12 nodes and 1-30 links with automatic layout), or Drawify (1-12 nodes with explicit bounded geometry/style and 0-30 styled links, retaining positions relative to each other). Stable caller UUIDs, explicit parent_id and request_id. Retry the identical command on uncertain outcomes. Returns original IDs on replay; changed input conflicts. No second model invocation.",
+      parameters:jazzAnswerDiagramToolSchema,
       run:async input=>{
         checkScope()
-        return createJazzAnswerDiagram(boardId,input)
+        return createJazzAnswerDiagram(boardId,jazzAnswerDiagramCommandSchema.parse(input))
       },
     }),
     defineTool({
@@ -300,6 +295,20 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
         checkScope()
         return patchJazzCanvasMarkdown(boardId, entity_id, expected_version, request_id,
           title !== undefined ? { label_markdown: title } : applet_source!==undefined ? {applet_source} : { content_markdown: markdown! })
+      },
+    }),
+    defineTool({
+      name: "restore_latest_note_revision",
+      description: "Restore the latest saved revision of one ordinary note. Read its current version first and reuse the request ID for identical retries.",
+      parameters: z.object({
+        entity_id: entityId, expected_version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1),
+        request_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+      }).strict(),
+      run: async ({ entity_id, expected_version, request_id },ctx) => {
+        checkScope()
+        if(!ctx.confirmTool || await ctx.confirmTool({name:"restore_latest_note_revision",args:{entity_id,expected_version}})==="deny")return {error:"user_declined"}
+        checkScope()
+        return restoreJazzLatestNoteRevision(boardId, entity_id, expected_version, request_id)
       },
     }),
   ]

@@ -1,4 +1,4 @@
-import type {z} from "zod"
+import {z} from "zod"
 import type {writeArtifactInput,connectorAnchorsInput} from "@/features/agent/jazz/artifact-tool-schemas"
 /**
  * Dim0 <-> Patchboard bridge. This is an authenticated HTTP transport over a
@@ -58,6 +58,7 @@ async function jsonRequest<T>(
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { error?: string; detail?:string } | null
     const code = body?.error
+    if (code === "NOTE_REVISION_NOT_FOUND") throw new JazzCanvasApiError(response.status, operation, code)
     if(code==="APPLET_SOURCE_INVALID")throw new JazzCanvasApiError(response.status,operation,code,typeof body?.detail==="string"?body.detail.slice(0,600):undefined)
     // Surface only documented domain errors, never arbitrary server content.
     throw new JazzCanvasApiError(response.status, operation,
@@ -190,6 +191,14 @@ export function patchJazzCanvasMarkdown(boardId: string, id: string, version: nu
   } })
 }
 
+/** Restore the latest saved note revision through the shared server command. */
+export function restoreJazzLatestNoteRevision(boardId: string, id: string, version: number,
+  requestId: string): Promise<{entity: JazzCanvasRecord; replayed: boolean}> {
+  return jsonRequest("restore note revision", "/restore-latest", { method: "POST", data: {
+    board_id: boardId, entity_id: id, expected_version: version, request_id: requestId,
+  } })
+}
+
 
 export function searchJazzCanvasNotes(boardId: string, query: string, offset?: number) {
   return jsonRequest("search", "/search", { method: "POST", data: { board_id: boardId, query, offset } })
@@ -250,11 +259,37 @@ export function groupJazzCanvasEntities(boardId: string, input: {
   return jsonRequest("group entities", "/group", { method: "POST", data: { board_id: boardId, ...input } })
 }
 
-export type JazzAnswerDiagramCommand = {
-  request_id:string; kind:"Mapify"|"Schemify"; parent_id:string|null;
-  nodes:{id:string;title:string;markdown:string}[];
-  links:{id:string;source_id:string;target_id:string;label:string}[];
-}
+const diagramId=z.string().uuid()
+const diagramColor=z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/)
+export const drawNodeStyle=z.object({
+  backgroundColor:diagramColor,strokeColor:diagramColor,textColor:diagramColor,
+  strokeWidth:z.number().finite().min(0).max(24),strokeStyle:z.enum(["solid","dashed","dotted"]),
+  fillStyle:z.literal("solid"),fontSize:z.enum(["S","M","L","XL"]),
+  textAlign:z.enum(["left","center","right"]),roundness:z.number().finite().min(0).max(12),
+}).strict()
+export const drawLinkStyle=z.object({
+  strokeColor:diagramColor,strokeWidth:z.number().finite().min(0).max(24),
+  strokeStyle:z.enum(["solid","dashed","dotted"]),pathStyle:z.enum(["bezier","straight","polyline"]),
+  sourceArrowhead:z.enum(["none","arrow","barb","arrow-filled"]),targetArrowhead:z.enum(["none","arrow","barb","arrow-filled"]),
+}).strict()
+const plainDiagramNode=z.object({id:diagramId,title:z.string().min(1).max(200),markdown:z.string().max(1000)}).strict()
+const plainDiagramLink=z.object({id:diagramId,source_id:diagramId,target_id:diagramId,label:z.string().max(200)}).strict()
+export const drawDiagramNode=plainDiagramNode.extend({
+  x:z.number().finite().min(-100000).max(100000),y:z.number().finite().min(-100000).max(100000),
+  width:z.number().finite().min(20).max(4000),height:z.number().finite().min(20).max(4000),
+  node_type:z.enum(["rectangle","ellipse","diamond","text"]),style:drawNodeStyle,
+}).strict()
+const drawDiagramLink=plainDiagramLink.extend({style:drawLinkStyle}).strict()
+const diagramEntityId=z.string().regex(/^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i)
+const diagramBase={request_id:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),parent_id:diagramEntityId.nullable(),
+  source_versions:z.array(z.object({entity_id:diagramEntityId,expected_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER)}).strict()).min(1).max(100).optional()}
+export const jazzDrawifyCommandSchema=z.object({...diagramBase,kind:z.literal("Drawify"),nodes:z.array(drawDiagramNode).min(1).max(12),links:z.array(drawDiagramLink).max(30)}).strict()
+const jazzPlainDiagramCommandSchema=z.object({...diagramBase,kind:z.enum(["Mapify","Schemify"]),nodes:z.array(plainDiagramNode).min(2).max(12),links:z.array(plainDiagramLink).min(1).max(30)}).strict()
+export const jazzAnswerDiagramCommandSchema=z.discriminatedUnion("kind",[jazzPlainDiagramCommandSchema,jazzDrawifyCommandSchema])
+export type JazzDrawifyCommand=z.infer<typeof jazzDrawifyCommandSchema>
+export type JazzAnswerDiagramCommand=z.infer<typeof jazzAnswerDiagramCommandSchema>
+export const jazzAnswerDiagramToolSchema=z.object({...diagramBase,kind:z.enum(["Mapify","Schemify","Drawify"]),
+  nodes:z.array(z.union([drawDiagramNode,plainDiagramNode])).min(1).max(12),links:z.array(z.union([drawDiagramLink,plainDiagramLink])).max(30)}).strict()
 
 export type JazzAnswerDiagramReceipt = {
   receiptId:string;entities:{id:string;kind:"node"|"link";version:number;updatedBy:string}[];replayed:boolean
@@ -320,8 +355,9 @@ export function searchJazzDocuments(boardId: string, query: string): Promise<{re
 
 
 /** Typed formatting preserves unrelated committed entity fields. */
-export function formatJazzCanvasEntity(boardId:string,input:Record<string,unknown>){
-  return jsonRequest("format entity","/format",{method:"POST",data:{board_id:boardId,...input}})
+export type JazzFormatReceipt = { receiptId: string; entities: { id: string; version: number; updatedBy: string }[]; replayed: boolean }
+export function formatJazzCanvasEntity(boardId:string,input:Record<string,unknown>):Promise<JazzFormatReceipt>{
+  return jsonRequest<JazzFormatReceipt>("format entity","/format",{method:"POST",data:{board_id:boardId,...input}})
 }
 
 

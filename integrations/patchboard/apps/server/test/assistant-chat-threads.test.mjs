@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createJazz, sqlite } from "jazz-tools/backend";
 import { app } from "@patchboard/jazz-schema";
 import permissions from "@patchboard/jazz-schema/private.permissions.json" with { type:"json" };
@@ -48,6 +49,28 @@ try{
     assert.equal(race.filter(r=>r.status==="fulfilled").length,1);
     await server.close();server=await open();
     assert.equal((await readAssistantThread(server.db,owner,thread)).messages.length,2);
+  });
+  await test("large native tool trace survives the durable transcript without truncation",async()=>{
+    const template=JSON.parse(readFileSync(new URL("../../../packages/jazz-schema/canvas-note-templates.json",import.meta.url),"utf8")).rectangle;
+    const entities=Array.from({length:501},(_,index)=>{
+      const payload=structuredClone(template),id=randomUUID();
+      Object.assign(payload,{id,graphUid:board,label:{markdown:"Fixture "+index},content:{markdown:"Synthetic note"}});
+      payload.properties.nodePosition.position={x:(index%25)*400,y:Math.floor(index/25)*260};
+      return {id,boardId:board,kind:"node",payload,version:1,updatedBy:owner};
+    });
+    const pages=[entities.slice(0,100),entities.slice(0,500),entities.slice(500)];
+    const large={...message(randomUUID(),"",second),role:"assistant",properties:{reasoning:{type:"reasoning",reasoning:pages.map((rows,index)=>({
+      type:"tool_call",id:randomUUID(),name:"list_canvas_entities",thought:"",arguments:{input:{limit:index===0?100:500,offset:index===2?500:0}},output:JSON.stringify({board_id:board,entities:rows,next_offset:[100,500,null][index]}),state:"completed",eventMessages:[]
+    }))}}};
+    assert.ok(Buffer.byteLength(JSON.stringify(large))>768*1024);
+    assert.ok(Buffer.byteLength(JSON.stringify(large))<2*1024*1024);
+    const command={threadId:second,expectedVersion:1,requestId:"large-trace",change:{kind:"merge",messages:[large]}};
+    const result=await mutateAssistantThread(server.db,owner,command);
+    assert.deepEqual((await readAssistantThread(server.db,owner,second)).messages,[large]);
+    assert.deepEqual(await mutateAssistantThread(server.db,owner,command),{...result,replayed:true});
+    const excessive={...large,content:{markdown:"x".repeat(2*1024*1024)}};
+    await assert.rejects(()=>mutateAssistantThread(server.db,owner,{...command,expectedVersion:2,requestId:"over-limit",change:{kind:"merge",messages:[excessive]}}),/MESSAGE_TOO_LARGE/);
+    assert.equal((await readAssistantThread(server.db,owner,second)).thread.version,2);
   });
   await test("rename/delete are account scoped and tombstones cannot resurrect",async()=>{
     const current=(await readAssistantThread(server.db,owner,thread)).thread;
