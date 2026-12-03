@@ -57,6 +57,8 @@ async function snapshot(page,api,board){
   assert.equal(reply.status,200);
   return reply.body.entities;
 }
+export {pause,geometry,startCameraTrace,cameraTrace,cameraEqual,inside,snapshot};
+
 export async function canvasGenerationProof({board,origin,owner,api,authorize,connect,success,evidence,diagnostics}){
   const page=owner.page, url=origin+"/boards/"+board;
   const shots=join(evidence,"diagnostics");
