@@ -2,6 +2,7 @@ import { deleteSheetSubtreeInput, deleteSheetSubtree } from "./canvas-sheet-subt
 import {createAssistantThread,listAssistantThreads,readAssistantThread,mutateAssistantThread,AssistantThreadConflict,AssistantThreadInvalid} from "./assistant-chat-threads.ts";
 import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoptionImagesSchema,BoardAdoptionConflict} from "./board-adoption.ts";
 import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
+import {folderNestedAdoptionTailId} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {deletePrivateBoard} from "./board-deletion.ts";
 import {revokeGrantWithReceipt,GrantDrainPending} from "./account-adapters/grant-admission.ts";
 import { readGenerationSnapshot } from "./canvas-generation.ts";
@@ -310,8 +311,10 @@ export async function privateBoardRequest(
         }
         const command=initial.parse(await safeJson(request,2300000));
         if(command.actorId!==accountId)return json({error:"ACCOUNT_SCOPE_CHANGED"},403);
-        // Only ordinary root notes can have their local tail reconciled today.
-        // Fail before creating any Jazz board for unsupported local captures.
+        // Root-only captures retain the existing admission. A bounded asset-free
+        // folder and its one ordinary child use the same reconciliation validator.
+        // Refuse all other shapes before creating any Jazz board.
+        let rootCapture=true;
         for(const entry of command.entities){
           const p=entry.payload,style=p.style;
           const capturedImage=entry.kind==="node"&&p.type==="note"&&(command.images??(command.image?[command.image]:[])).some(image=>p.id===image.entityId)&&style&&typeof style==="object"&&!Array.isArray(style)&&style.type==="image";
@@ -320,7 +323,13 @@ export async function privateBoardRequest(
             (!capturedImage&&!["rectangle","ellipse","diamond","text","sticky","note","sheet"].includes(String(style.type)))||
             (Array.isArray(style.groupIds)&&style.groupIds.length)||
             (!capturedImage&&/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(p))))
+            {rootCapture=false;break;}
+        }
+        if(!rootCapture){
+          if(command.documents!==undefined||command.image!==undefined||command.images!==undefined)
             return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);
+          try{folderNestedAdoptionTailId(command.entities,command.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),command.entities,true);}
+          catch{return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);}
         }
         return json(await adoptCapturedBoard(db,{...command,actorId:accountId}));
       }catch(error){

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { folderNestedAdoptionTailId } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import { WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { recordNoteRevision } from "./canvas-note-revisions.ts";
@@ -49,7 +50,7 @@ const receiptValue=(value:unknown):ReconcileReceipt=>{
   return row as ReconcileReceipt;
 };
 
-/** Reconcile only ordinary root notes. The original adoption receipt proves
+/** Reconcile ordinary root notes or one admitted existing folder-nested note. The original adoption receipt proves
  * the first baseline; subsequent receipt digests prove the acknowledged tail.
  * Every new mutation also compares all current canonical rows, so a remote
  * writer cannot be overwritten by an older local capture. */
@@ -70,9 +71,12 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
   const desiredById=new Map(desired.map(entry=>[entry.storageId,entry])),baselineById=new Map(baseline.map(entry=>[entry.storageId,entry]));
   if(baselineById.size!==baseline.length)throw new CanvasInvalid("Duplicate baseline entity ID");
   if(baseline.some(entry=>!desiredById.has(entry.storageId)))throw new CanvasInvalid("Deletion is outside this reconciliation slice");
+  let nestedNoteId:string|undefined;
   if(!assetBearing){
-    if([...initial.entities,...desired,...baseline].some(entry=>!isSafeNote(entry)))
-      throw new CanvasInvalid("Only ordinary root notes are supported by this reconciliation slice");
+    if([...initial.entities,...desired,...baseline].some(entry=>!isSafeNote(entry))){
+      try{nestedNoteId=folderNestedAdoptionTailId(initial.entities,baseline,desired);}
+      catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid folder-nested adoption tail");}
+    }
   }else{
     const initialById=new Map(initial.entities.map(entry=>[entry.storageId,entry]));
     const protectedIds=new Map<string,string>();
@@ -171,7 +175,7 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
         if(row&&stable(normalize(next.payload,row.version))===stable(row.payload)){
           result.push({kind:row.kind,version:row.version,payload:row.payload});continue;
         }
-        if(!isSafeNote(next))throw new CanvasInvalid("Only ordinary root notes may be changed by this reconciliation slice");
+        if(!isSafeNote(next)&&!(row&&String(next.payload.id)===nestedNoteId))throw new CanvasInvalid("Only ordinary root notes or the admitted existing folder-nested note may be changed by this reconciliation slice");
         const version=(row?.version??0)+1,payload=normalize(next.payload,version);
         validateCanvasPayload(boardId,"node",payload);
         if(row){

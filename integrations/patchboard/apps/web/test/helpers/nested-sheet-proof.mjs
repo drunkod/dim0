@@ -217,6 +217,58 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
       distinction:"The original PageProvider contract exposes list/get/create but no delete operation; deleting this parent reference leaves the child entity unchanged.",
     });
     console.log("NESTED_SHEET_REFERENCE_UNDO_PASS",JSON.stringify({parent,child,parentVersionBefore:parentBefore.version,parentVersionAfterUndo:parentAfterUndo.version,childRecordUnchanged:true,normalizedLeadingNewline,independentReaderReload:true,childEntityDeletionGap:"no child entity deletion action found in editor"}));
+    stage="cross-layer existing page reference and stale edit";
+    const remoteFolder=randomUUID(),remotePage=randomUUID(),remoteTitle="Cross-layer destination",remoteBody="Cross-layer original body";
+    const folderRecord=await call("create_folder",{id:remoteFolder,title:"Reference destination folder",x:900,y:0});
+    const destination=await call("write_note",{id:remotePage,title:remoteTitle,markdown:remoteBody,note_type:"sheet",parent_id:remoteFolder,x:20,y:20});
+    assert.equal(destination.payload.parentId,remoteFolder);
+    const independentRead=id=>reader.callTool({name:"get_canvas_entity",arguments:{board_id:board,entity_id:id}}).then(success);
+    const inventory=()=>call("list_canvas_entities",{limit:500}).then(result=>result.entities.map(e=>e.id).sort());
+    const beforeIds=await inventory();
+    const sourceBefore=await get(child),destinationBefore=await get(remotePage);
+    const childUrl=origin+"/boards/"+board+"/sheets/"+child,remoteUrl=origin+"/boards/"+board+"/sheets/"+remotePage;
+    await navigateStyled(page,childUrl);
+    const sourceEditor=editor(page);
+    await expect(sourceEditor).toHaveAttribute("contenteditable","true",options);
+    await expect(sourceEditor).toContainText(body,options);
+    await sourceEditor.click();
+    await sourceEditor.press(platform()==="darwin"?"Meta+ArrowRight":"End");
+    await sourceEditor.press("Enter");
+    await sourceEditor.pressSequentially("@"+remoteTitle,{delay:30});
+    const choice=page.locator(".page-search-menu").getByRole("button",{name:remoteTitle,exact:true});
+    await expect(choice).toHaveCount(1,options);await choice.click();
+    const ref=sourceEditor.locator(".page-ref").filter({hasText:remoteTitle});
+    await expect(ref).toHaveCount(1,options);await expect(ref).toBeEnabled(options);
+    const referenceMarkdown="["+remoteTitle+"](page://"+remotePage+")";
+    await expect.poll(async()=>String((await get(child)).payload.content?.markdown??""),options).toContain(referenceMarkdown);
+    const sourceAfter=await get(child);
+    assert.ok(sourceAfter.version>sourceBefore.version);
+    assert.ok(sourceAfter.payload.content.markdown.includes(body));
+    assert.deepEqual(await inventory(),beforeIds,"existing-page mention created or removed an entity");
+    assert.deepEqual(await get(remotePage),destinationBefore);
+    assert.deepEqual(await get(remoteFolder),folderRecord);
+    await page.reload({waitUntil:"load"});await expect(ref).toBeEnabled(options);await ref.click();
+    await expect(page).toHaveURL(remoteUrl,options);await expect(editor(page)).toContainText(remoteBody,options);
+    await page.reload({waitUntil:"load"});await expect(page).toHaveURL(remoteUrl,options);
+    await expect(editor(page)).toContainText(remoteBody,options);
+    await navigateStyled(other,childUrl);
+    const viewerRef=editor(other).locator(".page-ref").filter({hasText:remoteTitle});
+    await expect(viewerRef).toBeEnabled(options);await viewerRef.click();
+    await expect(other).toHaveURL(remoteUrl,options);await other.reload({waitUntil:"load"});
+    await expect(editor(other)).toContainText(remoteBody,options);
+    await expect(editor(other)).toHaveAttribute("contenteditable","false",options);
+    assert.deepEqual(await independentRead(remotePage),destinationBefore);
+    assert.deepEqual(await independentRead(child),sourceAfter);
+    const stale=await client.callTool({name:"patch_canvas_entity",arguments:{board_id:board,entity_id:child,expected_version:sourceBefore.version,request_id:randomUUID(),field_patch:{content_markdown:"Stale reference overwrite"}}});
+    assert.equal(stale.isError,true,JSON.stringify(stale));
+    assert.match(JSON.stringify(stale),/CONFLICT|VERSION/i);
+    assert.deepEqual(await get(child),sourceAfter);assert.deepEqual(await independentRead(child),sourceAfter);
+    assert.deepEqual(await get(remotePage),destinationBefore);assert.deepEqual(await get(remoteFolder),folderRecord);
+    assert.deepEqual(await inventory(),beforeIds);
+    await save("nested-sheet-cross-layer-result",{parent,child,remoteFolder,remotePage,sourceVersionBefore:sourceBefore.version,sourceVersionAfter:sourceAfter.version,
+      existingMention:true,originalBodyPreserved:true,oneReference:true,noDuplicateEntity:true,ownerExactUrlReload:true,viewerExactUrlReload:true,
+      independentMcp:true,staleRejected:true,destinationAndFolderUnchanged:true});
+    console.log("NESTED_SHEET_CROSS_LAYER_PASS",JSON.stringify({child,remoteFolder,remotePage,staleRejected:true}));
   } catch(error) {
     console.error("NESTED_SHEET_STAGE_FAILURE",JSON.stringify({stage,error:String(error)}));
     throw error;

@@ -18,6 +18,7 @@ RUN npm ci
 # mini-app-archi.md §5.
 COPY webui/ ./
 COPY integrations/patchboard/packages/jazz-schema/canvas-layout-core.ts /integrations/patchboard/packages/jazz-schema/canvas-layout-core.ts
+COPY integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts /integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts
 RUN npm run build
 RUN npm run build:mini-app
 
