@@ -55,6 +55,36 @@ export async function noteRevisionProof({owner,viewer,board,origin,api,authorize
     await expect(other.locator("[data-canvas-host]")).toBeVisible({timeout:30000});
     assert.deepEqual(await read(),revived.entity);
     await save("note-revision-result",{missingSnapshot:true,staleRejected:true,viewerDenied:true,viewerToolAbsent:true,replay:true,deletedHidden:true,originalId:true,independentMcp:true,httpSharedReceipt:true,version:5});
+    const results=[];
+    for(const peerChanged of [false,true]){
+      const groupId=randomUUID(),noteId=randomUUID(),peerId=randomUUID(),get=entity_id=>reader.callTool({name:"get_canvas_entity",arguments:{board_id:board,entity_id}}).then(success);
+      await call("write_note",{id:noteId,title:"Grouped saved note",markdown:"Saved grouped body",note_type:"rectangle",x:20,y:90});
+      await call("write_note",{id:peerId,title:"Grouped peer",markdown:"Peer body",note_type:"rectangle",x:440,y:90});
+      await call("group_canvas_entities",{entities:[noteId,peerId].map(entity_id=>({entity_id,expected_version:1})),mode:"group",group_id:groupId,request_id:randomUUID()});
+      const grouped=await get(noteId),peer=await get(peerId);
+      assert.equal((await api(page,"canvas/delete",{board_id:board,entity_id:noteId,expected_version:grouped.version})).status,200);
+      assert.equal(await get(noteId),null);
+      if(peerChanged)await call("patch_canvas_entity",{entity_id:peerId,expected_version:peer.version,request_id:randomUUID(),field_patch:{content_markdown:"Competing peer edit"}});
+      const fixed=await get(peerId),cmd={board_id:board,entity_id:noteId,expected_version:grouped.version+1,request_id:randomUUID()};
+      const denied=await api(other,"canvas/restore-latest",cmd);assert.equal(denied.status,403);
+      if(peerChanged){
+        const refusal=await api(page,"canvas/restore-latest",cmd);assert.equal(refusal.status,404);
+        assert.equal((await writer.callTool({name:"restore_latest_note_revision",arguments:cmd})).isError,true);
+        assert.equal(await get(noteId),null);assert.deepEqual(await get(peerId),fixed);
+        results.push({peerChanged:true,refused:true,peerUnchanged:true});
+      }else{
+        const committed=await writer.callTool({name:"restore_latest_note_revision",arguments:cmd}).then(success);
+        assert.equal(committed.entity.id,noteId);assert.equal(committed.entity.version,grouped.version+2);
+        assert.deepEqual(committed.entity.payload,{...grouped.payload,version:grouped.version+2});
+        const replay=await api(page,"canvas/restore-latest",cmd);assert.equal(replay.status,200);assert.deepEqual(replay.body,{...committed,replayed:true});
+        await navigateStyled(other,origin+"/boards/"+board+"?center="+noteId);
+        await expect(other.locator("[data-canvas-host]")).toBeVisible({timeout:30000});
+        assert.deepEqual(await get(noteId),committed.entity);assert.deepEqual(await get(peerId),fixed);
+        results.push({peerChanged:false,restored:true,version:committed.entity.version,exactReplay:true,independentMcp:true,peerUnchanged:true});
+      }
+    }
+    await save("grouped-note-revision-result",{results});
+    console.log("GROUPED_NOTE_REVISION_PASS");
     console.log("NOTE_REVISION_PROOF_PASS");
   }finally{if(reader)await reader.close();await writer.close();}
 }

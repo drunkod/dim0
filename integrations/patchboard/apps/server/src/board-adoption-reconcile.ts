@@ -4,7 +4,7 @@ import { WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { recordNoteRevision } from "./canvas-note-revisions.ts";
 import { CanvasConflict, CanvasInvalid, CanvasPermissionDenied, checkAccess, jazzCanvasStorageId, projectCanvasEntity,
-  validateCanvasPayload, type CanvasPayload } from "./canvas-entity-service.ts";
+  validateCanvasPayload, validateCanvasCreatePlacement, type CanvasPayload } from "./canvas-entity-service.ts";
 import { prepareBoardAdoptionSnapshot, type BoardAdoptionInput } from "./board-adoption.ts";
 import { CanvasPatchCommitUnknown, uuidFromHash } from "./canvas-commit-identity.ts";
 import { decodeCanvasAssetBase64 } from "./canvas-assets.ts";
@@ -31,7 +31,7 @@ const isSafeNote=(entry:{kind:"node"|"link";payload:CanvasPayload})=>{
     (!Array.isArray(style.groupIds)||style.groupIds.length===0)&&
     !/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(p));
 };
-const normalize=(payload:CanvasPayload,version:number)=>({...payload,version});
+const normalize=(payload:CanvasPayload,version:number):CanvasPayload=>({...payload,version});
 const withoutMarkdown=(payload:CanvasPayload):CanvasPayload=>{
   const content=payload.content;
   if(content===undefined)return payload;
@@ -179,6 +179,11 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
         const version=(row?.version??0)+1,payload=normalize(next.payload,version);
         validateCanvasPayload(boardId,"node",payload);
         if(row){
+          if(String(next.payload.id)===nestedNoteId&&row.payload.parentId!==payload.parentId){
+            // Both folders were checked against the exact canonical baseline
+            // above; resolve the admitted destination in this transaction.
+            await validateCanvasCreatePlacement(tx,boardId,"node",payload);
+          }
           await recordNoteRevision(tx,row,actorId,false,payload);
           tx.update(app.canvasEntities,id,{payload,version,updatedBy:actorId});
         }else{

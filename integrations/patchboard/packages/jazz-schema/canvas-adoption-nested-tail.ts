@@ -1,7 +1,8 @@
 /** Shared client/server admission for a bounded folder-nested promotion tail.
- * Exactly one root folder and one existing ordinary note. Only that note's
- * Markdown can change. General structural edits and asset-bearing nested
- * snapshots still use the existing (unsupported) paths.
+ * One root folder and one ordinary child may change body Markdown. A second
+ * bounded slice admits exactly two root folders and one ordinary child, and
+ * allows only its parent to change between those existing folders. All other
+ * structural and asset-bearing nested snapshots remain unsupported.
  */
 type Payload = Record<string, unknown>
 type Entry = { kind: "node" | "link"; payload: Payload }
@@ -28,11 +29,47 @@ const ordinary = (row: Entry) => row.kind==="node" && row.payload.type==="note" 
   !Object.hasOwn(row.payload,"sheetParentId") &&
   !(Array.isArray(style(row.payload).groupIds) && (style(row.payload).groupIds as unknown[]).length) &&
   !hasAsset(row.payload)
-const invalid = (): never => { throw new Error("Only one existing folder-nested note Markdown edit is supported by this reconciliation slice") }
+const invalid = (): never => { throw new Error("Only one existing folder-nested note Markdown edit or a parent-only move between two existing root folders is supported by this reconciliation slice") }
+
+/** Strict parent-only tail. The immutable initial snapshot and acknowledged
+ * baseline are independently fenced by the caller's receipt digests. Both
+ * root folder records must stay at version 1; the child's canonical version
+ * may advance through acknowledged moves. Never admit additions, links,
+ * grouped/runtime notes, nested pages, assets, body or geometry edits here. */
+function twoFolderMoveTailId(initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],allowUnchanged:boolean):string {
+  if(initial.length!==3||previous.length!==3||desired.length!==3)return invalid()
+  const validIds=(rows:readonly Entry[])=>rows.every(row=>typeof row.payload.id==="string"&&row.payload.id.length>0)&&new Set(rows.map(row=>row.payload.id)).size===3
+  if(![initial,previous,desired].every(validIds))return invalid()
+  const folders=initial.filter(row=>row.kind==="node"&&row.payload.type==="note"&&style(row.payload).type==="folder"&&
+    row.payload.parentId==null&&!Object.hasOwn(row.payload,"sheetParentId")&&!hasAsset(row.payload)&&
+    (style(row.payload).groupIds===undefined||(Array.isArray(style(row.payload).groupIds)&&(style(row.payload).groupIds as unknown[]).length===0)))
+  if(folders.length!==2)return invalid()
+  const folderIds=new Set(folders.map(row=>row.payload.id))
+  const child=initial.find(row=>!folderIds.has(row.payload.id))
+  if(!child||!ordinary(child)||!folderIds.has(child.payload.parentId))return invalid()
+  const find=(rows:readonly Entry[],id:unknown)=>rows.find(row=>row.payload.id===id)
+  for(const folder of folders){
+    const base=previous.find(row=>row.payload.id===folder.payload.id),next=find(desired,folder.payload.id)
+    if(!base||!next||base.kind!=="node"||next.kind!=="node"||base.version!==1||base.payload.version!==1||
+      stable(normalize(base.payload))!==stable(normalize(folder.payload))||
+      stable(normalize(next.payload))!==stable(normalize(folder.payload)))return invalid()
+  }
+  const base=previous.find(row=>row.payload.id===child.payload.id),next=find(desired,child.payload.id)
+  if(!base||!next||!ordinary(base)||!ordinary(next)||!folderIds.has(base.payload.parentId)||!folderIds.has(next.payload.parentId)||
+    !Number.isSafeInteger(base.version)||base.version<1||base.version>=Number.MAX_SAFE_INTEGER||base.payload.version!==base.version)return invalid()
+  const withoutParent=(payload:Payload)=>{const copy:Payload=normalize(payload);delete copy.parentId;return copy}
+  const body=object(child.payload.content).markdown
+  if(typeof body!=="string"||body.length>16000||
+    stable(withoutParent(child.payload))!==stable(withoutParent(base.payload))||
+    stable(withoutParent(base.payload))!==stable(withoutParent(next.payload))||
+    (!allowUnchanged&&base.payload.parentId===next.payload.parentId))return invalid()
+  return child.payload.id as string
+}
 
 export function folderNestedAdoptionTailId(
   initial: readonly Entry[], previous: readonly Previous[], desired: readonly Entry[], allowUnchanged=false,
 ): string {
+  if(initial.length===3)return twoFolderMoveTailId(initial,previous,desired,allowUnchanged)
   if(initial.length!==2||previous.length!==2||desired.length!==2)return invalid()
   const folder=initial.find(row=>row.kind==="node"&&row.payload.type==="note"&&style(row.payload).type==="folder"&&
     row.payload.parentId==null&&!Object.hasOwn(row.payload,"sheetParentId")&&!hasAsset(row.payload)&&

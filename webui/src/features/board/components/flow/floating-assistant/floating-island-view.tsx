@@ -34,7 +34,7 @@ export function FloatingIslandView({
   const { t } = useCopy()
   return (
     <div data-coachmark='ai-island' data-fit-edge={native ? "bottom" : undefined} aria-label={native ? t("Board assistant") : undefined}
-      className={cn("absolute bottom-1 left-1/2 -translate-x-1/2 z-[60] w-[min(580px,calc(100vw-4rem))] pointer-events-auto flex-col gap-1.5", native ? "flex max-md:bottom-14 max-md:w-[calc(100%-1rem)]" : "hidden md:flex")}>
+      className={cn("absolute bottom-1 left-1/2 -translate-x-1/2 z-[60] w-[min(580px,calc(100vw-4rem))] pointer-events-auto flex-col gap-1.5", native ? "flex max-md:bottom-24 max-md:w-[calc(100%-1rem)]" : "hidden md:flex")}>
       <div className={floatingAssistantFrame(isStreaming)}>
         {progress}
         <div className='flex items-center gap-2 p-3'>

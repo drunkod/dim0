@@ -10,6 +10,16 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
   const page=owner.page,other=viewer.page,options={timeout:30000};
   const parent=randomUUID(),parentTitle="Parent page",body="Independent nested sheet body 20261202";
   let client,reader,stage="owner client setup";
+  const reloadStyled=async p=>{
+    await p.reload({waitUntil:"load"});
+    const styled=()=>p.evaluate(()=>{
+      const links=Array.from(document.querySelectorAll('link[rel="stylesheet"]'));
+      return links.some(link=>new URL(link.href).pathname.includes("/assets/index-"))&&
+        links.every(link=>{try{return !!link.sheet&&link.sheet.cssRules.length>0;}catch{return false;}});
+    });
+    try{await expect.poll(styled,{timeout:5000}).toBe(true)}
+    catch{console.log("BROWSER_READ_ONLY_RELOAD_STYLESHEET_RETRY");await navigateStyled(p,p.url())}
+  };
   try {
     client=await connect(await authorize(owner,board,"board:read board:write","Nested sheet rehearsal"));
     const call=(name,args)=>client.callTool({name,arguments:{board_id:board,...args}}).then(success);
@@ -51,7 +61,7 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     await editor(page).locator(".subpage-card").click();
     await expect(page).toHaveURL(origin+"/boards/"+board+"/sheets/"+child,options);
     await expect(editor(page)).toContainText(body,options);
-    await page.reload({waitUntil:"load"});
+    await reloadStyled(page);
     await expect(editor(page)).toContainText(body,options);
     const invite=await api(page,"invite",{board_id:board,role:"viewer"});
     assert.equal(invite.status,201);
@@ -156,11 +166,13 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     await save("nested-sheet-reference-selection-arrow-left",{parent,child,...afterArrowLeft});
 
     stage="restore real node selection from the gap cursor";
-    // The pinned browser trace shows the normal ArrowLeft gesture leaves a
-    // gapcursor at the start of the selected atom. Reverse that movement.
-    await page.keyboard.press("ArrowRight");
+    // ArrowLeft can land directly on the atom or on its adjacent gap,
+    // depending on the browser selection transition. Reverse only when
+    // it has not already selected the exact real node.
+    const alreadySelected=afterArrowLeft.tiptap?.selection.type==="node"&&afterArrowLeft.tiptap?.selection.anchor===0&&afterArrowLeft.dom[0]?.className.includes("ProseMirror-selectednode")&&afterArrowLeft.focused;
+    if(!alreadySelected)await page.keyboard.press("ArrowRight");
     await expect(block).toHaveClass(/ProseMirror-selectednode/,options);
-    const selected=await snapshot("ArrowRight");
+    const selected=await snapshot(alreadySelected?"ArrowLeft-direct-node":"ArrowRight");
     await save("nested-sheet-reference-selection-restored",{parent,child,...selected});
     assert.equal(selected.tiptap?.selection.type,"node");
     assert.equal(selected.tiptap?.selection.anchor,0);
@@ -189,7 +201,7 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     assert.ok(restoredMarkdown===parentMarkdown||normalizedLeadingNewline,"Undo must restore all parent Markdown except the observed single leading newline");
     assert.ok(restoredMarkdown.includes("Parent content"),"Undo did not retain the other parent text");
     assert.equal((restoredMarkdown.match(new RegExp(child,"g"))??[]).length,1,"Undo did not restore exactly one child reference");
-    await page.reload({waitUntil:"load"});
+    await reloadStyled(page);
     const restoredCard=editor(page).locator(".subpage-card");
     await expect(restoredCard).toHaveCount(1,options);
     await restoredCard.click();
@@ -199,7 +211,7 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
 
     stage="independent reader reload after reference Undo";
     await navigateStyled(other,parentUrl);
-    await other.reload({waitUntil:"load"});
+    await reloadStyled(other);
     await expect(editor(other).locator(".subpage-card")).toHaveCount(1,options);
     await editor(other).locator(".subpage-card").click();
     await expect(other).toHaveURL(origin+"/boards/"+board+"/sheets/"+child,options);
@@ -239,6 +251,19 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     await expect(choice).toHaveCount(1,options);await choice.click();
     const ref=sourceEditor.locator(".page-ref").filter({hasText:remoteTitle});
     await expect(ref).toHaveCount(1,options);await expect(ref).toBeEnabled(options);
+    const hoverResults=[];
+    const assertPreview=async(p,chip,title,tag)=>{
+      await chip.hover();
+      const card=p.locator('[data-slot="hover-card-content"]').filter({hasText:remoteBody});
+      await expect(card).toBeVisible(options);
+      await expect(card.getByText(title,{exact:true})).toBeVisible(options);
+      await expect(card.getByText(remoteBody,{exact:true})).toBeVisible(options);
+      hoverResults.push({tag,title,snippet:remoteBody});
+      await p.screenshot({path:join(evidence,"diagnostics","page-reference-hover-"+tag+".png"),animations:"disabled"});
+      await p.mouse.move(1,1);await expect(card).toBeHidden(options);
+    };
+    await assertPreview(page,ref,remoteTitle,"before");
+
     const referenceMarkdown="["+remoteTitle+"](page://"+remotePage+")";
     await expect.poll(async()=>String((await get(child)).payload.content?.markdown??""),options).toContain(referenceMarkdown);
     const sourceAfter=await get(child);
@@ -247,14 +272,14 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     assert.deepEqual(await inventory(),beforeIds,"existing-page mention created or removed an entity");
     assert.deepEqual(await get(remotePage),destinationBefore);
     assert.deepEqual(await get(remoteFolder),folderRecord);
-    await page.reload({waitUntil:"load"});await expect(ref).toBeEnabled(options);await ref.click();
+    await reloadStyled(page);await expect(ref).toBeEnabled(options);await ref.click();
     await expect(page).toHaveURL(remoteUrl,options);await expect(editor(page)).toContainText(remoteBody,options);
-    await page.reload({waitUntil:"load"});await expect(page).toHaveURL(remoteUrl,options);
+    await reloadStyled(page);await expect(page).toHaveURL(remoteUrl,options);
     await expect(editor(page)).toContainText(remoteBody,options);
     await navigateStyled(other,childUrl);
     const viewerRef=editor(other).locator(".page-ref").filter({hasText:remoteTitle});
     await expect(viewerRef).toBeEnabled(options);await viewerRef.click();
-    await expect(other).toHaveURL(remoteUrl,options);await other.reload({waitUntil:"load"});
+    await expect(other).toHaveURL(remoteUrl,options);await reloadStyled(other);
     await expect(editor(other)).toContainText(remoteBody,options);
     await expect(editor(other)).toHaveAttribute("contenteditable","false",options);
     assert.deepEqual(await independentRead(remotePage),destinationBefore);
@@ -289,6 +314,7 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     await navigateStyled(page,childUrl);
     const renamedRef=editor(page).locator(".page-ref").filter({hasText:renamedTitle});
     await expect(renamedRef).toHaveCount(1,options);await expect(renamedRef).toBeEnabled(options);
+    await assertPreview(page,renamedRef,renamedTitle,"after-rename");
     await renamedRef.click();
     await expect(page).toHaveURL(remoteUrl,options);await expect(editor(page)).toContainText(remoteBody,options);
     const breadcrumb=page.getByRole("navigation",{name:"Breadcrumb",exact:true});
@@ -299,8 +325,8 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     await expect(page).toHaveURL(remoteUrl,options);await expect(editor(page)).toContainText(remoteBody,options);
     await navigateStyled(other,childUrl);
     const viewerRenamed=editor(other).locator(".page-ref").filter({hasText:renamedTitle});
-    await expect(viewerRenamed).toBeEnabled(options);await viewerRenamed.click();
-    await expect(other).toHaveURL(remoteUrl,options);await other.reload({waitUntil:"load"});
+    await expect(viewerRenamed).toBeEnabled(options);await assertPreview(other,viewerRenamed,renamedTitle,"viewer-reopen");await viewerRenamed.click();
+    await expect(other).toHaveURL(remoteUrl,options);await reloadStyled(other);
     await expect(editor(other)).toContainText(remoteBody,options);
     await expect(other.getByRole("navigation",{name:"Breadcrumb",exact:true})).toContainText(renamedTitle,options);
     assert.deepEqual(await independentRead(remotePage),moved);
@@ -309,6 +335,12 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
       sourceReferenceUnchanged:true,liveTitleResolved:true,ownerHistoryBackForward:true,ownerAndViewerBreadcrumb:true,
       independentMcp:true,moveReplay:true,exactUrlUnchanged:true});
     console.log("NESTED_SHEET_RENAME_MOVE_PASS",JSON.stringify({remotePage,nextFolder,version:moved.version}));
+    await navigateStyled(other,childUrl);
+    await assertPreview(other,viewerRenamed,renamedTitle,"viewer-after-destination-reload");
+    assert.deepEqual(await independentRead(remotePage),moved);assert.deepEqual(await independentRead(child),sourceAfter);
+    await save("nested-sheet-hover-result",{remotePage,hoverResults,originalReferenceMarkupUnchanged:true,independentViewer:true});
+    console.log("NESTED_SHEET_HOVER_PASS");
+
 
   } catch(error) {
     console.error("NESTED_SHEET_STAGE_FAILURE",JSON.stringify({stage,error:String(error)}));

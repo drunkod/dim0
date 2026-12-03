@@ -1,0 +1,113 @@
+{
+  "folderId": "4a437d6b-932a-43d8-a903-bae019a8523c",
+  "groupId": "49d91206-daa1-4493-aadf-2ad2154ed5b5",
+  "selected": [
+    "782ea8c6-4633-4d4c-ae90-08215c7bd1d0",
+    "a3bf9321-8414-4961-86f6-ed7080247a8c"
+  ],
+  "groupReceipt": {
+    "receiptId": "daf78b8d-c49c-5288-b6e4-db07a4505376",
+    "entities": [
+      {
+        "id": "782ea8c6-4633-4d4c-ae90-08215c7bd1d0",
+        "version": 2,
+        "updatedBy": "f6c23d88-edca-42c7-be7f-12594cac38f9",
+        "group_ids": [
+          "49d91206-daa1-4493-aadf-2ad2154ed5b5"
+        ]
+      },
+      {
+        "id": "a3bf9321-8414-4961-86f6-ed7080247a8c",
+        "version": 2,
+        "updatedBy": "f6c23d88-edca-42c7-be7f-12594cac38f9",
+        "group_ids": [
+          "49d91206-daa1-4493-aadf-2ad2154ed5b5"
+        ]
+      }
+    ],
+    "replayed": false
+  },
+  "receipt": {
+    "receiptId": "400df9ef-9eea-53fd-a58f-7cd1be66b6e6",
+    "entities": [
+      {
+        "id": "782ea8c6-4633-4d4c-ae90-08215c7bd1d0",
+        "version": 3,
+        "updatedBy": "f6c23d88-edca-42c7-be7f-12594cac38f9",
+        "position": {
+          "x": -216.2170884234872,
+          "y": 47.49999999999997
+        },
+        "bounds": {
+          "x": -216.2170884234872,
+          "y": 47.49999999999997,
+          "w": 320,
+          "h": 240
+        }
+      },
+      {
+        "id": "a3bf9321-8414-4961-86f6-ed7080247a8c",
+        "version": 3,
+        "updatedBy": "f6c23d88-edca-42c7-be7f-12594cac38f9",
+        "position": {
+          "x": 286.2170884234872,
+          "y": 57.49999999999999
+        },
+        "bounds": {
+          "x": 253.7829115765128,
+          "y": 4.413404164863579,
+          "w": 364.86835369394885,
+          "h": 326.1731916702728
+        }
+      },
+      {
+        "id": "e8b9295f-2d4f-4578-a7fc-b211b0e90deb",
+        "version": 2,
+        "updatedBy": "f6c23d88-edca-42c7-be7f-12594cac38f9",
+        "position": {
+          "x": -131.2170884234872,
+          "y": 362.5
+        },
+        "bounds": {
+          "x": -131.2170884234872,
+          "y": 362.5,
+          "w": 150,
+          "h": 150
+        }
+      }
+    ],
+    "replayed": false,
+    "preview": false,
+    "bounds": {
+      "x": -216.2170884234872,
+      "y": 4.413404164863579,
+      "w": 834.8683536939488,
+      "h": 508.08659583513645
+    }
+  },
+  "ungroupReceipt": {
+    "receiptId": "d2c1061d-7ef3-5bdd-961c-ef07d8d15092",
+    "entities": [
+      {
+        "id": "782ea8c6-4633-4d4c-ae90-08215c7bd1d0",
+        "version": 4,
+        "updatedBy": "f6c23d88-edca-42c7-be7f-12594cac38f9",
+        "group_ids": []
+      },
+      {
+        "id": "a3bf9321-8414-4961-86f6-ed7080247a8c",
+        "version": 4,
+        "updatedBy": "f6c23d88-edca-42c7-be7f-12594cac38f9",
+        "group_ids": []
+      }
+    ],
+    "replayed": false
+  },
+  "previewNoWrites": true,
+  "exactReplays": true,
+  "unrelatedNeighborAndLinksUnchanged": true,
+  "groupMembershipRemoved": true,
+  "viewerCameraPreserved": true,
+  "committedGeometryReloaded": true,
+  "independentMcp": true
+}

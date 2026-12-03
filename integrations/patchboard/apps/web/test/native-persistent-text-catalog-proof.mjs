@@ -53,6 +53,8 @@ import {nativeAssistantProof} from "./helpers/native-assistant-proof.mjs";
 import {runPassiveNoteProof} from "./helpers/passive-note-proof.mjs";
 import {miniAppLifecycleProof} from "./helpers/mini-app-lifecycle-proof.mjs";
 import {folderLifecycleProof} from "./helpers/folder-lifecycle-proof.mjs";
+import {compactAssistantProof} from "./helpers/compact-assistant-proof.mjs";
+import {localSheetImageProof} from "./helpers/local-sheet-image-proof.mjs";
 import {localBoardAdoptionProof} from "./helpers/local-board-adoption-proof.mjs";
 import {mixedTwoNoteAdoptionProof} from "./helpers/mixed-two-note-adoption-proof.mjs";
 import {mixedAdoptionProof} from "./helpers/mixed-adoption-proof.mjs";
@@ -1320,7 +1322,7 @@ try{
   await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
   const pwaArgs=pwaLaunchArgs();
   browser=await chromium.launch(helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",args:["--no-first-run","--no-default-browser-check","--disable-background-networking",...pwaArgs]}:{headless:true,args:pwaArgs});
-  const owner=await account("Owner",offlineNote||threadRetry||process.argv.includes("--nested-folder-adoption")||process.argv.includes("--local-board-adoption")||process.argv.includes("--document-adoption")||process.argv.includes("--image-adoption")||process.argv.includes("--mixed-adoption")||process.argv.includes("--mixed-adoption-tail")||process.argv.includes("--mixed-two-note-adoption")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
+  const owner=await account("Owner",offlineNote||threadRetry||process.argv.includes("--two-folder-adoption")||process.argv.includes("--nested-folder-adoption")||process.argv.includes("--local-board-adoption")||process.argv.includes("--document-adoption")||process.argv.includes("--image-adoption")||process.argv.includes("--mixed-adoption")||process.argv.includes("--mixed-adoption-tail")||process.argv.includes("--mixed-two-note-adoption")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
   if(other)assert.notEqual(owner.identity.id,other.identity.id);
   stage="create native board: submit and verify POST 201";
   const createdBoard=op.waitForResponse(r=>r.url().endsWith("/api/boards")&&r.request().method()==="POST");
@@ -1424,6 +1426,9 @@ try{
     else if(process.argv.includes("--selection-actions")||process.argv.includes("--selection-undo"))await selectionActionProof({owner,editor:await account("Selection Editor"),board,origin,api,authorize,connect,success,save,evidence,diagnostics,checkUndo:process.argv.includes("--selection-undo")});
     else if(process.argv.includes("--folder-lifecycle"))await folderLifecycleProof({owner,viewer:await account("Folder Lifecycle Viewer"),board,origin,api,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--mini-app-lifecycle"))await miniAppLifecycleProof({owner,editor:await account("Lifecycle Editor"),viewer:await account("Lifecycle Viewer"),board,origin,api,authorize,connect,success,save,evidence,diagnostics});
+    else if(process.argv.includes("--compact-assistant"))await compactAssistantProof({owner,board,origin,authorize,connect,success,save,evidence});
+    else if(process.argv.includes("--local-sheet-image"))await localSheetImageProof({owner,origin,save,evidence});
+    else if(process.argv.includes("--two-folder-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Two Folder Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner),nestedFolder:true,moveFolder:true});
     else if(process.argv.includes("--nested-folder-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Nested Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner),nestedFolder:true});
     else if(process.argv.includes("--local-board-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});
     else if(process.argv.includes("--mixed-two-note-adoption"))await mixedTwoNoteAdoptionProof({owner,viewer:await account("Mixed Two Note Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});

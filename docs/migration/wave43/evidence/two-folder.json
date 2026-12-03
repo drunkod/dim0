@@ -1,0 +1,18 @@
+{
+  "boardId": "75e1155b-96e7-4ffb-9eee-4f970bd083ec",
+  "folderId": "d882053ef0984bb2a711b7773efa4f80",
+  "targetFolderId": "6c3e8a5c05a741889c27dcde7f85b4aa",
+  "noteId": "71e34ba046044c51987bfcdb3cf6c1c9",
+  "version": 2,
+  "parentVersion": 1,
+  "oneBoard": true,
+  "oneNote": true,
+  "originalIds": true,
+  "oneFinalParent": true,
+  "independentMcp": true,
+  "independentViewerReload": true,
+  "secondTabDurableOp": true,
+  "actualUiMove": false,
+  "twoRestarts": true,
+  "exactTailReplay": true
+}

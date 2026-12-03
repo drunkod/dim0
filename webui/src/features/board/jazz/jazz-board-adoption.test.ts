@@ -450,38 +450,40 @@ describe("folder-nested adoption tail",()=>{
   })
 })
 
-describe("unsupported two-folder structural promotion",()=>{
-  it("rejects initial two-folder capture and preserves a captured local move without sending a reconcile",async()=>{
+describe("bounded two-folder structural promotion",()=>{
+  it("admits a parent-only move, freezes the journal and replays after lost response",async()=>{
     const a=node("folder-a",{styleType:"folder"});a.type="folder"
     const b=node("folder-b",{styleType:"folder"});b.type="folder"
     const child=node("child",{parentId:"folder-a"});child.content="Local body stays"
-    const source=board([a,b,child])
-    const entities=jazzAdoptionPayload(source,"board-id")
+    const entities=jazzAdoptionPayload(board([a,b,child]),"board-id")
     const previous: JazzBoardReconcileDependencies["previous"] = entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))
-    // Same predicate as the real capture and initial HTTP admission.
-    expect(()=>folderNestedAdoptionTailId(entities,previous,entities,true)).toThrow(/Only one existing folder-nested note/)
+    expect(folderNestedAdoptionTailId(entities,previous,entities,true)).toBe("child")
     const moved=node("child",{parentId:"folder-b"});moved.content=child.content
     const savedLocal=structuredClone({content:board([a,b,moved]),seq:5})
     const desired=jazzAdoptionPayload(savedLocal.content,"board-id")
-    expect(desired.find(row=>row.payload.id==="child")?.payload.parentId).toBe("folder-b")
     const initial:JazzAdoptionCommand={boardId:"board-id",actorId:"actor-id",title:"Two folders",requestId:"initial",capturedSeq:4,entities}
-    expect(()=>validateProtectedAdoptionTail(initial,previous,desired)).toThrow()
-    const sendReconcile=vi.fn(),saveReconcileJournal=vi.fn()
-    // A hypothetical initial receipt (the real production route refuses it)
-    // exercises the second admission boundary. Simulate reconstructing the
-    // dependency object from the same durable capture twice.
-    for(let attempt=0;attempt<2;attempt++){
-      const deps:JazzBoardReconcileDependencies={boardId:"board-id",actorId:"actor-id",
-        hasExclusiveWriterFence:()=>true,withWriterFence:async run=>run(),flushPersistence:async()=>{},
-        capture:async()=>structuredClone(savedLocal),initial,previous,previousCapturedSeq:4,requestId:()=>"never-sent",
-        loadReconcileJournal:async()=>undefined,saveReconcileJournal,sendReconcile}
-      expect((await reconcileCapturedJazzBoardTail(deps)).status).toBe("failed")
-      expect(jazzAdoptionPayload(savedLocal.content,"board-id")).toEqual(desired)
-      expect(savedLocal.seq).toBe(5)
-    }
-    expect(sendReconcile).not.toHaveBeenCalled()
-    expect(saveReconcileJournal).not.toHaveBeenCalled()
+    expect(()=>validateProtectedAdoptionTail(initial,previous,desired)).not.toThrow()
+    expect(folderNestedAdoptionTailId(entities,previous,desired)).toBe("child")
+    const bad=(id:string,patch:Record<string,unknown>)=>desired.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...patch}}:row)
+    for(const variant of [bad("child",{parentId:null}),bad("child",{parentId:"foreign"}),bad("child",{content:{markdown:"Changed body"}}),
+      bad("folder-b",{label:{markdown:"Changed folder"}}),desired.slice(0,2),[desired[0],desired[0],desired[2]]])
+      expect(()=>validateProtectedAdoptionTail(initial,previous,variant as JazzAdoptionCommand["entities"])).toThrow()
+    let saved:JazzAdoptionReconcileJournal|undefined
+    const sent:JazzAdoptionReconcileJournal["command"][]=[]
+    const deps:JazzBoardReconcileDependencies={boardId:"board-id",actorId:"actor-id",
+      hasExclusiveWriterFence:()=>true,withWriterFence:async run=>run(),flushPersistence:async()=>{},
+      capture:async()=>structuredClone(savedLocal),initial,previous,previousCapturedSeq:4,requestId:()=>"move-tail",
+      loadReconcileJournal:async()=>saved,saveReconcileJournal:async value=>{saved=structuredClone(value)},
+      sendReconcile:async command=>{sent.push(structuredClone(command));if(sent.length===1)throw new Error("lost response");return {receiptId:"move-receipt",capturedSeq:5,replayed:true,snapshotHash:"a".repeat(64)}}}
+    expect((await reconcileCapturedJazzBoardTail(deps)).status).toBe("failed")
+    expect(saved?.state).toBe("pending")
+    const capture=vi.fn(async()=>{throw new Error("must replay frozen journal")})
+    expect((await reconcileCapturedJazzBoardTail({...deps,capture})).status).toBe("reconciled")
+    expect(capture).not.toHaveBeenCalled();expect(sent).toHaveLength(2);expect(sent[0]).toEqual(sent[1])
+    expect(saved?.state).toBe("confirmed")
+    expect(jazzAdoptionPayload(savedLocal.content,"board-id")).toEqual(desired)
     expect(desired.filter(row=>row.payload.id==="child")).toHaveLength(1)
+    expect(desired.find(row=>row.payload.id==="child")?.payload.parentId).toBe("folder-b")
     expect(previous.find(row=>row.payload.id==="child")?.payload.parentId).toBe("folder-a")
   })
 })

@@ -89,7 +89,7 @@ test("restore submit fence runs after current access and before replay or mutati
 });
 
 
-for(const peerChanged of [false,true])test("deleted grouped note refuses single-note restoration "+(peerChanged?"after peer changes":"with peer unchanged")+" without partial writes",async()=>{
+for(const peerChange of ["none","body","ungroup"])test("deleted grouped note restoration with peer "+peerChange,async()=>{
   const path=await mkdtemp(join(tmpdir(),"dim0-grouped-revision-"));
   const server=await createJazz({app,permissions:privatePermissions,store:sqlite({path}),authenticate:()=>null}).ready();
   const db=server.db,boardId=uid(),actorId=uid(),viewer=uid(),id=uid(),peerId=uid(),groupId=uid();
@@ -113,21 +113,36 @@ for(const peerChanged of [false,true])test("deleted grouped note refuses single-
     assert.deepEqual(grouped.payload.style.groupIds,[groupId]);
     assert.deepEqual(groupedPeer.payload.style.groupIds,[groupId]);
     await deleteCanvasEntity(db,{boardId,actorId,id,expectedVersion:grouped.version});
-    if(peerChanged){
+    if(peerChange==="ungroup"){
       await groupCanvasEntities(db,boardId,actorId,{entities:[{entity_id:peerId,expected_version:groupedPeer.version}],mode:"ungroup",group_id:groupId,request_id:uid()});
-      const ungrouped=await getCanvasEntity(db,boardId,actorId,peerId);
-      await updateCanvasEntity(db,{boardId,actorId,id:peerId,expectedVersion:ungrouped.version,payload:{...ungrouped.payload,content:{markdown:"Peer changed after deletion"}}});
+    }
+    if(peerChange!=="none"){
+      const currentPeer=await getCanvasEntity(db,boardId,actorId,peerId);
+      await updateCanvasEntity(db,{boardId,actorId,id:peerId,expectedVersion:currentPeer.version,payload:{...currentPeer.payload,content:{markdown:"Peer changed after deletion"}}});
     }
     const changedPeer=await getCanvasEntity(db,boardId,actorId,peerId);
-    assert.deepEqual(changedPeer.payload.style.groupIds,peerChanged?[]:[groupId]);
-    if(!peerChanged)assert.deepEqual(changedPeer,groupedPeer);
+    assert.deepEqual(changedPeer.payload.style.groupIds,peerChange==="ungroup"?[]:[groupId]);
+    if(peerChange==="none")assert.deepEqual(changedPeer,groupedPeer);
     const before=await snapshot();
     const requestId=uid();
     const restore=()=>restoreLatestNoteRevision(db,{boardId,actorId,id,expectedVersion:grouped.version+1,requestId});
-    await assert.rejects(restore,CanvasRevisionNotFound);
-    await assert.rejects(restore,CanvasRevisionNotFound);
+    await assert.rejects(()=>restoreLatestNoteRevision(db,{boardId,actorId:viewer,id,expectedVersion:grouped.version+1,requestId:uid()}),CanvasPermissionDenied);
     assert.deepEqual(await snapshot(),before);
-    assert.equal(await getCanvasEntity(db,boardId,viewer,id),null);
+    if(peerChange==="none"){
+      const restored=await restore();assert.equal(restored.replayed,false);assert.equal(restored.entity.id,id);
+      assert.equal(restored.entity.version,grouped.version+2);assert.equal(restored.entity.updatedBy,actorId);
+      assert.deepEqual(restored.entity.payload,{...grouped.payload,version:grouped.version+2});
+      assert.deepEqual(await getCanvasEntity(db,boardId,viewer,id),restored.entity);
+      const after=await snapshot();assert.equal(after[3].length,before[3].length+1);
+      assert.deepEqual(await restore(),{...restored,replayed:true});assert.deepEqual(await snapshot(),after);
+      await assert.rejects(()=>restoreLatestNoteRevision(db,{boardId,actorId,id,expectedVersion:grouped.version+1,requestId:uid()}),CanvasConflict);
+      assert.deepEqual(await snapshot(),after);
+    }else{
+      await assert.rejects(restore,CanvasRevisionNotFound);
+      await assert.rejects(restore,CanvasRevisionNotFound);
+      assert.deepEqual(await snapshot(),before);
+      assert.equal(await getCanvasEntity(db,boardId,viewer,id),null);
+    }
     assert.deepEqual(await getCanvasEntity(db,boardId,viewer,peerId),changedPeer);
   }finally{await server.close();await rm(path,{recursive:true,force:true});}
 });
