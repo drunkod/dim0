@@ -102,6 +102,16 @@ export const schema = s.defineSchema({
   assistantChatReceipts: s.table({
     accountId:s.uuid(),threadId:s.uuid(),requestId:s.string(),fingerprint:s.string(),committedVersion:s.int(),
   }).indexOnly(["accountId","threadId","requestId"]),
+  /** Account-private memory buckets, separate from shared board data. One
+   * versioned row per account/scope serializes capacity and deduplication. */
+  assistantMemoryBuckets: s.table({
+    accountId:s.uuid(),scopeKey:s.string(),version:s.int(),records:s.json(),
+  }).indexOnly(["accountId","scopeKey"]),
+  /** Receipts contain only command digests/identity, never the fact text. */
+  assistantMemoryReceipts: s.table({
+    accountId:s.uuid(),scopeKey:s.string(),requestId:s.string(),fingerprint:s.string(),
+    committedVersion:s.int(),recordId:s.uuid(),
+  }).indexOnly(["accountId","scopeKey","requestId"]),
   boardAdoptionReceipts:s.table({
     boardId:s.uuid(),actorId:s.uuid(),requestId:s.string(),fingerprint:s.string(),capturedSeq:s.int(),entityCount:s.int(),
   }).indexOnly(["boardId","actorId","requestId"]),
@@ -396,6 +406,8 @@ export const permissions = definePermissions({
   assistantChatThreads: { read: false, insert: false, update: false, delete: false },
   assistantChatMessages: { read: false, insert: false, update: false, delete: false },
   assistantChatReceipts: { read: false, insert: false, update: false, delete: false },
+  assistantMemoryBuckets: { read: false, insert: false, update: false, delete: false },
+  assistantMemoryReceipts: { read: false, insert: false, update: false, delete: false },
   boardAdoptionReceipts: { read: false, insert: false, update: false, delete: false },
   boardDeletionReceipts: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisionHeads: { read: false, insert: false, update: false, delete: false },

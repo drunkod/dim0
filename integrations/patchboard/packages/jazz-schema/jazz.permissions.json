@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "5ca39bbed4ac05265a258ff1772edef70249fad4d3b5e06d330e38bcb1215cbb"
+    "sha256": "4a0950bf09ee8765cf30034a4d3fb60867908e731e4558936c12914b5a5af793"
   },
   "tables": {
     "accountPreferenceActivity": {
@@ -88,6 +88,18 @@
       "delete": "false"
     },
     "assistantChatThreads": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "assistantMemoryBuckets": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "assistantMemoryReceipts": {
       "read": "false",
       "insert": "false",
       "update": "false",

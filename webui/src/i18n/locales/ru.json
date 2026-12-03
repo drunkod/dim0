@@ -1,4 +1,10 @@
 {
+  "Agent memory": "Память ассистента",
+  "Memory": "Память",
+  "This board": "Эта доска",
+  "Global": "Общая",
+  "Unable to load memory": "Не удалось загрузить память",
+  "Nothing saved yet. The agent remembers durable facts here as you work — stable preferences, decisions, and what this board is about.": "Пока ничего не сохранено. Ассистент запоминает важные факты: устойчивые предпочтения, решения и сведения об этой доске.",
   "Resume sync": "Продолжить синхронизацию",
   "Resume pending sync": "Продолжить незавершённую синхронизацию",
   "Sync pending — resume with the same account": "Синхронизация не завершена. Продолжите в том же аккаунте.",

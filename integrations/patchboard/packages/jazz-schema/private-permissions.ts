@@ -27,6 +27,8 @@ export const privatePermissions = definePermissions({
   assistantChatThreads: { read: false, insert: false, update: false, delete: false },
   assistantChatMessages: { read: false, insert: false, update: false, delete: false },
   assistantChatReceipts: { read: false, insert: false, update: false, delete: false },
+  assistantMemoryBuckets: { read: false, insert: false, update: false, delete: false },
+  assistantMemoryReceipts: { read: false, insert: false, update: false, delete: false },
   boardAdoptionReceipts: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisionHeads: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisions: { read: false, insert: false, update: false, delete: false },

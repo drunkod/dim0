@@ -1,5 +1,6 @@
 import { deleteSheetSubtreeInput, deleteSheetSubtree } from "./canvas-sheet-subtree.ts";
 import {createAssistantThread,listAssistantThreads,readAssistantThread,mutateAssistantThread,AssistantThreadConflict,AssistantThreadInvalid} from "./assistant-chat-threads.ts";
+import {listAssistantMemory,mutateAssistantMemory,memoryCommandSchema,AssistantMemoryConflict} from "./assistant-memory.ts";
 import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoptionImagesSchema,BoardAdoptionConflict} from "./board-adoption.ts";
 import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
 import {folderNestedAdoptionTailId} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
@@ -211,6 +212,17 @@ export async function privateBoardRequest(
   const accountId = await jazzAccountFor(session.user.id);
 
   try {
+    if(pathname==="/patchboard-private/api/assistant/memory"){
+      const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
+      // The session, not the expected ID, is authority. The additional fence
+      // prevents an async request from applying to a newly selected account.
+      if(boardIdSchema.parse(url.searchParams.get("expected_account_id"))!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
+      if(request.method==="GET")return json(await listAssistantMemory(db,accountId,boardId));
+      if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
+      if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+      const command=memoryCommandSchema.parse(await safeJson(request,65536));
+      return json(await mutateAssistantMemory(db,accountId,boardId,command));
+    }
     if(pathname.startsWith("/patchboard-private/api/assistant/threads")){
       const threadRoot="/patchboard-private/api/assistant/threads";
       const scopeSchema=z.union([boardIdSchema,z.literal("global")]);
@@ -1011,6 +1023,7 @@ export async function privateBoardRequest(
     if (error instanceof CanvasPermissionDenied) return json({ error: "Canvas access denied" }, 403);
     if (error instanceof CanvasHierarchyConflict) return json({ error: error.code }, 409);
     if (error instanceof CanvasConflict) return json({ error: "Canvas version conflict" }, 409);
+    if(error instanceof AssistantMemoryConflict)return json({error:error.code,...(error.code==="COMMIT_OUTCOME_UNKNOWN"?{retry_same_request_only:true}:{})},error.code==="COMMIT_OUTCOME_UNKNOWN"?503:409);
     if(error instanceof AssistantThreadInvalid)return json({error:error.code},error.code==="THREAD_NOT_FOUND"?404:400);
     if(error instanceof AssistantThreadConflict)return json({error:error.code,...(error.code==="COMMIT_OUTCOME_UNKNOWN"?{retry_same_request_only:true}:{})},error.code==="COMMIT_OUTCOME_UNKNOWN"?503:409);
     if (error instanceof CanvasRevisionNotFound) return json({error:"NOTE_REVISION_NOT_FOUND"},404);

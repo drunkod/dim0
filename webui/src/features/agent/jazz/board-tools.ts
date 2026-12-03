@@ -1,5 +1,6 @@
 import { readJazzAppletState, writeJazzAppletState } from "@/features/applet/render/jazz-applet-state-client"
 import { z } from "zod"
+import { getJazzBoardTitle, renameJazzBoardTitle, announceJazzBoardTitleChanged } from "@/features/board/jazz/jazz-board-title"
 import {writeArtifactInput,connectorAnchorsInput,imageReferenceInput,inkStrokeInput} from "./artifact-tool-schemas"
 import { defineTool } from "../engine/types"
 import { jazzAnswerDiagramToolSchema, jazzAnswerDiagramCommandSchema, createJazzAnswerDiagram, createJazzArtifact, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, deleteJazzSheetSubtree, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, jazzCanvasPageQuery, searchJazzCanvasNotes, patchJazzCanvasMarkdown, restoreJazzLatestNoteRevision } from "@/features/board/jazz/jazz-canvas-api"
@@ -47,6 +48,17 @@ export const formatCanvasInput=z.object({
 export function jazzBoardTools(boardId: string, rootId: string | null, writable: boolean, checkScope: () => void) {
   let workingFolder = rootId
   const reads = [
+    defineTool({
+      name:"get_board_title",
+      description:"Read this board's committed title, metadata version and origin. This is board metadata, not a note title.",
+      parameters:z.object({}).strict(),
+      run:async()=>{
+        checkScope()
+        const result=await getJazzBoardTitle(boardId)
+        checkScope()
+        return result
+      },
+    }),
     defineTool({
       name:"doc_search",
       description:"Search shared uploaded document text. Ground document answers in the returned passages and cite exact document titles and chunk IDs; content and entity versions identify the citation.",
@@ -139,6 +151,18 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
   ]
   if (!writable) return reads
   return [...reads,
+    defineTool({
+      name:"rename_board_title",
+      description:"Rename this board only when the user explicitly requests a board rename. Read its current metadata version first, provide a stable request_id; never substitute a note title. This records a user title, preventing delayed automatic naming.",
+      parameters:z.object({title:z.string().trim().min(1).max(80),expected_version:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER-1),request_id:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)}).strict(),
+      run:async input=>{
+        checkScope()
+        const result=await renameJazzBoardTitle(boardId,{...input,origin:"user"})
+        checkScope()
+        if(result.changed)announceJazzBoardTitleChanged(boardId)
+        return result
+      },
+    }),
     defineTool({
       name:"format_canvas_entity",
       description:"Versioned node position, size, z-index, pinning, slide name and visual style; or connector label, visual style and same-folder endpoints. Preserves content, groups and state. Read current version, use stable request_id, Use endpoints for node centers or connector_anchors for free points/local offsets/control point; image_reference replaces an image reference, ink_stroke replaces normalized ink geometry.",

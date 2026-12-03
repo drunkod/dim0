@@ -142,7 +142,7 @@ export type ToolContext = {
   sessions?: Map<string, HeadlessMutator>
   registry?: BoardRegistry
   /** Durable agent memory (board + global facts); absent in tests/headless. */
-  memory?: MemoryRepo
+  memory?: Pick<MemoryRepo, "list" | "get" | "add" | "update" | "remove">
   /**
    * Optional gate for side-effecting / off-board tools (network egress, code
    * execution). The loop calls it before running such a tool; the decision is
