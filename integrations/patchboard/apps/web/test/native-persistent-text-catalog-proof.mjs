@@ -3,6 +3,7 @@ import {pdfDocumentProof} from "./helpers/pdf-document-proof.mjs";
 import {runOfflineNoteConflictProof} from "./helpers/offline-note-conflict-proof.mjs";
 import {assetPickerProof} from "./helpers/asset-picker-proof.mjs";
 import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
+import {wave52InvitationProof} from "./helpers/wave52-invitation-proof.mjs";
 import {profileCutoverProof} from "./helpers/profile-cutover-proof.mjs";
 import {canvasLayoutGeometryProof} from "./helpers/canvas-layout-geometry-proof.mjs";
 import {presentationCameraProof} from "./helpers/presentation-camera-proof.mjs";
@@ -1488,6 +1489,13 @@ try{
     else if(process.argv.includes("--image-adoption"))await imageAdoptionProof({owner,viewer:await account("Image Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});
     else if(process.argv.includes("--document-adoption"))await documentAdoptionProof({owner,viewer:await account("Document Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});
     else if(process.argv.includes("--board-deletion"))await boardDeletionProof({owner,editor:await account("Deletion Editor"),viewer:await account("Deletion Viewer"),board,origin,api,authorize,connect,success,save});
+    else if(process.argv.includes("--wave52-closeout")){
+      const viewer=await account("Wave52 revision and nonmember reader");
+      stage="Wave52 linked revision";
+      await noteRevisionProof({owner,viewer,board,origin,api,authorize,connect,success,save});
+      stage="Wave52 fresh invitation, returning session and visibility matrix";
+      await wave52InvitationProof({browser,owner,outsider:viewer,origin,api,save,diagnostics});
+    }
     else if(process.argv.includes("--note-revision"))await noteRevisionProof({owner,viewer:await account("Revision Viewer"),board,origin,api,authorize,connect,success,save});
     else if(process.argv.includes("--profile-cutover"))await profileCutoverProof({owner,viewer:await account("Profile Viewer"),board,origin,api,authorize,connect,save});
     else if(process.argv.includes("--presentation-camera"))await presentationCameraProof({owner,board,origin,api,authorize,connect,success,save,evidence,diagnostics});

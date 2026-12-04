@@ -47,7 +47,7 @@ import { claimBearerInvitation } from "./account-adapters/bearer-invitation-clai
 import { BoardRoleChangeError } from "@patchboard/account-domain/native-board-member";
 import {
   canvasEntityIdPattern, canvasBoardRole, describeCanvasBoard, listCanvasEntities, getCanvasEntity, createCanvasEntity,
-  updateCanvasEntity, deleteCanvasEntity,
+  updateCanvasEntity, deleteCanvasEntity, linkedDeletionTarget,
   CanvasPermissionDenied, CanvasConflict, CanvasInvalid, CanvasHierarchyConflict, type CanvasPayload,
 } from "./canvas-entity-service.ts";
 import { getSharedAppletState, saveSharedAppletState, getSharedMiniAppState, saveSharedMiniAppState } from "./applet-state-service.ts";
@@ -1025,11 +1025,11 @@ export async function privateBoardRequest(
     if (pathname === "/patchboard-private/api/canvas/delete" && request.method === "POST") {
       const parsed = z.object({
         board_id: boardIdSchema, entity_id: entityIdSchema,
-        expected_version: z.number().int().positive(),
+        expected_version: z.number().int().positive(), incident_link:linkedDeletionTarget.optional(),
       }).strict().parse(await safeJson(request));
       return json(await deleteCanvasEntity(db, {
         boardId: parsed.board_id, actorId: accountId, id: parsed.entity_id,
-        expectedVersion: parsed.expected_version,
+        expectedVersion: parsed.expected_version,...(parsed.incident_link?{incidentLink:parsed.incident_link}:{}),
       }));
     }
     if (pathname === "/patchboard-private/api/canvas/delete-sheet-subtree" && request.method === "POST") {

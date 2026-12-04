@@ -5,12 +5,21 @@ import { Button } from "@/components/ui/button"
 import { continueJazzOAuth, createJazzAccount, currentJazzIdentity, readPendingJazzInvitation, signInToJazz } from "@/features/board/jazz/jazz-auth-client"
 
 
-/** Continue OAuth on its original query, or let the board list finish a pending invitation. */
+/** Continue OAuth first, review an explicit pending invitation, then honor a safe local return. */
 function enterWorkspace() {
   if (continueJazzOAuth()) return
+  const pending=readPendingJazzInvitation()
+  if(pending){
+    // Original Dim0 returned to the landing after sign-in. Keep the opaque
+    // secret in this tab's fragment; only the landing's Accept can join.
+    const target=new URL("/jazz-invite/"+pending.boardId,location.origin)
+    target.hash="invite="+encodeURIComponent(pending.token)
+    location.replace(target.href)
+    return
+  }
   const destination = new URLSearchParams(location.search).get("next")
   const allowedDestination = (path: string) => path.startsWith("/boards/") || path === "/chats" || path.startsWith("/chats/")
-  if (!readPendingJazzInvitation() && destination?.startsWith("/") && !destination.startsWith("//")) {
+  if (destination?.startsWith("/") && !destination.startsWith("//")) {
     const target = new URL(destination, location.origin)
     if (target.origin === location.origin && allowedDestination(target.pathname)) {
       location.replace(target.href)

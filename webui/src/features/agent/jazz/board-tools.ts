@@ -250,15 +250,15 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name: "delete_canvas_entity",
-      description: "Delete a node or link using its current version and explicit user approval. Nonempty folders cannot be deleted; move or delete their children first. Delete incident links before deleting connected nodes. Read the entity before deleting.",
-      parameters: z.object({ entity_id: entityId, expected_version: z.number().int().positive() }).strict(),
-      run: async ({ entity_id, expected_version }, ctx) => {
+      description: "Delete a node or link using its current version and explicit approval. Nonempty folders cannot be deleted. For one ordinary root note with exactly one fully attached root connector, supply incident_link ID and version to retain both for revision restore. Otherwise delete incident links first. Read both records before approval.",
+      parameters: z.object({ entity_id: entityId, expected_version: z.number().int().positive(), incident_link:z.object({entity_id:entityId,expected_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER-2)}).strict().optional() }).strict(),
+      run: async ({ entity_id, expected_version, incident_link }, ctx) => {
         checkScope()
-        if (!ctx.confirmTool || await ctx.confirmTool({ name: "delete_canvas_entity", args: { entity_id, expected_version } }) === "deny")
+        if (!ctx.confirmTool || await ctx.confirmTool({ name: "delete_canvas_entity", args: { entity_id, expected_version,...(incident_link?{incident_link}:{}) } }) === "deny")
           return { error: "user_declined" }
         checkScope()
         try {
-          return await deleteJazzCanvasEntity(boardId, entity_id, expected_version)
+          return await deleteJazzCanvasEntity(boardId, entity_id, expected_version,incident_link)
         } catch (error) {
           if (error instanceof JazzCanvasApiError && error.code) return { error: error.code }
           throw error

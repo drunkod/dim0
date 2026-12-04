@@ -99,7 +99,8 @@ try {
   await execute(vite, ["build", "--outDir", buildDir], webui);
   const frontend = launch(vite, ["preview", "--outDir", buildDir, "--host", "127.0.0.1", "--port", String(frontendPort), "--strictPort"], webui);
   await waitReady(frontend, origin + "/signup");
-  browser = await chromium.launch({ headless: true, ...(process.env.DIM0_QA_CHROMIUM_EXECUTABLE ? { executablePath: process.env.DIM0_QA_CHROMIUM_EXECUTABLE } : {}) });
+  const helium=process.argv.includes("--helium");
+  browser = await chromium.launch(helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",args:["--no-first-run","--no-default-browser-check","--disable-background-networking"]}:{headless:true, ...(process.env.DIM0_QA_CHROMIUM_EXECUTABLE ? { executablePath: process.env.DIM0_QA_CHROMIUM_EXECUTABLE } : {}) });
   const owner = await account(), invitee = await account(), other = await account();
   assert.equal(new Set([owner.identity.accountId, invitee.identity.accountId, other.identity.accountId]).size, 3);
   const events = [];
@@ -165,7 +166,7 @@ try {
   };
   const signOut = async ({page}) => {
     await page.goto(origin + "/boards");
-    await page.getByRole("button", {name:"Sign out", exact:true}).click();
+    await page.locator("main").getByRole("button", {name:"Sign out", exact:true}).click();
     await expect(page).toHaveURL(url => url.pathname === "/signin");
   };
   const prepare = async (page, link) => {
@@ -179,12 +180,12 @@ try {
   await signOut(invitee);
   await prepare(invitee.page, invitation);
   await invitee.page.getByRole("button", {name:"Sign in with passkey",exact:true}).click();
-  await expect(invitee.page.getByRole("button",{name:"Review invitation",exact:true})).toBeVisible({timeout:30000});
+  await expect(invitee.page.getByRole("button",{name:"Accept invitation",exact:true})).toBeVisible({timeout:30000});
+  await expect(invitee.page).toHaveURL(url=>url.pathname==="/jazz-invite/"+boardId&&url.hash===new URL(invitation).hash);
   const signed = await api(invitee.page, "me");
   assert.equal(signed.body.accountId, invitee.identity.accountId);
-  await check("signed-in-review-pending", 1, 0);
-  await invitee.page.screenshot({path:join(evidence,"invitee-review-pending.png")});
-  await invitee.page.getByRole("button",{name:"Review invitation",exact:true}).click();
+  await check("signed-in-direct-role-review", 1, 0);
+  assert.equal((await api(invitee.page,"canvas?board_id="+boardId)).status,403);
   await expect(invitee.page.getByText("You'll have view-only access to this board.",{exact:true})).toBeVisible();
   await check("role-preview", 1, 0);
   await invitee.page.screenshot({path:join(evidence,"invitee-role-preview.png")});

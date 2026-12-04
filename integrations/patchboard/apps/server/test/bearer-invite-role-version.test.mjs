@@ -19,7 +19,7 @@ test("reusable bearer-link upgrade and owner-role CAS share one Jazz membership 
     app, permissions: privatePermissions, store: sqlite({ path }),
     authenticate: () => null, // private backend tests use server-only administrator operations
   }).ready();
-  async function fixture({ memberRole = "viewer", inviteRole = "editor", singleUse = false } = {}) {
+  async function fixture({ memberRole = "viewer", inviteRole = "editor", singleUse = false,expired=false } = {}) {
     const owner = randomUUID(), member = randomUUID(), boardId = randomUUID();
     const token = randomBytes(32).toString("base64url");
     const digest = createHash("sha256").update(token).digest("hex");
@@ -33,7 +33,7 @@ test("reusable bearer-link upgrade and owner-role CAS share one Jazz membership 
     await memberWrite.wait({tier:"global"});
     const inviteWrite = server.db.insert(app.boardInvites, {
       boardId, token: digest, role: inviteRole, singleUse,
-      expiresAtEpochMs: singleUse ? Date.now() + 7 * 86_400_000 : null,
+      expiresAtEpochMs: expired?Date.now()-10000:singleUse ? Date.now() + 7 * 86_400_000 : null,
     });
     await inviteWrite.wait({tier:"global"});
     const current = () => server.db.one(app.boardMembers.where({id:memberWrite.value.id}));
@@ -130,6 +130,23 @@ test("reusable bearer-link upgrade and owner-role CAS share one Jazz membership 
       await assert.rejects(()=>claimBearerInvitation(server.db,f.boardId,f.digest,randomUUID()),/INVITE_INVALID/);
     });
 
+    await t.test("expired single-use invitation cannot create membership or consume invite",async()=>{
+      const f=await fixture({singleUse:true,expired:true}),newcomer=randomUUID();
+      await assert.rejects(()=>claimBearerInvitation(server.db,f.boardId,f.digest,newcomer),/INVITE_INVALID/);
+      assert.equal(await server.db.one(app.boardMembers.where({boardId:f.boardId,userId:newcomer})),null);
+      assert.ok(await server.db.one(app.boardInvites.where({id:f.inviteId})));
+      assert.equal((await f.current()).roleVersion,1);
+    });
+    await t.test("reusable owner claim never creates duplicate membership; revoked newcomer denied",async()=>{
+      const f=await fixture(),newcomer=randomUUID();
+      const before=await server.db.all(app.boardMembers.where({boardId:f.boardId}));
+      await claimBearerInvitation(server.db,f.boardId,f.digest,f.owner);
+      await claimBearerInvitation(server.db,f.boardId,f.digest,f.owner);
+      assert.deepEqual(await server.db.all(app.boardMembers.where({boardId:f.boardId})),before);
+      await server.db.delete(app.boardInvites,f.inviteId).wait({tier:"global"});
+      await assert.rejects(()=>claimBearerInvitation(server.db,f.boardId,f.digest,newcomer),/INVITE_INVALID/);
+      assert.deepEqual(await server.db.all(app.boardMembers.where({boardId:f.boardId})),before);
+    });
     await t.test("overlapping owner promotion and reusable claim serialize to one version increment",async()=>{
       const f=await fixture();
       const prepared=1; // Owner saw this committed revision before both operations.
