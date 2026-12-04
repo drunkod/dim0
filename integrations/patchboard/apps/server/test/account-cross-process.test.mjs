@@ -160,6 +160,11 @@ if(process.argv[2]==="--wave71-worker"){
     assert.equal(revocations,0);
     const denied=await http(f.sa,titleRoute,titleBody("Forbidden",2,"denied"));assert.equal(denied.status,401);
     assert.equal(await within(aClosed,3000),true,"remote fence closes before heartbeat");
+    // EOF can reach the independent client before the server completes its
+    // synchronous durable lease deletion: close() terminates the response
+    // before unregister(). Require the actual lease settlement separately,
+    // with the same bounded polling used below for the other stream.
+    for(let i=0;i<50&&count(f.sa,"READ canvas SSE");i++)await sleep(50);
     assert.equal(count(f.sa,"READ canvas SSE"),0);assert.equal(count(f.sb,"READ canvas SSE"),1);
     assert.equal((await http(f.sa,streamRoute)).status,401);
     const reconcile=async(leaseId,proof)=>{const n=++seq;bProcess.proc.send({kind:"reconcile",seq:n,identity,leaseId,proof});const r=await bProcess.take(m=>m.kind==="reconciled"&&m.seq===n);assert.equal(r.error,undefined);return r.value};
