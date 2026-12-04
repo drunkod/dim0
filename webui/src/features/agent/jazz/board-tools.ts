@@ -357,7 +357,7 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name: "restore_latest_note_revision",
-      description: "Restore the latest saved revision of one ordinary note, or an eligible deleted empty root folder. Use its current version and reuse the request ID for identical retries.",
+      description: "Restore the latest saved revision of one ordinary note, or an eligible deleted empty folder (nested only if its original root parent is unchanged). Use its current version and reuse the request ID for identical retries.",
       parameters: z.object({
         entity_id: entityId, expected_version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1),
         request_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),

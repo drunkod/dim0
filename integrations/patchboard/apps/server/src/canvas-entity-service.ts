@@ -558,7 +558,7 @@ export async function deleteCanvasEntity(
       }else if(incident.length)throw new CanvasHierarchyConflict("ENTITY_HAS_LINKS");
     }else if(approvals.length)throw new CanvasInvalid("Incident approval requires a note");
     input.beforeWriteSubmit?.();
-    // Only the explicit single-entity deletion path opts into empty root folder
+    // Only the explicit single-entity deletion path opts into eligible empty folder
     // retention. Existing nonempty and incident-connector guards run first.
     const retained=await recordNoteRevision(tx, projectCanvasEntity(entity), input.actorId, true,undefined,linked,isCanvasFolder(entity.kind,projectCanvasEntity(entity).payload));
     input.beforeWriteSubmit?.();
