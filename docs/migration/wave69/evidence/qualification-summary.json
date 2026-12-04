@@ -1,0 +1,33 @@
+{
+  "baseline": "e7326d46ef260717c384f8957f5775c5f9e8e614",
+  "workers": 11,
+  "verified_copies": 32,
+  "authored_paths": 29,
+  "generated_paths": 6,
+  "server_tests": {
+    "passed": 16,
+    "failed": 0
+  },
+  "frontend_tests": {
+    "passed": 46,
+    "failed": 0
+  },
+  "jazz_sdk_sessions_revoked": 1,
+  "exit_codes": {
+    "server-tsc-final": 0,
+    "server-tests-final": 0,
+    "frontend-retest": 0,
+    "frontend-lint-final": 0,
+    "frontend-tsc": 2
+  },
+  "fixture_corrections": [
+    "Direct Jazz insert wait requires tier: global",
+    "Node Jazz SDK client requires bearer; use isolated synthetic fixture credentials"
+  ],
+  "live_stripe": false,
+  "live_newsletter": false,
+  "live_mapify": false,
+  "new_browser_rehearsal": false,
+  "production_deletion_enabled": false,
+  "native_tracking_default_enabled": false
+}

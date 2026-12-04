@@ -1,3 +1,4 @@
+import {assertNewDocumentWithinQuota} from "./jazz-document-quota.ts";
 import {assertUnreservedCanvasId} from "./canvas-note-revisions.ts";
 import {z} from "zod";
 import {PersistedWriteRejectedError,WriteWaitTimeoutError,type Db,type JsonValue} from "jazz-tools";
@@ -83,7 +84,7 @@ export async function writeCanvasDocument(db:Db,boardId:string,actorId:string,ra
     const payload:CanvasPayload={...base,version,label:{...obj(base.label),markdown:input.title},
       properties:{...obj(base.properties),status:{type:"keyword",value:"completed"}}};
     validateCanvasPayload(boardId,"node",payload);
-    if(!previous){await assertUnreservedCanvasId(t,key);await validateCanvasCreatePlacement(t,boardId,"node",payload);}
+    if(!previous){await assertNewDocumentWithinQuota(t,boardId,actorId);await assertUnreservedCanvasId(t,key);await validateCanvasCreatePlacement(t,boardId,"node",payload);}
     options.beforeWriteSubmit?.();
     if(previous)t.update(app.canvasEntities,key,{payload,version,updatedBy:actorId});
     else t.insert(app.canvasEntities,{boardId,kind:"node",payload,version,updatedBy:actorId},{id:key});

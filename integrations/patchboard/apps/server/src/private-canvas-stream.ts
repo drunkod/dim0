@@ -51,6 +51,7 @@ export function handlePrivateCanvasStream(
     }
 
     if (res.destroyed || res.writableEnded) return;
+    if(deletionFenced(privateAuthDatabase(),session.user.id)){res.writeHead(401,{"Cache-Control":"no-store"}).end();return;}
     if (readShutdown?.aborted) {
       res.writeHead(503, { "Cache-Control": "no-store", Connection: "close" }).end();
       return;
@@ -89,6 +90,7 @@ export function handlePrivateCanvasStream(
           return false;
         }
         role = await canvasBoardRole(db, boardId, actorId);
+        if(deletionFenced(privateAuthDatabase(),session.user.id)){close();return false;}
         return !closed;
       } catch {
         close();

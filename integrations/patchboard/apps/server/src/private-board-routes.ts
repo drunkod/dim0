@@ -1,3 +1,5 @@
+import {runNativeAccountRequest} from "./account-adapters/account-native-work.ts";
+import {JazzDocumentQuotaReached} from "./jazz-document-quota.ts";
 import { deleteSheetSubtreeInput, deleteSheetSubtree } from "./canvas-sheet-subtree.ts";
 import { createSheetChildInput, createSheetChild } from "./canvas-sheet-child.ts";
 import {createAssistantThread,listAssistantThreads,readAssistantThread,mutateAssistantThread,AssistantThreadConflict,AssistantThreadInvalid} from "./assistant-chat-threads.ts";
@@ -149,6 +151,10 @@ export async function privateBoardRequest(
     }
   }
   if (!session) return json({ error: "Sign in required" }, 401);
+  return runNativeAccountRequest(privateAuthDatabase(),session.user.id,request,()=>authorizedPrivateBoardRequest(request,db,jazzAccountFor,session,url,pathname));
+}
+
+async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFor:(subject:string)=>Promise<string>,session:NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,url:URL,pathname:string):Promise<Response>{
   // Global web clients fence the initiating account in addition to the session.
   // Existing board clients that do not send this optional header are unchanged.
   if(pathname.startsWith("/patchboard-private/api/assistant-web/")){
@@ -236,6 +242,8 @@ export async function privateBoardRequest(
     }
   }
   const accountId = await jazzAccountFor(session.user.id);
+  const expectedAccount=request.headers.get("x-expected-account-id");
+  if(expectedAccount!==null&&expectedAccount!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
 
   try {
     if(pathname==="/patchboard-private/api/billing/summary")return await jazzBillingRequest(request,db,accountId);
@@ -1082,7 +1090,7 @@ export async function privateBoardRequest(
     }
     return json({ error: "Not found" }, 404);
   } catch (error) {
-    if(error instanceof JazzBoardQuotaReached)return json({error:error.message},402);
+    if(error instanceof JazzBoardQuotaReached||error instanceof JazzDocumentQuotaReached)return json({error:error.message},402);
     if (error instanceof z.ZodError || error instanceof SyntaxError) return json({ error: "Invalid input" }, 400);
     if (error instanceof PrivatePermissionDenied) return json({ error: "Not authorized" }, 403);
     if (error instanceof DemoBoardMissing) return json({ error: "Board unavailable" }, 404);

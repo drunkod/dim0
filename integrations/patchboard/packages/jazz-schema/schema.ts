@@ -7,7 +7,7 @@ import { schema as s } from "jazz-tools";
  */
 export const schema = s.defineSchema({
   boards: s.table(
-    { title: s.string(), ownerId: s.uuid(), titleVersion: s.int().default(1), titleOrigin: s.enum("default", "user", "auto").default("user"), visibility: s.enum("private","public").default("private"), visibilityVersion: s.int().default(1) },
+    { title: s.string(), ownerId: s.uuid(), titleVersion: s.int().default(1), titleOrigin: s.enum("default", "user", "auto").default("user"), visibility: s.enum("private","public").default("private"), visibilityVersion: s.int().default(1), documentQuotaVersion: s.int().default(1) },
     {
       membersViaBoard: s.reverse("boardMembers", "board"),
       shapesViaBoard: s.reverse("shapes", "board"),
@@ -160,6 +160,9 @@ export const schema = s.defineSchema({
     accountId:s.uuid(),customerId:s.string(),checkoutRequestId:s.string(),checkoutPlan:s.enum("basic","plus"),
     checkoutPriceId:s.string(),checkoutOrigin:s.string(),startedAtMs:s.float(),checkoutSessionId:s.string(),version:s.int(),
   }).indexOnly(["accountId","customerId"]),
+  accountStripeCheckoutRetirements:s.table({
+    accountId:s.uuid(),requestId:s.string(),customerId:s.string(),sessionId:s.string(),replacementRequestId:s.string(),replacementPlan:s.enum("basic","plus"),replacementPriceId:s.string(),replacementOrigin:s.string(),
+  }).indexOnly(["accountId","requestId"]),
   accountStripeEvents:s.table({
     accountId:s.uuid(),eventId:s.string(),fingerprint:s.string(),stripeRevision:s.int(),
     plan:s.enum("free","basic","plus"),status:s.enum("active","trialing","past_due","canceled","incomplete"),
@@ -464,6 +467,7 @@ export const permissions = definePermissions({
   canvasNoteRestoreReceipts: { read: false, insert: false, update: false, delete: false },
   accountBillingStates: { read: false, insert: false, update: false, delete: false },
   accountStripeBindings: { read: false, insert: false, update: false, delete: false },
+  accountStripeCheckoutRetirements: { read: false, insert: false, update: false, delete: false },
   accountStripeEvents: { read: false, insert: false, update: false, delete: false },
   accountPrivateCleanupReceipts: { read: false, insert: false, update: false, delete: false },
   accountPreferences: { read: false, insert: false, update: false, delete: false },
