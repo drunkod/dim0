@@ -36,12 +36,20 @@ export async function canvasViewerOrderProof({board,origin,owner,viewer:viewerAc
       const a=makeCard("Viewer race A",910),b=makeCard("Viewer race B",1480);
       const id=randomUUID();
       const generationArgs={generation_id:id,entity_ids:[a.payload.id,b.payload.id]};
-      const endpoint=url=>url.pathname==="/patchboard-private/api/canvas"&&url.searchParams.get("board_id")===captionBoard;
+      // Use one context-level router, ahead of the existing catch-all. The
+      // request stays owned by a single handler even during page-route teardown.
+      const endpoint=url=>url.origin===origin&&url.pathname==="/patchboard-private/api/canvas"&&url.searchParams.get("board_id")===captionBoard;
       let held,terminal,lateDelivered=false,terminalDelivered=false;
       let releasePartial,releaseFresh;
       const partialGate=new Promise(resolve=>{releasePartial=resolve;});
       const freshGate=new Promise(resolve=>{releaseFresh=resolve;});
-      const handler=async route=>{
+      let draining=false;
+      const active=new Set();
+      const handle=async route=>{
+        if(route.request().method()!=="GET")return route.fallback();
+        // Hold subsequent polls before any upstream read, then let the original
+        // context transport resume them once the ordering assertions are done.
+        if(terminalDelivered){await freshGate;return route.fallback();}
         const reply=await route.fetch();
         if(reply.status()!==200){await route.fulfill({response:reply});return;}
         const body=await reply.json();
@@ -55,14 +63,20 @@ export async function canvasViewerOrderProof({board,origin,owner,viewer:viewerAc
         }
         // Freeze subsequent reads after delivery of the terminal response.
         // No poll can repair the scene before we inspect the late response.
-        if(terminalDelivered){await freshGate;await route.fulfill({response:reply});return;}
+        if(terminalDelivered){await freshGate;return route.fallback();}
         if(!body.generation.active&&has(a)&&has(b)){
           terminal={revision:body.generation.revision,active:body.generation.active,entities:body.entities.length};
           terminalDelivered=true;
         }
         await route.fulfill({response:reply});
       };
-      await viewer.route(endpoint,handler);
+      const handler=route=>{
+        if(draining)return route.fallback();
+        const task=handle(route);
+        active.add(task);
+        return task.finally(()=>active.delete(task));
+      };
+      await viewerAccount.context.route(endpoint,handler);
       try{
         await startCameraTrace(viewer);
         await call2("canvas_generation",{...generationArgs,phase:"begin"});
@@ -100,10 +114,12 @@ export async function canvasViewerOrderProof({board,origin,owner,viewer:viewerAc
         await save("canvas-viewer-order-result",{passed:true,held,terminal,lateDelivered,before,committed,after,trace});
         console.log("CANVAS_VIEWER_ORDER_PASS",JSON.stringify({held,terminal,lateDelivered,committed,after}));
       }finally{
+        // Do not remove interception while any held response is still owned.
+        // New requests pass through the existing context catch-all immediately.
+        draining=true;
         releasePartial();releaseFresh();
-        // Drain released route handlers before the enclosing harness closes
-        // the page/context. unroute() alone does not await active handlers.
-        await viewer.unrouteAll({behavior:"wait"});
+        await Promise.all([...active]);
+        await viewerAccount.context.unroute(endpoint,handler);
       }
     });
   }finally{await client2.close();}
