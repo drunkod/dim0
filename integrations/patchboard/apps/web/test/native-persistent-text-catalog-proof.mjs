@@ -4,6 +4,7 @@ import {runOfflineNoteConflictProof} from "./helpers/offline-note-conflict-proof
 import {assetPickerProof} from "./helpers/asset-picker-proof.mjs";
 import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
 import {emptyFolderRevisionProof} from "./helpers/empty-folder-revision-proof.mjs";
+import {nestedRevisionProof} from "./helpers/wave74-nested-revision-proof.mjs";
 import {modelSettingsParityProof} from "./helpers/model-settings-parity-proof.mjs";
 import {topicSubscriptionProof} from "./helpers/topic-subscription-proof.mjs";
 import {topicMutationProof} from "./helpers/topic-mutation-proof.mjs";
@@ -1476,7 +1477,10 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave51GlobalOnly){
+    if(process.argv.includes("--wave74-nested-revision")){
+      stage="Wave74 native confirmed nested-folder restoration";
+      await nestedRevisionProof({owner,board,origin,api,save});
+    }else if(wave51GlobalOnly){
       stage="Wave 51 global attachment, fetch and account switch";
       await wave51GlobalProof({owner,board,origin,api,authorize,connect,success,save});
       if(process.argv.includes("--wave60-folder-adoption"))await wave60Folders();
