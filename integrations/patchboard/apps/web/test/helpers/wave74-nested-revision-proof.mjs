@@ -24,11 +24,19 @@ export async function nestedRevisionProof({owner,board,origin,api,save}){
   await restoreHttpReplay({page,board,api,fixture,result});
   await navigateStyled(page,url+"?root_id="+fixture.childId);
   const crumb=page.getByRole("navigation",{name:"Breadcrumb",exact:true});
-  await expect(crumb).toContainText("Wave74 parent positive",opt);
-  await expect(crumb).toContainText("Wave74 child positive",opt);
+  const assertPath=async()=>{
+    await expect(page).toHaveURL(u=>u.searchParams.get("root_id")===fixture.childId,opt);
+    await expect(crumb).toContainText("Wave74 child positive",opt);
+    const intermediate=crumb.getByRole("button",{name:"Show intermediate levels",exact:true});
+    await expect(intermediate).toBeVisible(opt);
+    await intermediate.click();
+    await expect(page.getByRole("menuitem",{name:"Wave74 parent positive",exact:true})).toBeVisible(opt);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menuitem",{name:"Wave74 parent positive",exact:true})).toHaveCount(0,opt);
+  };
+  await assertPath();
   await page.reload({waitUntil:"load"});
-  await expect(crumb).toContainText("Wave74 parent positive",opt);
-  await expect(crumb).toContainText("Wave74 child positive",opt);
+  await assertPath();
   assert.deepEqual(await fixture.get(fixture.childId),result.entity);
   assert.deepEqual(await fixture.get(fixture.parentId),fixture.parent);
   assert.deepEqual(await fixture.get(fixture.siblingId),fixture.sibling);
