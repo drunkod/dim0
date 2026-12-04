@@ -7,6 +7,7 @@ import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoption
 import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
 import {folderNestedAdoptionTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {deletePrivateBoard} from "./board-deletion.ts";
+import {createTopicSubscription,listTopicSubscriptions,TopicSubscriptionConflict} from "./topic-subscriptions.ts";
 import {revokeGrantWithReceipt,GrantDrainPending} from "./account-adapters/grant-admission.ts";
 import { readGenerationSnapshot } from "./canvas-generation.ts";
 import {restoreLatestNoteRevision,CanvasRevisionNotFound} from "./canvas-note-revisions.ts";
@@ -215,6 +216,14 @@ export async function privateBoardRequest(
   const accountId = await jazzAccountFor(session.user.id);
 
   try {
+    if(pathname==="/patchboard-private/api/subscriptions"){
+      if(request.headers.get("x-expected-account-id")!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
+      if(request.method==="GET")return json(await listTopicSubscriptions(db,accountId));
+      if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
+      if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+      const result=await createTopicSubscription(db,accountId,await safeJson(request,32768));
+      return json(result,result.replayed?200:201);
+    }
     if(pathname==="/patchboard-private/api/assistant-code/capabilities"||pathname==="/patchboard-private/api/assistant-code/run"){
       const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
       if(boardIdSchema.parse(url.searchParams.get("expected_account_id"))!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
@@ -1059,6 +1068,7 @@ export async function privateBoardRequest(
     if (error instanceof CanvasPermissionDenied) return json({ error: "Canvas access denied" }, 403);
     if (error instanceof CanvasHierarchyConflict) return json({ error: error.code }, 409);
     if (error instanceof CanvasConflict) return json({ error: "Canvas version conflict" }, 409);
+    if(error instanceof TopicSubscriptionConflict)return json({error:error.code,...(error.code==="COMMIT_OUTCOME_UNKNOWN"?{retry_same_request_only:true}:{})},error.code==="COMMIT_OUTCOME_UNKNOWN"?503:409);
     if(error instanceof AssistantMemoryConflict)return json({error:error.code,...(error.code==="COMMIT_OUTCOME_UNKNOWN"?{retry_same_request_only:true}:{})},error.code==="COMMIT_OUTCOME_UNKNOWN"?503:409);
     if(error instanceof AssistantThreadInvalid)return json({error:error.code},error.code==="THREAD_NOT_FOUND"?404:400);
     if(error instanceof AssistantThreadConflict)return json({error:error.code,...(error.code==="COMMIT_OUTCOME_UNKNOWN"?{retry_same_request_only:true}:{})},error.code==="COMMIT_OUTCOME_UNKNOWN"?503:409);

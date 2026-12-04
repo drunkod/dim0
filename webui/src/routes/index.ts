@@ -18,6 +18,7 @@ import { clearTokens, getAccessToken } from "@/features/signin/auth-storage"
 import { decodeJwt } from "@/lib/decode-jwt"
 import { getEmailVerificationStatus } from "@/api"
 import { SubscriptionsScreen } from "@/features/newsfeed/screens/subscriptions"
+import { JazzSubscriptionsScreen } from "@/features/newsfeed/screens/jazz-subscriptions"
 import { NewsfeedsScreen } from "@/features/newsfeed/screens/newsfeeds"
 import { NewsfeedLinearPage } from "@/features/newsfeed/screens/newsfeed-linear-page"
 import { IndexHome } from "@/features/home/screens/index-home"
@@ -289,8 +290,9 @@ export const SubscriptionsUrl = "/subscriptions"
 const subscriptionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: SubscriptionsUrl,
-  beforeLoad: requireVerifiedAuth,
-  component: SubscriptionsScreen,
+  beforeLoad: requireBoardAuth,
+  errorComponent: import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? JazzSessionUnavailable : undefined,
+  component: import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? JazzSubscriptionsScreen : SubscriptionsScreen,
 })
 
 // /subscriptions/:id/newsfeeds (protected)
@@ -298,8 +300,9 @@ export const NewsfeedsUrl = "/subscriptions/$id"
 const newsfeedsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: NewsfeedsUrl,
-  beforeLoad: requireVerifiedAuth,
-  component: NewsfeedsScreen,
+  beforeLoad: requireBoardAuth,
+  errorComponent: import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? JazzSessionUnavailable : undefined,
+  component: import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? JazzSubscriptionsScreen : NewsfeedsScreen,
 })
 
 /**
@@ -310,8 +313,9 @@ export const NewsfeedDetailUrl = "/subscriptions/$id/newsfeeds/$newsfeedId"
 const newsfeedDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: NewsfeedDetailUrl,
-  beforeLoad: requireVerifiedAuth,
-  component: NewsfeedLinearPage
+  beforeLoad: requireBoardAuth,
+  errorComponent: import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? JazzSessionUnavailable : undefined,
+  component: import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? JazzSubscriptionsScreen : NewsfeedLinearPage
 })
 
 export const SettingsUrl = "/settings"

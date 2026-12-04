@@ -4,6 +4,7 @@ import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-route
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/sidebar/app-sidebar"
 import { JazzWorkspaceSidebar } from "@/components/sidebar/jazz-workspace-sidebar"
+import { JazzTopicScopeProvider } from "@/features/newsfeed/api/jazz-topic-scope"
 import { useCopy } from "@/i18n"
 import { SidebarLabel } from "@/components/sidebar/sidebar-label"
 import { ThemeProvider } from '@/components/theme-provider'
@@ -33,7 +34,8 @@ export function RootLayout() {
   const accountRoute = /^\/(signin|signup|jazz-signin)\/?$/.test(pathname)
   const offlineRoute = pathname === "/offline" || pathname.startsWith("/offline/")
   const chatRoute = pathname === "/chats" || pathname.startsWith("/chats/")
-  const jazzRoute = chatRoute || offlineRoute || accountRoute || localWorkspaceRoute ||
+  const topicRoute = pathname === "/subscriptions" || pathname.startsWith("/subscriptions/")
+  const jazzRoute = topicRoute || chatRoute || offlineRoute || accountRoute || localWorkspaceRoute ||
     pathname.startsWith("/shared-view/") || pathname.startsWith("/share/join/") || pathname.startsWith("/jazz-invite/") ||
     pathname === "/boards" || pathname.startsWith("/boards/") ||
     pathname === "/settings" || pathname === "/settings/"
@@ -44,8 +46,8 @@ export function RootLayout() {
         <StyleDefaultsProvider>
           <JazzLocaleBootstrap active={!accountRoute&&!offlineRoute} pathname={pathname} />
           <div className="relative h-dvh w-full overflow-hidden bg-background">
-            {!accountRoute && (chatRoute || localWorkspaceRoute || pathname === "/boards" || pathname.startsWith("/boards/") || pathname === "/settings" || pathname === "/settings/") ?
-              <JazzWorkspace pathname={pathname} desktop={desktop} /> :
+            {!accountRoute && (topicRoute || chatRoute || localWorkspaceRoute || pathname === "/boards" || pathname.startsWith("/boards/") || pathname === "/settings" || pathname === "/settings/") ?
+              <JazzTopicScopeProvider active={topicRoute}><JazzWorkspace pathname={pathname} desktop={desktop} /></JazzTopicScopeProvider> :
               desktop ? (
                 <div className="flex h-full min-h-0 flex-col">
                   <div data-tauri-drag-region className="z-50 flex h-11 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar px-3 [.tauri-fullscreen_&]:hidden">

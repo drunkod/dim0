@@ -66,9 +66,7 @@ export function SubscriptionCard({
     return `${formatElapsed(elapsedSec)}${typeof pct === 'number' ? ` • ${pct}%` : ''}`
   }, [sub.creating, elapsedSec, pct])
 
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>
+  const card=(
         <Card
           className={cn(
             'w-64 h-20 justify-center items-center flex rounded-xl transition bg-accent hover:bg-muted shadow-md hover:shadow-lg border border-transparent hover:border-secondary-foreground hover:ring-2 hover:ring-secondary-foreground/20 p-0 overflow-hidden cursor-pointer',
@@ -94,6 +92,7 @@ export function SubscriptionCard({
                 sub.creating ? 'animate-pulse' : ''
               )}
               onClick={onClick}
+              disabled={!onClick}
               title={label}
             >
 
@@ -134,7 +133,11 @@ export function SubscriptionCard({
             </button>
           </CardContent>
         </Card>
-      </ContextMenuTrigger>
+  )
+  if(!onDelete)return card
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
 
       <ContextMenuContent className='w-40'>
         <ContextMenuItem
