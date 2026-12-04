@@ -139,13 +139,20 @@ export async function serviceRunProof({owner,board,origin,api,save,restartOwner}
     assert.ok(transcript.body.messages.some(m=>m.role==="user"&&m.id===record.submissionId));
     assert.ok(transcript.body.messages.some(m=>m.role==="assistant"&&m.content.markdown==="Wave79 "+phase+" final answer"));
     results.push({phase,runId:activeRun,threadId:record.threadId,providerCalls:own.length,acceptedUnits:1,orderedServices:expectedOrder});
-    return {record,transcript:transcript.body};
+    return {record,transcript:transcript.body,answer:"Wave79 "+phase+" final answer"};
   };
   const restart=async(path,observations)=>{
     const beforeUsage=usage(),beforeCalls=calls.length,beforeOrigins=await readOrigins(page);
     page=await restartOwner();await install();await navigateStyled(page,origin+path);
-    for(const obs of observations)await expect(page.getByRole("log")).toContainText(obs.transcript.messages.find(m=>m.role==="assistant"&&m.content.markdown.startsWith("Wave79 ")&&m.content.markdown.endsWith("final answer")).content.markdown,opt);
     await expect(input()).toBeEnabled(opt);
+    // Compact answer card deliberately renders only the latest reply. Use the
+    // existing full-chat control for historical answer and thread assertions.
+    if(path.startsWith("/boards/")){
+      const pick=page.getByLabel("Conversation",{exact:true});
+      if(!await pick.isVisible())await page.locator('[data-coachmark="ai-island"]').getByRole("button",{name:"Open full chat",exact:true}).click();
+      await expect(pick).toHaveValue(observations[0].record.threadId,opt);
+    }
+    for(const obs of observations)await expect(page.getByRole("log")).toContainText(obs.answer,opt);
     assert.deepEqual(await readOrigins(page),beforeOrigins);
     for(const obs of observations)assert.deepEqual((await api(page,"assistant/threads/read?thread_id="+obs.record.threadId)).body,obs.transcript);
     assert.deepEqual(usage(),beforeUsage);assert.equal(calls.length,beforeCalls);
@@ -165,6 +172,7 @@ export async function serviceRunProof({owner,board,origin,api,save,restartOwner}
     phase="denied";await send();await decide("Allow the assistant to search the web?","Don't allow",0);
     const denied=await settle(["model","model"],2);assert.notEqual(first.record.runId,denied.record.runId);
     assert.equal(first.record.threadId,denied.record.threadId);
+    await save("wave79-board-before-restart",{results:[...results],calls:[...calls],usage:usage()});
     const boardRestart=await restart("/boards/"+board,[denied]);
     await expect(page.getByRole("log")).toContainText("Wave79 board final answer",opt);
     await expect(page.getByRole("log")).toContainText("Wave79 denied final answer",opt);

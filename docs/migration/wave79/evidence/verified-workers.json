@@ -154,8 +154,19 @@
           "sha256": "b60b62eb9cf31a60118ee9552380201477af64a6dff1a56cb50a6dc9c6531904"
         }
       ]
+    },
+    {
+      "name": "12-full-transcript-restart-proof",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave79-service-run-proof.mjs",
+          "sha256": "ec11435b43f3c26348067503baead25cd615cb87ec5c1ca1ceff2118c46f51d9"
+        }
+      ]
     }
   ],
-  "verifiedOutputs": 19,
+  "verifiedOutputs": 20,
   "distinctFinalPaths": 18
 }
