@@ -21,6 +21,10 @@ const parsed={markdown:"read",pages:1,page_markdown:["read"]}
 const ctx={confirmTool:async()=>"once" as const} as never
 const verify=async()=>{}
 const header=(init:RequestInit|undefined,name:string)=>new Headers(init?.headers).get(name)
+const textBody=(init:RequestInit|undefined)=>{
+  if(typeof init?.body!=="string")throw Error("Expected serialized request body")
+  return init.body
+}
 describe("Jazz same-origin service run correlation",()=>{
   beforeEach(()=>{vi.restoreAllMocks();Object.defineProperty(navigator,"onLine",{configurable:true,value:true})})
   afterEach(()=>vi.restoreAllMocks())
@@ -41,7 +45,8 @@ describe("Jazz same-origin service run correlation",()=>{
   })
   it("consent-denied search and code dispatch nothing, approved calls share one header and original payloads",async()=>{
     const turn=createJazzServiceTurnContext(scope,verify),f=vi.spyOn(globalThis,"fetch").mockImplementation(async(path)=>{
-      const url=String(path)
+      if(typeof path!=="string")throw Error("Expected relay URL string")
+      const url=path
       return response(url.endsWith("/search")?searchReply:url.endsWith("/fetch")?fetchReply:codeReply)
     })
     const tools=[...createJazzWebTools(webCaps,webSettings,verify,scope.accountId,turn),...createJazzCodeTools(codeCaps,codeSettings,scope,verify,turn)]
@@ -59,7 +64,7 @@ describe("Jazz same-origin service run correlation",()=>{
       expect(header(init,"x-run-id")).toBe(turn.runId);expect(header(init,"x-expected-account-id")).toBe(scope.accountId)
       expect(header(init,"x-provider-key")).toBeNull();expect(init?.redirect).toBe("error")
     }
-    expect(f.mock.calls.map(([,init])=>JSON.parse(String(init?.body)))).toEqual([{query:"q",engine:"tavily"},{url:source},args])
+    expect(f.mock.calls.map(([,init])=>JSON.parse(textBody(init)))).toEqual([{query:"q",engine:"tavily"},{url:source},args])
     turn.close()
     await expect(tools[0].run({query:"q"},ctx)).rejects.toThrow("Service turn ended")
     expect(f).toHaveBeenCalledTimes(3)
@@ -77,7 +82,7 @@ describe("Jazz same-origin service run correlation",()=>{
     for(const [,init] of f.mock.calls)expect(header(init,"x-run-id")).toBeNull()
     const [external,request]=f.mock.calls[2];expect(external).toBe("https://search.parallel.ai/mcp")
     expect(header(request,"x-expected-account-id")).toBeNull()
-    expect(String(request?.body)).not.toContain(turn.runId);expect(String(request?.body)).not.toContain(scope.accountId)
+    expect(textBody(request)).not.toContain(turn.runId);expect(textBody(request)).not.toContain(scope.accountId)
   })
   it("retains code fallback ID and BYOK key routing, rejects wrong board/thread or late account change",async()=>{
     const turn=createJazzServiceTurnContext(scope,verify)
@@ -115,7 +120,7 @@ describe("Jazz same-origin service run correlation",()=>{
   it("binds only explicitly scoped PDF parse calls, preserves BYOK, and never inherits on standalone uploads",async()=>{
     const file=new File(["%PDF-"],"fixture.pdf",{type:"application/pdf"})
     const turn=createJazzServiceTurnContext(scope,verify)
-    const f=vi.spyOn(globalThis,"fetch").mockImplementation(async(path,init)=>response(init?.method==="POST"?parsed:{provider:"mistral",managed:true,byok:true}))
+    const f=vi.spyOn(globalThis,"fetch").mockImplementation(async(_path,init)=>response(init?.method==="POST"?parsed:{provider:"mistral",managed:true,byok:true}))
     await parseJazzDocument(scope.boardId,file,undefined,turn)
     expect(header(f.mock.calls[0][1],"x-run-id")).toBe(turn.runId)
     expect(header(f.mock.calls[0][1],"x-expected-account-id")).toBe(scope.accountId)

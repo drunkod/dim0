@@ -143,7 +143,19 @@
           "sha256": "9147ba0a9470078d8ed8452050cc25af19da5fadf57fa495783019603ab979b9"
         }
       ]
+    },
+    {
+      "name": "11-test-type-narrowing",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-service-turn-context.test.ts",
+          "sha256": "b60b62eb9cf31a60118ee9552380201477af64a6dff1a56cb50a6dc9c6531904"
+        }
+      ]
     }
   ],
-  "verifiedOutputs": 18
+  "verifiedOutputs": 19,
+  "distinctFinalPaths": 18
 }
