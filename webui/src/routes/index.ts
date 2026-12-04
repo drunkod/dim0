@@ -26,6 +26,7 @@ import { DashboardScreen } from "@/features/board/screens/dashboard-screen"
 import { NotFoundPage } from "@/components/not-found"
 import { SettingsScreen } from "@/features/user-settings/screens/settings-screen"
 import { BillingScreen } from "@/features/user-settings/screens/billing-screen"
+import {JazzBillingScreen} from "@/features/user-settings/screens/jazz-billing-screen"
 import { VerifyEmailPage } from "@/features/signin/screens/verify-email"
 import { ForgotPasswordPage } from "@/features/signin/screens/forgot-password"
 import { ResetPasswordPage } from "@/features/signin/screens/reset-password"
@@ -331,8 +332,9 @@ export const SettingsBillingUrl = "/settings/billing"
 const settingsBillingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: SettingsBillingUrl,
-  beforeLoad: requireVerifiedAuth,
-  component: BillingScreen,
+  beforeLoad: requireBoardAuth,
+  errorComponent: import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? JazzSessionUnavailable : undefined,
+  component: import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? JazzBillingScreen : BillingScreen,
 })
 
 export const InstallUrl = "/install"

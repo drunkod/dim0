@@ -148,6 +148,19 @@ export const schema = s.defineSchema({
   canvasNoteRestoreReceipts:s.table({
     boardId:s.uuid(),entityId:s.uuid(),actorId:s.uuid(),requestId:s.string(),fingerprint:s.string(),committedVersion:s.int(),
   }).indexOnly(["boardId","entityId","actorId","requestId"]),
+  /** Server-only account plan snapshot; provider event writer not exposed yet.
+   * The same canonical account-keyed row serializes owned-board quota admission. */
+  accountBillingStates: s.table({
+    accountId:s.uuid(),plan:s.enum("free","basic","plus"),status:s.enum("active","trialing","past_due","canceled","incomplete"),
+    cancelAtPeriodEnd:s.boolean().default(false),periodStartMs:s.float().optional(),periodEndMs:s.float().optional(),
+    boardQuotaVersion:s.int().default(1),
+  }).indexOnly(["accountId"]),
+  /** Server-only receipt for private-account cleanup, not identity erasure.
+   * No PII/content copied; identity finalization is deliberately separate. */
+  accountPrivateCleanupReceipts: s.table({
+    accountId:s.uuid(),requestId:s.string(),completedAtEpochMs:s.float(),
+    privateRowsRemoved:s.int(),relationshipsRemoved:s.int(),
+  }).indexOnly(["accountId","requestId"]),
   accountPreferences: s.table({
     accountId:s.uuid(), locale:s.string(), version:s.int(), updatedAtEpochMs:s.float(),
   }).indexOnly(["accountId"]),
@@ -440,6 +453,8 @@ export const permissions = definePermissions({
   canvasNoteRevisionHeads: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisions: { read: false, insert: false, update: false, delete: false },
   canvasNoteRestoreReceipts: { read: false, insert: false, update: false, delete: false },
+  accountBillingStates: { read: false, insert: false, update: false, delete: false },
+  accountPrivateCleanupReceipts: { read: false, insert: false, update: false, delete: false },
   accountPreferences: { read: false, insert: false, update: false, delete: false },
   accountPreferenceReceipts: { read: false, insert: false, update: false, delete: false },
   accountPreferenceActivity: { read: false, insert: false, update: false, delete: false },
