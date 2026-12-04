@@ -1,0 +1,18 @@
+{
+  "commit": "3db9c9aa2371f850daf26d35d117c33a36316e78",
+  "observed": {
+    "status": 503,
+    "bodyUsed": false,
+    "outboundCalls": 0,
+    "admitted": {
+      "id": "4ccffe4b-39fa-44fa-ad4f-f046afc59356",
+      "subject_id": "41603552-497c-435b-818b-7f3b36fb43eb",
+      "operation": "POST /patchboard-private/api/assistant-model/complete",
+      "worker_id": "db3d1e77-bc93-411f-95a9-adceb1bedfad",
+      "opened_at_ms": 1796425431707,
+      "operation_identity": null
+    },
+    "after": [],
+    "reopened": []
+  }
+}
