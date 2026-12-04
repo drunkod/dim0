@@ -108,7 +108,7 @@ describe("Jazz managed model transport",()=>{
     expect(fetcher).toHaveBeenCalledTimes(1)
     // Deliberately invoke the SAME logical client from the controlled test,
     // not automatic provider retry and not a new user submission.
-    fetcher.mockResolvedValue(response(reply))
+    fetcher.mockImplementation(async()=>response(reply))
     await client.complete(messages,[])
     await client.complete([...messages,{role:"assistant",content:"earlier model turn"}],[])
     const runIds=()=>fetcher.mock.calls.map(c=>c[1].headers["x-run-id"] as string)
