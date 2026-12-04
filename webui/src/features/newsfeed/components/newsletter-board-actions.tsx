@@ -8,7 +8,7 @@ import type {JazzNewsletter} from "../api/jazz-newsletters"
 import {newsletterDestinations,type NewsletterExportContext} from "../api/jazz-newsletter-export-scope"
 import {newsletterNoteLimit,saveNewsletterNote} from "../api/jazz-newsletter-note"
 import {mapifyNewsletter,newsletterMapifyAvailable,newsletterMapifyUnavailableMessage} from "../api/jazz-newsletter-mapify"
-import {useJazzManagedModels} from "@/features/agent/jazz/jazz-managed-model-settings"
+import {useJazzManagedModels} from "@/features/agent/jazz/use-jazz-managed-models"
 
 type Kind="Notify"|"Mapify"
 export function NewsletterBoardActions({identity,issue,disabled=false}:{identity:JazzIdentity;issue:JazzNewsletter;disabled?:boolean}){

@@ -20,7 +20,8 @@ import { jazzChatScope, type JazzChatScope } from "./jazz-chat-history"
 import { jazzThreadMessagesFromWire, readScopedJazzThread, sendJournaledJazzCommand } from "./jazz-assistant-thread-api"
 import { createGlobalThread, listGlobalThreads, recoverGlobalThreads, runGlobalTurn, verifyGlobalScope, type GlobalThread } from "./jazz-global-turn"
 import { JazzModelIdInput } from "./jazz-model-id-input"
-import {JazzModelRouting,useJazzManagedModels} from "./jazz-managed-model-settings"
+import {JazzModelRouting} from "./jazz-managed-model-settings"
+import {useJazzManagedModels} from "./use-jazz-managed-models"
 import { jazzModelStorageKey, jazzModelAvailable, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
 
 export function JazzGlobalChatScreen() {

@@ -60,7 +60,7 @@ export async function managedModelProof({owner,board,origin,api,save,fixture}){
     await expect(routing()).toHaveCount(0,opt);await done();
     state.available=true;
     await settings().click();await expect(routing()).toBeVisible(opt);
-    assert.deepEqual(await options(),["","auto","fixture-a","fixture-b"]);
+    await expect.poll(options,opt).toEqual(["","auto","fixture-a","fixture-b"]);
     await routing().selectOption("auto");await done();
     const boardInput=page.getByLabel("Ask this board");
     await expect(boardInput).toBeEnabled(opt);await boardInput.fill("Wave75 board controlled turn");
@@ -72,7 +72,7 @@ export async function managedModelProof({owner,board,origin,api,save,fixture}){
     await navigateStyled(page,origin+"/chats");
     await expect(page.getByLabel("Attach board",{exact:true})).toHaveValue("",opt);
     await settings().click();await expect(routing()).toHaveValue("auto",opt);
-    assert.deepEqual(await options(),["","auto","fixture-a","fixture-b"]);
+    await expect.poll(options,opt).toEqual(["","auto","fixture-a","fixture-b"]);
     await routing().selectOption("fixture-b");await done();
     const globalInput=page.getByLabel("Ask anything...");
     await expect(globalInput).toBeEnabled(opt);await globalInput.fill("Wave75 global controlled turn");
