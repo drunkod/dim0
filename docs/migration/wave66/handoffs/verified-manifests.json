@@ -1,0 +1,57 @@
+{
+  "01-subscription-tracker-schema": {
+    "integrations/patchboard/packages/jazz-schema/schema.ts": "71beead2cbdaec94e52ec40645ef5a20f73ea0fb60fe0cfc002c4317e555e78d",
+    "integrations/patchboard/apps/server/src/topic-tracker.ts": "76801674e39bf1ab34e2774bdfb9111040cda7e89dc907d6816962676d5fc6a1"
+  },
+  "02-tracker-cas-and-route": {
+    "integrations/patchboard/apps/server/src/topic-subscriptions.ts": "694760fbe013d6e34d308bf93da907accc7d78dfc96bbceec4b134a61f8099f0",
+    "integrations/patchboard/apps/server/src/private-board-routes.ts": "3bd2ebf0f48440d6ef98b71e392a215d24a7b6382e602b3f4767a15c09e683c6"
+  },
+  "03-tracker-client-editor": {
+    "webui/src/features/newsfeed/api/jazz-subscriptions.ts": "774521e9f3a04ebd5bd1f159886e1ff284df2b5748af37c54e9708b0dd684df1",
+    "webui/src/features/newsfeed/components/jazz-subscription-info.tsx": "be7d13fe0784941aa744dfca4f85bd6a4cbe0427630a2dc4033e9d2f86c4deda"
+  },
+  "04-generation-tracker": {
+    "integrations/patchboard/apps/server/src/newsletters.ts": "d384af0154eb2501ddf9d311b9cd8fcf7391cb07ab0b936c6c4b6f96e1d294e4",
+    "webui/src/features/newsfeed/api/jazz-newsletters.ts": "45e2e2929fc996d469c80eb8c152fb6c9a8daa51e880569f504d6561742f20f6"
+  },
+  "05-exact-note-adapter": {
+    "webui/src/features/board/jazz/jazz-canvas-api.ts": "0684002c08283f35dce73d39ec9c762dc264b0ee9a2baab3db5bc4b75d106f5f",
+    "webui/src/features/newsfeed/api/jazz-newsletter-export-scope.ts": "f28db42b0c3032ebcaf7fd4af54bfaa1791cfa0b8d227b3cbdd55a35315b3659",
+    "webui/src/features/newsfeed/api/jazz-newsletter-note.ts": "e83bb1c99186d048646e084fd62f2d4cc1f4f14f13899cd3d3a93b4182d5a2bd"
+  },
+  "06-mapify-adapter": {
+    "webui/src/features/agent/jazz/jazz-answer-transform.ts": "91d862f24136530ec2d4fd72fb44010e101db8d64afc5787f4396db2f6509318",
+    "webui/src/features/newsfeed/api/jazz-newsletter-mapify.ts": "148b5913010bc7d5720d63b42cceaed759aef16f8220b4835cad0553996a7bdb"
+  },
+  "07-article-and-info-controls": {
+    "webui/src/features/newsfeed/components/jazz-newsfeed-panel.tsx": "3c3e3f82f83d80cb2edc4ca5da4e5020a42ab484cfaccedfbc39d91b41ab2f28",
+    "webui/src/features/newsfeed/components/newsletter-board-actions.tsx": "39a5787e232805b8c63f4108fa84caf5c98a96d468e05689fbe424ddf6684e6f",
+    "webui/src/i18n/locales/ru.json": "5938224b0301fe6b7c4b0b22b35323cf511d51864d398eadb90a41929b833202"
+  },
+  "08-tracker-and-browser-acceptance": {
+    "integrations/patchboard/apps/server/test/topic-tracker.test.mjs": "db3cd825e4eeb24a43cceaf943bb759f971ee18ac144de01eaa268b20ee52325",
+    "integrations/patchboard/apps/web/test/helpers/wave66-newsletter-actions-proof.mjs": "6ff54558a391e3000787868391de013138443c3eb260a86d5fb76afbb43614ac",
+    "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "d1af38e7ad6b4d0ab9301d591730a6a9a33a72f29a37c0b4dc17a118bf02b7a4",
+    "integrations/patchboard/apps/web/test/helpers/wave65-newsletter-proof.mjs": "13aca9efe5f06970c513161682e32377c2302f2cd1b34d45d826497765b90f4d",
+    "integrations/patchboard/package.json": "173d90fe405ec0b8680720871f3482e11a8f01f77e1ae42e2176c36b85db38a1",
+    ".github/workflows/patchboard-jazz.yml": "9df234b35ebdd8e540524596788fcfd1fecba45654228c721fa4ba2b7647755e"
+  },
+  "09-delivery-qualification": {
+    "docs/migration/wave66/212-qualification.md": "cb6278768bb141ab01c5742e24db2971a92cc37ba1ac08d63e9e629477e3c717"
+  },
+  "10-chat-closure-review": {
+    "docs/migration/wave66/117-closure-review.md": "5881af7cfbd4851d8d8911f4f6cdacfcd98bd4e41f9116ef6c46544dca7a4509"
+  },
+  "11-browser-locator": {
+    "integrations/patchboard/apps/web/test/helpers/wave66-newsletter-actions-proof.mjs": "586fe188d1e9adc1e154bf7c4e67053725a0342d380246cd64cf722592cce101"
+  },
+  "12-browser-committed-version": {
+    "integrations/patchboard/apps/web/test/helpers/wave66-newsletter-actions-proof.mjs": "a6b4ffc6d35e0da78864d1e018c9bd8592a4fb64146bcf581c22dac750f5c02f"
+  },
+  "13-passkey-newsletter-return": {
+    "webui/src/features/signin/components/passkey-form.tsx": "08092679880f8fb0c7f3113ded758a086898a5a1fca113ee448c709d20032436",
+    "webui/src/features/signin/components/passkey-return.ts": "751d730ab1532c27aad3acb7da0d4453f7a9c3f393304ee5402321f2acf52101",
+    "webui/src/features/signin/components/passkey-return.test.ts": "b1c8ed00274ac76537b243f1bd1841332f2c4c0283083a606bff5bd42b010abf"
+  }
+}

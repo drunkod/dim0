@@ -1,0 +1,4 @@
+{
+  "integrations/patchboard/apps/server/src/newsletters.ts": "d384af0154eb2501ddf9d311b9cd8fcf7391cb07ab0b936c6c4b6f96e1d294e4",
+  "webui/src/features/newsfeed/api/jazz-newsletters.ts": "45e2e2929fc996d469c80eb8c152fb6c9a8daa51e880569f504d6561742f20f6"
+}

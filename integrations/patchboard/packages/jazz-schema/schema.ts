@@ -96,6 +96,7 @@ export const schema = s.defineSchema({
     accountId:s.uuid(),subscriptionId:s.string(),topic:s.string(),rawDescription:s.string(),
     createdAtEpochMs:s.float(),updatedAtEpochMs:s.float(),
     version:s.int().default(1),deleted:s.boolean().default(false),createFingerprint:s.string().default(""),
+    trackerJson:s.string().default(""),
   }).indexOnly(["accountId"]),
   /** Immutable edit/delete receipts; no copied topic text. */
   topicSubscriptionReceipts:s.table({

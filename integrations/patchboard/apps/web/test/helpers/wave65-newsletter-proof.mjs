@@ -23,7 +23,7 @@ export async function startNewsletterFixture(){
       if(!available)return send(503,{error:"PROVIDER_UNAVAILABLE"});
       if(phase==="quota")return send(429,{error:"PROVIDER_QUOTA"});
       if(phase==="held"){heldStart?.();await new Promise(resolve=>{heldResolve=resolve});}
-      send(200,result);
+      send(200,{...result,tracker:input.tracker??tracker});
     }catch(error){errors.push(String(error));if(!res.headersSent)send(500,{error:"FIXTURE_ERROR"});else res.end()}
   });
   await new Promise((resolve,reject)=>server.once("error",reject).listen(0,"127.0.0.1",resolve));

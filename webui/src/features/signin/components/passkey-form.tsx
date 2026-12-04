@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { useCopy } from "@/i18n"
 import { Button } from "@/components/ui/button"
+import {jazzPasskeyReturn} from "./passkey-return"
 import { continueJazzOAuth, createJazzAccount, currentJazzIdentity, readPendingJazzInvitation, signInToJazz } from "@/features/board/jazz/jazz-auth-client"
 
 
@@ -17,14 +18,10 @@ function enterWorkspace() {
     location.replace(target.href)
     return
   }
-  const destination = new URLSearchParams(location.search).get("next")
-  const allowedDestination = (path: string) => path.startsWith("/boards/") || path === "/chats" || path.startsWith("/chats/")
-  if (destination?.startsWith("/") && !destination.startsWith("//")) {
-    const target = new URL(destination, location.origin)
-    if (target.origin === location.origin && allowedDestination(target.pathname)) {
-      location.replace(target.href)
-      return
-    }
+  const target=jazzPasskeyReturn(new URLSearchParams(location.search).get("next"),location.origin)
+  if(target){
+    location.replace(target.href)
+    return
   }
   location.replace("/boards")
 }

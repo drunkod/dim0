@@ -1,0 +1,4 @@
+{
+  "integrations/patchboard/packages/jazz-schema/schema.ts": "71beead2cbdaec94e52ec40645ef5a20f73ea0fb60fe0cfc002c4317e555e78d",
+  "integrations/patchboard/apps/server/src/topic-tracker.ts": "76801674e39bf1ab34e2774bdfb9111040cda7e89dc907d6816962676d5fc6a1"
+}

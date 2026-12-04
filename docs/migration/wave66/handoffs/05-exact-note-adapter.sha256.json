@@ -1,0 +1,5 @@
+{
+  "webui/src/features/board/jazz/jazz-canvas-api.ts": "0684002c08283f35dce73d39ec9c762dc264b0ee9a2baab3db5bc4b75d106f5f",
+  "webui/src/features/newsfeed/api/jazz-newsletter-export-scope.ts": "f28db42b0c3032ebcaf7fd4af54bfaa1791cfa0b8d227b3cbdd55a35315b3659",
+  "webui/src/features/newsfeed/api/jazz-newsletter-note.ts": "e83bb1c99186d048646e084fd62f2d4cc1f4f14f13899cd3d3a93b4182d5a2bd"
+}

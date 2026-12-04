@@ -8,6 +8,7 @@ import {modelSettingsParityProof} from "./helpers/model-settings-parity-proof.mj
 import {topicSubscriptionProof} from "./helpers/topic-subscription-proof.mjs";
 import {topicMutationProof} from "./helpers/topic-mutation-proof.mjs";
 import {newsletterProof,startNewsletterFixture} from "./helpers/wave65-newsletter-proof.mjs";
+import {newsletterActionsProof} from "./helpers/wave66-newsletter-actions-proof.mjs";
 import {globalServicesProof} from "./helpers/wave64-global-services-proof.mjs";
 import {attachedTraceProof} from "./helpers/wave64-attached-trace-proof.mjs";
 import {wave52InvitationProof} from "./helpers/wave52-invitation-proof.mjs";
@@ -108,7 +109,8 @@ const wave50Closeout=process.argv.includes("--wave50-closeout");
 const wave51Closeout=process.argv.includes("--wave51-closeout");
 const wave51GlobalOnly=process.argv.includes("--wave51-global-only");
 const wave64Attached=process.argv.includes("--wave64-attached-trace")||process.argv.includes("--wave64-combined");
-const globalChat=wave64Attached||wave51GlobalOnly||wave51Closeout||wave50Closeout||process.argv.includes("--wave50-global")||process.argv.includes("--wave53-closeout");
+const wave66Newsletter=process.argv.includes("--wave66-newsletter-actions");
+const globalChat=wave66Newsletter||wave64Attached||wave51GlobalOnly||wave51Closeout||wave50Closeout||process.argv.includes("--wave50-global")||process.argv.includes("--wave53-closeout");
 const rowEditing=process.argv.includes("--row-editing");
 const assistant=process.argv.includes("--assistant");
 const uiRegressions=process.argv.includes("--ui-regressions");
@@ -1358,7 +1360,7 @@ async function runPaginationFixture(paginationOwner,paginationBoard,closePages=[
 
 let stage="startup",newsletterFixture;
 try{
-  if(process.argv.includes("--wave65-newsletter")){newsletterFixture=await startNewsletterFixture();Object.assign(env,newsletterFixture.env)}
+  if(wave66Newsletter||process.argv.includes("--wave65-newsletter")){newsletterFixture=await startNewsletterFixture();Object.assign(env,newsletterFixture.env)}
   await execute("pnpm",["auth:migrate:private"],patchboard);
   await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
   const pwaArgs=pwaLaunchArgs();
@@ -1510,6 +1512,9 @@ try{
     }else if(process.argv.includes("--wave64-global-services")){
       stage="Wave64 global configured services";
       await globalServicesProof({owner,other:await account("Wave64 second account"),board,origin,api,save});
+    }else if(wave66Newsletter){
+      stage="Wave66 newsletter tracker and board actions";
+      await newsletterActionsProof({owner,viewer:await account("Wave66 Viewer"),browser,board,origin,api,authorize,connect,success,save,fixture:newsletterFixture});
     }else if(process.argv.includes("--wave65-newsletter")){
       stage="Wave65 newsletter lifecycle";
       await newsletterProof({owner,other:await account("Wave65 second account"),origin,save,fixture:newsletterFixture});

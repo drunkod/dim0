@@ -3,6 +3,8 @@ import {z} from "zod";
 import {PersistedWriteRejectedError,WriteWaitTimeoutError,type Db,type JsonValue} from "jazz-tools";
 import {app} from "@patchboard/jazz-schema";
 import {uuidFromHash} from "./canvas-commit-identity.ts";
+import {savedTopicTracker} from "./topic-tracker.ts";
+import {originalFingerprint} from "./topic-subscriptions.ts";
 import {generatedNewsletter,newsletterSources,newsletterTracker,NewsletterProviderError,type GeneratedNewsletter,type NewsletterProvider,type NewsletterGenerationInput} from "./newsletter-provider.ts";
 
 export const newsletterId=z.string().regex(/^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i);
@@ -94,7 +96,8 @@ export async function generateNewsletter(db:Db,accountId:string,input:unknown,pr
       }
       // Keep the original pipeline's last 30 issues as URL/title history;
       // only reuse enriched tracking metadata for the exact topic revision.
-      const work:NewsletterGenerationInput={topic:topic.topic,rawDescription:topic.rawDescription,history:urls,...(prior?{tracker:newsletterTracker.parse(prior.tracker)}:{})};
+      const tracker=savedTopicTracker(topic)??(prior?newsletterTracker.parse(prior.tracker):undefined);
+      const work:NewsletterGenerationInput={topic:topic.topic,rawDescription:topic.rawDescription,history:urls,...(tracker?{tracker}:{})};
       const now=Date.now();
       tx.insert(app.newsletterIssues,{accountId,subscriptionId,issueId:uid,topicVersion:topic.version,version:1,status:"pending",
         article:"",sources:[],tracker:{},markedAsRead:false,failure:"",createdAtEpochMs:now,updatedAtEpochMs:now},{id});
@@ -120,6 +123,15 @@ export async function generateNewsletter(db:Db,accountId:string,input:unknown,pr
         tracker:status==="ready"?result!.tracker:{},markedAsRead:false,
         failure:status==="failed"?(changed?"TOPIC_CHANGED":failure||"GENERATION_FAILED"):"",
         updatedAtEpochMs:Math.max(Date.now(),row.updatedAtEpochMs+1)};
+      // First successful enrichment becomes subscription-owned in the same
+      // transaction, not just an issue snapshot. Treat this as a topic revision
+      // so a pending result or stale editor cannot overwrite the new tracker.
+      if(status==="ready"&&parent&&!parent.trackerJson){
+        tx.update(app.topicSubscriptions,topicKey(accountId,subscriptionId),{
+          trackerJson:JSON.stringify(result!.tracker),version:parent.version+1,
+          createFingerprint:originalFingerprint(parent),updatedAtEpochMs:Math.max(Date.now(),parent.updatedAtEpochMs+1),
+        });
+      }
       tx.update(app.newsletterIssues,id,fields);
       return {accountId,subscriptionId,issue:summary({...row,...fields}),replayed:false};
     });

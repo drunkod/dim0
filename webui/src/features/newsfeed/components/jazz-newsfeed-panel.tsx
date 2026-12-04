@@ -14,6 +14,8 @@ import {CreateNewsfeedTileSurface} from "./newsfeeds/create-new"
 import {NewsfeedGrid} from "./newsfeeds/grid"
 import {TopViewPanel} from "./newsfeeds/top-panel"
 import {formatNewsletterDate} from "../utils/date"
+import {JazzSubscriptionInfo} from "./jazz-subscription-info"
+import {NewsletterBoardActions} from "./newsletter-board-actions"
 
 const message=(failure:string)=>failure==="PROVIDER_UNAVAILABLE"?"Newsletter generation is unavailable":failure==="PROVIDER_QUOTA"?"Newsletter provider quota exceeded":failure==="TOPIC_CHANGED"?"Topic changed during generation": "Newsletter generation failed"
 const safeFailure=(error:unknown)=>error instanceof NewsletterRequestError?message(error.code):"Could not confirm newsletter generation. Retry the same issue."
@@ -100,7 +102,7 @@ export function JazzNewsfeedPanel({identity,topic,issueId}:{identity:JazzIdentit
         {current?.status==="ready"&&<div className="space-y-4">
           <h1 className="text-center text-xl font-semibold">{t("Newsletter")} {formatNewsletterDate(current.createdAt)}</h1>
           <div className="flex flex-wrap justify-center items-center gap-2">
-            {!!article&&<CopyAnswer answer={article}/>}
+            {!!article&&!draft&&<><CopyAnswer answer={article}/><NewsletterBoardActions key={current.id+":"+current.version} identity={identity} issue={current} disabled={mutation.isPending||!!mutationAttempt}/></>}
             <Button variant="outline" disabled={!!draft||mutation.isPending||!!mutationAttempt} onClick={()=>setDraft({article,version:current.version,uid:current.id})}>{t("Edit newsletter")}</Button>
             <Button variant="ghost" disabled={!!draft||mutation.isPending||!!mutationAttempt} onClick={()=>void submit({...base(current),kind:"read",markedAsRead:!current.properties?.markedAsRead?.boolean})}>{t(current.properties?.markedAsRead?.boolean?"Mark as unread":"Mark as read")}</Button>
             <Button variant="ghost" className="text-destructive" disabled={mutation.isPending||!!mutationAttempt} onClick={()=>remove(current)}>{t("Delete newsletter")}</Button>
@@ -115,16 +117,7 @@ export function JazzNewsfeedPanel({identity,topic,issueId}:{identity:JazzIdentit
             sources.length?<NewsfeedGrid annotations={sources} viewMode={mode==="grid"?"grid":"linear"}/>:<p>{t("No links in this newsfeed")}</p>}
         </div>}
       </>}
-      {mode==="info"&&<div className="mx-auto max-w-2xl space-y-4">
-        <h2 className="text-center font-semibold">{topic.label.markdown}</h2>
-        <p>{topic.properties?.rawDescription?.text}</p>
-        {current?.tracker&&<>
-          <p>{current.tracker.description}</p>
-          <h3 className="font-medium">{t("Sub-topics")}</h3><p>{current.tracker.subTopics.join(" · ")}</p>
-          <h3 className="font-medium">{t("Keywords")}</h3><p>{current.tracker.keywords.join(" · ")}</p>
-          <h3 className="font-medium">{t("Seed sources")}</h3><ul>{current.tracker.seedSources.map((source,i)=><li key={i}>{source}</li>)}</ul>
-        </>}
-      </div>}
+      {mode==="info"&&<JazzSubscriptionInfo identity={identity} topic={topic}/>}
     </div>
   </section>
 }
