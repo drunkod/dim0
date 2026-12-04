@@ -1,0 +1,17 @@
+# #117 closure review — Wave 63 integrator refinement
+
+The worker 10 review is an initial inventory, not evidence that earlier independent-login workflows never passed. Directly reopened prior evidence and current source to refine the next concrete gap:
+
+| Criterion | Verified evidence and current disposition |
+|---|---|
+| Multiple board conversations, private transcript, lost-response recovery | Existing thread-retry browser fixture uses real independent passkey login (no copied cookies), two board thread IDs, exact saved tool trace after browser restart and replay; exact #211 hosted rerun still queued at inspection. |
+| Baseline global conversation | Wave50 actual independent passkey, exact transcript reload, other global/board thread unchanged, switch while streaming, foreign deny, rename/delete and sidebar. |
+| Explicit global association | Wave53 actual independent passkey reopen of associated thread, detach in second browser, stale URL ignored and foreign denial; #210 merged after 63/63. |
+| Draft and late response isolation | Wave51 on corrected #210 proves same-context session replacement, unsent draft and late model result hidden from B and committed A thread restored. Unsent draft across full reload not established; distinguish committed transcript from input. |
+| Attached read/edit/search/document retrieval | #211, #212, #213 respectively contain actual Jazz/MCP readback and scripted-provider evidence; remain pending merge. Existing private trace and canonical hydration results do not alone prove latest attached search/edit/document tool trace reopened on another authenticated same-account browser. |
+| Original off-board configured services | At 325a37af global runGlobalTurn filters createJazzWebTools to name===fetch; global settings expose Enable URL fetch only. Original local submit had configured search/fetch/preview/code and indexed documents. Named remaining functional gap: restore applicable off-board search/code (with actual configured/unconfigured availability and consent), not silently apply board-only tools to detached global context. Managed-model path separately #118. |
+| Historical import | Not claimed; clean-start scope. Original legacy signed-in backend not rehearsed. |
+
+**Next bounded acceptance:** land the existing stack; exercise one same-account independent login reopening the latest board-associated global tool trace and verify exact association/thread ID, title, persisted messages/results, and deletion. This is a new combined latest-feature proof, not redoing baseline independent sign-in already proved. Separately implement applicable configured off-board search/code; do not close #117 solely because the baseline is merged. Scripted providers do not prove live model parity #57/#59.
+
+Sources: [Wave50 evidence](../wave50/evidence/global-chat-result.json), [Wave53 evidence](../wave53/evidence/global-association-result.json), [Wave52 criterion ledger](../wave52/117-closure-review.md), [Wave55](../wave55/evidence/wave55-global-edit-result.json), [Wave56](../wave56/evidence/wave56-global-search-result.json), [Wave60](../wave60/evidence/wave51-global-result.json), [board retry fixture](https://github.com/drunkod/dim0/blob/325a37af/integrations/patchboard/apps/web/test/helpers/thread-retry-proof.mjs), [current global tool list](https://github.com/drunkod/dim0/blob/325a37af/webui/src/features/agent/jazz/jazz-global-turn.ts), [current settings](https://github.com/drunkod/dim0/blob/325a37af/webui/src/features/agent/jazz/jazz-global-chat-screen.tsx).

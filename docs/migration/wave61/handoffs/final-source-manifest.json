@@ -1,0 +1,21 @@
+{
+  "integrations/patchboard/apps/server/src/canvas-entity-service.ts": "8672916f858e4cc8a1a246f67486f244e69c91650b41b74c51e39a1ad582c16c",
+  "integrations/patchboard/apps/server/src/canvas-note-revisions.ts": "b6de6c3dbb7f54c6dab742f5ef0e85067fed305f04eefdbeeb7d84a84786f688",
+  "integrations/patchboard/apps/server/src/private-mcp.ts": "760eb6dabb88bf32466aff5d93e6073364521942634267e81e766676d2d39777",
+  "webui/src/features/agent/jazz/board-tools.ts": "846cc0a40fe9731092be8a3f50f1ef8c7714e37e909b674566fbd4b2704df5c5",
+  "integrations/patchboard/apps/server/test/canvas-note-revisions.test.mjs": "5793525d7315c732d08aff291b972d23f726c40cf7e0b86bab90a59bcc3db3a7",
+  "integrations/patchboard/apps/web/test/helpers/empty-folder-revision-proof.mjs": "a38676eec0afb41681d0a336890c7b460d9245f5bc9f2107ab107e2be4733d65",
+  "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "f533104f5fa8ae3d2c9c86338ac7f62850e8f199a99d545b6c2e73ab0f4d6f39",
+  "integrations/patchboard/package.json": "1df55d9367d06734bca6f22d54002a6fa7e17aa10e00d4199c4ae81f531f4700",
+  ".github/workflows/patchboard-jazz.yml": "d98883130de66367b7bc13ad4d913a769f6623fb7c9e80677ab5bddcd023b88e",
+  "webui/src/features/agent/jazz/jazz-model-id-input.tsx": "7f76cc51883215af8f7cde1ae7cc9df4b7fc1257acda19c1823c28d9084be4c5",
+  "webui/src/features/agent/jazz/jazz-board-assistant.tsx": "77bee572394a04399ff649b634556d1e32458c78dca9ef5e5e8b718f2e3b6767",
+  "webui/src/features/agent/jazz/jazz-global-chat-screen.tsx": "d67af49a1371417e2c271cb95e854ee67f174deb2d78fe7445610df4011b21bf",
+  "webui/src/features/agent/jazz/jazz-model-id-input.test.tsx": "56ec29c7ef895cc03d7c330dbc4aed6846705d3649b267bd30ab4c6878a22744",
+  "integrations/patchboard/apps/web/test/helpers/model-settings-parity-proof.mjs": "38e78319497a802533d674526972fcfb4f12bdc1d7703ec8904c08dfb76966f4",
+  "webui/src/features/connection/jazz-desktop-connection-indicator.tsx": "6123a9ea8dc1bf3402eb3af26cc57ea79b57651e91b3a1b2d6c82b1dc80b548c",
+  "webui/src/features/connection/connection-indicator.tsx": "2ae0c79fa64e6490bd1412b0237f0cc488efc913f81f8f1f8cf1b25859de16b1",
+  "webui/src/routes/root-layout.tsx": "b4270e24e41ef700696b0c11edb6ff728721891103343fdaf5254ab0abd33334",
+  "webui/src/routes/root-layout.test.tsx": "be40b5f644e6e0346b6b272127c7b62ec359c8dff3739bafb02742c4cb7d4ae0",
+  "webui/src/features/connection/jazz-desktop-connection-indicator.test.tsx": "5eec746fd00fa91052082543a90195e75a95c3084db1f8a5dc2153607b56fcf1"
+}

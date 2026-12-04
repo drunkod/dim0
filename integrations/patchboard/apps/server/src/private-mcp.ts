@@ -37,7 +37,7 @@ import {
 import { auth } from "./private-auth/auth.ts";
 import {
   canvasEntityIdPattern, listCanvasEntities, getCanvasEntity, createCanvasEntity, checkAccess,
-  updateCanvasEntity, deleteCanvasEntity, linkedDeletionTarget,
+  updateCanvasEntity, deleteCanvasEntity, linkedDeletionTarget, linkedDeletionTargets,
   CanvasPermissionDenied, CanvasConflict, CanvasInvalid, CanvasHierarchyConflict, type CanvasPayload,
 } from "./canvas-entity-service.ts";
 import { getSharedAppletState, saveSharedAppletState } from "./applet-state-service.ts";
@@ -644,7 +644,7 @@ async function executePrivateMcp(
   }));
 
   if(canWrite())mcpServer.registerTool("restore_latest_note_revision",{
-    description:"Restore the latest saved revision of one ordinary note using its current version and a stable request_id. The note must be on the board approved in this grant.",
+    description:"Restore the latest saved revision of one ordinary note, or an eligible deleted empty root folder, using its current version and a stable request_id. The entity must be on the board approved in this grant.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:z.object({board_id:boardId,entity_id:canvasId,
       expected_version:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER-1),
@@ -738,18 +738,18 @@ async function executePrivateMcp(
     });
 
   if (canWrite()) mcpServer.registerTool("delete_canvas_entity", {
-    description: "Delete a node/link by UUID with a current version check. Destructive action. FOLDER_NOT_EMPTY means move or delete children first. For one ordinary root note with exactly one fully attached root connector, explicit incident_link ID/version approval atomically retains both for revision restore. Without it ENTITY_HAS_LINKS means delete incident links first.",
+    description: "Delete a node/link by UUID with a current version check. Destructive action. FOLDER_NOT_EMPTY means move or delete children first. For an ordinary root note with one fully attached root connector, incident_link approves its exact ID/version. For exactly two connectors to distinct ordinary root peers, incident_links approves both IDs/versions. Approved complete sets are retained atomically for revision restore. Without approval, ENTITY_HAS_LINKS means delete incident links first.",
     annotations: { readOnlyHint: false, destructiveHint: true },
     inputSchema: z.object({
       board_id: boardId, entity_id: canvasId,
-      expected_version: z.number().int().positive(),incident_link:linkedDeletionTarget.optional(),
+      expected_version: z.number().int().positive(),incident_link:linkedDeletionTarget.optional(),incident_links:linkedDeletionTargets.optional(),
     }).strict(),
-  }, async ({ board_id, entity_id, expected_version,incident_link }) => withWriteLease(async()=>{
+  }, async ({ board_id, entity_id, expected_version,incident_link,incident_links }) => withWriteLease(async()=>{
     if (!admitted("board:write")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
     if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
     try {
       return output(await deleteCanvasEntity(db, {
-        boardId: board_id, actorId, id: entity_id, expectedVersion: expected_version,...(incident_link?{incidentLink:incident_link}:{}),beforeWriteSubmit,
+        boardId: board_id, actorId, id: entity_id, expectedVersion: expected_version,...(incident_link?{incidentLink:incident_link}:{}),...(incident_links?{incidentLinks:incident_links}:{}),beforeWriteSubmit,
       }));
     } catch (error) { return canvasFailure(error); }
   },undefined,{tool:"delete_canvas_entity"}));

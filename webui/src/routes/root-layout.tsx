@@ -4,6 +4,7 @@ import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-route
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/sidebar/app-sidebar"
 import { JazzWorkspaceSidebar } from "@/components/sidebar/jazz-workspace-sidebar"
+import { JazzTopicScopeProvider } from "@/features/newsfeed/api/jazz-topic-scope"
 import { useCopy } from "@/i18n"
 import { SidebarLabel } from "@/components/sidebar/sidebar-label"
 import { ThemeProvider } from '@/components/theme-provider'
@@ -21,6 +22,7 @@ import { getBillingPublicConfig } from '@/features/user-settings/api/billing'
 import { initConnectionState } from '@/features/connection/connection-state'
 import { OfflineOverlay } from '@/features/connection/offline-overlay'
 import { ConnectionIndicator } from '@/features/connection/connection-indicator'
+import { JazzDesktopConnectionIndicator } from '@/features/connection/jazz-desktop-connection-indicator'
 import { isTauri } from '@/platform'
 import { DesktopBrand, WindowControls } from '@/features/desktop/desktop-chrome'
 import { AuthGraphTexture } from '@/features/signin/components/auth-graph-texture'
@@ -32,7 +34,8 @@ export function RootLayout() {
   const accountRoute = /^\/(signin|signup|jazz-signin)\/?$/.test(pathname)
   const offlineRoute = pathname === "/offline" || pathname.startsWith("/offline/")
   const chatRoute = pathname === "/chats" || pathname.startsWith("/chats/")
-  const jazzRoute = chatRoute || offlineRoute || accountRoute || localWorkspaceRoute ||
+  const topicRoute = pathname === "/subscriptions" || pathname.startsWith("/subscriptions/")
+  const jazzRoute = topicRoute || chatRoute || offlineRoute || accountRoute || localWorkspaceRoute ||
     pathname.startsWith("/shared-view/") || pathname.startsWith("/share/join/") || pathname.startsWith("/jazz-invite/") ||
     pathname === "/boards" || pathname.startsWith("/boards/") ||
     pathname === "/settings" || pathname === "/settings/"
@@ -43,8 +46,8 @@ export function RootLayout() {
         <StyleDefaultsProvider>
           <JazzLocaleBootstrap active={!accountRoute&&!offlineRoute} pathname={pathname} />
           <div className="relative h-dvh w-full overflow-hidden bg-background">
-            {!accountRoute && (chatRoute || localWorkspaceRoute || pathname === "/boards" || pathname.startsWith("/boards/") || pathname === "/settings" || pathname === "/settings/") ?
-              <JazzWorkspace pathname={pathname} desktop={desktop} /> :
+            {!accountRoute && (topicRoute || chatRoute || localWorkspaceRoute || pathname === "/boards" || pathname.startsWith("/boards/") || pathname === "/settings" || pathname === "/settings/") ?
+              <JazzTopicScopeProvider active={topicRoute}><JazzWorkspace pathname={pathname} desktop={desktop} /></JazzTopicScopeProvider> :
               desktop ? (
                 <div className="flex h-full min-h-0 flex-col">
                   <div data-tauri-drag-region className="z-50 flex h-11 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar px-3 [.tauri-fullscreen_&]:hidden">
@@ -90,7 +93,7 @@ function JazzWorkspace({ pathname, desktop }: { pathname: string; desktop: boole
         {!presenting && <><SidebarTrigger aria-label={t("Toggle Sidebar")} /><DesktopBrand /></>}
         {!presenting && isLocalBoard && <Link to="/local" className="rounded-md border bg-background/80 px-3 py-2 text-xs font-medium backdrop-blur">← {t("Boards")}</Link>}
         {!presenting && isBoard && <Link to="/boards" className="rounded-md border bg-background/80 px-3 py-2 text-xs font-medium backdrop-blur">← {t("Boards")}</Link>}
-        <div className="ml-auto flex items-center self-stretch"><WindowControls /></div>
+        <div className="ml-auto flex items-center gap-2 self-stretch"><JazzDesktopConnectionIndicator /><WindowControls /></div>
       </div>
       <div className="flex min-h-0 w-full flex-1">{workspace}</div>
     </> : workspace}

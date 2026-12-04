@@ -4,6 +4,7 @@ import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGrou
 import { currentJazzIdentity, type JazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 import { listJazzDirectory, type JazzDirectoryBoard } from "@/features/board/jazz/jazz-board-directory"
 import { useLocalBoards } from "@/features/board/local/use-local-boards"
+import { JazzSubscriptionNavigation } from "@/features/newsfeed/components/jazz-subscription-navigation"
 import { JazzLogoutButton } from "@/features/signin/components/jazz-logout-button"
 import { ModeToggle } from "@/components/mode-toggle"
 import { useCopy } from "@/i18n"
@@ -139,6 +140,7 @@ export function JazzWorkspaceSidebar() {
           <SidebarGroupContent><SidebarMenu>
             <SidebarMenuItem><SidebarMenuButton onClick={goBoards} isActive={pathname==="/boards"}>{t("Boards")}</SidebarMenuButton></SidebarMenuItem>
             {session && <SidebarMenuItem><SidebarMenuButton onClick={() => {setOpenMobile(false); void navigate({to:"/chats"})}} isActive={pathname==="/chats" || pathname.startsWith("/chats/")}>{t("New chat")}</SidebarMenuButton></SidebarMenuItem>}
+            <JazzSubscriptionNavigation signedIn={!!session}/>
             <SidebarMenuItem><SidebarMenuButton onClick={() => { setOpenMobile(false); void navigate({to:"/local"}) }} isActive={pathname==="/local" || pathname==="/local/"}>{t("Local boards")}</SidebarMenuButton></SidebarMenuItem>
             <SidebarMenuItem><SidebarMenuButton onClick={() => { setOpenMobile(false); void navigate({to:"/install"}) }} isActive={pathname==="/install" || pathname==="/install/"}><InstallAppIcon />{t("Install app")}</SidebarMenuButton></SidebarMenuItem>
             {session && <SidebarMenuItem><SidebarMenuButton onClick={() => { setOpenMobile(false); void navigate({to:"/settings"}) }} isActive={pathname==="/settings"}>

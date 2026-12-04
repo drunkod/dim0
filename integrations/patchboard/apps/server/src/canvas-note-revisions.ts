@@ -3,7 +3,7 @@ import {PersistedWriteRejectedError,WriteWaitTimeoutError,type Db} from "jazz-to
 import { app } from "@patchboard/jazz-schema";
 import { uuidFromHash,CanvasPatchCommitUnknown } from "./canvas-commit-identity.ts";
 import {
-  checkAccess, jazzCanvasStorageId, projectCanvasEntity, validateCanvasPayload,
+  checkAccess, canvasEntityIdPattern, jazzCanvasStorageId, projectCanvasEntity, validateCanvasPayload,
   CanvasConflict, CanvasInvalid, CanvasPermissionDenied,
   validateCanvasCreatePlacement,type CanvasEntity,type CanvasPayload,
 } from "./canvas-entity-service.ts";
@@ -22,6 +22,29 @@ function isRevisionNote(entity: CanvasEntity): boolean {
     (!Array.isArray(style.groupIds)||style.groupIds.length===0);
 }
 type RevisionTx=Parameters<Parameters<Db["serializableTransaction"]>[0]>[0];
+/** Only explicitly deleted, ordinary empty root folders enter this slice.
+ * Keep folder edits, nested/grouped folders and asset/runtime state outside it. */
+function isRootFolderRevision(entity:CanvasEntity):boolean{
+  const p=entity.payload,style=p.style;
+  return entity.kind==="node"&&p.type==="note"&&!!style&&typeof style==="object"&&!Array.isArray(style)&&style.type==="folder"&&
+    p.parentId==null&&!Object.hasOwn(p,"sheetParentId")&&
+    (style.groupIds===undefined||(Array.isArray(style.groupIds)&&style.groupIds.length===0))&&
+    Number.isSafeInteger(entity.version)&&entity.version>0&&entity.version<Number.MAX_SAFE_INTEGER-1&&
+    !/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(p));
+}
+/** No surviving child, connector, or incompatible sidecar may depend on the
+ * deleted folder. Recheck inside the same transaction before retaining or restoring. */
+async function assertEmptyFolderReferences(tx:RevisionTx,entity:CanvasEntity){
+  const key=jazzCanvasStorageId(entity.id);
+  const matches=(value:unknown)=>typeof value==="string"&&canvasEntityIdPattern.test(value)&&jazzCanvasStorageId(value)===key;
+  for(const row of await tx.all(app.canvasEntities.where({boardId:entity.boardId,deleted:false}))){
+    if(row.id===key)continue;
+    const other=projectCanvasEntity(row),p=other.payload;
+    if(matches(p.parentId)||matches(p.sheetParentId)||(other.kind==="link"&&(matches(p.source)||matches(p.target))))throw new CanvasConflict();
+  }
+  if(await tx.one(app.canvasDocumentTexts.where({id:key}))||await tx.one(app.appletStates.where({id:key})))throw new CanvasConflict();
+}
+
 // No schema change: ordinary history keeps its original raw payload shape.
 // Only a deleted ordinary note in exactly one group uses the private tagged
 // snapshot envelope. Capture all live peer identities and their exact records
@@ -39,6 +62,7 @@ const stableRevisionValue=(value:unknown):unknown=>Array.isArray(value)?value.ma
 const revisionDigest=(value:unknown)=>createHash("sha256").update(JSON.stringify(stableRevisionValue(value))).digest("hex");
 type RevisionPeer={id:string;version:number;updatedBy:string;digest:string};
 type LinkedDeletion={link:RevisionPeer;peer:RevisionPeer};
+type LinkedDeletionSnapshot=LinkedDeletion|{links:LinkedDeletion[]};
 const ordinaryTypes=new Set(["rectangle","text","ellipse","diamond","soft-diamond","tag","layered-circle","layered-rectangle","thought-cloud","capsule","layered-diamond"]);
 const ordinaryRoot=(entity:CanvasEntity)=>isRevisionNote(entity)&&entity.payload.parentId==null&&
   ordinaryTypes.has(String((entity.payload.style as {type?:unknown})?.type))&&Number.isSafeInteger(entity.version)&&
@@ -131,23 +155,26 @@ export async function reserveRecreatedCanvasId(tx:RevisionTx,boardId:string,kind
 /** Append a pre-mutation snapshot in the same transaction, or fence a type or
  * hierarchy transition which cannot be restored by a single-note operation. */
 export async function recordNoteRevision(
-  tx:RevisionTx, entity:CanvasEntity, actorId:string, deleted:boolean,nextPayload?:CanvasPayload,linked?:LinkedDeletion,
+  tx:RevisionTx, entity:CanvasEntity, actorId:string, deleted:boolean,nextPayload?:CanvasPayload,linked?:LinkedDeletionSnapshot,allowEmptyFolderDeletion=false,
 ):Promise<boolean>{
   const entityId=jazzCanvasStorageId(entity.id);
   const head=await tx.one(app.canvasNoteRevisionHeads.where({id:entityId}));
   if(head&&(head.boardId!==entity.boardId||head.deleted))throw new CanvasPermissionDenied();
   if(head&&head.lastVersion!==entity.version)throw new CanvasConflict();
   if(linked&&(!deleted||!ordinaryRoot(entity)))throw new CanvasInvalid("Unsupported linked note revision");
-  const groupedPeers=deleted&&!isRevisionNote(entity)?await groupedDeletionPeers(tx,entity):null;
-  const supported=isRevisionNote(entity)||groupedPeers!==null;
+  const emptyFolder=deleted&&allowEmptyFolderDeletion&&!linked&&isRootFolderRevision(entity);
+  if(emptyFolder)await assertEmptyFolderReferences(tx,entity);
+  const groupedPeers=deleted&&!emptyFolder&&!isRevisionNote(entity)?await groupedDeletionPeers(tx,entity):null;
+  const supported=isRevisionNote(entity)||groupedPeers!==null||emptyFolder;
   const compatible=deleted||!nextPayload||(isRevisionNote({...entity,payload:nextPayload})&&
     (entity.payload.parentId??null)===(nextPayload.parentId??null));
   if(!supported&&!head)return false;
   const sequence=head?.nextSequence??1;
   if(supported&&compatible){
-    if(groupedPeers)await clearHistory(tx,entity.boardId,entityId);
-    const snapshot=linked?{kind:"linked-deletion-v1",payload:entity.payload,...linked}:
-      groupedPeers?{kind:"grouped-deletion-v1",payload:entity.payload,peers:groupedPeers}:entity.payload;
+    if(groupedPeers||emptyFolder)await clearHistory(tx,entity.boardId,entityId);
+    const snapshot=linked?{kind:"links" in linked?"linked-deletion-v2":"linked-deletion-v1",payload:entity.payload,...linked}:
+      groupedPeers?{kind:"grouped-deletion-v1",payload:entity.payload,peers:groupedPeers}:
+      emptyFolder?{kind:"empty-folder-deletion-v1",payload:entity.payload}:entity.payload;
     tx.insert(app.canvasNoteRevisions,{boardId:entity.boardId,entityId,sequence,snapshotVersion:entity.version,
       snapshot,previousWriter:entity.updatedBy,savedBy:actorId,consumed:false},
       {id:uuidFromHash("dim0:note-revision:v1",entity.boardId,entityId,String(sequence))});
@@ -180,7 +207,7 @@ export function noteRestoreOperationIdentity(input: {
   };
 }
 
-/** Restore the latest unconsumed ordinary-note snapshot under current editor access. */
+/** Restore the latest admitted note or empty-folder deletion snapshot under current editor access. */
 export async function restoreLatestNoteRevision(db: Db, input: {
   boardId: string; actorId: string; id: string; expectedVersion: number; requestId: string;
 }, options: { beforeWriteSubmit?: () => void } = {}) {
@@ -215,15 +242,31 @@ export async function restoreLatestNoteRevision(db: Db, input: {
     if (!revision) throw new CanvasRevisionNotFound();
     const saved=revision.snapshot as CanvasPayload;
     const grouped=!!saved&&!Object.hasOwn(saved,"id")&&saved.kind==="grouped-deletion-v1";
-    const linked=!!saved&&!Object.hasOwn(saved,"id")&&saved.kind==="linked-deletion-v1";
-    const payload = structuredClone(grouped||linked?saved.payload:saved) as CanvasPayload;
+    const linkedV2=!!saved&&!Object.hasOwn(saved,"id")&&saved.kind==="linked-deletion-v2";
+    const linked=linkedV2||!!saved&&!Object.hasOwn(saved,"id")&&saved.kind==="linked-deletion-v1";
+    const emptyFolder=!!saved&&!Object.hasOwn(saved,"id")&&saved.kind==="empty-folder-deletion-v1";
+    const payload = structuredClone(grouped||linked||emptyFolder?saved.payload:saved) as CanvasPayload;
     validateCanvasPayload(input.boardId, "node", payload);
     const savedEntity:CanvasEntity={id:input.id,boardId:input.boardId,kind:"node",payload,version:revision.snapshotVersion,updatedBy:revision.previousWriter};
     if(payload.id!==input.id||payload.type!=="note")throw new CanvasInvalid("Incompatible note revision");
-    let retainedLink:CanvasEntity|undefined;
+    const retainedLinks:CanvasEntity[]=[];
     if(linked){
       if(live||!head.deleted||row.updatedBy!==revision.savedBy||revisionDigest(row.payload)!==revisionDigest(payload))throw new CanvasConflict();
-      retainedLink=await linkedRestore(tx,savedEntity,saved,revision.savedBy);
+      if(linkedV2){
+        if(!Array.isArray(saved.links)||saved.links.length!==2)throw new CanvasConflict();
+        const linkIds=new Set<string>(),peerIds=new Set<string>();
+        for(const item of saved.links){
+          if(!item||typeof item!=="object"||Array.isArray(item))throw new CanvasConflict();
+          const linkRef=readRevisionReference(item.link),peerRef=readRevisionReference(item.peer);
+          linkIds.add(jazzCanvasStorageId(linkRef.id));peerIds.add(jazzCanvasStorageId(peerRef.id));
+          retainedLinks.push(await linkedRestore(tx,savedEntity,item,revision.savedBy));
+        }
+        if(linkIds.size!==2||peerIds.size!==2)throw new CanvasConflict();
+      }else retainedLinks.push(await linkedRestore(tx,savedEntity,saved,revision.savedBy));
+    }else if(emptyFolder){
+      if(live||!head.deleted||!isRootFolderRevision(savedEntity)||currentVersion!==revision.snapshotVersion+1||
+        row.updatedBy!==revision.savedBy||revisionDigest(row.payload)!==revisionDigest(payload))throw new CanvasConflict();
+      await assertEmptyFolderReferences(tx,savedEntity);
     }else if(grouped){
       if(live||!head.deleted||payload.version!==revision.snapshotVersion||
         !Array.isArray(saved.peers)||!restorableGroupId(savedEntity))throw new CanvasRevisionNotFound();
@@ -241,7 +284,7 @@ export async function restoreLatestNoteRevision(db: Db, input: {
     const entity = { id: input.id, boardId: input.boardId, kind: "node" as const, payload: restored, version, updatedBy: input.actorId };
     options.beforeWriteSubmit?.();
     tx.update(app.canvasEntities,entityId,{payload:restored,version,updatedBy:input.actorId,deleted:false});
-    if(retainedLink){
+    for(const retainedLink of retainedLinks){
       const linkVersion=retainedLink.version+1;
       tx.update(app.canvasEntities,jazzCanvasStorageId(retainedLink.id),{payload:{...retainedLink.payload,version:linkVersion},
         version:linkVersion,updatedBy:input.actorId,deleted:false});

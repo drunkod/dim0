@@ -1,0 +1,14 @@
+{
+  "threadId": "973da00e-2c55-49a8-ade5-27fb4887786f",
+  "boardId": "01a240c4-8f63-7db2-a859-23fb2407aa64",
+  "entityId": "fb426b76-3943-4600-8e19-efd2b1af603f",
+  "chunkId": "2c5759c7ee98482584cb364d71c7f73f#0",
+  "independentPasskey": true,
+  "exactAssociation": true,
+  "exactMessagesAndTrace": true,
+  "searchReadEditDocTrace": true,
+  "renameOnSecond": true,
+  "deleteOnSecond": true,
+  "boardAndDocumentUnchangedByThreadDelete": true,
+  "scriptedProvider": true
+}

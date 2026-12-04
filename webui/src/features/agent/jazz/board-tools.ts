@@ -250,15 +250,16 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name: "delete_canvas_entity",
-      description: "Delete a node or link using its current version and explicit approval. Nonempty folders cannot be deleted. For one ordinary root note with exactly one fully attached root connector, supply incident_link ID and version to retain both for revision restore. Otherwise delete incident links first. Read both records before approval.",
-      parameters: z.object({ entity_id: entityId, expected_version: z.number().int().positive(), incident_link:z.object({entity_id:entityId,expected_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER-2)}).strict().optional() }).strict(),
-      run: async ({ entity_id, expected_version, incident_link }, ctx) => {
+      description: "Delete a node or link using its current version and explicit approval. Nonempty folders cannot be deleted. For an ordinary root note with one fully attached root connector, supply incident_link ID and version. For exactly two connectors to distinct ordinary root peers, supply both IDs and versions in incident_links. Read all records before approval. Other incident sets require deleting the links first.",
+      parameters: z.object({ entity_id: entityId, expected_version: z.number().int().positive(), incident_link:z.object({entity_id:entityId,expected_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER-2)}).strict().optional(), incident_links:z.array(z.object({entity_id:entityId,expected_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER-2)}).strict()).length(2).optional() }).strict(),
+      run: async ({ entity_id, expected_version, incident_link, incident_links }, ctx) => {
         checkScope()
-        if (!ctx.confirmTool || await ctx.confirmTool({ name: "delete_canvas_entity", args: { entity_id, expected_version,...(incident_link?{incident_link}:{}) } }) === "deny")
+        if(incident_link&&incident_links)return {error:"INVALID_INCIDENT_APPROVAL"}
+        if (!ctx.confirmTool || await ctx.confirmTool({ name: "delete_canvas_entity", args: { entity_id, expected_version,...(incident_link?{incident_link}:{}),...(incident_links?{incident_links}:{}) } }) === "deny")
           return { error: "user_declined" }
         checkScope()
         try {
-          return await deleteJazzCanvasEntity(boardId, entity_id, expected_version,incident_link)
+          return await deleteJazzCanvasEntity(boardId, entity_id, expected_version,incident_link,incident_links)
         } catch (error) {
           if (error instanceof JazzCanvasApiError && error.code) return { error: error.code }
           throw error
@@ -273,7 +274,7 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
         request_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/) }).strict(),
       run: async (input, ctx) => {
         checkScope()
-        if (!ctx.confirmTool || await ctx.confirmTool({ name: "delete_sheet_subtree", args: input as unknown as Record<string, unknown> }) !== "once")
+        if (!ctx.confirmTool || await ctx.confirmTool({ name: "delete_sheet_subtree", args: input }) !== "once")
           return { error: "user_declined" }
         checkScope()
         return deleteJazzSheetSubtree(boardId, input)
@@ -356,7 +357,7 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name: "restore_latest_note_revision",
-      description: "Restore the latest saved revision of one ordinary note. Read its current version first and reuse the request ID for identical retries.",
+      description: "Restore the latest saved revision of one ordinary note, or an eligible deleted empty root folder. Use its current version and reuse the request ID for identical retries.",
       parameters: z.object({
         entity_id: entityId, expected_version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1),
         request_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),

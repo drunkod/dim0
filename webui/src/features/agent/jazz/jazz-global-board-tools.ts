@@ -10,7 +10,7 @@ export const globalBoardWritable = (role: string) =>
  * No global chat may use a board from the canvas store or model arguments. */
 export function globalBoardTools(boardId: string, role: string, guard: (write: boolean) => Promise<void>): Tool[] {
   return jazzBoardTools(boardId, null, globalBoardWritable(role), () => {}).filter(
-    tool => tool.name === "search_notes" || tool.name === "get_canvas_entity" || tool.name === "edit_note",
+    tool => tool.name === "doc_search" || tool.name === "search_notes" || tool.name === "get_canvas_entity" || tool.name === "edit_note",
   ).map(tool => ({
     ...tool,
     run: async (args, ctx) => {

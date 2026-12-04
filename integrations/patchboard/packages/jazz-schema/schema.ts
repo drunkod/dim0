@@ -91,6 +91,17 @@ export const schema = s.defineSchema({
   boardDeletionReceipts: s.table({
     boardId: s.uuid(), actorId: s.uuid(), requestId: s.string(), timestamp: s.float(),
   }).indexOnly(["actorId", "requestId"]),
+  /** Server-only fresh-account topic subscription metadata. Newsletter state is not fabricated. */
+  topicSubscriptions:s.table({
+    accountId:s.uuid(),subscriptionId:s.string(),topic:s.string(),rawDescription:s.string(),
+    createdAtEpochMs:s.float(),updatedAtEpochMs:s.float(),
+    version:s.int().default(1),deleted:s.boolean().default(false),createFingerprint:s.string().default(""),
+  }).indexOnly(["accountId"]),
+  /** Immutable edit/delete receipts; no copied topic text. */
+  topicSubscriptionReceipts:s.table({
+    accountId:s.uuid(),subscriptionId:s.string(),requestId:s.string(),fingerprint:s.string(),
+    committedVersion:s.int(),deleted:s.boolean(),
+  }).indexOnly(["accountId","subscriptionId","requestId"]),
   /** Server-only private assistant threads, adoption receipts and revision history. */
   assistantChatThreads: s.table({
     accountId:s.uuid(),scopeKey:s.string(),label:s.string(),version:s.int(),nextOrder:s.int(),
@@ -403,6 +414,8 @@ export const permissions = definePermissions({
   baseMemberships: { read: false, insert: false, update: false, delete: false },
   workspaceOwnerSets: { read: false, insert: false, update: false, delete: false },
   workspaceAccountReceipts: { read: false, insert: false, update: false, delete: false },
+  topicSubscriptions: { read: false, insert: false, update: false, delete: false },
+  topicSubscriptionReceipts: { read: false, insert: false, update: false, delete: false },
   assistantChatThreads: { read: false, insert: false, update: false, delete: false },
   assistantChatMessages: { read: false, insert: false, update: false, delete: false },
   assistantChatReceipts: { read: false, insert: false, update: false, delete: false },

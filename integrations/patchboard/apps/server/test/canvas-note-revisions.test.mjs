@@ -206,3 +206,142 @@ for(const changed of ["none","peer-edit","peer-delete","other-link","stale-link"
     }
   }finally{await server.close();await rm(path,{recursive:true,force:true});}
 });
+
+// Exactly two explicitly approved fully attached root connectors, with
+// distinct ordinary surviving endpoints. The legacy one-link path remains.
+for(const scenario of ["none","stale-second","duplicate","missing","wrong-second","peer-edit","peer-delete","third-link"])test("two-connector linked revision: "+scenario,async()=>{
+  const path=await mkdtemp(join(tmpdir(),"dim0-two-link-revision-"));
+  const open=()=>createJazz({app,permissions:privatePermissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  let server=await open();
+  const boardId=uid(),actorId=uid(),viewer=uid(),id=uid(),a=uid(),b=uid(),l1=uid(),l2=uid();
+  const db=()=>server.db;
+  const note=(id,body)=>({id,graphUid:boardId,type:"note",version:1,label:{markdown:body},content:{markdown:body},style:{type:"rectangle"},properties:{nodePosition:{type:"position",position:{x:12,y:34}},nodeSize:{type:"size",size:{width:320,height:180}}}});
+  const link=(id,source,target)=>({id,graphUid:boardId,type:"link",version:1,source,target,style:{pathStyle:"straight"},label:{markdown:id},properties:{}});
+  const get=entityId=>getCanvasEntity(db(),boardId,viewer,entityId);
+  const snap=async()=>Promise.all([app.canvasEntities,app.canvasNoteRevisions,app.canvasNoteRevisionHeads,app.canvasNoteRestoreReceipts,app.canvasBatchReceipts].map(async table=>(await db().all(table.where({boardId}))).sort((a,b)=>a.id.localeCompare(b.id))));
+  const approvals=[{entity_id:l2,expected_version:1},{entity_id:l1,expected_version:1}];
+  const remove=(incidentLinks,actor=actorId)=>deleteCanvasEntity(db(),{boardId,actorId:actor,id,expectedVersion:1,incidentLinks});
+  const restore=(requestId,actor=actorId)=>restoreLatestNoteRevision(db(),{boardId,actorId:actor,id,expectedVersion:2,requestId});
+  try{
+    await db().insert(app.boards,{title:"Two connectors",ownerId:actorId},{id:boardId}).wait({tier:"global"});
+    await db().insert(app.boardMembers,{boardId,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    const original=await createCanvasEntity(db(),{boardId,actorId,kind:"node",payload:note(id,"Original")});
+    const peerA=await createCanvasEntity(db(),{boardId,actorId,kind:"node",payload:note(a,"A")});
+    const peerB=await createCanvasEntity(db(),{boardId,actorId,kind:"node",payload:note(b,"B")});
+    const first=await createCanvasEntity(db(),{boardId,actorId,kind:"link",payload:link(l1,id,a)});
+    const second=await createCanvasEntity(db(),{boardId,actorId,kind:"link",payload:link(l2,b,id)});
+    const initial=await snap();
+    await assert.rejects(()=>deleteCanvasEntity(db(),{boardId,actorId,id,expectedVersion:1}),/ENTITY_HAS_LINKS/);
+    await assert.rejects(()=>remove(approvals,viewer),CanvasPermissionDenied);
+    await assert.rejects(()=>deleteCanvasEntity(db(),{boardId,actorId,id,expectedVersion:1,incidentLink:approvals[0],incidentLinks:approvals}),/Invalid incident connector approval/);
+    assert.deepEqual(await snap(),initial);
+    if(scenario==="third-link")await createCanvasEntity(db(),{boardId,actorId,kind:"link",payload:link(uid(),id,a)});
+    if(["stale-second","duplicate","missing","wrong-second","third-link"].includes(scenario)){
+      const before=await snap(),bad=scenario==="stale-second"?[approvals[0],{...approvals[1],expected_version:2}]:scenario==="duplicate"?[approvals[0],approvals[0]]:scenario==="missing"?[approvals[0]]:scenario==="wrong-second"?[approvals[0],{entity_id:uid(),expected_version:1}]:approvals;
+      await assert.rejects(()=>remove(bad),scenario==="duplicate"||scenario==="missing"?/Invalid incident connector approval/:CanvasConflict);
+      assert.deepEqual(await snap(),before);return;
+    }
+    assert.deepEqual(await remove(approvals),{id,deleted:true});
+    for(const entityId of [id,l1,l2])assert.equal(await get(entityId),null);
+    assert.deepEqual(await get(a),peerA);assert.deepEqual(await get(b),peerB);
+    const hidden=await snap();assert.equal(hidden[0].filter(row=>row.deleted).length,3);
+    const envelope=hidden[1].find(row=>row.snapshot.kind==="linked-deletion-v2")?.snapshot;
+    assert.ok(envelope);assert.deepEqual(envelope.links.map(entry=>entry.link.id),[l1,l2].sort((a,b)=>a.localeCompare(b)));
+    if(scenario==="peer-edit")await patchCanvasMarkdown(db(),{boardId,actorId,id:b,expectedVersion:1,requestId:uid(),patch:{content_markdown:"Competing endpoint edit"}});
+    if(scenario==="peer-delete")await deleteCanvasEntity(db(),{boardId,actorId,id:b,expectedVersion:1});
+    await server.close();server=await open();
+    const before=await snap(),requestId=uid();
+    await assert.rejects(()=>restore(requestId,viewer),CanvasPermissionDenied);assert.deepEqual(await snap(),before);
+    if(scenario!=="none"){
+      await assert.rejects(()=>restore(requestId),CanvasConflict);
+      assert.deepEqual(await snap(),before);
+      for(const entityId of [id,l1,l2])assert.equal(await get(entityId),null);
+      return;
+    }
+    const restored=await restore(requestId);
+    assert.deepEqual(restored.entity,{...original,payload:{...original.payload,version:3},version:3});
+    assert.deepEqual(await get(id),restored.entity);
+    for(const value of [first,second])assert.deepEqual(await get(value.id),{...value,payload:{...value.payload,version:3},version:3});
+    assert.deepEqual(await get(a),peerA);assert.deepEqual(await get(b),peerB);
+    const committed=await snap();assert.deepEqual(await restore(requestId),{...restored,replayed:true});
+    assert.deepEqual(await snap(),committed);
+    await assert.rejects(()=>restore(uid()),CanvasConflict);assert.deepEqual(await snap(),committed);
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
+});
+
+test("empty root folder deletion: same-ID restore, replay, nonempty guard and recreation",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"dim0-empty-folder-revision-"));
+  const open=()=>createJazz({app,permissions:privatePermissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  let server=await open();
+  const boardId=uid(),actorId=uid(),viewer=uid(),id=uid(),childId=uid(),peerId=uid();
+  const folder={id,graphUid:boardId,type:"note",version:1,label:{markdown:"Saved folder"},style:{type:"folder",groupIds:[]},properties:{nodePosition:{type:"position",position:{x:12,y:34}},nodeSize:{type:"size",size:{width:170,height:180}}}};
+  const note=(id,extra={})=>({id,graphUid:boardId,type:"note",version:1,label:{markdown:"Note"},content:{markdown:"Body"},style:{type:"rectangle"},properties:{},...extra});
+  const create=(payload)=>createCanvasEntity(server.db,{boardId,actorId,kind:"node",payload});
+  const get=id=>getCanvasEntity(server.db,boardId,viewer,id);
+  const remove=(id,expectedVersion)=>deleteCanvasEntity(server.db,{boardId,actorId,id,expectedVersion});
+  const restore=(expectedVersion,requestId=uid(),actor=actorId)=>restoreLatestNoteRevision(server.db,{boardId,actorId:actor,id,expectedVersion,requestId});
+  const snap=async()=>Promise.all([app.canvasEntities,app.canvasNoteRevisionHeads,app.canvasNoteRevisions,app.canvasNoteRestoreReceipts].map(async table=>(await server.db.all(table.where({boardId}))).sort((a,b)=>a.id.localeCompare(b.id))));
+  try{
+    await server.db.insert(app.boards,{title:"Empty folder revision",ownerId:actorId},{id:boardId}).wait({tier:"global"});
+    await server.db.insert(app.boardMembers,{boardId,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    const original=await create(folder),peer=await create(note(peerId));
+    await assert.rejects(()=>restore(1),CanvasRevisionNotFound);
+    await create(note(childId,{parentId:id}));
+    const full=await snap();await assert.rejects(()=>remove(id,1),/FOLDER_NOT_EMPTY/);assert.deepEqual(await snap(),full);
+    await remove(childId,1);
+    await remove(id,1);assert.equal(await get(id),null);
+    const tombstone=await server.db.one(app.canvasEntities.where({id}));
+    assert.equal(tombstone?.deleted,true);assert.equal(tombstone.version,2);assert.deepEqual(tombstone.payload,original.payload);
+    const head=await server.db.one(app.canvasNoteRevisionHeads.where({id}));assert.equal(head.deleted,true);assert.equal(head.lastVersion,2);
+    const deleted=await snap();
+    await assert.rejects(()=>restore(1),CanvasConflict);
+    await assert.rejects(()=>restore(2,uid(),viewer),CanvasPermissionDenied);
+    assert.deepEqual(await snap(),deleted);
+    await server.close();server=await open();
+    const requestId=uid(),revived=await restore(2,requestId);
+    assert.equal(revived.replayed,false);assert.equal(revived.entity.id,id);assert.equal(revived.entity.version,3);
+    assert.deepEqual(revived.entity.payload,{...original.payload,version:3});
+    assert.equal(revived.entity.updatedBy,actorId);assert.deepEqual(await get(id),revived.entity);assert.deepEqual(await get(peerId),peer);
+    const restored=await snap();
+    assert.deepEqual(await restore(2,requestId),{...revived,replayed:true});
+    await assert.rejects(()=>restore(2),CanvasConflict);
+    assert.deepEqual(await snap(),restored);
+    await remove(id,3);
+    const recreated=await create({...folder,label:{markdown:"New incarnation"}});
+    assert.equal(recreated.version,5);
+    await assert.rejects(()=>restore(5),CanvasRevisionNotFound);
+    await assert.rejects(()=>restore(2,requestId),CanvasConflict);
+    assert.deepEqual(await get(id),recreated);
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
+});
+
+test("empty root folder restore refuses dangling references and a full folder layer atomically",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"dim0-folder-revision-conflict-"));
+  const server=await createJazz({app,permissions:privatePermissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  const boardId=uid(),actorId=uid(),id=uid(),foreignId=uid();
+  const folder=id=>({id,graphUid:boardId,type:"note",version:1,label:{markdown:"Folder"},style:{type:"folder"},properties:{}});
+  const create=payload=>createCanvasEntity(server.db,{boardId,actorId,kind:"node",payload});
+  const restore=()=>restoreLatestNoteRevision(server.db,{boardId,actorId,id,expectedVersion:2,requestId:uid()});
+  const snap=async()=>Promise.all([app.canvasEntities,app.canvasNoteRevisionHeads,app.canvasNoteRevisions,app.canvasNoteRestoreReceipts].map(async table=>(await server.db.all(table.where({boardId}))).sort((a,b)=>a.id.localeCompare(b.id))));
+  try{
+    await server.db.insert(app.boards,{title:"Folder conflicts",ownerId:actorId},{id:boardId}).wait({tier:"global"});
+    await create(folder(id));
+    await deleteCanvasEntity(server.db,{boardId,actorId,id,expectedVersion:1});
+    // Seed a test-only inconsistent surviving reference directly. Normal
+    // placement and link APIs refuse a reference to a deleted folder.
+    for(const [kind,extra] of [["node",{parentId:id.replaceAll("-","")}],["link",{source:id,target:""}]]){
+      const refId=uid(),payload={id:refId,graphUid:boardId,type:kind==="link"?"link":"note",version:1,style:{type:"rectangle"},properties:{},...extra};
+      await server.db.insert(app.canvasEntities,{boardId,kind,payload,version:1,updatedBy:actorId},{id:refId}).wait({tier:"global"});
+      const before=await snap();await assert.rejects(restore,CanvasConflict);assert.deepEqual(await snap(),before);
+      await server.db.delete(app.canvasEntities,refId).wait({tier:"global"});
+    }
+    await server.db.insert(app.boards,{title:"Foreign",ownerId:actorId},{id:foreignId}).wait({tier:"global"});
+    await assert.rejects(()=>createCanvasEntity(server.db,{boardId:foreignId,actorId,kind:"node",payload:{...folder(id),graphUid:foreignId}}),CanvasPermissionDenied);
+    const ids=Array.from({length:10},()=>uid());
+    for(const other of ids)await create(folder(other));
+    const full=await snap();await assert.rejects(restore,/Maximum folders per layer reached/);assert.deepEqual(await snap(),full);
+    await deleteCanvasEntity(server.db,{boardId,actorId,id:ids[0],expectedVersion:1});
+    const result=await restore();assert.equal(result.entity.id,id);assert.equal(result.entity.version,3);
+    assert.equal((await server.db.all(app.canvasEntities.where({boardId,deleted:false}))).length,10);
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
+});

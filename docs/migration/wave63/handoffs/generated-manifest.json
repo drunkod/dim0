@@ -1,0 +1,8 @@
+{
+  "integrations/patchboard/packages/jazz-schema/jazz.app.json": "d74e04509323bbcda8ba48a634b20ba00d22de413b2783896499697004d67faa",
+  "integrations/patchboard/packages/jazz-schema/jazz.generated.ts": "2c6e2982a9074dd6c89e4ec64affecc303d79a786e233c1dc297454ef7d72218",
+  "integrations/patchboard/packages/jazz-schema/jazz.permissions.json": "de2534ff7ae7992708ad6a49037700f5f81afe22005b43e8fcc5ce40107971fb",
+  "integrations/patchboard/packages/jazz-schema/migrations/20261204T104148-wave63-topic-mutations-20345e4dee8f-60aa6279da5c.ts": "c9ec68dcabd8402b0a0a06b507bd3f26c2ac58f695d17899461dcc0c99a25c0a",
+  "integrations/patchboard/packages/jazz-schema/migrations/snapshots/20261204T104148-60aa6279da5c.json": "ea34364f0925e498747b1ae4f510582cea3d4a8e00b97455d9112d3e6b79d68a",
+  "integrations/patchboard/packages/jazz-schema/private.permissions.json": "f61484e6f253fb3655eaa1dcb21c9917b48dec7192171bddc39889a25d5bf575"
+}

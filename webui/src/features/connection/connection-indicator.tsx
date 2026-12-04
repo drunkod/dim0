@@ -1,5 +1,6 @@
 import { WifiSlashIcon } from "@/components/icons"
 import { useConnectionStatus } from "./connection-state"
+import type { ConnectionStatus } from "./connection-detector"
 
 
 /**
@@ -9,8 +10,9 @@ import { useConnectionStatus } from "./connection-state"
  * paused. Self-gating — a no-op online, and online is the default until the
  * detector (authed sessions only) reports otherwise.
  */
-export const ConnectionIndicator = () => {
-  const status = useConnectionStatus()
+export const ConnectionIndicator = ({status: supplied}: {status?:ConnectionStatus} = {}) => {
+  const observed = useConnectionStatus()
+  const status = supplied ?? observed
   if (status !== "offline") return null
 
   return (

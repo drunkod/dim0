@@ -2,11 +2,12 @@ import { deleteSheetSubtreeInput, deleteSheetSubtree } from "./canvas-sheet-subt
 import { createSheetChildInput, createSheetChild } from "./canvas-sheet-child.ts";
 import {createAssistantThread,listAssistantThreads,readAssistantThread,mutateAssistantThread,AssistantThreadConflict,AssistantThreadInvalid} from "./assistant-chat-threads.ts";
 import {listAssistantMemory,mutateAssistantMemory,memoryCommandSchema,AssistantMemoryConflict} from "./assistant-memory.ts";
-import {codeInput,codeServiceCapabilities,runConfiguredCode,CodeServiceError} from "./assistant-code-service.ts";
+import {assistantCodeRequest} from "./assistant-code-route.ts";
 import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoptionImagesSchema,BoardAdoptionConflict} from "./board-adoption.ts";
 import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
-import {folderNestedAdoptionTailId} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
+import {folderNestedAdoptionTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {deletePrivateBoard} from "./board-deletion.ts";
+import {createTopicSubscription,listTopicSubscriptions,mutateTopicSubscription,TopicSubscriptionConflict} from "./topic-subscriptions.ts";
 import {revokeGrantWithReceipt,GrantDrainPending} from "./account-adapters/grant-admission.ts";
 import { readGenerationSnapshot } from "./canvas-generation.ts";
 import {restoreLatestNoteRevision,CanvasRevisionNotFound} from "./canvas-note-revisions.ts";
@@ -48,7 +49,7 @@ import { claimBearerInvitation } from "./account-adapters/bearer-invitation-clai
 import { BoardRoleChangeError } from "@patchboard/account-domain/native-board-member";
 import {
   canvasEntityIdPattern, canvasBoardRole, getCanvasEntity, createCanvasEntity,
-  updateCanvasEntity, deleteCanvasEntity, linkedDeletionTarget,
+  updateCanvasEntity, deleteCanvasEntity, linkedDeletionTarget, linkedDeletionTargets,
   CanvasPermissionDenied, CanvasConflict, CanvasInvalid, CanvasHierarchyConflict, type CanvasPayload,
 } from "./canvas-entity-service.ts";
 import { getSharedAppletState, saveSharedAppletState, getSharedMiniAppState, saveSharedMiniAppState } from "./applet-state-service.ts";
@@ -140,6 +141,12 @@ export async function privateBoardRequest(
     }
   }
   if (!session) return json({ error: "Sign in required" }, 401);
+  // Global web clients fence the initiating account in addition to the session.
+  // Existing board clients that do not send this optional header are unchanged.
+  if(pathname.startsWith("/patchboard-private/api/assistant-web/")){
+    const expected=request.headers.get("x-expected-account-id");
+    if(expected!==null&&expected!==await jazzAccountFor(session.user.id))return json({error:"ACCOUNT_CHANGED"},403);
+  }
   if (pathname === "/patchboard-private/api/assistant-web/capabilities" && request.method === "GET")
     return json(webServiceCapabilities());
   if (pathname === "/patchboard-private/api/assistant-web/search" || pathname === "/patchboard-private/api/assistant-web/fetch" || pathname === "/patchboard-private/api/assistant-web/preview") {
@@ -215,21 +222,22 @@ export async function privateBoardRequest(
   const accountId = await jazzAccountFor(session.user.id);
 
   try {
-    if(pathname==="/patchboard-private/api/assistant-code/capabilities"||pathname==="/patchboard-private/api/assistant-code/run"){
-      const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
-      if(boardIdSchema.parse(url.searchParams.get("expected_account_id"))!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
-      await checkAccess(db,boardId,accountId,false);
-      if(pathname.endsWith("/capabilities")&&request.method==="GET")return json(codeServiceCapabilities());
-      if(!pathname.endsWith("/run")||request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
+    if(pathname==="/patchboard-private/api/subscriptions/mutate"){
+      if(request.headers.get("x-expected-account-id")!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
+      if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
       if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
-      const byokKey=z.string().trim().min(1).max(4096).optional().parse(request.headers.get("X-Provider-Key")??undefined);
-      try{
-        return json(await runConfiguredCode(codeInput.parse(await safeJson(request,262144)),{...(byokKey?{byokKey}:{}),signal:request.signal}));
-      }catch(error){
-        if(error instanceof CodeServiceError)return json({error:error.message},error.status);
-        throw error;
-      }
+      return json(await mutateTopicSubscription(db,accountId,await safeJson(request,32768)));
     }
+    if(pathname==="/patchboard-private/api/subscriptions"){
+      if(request.headers.get("x-expected-account-id")!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
+      if(request.method==="GET")return json(await listTopicSubscriptions(db,accountId));
+      if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
+      if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+      const result=await createTopicSubscription(db,accountId,await safeJson(request,32768));
+      return json(result,result.replayed?200:201);
+    }
+    if(pathname==="/patchboard-private/api/assistant-code/capabilities"||pathname==="/patchboard-private/api/assistant-code/run")
+      return await assistantCodeRequest(request,db,accountId);
     if(pathname==="/patchboard-private/api/assistant/memory"){
       const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
       // The session, not the expected ID, is authority. The additional fence
@@ -372,7 +380,7 @@ export async function privateBoardRequest(
         if(!rootCapture){
           if(command.documents!==undefined||command.image!==undefined||command.images!==undefined)
             return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);
-          try{folderNestedAdoptionTailId(command.entities,command.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),command.entities,true);}
+          try{folderNestedAdoptionTailIds(command.entities,command.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),command.entities,true);}
           catch{return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);}
         }
         return json(await adoptCapturedBoard(db,{...command,actorId:accountId}));
@@ -1036,11 +1044,11 @@ export async function privateBoardRequest(
     if (pathname === "/patchboard-private/api/canvas/delete" && request.method === "POST") {
       const parsed = z.object({
         board_id: boardIdSchema, entity_id: entityIdSchema,
-        expected_version: z.number().int().positive(), incident_link:linkedDeletionTarget.optional(),
+        expected_version: z.number().int().positive(), incident_link:linkedDeletionTarget.optional(),incident_links:linkedDeletionTargets.optional(),
       }).strict().parse(await safeJson(request));
       return json(await deleteCanvasEntity(db, {
         boardId: parsed.board_id, actorId: accountId, id: parsed.entity_id,
-        expectedVersion: parsed.expected_version,...(parsed.incident_link?{incidentLink:parsed.incident_link}:{}),
+        expectedVersion: parsed.expected_version,...(parsed.incident_link?{incidentLink:parsed.incident_link}:{}),...(parsed.incident_links?{incidentLinks:parsed.incident_links}:{}),
       }));
     }
     if (pathname === "/patchboard-private/api/canvas/delete-sheet-subtree" && request.method === "POST") {
@@ -1059,6 +1067,7 @@ export async function privateBoardRequest(
     if (error instanceof CanvasPermissionDenied) return json({ error: "Canvas access denied" }, 403);
     if (error instanceof CanvasHierarchyConflict) return json({ error: error.code }, 409);
     if (error instanceof CanvasConflict) return json({ error: "Canvas version conflict" }, 409);
+    if(error instanceof TopicSubscriptionConflict)return json({error:error.code,...(error.code==="COMMIT_OUTCOME_UNKNOWN"?{retry_same_request_only:true}:{})},error.code==="COMMIT_OUTCOME_UNKNOWN"?503:error.code==="TOPIC_NOT_FOUND"?404:409);
     if(error instanceof AssistantMemoryConflict)return json({error:error.code,...(error.code==="COMMIT_OUTCOME_UNKNOWN"?{retry_same_request_only:true}:{})},error.code==="COMMIT_OUTCOME_UNKNOWN"?503:409);
     if(error instanceof AssistantThreadInvalid)return json({error:error.code},error.code==="THREAD_NOT_FOUND"?404:400);
     if(error instanceof AssistantThreadConflict)return json({error:error.code,...(error.code==="COMMIT_OUTCOME_UNKNOWN"?{retry_same_request_only:true}:{})},error.code==="COMMIT_OUTCOME_UNKNOWN"?503:409);

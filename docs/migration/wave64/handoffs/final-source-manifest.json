@@ -1,0 +1,17 @@
+{
+  "integrations/patchboard/apps/web/test/helpers/wave55-global-edit-proof.mjs": "16d6d393289a2483b64baf367b0f4b65118a73677d2e64ce93fa30d68635f775",
+  "webui/src/features/agent/jazz/jazz-global-turn.ts": "2e27fd06d15d6aafb07fe3550182c2d1dbe6f59db9cad81db03c45e46072ec9e",
+  "webui/src/features/agent/jazz/jazz-web-services.ts": "ee18b778e5e5353046bce2d9fded4a973756bd90bd81e16026693afc6acba3e1",
+  "webui/src/features/agent/jazz/jazz-global-chat-screen.tsx": "6b7451cf5e406000c94d9c4607639783c58f74c670ff781d90fb726be9308ff6",
+  "webui/src/features/agent/jazz/jazz-global-turn.test.ts": "2440cdcce51d9d02d9f9975f06d50f809b42a9ab4a09b08dd838552a39ebb2da",
+  "integrations/patchboard/apps/server/src/private-board-routes.ts": "6e0a19420e868ab490fdd30eab958a490a0b2ae0909dbee71d07d138f121d216",
+  "integrations/patchboard/apps/server/src/assistant-code-route.ts": "93f5b0a05e8e3e29ff058fb79ecfbfbfe567b40889921091f90d857dd07151d5",
+  "webui/src/features/agent/jazz/jazz-code-services.ts": "db4316b4f3937f6ad0cd6797c71babe85c9086460ffb09ae8e98027eb98f44a0",
+  "webui/src/features/agent/jazz/jazz-code-services.test.ts": "517ec0175fcaeb6fd053f9c567df991606e57b5d17b9edb680dfbee176c42dbb",
+  "integrations/patchboard/apps/server/test/assistant-code-route.test.mjs": "0d730137e95c7d7bcee12afc571a8e48d2bcf85b5dfc5dc439b8883c0c0258d2",
+  "integrations/patchboard/apps/web/test/helpers/wave64-global-services-proof.mjs": "2b682ce65a379a0edb433704274070295aabb1eb5c8798f8b8303b6665289292",
+  "integrations/patchboard/apps/web/test/helpers/wave64-attached-trace-proof.mjs": "6d4f43665268af9200be1225fcd0fd7eb54c2696d5f0c7fec5ba189c136c57cc",
+  "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "4ce6d7944d45e113c204046cc645258c1b77cfaf362b1c7dca118d1732c7887e",
+  "integrations/patchboard/package.json": "110c3af2f13cf1d680ae4f0348343973173b6752b28b3a4ccba0241f6c4cecda",
+  ".github/workflows/patchboard-jazz.yml": "71323f4c2c7924aa5dc4cb2596b7ad65cf392ae4deb4eb4e75acb3529463e31a"
+}

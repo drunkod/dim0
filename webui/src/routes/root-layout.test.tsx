@@ -20,6 +20,7 @@ vi.mock('@/components/ui/sonner', () => ({ Toaster: () => null }))
 vi.mock('@/components/sidebar/app-sidebar', () => ({ AppSidebar: () => null }))
 vi.mock('@/components/sidebar/sidebar-label', () => ({ SidebarLabel: () => null }))
 vi.mock('@/platform', () => ({ isTauri: () => fixture.desktop }))
+vi.mock('@/features/connection/jazz-desktop-connection-indicator',()=>({JazzDesktopConnectionIndicator:()=> <span>Jazz connection indicator</span>}))
 vi.mock('@/features/desktop/desktop-chrome', () => ({
   DesktopBrand: () => <span>desktop brand</span>,
   WindowControls: () => <span>window controls</span>,
@@ -30,7 +31,7 @@ afterEach(() => {
   fixture.desktop = false
 })
 
-it.each(['/signin', '/signup', '/share/join/example', '/boards', '/boards/', '/boards/example', '/boards/example/sheets/1', '/jazz-signin', '/jazz-signin/', '/jazz-invite/example', '/settings', '/settings/', '/', '/local', '/local/', '/local/example', '/local/example/sheets/1'])(
+it.each(['/signin', '/signup', '/share/join/example', '/boards', '/boards/', '/boards/example', '/boards/example/sheets/1', '/jazz-signin', '/jazz-signin/', '/jazz-invite/example', '/settings', '/settings/', '/subscriptions', '/subscriptions/example', '/subscriptions/example/newsfeeds/issue', '/', '/local', '/local/', '/local/example', '/local/example/sheets/1'])(
   'renders %s without initializing legacy auth in Jazz mode', (pathname) => {
     vi.stubEnv('VITE_DIM0_JAZZ_CANVAS', '1')
     fixture.pathname = pathname
@@ -57,5 +58,20 @@ it.each(['/','/local','/local/example','/boards','/boards/example','/settings','
     expect(markup).toContain('window controls')
     expect(markup).toContain('board outlet')
     expect(markup).not.toContain('legacy auth')
+  },
+)
+
+it.each(['/boards','/boards/example','/settings','/local/example','/chats'])(
+  'mounts Jazz connection status alongside desktop window controls on %s only on desktop', pathname=>{
+    vi.stubEnv('VITE_DIM0_JAZZ_CANVAS','1')
+    fixture.pathname=pathname
+    fixture.desktop=true
+    const native=renderToStaticMarkup(<RootLayout />)
+    expect(native).toContain('Jazz connection indicator')
+    expect(native).toContain('window controls')
+    fixture.desktop=false
+    const web=renderToStaticMarkup(<RootLayout />)
+    expect(web).not.toContain('Jazz connection indicator')
+    expect(web).not.toContain('window controls')
   },
 )

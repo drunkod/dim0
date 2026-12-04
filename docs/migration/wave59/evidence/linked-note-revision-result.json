@@ -1,0 +1,23 @@
+{
+  "results": [
+    {
+      "competing": false,
+      "noteId": "53655fe8-9167-4624-810c-6993d9c1de96",
+      "linkId": "116422da-6cf8-44d5-a6e4-16786b03bcd3",
+      "noteVersion": 3,
+      "linkVersion": 3,
+      "exactReplay": true,
+      "independentMcp": true,
+      "originalReferences": true
+    },
+    {
+      "competing": true,
+      "conflict": true,
+      "zeroPartialWrites": true,
+      "peerUnchanged": true
+    }
+  ],
+  "viewerDenied": true,
+  "unapprovedDeleteDenied": true,
+  "staleConnectorDenied": true
+}

@@ -35,6 +35,7 @@ describe("global attached board tool dispatch",()=>{
   const prompts:LlmMessage[][]=[]
   beforeEach(()=>{
     vi.resetAllMocks()
+    Object.defineProperty(navigator,"onLine",{configurable:true,value:true})
     role="editor";member=true
     thread={threadId,scopeKey:"global",label:"Global",version:1,nextOrder:0,createdAtEpochMs:1,updatedAtEpochMs:1,deleted:false,attachedBoardId:board}
     requestNames.length=0;prompts.length=0
@@ -48,6 +49,12 @@ describe("global attached board tool dispatch",()=>{
       return {thread:{...thread},replayed:false,confirmed:true}
     })
     fetch.mockImplementation(async(url:string,init?:RequestInit)=>{
+      if(url.endsWith("/doc-search")){
+        if(typeof init?.body!=="string")throw Error("Expected serialized document search")
+        const body=JSON.parse(init.body)
+        const id=body.board_id===board?entity:otherEntity
+        return new Response(JSON.stringify({results:[{chunkId:id+"#0",docId:id,docTitle:"Shared passage",text:query,page:1,documentVersion:2,entityVersion:3}]}))
+      }
       if(url.endsWith("/search")){
         if(typeof init?.body!=="string")throw Error("Expected serialized search body")
         const body=JSON.parse(init.body)
@@ -71,14 +78,60 @@ describe("global attached board tool dispatch",()=>{
   }
   it("plain chat offers no board tools or live context even for a fabricated tool call",async()=>{
     thread.attachedBoardId=null
-    await run([()=>toolCall("edit_note",args),()=>toolCall("search_notes",{query}),()=>final],{})
-    expect(requestNames).toEqual([[],[],[]])
+    await run([()=>toolCall("edit_note",args),()=>toolCall("search_notes",{query}),()=>toolCall("doc_search",{query}),()=>final],{})
+    expect(requestNames).toEqual([[],[],[],[]])
     expect(prompts[0].at(-1)?.content).toBe("Edit the note")
     expect(fetch).not.toHaveBeenCalled()
   })
+  it("offers configured search without fetch and uses the selected provider only after approval",async()=>{
+    thread.attachedBoardId=null
+    const caps={search:["tavily"],fetch:true,preview:false}
+    const web={engine:"tavily",fetchEnabled:false}
+    const options={webSettings:web,confirmTool:vi.fn(async()=>"deny" as const)}
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify(caps)))
+    await run([()=>toolCall("web_search",{query}),()=>final],options)
+    expect(requestNames).toEqual([["web_search"],["web_search"]])
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(options.confirmTool).toHaveBeenCalledOnce()
+    requestNames.length=0;prompts.length=0;fetch.mockClear()
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify(caps))).mockResolvedValueOnce(new Response(JSON.stringify({answer:"",results:[{url:"https://example.com/source",title:"Citation",content:"Evidence"}]})))
+    await run([()=>toolCall("web_search",{query}),()=>final],{webSettings:web,confirmTool:async()=>"once"})
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls[0][1].headers).toEqual({"X-Expected-Account-Id":scope.accountId})
+    expect(fetch.mock.calls[1][0]).toBe("/patchboard-private/api/assistant-web/search")
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({query,engine:"tavily"})
+    expect(fetch.mock.calls[1][1].headers["X-Expected-Account-Id"]).toBe(scope.accountId)
+    expect(prompts[1].some(m=>m.role==="tool"&&m.content.includes("https://example.com/source"))).toBe(true)
+  })
+  it("keeps unavailable search hidden and retains independent fetch",async()=>{
+    thread.attachedBoardId=null
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({search:[],fetch:true,preview:false})))
+    await run([()=>toolCall("web_search",{query}),()=>final],{webSettings:{engine:"tavily",fetchEnabled:false},confirmTool:async()=>"once"})
+    expect(requestNames).toEqual([[],[]]);expect(fetch).toHaveBeenCalledTimes(1)
+    requestNames.length=0;fetch.mockClear()
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({search:[],fetch:true,preview:false}))).mockResolvedValueOnce(new Response(JSON.stringify({url:"https://example.com/source",title:null,text:"Fetched"})))
+    await run([()=>toolCall("fetch",{url:"https://example.com/source"}),()=>final],{webSettings:{engine:"tavily",fetchEnabled:true},confirmTool:async()=>"once"})
+    expect(requestNames).toEqual([["fetch"],["fetch"]]);expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls[1][0]).toBe("/patchboard-private/api/assistant-web/fetch")
+  })
+  it("uses a detached originating global thread/version for code and persists its result",async()=>{
+    thread.attachedBoardId=null
+    const settings={enabled:true,key:"",rememberKey:false,autoAllow:false}
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({managed:true,byok:true}))).mockResolvedValueOnce(new Response(JSON.stringify({status:"success",stdout:"4",stderr:"",duration_ms:1})))
+    await run([()=>toolCall("code_interpreter",{language:"python",code:"print(2+2)"}),()=>final],{codeSettings:settings,confirmTool:async()=>"once"})
+    expect(requestNames).toEqual([["code_interpreter"],["code_interpreter"]])
+    expect(fetch).toHaveBeenCalledTimes(2)
+    const endpoint=new URL(fetch.mock.calls[1][0],"https://fixture.invalid")
+    expect(endpoint.searchParams.get("scope")).toBe("global")
+    expect(endpoint.searchParams.get("thread_id")).toBe(threadId)
+    expect(endpoint.searchParams.get("expected_version")).toBe("2")
+    expect(endpoint.searchParams.has("board_id")).toBe(false)
+    expect(prompts[1].some(m=>m.role==="tool"&&m.content.includes('"stdout":"4"'))).toBe(true)
+    expect(thread.version).toBe(4)
+  })
   it("uses the existing read and receipt-backed edit against exactly the attached board",async()=>{
     const committedVersion=await run([()=>toolCall("get_canvas_entity",{entity_id:entity}),()=>toolCall("edit_note",args),()=>final])
-    expect(requestNames.every(names=>names.join(",")==="search_notes,get_canvas_entity,edit_note")).toBe(true)
+    expect(requestNames.every(names=>names.join(",")==="doc_search,search_notes,get_canvas_entity,edit_note")).toBe(true)
     expect(prompts[0].at(-1)?.content).toContain("bounded board snapshot")
     expect(fetch).toHaveBeenCalledTimes(2)
     expect(fetch.mock.calls[0][0]).toBe("/patchboard-private/api/canvas/entity?board_id="+board+"&entity_id="+entity)
@@ -89,7 +142,7 @@ describe("global attached board tool dispatch",()=>{
   it("Viewer gets a read only; model cannot invent an edit or board override",async()=>{
     role="viewer"
     await run([()=>toolCall("get_canvas_entity",{entity_id:entity}),()=>toolCall("edit_note",args),()=>toolCall("get_canvas_entity",{entity_id:entity,board_id:"other"}),()=>final])
-    expect(requestNames.every(names=>names.join(",")==="search_notes,get_canvas_entity")).toBe(true)
+    expect(requestNames.every(names=>names.join(",")==="doc_search,search_notes,get_canvas_entity")).toBe(true)
     expect(fetch).toHaveBeenCalledTimes(1)
   })
   it("Viewer searches only the attached board, continues empty pages and rejects board overrides",async()=>{
@@ -100,7 +153,7 @@ describe("global attached board tool dispatch",()=>{
       ()=>toolCall("search_notes",{query,board_id:otherBoard}),
       ()=>final,
     ])
-    expect(requestNames.every(names=>names.join(",")==="search_notes,get_canvas_entity")).toBe(true)
+    expect(requestNames.every(names=>names.join(",")==="doc_search,search_notes,get_canvas_entity")).toBe(true)
     expect(fetch).toHaveBeenCalledTimes(2)
     expect(fetch.mock.calls.map(call=>JSON.parse(call[1].body))).toEqual([
       {board_id:board,query},{board_id:board,query,offset:24},
@@ -139,6 +192,31 @@ describe("global attached board tool dispatch",()=>{
   })
   it("rechecks originating account before dispatch",async()=>{
     await expect(run([()=>{verify.mockRejectedValue(Error("Account changed"));return toolCall("edit_note",args)}])).rejects.toThrow("Account changed")
+    expect(fetch).not.toHaveBeenCalled()
+  })
+  it("Viewer document search uses the attached board only and keeps exact citation",async()=>{
+    role="viewer"
+    await run([()=>toolCall("doc_search",{query}),()=>toolCall("doc_search",{query,board_id:otherBoard}),()=>final])
+    expect(requestNames.every(names=>names.join(",")==="doc_search,search_notes,get_canvas_entity")).toBe(true)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({board_id:board,query})
+    expect(prompts[1].some(m=>m.role==="tool"&&m.content.includes(entity+"#0")&&m.content.includes('"documentVersion":2'))).toBe(true)
+    expect(JSON.stringify(prompts)).not.toContain(otherEntity)
+  })
+  it("document result is fenced when attachment changes during retrieval",async()=>{
+    fetch.mockImplementationOnce(async()=>{
+      thread={...thread,version:thread.version+1,attachedBoardId:otherBoard}
+      return new Response(JSON.stringify({results:[{chunkId:entity+"#0",docId:entity,docTitle:"Shared passage",text:query,page:1,documentVersion:2,entityVersion:3}]}))
+    })
+    await expect(run([()=>toolCall("doc_search",{query})])).rejects.toThrow("stale thread")
+    expect(fetch).toHaveBeenCalledTimes(1);expect(prompts).toHaveLength(1)
+  })
+  it("document lookup never dispatches after detach",async()=>{
+    await expect(run([()=>{thread={...thread,version:thread.version+1,attachedBoardId:null};return toolCall("doc_search",{query})}])).rejects.toThrow("stale thread")
+    expect(fetch).not.toHaveBeenCalled()
+  })
+  it("document lookup never dispatches after account replacement",async()=>{
+    await expect(run([()=>{verify.mockRejectedValue(Error("Account changed"));return toolCall("doc_search",{query})}])).rejects.toThrow("Account changed")
     expect(fetch).not.toHaveBeenCalled()
   })
 })

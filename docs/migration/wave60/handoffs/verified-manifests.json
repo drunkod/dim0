@@ -1,0 +1,44 @@
+{
+  "01-visibility-closeout": {
+    "review.md": "e2412dc8c70556c7f8064843c7aa49ffcb7d7c5e2dd4d514a608e73276eabe7d"
+  },
+  "02-shared-admission": {
+    "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts": "58fbbc8f22fe23b939b80881b72a7937cfe4f38ae1ac1953a949b820ca82c16d"
+  },
+  "03-frontend-capture-and-journal": {
+    "webui/src/features/board/jazz/jazz-board-adoption.test.ts": "e86e2fadfcb42614f5f6a2e99743dfbca510ae55980bacadebb3963d65758a51",
+    "webui/src/features/board/jazz/promote-local-jazz-board.ts": "a90573fb7b66529dce7b5eafd4a4654cf89f476360804d3fcd9666fe5be27e8d",
+    "webui/src/features/board/jazz/jazz-board-adoption.ts": "30624f0885e38c0f86d3b67639b8eaf1bf695e5583ac03dfdad97c405d003adf"
+  },
+  "04-real-jazz-admission-replay": {
+    "integrations/patchboard/apps/server/test/board-adoption.test.mjs": "8a7e13c66805606722ef8797ffcc8d4fb1cfbe4f1143e81fd3e6bb0560cba7d8",
+    "integrations/patchboard/apps/server/src/board-adoption-reconcile.ts": "176b36aa16023e9a66937775411c06a7c29b8ace61f2cc25b3bfb6126db44003"
+  },
+  "05-empty-folder-browser": {
+    "integrations/patchboard/apps/web/test/helpers/empty-folder-adoption-proof.mjs": "b9f30db75355428a06ba58e7fc4fccfc4a8df232c8ab5deee05d17de6c0c8286"
+  },
+  "06-three-child-browser-registration": {
+    "integrations/patchboard/apps/web/test/helpers/local-board-adoption-proof.mjs": "a213c250b8e9ed183244c5ed4eedff83bdca817926c2fca207a3b36c4ae806d7",
+    "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "b909957ad62528e95a9c464eae6a0a90db031824dd3f074a8dc184a06cadf35b",
+    "integrations/patchboard/package.json": "fc9d20a2916f63d5350c1440262d8e3d49576a3469375981e8fbc71e0058b8cb",
+    ".github/workflows/patchboard-jazz.yml": "98f26416f7baec3aba13d4fba913a01d3dd47deb696970c68cea3575e11eaa9c"
+  },
+  "07-delayed-global-hydration": {
+    "integrations/patchboard/apps/web/test/helpers/wave51-global-proof.mjs": "7794a593a429174b040286596e79f397388b852fb43071bf1d871e3216a7d88e"
+  },
+  "08-revision-gap": {
+    "review.md": "11971a6fbbd29a0430eed2fc5215a8b1f0ca668a6712af1a6a184c79a04c9a72",
+    "folder-revision.fixture.mjs": "4625bde1499e5abf5360dd5fe61d967d821504fe313b07a03e0971753ae498c8"
+  },
+  "09-model-settings": {
+    "review.md": "a8a4d546f1fff3113d3bb297c96c1f171ef660847e3b72e168fe5c9b85c7d2a1"
+  },
+  "10-desktop-shell": {
+    "review.md": "a7334b49be19f93ba88cc5f4e87c757e249d613b2cff329a8f501c147b389079"
+  },
+  "11-210-confirmed-turn-backport": {
+    "webui/src/features/agent/jazz/jazz-global-chat-screen.tsx": "5f8d1a939978cabab3dbe5297b7970cadf59835f4c9288dde0cdbbbde1edac87",
+    "webui/src/features/agent/jazz/jazz-global-turn.ts": "37f374ac0e18898300e10d0cb77b467ce4098d1d03c48ba078d2ecb99d6025f5",
+    "integrations/patchboard/apps/web/test/helpers/wave51-global-proof.mjs": "fb1fc33e63e9ac0d2d927508685b8175512bd227caccca7476d9a5ddeccfd194"
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "backport/webui/src/features/agent/jazz/jazz-global-chat-screen.tsx": "bf13c13235fad97f744b478b3d3ac4bac19fa2c4549edcf9a3e176bde9ca8c15",
+  "backport/integrations/patchboard/apps/web/test/helpers/wave55-global-edit-proof.mjs": "95a8615bb15b6ec08f49bc074b76f99c9665929d330d3e8c7012ea16042b1ead"
+}

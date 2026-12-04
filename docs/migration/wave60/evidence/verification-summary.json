@@ -1,0 +1,19 @@
+{
+  "initialWorkers": 10,
+  "correctiveWorkers": 1,
+  "verifiedWorkers": 11,
+  "verifiedOutputs": 20,
+  "qualifiedSourcePaths": 12,
+  "frontendTests": 37,
+  "serverTests": 21,
+  "serverTscExit": 0,
+  "frontendLintExit": 0,
+  "pr210LintExit": 0,
+  "heliumCombinedExit": 0,
+  "sourceCommit": "5aaf6c396cc1c88ca3a23a7d98e75230fde11417",
+  "sourceTree": "6d7c18b4ea168ddcc8dc0ab0e34fb6f5f21b0a28",
+  "reconciledSourceCommit": "155c6d1f6a59a7ae9c8af3c037352b79a02b30ff",
+  "pr210": "102a8f813c4cae27cd405e478e2fc9f4d9f7a4d7",
+  "pr211": "0f2d8bf3f0286647a488d84da17da09beaf2e3a7",
+  "pr212": "ad255319bf9cc92b8b4992c15dc4e29dddc8911c"
+}

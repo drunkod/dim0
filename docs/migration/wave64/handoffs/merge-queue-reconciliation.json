@@ -1,0 +1,12 @@
+{
+  "previous211": "5850159f31cc9fdf34020e2021d8c36d9245c4f4",
+  "head211": "8d160d669c3e1d96eeeea366b684856c1d1b6842",
+  "tree211": "7328b2b93d12a1f4403607f2c5c0e6124f5f8c76",
+  "previous212": "ce17599f839916f02c8cf6feec0e201ea09f6231",
+  "head212": "d48b6bbb9c5b8471e8c45c3c756ef2a361c98e48",
+  "tree212": "759abc4e53d1450b84de26d7933db0773778c5a5",
+  "changedPaths": [
+    "integrations/patchboard/apps/web/test/helpers/wave55-global-edit-proof.mjs",
+    "webui/src/features/agent/jazz/jazz-global-chat-screen.tsx"
+  ]
+}

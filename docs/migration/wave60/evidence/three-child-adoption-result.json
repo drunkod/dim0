@@ -1,0 +1,20 @@
+{
+  "boardId": "c0589c0f-1278-42a4-9539-6cb7435e95eb",
+  "folderId": "0430abe5d06b4cd9baac7a9e3c06bd21",
+  "noteId": "2f48c95e2a154a88bfa8bac0d5ca71c2",
+  "secondNoteId": "d35f38caa67d4627a5143412e71b64bf",
+  "thirdNoteId": "d002b4905ec745eabe8d01e5c19ee012",
+  "version": 2,
+  "secondVersion": 1,
+  "thirdVersion": 1,
+  "parentVersion": 1,
+  "oneBoard": true,
+  "threeChildren": true,
+  "originalIds": true,
+  "originalParent": true,
+  "independentMcp": true,
+  "independentViewerReload": true,
+  "secondTabEdit": true,
+  "twoRestarts": true,
+  "exactTailReplay": true
+}

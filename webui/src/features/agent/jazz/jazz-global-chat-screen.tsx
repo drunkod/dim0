@@ -11,13 +11,15 @@ import { UserMessage } from "../components/chat/user-message"
 import { CopyAnswer } from "../components/chat/actions/copy-answer"
 import { ToolConfirmDialog } from "../components/chat/tool-confirm-dialog"
 import { useToolConfirm, type ToolConfirmRequest } from "../engine/tool-confirm-store"
-import { discoverJazzWebCapabilities, loadJazzWebSettings, saveJazzWebSettings } from "./jazz-web-services"
+import {disabledJazzCodeCapabilities,discoverJazzCodeCapabilities,jazzCodeAvailable,loadJazzCodeSettings,saveJazzCodeSettings,type JazzCodeSettings} from "./jazz-code-services"
+import { disabledJazzWebCapabilities, discoverJazzWebCapabilities, loadJazzWebSettings, saveJazzWebSettings, type JazzWebSettings } from "./jazz-web-services"
 import { listGlobalAttachmentBoards } from "./jazz-global-attachment"
 import type { JazzDirectoryBoard } from "@/features/board/jazz/jazz-board-directory"
 import type { ChatMessage } from "../types/chat"
 import { jazzChatScope, type JazzChatScope } from "./jazz-chat-history"
 import { jazzThreadMessagesFromWire, readScopedJazzThread, sendJournaledJazzCommand } from "./jazz-assistant-thread-api"
 import { createGlobalThread, listGlobalThreads, recoverGlobalThreads, runGlobalTurn, verifyGlobalScope, type GlobalThread } from "./jazz-global-turn"
+import { JazzModelIdInput } from "./jazz-model-id-input"
 import { jazzModelStorageKey, jazzModelCredential, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
 
 export function JazzGlobalChatScreen() {
@@ -77,7 +79,11 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
   const [boards,setBoards]=useState<JazzDirectoryBoard[]>([])
   const [directoryReady,setDirectoryReady]=useState(false)
   const [webSettings,setWebSettings]=useState(()=>loadJazzWebSettings(accountKey))
-  const [fetchAvailable,setFetchAvailable]=useState(false)
+  const [webCaps,setWebCaps]=useState(disabledJazzWebCapabilities)
+  const [codeCaps,setCodeCaps]=useState(disabledJazzCodeCapabilities)
+  const [codeSettings,setCodeSettings]=useState(()=>loadJazzCodeSettings(accountKey))
+  const updateWebSettings=(next:JazzWebSettings)=>{setWebSettings(next);saveJazzWebSettings(accountKey,next)}
+  const updateCodeSettings=(next:JazzCodeSettings)=>{setCodeSettings(next);saveJazzCodeSettings(accountKey,next)}
   const ownedConfirm=useRef<ReturnType<typeof useToolConfirm.getState>["pending"]>(null)
   const busy=useRef(false),alive=useRef(false)
   const key=selected??"new"
@@ -92,6 +98,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
   }
   const askConfirm=async(request:ToolConfirmRequest)=>{
     await verify()
+    if(request.name==="code_interpreter"&&codeSettings.autoAllow)return "once" as const
     const store=useToolConfirm.getState()
     if(store.pending)return "deny" as const
     const result=store.request(request)
@@ -140,8 +147,12 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
     if(!settingsOpen)return
     let active=true
     void (async()=>{
-      try{await verifyGlobalScope(scope);const caps=await discoverJazzWebCapabilities();await verifyGlobalScope(scope);if(active)setFetchAvailable(caps.fetch)}
-      catch{if(active)setFetchAvailable(false)}
+      try{
+        await verifyGlobalScope(scope)
+        const [web,code]=await Promise.all([discoverJazzWebCapabilities(scope.accountId),discoverJazzCodeCapabilities(scope)])
+        await verifyGlobalScope(scope)
+        if(active){setWebCaps(web);setCodeCaps(code)}
+      }catch{if(active){setWebCaps(disabledJazzWebCapabilities);setCodeCaps(disabledJazzCodeCapabilities)}}
     })()
     return()=>{active=false}
   },[scope,settingsOpen])
@@ -180,7 +191,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
       }
       const frozenId=threadId
       if(alive.current)setDrafts(current=>({...current,[origin??"new"]:""}))
-      const committedVersion=await runGlobalTurn(scope,frozenId,question,llm,text=>{if(alive.current)setPartial({id:frozenId,text})},refresh,{attachedBoardId:attached||undefined,fetchEnabled:webSettings.fetchEnabled,verify,confirmTool:askConfirm})
+      const committedVersion=await runGlobalTurn(scope,frozenId,question,llm,text=>{if(alive.current)setPartial({id:frozenId,text})},refresh,{attachedBoardId:attached||undefined,webSettings,codeSettings,verify,confirmTool:askConfirm})
       // Streaming text is not a committed thread revision. Hydrate the actual
       // confirmed transcript before enabling the next attachment or rename.
       if(alive.current&&selectedRef.current===frozenId){
@@ -254,14 +265,33 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
       <p className="p-2 text-center text-[11px] text-muted-foreground">{t("AI can make mistakes. Verify important details carefully.")}</p>
     </div>
     <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-      <DialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-md">
+      <DialogContent className="max-w-[calc(100vw-2rem)] max-h-[85vh] overflow-y-auto sm:max-w-md">
         <DialogTitle>{t("Model settings")}</DialogTitle>
         <label className="grid gap-1">{t("Provider")}<select aria-label={t("Provider")} className="rounded-md border bg-background p-2" value={settings.provider} onChange={e=>updateSettings({...settings,provider:e.target.value==="openrouter"?"openrouter":"openai"})}><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option></select></label>
-        <label className="grid gap-1">{t("Model ID")}<input aria-label={t("Model ID")} className="rounded-md border bg-background p-2" maxLength={256} value={settings.models[settings.provider]??""} onChange={e=>updateSettings({...settings,models:{...settings.models,[settings.provider]:e.target.value}})}/></label>
+        <label className="grid gap-1">{t("Model ID")}<JazzModelIdInput label={t("Model ID")} provider={settings.provider} className="rounded-md border bg-background p-2" value={settings.models[settings.provider]??""} onChange={value=>updateSettings({...settings,models:{...settings.models,[settings.provider]:value}})}/></label>
         <label className="grid gap-1">{t("Provider API key")}<input aria-label={t("Provider API key")} type="password" autoComplete="off" className="rounded-md border bg-background p-2" maxLength={4096} value={settings.keys[settings.provider]??""} onChange={e=>updateSettings({...settings,keys:{...settings.keys,[settings.provider]:e.target.value}})}/></label>
         <label className="flex gap-2 text-sm"><input type="checkbox" checked={settings.rememberKey} onChange={e=>updateSettings({...settings,rememberKey:e.target.checked})}/>{t("Remember provider keys on this device")}</label>
         <Button variant="ghost" onClick={()=>updateSettings({...settings,keys:{},rememberKey:false})}>{t("Forget keys on this device")}</Button>
-        <label className="flex gap-2 text-sm"><input type="checkbox" disabled={!fetchAvailable} checked={fetchAvailable&&webSettings.fetchEnabled} onChange={e=>{const next={...webSettings,fetchEnabled:e.target.checked};setWebSettings(next);saveJazzWebSettings(accountKey,next)}}/>{t("Enable URL fetch")}</label>
+        <label className="grid gap-1">{t("Search provider")}
+          <select aria-label={t("Search provider")} className="rounded-md border bg-background p-2" value={webSettings.engine??""} onChange={e=>updateWebSettings({...webSettings,engine:e.target.value||null})}>
+            <option value="">{t("Disabled")}</option><option value="parallel">Parallel</option>
+            {webCaps.search.map(engine=><option key={engine} value={engine}>{engine}</option>)}
+            {webSettings.engine&&webSettings.engine!=="parallel"&&!webCaps.search.some(engine=>engine===webSettings.engine)&&<option value={webSettings.engine} disabled>{webSettings.engine} ({t("Unavailable")})</option>}
+          </select>
+        </label>
+        <label className="flex gap-2 text-sm"><input type="checkbox" disabled={!webCaps.fetch} checked={webCaps.fetch&&webSettings.fetchEnabled} onChange={e=>updateWebSettings({...webSettings,fetchEnabled:e.target.checked})}/>{t("Enable URL fetch")}</label>
+        <label className="flex gap-2 text-sm"><input type="checkbox" disabled={!webCaps.preview} checked={webCaps.preview&&!!webSettings.previewEnabled} onChange={e=>updateWebSettings({...webSettings,previewEnabled:e.target.checked})}/>{t("Enable URL previews")}</label>
+        <h2 className="font-semibold">{t("Code interpreter")}</h2>
+        <p className="text-sm text-muted-foreground">{t("Runs in an isolated Daytona sandbox.")}</p>
+        {!codeCaps.byok&&<p className="text-sm text-muted-foreground">{t("Code interpreter provider is not configured.")}</p>}
+        <label className="flex gap-2 text-sm"><input type="checkbox" disabled={!codeCaps.byok} checked={codeSettings.enabled} onChange={e=>updateCodeSettings({...codeSettings,enabled:e.target.checked})}/>{t("Enable code interpreter")}</label>
+        <label className="grid gap-1">{t("Daytona API key")}
+          <input aria-label={t("Daytona API key")} type="password" autoComplete="off" maxLength={4096} className="rounded-md border bg-background p-2" value={codeSettings.key} onChange={e=>updateCodeSettings({...codeSettings,key:e.target.value})}/>
+        </label>
+        <label className="flex gap-2 text-sm"><input type="checkbox" checked={codeSettings.rememberKey} onChange={e=>updateCodeSettings({...codeSettings,rememberKey:e.target.checked})}/>{t("Remember Daytona key on this device")}</label>
+        <Button variant="ghost" disabled={!codeSettings.key} onClick={()=>updateCodeSettings({...codeSettings,key:"",rememberKey:false})}>{t("Forget Daytona key")}</Button>
+        <label className="flex gap-2 text-sm"><input type="checkbox" disabled={!jazzCodeAvailable(codeCaps,codeSettings)} checked={codeSettings.autoAllow} onChange={e=>updateCodeSettings({...codeSettings,autoAllow:e.target.checked})}/>{t("Always allow running code")}</label>
+        <p className="text-xs text-muted-foreground">{t("Only enable automatic approval if you understand the risk.")}</p>
         <Button onClick={()=>setSettingsOpen(false)}>{t("Done")}</Button>
       </DialogContent>
     </Dialog>

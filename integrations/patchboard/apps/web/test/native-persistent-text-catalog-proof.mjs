@@ -3,9 +3,16 @@ import {pdfDocumentProof} from "./helpers/pdf-document-proof.mjs";
 import {runOfflineNoteConflictProof} from "./helpers/offline-note-conflict-proof.mjs";
 import {assetPickerProof} from "./helpers/asset-picker-proof.mjs";
 import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
+import {emptyFolderRevisionProof} from "./helpers/empty-folder-revision-proof.mjs";
+import {modelSettingsParityProof} from "./helpers/model-settings-parity-proof.mjs";
+import {topicSubscriptionProof} from "./helpers/topic-subscription-proof.mjs";
+import {topicMutationProof} from "./helpers/topic-mutation-proof.mjs";
+import {globalServicesProof} from "./helpers/wave64-global-services-proof.mjs";
+import {attachedTraceProof} from "./helpers/wave64-attached-trace-proof.mjs";
 import {wave52InvitationProof} from "./helpers/wave52-invitation-proof.mjs";
 import {wave53VisibilityProof} from "./helpers/wave53-visibility-proof.mjs";
 import {wave55GlobalEditProof} from "./helpers/wave55-global-edit-proof.mjs";
+import {wave58GlobalDocumentProof} from "./helpers/wave58-global-document-proof.mjs";
 import {wave56GlobalSearchProof} from "./helpers/wave56-global-search-proof.mjs";
 import {wave53SelectionProof} from "./helpers/wave53-selection-proof.mjs";
 import {profileCutoverProof} from "./helpers/profile-cutover-proof.mjs";
@@ -67,6 +74,7 @@ import {nativeMemoryProof} from "./helpers/native-memory-proof.mjs";
 import {nativeCodeProof} from "./helpers/native-code-proof.mjs";
 import {localSheetImageProof} from "./helpers/local-sheet-image-proof.mjs";
 import {localBoardAdoptionProof} from "./helpers/local-board-adoption-proof.mjs";
+import {emptyFolderAdoptionProof} from "./helpers/empty-folder-adoption-proof.mjs";
 import {mixedTwoNoteAdoptionProof} from "./helpers/mixed-two-note-adoption-proof.mjs";
 import {mixedAdoptionProof} from "./helpers/mixed-adoption-proof.mjs";
 import {imageAdoptionProof} from "./helpers/image-adoption-proof.mjs";
@@ -98,7 +106,8 @@ const threadRetry=process.argv.includes("--thread-retry");
 const wave50Closeout=process.argv.includes("--wave50-closeout");
 const wave51Closeout=process.argv.includes("--wave51-closeout");
 const wave51GlobalOnly=process.argv.includes("--wave51-global-only");
-const globalChat=wave51GlobalOnly||wave51Closeout||wave50Closeout||process.argv.includes("--wave50-global")||process.argv.includes("--wave53-closeout");
+const wave64Attached=process.argv.includes("--wave64-attached-trace")||process.argv.includes("--wave64-combined");
+const globalChat=wave64Attached||wave51GlobalOnly||wave51Closeout||wave50Closeout||process.argv.includes("--wave50-global")||process.argv.includes("--wave53-closeout");
 const rowEditing=process.argv.includes("--row-editing");
 const assistant=process.argv.includes("--assistant");
 const uiRegressions=process.argv.includes("--ui-regressions");
@@ -1352,7 +1361,7 @@ try{
   await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
   const pwaArgs=pwaLaunchArgs();
   browser=await chromium.launch(helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",args:["--no-first-run","--no-default-browser-check","--disable-background-networking",...pwaArgs]}:{headless:true,args:pwaArgs});
-  const owner=await account("Owner",offlineNote||threadRetry||process.argv.includes("--two-folder-adoption")||process.argv.includes("--nested-folder-adoption")||process.argv.includes("--local-board-adoption")||process.argv.includes("--document-adoption")||process.argv.includes("--image-adoption")||process.argv.includes("--mixed-adoption")||process.argv.includes("--mixed-adoption-tail")||process.argv.includes("--mixed-two-note-adoption")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
+  const owner=await account("Owner",offlineNote||threadRetry||process.argv.includes("--two-child-adoption")||process.argv.includes("--two-folder-adoption")||process.argv.includes("--nested-folder-adoption")||process.argv.includes("--local-board-adoption")||process.argv.includes("--document-adoption")||process.argv.includes("--image-adoption")||process.argv.includes("--mixed-adoption")||process.argv.includes("--mixed-adoption-tail")||process.argv.includes("--mixed-two-note-adoption")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
   if(other)assert.notEqual(owner.identity.id,other.identity.id);
   stage="create native board: submit and verify POST 201";
   const createdBoard=op.waitForResponse(r=>r.url().endsWith("/api/boards")&&r.request().method()==="POST");
@@ -1448,9 +1457,24 @@ try{
     stage="three-client passive note";
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
+    const wave60Folders=async()=>{
+      const adopter=await account("Wave60 Adoption Owner",true),viewer=await account("Wave60 Adoption Viewer");
+      stage="Wave60 empty folder adoption";
+      await emptyFolderAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter)});
+      stage="Wave60 three-child adoption";
+      await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
+    };
     if(wave51GlobalOnly){
       stage="Wave 51 global attachment, fetch and account switch";
       await wave51GlobalProof({owner,board,origin,api,authorize,connect,success,save});
+      if(process.argv.includes("--wave60-folder-adoption"))await wave60Folders();
+      if(process.argv.includes("--wave59-revision-after-global")){
+        stage="Wave59 independent two-connector MCP revision";
+        const revisionOwner=await account("Wave59 Revision Owner");
+        const created=await api(revisionOwner.page,"boards",{title:"Wave59 revision rehearsal"});
+        assert.equal(created.status,201);
+        await noteRevisionProof({owner:revisionOwner,viewer:await account("Wave59 Revision Viewer"),board:created.body.board_id,origin,api,authorize,connect,success,save});
+      }
     }else if(wave51Closeout){
       const results=[];
       const run=async(name,fn)=>{
@@ -1471,6 +1495,41 @@ try{
       await save("wave51-closeout-result",summary);
       await writeFile(join(evidence,"diagnostics","wave51-closeout-result.json"),JSON.stringify(summary,null,2));
       assert.ok(results.every(r=>r.passed),JSON.stringify(results));
+    }else if(process.argv.includes("--wave64-combined")){
+      stage="Wave64 Wave55 interruption notice regression";
+      await wave55GlobalEditProof({owner,editor:await account("Wave64 conflict Editor"),viewer:await account("Wave64 conflict Viewer"),board,origin,api,authorize,connect,success,save,readDenials:()=>backend.denials});
+      stage="Wave64 attached trace independent sign-in";
+      await attachedTraceProof({owner,browser,board,origin,api,authorize,connect,success,save});
+      stage="Wave64 global configured services";
+      await globalServicesProof({owner:await account("Wave64 service account"),other:await account("Wave64 second account"),board,origin,api,save});
+    }else if(process.argv.includes("--wave64-attached-trace")){
+      stage="Wave64 attached trace independent sign-in";
+      await attachedTraceProof({owner,browser,board,origin,api,authorize,connect,success,save});
+    }else if(process.argv.includes("--wave64-global-services")){
+      stage="Wave64 global configured services";
+      await globalServicesProof({owner,other:await account("Wave64 second account"),board,origin,api,save});
+    }else if(process.argv.includes("--wave63-topic-mutation")){
+      stage="Wave63 Jazz topic mutations";
+      await topicMutationProof({owner,other:await account("Wave63 Topic Account B"),origin,save});
+    }else if(process.argv.includes("--wave62-topic-subscription")){
+      stage="Wave62 Jazz topic subscription";
+      await topicSubscriptionProof({owner,other:await account("Wave62 Topic Account B"),origin,browser,save});
+    }else if(process.argv.includes("--wave61-restoration-model-settings")){
+      stage="Wave61 empty-folder revision";
+      await emptyFolderRevisionProof({owner,viewer:await account("Wave61 Revision Viewer"),board,origin,api,authorize,connect,success,save});
+      stage="Wave61 model settings parity";
+      await modelSettingsParityProof({owner,board,origin,save});
+    }else if(process.argv.includes("--wave60-folder-adoption")){
+      await wave60Folders();
+    }else if(process.argv.includes("--wave58-combined")){
+      stage="Wave58 attached document citation";
+      await wave58GlobalDocumentProof({owner,viewer:await account("Wave58 Viewer"),board,origin,api,authorize,connect,success,save});
+      stage="Wave58 two-child adoption";
+      const adopter=await account("Wave58 Adoption Owner",true);
+      await localBoardAdoptionProof({owner:adopter,viewer:await account("Wave58 Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,twoChildren:true});
+    }else if(process.argv.includes("--wave58-global-document")){
+      stage="Wave58 attached document citation";
+      await wave58GlobalDocumentProof({owner,viewer:await account("Wave58 Viewer"),board,origin,api,authorize,connect,success,save});
     }else if(process.argv.includes("--wave56-global-search")){
       stage="Wave56 global search, edit and Jazz reload";
       await wave56GlobalSearchProof({owner,editor:await account("Wave56 Editor"),viewer:await account("Wave56 Viewer"),board,origin,api,authorize,connect,success,save});
@@ -1520,6 +1579,7 @@ try{
     else if(process.argv.includes("--native-code"))await nativeCodeProof({owner,board,origin,api,save,evidence,diagnostics});
     else if(process.argv.includes("--compact-assistant"))await compactAssistantProof({owner,board,origin,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--local-sheet-image"))await localSheetImageProof({owner,origin,save,evidence});
+    else if(process.argv.includes("--two-child-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Two Child Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner),nestedFolder:true,twoChildren:true});
     else if(process.argv.includes("--two-folder-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Two Folder Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner),nestedFolder:true,moveFolder:true});
     else if(process.argv.includes("--nested-folder-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Nested Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner),nestedFolder:true});
     else if(process.argv.includes("--local-board-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});

@@ -24,6 +24,8 @@ export const privatePermissions = definePermissions({
   baseMemberships: { read: false, insert: false, update: false, delete: false },
   workspaceOwnerSets: { read: false, insert: false, update: false, delete: false },
   workspaceAccountReceipts: { read: false, insert: false, update: false, delete: false },
+  topicSubscriptions: { read: false, insert: false, update: false, delete: false },
+  topicSubscriptionReceipts: { read: false, insert: false, update: false, delete: false },
   assistantChatThreads: { read: false, insert: false, update: false, delete: false },
   assistantChatMessages: { read: false, insert: false, update: false, delete: false },
   assistantChatReceipts: { read: false, insert: false, update: false, delete: false },

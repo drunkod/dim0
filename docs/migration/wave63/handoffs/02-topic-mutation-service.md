@@ -1,0 +1,10 @@
+# Wave 63 02-topic-mutation-service
+Issue https://github.com/drunkod/dim0/issues/129
+Pinned source https://github.com/drunkod/dim0/tree/325a37af8464c600424d5b2e5431743252b4877b
+Wave62 specification and proof https://github.com/drunkod/dim0/blob/325a37af/docs/migration/wave62/acceptance.md
+Use deterministic row ID from existing account/UID namespace and preserve exact original UID. SHA-256 digest original normalized create command; Wave62 default-empty fingerprint derived only from live v1 row and frozen atomically before first mutation. Create replay reconstructs v1 receipt using verified original body and immutable createdAt, never rewrites live state. Discriminated edit/delete command has uid, requestId, expectedVersion; strict parse and owner check. Receipt lookup before version/deleted check; exact replay returns original committed version/deleted even after later edits/deletion. Changed body under same request ID conflicts. CAS edit title+description together; delete scrubs active fields, retains tombstone and create fingerprint; no new edits on deleted rows. Mutation and receipt atomically committed; bounded transaction-conflict retry, timeout unknown, no blind new ID. Response {accountId,subscriptionId,version,deleted,replayed}; no text in receipts. Use existing assistant thread pattern https://github.com/drunkod/dim0/blob/325a37af/integrations/patchboard/apps/server/src/assistant-chat-threads.ts .
+All content is architect-authored. Copy the complete supplied files exactly. Do not design, edit, build, test, commit or push. Execute these commands literally.
+/bin/mkdir -p output/integrations/patchboard/apps/server/src
+/bin/cp expected/integrations/patchboard/apps/server/src/topic-subscriptions.ts output/integrations/patchboard/apps/server/src/topic-subscriptions.ts
+/usr/bin/cmp expected/integrations/patchboard/apps/server/src/topic-subscriptions.ts output/integrations/patchboard/apps/server/src/topic-subscriptions.ts
+/usr/bin/shasum -a 256 output/integrations/patchboard/apps/server/src/topic-subscriptions.ts

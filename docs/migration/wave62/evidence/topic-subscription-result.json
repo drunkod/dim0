@@ -1,0 +1,21 @@
+{
+  "subscriptionId": "512e1b67ae2041a4a526c665dc5cf609",
+  "ownerAccount": "101649e3-a93d-4eda-9302-afab2dd75709",
+  "otherAccount": "b6c171eb-94c4-4a9e-aee0-e880342c3170",
+  "originalTopicAndDescription": true,
+  "committedResponseLost": true,
+  "exactCreateReplay": true,
+  "reload": true,
+  "sidebarLink": true,
+  "readOnlyDetail": true,
+  "secondAccountEmpty": true,
+  "foreignAccountFence": true,
+  "foreignDetailHidden": true,
+  "callerOwnerRejected": true,
+  "independentNamespace": true,
+  "sameTabAccountReplacement": true,
+  "oldCachedDetailHidden": true,
+  "signedOutDenied": true,
+  "noLegacySubscriptions": true,
+  "noNewsletterGenerated": true
+}

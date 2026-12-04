@@ -58,7 +58,7 @@ export async function wave56GlobalSearchProof({owner,editor,viewer,board,origin,
   ep.on("request",observed);
   await ep.route(provider,async route=>{
     const req=route.request().postDataJSON();calls.push({role:"editor",round,tools:names(req)});
-    assert.deepEqual(names(req),["edit_note","get_canvas_entity","search_notes"]);
+    assert.deepEqual(names(req),["doc_search","edit_note","get_canvas_entity","search_notes"]);
     if(round===0){
       const message=req.messages.at(-1).content;
       const snapshot=message.split("<attached_board>")[1]?.split("</attached_board>")[0];assert.ok(snapshot);
@@ -82,7 +82,7 @@ export async function wave56GlobalSearchProof({owner,editor,viewer,board,origin,
   });
   await vp.route(provider,async route=>{
     const req=route.request().postDataJSON();calls.push({role:"viewer",round:viewerRound,tools:names(req)});
-    assert.deepEqual(names(req),["get_canvas_entity","search_notes"]);
+    assert.deepEqual(names(req),["doc_search","get_canvas_entity","search_notes"]);
     if(viewerRound++===0)return stream(route,callDelta("search_notes",{query:"Wave56 confirmed update"}),"tool_calls");
     const result=JSON.parse(req.messages.at(-1).content);
     assert.deepEqual(result.matches.map(m=>m.id),[note]);assert.equal(result.matches[0].version,2);

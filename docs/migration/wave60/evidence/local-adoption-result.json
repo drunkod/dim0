@@ -1,0 +1,13 @@
+{
+  "boardId": "c0589c0f-1278-42a4-9539-6cb7435e95eb",
+  "requestReplay": true,
+  "tailResponseLostAndReplayed": true,
+  "secondTabEdit": true,
+  "processRestart": true,
+  "originalEntityId": "2f48c95e2a154a88bfa8bac0d5ca71c2",
+  "entityVersion": 2,
+  "oneBoard": true,
+  "oldRouteRedirect": true,
+  "deletedBoardCannotBeReadopted": true,
+  "deletedBoardReadDenied": true
+}

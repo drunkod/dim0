@@ -1,0 +1,105 @@
+{
+  "threadId": "4f72ded9-2fc2-44fd-8ff8-1ee042a7224a",
+  "searchWithFetchDisabled": true,
+  "searchDeniedZero": true,
+  "fetchApproved": true,
+  "codeDeniedZero": true,
+  "codeApproved": true,
+  "sourceLink": true,
+  "privateTraceReload": true,
+  "foreignThreadDenied": true,
+  "wrongOriginDenied": true,
+  "wrongAccountDenied": true,
+  "preferencesSeparate": true,
+  "controlledModel": true,
+  "controlledSearch": true,
+  "controlledCode": true,
+  "liveProvider": false,
+  "requests": [
+    "search",
+    "fetch",
+    "code"
+  ],
+  "modelCalls": [
+    {
+      "phase": "plain",
+      "names": []
+    },
+    {
+      "phase": "search-deny",
+      "names": [
+        "code_interpreter",
+        "web_search"
+      ]
+    },
+    {
+      "phase": "search-deny",
+      "names": [
+        "code_interpreter",
+        "web_search"
+      ]
+    },
+    {
+      "phase": "search",
+      "names": [
+        "code_interpreter",
+        "web_search"
+      ]
+    },
+    {
+      "phase": "search",
+      "names": [
+        "code_interpreter",
+        "web_search"
+      ]
+    },
+    {
+      "phase": "fetch",
+      "names": [
+        "code_interpreter",
+        "fetch",
+        "web_search"
+      ]
+    },
+    {
+      "phase": "fetch",
+      "names": [
+        "code_interpreter",
+        "fetch",
+        "web_search"
+      ]
+    },
+    {
+      "phase": "code-deny",
+      "names": [
+        "code_interpreter",
+        "fetch",
+        "web_search"
+      ]
+    },
+    {
+      "phase": "code-deny",
+      "names": [
+        "code_interpreter",
+        "fetch",
+        "web_search"
+      ]
+    },
+    {
+      "phase": "code",
+      "names": [
+        "code_interpreter",
+        "fetch",
+        "web_search"
+      ]
+    },
+    {
+      "phase": "code",
+      "names": [
+        "code_interpreter",
+        "fetch",
+        "web_search"
+      ]
+    }
+  ]
+}

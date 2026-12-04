@@ -39,7 +39,7 @@ export async function wave51GlobalProof({owner,board,origin,api,authorize,connec
     if(mode==="plain"||mode==="removed"||mode==="swap"){
       assert.equal(messages.includes(body),false);assert.equal(messages.includes(board),false);assert.deepEqual(tools,[]);
     }
-    if(mode==="attached"){assert.deepEqual([...tools].sort(),["edit_note","get_canvas_entity","search_notes"]);assert.ok(messages.includes(body)&&messages.includes(board)&&messages.includes(id));}
+    if(mode==="attached"){assert.deepEqual([...tools].sort(),["doc_search","edit_note","get_canvas_entity","search_notes"]);assert.ok(messages.includes(body)&&messages.includes(board)&&messages.includes(id));}
     if(mode==="swap"){arrive();await gate;return stream(route,{content:"Late account A answer"}).catch(()=>{});}
     if(mode==="deny"||mode==="allow"){
       assert.deepEqual(tools,["fetch"]);assert.ok(!messages.includes(body)&&!messages.includes(board));
@@ -49,6 +49,24 @@ export async function wave51GlobalProof({owner,board,origin,api,authorize,connec
     return stream(route,{role:"assistant",content:"Wave 51 "+mode+" answer"});
   });
   let sibling;
+  const hydrationRoute="**/patchboard-private/api/assistant/threads/read?thread_id=*";
+  let holdHydration=true,releaseHydration,heldHydrations=0,readsInFlight=0;
+  const hydrationGate=new Promise(resolve=>{releaseHydration=resolve});
+  const hydrationHandler=async route=>{
+    if(!holdHydration)return route.continue();
+    readsInFlight++;
+    const response=await route.fetch();
+    try{
+      if(response.status()===200){
+        const body=await response.json();
+        if(body.thread.version===3&&body.messages.some(m=>m.role==="assistant"&&m.content.markdown==="Wave 51 plain answer")){
+          heldHydrations++;await hydrationGate;
+        }
+      }
+      await route.fulfill({response});
+    }finally{readsInFlight--;await response.dispose();}
+  };
+  await p.route(hydrationRoute,hydrationHandler);
   try{
     await navigateStyled(p,origin+"/chats");
     await modelSettings(p);await p.getByRole("button",{name:"Done",exact:true}).click();
@@ -56,10 +74,16 @@ export async function wave51GlobalProof({owner,board,origin,api,authorize,connec
     const attach=p.getByRole("combobox",{name:"Attach board",exact:true});
     await send(p,"Plain global prompt");await expect(log).toContainText("Wave 51 plain answer",opt);
     const thread=new URL(p.url()).pathname.split("/").at(-1);
+    // Actual committed read response, held unmodified. Visible streamed text
+    // cannot unlock attachment while canonical v3 hydration is outstanding.
+    await expect.poll(()=>heldHydrations,opt).toBeGreaterThan(0);
+    await expect(attach).toBeDisabled(opt);
+    holdHydration=false;releaseHydration();
     await expect(attach).toBeEnabled(opt);await attach.selectOption(board);
     await expect(p).toHaveURL(u=>u.searchParams.get("board_id")===board,opt);
     const attachedThread=await read(api,p,thread);
     assert.equal(attachedThread.thread.attachedBoardId,board);assert.equal(attachedThread.thread.version,4);
+    await expect.poll(()=>readsInFlight,opt).toBe(0);await p.unroute(hydrationRoute,hydrationHandler);
     mode="attached";await send(p,"Read explicit board");await expect(log).toContainText("Wave 51 attached answer",opt);
     await p.getByRole("button",{name:"Remove attachment",exact:true}).click();
     await expect(p).toHaveURL(u=>!u.searchParams.has("board_id"),opt);
@@ -135,7 +159,7 @@ export async function wave51GlobalProof({owner,board,origin,api,authorize,connec
     await expect(log).toContainText("Account A held prompt",opt);
     assert.deepEqual(await read(api,p,thread),frozen);
     await expect(log).not.toContainText("Late account A answer");
-    await save("wave51-global-result",{attachmentExplicit:true,detachedNextPrompt:true,boardUnchanged:true,configuredFetchOnly:true,deniedRequests:0,allowedRequests:1,durableToolTrace:true,sameTabSessionReplacement:true,draftIsolation:true,originalThreadUnchangedAfterSwitch:true,scriptedProvider:true,controlledFetch:true,calls});
+    await save("wave51-global-result",{attachmentExplicit:true,delayedCommittedHydration:true,heldHydrations,attachmentVersion:4,detachmentVersion:7,detachedNextPrompt:true,boardUnchanged:true,configuredFetchOnly:true,deniedRequests:0,allowedRequests:1,durableToolTrace:true,sameTabSessionReplacement:true,draftIsolation:true,originalThreadUnchangedAfterSwitch:true,scriptedProvider:true,controlledFetch:true,calls});
     console.log("WAVE51_GLOBAL_PASS");
-  }finally{release();await sibling?.close().catch(()=>{});await p.unroute(provider).catch(()=>{});await p.unroute(caps).catch(()=>{});await p.unroute(fetchRoute).catch(()=>{});await writer.close();}
+  }finally{holdHydration=false;releaseHydration();release();await p.unroute(hydrationRoute,hydrationHandler).catch(()=>{});await sibling?.close().catch(()=>{});await p.unroute(provider).catch(()=>{});await p.unroute(caps).catch(()=>{});await p.unroute(fetchRoute).catch(()=>{});await writer.close();}
 }
