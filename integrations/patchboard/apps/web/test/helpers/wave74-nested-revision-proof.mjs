@@ -10,10 +10,16 @@ export async function nestedRevisionProof({owner,board,origin,api,save}){
   const page=owner.page,opt={timeout:30000},url=origin+"/boards/"+board;
   const fixture=await nestedFixture({page,board,api,suffix:"positive"});
   await navigateStyled(page,url);
-  await page.getByRole("button",{name:"Model settings",exact:true}).click();
-  await page.getByLabel("Model ID",{exact:true}).fill("fixture-model");
-  await page.getByLabel("Provider API key").fill("synthetic-test-key");
-  await page.getByRole("button",{name:"Done",exact:true}).click();
+  const configureModel=async()=>{
+    await page.getByRole("button",{name:"Model settings",exact:true}).click();
+    const model=page.getByLabel("Model ID",{exact:true}),key=page.getByLabel("Provider API key");
+    await expect(model).toBeEnabled(opt);
+    await model.fill("fixture-model");
+    await key.fill("synthetic-test-key");
+    await page.getByRole("button",{name:"Done",exact:true}).click();
+    await expect(page.getByLabel("Ask this board")).toBeEnabled(opt);
+  };
+  await configureModel();
   await restoreTurn({page,board,command:fixture.command,decision:"deny",label:"denied"});
   assert.equal(await fixture.get(fixture.childId),null);
   assert.deepEqual(await fixture.get(fixture.parentId),fixture.parent);
@@ -40,7 +46,11 @@ export async function nestedRevisionProof({owner,board,origin,api,save}){
   assert.deepEqual(await fixture.get(fixture.childId),result.entity);
   assert.deepEqual(await fixture.get(fixture.parentId),fixture.parent);
   assert.deepEqual(await fixture.get(fixture.siblingId),fixture.sibling);
+  await save("wave74-positive-restoration-result",{boardId:board,parentId:fixture.parentId,childId:fixture.childId,version:3,declineNoWrite:true,confirmedNativeRestore:true,exactPayload:true,httpReplay:true,rootAndChildBreadcrumbAfterReload:true,emptyChild:true,unrelatedSiblingUnchanged:true});
   await navigateStyled(page,url);
+  // A full navigation remounts the assistant. The synthetic key is deliberately
+  // not remembered; configure it again through the ordinary settings UI.
+  await configureModel();
   const conflict=await changedParentProof({page,board,api});
   await save("wave74-nested-revision-result",{boardId:board,parentId:fixture.parentId,childId:fixture.childId,version:3,declineNoWrite:true,confirmedNativeRestore:true,exactPayload:true,httpReplay:true,rootAndChildBreadcrumbAfterReload:true,emptyChild:true,unrelatedSiblingUnchanged:true,changedParent:conflict,scriptedProvider:true,independentExternalMcp:false});
   console.log("WAVE74_NESTED_REVISION_PASS");
