@@ -24,13 +24,18 @@ export function CreateNewsfeedTile({
     create.mutate({ uid })  // optimistic insert handled by the mutation hook
   }
 
+  return <CreateNewsfeedTileSurface onClick={handleClick} disabled={!subscriptionId||pending} pending={pending} label='Create Newsfeed'/>
+}
+
+export function CreateNewsfeedTileSurface({onClick,disabled,pending,label}:{onClick:()=>void;disabled:boolean;pending:boolean;label:string}){
   return (
     <button
       type='button'
-      onClick={handleClick}
-      disabled={!subscriptionId || pending}
+      onClick={onClick}
+      disabled={disabled}
       className='text-left w-full'
-      aria-label='Create Newsfeed'
+      aria-label={label}
+      title={label}
     >
       <Card
         className={cn(

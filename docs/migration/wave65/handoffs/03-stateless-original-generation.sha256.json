@@ -1,0 +1,5 @@
+{
+  "backend/topix/agents/newsfeed/pipeline.py": "63fdc8ef7ef9a2e288536492bb1d170fcb19ec6f77ff8bce25bbcf0fb1419b6e",
+  "backend/topix/agents/newsfeed/jazz_service.py": "9386d23a571a061c67b717859b80c5203bcee1ddc713987540dc4f87851fad52",
+  "integrations/patchboard/apps/server/src/newsletter-provider.ts": "049bc8445463f4451b4f1c2f25d0fc1ebc1fd4ed00204f7d06739621a159f978"
+}

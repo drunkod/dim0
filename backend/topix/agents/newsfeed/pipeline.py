@@ -1,6 +1,8 @@
 """Newsfeed pipeline."""
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from agents import MaxTurnsExceeded
 
 from topix.agents.datatypes.annotations import SearchResult
@@ -15,8 +17,10 @@ from topix.datatypes.newsfeed.newsfeed import Newsfeed, NewsfeedProperties
 from topix.datatypes.newsfeed.subscription import Subscription, SubscriptionProperties
 from topix.datatypes.property import MultiSourceProperty, MultiTextProperty, TextProperty
 from topix.datatypes.resource import RichText
-from topix.store.qdrant.store import ContentStore
 from topix.utils.web.favicon import fetch_meta_images_batch
+
+if TYPE_CHECKING:
+    from topix.store.qdrant.store import ContentStore
 
 COLLECTOR_MAX_TURNS = 50
 
@@ -29,22 +33,28 @@ class NewsfeedPipeline:
         topic_setup: TopicSetup | None = None,
         collector: NewsfeedCollector | None = None,
         synthesizer: NewsfeedSynthesizer | None = None,
-        content_store: ContentStore | None = None
+        content_store: ContentStore | None = None,
+        *, stateless: bool = False,
     ):
         """Init method."""
-        self.content_store = content_store or ContentStore.from_config()
+        if content_store is None and not stateless:
+            from topix.store.qdrant.store import ContentStore
+
+            content_store = ContentStore.from_config()
+        self.content_store = content_store
         self.topic_setup = topic_setup or TopicSetup()
         self.collector = collector or NewsfeedCollector()
         self.synthesizer = synthesizer or NewsfeedSynthesizer()
 
     @classmethod
-    def from_config(cls, config: NewsfeedPipelineConfig, content_store: ContentStore | None = None) -> NewsfeedPipeline:
+    def from_config(cls, config: NewsfeedPipelineConfig, content_store: ContentStore | None = None,
+                    *, stateless: bool = False) -> NewsfeedPipeline:
         """Create an instance of NewsfeedPipeline from configuration."""
         topic_setup = TopicSetup.from_config(config.topic_setup)
         collector = NewsfeedCollector.from_config(config.collector)
         synthesizer = NewsfeedSynthesizer.from_config(config.synthesizer)
 
-        return cls(topic_setup, collector, synthesizer, content_store)
+        return cls(topic_setup, collector, synthesizer, content_store, stateless=stateless)
 
     @staticmethod
     def _convert_topic_to_subscription(label: str, raw_description: str, topic: TopicTracker) -> Subscription:

@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "c4cef2e141dd521efd186fc4a1c8b9bf481b6db631eaeaa8fe3c0dd68b83375b"
+    "sha256": "c56f3d93ba6044863dc8353daa4169aad95da948cb14bd2f34e83c619fbf24e5"
   },
   "tables": {
     "accountPreferenceActivity": {
@@ -289,6 +289,13 @@
       "delete": "false"
     },
     "mcpRequests": { "read": "false", "insert": "false", "update": "false", "delete": "false" },
+    "newsletterIssueReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "newsletterIssues": { "read": "false", "insert": "false", "update": "false", "delete": "false" },
     "proposals": {
       "read": {
         "anyOf": [

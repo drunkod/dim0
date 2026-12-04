@@ -8,6 +8,7 @@ import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
 import {folderNestedAdoptionTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {deletePrivateBoard} from "./board-deletion.ts";
 import {createTopicSubscription,listTopicSubscriptions,mutateTopicSubscription,TopicSubscriptionConflict} from "./topic-subscriptions.ts";
+import {newsletterRequest} from "./newsletter-routes.ts";
 import {revokeGrantWithReceipt,GrantDrainPending} from "./account-adapters/grant-admission.ts";
 import { readGenerationSnapshot } from "./canvas-generation.ts";
 import {restoreLatestNoteRevision,CanvasRevisionNotFound} from "./canvas-note-revisions.ts";
@@ -222,6 +223,8 @@ export async function privateBoardRequest(
   const accountId = await jazzAccountFor(session.user.id);
 
   try {
+    if(pathname==="/patchboard-private/api/subscriptions/newsfeeds"||pathname.startsWith("/patchboard-private/api/subscriptions/newsfeeds/"))
+      return await newsletterRequest(request,db,accountId);
     if(pathname==="/patchboard-private/api/subscriptions/mutate"){
       if(request.headers.get("x-expected-account-id")!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
       if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);

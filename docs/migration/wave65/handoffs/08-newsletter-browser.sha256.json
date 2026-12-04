@@ -1,0 +1,6 @@
+{
+  "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "eccbda9b4df6face9edd9a15d4870c06f0562342ba84544de0432c050b12e68e",
+  "integrations/patchboard/apps/web/test/helpers/wave65-newsletter-proof.mjs": "5955763c7c16a0823eeb08b4dea93772c64f88a33476ce9db07877bb3aaaeb61",
+  "integrations/patchboard/package.json": "7cf6537977fab5a96f6118279ee71157f0d32e78ba8ad8512e4a12e4eab08cdd",
+  ".github/workflows/patchboard-jazz.yml": "950c5928b3f2d8e2e4e4232b2f100fcbc48635339432f44e096e69cff1f70c85"
+}

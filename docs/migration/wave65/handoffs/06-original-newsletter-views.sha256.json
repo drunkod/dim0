@@ -1,0 +1,8 @@
+{
+  "webui/src/features/newsfeed/components/newsfeeds/card.tsx": "11b4841f4327ac5290a0842e6cde746a34c6ba009e6b7ef503625f105fb5394e",
+  "webui/src/features/newsfeed/components/newsfeeds/create-new.tsx": "78f67b599bbc546186970cf64982b399766d78db93dcb924faf47a36789a6d86",
+  "webui/src/features/newsfeed/components/newsfeeds/top-panel.tsx": "8b0d71bc207b209ce002086966147e6cd2e1a1fb53214746adeb822f4361533f",
+  "webui/src/features/newsfeed/screens/jazz-subscriptions.tsx": "e3e23cc489d981a738c8c6bd3c78b75b55a83e6d0dc58a1d59e269df91478c12",
+  "webui/src/features/newsfeed/components/jazz-newsfeed-panel.tsx": "7743ee93ad2e81699782e5bee04d214f5d4bd7909de837f564b21018a772e96c",
+  "webui/src/i18n/locales/ru.json": "0cb4d8582d8f9ff2b455d94e351f9bb5604d76975c3c862cd26b384a821dcd3f"
+}
