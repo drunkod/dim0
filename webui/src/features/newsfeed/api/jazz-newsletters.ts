@@ -1,6 +1,7 @@
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query"
 import type {JazzIdentity} from "@/features/board/jazz/jazz-auth-client"
 import type {Newsfeed} from "../types/newsfeed"
+import {jazzSubscriptionsKey} from "./jazz-subscriptions"
 
 export type NewsletterStatus="pending"|"ready"|"failed"|"deleted"
 export type JazzNewsletter=Newsfeed&{userUid:string;version:number;status:NewsletterStatus;failure:string;tracker?:{description:string;subTopics:string[];keywords:string[];seedSources:string[]}}
@@ -73,7 +74,7 @@ export function useJazzNewsletter(identity:JazzIdentity,subscriptionId:string,ui
 export function useJazzGenerateNewsletter(identity:JazzIdentity){
   const cache=useQueryClient()
   return useMutation({mutationFn:(input:NewsletterCreate)=>generateJazzNewsletter(identity,input),retry:false,
-    onSettled:async(_result,_error,input)=>{await cache.invalidateQueries({queryKey:key(identity,input.subscriptionId)})}})
+    onSettled:async(_result,_error,input)=>{await Promise.all([cache.invalidateQueries({queryKey:key(identity,input.subscriptionId)}),cache.invalidateQueries({queryKey:jazzSubscriptionsKey(identity),exact:true})])}})
 }
 export function useJazzMutateNewsletter(identity:JazzIdentity){
   const cache=useQueryClient()

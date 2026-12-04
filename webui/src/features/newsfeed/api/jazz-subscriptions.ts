@@ -5,7 +5,7 @@ import type {Subscription} from "../types/subscription"
 export type JazzTopicSubscription=Subscription&{version:number;userUid:string}
 export type TopicCreateInput={uid:string;topic:string;rawDescription?:string}
 type MutationBase={uid:string;expectedVersion:number;requestId:string}
-export type TopicMutationInput=MutationBase&({kind:"edit";topic:string;rawDescription:string}|{kind:"delete"})
+export type TopicMutationInput=MutationBase&({kind:"edit";topic:string;rawDescription:string}|{kind:"delete"}|{kind:"tracker";patch:{description:string}|{keywords:string[]}|{seedSources:string[]}})
 export type TopicMutationResult={accountId:string;subscriptionId:string;version:number;deleted:boolean;replayed:boolean}
 export class TopicRequestError extends Error{
   readonly status:number

@@ -1,0 +1,27 @@
+{
+  "subscriptionId": "0092a87f1a8d4c7aa08c3afb4bd1a1cf",
+  "issueId": "2b387517-5fc0-4303-97e6-9cfaeb2459d3",
+  "boardId": "01a24123-2b62-7a13-aef2-571cee677b7d",
+  "noteId": "72a99054-8333-499d-983b-a77facd31fff",
+  "mapIds": [
+    "1ef9f0de-cdab-4c38-93ae-0ee6927d2f1c",
+    "21eb1ee9-08ae-47ca-a022-8fc753e134bd",
+    "5861a956-e630-41ec-a101-3c03d64cb848"
+  ],
+  "trackerVersion": 6,
+  "staleDraftRetained": true,
+  "explicitRebase": true,
+  "trackerUsedByGeneration": true,
+  "priorArticleUnchanged": true,
+  "copyExact": true,
+  "saveExactNoInference": true,
+  "canceledNoWrite": true,
+  "unconfiguredNoWrite": true,
+  "mapifyOnePlanningCall": true,
+  "unrelatedBoardUnchanged": true,
+  "independentViewerMcp": true,
+  "independentPasskey": true,
+  "controlledGeneration": true,
+  "scriptedModel": true,
+  "liveProvider": false
+}

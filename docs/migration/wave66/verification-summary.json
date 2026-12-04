@@ -1,0 +1,20 @@
+{
+  "baseline": "9114fe82734030134b550c30416d9dab91840417",
+  "verifiedPackets": 13,
+  "verifiedOutputCopies": 29,
+  "uniquePacketPaths": 27,
+  "generatedSchemaPaths": 4,
+  "serverTestsPassed": 9,
+  "frontendFocusedTestsPassed": 32,
+  "serverTypecheckExit": 0,
+  "targetedLintExit": 0,
+  "localFullFrontendTypecheckExit": 2,
+  "heliumExit": 0,
+  "heliumPreviousExits": [
+    1,
+    1,
+    1
+  ],
+  "liveProvider": false,
+  "browserEvidence": "evidence/newsletter-actions-result.json"
+}

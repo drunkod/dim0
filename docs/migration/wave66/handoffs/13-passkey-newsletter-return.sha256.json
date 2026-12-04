@@ -1,0 +1,5 @@
+{
+  "webui/src/features/signin/components/passkey-form.tsx": "08092679880f8fb0c7f3113ded758a086898a5a1fca113ee448c709d20032436",
+  "webui/src/features/signin/components/passkey-return.ts": "751d730ab1532c27aad3acb7da0d4453f7a9c3f393304ee5402321f2acf52101",
+  "webui/src/features/signin/components/passkey-return.test.ts": "b1c8ed00274ac76537b243f1bd1841332f2c4c0283083a606bff5bd42b010abf"
+}

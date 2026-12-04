@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.app.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "049e30e09142e5c4409e9e226554eb33efc0b227ce59a2f2ac82b19035664c57"
+    "sha256": "77fb68074a6cf648c66f133a2f0441f64d724bdc6bf2fde743c4d4987531f8d8"
   },
   "tables": {
     "accountPreferenceActivity": {
@@ -498,7 +498,8 @@
         "updatedAtEpochMs": "float",
         "version": { "type": "int", "default": 1 },
         "deleted": { "type": "boolean", "default": false },
-        "createFingerprint": { "type": "string", "default": "" }
+        "createFingerprint": { "type": "string", "default": "" },
+        "trackerJson": { "type": "string", "default": "" }
       },
       "indexes": ["accountId"]
     },
@@ -9649,6 +9650,607 @@
           }
         }
       }
+    },
+    "0e8be802ddcc": {
+      "tables": {
+        "accountPreferenceActivity": {
+          "columns": {
+            "accountId": "uuid",
+            "requestId": "string",
+            "occurredAtEpochMs": "float",
+            "eventType": "string",
+            "detail": { "json": true }
+          },
+          "indexes": ["accountId", "requestId"]
+        },
+        "accountPreferenceReceipts": {
+          "columns": {
+            "accountId": "uuid",
+            "requestId": "string",
+            "fingerprint": "string",
+            "version": "int",
+            "locale": "string",
+            "changed": "boolean"
+          },
+          "indexes": ["accountId", "requestId"]
+        },
+        "accountPreferences": {
+          "columns": {
+            "accountId": "uuid",
+            "locale": "string",
+            "version": "int",
+            "updatedAtEpochMs": "float"
+          },
+          "indexes": ["accountId"]
+        },
+        "agentRuns": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "agentId": "uuid",
+            "action": "string",
+            "status": { "enum": ["running", "complete", "failed"] },
+            "input": { "json": true },
+            "result": { "json": true, "optional": true }
+          },
+          "indexes": ["boardId"]
+        },
+        "appletStates": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "noteId": "uuid",
+            "value": { "json": true },
+            "version": "int",
+            "updatedBy": "uuid"
+          },
+          "indexes": ["boardId", "noteId"]
+        },
+        "assistantChatMessages": {
+          "columns": {
+            "accountId": "uuid",
+            "threadId": "uuid",
+            "messageId": "string",
+            "order": "int",
+            "message": { "json": true }
+          },
+          "indexes": ["accountId", "threadId", "order"]
+        },
+        "assistantChatReceipts": {
+          "columns": {
+            "accountId": "uuid",
+            "threadId": "uuid",
+            "requestId": "string",
+            "fingerprint": "string",
+            "committedVersion": "int"
+          },
+          "indexes": ["accountId", "threadId", "requestId"]
+        },
+        "assistantChatThreads": {
+          "columns": {
+            "accountId": "uuid",
+            "scopeKey": "string",
+            "label": "string",
+            "version": "int",
+            "nextOrder": "int",
+            "createdAtEpochMs": "float",
+            "updatedAtEpochMs": "float",
+            "deleted": "boolean",
+            "attachedBoardId": { "type": "string", "default": "" }
+          },
+          "indexes": ["accountId", "scopeKey", "deleted", "updatedAtEpochMs"]
+        },
+        "assistantMemoryBuckets": {
+          "columns": {
+            "accountId": "uuid",
+            "scopeKey": "string",
+            "version": "int",
+            "records": { "json": true }
+          },
+          "indexes": ["accountId", "scopeKey"]
+        },
+        "assistantMemoryReceipts": {
+          "columns": {
+            "accountId": "uuid",
+            "scopeKey": "string",
+            "requestId": "string",
+            "fingerprint": "string",
+            "committedVersion": "int",
+            "recordId": "uuid"
+          },
+          "indexes": ["accountId", "scopeKey", "requestId"]
+        },
+        "baseMemberships": {
+          "columns": {
+            "workspaceId": { "type": "uuid", "references": "workspaces" },
+            "boardId": { "type": "uuid", "references": "boards" },
+            "actorId": "uuid",
+            "role": { "enum": ["creator", "editor", "commenter", "viewer"] },
+            "state": { "enum": ["active", "disabled"], "default": "active" },
+            "version": { "type": "int", "default": 1 },
+            "legacyMemberId": "uuid?"
+          },
+          "indexes": ["boardId", "actorId"]
+        },
+        "boardAdoptionReceipts": {
+          "columns": {
+            "boardId": "uuid",
+            "actorId": "uuid",
+            "requestId": "string",
+            "fingerprint": "string",
+            "capturedSeq": "int",
+            "entityCount": "int"
+          },
+          "indexes": ["boardId", "actorId", "requestId"]
+        },
+        "boardDeletionReceipts": {
+          "columns": {
+            "boardId": "uuid",
+            "actorId": "uuid",
+            "requestId": "string",
+            "timestamp": "float"
+          },
+          "indexes": ["actorId", "requestId"]
+        },
+        "boardInvites": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "token": "string",
+            "role": { "enum": ["viewer", "editor"] },
+            "singleUse": { "type": "boolean", "default": false },
+            "expiresAtEpochMs": "float?",
+            "intendedUserId": "uuid?"
+          },
+          "indexes": ["boardId", "token"]
+        },
+        "boardMemberRoleReceipts": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "memberId": "uuid",
+            "actorId": "uuid",
+            "requestId": "string",
+            "fingerprint": "string",
+            "previousRole": { "enum": ["viewer", "editor"] },
+            "assignedRole": { "enum": ["viewer", "editor"] },
+            "membershipVersion": "int",
+            "changed": "boolean"
+          },
+          "indexes": ["boardId", "actorId", "requestId"]
+        },
+        "boardMembers": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "userId": "uuid",
+            "role": { "enum": ["viewer", "editor", "admin", "agent"] },
+            "roleVersion": { "type": "int", "default": 1 }
+          },
+          "indexes": ["boardId", "userId"]
+        },
+        "boardTitleReceipts": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "actorId": "uuid",
+            "requestId": "string",
+            "fingerprint": "string",
+            "title": "string",
+            "titleVersion": "int",
+            "titleOrigin": { "enum": ["default", "user", "auto"] },
+            "changed": "boolean"
+          },
+          "indexes": ["boardId", "actorId", "requestId"]
+        },
+        "boardWorkspaceBindings": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "workspaceId": { "type": "uuid", "references": "workspaces" },
+            "version": { "type": "int", "default": 1 }
+          },
+          "indexes": ["boardId"]
+        },
+        "boards": {
+          "columns": {
+            "title": "string",
+            "ownerId": "uuid",
+            "titleVersion": { "type": "int", "default": 1 },
+            "titleOrigin": { "enum": ["default", "user", "auto"], "default": "user" },
+            "visibility": { "enum": ["private", "public"], "default": "private" },
+            "visibilityVersion": { "type": "int", "default": 1 }
+          }
+        },
+        "canvasAssetChunks": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "assetId": { "type": "uuid", "references": "canvasAssets" },
+            "part": "int",
+            "data": "string"
+          },
+          "indexes": ["boardId", "assetId", "part"]
+        },
+        "canvasAssets": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "sha256": "string",
+            "mime": { "enum": ["image/png", "image/jpeg"] },
+            "byteLength": "int",
+            "chunkCount": "int",
+            "createdBy": "uuid"
+          },
+          "indexes": ["boardId"]
+        },
+        "canvasBatchReceipts": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "actorId": "uuid",
+            "requestId": "string",
+            "operation": "string",
+            "fingerprint": "string",
+            "committedEntities": { "json": true }
+          },
+          "indexes": ["boardId", "actorId", "requestId"]
+        },
+        "canvasDocumentTexts": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "version": "int",
+            "pages": "int",
+            "chunks": { "json": true },
+            "updatedBy": "uuid"
+          },
+          "indexes": ["boardId"]
+        },
+        "canvasEntities": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "kind": { "enum": ["node", "link"] },
+            "payload": { "json": true },
+            "version": "int",
+            "updatedBy": "uuid",
+            "deleted": { "type": "boolean", "default": false }
+          },
+          "indexes": ["boardId", "kind", "deleted"]
+        },
+        "canvasNoteRestoreReceipts": {
+          "columns": {
+            "boardId": "uuid",
+            "entityId": "uuid",
+            "actorId": "uuid",
+            "requestId": "string",
+            "fingerprint": "string",
+            "committedVersion": "int"
+          },
+          "indexes": ["boardId", "entityId", "actorId", "requestId"]
+        },
+        "canvasNoteRevisionHeads": {
+          "columns": {
+            "boardId": "uuid",
+            "entityId": "uuid",
+            "lastVersion": "int",
+            "nextSequence": "int",
+            "deleted": "boolean"
+          },
+          "indexes": ["boardId", "entityId"]
+        },
+        "canvasNoteRevisions": {
+          "columns": {
+            "boardId": "uuid",
+            "entityId": "uuid",
+            "sequence": "int",
+            "snapshotVersion": "int",
+            "snapshot": { "json": true },
+            "previousWriter": "uuid",
+            "savedBy": "uuid",
+            "consumed": "boolean"
+          },
+          "indexes": ["boardId", "entityId", "sequence"]
+        },
+        "canvasPatchEvents": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "entityId": "uuid",
+            "actorId": "uuid",
+            "requestId": "string",
+            "receiptId": "uuid",
+            "previousVersion": "int",
+            "committedVersion": "int",
+            "field": { "enum": ["label.markdown", "content.markdown"] }
+          },
+          "indexes": ["boardId", "entityId"]
+        },
+        "canvasPatchReceipts": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "entityId": "uuid",
+            "actorId": "uuid",
+            "requestId": "string",
+            "fingerprint": "string",
+            "previousVersion": "int",
+            "committedVersion": "int",
+            "committedPayload": { "json": true },
+            "eventId": "uuid"
+          },
+          "indexes": ["boardId", "actorId", "requestId"]
+        },
+        "checkpoints": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "label": "string",
+            "snapshot": { "json": true }
+          },
+          "indexes": ["boardId"]
+        },
+        "comments": {
+          "columns": {
+            "taskId": { "type": "uuid", "references": "tasks" },
+            "authorId": "uuid",
+            "body": "string"
+          },
+          "indexes": ["taskId"]
+        },
+        "cursors": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "userId": "uuid",
+            "name": "string",
+            "x": "float",
+            "y": "float",
+            "active": { "type": "boolean", "default": false }
+          },
+          "indexes": ["boardId", "userId"]
+        },
+        "legacyCanvasNoteMigrations": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "canvasId": "uuid",
+            "sourceHash": "string",
+            "sourceSnapshot": { "json": true },
+            "sourceReceiptIds": { "json": true },
+            "initialPayloadHash": "string",
+            "migratedBy": "uuid",
+            "migratedAt": "string",
+            "state": { "enum": ["imported", "rolled_back"] },
+            "rolledBackBy": "uuid?"
+          },
+          "indexes": ["boardId", "canvasId"]
+        },
+        "mcpRequests": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "requestId": "string",
+            "textHash": "string",
+            "noteId": "uuid"
+          },
+          "indexes": ["boardId", "requestId"]
+        },
+        "newsletterIssueReceipts": {
+          "columns": {
+            "accountId": "uuid",
+            "subscriptionId": "string",
+            "issueId": "string",
+            "requestId": "string",
+            "fingerprint": "string",
+            "committedVersion": "int",
+            "deleted": "boolean"
+          },
+          "indexes": ["accountId", "subscriptionId", "issueId", "requestId"]
+        },
+        "newsletterIssues": {
+          "columns": {
+            "accountId": "uuid",
+            "subscriptionId": "string",
+            "issueId": "string",
+            "topicVersion": "int",
+            "version": "int",
+            "status": { "enum": ["pending", "ready", "failed", "deleted"] },
+            "article": "string",
+            "sources": { "json": true },
+            "tracker": { "json": true },
+            "markedAsRead": "boolean",
+            "failure": "string",
+            "createdAtEpochMs": "float",
+            "updatedAtEpochMs": "float"
+          },
+          "indexes": ["accountId", "subscriptionId"]
+        },
+        "proposals": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "proposerId": "uuid",
+            "targetId": "uuid?",
+            "operation": { "enum": ["create_note", "move_shape", "create_task"] },
+            "payload": { "json": true },
+            "status": { "enum": ["pending", "approved", "rejected"] },
+            "reviewedBy": "uuid?"
+          },
+          "indexes": ["boardId", "status"]
+        },
+        "shapes": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "kind": { "enum": ["note", "rect"] },
+            "text": "string",
+            "authorId": "uuid?",
+            "authorName": "string?",
+            "x": "float",
+            "y": "float",
+            "width": "float",
+            "height": "float",
+            "fill": "string",
+            "zIndex": "int"
+          },
+          "indexes": ["boardId", "zIndex"]
+        },
+        "tasks": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "shapeId": { "type": "uuid", "optional": true, "references": "shapes" },
+            "title": "string",
+            "notes": "string?",
+            "status": { "enum": ["todo", "doing", "review", "done"] },
+            "rank": "float",
+            "assigneeId": "uuid?"
+          },
+          "indexes": ["boardId", "status", "rank"]
+        },
+        "topicSubscriptionReceipts": {
+          "columns": {
+            "accountId": "uuid",
+            "subscriptionId": "string",
+            "requestId": "string",
+            "fingerprint": "string",
+            "committedVersion": "int",
+            "deleted": "boolean"
+          },
+          "indexes": ["accountId", "subscriptionId", "requestId"]
+        },
+        "topicSubscriptions": {
+          "columns": {
+            "accountId": "uuid",
+            "subscriptionId": "string",
+            "topic": "string",
+            "rawDescription": "string",
+            "createdAtEpochMs": "float",
+            "updatedAtEpochMs": "float",
+            "version": { "type": "int", "default": 1 },
+            "deleted": { "type": "boolean", "default": false },
+            "createFingerprint": { "type": "string", "default": "" }
+          },
+          "indexes": ["accountId"]
+        },
+        "typedCatalogEvents": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "actorId": "uuid",
+            "requestId": "string",
+            "receiptId": "uuid",
+            "datasetId": "uuid",
+            "fieldId": "uuid",
+            "viewId": "uuid"
+          },
+          "indexes": ["boardId", "datasetId"]
+        },
+        "typedCatalogReceipts": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "actorId": "uuid",
+            "requestId": "string",
+            "fingerprint": "string",
+            "datasetId": "uuid",
+            "fieldId": "uuid",
+            "viewId": "uuid",
+            "eventId": "uuid"
+          },
+          "indexes": ["boardId", "actorId", "requestId"]
+        },
+        "typedDatasets": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "name": "string",
+            "schemaVersion": "int",
+            "state": { "enum": ["active", "read_only"], "default": "active" }
+          },
+          "indexes": ["boardId"]
+        },
+        "typedFields": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "datasetId": { "type": "uuid", "references": "typedDatasets" },
+            "name": "string",
+            "kind": { "enum": ["text", "computed"] },
+            "primary": "boolean?",
+            "computeFromFieldId": "uuid?"
+          },
+          "indexes": ["datasetId"]
+        },
+        "typedPatchEvents": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "datasetId": { "type": "uuid", "references": "typedDatasets" },
+            "recordId": "uuid",
+            "actorId": "uuid",
+            "requestId": "string",
+            "receiptId": "uuid",
+            "previousVersion": "int",
+            "committedVersion": "int",
+            "fieldIds": { "json": true }
+          },
+          "indexes": ["boardId", "recordId"]
+        },
+        "typedPatchReceipts": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "datasetId": { "type": "uuid", "references": "typedDatasets" },
+            "recordId": "uuid",
+            "actorId": "uuid",
+            "requestId": "string",
+            "fingerprint": "string",
+            "schemaVersion": "int",
+            "previousVersion": "int",
+            "committedVersion": "int",
+            "committedCells": { "json": true },
+            "eventId": "uuid"
+          },
+          "indexes": ["boardId", "actorId", "requestId"]
+        },
+        "typedRecords": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "datasetId": { "type": "uuid", "references": "typedDatasets" },
+            "cells": { "json": true },
+            "version": "int",
+            "updatedBy": "uuid"
+          },
+          "indexes": ["datasetId"]
+        },
+        "typedViews": {
+          "columns": {
+            "boardId": { "type": "uuid", "references": "boards" },
+            "datasetId": { "type": "uuid", "references": "typedDatasets" },
+            "name": "string",
+            "kind": { "enum": ["grid"] },
+            "definitionVersion": "int",
+            "allowedFieldIds": { "json": true },
+            "filter": { "json": true },
+            "sort": { "json": true }
+          },
+          "indexes": ["boardId", "datasetId"]
+        },
+        "workspaceAccountReceipts": {
+          "columns": {
+            "workspaceId": { "type": "uuid", "references": "workspaces" },
+            "actorId": "uuid",
+            "operation": { "enum": ["legacy_backfill", "owner_transfer"] },
+            "requestId": "string",
+            "fingerprint": "string",
+            "committedVersion": "int",
+            "result": { "json": true }
+          },
+          "indexes": ["workspaceId", "actorId", "requestId"]
+        },
+        "workspaceMemberships": {
+          "columns": {
+            "workspaceId": { "type": "uuid", "references": "workspaces" },
+            "actorId": "uuid",
+            "role": { "enum": ["owner", "creator", "editor", "commenter", "viewer"] },
+            "state": { "enum": ["active", "disabled"], "default": "active" },
+            "version": { "type": "int", "default": 1 },
+            "proof": { "enum": ["legacy_private_owner", "verified_better_auth"] }
+          },
+          "indexes": ["workspaceId", "actorId"]
+        },
+        "workspaceOwnerSets": {
+          "columns": {
+            "workspaceId": { "type": "uuid", "references": "workspaces" },
+            "version": "int",
+            "ownerActorIds": { "json": true }
+          },
+          "indexes": ["workspaceId"]
+        },
+        "workspaces": {
+          "columns": {
+            "name": "string",
+            "createdBy": "uuid",
+            "state": { "enum": ["active", "disabled"], "default": "active" }
+          }
+        }
+      }
     }
   },
   "migrations": [
@@ -9796,6 +10398,14 @@
         }
       }
     },
-    { "from": "60aa6279da5c", "createTables": ["newsletterIssueReceipts", "newsletterIssues"] }
+    {
+      "from": "60aa6279da5c",
+      "to": "0e8be802ddcc",
+      "createTables": ["newsletterIssueReceipts", "newsletterIssues"]
+    },
+    {
+      "from": "0e8be802ddcc",
+      "migrate": { "topicSubscriptions": { "trackerJson": { "add": "string", "default": "" } } }
+    }
   ]
 }

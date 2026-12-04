@@ -72,9 +72,9 @@ function retargetDiagram(command:JazzAnswerDiagramCommand,rootId:string|null):Ja
 export async function runJazzAnswerTransform(input:{
   kind:JazzAnswerAction;answer:string;boardId:string;rootId:string|null;store:CanvasStore;
   llm?:LlmClient;verify:()=>Promise<void>;onCreated:(id:string)=>void;pendingKey?:string;retargetRequestId?:string;systemGuidance?:string;
-  sourceVersions?:{entity_id:string;expected_version:number}[]
+  sourceVersions?:{entity_id:string;expected_version:number}[];expectedAccountId?:string
 }):Promise<JazzAnswerTransformResult> {
-  const {kind,answer,boardId,rootId,store,llm,verify,onCreated,pendingKey,retargetRequestId,systemGuidance,sourceVersions}=input
+  const {kind,answer,boardId,rootId,store,llm,verify,onCreated,pendingKey,retargetRequestId,systemGuidance,sourceVersions,expectedAccountId}=input
   if(!answer.trim())throw new Error("Empty answer")
   await verify()
   const origin=beneathBorderOrigin(store)
@@ -102,7 +102,7 @@ export async function runJazzAnswerTransform(input:{
     if(command.kind!==kind)throw new Error("Pending diagram action mismatch")
     if(retargetRequestId!==undefined&&retargetRequestId!==command.request_id)throw new Error("Pending diagram changed")
     if(command.parent_id!==rootId){
-      const resolution=await resolveJazzAnswerDiagram(boardId,command)
+      const resolution=await (expectedAccountId?resolveJazzAnswerDiagram(boardId,command,expectedAccountId):resolveJazzAnswerDiagram(boardId,command))
       await verify()
       if(resolution.status==="committed")return finish(resolution.receipt,command,false)
       if(resolution.status==="pending_original_folder")return {status:"pending_original_folder"}
@@ -169,10 +169,10 @@ export async function runJazzAnswerTransform(input:{
   }
   await verify()
   let receipt:JazzAnswerDiagramReceipt
-  try{receipt=await createJazzAnswerDiagram(boardId,command)}
+  try{receipt=await (expectedAccountId?createJazzAnswerDiagram(boardId,command,expectedAccountId):createJazzAnswerDiagram(boardId,command))}
   catch(error){
     if(command.source_versions!==undefined&&error instanceof JazzCanvasApiError&&error.code==="DIAGRAM_REQUEST_CANCELED"){
-      const resolution=await resolveJazzAnswerDiagram(boardId,command)
+      const resolution=await (expectedAccountId?resolveJazzAnswerDiagram(boardId,command,expectedAccountId):resolveJazzAnswerDiagram(boardId,command))
       await verify()
       if(resolution.status==="committed")return finish(resolution.receipt,command,false)
       if(resolution.status==="canceled"&&resolution.requestId===command.request_id){

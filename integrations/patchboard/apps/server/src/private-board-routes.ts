@@ -223,13 +223,17 @@ export async function privateBoardRequest(
   const accountId = await jazzAccountFor(session.user.id);
 
   try {
+    if(pathname==="/patchboard-private/api/canvas"||pathname.startsWith("/patchboard-private/api/canvas/")){
+      const expected=request.headers.get("x-expected-account-id");
+      if(expected!==null&&expected!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
+    }
     if(pathname==="/patchboard-private/api/subscriptions/newsfeeds"||pathname.startsWith("/patchboard-private/api/subscriptions/newsfeeds/"))
       return await newsletterRequest(request,db,accountId);
     if(pathname==="/patchboard-private/api/subscriptions/mutate"){
       if(request.headers.get("x-expected-account-id")!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
       if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
       if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
-      return json(await mutateTopicSubscription(db,accountId,await safeJson(request,32768)));
+      return json(await mutateTopicSubscription(db,accountId,await safeJson(request,1024*1024)));
     }
     if(pathname==="/patchboard-private/api/subscriptions"){
       if(request.headers.get("x-expected-account-id")!==accountId)return json({error:"ACCOUNT_CHANGED"},403);

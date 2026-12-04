@@ -82,13 +82,14 @@ async function jsonRequest<T>(
   operation: string,
   path: string,
   request?: { method: "POST"; data: Record<string, unknown> },
+  expectedAccountId?:string,
 ): Promise<T> {
   const response = await fetch(API_ROOT + path, {
     ...(request ? {
       method: request.method,
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request.data),
     } : { method: "GET" }),
+    headers:{...(request?{"Content-Type":"application/json"}:{}),...(expectedAccountId?{"X-Expected-Account-Id":expectedAccountId}:{})},
     credentials: "include",
     cache: "no-store",
   })
@@ -105,8 +106,8 @@ async function jsonRequest<T>(
 }
 
 /** Fetch a complete Jazz snapshot for the current authenticated board. */
-export function loadJazzCanvas(boardId: string): Promise<JazzCanvasSnapshot> {
-  return jsonRequest("load", "?board_id=" + encodeURIComponent(boardId))
+export function loadJazzCanvas(boardId: string,expectedAccountId?:string): Promise<JazzCanvasSnapshot> {
+  return jsonRequest("load", "?board_id=" + encodeURIComponent(boardId),undefined,expectedAccountId)
 }
 
 /** Page assistant reads through the same bounded service as external MCP. */
@@ -225,9 +226,9 @@ export function splitJazzCanvasEntities(snapshot: JazzCanvasSnapshot): {
 
 
 /** Read the same committed record as the external get_canvas_entity tool. */
-export function getJazzCanvasEntity(boardId: string, id: string): Promise<JazzCanvasRecord | null> {
+export function getJazzCanvasEntity(boardId: string, id: string,expectedAccountId?:string): Promise<JazzCanvasRecord | null> {
   const query = new URLSearchParams({ board_id: boardId, entity_id: id })
-  return jsonRequest("get", "/entity?" + query)
+  return jsonRequest("get", "/entity?" + query,undefined,expectedAccountId)
 }
 
 
@@ -266,8 +267,8 @@ export function searchJazzCanvasNotes(boardId: string, query: string, offset?: n
 export function writeJazzNote(boardId: string, input: {
   id: string; title: string; markdown: string; x: number; y: number;
   note_type?: string; parent_id?: string | null;
-}): Promise<JazzCanvasRecord> {
-  return jsonRequest("write note", "/write-note", { method: "POST", data: { board_id: boardId, ...input } })
+},expectedAccountId?:string): Promise<JazzCanvasRecord> {
+  return jsonRequest("write note", "/write-note", { method: "POST", data: { board_id: boardId, ...input } },expectedAccountId)
 }
 
 
@@ -375,15 +376,15 @@ export type JazzAnswerDiagramResolution =
 /** Resolve an exact pending command; no canvas entities are created.
  * A missing target is fenced by a durable server receipt before retargeting.
  */
-export function resolveJazzAnswerDiagram(boardId:string,command:JazzAnswerDiagramCommand) {
+export function resolveJazzAnswerDiagram(boardId:string,command:JazzAnswerDiagramCommand,expectedAccountId?:string) {
   return jsonRequest<JazzAnswerDiagramResolution>(
-    "resolve answer diagram","/resolve-answer-diagram",{method:"POST",data:{board_id:boardId,...command}})
+    "resolve answer diagram","/resolve-answer-diagram",{method:"POST",data:{board_id:boardId,...command}},expectedAccountId)
 }
 
 /** All nodes, links and layout plus receipt commit in one authorized Jazz transaction. */
-export function createJazzAnswerDiagram(boardId:string,command:JazzAnswerDiagramCommand) {
+export function createJazzAnswerDiagram(boardId:string,command:JazzAnswerDiagramCommand,expectedAccountId?:string) {
   return jsonRequest<JazzAnswerDiagramReceipt>(
-    "create answer diagram","/create-answer-diagram",{method:"POST",data:{board_id:boardId,...command}})
+    "create answer diagram","/create-answer-diagram",{method:"POST",data:{board_id:boardId,...command}},expectedAccountId)
 }
 
 /** Preview or commit the shared versioned board layout. */

@@ -1,0 +1,6 @@
+{
+  "integrations/patchboard/packages/jazz-schema/jazz.app.json": "412b6eb4d40486b7f60fec6b4abc7785b46c1a4887bd6112795d180362c9ee6d",
+  "integrations/patchboard/packages/jazz-schema/jazz.generated.ts": "3350dca0beaab3ce4d93eb30d71c1587c8c3d1a87c5bc1241a79d85920ef482d",
+  "integrations/patchboard/packages/jazz-schema/migrations/20261204T124910-wave66-subscription-tracker-0e8be802ddcc-35750c5d299f.ts": "f82df93e5081a77fd3777b470f1b0dd9e95f0c2c450232b8500083edc129d051",
+  "integrations/patchboard/packages/jazz-schema/migrations/snapshots/20261204T124910-35750c5d299f.json": "acc171b955e843da79863def26b585af37a10d4cbdc8488167cca4de2499bc31"
+}

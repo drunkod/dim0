@@ -1,0 +1,4 @@
+{
+  "integrations/patchboard/apps/server/src/topic-subscriptions.ts": "694760fbe013d6e34d308bf93da907accc7d78dfc96bbceec4b134a61f8099f0",
+  "integrations/patchboard/apps/server/src/private-board-routes.ts": "3bd2ebf0f48440d6ef98b71e392a215d24a7b6382e602b3f4767a15c09e683c6"
+}

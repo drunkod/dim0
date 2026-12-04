@@ -1,0 +1,8 @@
+{
+  "integrations/patchboard/apps/server/test/topic-tracker.test.mjs": "db3cd825e4eeb24a43cceaf943bb759f971ee18ac144de01eaa268b20ee52325",
+  "integrations/patchboard/apps/web/test/helpers/wave66-newsletter-actions-proof.mjs": "6ff54558a391e3000787868391de013138443c3eb260a86d5fb76afbb43614ac",
+  "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "d1af38e7ad6b4d0ab9301d591730a6a9a33a72f29a37c0b4dc17a118bf02b7a4",
+  "integrations/patchboard/apps/web/test/helpers/wave65-newsletter-proof.mjs": "13aca9efe5f06970c513161682e32377c2302f2cd1b34d45d826497765b90f4d",
+  "integrations/patchboard/package.json": "173d90fe405ec0b8680720871f3482e11a8f01f77e1ae42e2176c36b85db38a1",
+  ".github/workflows/patchboard-jazz.yml": "9df234b35ebdd8e540524596788fcfd1fecba45654228c721fa4ba2b7647755e"
+}
