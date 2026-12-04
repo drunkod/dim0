@@ -102,6 +102,17 @@ export const schema = s.defineSchema({
     accountId:s.uuid(),subscriptionId:s.string(),requestId:s.string(),fingerprint:s.string(),
     committedVersion:s.int(),deleted:s.boolean(),
   }).indexOnly(["accountId","subscriptionId","requestId"]),
+  /** Server-only canonical newsletter lifecycle. Original issue IDs are
+   * namespaced by authenticated account and original parent topic. */
+  newsletterIssues:s.table({
+    accountId:s.uuid(),subscriptionId:s.string(),issueId:s.string(),topicVersion:s.int(),version:s.int(),
+    status:s.enum("pending","ready","failed","deleted"),article:s.string(),sources:s.json(),tracker:s.json(),
+    markedAsRead:s.boolean(),failure:s.string(),createdAtEpochMs:s.float(),updatedAtEpochMs:s.float(),
+  }).indexOnly(["accountId","subscriptionId"]),
+  newsletterIssueReceipts:s.table({
+    accountId:s.uuid(),subscriptionId:s.string(),issueId:s.string(),requestId:s.string(),fingerprint:s.string(),
+    committedVersion:s.int(),deleted:s.boolean(),
+  }).indexOnly(["accountId","subscriptionId","issueId","requestId"]),
   /** Server-only private assistant threads, adoption receipts and revision history. */
   assistantChatThreads: s.table({
     accountId:s.uuid(),scopeKey:s.string(),label:s.string(),version:s.int(),nextOrder:s.int(),
@@ -416,6 +427,8 @@ export const permissions = definePermissions({
   workspaceAccountReceipts: { read: false, insert: false, update: false, delete: false },
   topicSubscriptions: { read: false, insert: false, update: false, delete: false },
   topicSubscriptionReceipts: { read: false, insert: false, update: false, delete: false },
+  newsletterIssues: { read: false, insert: false, update: false, delete: false },
+  newsletterIssueReceipts: { read: false, insert: false, update: false, delete: false },
   assistantChatThreads: { read: false, insert: false, update: false, delete: false },
   assistantChatMessages: { read: false, insert: false, update: false, delete: false },
   assistantChatReceipts: { read: false, insert: false, update: false, delete: false },

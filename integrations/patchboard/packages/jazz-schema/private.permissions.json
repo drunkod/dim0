@@ -230,6 +230,18 @@
       "update": "false",
       "delete": "false"
     },
+    "newsletterIssueReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "newsletterIssues": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "proposals": {
       "read": "false",
       "insert": "false",

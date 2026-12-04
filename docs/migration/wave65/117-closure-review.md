@@ -1,0 +1,9 @@
+# #117 closure review — Wave 65
+
+Original issue: https://github.com/drunkod/dim0/issues/117
+
+- Existing [Wave63 criterion review](../wave63/117-closure-review.md) records private per-account board/global thread IDs, thread-retry, multiple board conversations, independent login, account switch, global/board isolation and rename/delete. Retain the already-passed #94 merge and receipt evidence. No historical database import under the clean-start policy; do not claim migrated old transcripts.
+- #211 is now merged at 118a150e: global attached authorized get/edit, independent MCP readback, concurrent detach prevents a delayed write, interruption notice survives canonical hydration, real MCP disconnect and PDF availability. Hosted 64/64 including the clean WebUI job. See 211-qualification.md.
+- #212 retargeted main at 4a0d4a09: attached global search-to-read/edit with exact original entity ID, other board unchanged, private transcript; previous hosted 59/59, fresh main-based gates pending.
+- #213 b4ecd5ad contains [Wave64](../wave64/acceptance.md): attached document citation and independent passkey re-open of exact four-tool trace and board association, rename/delete on second browser leaves board and document unchanged. Global configured search/fetch/code result and settings reloaded, separate account preferences, controlled providers only. New independent attached trace fixture passed locally; full merged-stack hosted proof still pending.
+- #117 is not closed yet. Reconcile all original global/board chat lifecycle criteria at merged head; historical imports excluded by direction, not counted as passed. Off-board service live-provider parity tracked separately (#119/#120); live model edit acceptance #57/#59 remains separate. Do not overstate global board tool inventory as full native/MCP parity.

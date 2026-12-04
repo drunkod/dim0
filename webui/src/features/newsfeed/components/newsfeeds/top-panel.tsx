@@ -6,11 +6,12 @@ import type { ViewMode } from '../../types/newsfeeds-view'
 export function TopViewPanel({
   viewMode,
   setViewMode,
-  hasLatest
+  hasLatest,copy=(text:string)=>text
 }: {
   viewMode: ViewMode
   setViewMode: (m: ViewMode) => void
   hasLatest: boolean
+  copy?:(text:string)=>string
 }) {
   const normalButtonClass = `
     transition-colors
@@ -44,8 +45,8 @@ export function TopViewPanel({
         disabled={disabled}
         onClick={() => !disabled && setViewMode(mode)}
         className={cls}
-        title={`${label} view`}
-        aria-label={`${label} view`}
+        title={copy(label+' view')}
+        aria-label={copy(label+' view')}
         aria-pressed={active}
       >
         {icon}
@@ -66,7 +67,7 @@ export function TopViewPanel({
         md:flex-row md:items-center
       `}
       role='toolbar'
-      aria-label='Newsfeed view modes'
+      aria-label={copy('Newsfeed view modes')}
     >
       <ModeButton
         mode='linear'

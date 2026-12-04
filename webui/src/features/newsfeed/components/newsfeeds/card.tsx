@@ -16,26 +16,20 @@ import { getLuminance, toBaseHex } from '@/features/board/lib/colors/tailwind'
 import { useTheme } from '@/components/theme-provider'
 import { darkModeDisplayHex } from '@/features/board/lib/colors/dark-variants'
 
-export function NewsletterCard({
-  id,
-  subscriptionId,
-  createdAt,
-  onClick,
-  active,
-  generating,
-  estimatedDuration = 4 * 60 // seconds
-}: {
-  id: string
-  subscriptionId: string
-  createdAt: string
-  onClick?: () => void
-  active?: boolean
-  generating?: boolean
-  /** estimated generation duration (seconds). default: 4 minutes */
-  estimatedDuration?: number
-}) {
-  const del = useDeleteNewsfeed(subscriptionId)
-
+type CardProps={
+  id:string;subscriptionId:string;createdAt:string;onClick?:()=>void;active?:boolean;generating?:boolean;estimatedDuration?:number
+}
+export function NewsletterCard({subscriptionId,...props}:CardProps){
+  const del=useDeleteNewsfeed(subscriptionId)
+  const handleDelete=async()=>{
+    if(props.generating||!window.confirm('Delete this newsletter? This cannot be undone.'))return
+    try{await del.mutateAsync({newsfeedId:props.id})}catch{/* existing legacy behavior */}
+  }
+  return <NewsletterCardSurface {...props} onDelete={handleDelete} deleting={del.isPending}/>
+}
+export function NewsletterCardSurface({
+  createdAt,onClick,active,generating,estimatedDuration=4*60,onDelete,deleting=false,copy=(text:string)=>text,
+}:Omit<CardProps,"subscriptionId">&{onDelete:()=>void;deleting?:boolean;copy?:(text:string)=>string}){
   // deterministic bg from date (shade 100)
   const { hex } = useMemo(() => dateToTailwindColor(createdAt, 100), [createdAt])
   const base = toBaseHex(hex) ?? '#f5f5f5'
@@ -71,7 +65,7 @@ export function NewsletterCard({
     return Math.min(99, Math.max(0, value))
   }, [generating, elapsedSec, estimatedDuration])
 
-  const title = generating ? 'Generating…' : `Newsletter ${formatNewsletterDate(createdAt)}`
+  const title = generating ? copy('Generating…') : copy('Newsletter')+' '+formatNewsletterDate(createdAt)
   const subtitle = useMemo(() => {
     if (generating) {
       return `${formatElapsed(elapsedSec)} • ${pct}%`
@@ -79,16 +73,6 @@ export function NewsletterCard({
     return new Date(createdAt).toLocaleString()
   }, [generating, elapsedSec, pct, createdAt])
 
-  const handleDelete = async () => {
-    if (generating) return
-    const ok = window.confirm('Delete this newsletter? This cannot be undone.')
-    if (!ok) return
-    try {
-      await del.mutateAsync({ newsfeedId: id })
-    } catch {
-      // optional toast
-    }
-  }
 
   return (
     <ContextMenu>
@@ -105,7 +89,7 @@ export function NewsletterCard({
             className={cn(
               'rounded-xl h-24 transition hover:shadow-sm hover:ring-2 hover:ring-secondary-foreground/20 hover:border-secondary-foreground/60 border border-transparent',
               active && ringWhenActive,
-              (generating || del.isPending) && 'pointer-events-none',
+              (generating || deleting) && 'pointer-events-none',
               'bg-transparent'
             )}
           >
@@ -139,7 +123,7 @@ export function NewsletterCard({
           disabled={!!generating}
         >
           <FolderIcon className='mr-2 size-4' strokeWidth={2} />
-          Open
+          {copy('Open')}
         </ContextMenuItem>
 
         <ContextMenuSeparator />
@@ -147,11 +131,11 @@ export function NewsletterCard({
         <ContextMenuItem
           inset
           className='text-destructive focus:text-destructive'
-          onSelect={handleDelete}
-          disabled={!!generating || del.isPending}
+          onSelect={onDelete}
+          disabled={!!generating || deleting}
         >
           <DeleteIcon className='mr-2 size-4' strokeWidth={2} />
-          Delete
+          {copy('Delete')}
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

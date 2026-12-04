@@ -7,6 +7,7 @@ import {emptyFolderRevisionProof} from "./helpers/empty-folder-revision-proof.mj
 import {modelSettingsParityProof} from "./helpers/model-settings-parity-proof.mjs";
 import {topicSubscriptionProof} from "./helpers/topic-subscription-proof.mjs";
 import {topicMutationProof} from "./helpers/topic-mutation-proof.mjs";
+import {newsletterProof,startNewsletterFixture} from "./helpers/wave65-newsletter-proof.mjs";
 import {globalServicesProof} from "./helpers/wave64-global-services-proof.mjs";
 import {attachedTraceProof} from "./helpers/wave64-attached-trace-proof.mjs";
 import {wave52InvitationProof} from "./helpers/wave52-invitation-proof.mjs";
@@ -1355,8 +1356,9 @@ async function runPaginationFixture(paginationOwner,paginationBoard,closePages=[
   return pagination;
 }
 
-let stage="startup";
+let stage="startup",newsletterFixture;
 try{
+  if(process.argv.includes("--wave65-newsletter")){newsletterFixture=await startNewsletterFixture();Object.assign(env,newsletterFixture.env)}
   await execute("pnpm",["auth:migrate:private"],patchboard);
   await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
   const pwaArgs=pwaLaunchArgs();
@@ -1508,6 +1510,9 @@ try{
     }else if(process.argv.includes("--wave64-global-services")){
       stage="Wave64 global configured services";
       await globalServicesProof({owner,other:await account("Wave64 second account"),board,origin,api,save});
+    }else if(process.argv.includes("--wave65-newsletter")){
+      stage="Wave65 newsletter lifecycle";
+      await newsletterProof({owner,other:await account("Wave65 second account"),origin,save,fixture:newsletterFixture});
     }else if(process.argv.includes("--wave63-topic-mutation")){
       stage="Wave63 Jazz topic mutations";
       await topicMutationProof({owner,other:await account("Wave63 Topic Account B"),origin,save});
@@ -1789,6 +1794,7 @@ try{
   for(const context of persistentContexts)await context.close().catch(()=>{});
   await browser?.close().catch(()=>{});
   for(const job of jobs)await stop(job);
+  await newsletterFixture?.close();
   await new Promise(resolve=>tls.close(resolve));
   await rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:100});
 }

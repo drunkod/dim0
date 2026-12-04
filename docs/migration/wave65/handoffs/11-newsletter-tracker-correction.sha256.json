@@ -1,0 +1,4 @@
+{
+  "integrations/patchboard/apps/server/src/newsletters.ts": "87471e3adb9bde299413e070de73265e4ecc7f46c97699cf89749b4282b2043f",
+  "integrations/patchboard/apps/server/test/newsletters.test.mjs": "e1e10f8524f1f7973b8e8a1725b378fd5ff07d7e1b66d23420becddb9b5357b3"
+}

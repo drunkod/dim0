@@ -11,8 +11,10 @@ import {SubscriptionCard} from "../components/subscription-card"
 import {CreateSubscriptionCardTrigger} from "../components/create-subscription-card-trigger"
 import {CreateSubscriptionDialog} from "../components/create-subscription-dialog"
 import {JazzTopicMutationDialog} from "../components/jazz-topic-mutation-dialog"
+import {JazzNewsfeedPanel} from "../components/jazz-newsfeed-panel"
+import {getJazzNewsletterCapabilities,initialNewsletterId,useJazzGenerateNewsletter} from "../api/jazz-newsletters"
 
-/** Reuse the original topic cards and controls. Newsletter operations remain unavailable. */
+/** Reuse original topic and newsletter presentation with Jazz as authority. */
 export function JazzSubscriptionsScreen(){
   const {t}=useCopy()
   const scope=useJazzTopicScope()
@@ -28,8 +30,14 @@ function JazzTopicCollection({identity}:{identity:JazzIdentity}){
   const {t}=useCopy()
   const navigate=useNavigate()
   const path=useRouterState({select:state=>state.location.pathname})
-  const segments=path.split("/").filter(Boolean),selectedId=segments[1],issuePage=segments.length>2
-  const list=useJazzListSubscriptions(identity),create=useJazzCreateSubscription(identity)
+  const segments=path.split("/").filter(Boolean),selectedId=segments[1],issueId=segments[3],issuePage=!!issueId
+  const list=useJazzListSubscriptions(identity),create=useJazzCreateSubscription(identity),initial=useJazzGenerateNewsletter(identity)
+  const createTopic=async(input:Parameters<typeof create.mutateAsync>[0])=>{
+    const row=await create.mutateAsync(input)
+    const available=await getJazzNewsletterCapabilities(identity).catch(()=>false)
+    if(available)initial.mutate({subscriptionId:row.id,uid:await initialNewsletterId(row.id)})
+    return row
+  }
   const [action,setAction]=useState<{row:JazzTopicSubscription;kind:"edit"|"delete"}|null>(null)
   const rows=list.isError?[]:list.data??[]
   const selected=selectedId?rows.find(row=>row.id===selectedId):undefined
@@ -43,7 +51,8 @@ function JazzTopicCollection({identity}:{identity:JazzIdentity}){
       <ThemedWelcome name="Shark" message={t("Newsfeed")} className="w-auto"/>
     </div>
     <div className="mx-auto max-w-5xl p-4">
-      <p className="mb-4 text-center text-sm text-muted-foreground">{t("Topics are saved. Newsletter generation and editing are not available in Jazz yet.")}</p>
+      {initial.isPending&&<p role="status" className="mb-4 text-center text-sm">{t("Generating…")}</p>}
+      {initial.isError&&initial.variables&&<div role="alert" className="mb-4 text-center text-sm text-destructive">{t("Could not confirm newsletter generation. Retry the same issue.")} <Button variant="ghost" onClick={()=>initial.mutate(initial.variables!)}>{t("Retry same issue")}</Button></div>}
       {selectedId?<div className="flex flex-col items-center gap-4">
         <Button variant="ghost" onClick={back}>{t("View All Topics")}</Button>
         {!list.isLoading&&!list.isError&&(selected?<><SubscriptionCard sub={selected}/>
@@ -52,9 +61,9 @@ function JazzTopicCollection({identity}:{identity:JazzIdentity}){
             <Button variant="ghost" className="text-destructive" onClick={()=>setAction({row:selected,kind:"delete"})}><DeleteIcon/>{t("Delete topic")}</Button>
           </div>}
         </>:<p role="status">{t("Topic not found")}</p>)}
-        {selected&&issuePage&&<p role="status">{t("Newsletter generation is unavailable")}</p>}
+        {selected&&<JazzNewsfeedPanel key={selected.id+":"+(issueId??"history")} identity={identity} topic={selected} issueId={issueId}/>}
       </div>:<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 place-items-center">
-        <CreateSubscriptionDialog createTopic={input=>create.mutateAsync(input)} trigger={
+        <CreateSubscriptionDialog createTopic={createTopic} trigger={
           <CreateSubscriptionCardTrigger><span className="sr-only">{t("Create")}</span></CreateSubscriptionCardTrigger>
         }/>
         {rows.map(sub=><SubscriptionCard key={sub.id} sub={sub} deleteLabel={t("Delete")} onClick={()=>void navigate({to:"/subscriptions/$id",params:{id:sub.id}})} onDelete={()=>setAction({row:sub,kind:"delete"})}/>)}
