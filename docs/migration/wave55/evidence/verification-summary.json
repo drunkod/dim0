@@ -1,0 +1,19 @@
+{
+  "base": "ea25d9246a8b974e9842b752ff5875ccc4d137ab",
+  "workers": 10,
+  "unique_final_files": 16,
+  "packet_outputs": 19,
+  "focused_tests": {
+    "passed": 20,
+    "total": 20
+  },
+  "exit_codes": {
+    "frontend-tests-final": "0",
+    "frontend-lint-final": "0",
+    "server-typecheck": "0",
+    "helium-final": "0",
+    "local-app-typecheck-final": "2"
+  },
+  "scripted_provider": true,
+  "actual_ocr": false
+}

@@ -227,7 +227,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
             </select>
           </label>
           {attached&&<Button type="button" size="sm" variant="ghost" disabled={pending||blocked||!visible} onClick={()=>void attach("")}>{t("Remove attachment")}</Button>}
-          {attached&&<span className="text-muted-foreground">{t("Read-only board context for this turn")}</span>}
+          {attached&&<span className="text-muted-foreground">{t("Board tools use your current Jazz permissions.")}</span>}
         </div>
         <TextareaAutosize aria-label={t("Ask anything...")} placeholder={t(jazzModelCredential(settings)?"Ask anything...":"Set a model key to start")} minRows={1} maxRows={12} disabled={!enabled||pending} value={prompt}
           onChange={e=>setDrafts(current=>({...current,[key]:e.target.value}))} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void submit()}}} className="w-full resize-none bg-transparent outline-none"/>

@@ -1,0 +1,41 @@
+{
+  "01-board-tool-adapter": {
+    "webui/src/features/agent/jazz/jazz-global-board-tools.ts": "8232becafecd7184fcbf2e4e6afd3080f38db0bc5c33695276da0b43149a930c"
+  },
+  "02-global-turn-and-ui": {
+    "webui/src/features/agent/jazz/jazz-global-turn.ts": "667a13927be0b75f181efd2a7accd1b28304c738813576db7b07202e5cc2eaca",
+    "webui/src/features/agent/jazz/jazz-global-chat-screen.tsx": "bb15458e99b0067547a5f014cac94a2d6d2493fc91352c71f38b5d980aa1d6da",
+    "webui/src/i18n/locales/ru.json": "f1ec0d899f59a097db69631f10f63fd153076dc21a6f762c82d9d214e262f7da"
+  },
+  "03-focused-regression": {
+    "webui/src/features/agent/jazz/jazz-global-turn.test.ts": "4c6d3eba3b7ffa034ec73db005b370baebd20497aa270528153b6b6896fadf5e"
+  },
+  "04-helium-proof-and-ci": {
+    "integrations/patchboard/apps/web/test/helpers/wave55-global-edit-proof.mjs": "8cb29eefd0301abc410d92c0e8ed2e0d8747d1e903763fd82abcb00ac0be7724",
+    "integrations/patchboard/apps/web/test/helpers/wave51-global-proof.mjs": "d542bf4f98a56f96009609b8110e40bd58dcf0eacb31d6524891f48355abcd65",
+    "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "75cc1bb1100c1e6d5ee6d413926b70d371a6e293ddda95c615145665d607aad4",
+    "integrations/patchboard/package.json": "6ec7504d1fcf59d6e89ab05241d4381d8c35c4a4495cfac59e81a521e395b991",
+    ".github/workflows/patchboard-jazz.yml": "5fe257db0ce1fc4ad29ea28e3719988ece0c51dd1fee05b65e1629131dc2b459"
+  },
+  "05-denial-correlation": {
+    "integrations/patchboard/apps/server/src/private-mcp.ts": "df88983d0b1aa86a194787024deb6ae4df6262051d56c55987b3990ffc874245",
+    "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "3b8b4c046a977de11fbf27e3cbee23ca15eac00c119aa990a609c061a76ff8e6",
+    "integrations/patchboard/apps/web/test/helpers/wave55-global-edit-proof.mjs": "40582e1024ed8319df9cf87b817277582e587b0124b8b78f7553043def15ecae"
+  },
+  "06-pdf-availability": {
+    "integrations/patchboard/apps/web/test/helpers/wave55-pdf-availability-proof.mjs": "ed6877ac435f99588eb4552a9fc346a5fbb75b747a70940249029badf4506851"
+  },
+  "07-invitation-review": {
+    "docs/migration/wave55/109-invitation-closeout.md": "7a7926c8201c3dad2d3bb231acd300799e0ca1046ce4efd71aa9963bfc7ca984"
+  },
+  "08-visibility-review": {
+    "docs/migration/wave55/133-visibility-closeout.md": "d632790ba1d8af3d6a54a6840ccaa6c854b4e077b5fcef1048137d4e1f2645e3"
+  },
+  "09-frontend-qualification": {
+    "webui/src/features/agent/jazz/jazz-global-turn.test.ts": "8b5f312aa364115303274bdfddbd91b4a275c182b2e15a27a02adb11ca5faba6",
+    "docs/migration/wave55/210-frontend-qualification.md": "5b0bf60ca21a444cf58ffa667347a5e18456ef975fa526a8ee03d6a80c8e5c37"
+  },
+  "10-live-provider-review": {
+    "docs/migration/wave55/57-59-live-provider.md": "8143ab3a12894789ea3dc7a01024bf7030b3295cb906b0221d648ad41d0262ba"
+  }
+}

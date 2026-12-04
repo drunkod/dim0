@@ -1,0 +1,11 @@
+{
+  "requestId": "901c2900-cbc7-4988-ae5d-fe06343fdfc2",
+  "route": "/patchboard-private-mcp",
+  "method": "POST",
+  "status": 401,
+  "disconnectStatus": 200,
+  "serverMatched": true,
+  "callerIdIgnored": true,
+  "entityUnchanged": true,
+  "independentMcp": true
+}

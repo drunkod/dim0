@@ -5,6 +5,7 @@ import {assetPickerProof} from "./helpers/asset-picker-proof.mjs";
 import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
 import {wave52InvitationProof} from "./helpers/wave52-invitation-proof.mjs";
 import {wave53VisibilityProof} from "./helpers/wave53-visibility-proof.mjs";
+import {wave55GlobalEditProof} from "./helpers/wave55-global-edit-proof.mjs";
 import {wave53SelectionProof} from "./helpers/wave53-selection-proof.mjs";
 import {profileCutoverProof} from "./helpers/profile-cutover-proof.mjs";
 import {canvasLayoutGeometryProof} from "./helpers/canvas-layout-geometry-proof.mjs";
@@ -151,9 +152,24 @@ const persistentContexts=new Set();
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function launch(command,args,cwd,extra={}){
   const child=spawn(command,args,{cwd,env:{...env,...extra},detached:true,stdio:["ignore","pipe","pipe"]});
-  child.stdout.resume();child.stderr.resume();
+  const denials=[];let carry="";
+  child.stdout.on("data",chunk=>{
+    const lines=(carry+chunk.toString()).split("\n");carry=(lines.pop()??"").slice(-4096);
+    for(const line of lines){
+      const prefix="PRIVATE_MCP_HTTP_DENIAL ";
+      if(!line.startsWith(prefix))continue;
+      try{
+        const {requestId,route,method,status}=JSON.parse(line.slice(prefix.length));
+        if(typeof requestId==="string"&&/^[0-9a-f-]{36}$/i.test(requestId)&&route==="/patchboard-private-mcp"&&
+          ["POST","GET","DELETE","OTHER"].includes(method)&&[401,403].includes(status)){
+          denials.push({requestId,route,method,status});if(denials.length>200)denials.shift();
+        }
+      }catch{/* never capture raw server output */}
+    }
+  });
+  child.stderr.resume();
   const done=new Promise((yes,no)=>{child.once("error",no);child.once("exit",yes);});
-  const job={child,done};jobs.push(job);return job;
+  const job={child,done,denials};jobs.push(job);return job;
 }
 async function execute(command,args,cwd,extra={}){assert.equal(await launch(command,args,cwd,extra).done,0,"QA build/migration failed");}
 async function stop(job){
@@ -1454,6 +1470,9 @@ try{
       await save("wave51-closeout-result",summary);
       await writeFile(join(evidence,"diagnostics","wave51-closeout-result.json"),JSON.stringify(summary,null,2));
       assert.ok(results.every(r=>r.passed),JSON.stringify(results));
+    }else if(process.argv.includes("--wave55-global-edit")){
+      stage="Wave55 attached global edit and independent readback";
+      await wave55GlobalEditProof({owner,editor:await account("Wave55 Editor"),viewer:await account("Wave55 Viewer"),board,origin,api,authorize,connect,success,save,readDenials:()=>backend.denials});
     }else if(process.argv.includes("--wave53-closeout")){
       const foreign=await account("Wave53 foreign account"),results=[];
       const run=async(name,fn)=>{
