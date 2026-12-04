@@ -5,6 +5,7 @@ import {assetPickerProof} from "./helpers/asset-picker-proof.mjs";
 import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
 import {emptyFolderRevisionProof} from "./helpers/empty-folder-revision-proof.mjs";
 import {nestedRevisionProof} from "./helpers/wave74-nested-revision-proof.mjs";
+import {managedModelProof} from "./helpers/wave75-managed-model-proof.mjs";
 import {modelSettingsParityProof} from "./helpers/model-settings-parity-proof.mjs";
 import {topicSubscriptionProof} from "./helpers/topic-subscription-proof.mjs";
 import {topicMutationProof} from "./helpers/topic-mutation-proof.mjs";
@@ -114,6 +115,7 @@ const wave51Closeout=process.argv.includes("--wave51-closeout");
 const wave51GlobalOnly=process.argv.includes("--wave51-global-only");
 const wave64Attached=process.argv.includes("--wave64-attached-trace")||process.argv.includes("--wave64-combined");
 const wave66Newsletter=process.argv.includes("--wave66-newsletter-actions");
+const wave75Managed=process.argv.includes("--wave75-managed-model");
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -1369,7 +1371,7 @@ let stage="startup",newsletterFixture;
 try{
   if(wave68Reauth)env.PATCHBOARD_ACCOUNT_DELETION_REAUTH_ENABLED="1";
   if(wave67Billing||wave72QuotaToolbar)Object.assign(env,{VITE_BILLING_ENABLED:"1",PATCHBOARD_JAZZ_BILLING_SUMMARY_ENABLED:"1",STRIPE_SECRET_KEY:"sk_test_fixture",STRIPE_WEBHOOK_SECRET:"whsec_fixture",STRIPE_PRICE_BASIC_MONTHLY:"price_fixture_basic",STRIPE_PRICE_PLUS_MONTHLY:"price_fixture_plus",APP_BASE_URL:origin});
-  if(wave66Newsletter||process.argv.includes("--wave65-newsletter")){newsletterFixture=await startNewsletterFixture();Object.assign(env,newsletterFixture.env)}
+  if(wave75Managed||wave66Newsletter||process.argv.includes("--wave65-newsletter")){newsletterFixture=await startNewsletterFixture();Object.assign(env,newsletterFixture.env)}
   await execute("pnpm",["auth:migrate:private"],patchboard);
   await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
   const pwaArgs=pwaLaunchArgs();
@@ -1477,7 +1479,10 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(process.argv.includes("--wave74-nested-revision")){
+    if(wave75Managed){
+      stage="Wave75 managed board/global chat and newsletter Mapify";
+      await managedModelProof({owner,board,origin,api,save,fixture:newsletterFixture});
+    }else if(process.argv.includes("--wave74-nested-revision")){
       stage="Wave74 native confirmed nested-folder restoration";
       await nestedRevisionProof({owner,board,origin,api,save});
     }else if(wave51GlobalOnly){

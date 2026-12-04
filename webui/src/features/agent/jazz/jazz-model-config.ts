@@ -1,6 +1,7 @@
 import type { ByokConfig, ByokProvider } from "../engine/byok-client"
 import { resolveAgentLlm } from "../engine/services/local-llm"
 import type { JazzChatScope } from "./jazz-chat-history"
+import {createJazzManagedClient,disabledJazzManagedModels,isJazzManagedModelId,jazzManagedModelAvailable,type JazzManagedModelCapabilities,type JazzManagedModelContext} from "./jazz-managed-model"
 
 
 export type JazzModelPreferences = {
@@ -8,6 +9,8 @@ export type JazzModelPreferences = {
   models: Partial<Record<ByokProvider, string>>
   rememberKey: boolean
   visionEnabled: boolean
+  /** Explicit account-local selection; absent means the existing BYOK path. */
+  managedModel?: string
 }
 
 export type JazzModelSettings = JazzModelPreferences & {
@@ -49,7 +52,8 @@ export function loadJazzModelSettings(scope: Pick<JazzChatScope, "subjectId" | "
         if (typeof entries[candidate] === "string" && entries[candidate].length <= 4096) keys[candidate] = entries[candidate]
       }
     }
-    return { provider, models, keys, rememberKey, visionEnabled }
+    const managedModel=isJazzManagedModelId(source.managedModel)?source.managedModel:undefined
+    return { provider, models, keys, rememberKey, visionEnabled, ...(managedModel?{managedModel}:{}) }
   } catch {
     return emptyJazzModelSettings()
   }
@@ -64,6 +68,7 @@ export function saveJazzModelSettings(scope: Pick<JazzChatScope, "subjectId" | "
       models: settings.models,
       rememberKey: settings.rememberKey,
       visionEnabled: settings.visionEnabled,
+      ...(isJazzManagedModelId(settings.managedModel)?{managedModel:settings.managedModel}:{}),
       ...(settings.rememberKey ? { keys: settings.keys } : {}),
     }))
   } catch {
@@ -74,14 +79,23 @@ export function saveJazzModelSettings(scope: Pick<JazzChatScope, "subjectId" | "
 
 /** Create a BYOK credential only when the selected model and key are present. */
 export const jazzModelCredential = (settings: JazzModelSettings): ByokConfig | null => {
+  if(settings.managedModel!==undefined)return null
   const model = settings.models[settings.provider]?.trim()
   const apiKey = settings.keys[settings.provider]?.trim()
   return model && apiKey ? { provider: settings.provider, model, apiKey } : null
 }
 
 
-/** Resolve the configured Jazz BYOK model through the existing direct resolver. */
-export const resolveJazzModel = (settings: JazzModelSettings) => {
+/** Readiness and dispatch share exactly the same routing decision. A selected
+ * but unavailable managed model never silently falls back to a saved BYOK key. */
+export function jazzModelAvailable(settings:JazzModelSettings,caps:JazzManagedModelCapabilities=disabledJazzManagedModels){
+  return settings.managedModel!==undefined?jazzManagedModelAvailable(settings.managedModel,caps):!!jazzModelCredential(settings)
+}
+
+/** The legacy resolver is still used for BYOK, never for a Jazz managed session. */
+export const resolveJazzModel = (settings: JazzModelSettings,context?:JazzManagedModelContext) => {
+  if(settings.managedModel!==undefined)return context&&jazzModelAvailable(settings,context.capabilities)
+    ?createJazzManagedClient(settings.managedModel,context):null
   const credential = jazzModelCredential(settings)
   return credential ? resolveAgentLlm(credential, { signedIn: false }) : null
 }

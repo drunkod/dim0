@@ -26,9 +26,10 @@ import { describeJazzBoard, getJazzCanvasEntity } from "@/features/board/jazz/ja
 import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 import { SendButton } from "../components/chat/send-button"
 import type { ByokProvider } from "../engine/byok-client"
-import { emptyJazzModelSettings, jazzModelCredential, jazzModelStorageKey, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
+import { emptyJazzModelSettings, jazzModelAvailable, jazzModelStorageKey, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
 import { createJazzWebTools, discoverJazzWebCapabilities, disabledJazzWebCapabilities, emptyJazzWebSettings, loadJazzWebSettings, saveJazzWebSettings, type JazzWebSettings } from "./jazz-web-services"
 import { JazzModelIdInput } from "./jazz-model-id-input"
+import {JazzModelRouting,useJazzManagedModels} from "./jazz-managed-model-settings"
 import { captureJazzViewportImage } from "./jazz-viewport-vision"
 import { isVisionBoardContextEnabled } from "../local/vision-context-flag"
 import { runAgent } from "../engine/agent-loop"
@@ -107,6 +108,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const [historyReady, setHistoryReady] = useState(false)
   const modelScopeKey = historyReady && account.current?.boardId === boardId ? jazzModelStorageKey(account.current) : null
   const modelSettings = modelScopeKey && taggedModelSettings?.scopeKey === modelScopeKey ? taggedModelSettings.settings : emptyJazzModelSettings()
+  const managedCaps=useJazzManagedModels(historyReady?account.current:null,settings)
   const [webCaps,setWebCaps]=useState(disabledJazzWebCapabilities)
   const [taggedWeb,setTaggedWeb]=useState<{scopeKey:string;settings:JazzWebSettings}|null>(null)
   const webSettings=modelScopeKey&&taggedWeb?.scopeKey===modelScopeKey?taggedWeb.settings:emptyJazzWebSettings()
@@ -281,7 +283,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   async function submit() {
     const question = prompt.trim()
     const store = getCanvasStoreRef()
-    if (!historyReady || recoveringCommands.current || recoveryBlocked || !role || !store || !jazzModelCredential(modelSettings) || !question || active.current || selectionBusy.current) return
+    if (!historyReady || recoveringCommands.current || recoveryBlocked || !role || !store || !jazzModelAvailable(modelSettings,managedCaps) || !question || active.current || selectionBusy.current) return
     const scope = useBoardAppStore.getState()
     const selection = useChatStore.getState().enableMessageBoardContextSelection ? store.getSelection().map(String) : []
     const initialConversation = account.current
@@ -333,9 +335,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       if (unresolvedCommand) throw new Error("A previous command needs reconciliation")
       const viewportImages = await captureJazzViewportImage(store, modelSettings.provider,
         modelSettings.models[modelSettings.provider]?.trim() ?? "",
-        modelSettings.visionEnabled && isVisionBoardContextEnabled(), verifyAccount)
+        modelSettings.managedModel===undefined && modelSettings.visionEnabled && isVisionBoardContextEnabled(), verifyAccount)
       checkScope()
-      const llm = resolveJazzModel(modelSettings)
+      const llm = resolveJazzModel(modelSettings,{scope:conversation,capabilities:managedCaps,verify:verifyAccount})
       if (!llm) throw new Error("Model settings unavailable")
       let repoMessages: ChatMessage[] = conversation.conversationId ? [] : await loadJazzChat(conversation)
       let originVersion=1
@@ -450,7 +452,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     }
   }
 
-  const ready = historyReady && !!role && !!jazzModelCredential(modelSettings)
+  const ready = historyReady && !!role && jazzModelAvailable(modelSettings,managedCaps)
   useEffect(() => registerJazzSelectionRunner({
     boardId, available: ready && canEdit && role !== "viewer" && !pending && !transforming && !activeSurface,
     run: async input => {
@@ -475,7 +477,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       if (!ready || active.current || !conversation || !store || !key) throw new Error("Assistant unavailable")
       check()
       const current = modelSettingsRef.current
-      const llm = current?.scopeKey === jazzModelStorageKey(conversation) ? resolveJazzModel(current.settings) : null
+      const llm = current?.scopeKey === jazzModelStorageKey(conversation) ? resolveJazzModel(current.settings,{scope:conversation,capabilities:managedCaps,verify}) : null
       if (!llm) throw new Error("Model unavailable")
       active.current = true
       setTransforming(true)
@@ -489,7 +491,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         if (alive.current) setTransforming(false)
       }
     },
-  }), [boardId, ready, role, canEdit, pending, transforming, activeSurface])
+  }), [boardId, ready, role, canEdit, pending, transforming, activeSurface, managedCaps])
 
   const sendDisabled = pending || transforming || selecting || recoveringCommands.current || recoveryBlocked || !!(selectedThread && pendingCommands.current.has(selectedThread)) || !ready || !prompt.trim()
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -549,7 +551,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       await verify()
       const result=await runJazzAnswerTransform({kind,answer,boardId,rootId:scope.rootId,store,verify,
         pendingKey,retargetRequestId:confirmation?.requestId,
-        llm:kind==="Notify"||retry?undefined:resolveJazzModel(modelSettings) ?? undefined,
+        llm:kind==="Notify"||retry?undefined:resolveJazzModel(modelSettings,{scope:conversation,capabilities:managedCaps,verify}) ?? undefined,
         onCreated:id=>created.push(id)})
       check()
       if(result.status==="pending_original_folder"){
@@ -789,9 +791,11 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
           <div className="flex-1 min-w-0 overflow-y-auto p-5 space-y-4">
             {settingsSection==="models"&&<><h2 className="font-semibold">{t("Model providers")}</h2>
             <p className="text-sm text-muted-foreground">{t("Use a configured OpenAI or OpenRouter model.")}</p>
-            <p className="text-sm text-muted-foreground">{t("Managed models are not available for Jazz accounts yet.")}</p>
+            {!managedCaps.models.length&&<p className="text-sm text-muted-foreground">{t("Managed models are not available for Jazz accounts yet.")}</p>}
             <div className="grid gap-3 text-sm">
-              <label className="grid gap-1">{t("Provider")}
+              <JazzModelRouting caps={managedCaps} model={modelSettings.managedModel} disabled={!historyReady}
+                onChange={managedModel=>updateModelSettings(current=>({...current,managedModel}))}/>
+              {modelSettings.managedModel===undefined&&<><label className="grid gap-1">{t("Provider")}
                 <select aria-label={t("Provider")} disabled={!historyReady} className="rounded-lg border border-border bg-background px-2.5 py-2" value={modelSettings.provider}
                   onChange={e => updateModelSettings(current => ({ ...current, provider: e.target.value as ByokProvider }))}>
                   <option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option>
@@ -804,12 +808,12 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
               <label className="grid gap-1">{t("Provider API key")}
                 <input type="password" autoComplete="off" aria-label={t("Provider API key")} maxLength={4096} className="rounded-lg border border-border bg-background px-2.5 py-2"
                   disabled={!historyReady} value={modelSettings.keys[modelSettings.provider] ?? ""} onChange={e => updateModelSettings(current => ({ ...current, keys: { ...current.keys, [current.provider]: e.target.value } }))} placeholder={t("Provider API key")} />
-              </label>
+              </label></>}
               <label className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady} checked={modelSettings.rememberKey}
                 onChange={e => updateModelSettings(current => ({ ...current, rememberKey: e.target.checked }))} />
                 {t("Remember provider keys on this device")}
               </label>
-              <label className="grid gap-1"><span className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady} checked={modelSettings.visionEnabled}
+              <label className="grid gap-1"><span className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady||modelSettings.managedModel!==undefined} checked={modelSettings.managedModel===undefined&&modelSettings.visionEnabled}
                 onChange={e => updateModelSettings(current => ({ ...current, visionEnabled: e.target.checked }))} />
                 {t("Send board screenshots to the selected provider")}
               </span><span className="text-xs text-muted-foreground">{t("When enabled, screenshots are sent only for supported public models and are not saved in chat history.")}</span></label>

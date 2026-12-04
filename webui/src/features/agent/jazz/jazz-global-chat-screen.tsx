@@ -20,7 +20,8 @@ import { jazzChatScope, type JazzChatScope } from "./jazz-chat-history"
 import { jazzThreadMessagesFromWire, readScopedJazzThread, sendJournaledJazzCommand } from "./jazz-assistant-thread-api"
 import { createGlobalThread, listGlobalThreads, recoverGlobalThreads, runGlobalTurn, verifyGlobalScope, type GlobalThread } from "./jazz-global-turn"
 import { JazzModelIdInput } from "./jazz-model-id-input"
-import { jazzModelStorageKey, jazzModelCredential, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
+import {JazzModelRouting,useJazzManagedModels} from "./jazz-managed-model-settings"
+import { jazzModelStorageKey, jazzModelAvailable, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
 
 export function JazzGlobalChatScreen() {
   const {t}=useCopy()
@@ -76,6 +77,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
   const [revision,setRevision]=useState(0)
   const [settings,setSettings]=useState(()=>loadJazzModelSettings(scope))
   const [settingsOpen,setSettingsOpen]=useState(false)
+  const managedCaps=useJazzManagedModels(scope,settingsOpen)
   const [boards,setBoards]=useState<JazzDirectoryBoard[]>([])
   const [directoryReady,setDirectoryReady]=useState(false)
   const [webSettings,setWebSettings]=useState(()=>loadJazzWebSettings(accountKey))
@@ -178,7 +180,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
   },[scope,ready,selected,revision])
   function updateSettings(next:JazzModelSettings){setSettings(next);saveJazzModelSettings(scope,next)}
   async function submit(){
-    const question=prompt.trim(),llm=resolveJazzModel(settings),origin=selected
+    const question=prompt.trim(),llm=resolveJazzModel(settings,{scope,capabilities:managedCaps,verify}),origin=selected
     if(!question||!llm||!ready||blocked||!visible||!attachmentValid||busy.current)return
     busy.current=true;setPending(true);setNotice("")
     let threadId=origin
@@ -225,7 +227,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
     }catch{if(alive.current){setFailureNotice("Unable to update conversation")}}
     finally{busy.current=false;if(alive.current)setPending(false)}
   }
-  const enabled=ready&&!blocked&&!!visible&&attachmentValid&&!!jazzModelCredential(settings)
+  const enabled=ready&&!blocked&&!!visible&&attachmentValid&&jazzModelAvailable(settings,managedCaps)
   return <div className="absolute inset-0 flex min-h-0 flex-col pt-14">
     <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 px-4 pb-3">
       <h1 className="mr-auto text-base font-semibold">{t("Global chat")}</h1>
@@ -258,7 +260,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
           {attached&&<Button type="button" size="sm" variant="ghost" disabled={pending||blocked||!visible} onClick={()=>void attach("")}>{t("Remove attachment")}</Button>}
           {attached&&<span className="text-muted-foreground">{t("Board tools use your current Jazz permissions.")}</span>}
         </div>
-        <TextareaAutosize aria-label={t("Ask anything...")} placeholder={t(jazzModelCredential(settings)?"Ask anything...":"Set a model key to start")} minRows={1} maxRows={12} disabled={!enabled||pending} value={prompt}
+        <TextareaAutosize aria-label={t("Ask anything...")} placeholder={t(jazzModelAvailable(settings,managedCaps)?"Ask anything...":"Set a model key to start")} minRows={1} maxRows={12} disabled={!enabled||pending} value={prompt}
           onChange={e=>setDrafts(current=>({...current,[key]:e.target.value}))} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void submit()}}} className="w-full resize-none bg-transparent outline-none"/>
         <div className="flex items-center justify-between"><Button type="button" variant="ghost" size="sm" disabled={pending} onClick={()=>setSettingsOpen(true)}>{t("Model settings")}</Button><SendButton type="submit" disabled={!enabled||pending||!prompt.trim()} loadingStatus={pending?"loading":"loaded"}/></div>
       </form>
@@ -267,9 +269,10 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
     <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
       <DialogContent className="max-w-[calc(100vw-2rem)] max-h-[85vh] overflow-y-auto sm:max-w-md">
         <DialogTitle>{t("Model settings")}</DialogTitle>
-        <label className="grid gap-1">{t("Provider")}<select aria-label={t("Provider")} className="rounded-md border bg-background p-2" value={settings.provider} onChange={e=>updateSettings({...settings,provider:e.target.value==="openrouter"?"openrouter":"openai"})}><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option></select></label>
+        <JazzModelRouting caps={managedCaps} model={settings.managedModel} onChange={managedModel=>updateSettings({...settings,managedModel})}/>
+        {settings.managedModel===undefined&&<><label className="grid gap-1">{t("Provider")}<select aria-label={t("Provider")} className="rounded-md border bg-background p-2" value={settings.provider} onChange={e=>updateSettings({...settings,provider:e.target.value==="openrouter"?"openrouter":"openai"})}><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option></select></label>
         <label className="grid gap-1">{t("Model ID")}<JazzModelIdInput label={t("Model ID")} provider={settings.provider} className="rounded-md border bg-background p-2" value={settings.models[settings.provider]??""} onChange={value=>updateSettings({...settings,models:{...settings.models,[settings.provider]:value}})}/></label>
-        <label className="grid gap-1">{t("Provider API key")}<input aria-label={t("Provider API key")} type="password" autoComplete="off" className="rounded-md border bg-background p-2" maxLength={4096} value={settings.keys[settings.provider]??""} onChange={e=>updateSettings({...settings,keys:{...settings.keys,[settings.provider]:e.target.value}})}/></label>
+        <label className="grid gap-1">{t("Provider API key")}<input aria-label={t("Provider API key")} type="password" autoComplete="off" className="rounded-md border bg-background p-2" maxLength={4096} value={settings.keys[settings.provider]??""} onChange={e=>updateSettings({...settings,keys:{...settings.keys,[settings.provider]:e.target.value}})}/></label></>}
         <label className="flex gap-2 text-sm"><input type="checkbox" checked={settings.rememberKey} onChange={e=>updateSettings({...settings,rememberKey:e.target.checked})}/>{t("Remember provider keys on this device")}</label>
         <Button variant="ghost" onClick={()=>updateSettings({...settings,keys:{},rememberKey:false})}>{t("Forget keys on this device")}</Button>
         <label className="grid gap-1">{t("Search provider")}

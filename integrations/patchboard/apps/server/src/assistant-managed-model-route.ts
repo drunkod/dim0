@@ -1,0 +1,78 @@
+import {z} from "zod";
+
+export type ManagedModelScope={subjectId:string;accountId:string};
+const id=z.string().min(1).max(256).regex(/^[A-Za-z0-9._:/-]+$/);
+const catalogSchema=z.object({auto:z.boolean(),models:z.array(id).max(128)}).strict()
+  .refine(v=>new Set(v.models).size===v.models.length&&!v.models.includes("auto")&&(!v.auto||v.models.length>0));
+const unavailable={auto:false,models:[] as string[]};
+const call=z.object({id:id,type:z.literal("function"),function:z.object({name:id,arguments:z.string().max(131072)}).strict()}).strict();
+const message=z.object({role:z.enum(["system","user","assistant","tool"]),content:z.string().max(131072).nullable(),
+  tool_call_id:id.optional(),tool_calls:z.array(call).max(64).optional()}).strict();
+const tool=z.object({type:z.literal("function"),function:z.object({name:id,description:z.string().max(16384),
+  parameters:z.record(z.unknown())}).strict()}).strict();
+const inputSchema=z.object({model:id,messages:z.array(message).min(1).max(128),tools:z.array(tool).max(128).optional()}).strict();
+const replySchema=z.object({choices:z.tuple([z.object({message:z.object({role:z.literal("assistant"),
+  content:z.string().max(262144).nullable(),tool_calls:z.array(call).max(64).optional()}).strict()}).strict()])}).strict();
+type Input=z.infer<typeof inputSchema>;
+/** A future deployment must bind an explicitly authorized entitlement/metering
+ * adapter, never a generic provider or user-supplied key. No such adapter is
+ * installed by the production caller. The port is injected only in local tests. */
+export type ManagedModelPort={
+  catalog:(scope:ManagedModelScope)=>Promise<unknown>;
+  completeAuthorizedTurn:(scope:ManagedModelScope,input:Input,signal:AbortSignal)=>Promise<unknown>;
+};
+export class ManagedModelPortError extends Error{
+  constructor(readonly status:429|503){super("Managed model unavailable");}
+}
+const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{"cache-control":"no-store","referrer-policy":"no-referrer"}});
+const maxBytes=262144;
+async function boundedBody(request:Request){
+  if(Number(request.headers.get("content-length")||0)>maxBytes||!request.body)throw Error("Invalid input");
+  const reader=request.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
+  let bytes=0,text="";
+  try{
+    for(;;){
+      const part=await reader.read();
+      if(part.done)break;
+      bytes+=part.value.byteLength;
+      if(bytes>maxBytes){await reader.cancel();throw Error("Invalid input");}
+      text+=decoder.decode(part.value,{stream:true});
+    }
+    return JSON.parse(text+decoder.decode()) as unknown;
+  }finally{reader.releaseLock();}
+}
+async function available(port:ManagedModelPort|undefined,scope:ManagedModelScope){
+  if(!port)return unavailable;
+  try{
+    const parsed=catalogSchema.safeParse(await port.catalog(scope));
+    return parsed.success?parsed.data:unavailable;
+  }catch{return unavailable;}
+}
+/** The caller must have already resolved the verified Better Auth subject and
+ * its canonical Jazz account. Header values are NOT authentication. */
+export async function assistantManagedModelRequest(request:Request,scope:ManagedModelScope,port?:ManagedModelPort):Promise<Response>{
+  const url=new URL(request.url);
+  if(request.headers.get("x-expected-account-id")!==scope.accountId||
+    request.headers.get("x-expected-subject-id")!==scope.subjectId)return json({error:"ACCOUNT_CHANGED"},403);
+  if(url.pathname==="/patchboard-private/api/assistant-model/capabilities"){
+    if(request.method!=="GET")return json({error:"METHOD_NOT_ALLOWED"},405);
+    return json({...scope,...await available(port,scope)});
+  }
+  if(url.pathname!=="/patchboard-private/api/assistant-model/complete")return json({error:"Not found"},404);
+  if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
+  if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+  if(!port)return json({error:"MANAGED_MODEL_UNAVAILABLE"},503);
+  let input:Input;
+  try{input=inputSchema.parse(await boundedBody(request));}
+  catch{return json({error:"INVALID_MODEL_REQUEST"},400);}
+  const caps=await available(port,scope);
+  if(!(input.model==="auto"?caps.auto:caps.models.includes(input.model)))return json({error:"MANAGED_MODEL_UNAVAILABLE"},503);
+  if(request.signal.aborted)return json({error:"MANAGED_MODEL_UNAVAILABLE"},503);
+  try{
+    const reply=replySchema.parse(await port.completeAuthorizedTurn(scope,input,request.signal));
+    if(request.signal.aborted)return json({error:"MANAGED_MODEL_UNAVAILABLE"},503);
+    return json({...scope,...reply});
+  }catch(error){
+    return json({error:"MANAGED_MODEL_UNAVAILABLE"},error instanceof ManagedModelPortError?error.status:503);
+  }
+}
