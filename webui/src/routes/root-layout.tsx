@@ -48,7 +48,7 @@ export function RootLayout() {
           <JazzLocaleBootstrap active={!accountRoute&&!offlineRoute} pathname={pathname} />
           <div className="relative h-dvh w-full overflow-hidden bg-background">
             {!accountRoute && (topicRoute || chatRoute || localWorkspaceRoute || pathname === "/boards" || pathname.startsWith("/boards/") || settingsWorkspace) ?
-              <JazzBillingScopeProvider active={settingsWorkspace||pathname==="/boards"||pathname==="/boards/"} pathname={pathname}><JazzTopicScopeProvider active={topicRoute}><JazzWorkspace pathname={pathname} desktop={desktop} /></JazzTopicScopeProvider></JazzBillingScopeProvider> :
+              <JazzBillingScopeProvider active={settingsWorkspace||pathname==="/boards"||pathname.startsWith("/boards/")} pathname={pathname}><JazzTopicScopeProvider active={topicRoute}><JazzWorkspace pathname={pathname} desktop={desktop} /></JazzTopicScopeProvider></JazzBillingScopeProvider> :
               desktop ? (
                 <div className="flex h-full min-h-0 flex-col">
                   <div data-tauri-drag-region className="z-50 flex h-11 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar px-3 [.tauri-fullscreen_&]:hidden">

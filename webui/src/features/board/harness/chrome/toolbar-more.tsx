@@ -22,6 +22,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { nodeLimitFor } from "@/features/board/lib/board-limit"
+import {useJazzBilling} from "@/features/user-settings/api/jazz-billing-context"
+import {jazzDocumentLimit} from "../../../../../../integrations/patchboard/packages/jazz-schema/document-plan-limit"
 import { cn } from "@/lib/utils"
 import { useAppStore } from "@/store"
 import { useCopy } from "@/i18n"
@@ -59,15 +61,24 @@ const NodeLimitBadge = ({ count, limit }: { count: number; limit: number | null 
  * and the always-mounted toolbar never re-renders on canvas changes.
  */
 const MoreMenuItems = ({
+  local,
   localUpload,
   upload,
 }: {
+  local: boolean
   localUpload: boolean
   upload: LocalDocUpload
 }) => {
   const { t } = useCopy()
   const store = useCanvasStore()
   const userPlan = useAppStore((s) => s.userPlan)
+  const billing=useJazzBilling()
+  // The legacy plan store is never authoritative for a Jazz document.
+  // On an unsynced or unverified account display count only, not a guessed cap.
+  const documentLimit=import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"
+    ? !local&&billing.status==="ready"&&billing.identity&&billing.summary?.account_id===billing.identity.accountId
+      ? jazzDocumentLimit(billing.summary.plan,billing.summary.billing_enabled) : null
+    : nodeLimitFor("document",userPlan)
   const setTool = useBoardAppStore((s) => s.setTool)
   const setChromeDialog = useBoardAppStore((s) => s.setChromeDialog)
 
@@ -104,7 +115,7 @@ const MoreMenuItems = ({
       >
         <DocumentFileIcon className="size-4 shrink-0" />
         <span>{t("Document")}</span>
-        <NodeLimitBadge count={documentCount} limit={nodeLimitFor("document", userPlan)} />
+        <NodeLimitBadge count={documentCount} limit={documentLimit} />
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => setTool("code-sandbox")} className="gap-2 text-sm">
         <CodeFileIcon className="size-4 shrink-0" />
@@ -168,7 +179,7 @@ export function HarnessToolbarMore({ local = false }: { local?: boolean } = {}) 
           sideOffset={8}
           className="min-w-[190px]"
         >
-          <MoreMenuItems localUpload={localUpload} upload={upload} />
+          <MoreMenuItems local={local} localUpload={localUpload} upload={upload} />
         </DropdownMenuContent>
       </DropdownMenu>
 

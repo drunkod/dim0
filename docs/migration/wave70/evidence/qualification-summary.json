@@ -1,0 +1,100 @@
+{
+  "baseline": "c8223e22c01c294532201427d327a9b3e0e37089",
+  "migration_correction": {
+    "branch": "fix/wave70-migration-expectations",
+    "commit": "b591069652bea300be3241ed78fadba0a2c1c583",
+    "files": 3
+  },
+  "feature_branch": "feat/wave70-quota-drain",
+  "workers": {
+    "model": "gpt-6-luna",
+    "reasoning": "low",
+    "verified": 11,
+    "outputs": 29,
+    "distinct_feature_paths": 23,
+    "distinct_correction_paths": 3
+  },
+  "tests": {
+    "combined-runtime": {
+      "tests": 2,
+      "pass": 2,
+      "fail": 0
+    },
+    "combined-server": {
+      "tests": 290,
+      "pass": 290,
+      "fail": 0
+    },
+    "combined-mcp": {
+      "tests": 6,
+      "pass": 6,
+      "fail": 0
+    },
+    "migration-tests": {
+      "tests": 3,
+      "pass": 3,
+      "fail": 0
+    },
+    "server-tests": {
+      "tests": 9,
+      "pass": 9,
+      "fail": 0
+    },
+    "server-regression": {
+      "tests": 58,
+      "pass": 58,
+      "fail": 0
+    },
+    "ingress-final": {
+      "tests": 3,
+      "pass": 3,
+      "fail": 0
+    },
+    "server-tsc-final": {
+      "exit": 0
+    },
+    "frontend-lint": {
+      "exit": 0
+    },
+    "frontend-tests": {
+      "exit": 0,
+      "passed": 57
+    },
+    "frontend-tsc": {
+      "exit": 2,
+      "note": "Existing dependency/type diagnostics, no modified-path diagnostics; full check not green."
+    }
+  },
+  "fixture_markers": {
+    "server-tests": [
+      "WAVE70_ACCOUNT_SSE_DRAIN_PASS {\"aClosed\":true,\"bContinued\":true,\"reconnectDenied\":true}",
+      "WAVE70_NATIVE_GET_INGRESS_PASS",
+      "WAVE70_NATIVE_PATCH_RECOVERY_PASS {\"workerExited\":true,\"proved\":1,\"unresolved\":2,\"otherPreserved\":true,\"version\":8}",
+      "WAVE70_LAST_DOCUMENT_SLOT_PASS {\"board\":\"3761b24b-6ec0-482e-80b8-bcb30a06ca7a\",\"committed\":1,\"refused\":1,\"count\":3,\"receipt\":\"4c33e0f9-4bf1-5155-846c-990378ffab2c\",\"restart\":true}",
+      "WAVE70_PAID_DOCUMENT_BOUNDARIES_PASS {\"basic\":10,\"plus\":25,\"exactReplay\":true,\"replacement\":true,\"restart\":true}"
+    ],
+    "ingress-final": [
+      "WAVE70_ACCOUNT_SSE_DRAIN_PASS {\"aClosed\":2,\"bContinued\":true,\"reconnectDenied\":true}",
+      "WAVE70_NATIVE_GET_INGRESS_PASS",
+      "WAVE70_NATIVE_ROUTE_LOST_RECEIPT_PASS",
+      "WAVE70_NATIVE_PATCH_RECOVERY_PASS {\"workerExited\":true,\"proved\":1,\"unresolved\":2,\"otherPreserved\":true,\"version\":8}"
+    ],
+    "combined-server": [
+      "WAVE70_ACCOUNT_SSE_DRAIN_PASS {\"aClosed\":2,\"bContinued\":true,\"reconnectDenied\":true}",
+      "WAVE70_NATIVE_GET_INGRESS_PASS",
+      "WAVE70_NATIVE_ROUTE_LOST_RECEIPT_PASS",
+      "WAVE70_NATIVE_PATCH_RECOVERY_PASS {\"workerExited\":true,\"proved\":1,\"unresolved\":2,\"otherPreserved\":true,\"version\":8}",
+      "WAVE70_LAST_DOCUMENT_SLOT_PASS {\"board\":\"d7a465b9-664c-45e8-b864-e746e563e702\",\"committed\":1,\"refused\":1,\"count\":3,\"receipt\":\"f7578347-d4ca-5123-93d3-4a817b6ca5ae\",\"restart\":true}",
+      "WAVE70_PAID_DOCUMENT_BOUNDARIES_PASS {\"basic\":10,\"plus\":25,\"exactReplay\":true,\"replacement\":true,\"restart\":true}"
+    ]
+  },
+  "authorization": {
+    "local_only": true,
+    "remote_mutations": false,
+    "live_provider_calls": false,
+    "real_billing_data_access": false,
+    "real_account_deletions": false,
+    "permission_setting_changes": false
+  },
+  "combined_integration_note": "Exact package integration command with isolated fixture environment and the three verified migration expectations temporarily overlaid; baseline migration files restored afterward. No build or new browser journey."
+}

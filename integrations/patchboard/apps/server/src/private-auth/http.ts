@@ -12,6 +12,7 @@ import { createPendingGrant, discardGrant, grantBoardForConsent, withConsentGran
 import {stripeTestWebhookRequest} from "../stripe-test-webhook.ts";
 import {verifyDeletionPasskeyRequest} from "../account-adapters/account-deletion-reauth.ts";
 import {deletionFenced} from "../account-adapters/account-deletion-fence.ts";
+import {runNativeAccountRequest} from "../account-adapters/account-native-work.ts";
 
 /** Adapter between the Node HTTP server and Better Auth's Fetch API. */
 async function toFetchRequest(req: IncomingMessage): Promise<Request> {
@@ -106,6 +107,8 @@ export function handlePrivateAuth(
           input.accept !== true || typeof input.oauth_query !== "string") {
           response = Response.json({ error: "Select a board and sign in" }, { status: 400 });
         } else {
+          response=await runNativeAccountRequest(privateAuthDatabase(),session.user.id,request,async()=>{
+          let response:Response;
           let allowed = false;
           try {
             const jazzAccountId = await jazzAccountFor(session.user.id);
@@ -155,6 +158,8 @@ export function handlePrivateAuth(
               if (!committed) discardGrant(grantId);
             }
           }
+          return response;
+          });
         }
         }
       }

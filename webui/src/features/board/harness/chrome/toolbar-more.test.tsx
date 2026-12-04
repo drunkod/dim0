@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
 import { HarnessToolbarMore } from "./toolbar-more"
+import {JazzBillingContext,type JazzBillingScope} from "@/features/user-settings/api/jazz-billing-context"
+import type {JazzBillingSummary} from "@/features/user-settings/api/jazz-billing"
 
 const state = vi.hoisted(() => ({
   boardId: "test-board",
@@ -107,4 +109,28 @@ test("Jazz local board opens the text-capable document dialog without an OCR key
   fireEvent.keyDown(document,{key:"Enter"})
   expect(state.setChromeDialog).toHaveBeenCalledExactlyOnceWith("document-upload")
   expect(state.pick).not.toHaveBeenCalled()
+})
+
+const scope=(plan:"free"|"basic"|"plus",enabled=true):JazzBillingScope=>{
+  const identity={id:"subject",accountId:"11111111-1111-4111-8111-111111111111",name:"Fixture"}
+  const summary:JazzBillingSummary={account_id:identity.accountId,billing_enabled:enabled,plan,status:"active",cancel_at_period_end:false,current_period_start:null,current_period_end:null,checkout_available:false,portal_available:false,owned_boards:1,owned_board_limit:enabled&&plan==="free"?5:null}
+  return {status:"ready",identity,summary}
+}
+test.each([["free",true,"2/3"],["basic",true,"2/10"],["plus",true,"2/25"],["plus",false,"2"]] as const)("Jazz document badge uses verified %s billing=%s", (plan,enabled,label)=>{
+  vi.stubEnv("VITE_DIM0_JAZZ_CANVAS","1")
+  render(<JazzBillingContext.Provider value={scope(plan,enabled)}><HarnessToolbarMore/></JazzBillingContext.Provider>)
+  open("More actions")
+  expect(within(screen.getByRole("menuitem",{name:/Document/})).getByText(label)).toBeTruthy()
+})
+test("Jazz document badge drops the prior account limit on invalidation and never imposes it on a local board",()=>{
+  vi.stubEnv("VITE_DIM0_JAZZ_CANVAS","1")
+  const wrap=(value:JazzBillingScope,local=false)=><JazzBillingContext.Provider value={value}><HarnessToolbarMore local={local}/></JazzBillingContext.Provider>
+  const {rerender}=render(wrap(scope("plus")))
+  open("More actions")
+  const document=screen.getByRole("menuitem",{name:/Document/})
+  expect(within(document).getByText("2/25")).toBeTruthy()
+  rerender(wrap({status:"checking",identity:null,summary:null}))
+  expect(within(document).getByText("2")).toBeTruthy()
+  rerender(wrap(scope("free"),true))
+  expect(within(document).getByText("2")).toBeTruthy()
 })
