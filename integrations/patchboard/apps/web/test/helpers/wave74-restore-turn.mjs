@@ -36,7 +36,7 @@ export async function restoreTurn({page,board,command,decision,label,expectedSta
     }
     await expect(page.getByRole("log")).toContainText("Wave74 finished "+label,opt);
     assert.equal(round,2);assert.equal(restorePosts,decision==="allow"?1:0);
-    if(decision==="deny")assert.deepEqual(toolResult,{error:"user_declined"});
+    if(decision==="deny")assert.deepEqual(toolResult,{ok:false,error:"tool_rejected",tool:"restore_latest_note_revision",message:"user_declined"});
     else if(expectedStatus===200)assert.deepEqual(toolResult,result);
     else {assert.equal(toolResult.ok,false);assert.match(toolResult.message,/409/);}
     return {result,restorePosts};
