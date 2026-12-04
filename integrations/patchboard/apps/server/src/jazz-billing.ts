@@ -1,5 +1,6 @@
 import type {Db} from "jazz-tools";
 import {app} from "@patchboard/jazz-schema";
+import {stripeTestConfig} from "./stripe-test-client.ts";
 
 export type BillingPlan="free"|"basic"|"plus";
 export type BillingStatus="active"|"trialing"|"past_due"|"canceled"|"incomplete";
@@ -31,7 +32,7 @@ export function effectiveJazzBilling(row:BillingRow|null,enabled:boolean,now=Dat
     current_period_start:iso(row?.periodStartMs),current_period_end:iso(row?.periodEndMs)};
 }
 export const ownedBoardLimit=(plan:BillingPlan,enabled:boolean):number|null=>enabled&&plan==="free"?5:null;
-export async function readBillingRow(db:Pick<Db,"one">,accountId:string):Promise<BillingRow|null>{
+export async function readBillingRow(db:Pick<Db,"one">,accountId:string){
   const row=await db.one(app.accountBillingStates.where({id:accountId}));
   if(row&&row.accountId!==accountId)throw Error("BILLING_ACCOUNT_MISMATCH");
   return row??null;
@@ -41,9 +42,15 @@ export async function readBillingRow(db:Pick<Db,"one">,accountId:string):Promise
  * Payment actions remain explicitly unavailable. No provider request here. */
 export async function readJazzBillingSummary(db:Pick<Db,"all"|"one">,accountId:string,env:Environment=process.env,now=Date.now()){
   const enabled=jazzBillingEnabled(env);
-  const state=effectiveJazzBilling(enabled?await readBillingRow(db,accountId):null,enabled,now);
+  const row=enabled?await readBillingRow(db,accountId):null;
+  const state=effectiveJazzBilling(row,enabled,now);
+  const test=stripeTestConfig(enabled,env);
+  const binding=test?await db.one(app.accountStripeBindings.where({id:accountId})):null;
+  if(binding&&binding.accountId!==accountId)throw Error("BILLING_ACCOUNT_MISMATCH");
+  const checkoutAvailable=!!test&&!(row&&row.plan!=="free"&&grantsPaid(row.status));
   const owned=(await db.all(app.boards.where({ownerId:accountId}))).length;
-  return {account_id:accountId,billing_enabled:enabled,...state,checkout_available:false as const,portal_available:false as const,
+  return {account_id:accountId,billing_enabled:enabled,...state,checkout_available:checkoutAvailable,portal_available:!!test&&!!binding?.customerId,
+    ...(test?{test_mode:true as const,checkout_request_id:binding?.checkoutRequestId??null,checkout_pending_plan:binding?.checkoutPlan??null}:{}),
     owned_boards:owned,owned_board_limit:ownedBoardLimit(state.plan,enabled)};
 }
 export async function jazzBillingRequest(request:Request,db:Pick<Db,"all"|"one">,verifiedAccountId:string,env:Environment=process.env,now=Date.now()){

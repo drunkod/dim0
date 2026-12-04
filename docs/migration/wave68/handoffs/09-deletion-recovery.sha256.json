@@ -1,0 +1,4 @@
+{
+  "integrations/patchboard/apps/server/src/account-adapters/account-deletion-recovery.ts": "a85fd45ed905d705f5d6fc2ff6823871d6d3a8d63bd98e3258653ac63b127c08",
+  "integrations/patchboard/apps/server/src/account-adapters/better-auth-deletion-port.ts": "d2e4f13903f73c32cb5bc893cf183ac0fb952a891d10c2d8f7b43330269736e9"
+}

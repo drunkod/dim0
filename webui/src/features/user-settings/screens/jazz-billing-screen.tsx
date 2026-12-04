@@ -1,4 +1,7 @@
 import {Badge} from "@/components/ui/badge"
+import {useRef,useState} from "react"
+import {currentJazzIdentity} from "@/features/board/jazz/jazz-auth-client"
+import {openJazzStripeTestSession} from "../api/jazz-billing"
 import {Button} from "@/components/ui/button"
 import {Card,CardContent,CardDescription,CardHeader,CardTitle} from "@/components/ui/card"
 import {TierBadge} from "../components/tier-badge"
@@ -12,6 +15,24 @@ const statusLabels={active:"Active",trialing:"Trialing",past_due:"Past due",canc
  * controls before the payment lifecycle has been implemented. */
 export function JazzBillingScreen(){
   const {t,language}=useCopy(),navigate=useNavigate(),scope=useJazzBilling(),summary=scope.summary
+  const [busy,setBusy]=useState(false),[error,setError]=useState(false)
+  const pending=useRef(new Map<string,string>())
+  const start=async(plan?:"basic"|"plus")=>{
+    const identity=scope.identity
+    if(busy||!identity||!summary?.test_mode||!(plan?summary.checkout_available:summary.portal_available))return
+    const key=identity.accountId+":"+(plan??"portal")
+    const requestId=(plan?summary.checkout_request_id:null)||pending.current.get(key)||crypto.randomUUID()
+    pending.current.set(key,requestId)
+    setBusy(true);setError(false)
+    try{
+      const current=await currentJazzIdentity()
+      if(current?.id!==identity.id||current.accountId!==identity.accountId)throw Error("Account changed")
+      const url=await openJazzStripeTestSession(identity,{request_id:requestId,...(plan?{plan}:{})})
+      const after=await currentJazzIdentity()
+      if(after?.id!==identity.id||after.accountId!==identity.accountId)throw Error("Account changed")
+      window.location.assign(url)
+    }catch{setError(true);setBusy(false)}
+  }
   return <div className="absolute inset-0 overflow-y-auto scrollbar-thin bg-background">
     <div className="mx-auto w-full max-w-4xl px-6 py-20 space-y-6">
       <Button variant="ghost" onClick={()=>void navigate({to:"/settings"})}>{t("Back to settings")}</Button>
@@ -28,9 +49,13 @@ export function JazzBillingScreen(){
           </CardContent>
         </Card>
         <div className="grid gap-3 sm:grid-cols-3">
-          {(["free","basic","plus"] as const).map(plan=><Card key={plan}><CardHeader><CardTitle className="capitalize">{plan}{summary.plan===plan&&<Badge variant="outline" className="ml-2">{t("Current")}</Badge>}</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground">{t(plan==="free"?"5 synced boards":"Unlimited synced boards")}</CardContent></Card>)}
+          {(["free","basic","plus"] as const).map(plan=><Card key={plan}><CardHeader><CardTitle className="capitalize">{plan}{summary.plan===plan&&<Badge variant="outline" className="ml-2">{t("Current")}</Badge>}</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground space-y-3"><p>{t(plan==="free"?"5 synced boards":"Unlimited synced boards")}</p>{plan!=="free"&&summary.test_mode&&summary.checkout_available&&(!summary.checkout_pending_plan||summary.checkout_pending_plan===plan)&&<Button disabled={busy} onClick={()=>void start(plan)}>{t("Open test checkout")}</Button>}</CardContent></Card>)}
         </div>
-        <p role="status" className="text-sm text-muted-foreground">{t("Checkout and billing portal are not available in this Jazz billing increment. Other paid-tier quotas are not enforced yet.")}</p>
+        {summary.test_mode?<div className="space-y-3">
+          <p role="status" className="text-sm text-muted-foreground">{t("Stripe test mode only. No live payments. Other paid-tier quotas are not enforced yet.")}</p>
+          {summary.portal_available&&<Button disabled={busy} variant="outline" onClick={()=>void start()}>{t("Open test billing portal")}</Button>}
+          {error&&<p role="alert">{t("Stripe test session unavailable. Retry the same checkout or use the portal.")}</p>}
+        </div>:<p role="status" className="text-sm text-muted-foreground">{t("Checkout and billing portal are not available in this Jazz billing increment. Other paid-tier quotas are not enforced yet.")}</p>}
       </>}
     </div>
   </div>

@@ -7,6 +7,7 @@ import { installAccountPreferenceTables } from "../account-adapters/profile-pref
 import { installGrantAdmissionLedger } from "../account-adapters/grant-admission.ts";
 import { installCanvasGenerationTable } from "../canvas-generation.ts";
 import {installTypedViewShareLedger} from "../typed-shared-view.ts";
+import {installDeletionReauth} from "../account-adapters/account-deletion-reauth.ts";
 
 let database: DatabaseSync | undefined;
 /** Better Auth owns this dedicated SQLite store. It is not a Jazz application table. */
@@ -36,6 +37,7 @@ export function privateAuthDatabase(): DatabaseSync {
   installJazzMemberDirectory(db);
   installAccountPreferenceTables(db);
   installGrantAdmissionLedger(db);
+  installDeletionReauth(db);
   installCanvasGenerationTable(db);
   installTypedViewShareLedger(db);
   db.prepare("DELETE FROM patchboard_enrollment_intent WHERE expires_at_ms<=?").run(Date.now());

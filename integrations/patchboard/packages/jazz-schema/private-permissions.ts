@@ -38,6 +38,8 @@ export const privatePermissions = definePermissions({
   canvasNoteRevisions: { read: false, insert: false, update: false, delete: false },
   canvasNoteRestoreReceipts: { read: false, insert: false, update: false, delete: false },
   accountBillingStates: { read: false, insert: false, update: false, delete: false },
+  accountStripeBindings: { read: false, insert: false, update: false, delete: false },
+  accountStripeEvents: { read: false, insert: false, update: false, delete: false },
   accountPrivateCleanupReceipts: { read: false, insert: false, update: false, delete: false },
   accountPreferences: { read: false, insert: false, update: false, delete: false },
   accountPreferenceReceipts: { read: false, insert: false, update: false, delete: false },

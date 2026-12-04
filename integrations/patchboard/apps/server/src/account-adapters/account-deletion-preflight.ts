@@ -34,7 +34,9 @@ export async function collectAccountDeletionRows(db:Reader,accountId:string){
   if(ownedWorkspaces.size)blockers.push("WORKSPACE_OWNERSHIP_REQUIRES_RESOLUTION");
   // Status snapshot is not a Stripe cancellation. Even scheduled expiry
   // is not proof that provider-side obligations have ended.
-  if(billing&&billing.plan!=="free"&&["active","trialing","past_due"].includes(billing.status))blockers.push("BILLING_REQUIRES_RESOLUTION");
+  const stripeBinding=await db.one(app.accountStripeBindings.where({id:accountId}));
+  const stripeEvents=await db.all(app.accountStripeEvents.where({accountId}));
+  if(stripeBinding||stripeEvents.length||billing&&billing.plan!=="free"&&["active","trialing","past_due"].includes(billing.status))blockers.push("BILLING_REQUIRES_RESOLUTION");
   return {blockers,ownedBoards:boards.length,ownedWorkspaces:ownedWorkspaces.size,
     privateRows:{subscriptions,subscriptionReceipts,issues,issueReceipts,threads,messages,chatReceipts,memory,memoryReceipts,preferences,preferenceReceipts,activity},
     billing,relationships:{boardMembers,baseMembers,workspaceMembers,targetedInvites:invites.filter(row=>row.intendedUserId===accountId),cursors}};

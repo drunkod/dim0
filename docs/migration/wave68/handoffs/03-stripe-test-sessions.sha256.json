@@ -1,0 +1,6 @@
+{
+  "integrations/patchboard/packages/jazz-schema/schema.ts": "4e8c3c2f2f42f9fb1247e2b48ce99fd30c98573329e8f1e8128c854fa7434386",
+  "integrations/patchboard/packages/jazz-schema/private-permissions.ts": "65996487605cd9cd59d3631b2d1f954310329b7c7037aad3e97b6b1d6dd9f5b3",
+  "integrations/patchboard/apps/server/src/stripe-test-client.ts": "f9d8a0362aab9d24f5fbdf5d7bd5b17bdd0a82f24827856da8b496a3ab7ac694",
+  "integrations/patchboard/apps/server/src/stripe-test-sessions.ts": "53cbf974c0b59093e0e90fb37acfdff09d3ce866b4f36874f0264a4565b01a56"
+}

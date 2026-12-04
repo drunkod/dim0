@@ -1,0 +1,7 @@
+{
+  "integrations/patchboard/apps/server/test/account-deletion-recovery.test.mjs": "a47ddd34fc2130de64af8fb755861b8d1046a2a522d4f4752815599d9f58ce6a",
+  "integrations/patchboard/apps/web/test/helpers/wave68-reauth-proof.mjs": "a11365346b00bdc42f7dea16eb1a0993f416366e43917ceb77e75f8d2e3336f9",
+  "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "45b6f74e23a4d76917fefee882a89a6189b1e2c8a124ab26faaa9278f3d3db03",
+  "integrations/patchboard/package.json": "75e42b4352e4d69fbddd202f940b77545279d3540998f822384cabe59943002f",
+  ".github/workflows/patchboard-jazz.yml": "826a526c524543b874f494a66ea357edb3f96e07f3e1fe2d822ab03db83aa33e"
+}

@@ -1,0 +1,4 @@
+{
+  "integrations/patchboard/apps/server/src/private-auth/auth.ts": "d247c6fd74a94ef1ff193ed89eac4d1a15ba58bd1f745f36a3fe9e9d6a725a08",
+  "integrations/patchboard/apps/server/src/account-adapters/account-deletion-reauth.ts": "6e7c46e9ef616a7ddbfa21a30ca26ba17b22fc4bf2b1be6abfe46b135221fda1"
+}

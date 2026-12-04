@@ -9,6 +9,9 @@ import {app} from "@patchboard/jazz-schema";
 import { EnrollmentLimitReached, newRegistrationIntent } from "./enrollment.ts";
 import { oauthConsentPage } from "./oauth-ui.ts";
 import { createPendingGrant, discardGrant, grantBoardForConsent, withConsentGrant } from "./grants.ts";
+import {stripeTestWebhookRequest} from "../stripe-test-webhook.ts";
+import {verifyDeletionPasskeyRequest} from "../account-adapters/account-deletion-reauth.ts";
+import {deletionFenced} from "../account-adapters/account-deletion-fence.ts";
 
 /** Adapter between the Node HTTP server and Better Auth's Fetch API. */
 async function toFetchRequest(req: IncomingMessage): Promise<Request> {
@@ -52,7 +55,11 @@ export function handlePrivateAuth(
   void (async () => {
     const request = await toFetchRequest(req);
     let response: Response;
-    if (pathname === "/.well-known/oauth-authorization-server/patchboard-auth") {
+    if(pathname==="/patchboard-private/api/billing/webhook"){
+      response=await stripeTestWebhookRequest(request,db);
+    }else if(pathname==="/patchboard-auth/passkey/verify-authentication"){
+      response=await verifyDeletionPasskeyRequest(privateAuthDatabase(),request,privateAuthConfig().origin,r=>auth.handler(r));
+    }else if (pathname === "/.well-known/oauth-authorization-server/patchboard-auth") {
       // RFC 8414 section 3: when an issuer contains a path, clients insert
       // /.well-known/oauth-authorization-server *before* its path component.
       // Better Auth publishes the same document under its basePath instead.
@@ -95,7 +102,7 @@ export function handlePrivateAuth(
         const clientId = requested.get("client_id");
         const boardValid = typeof boardId === "string" &&
           /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(boardId);
-        if (!session || !boardValid || !clientId ||
+        if (!session || deletionFenced(privateAuthDatabase(),session.user.id) || !boardValid || !clientId ||
           input.accept !== true || typeof input.oauth_query !== "string") {
           response = Response.json({ error: "Select a board and sign in" }, { status: 400 });
         } else {

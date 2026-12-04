@@ -6,7 +6,9 @@
  */
 import type {DatabaseSync} from "node:sqlite";
 import {createHash} from "node:crypto";
+import {readBoundSession} from "../private-auth/session-timestamps.ts";
 import {GrantDrainPending,revokeGrantWithReceipt} from "./grant-admission.ts";
+import {installAccountDeletionFence,deletionFenced,hasOutstandingAccountWork} from "./account-deletion-fence.ts";
 
 export type DeletionIdentity=Readonly<{subjectId:string;accountId:string;requestId:string}>;
 export type TrustedFreshPasskey=Readonly<{subjectId:string;accountId:string;sessionId:string;verifiedAtMs:number}>;
@@ -21,7 +23,7 @@ function serialized<T>(db:DatabaseSync,action:()=>T):T{
   catch(error){db.exec("ROLLBACK");throw error}
 }
 export function installAccountDeletionAdmission(db:DatabaseSync):void{
-  db.exec("CREATE TABLE IF NOT EXISTS patchboard_account_deletion_intent(subject_id TEXT PRIMARY KEY,account_id TEXT NOT NULL UNIQUE,request_id TEXT NOT NULL,phase TEXT NOT NULL CHECK(phase IN ('fenced','drained')),created_at_ms INTEGER NOT NULL)");
+  installAccountDeletionFence(db);
 }
 function exactIntent(db:DatabaseSync,identity:DeletionIdentity):IntentRow{
   const row=db.prepare("SELECT subject_id,account_id,request_id,phase FROM patchboard_account_deletion_intent WHERE subject_id=?").get(identity.subjectId) as IntentRow|undefined;
@@ -36,8 +38,8 @@ export function beginAccountDeletionAdmission(db:DatabaseSync,proof:TrustedFresh
   const identity={subjectId:proof.subjectId,accountId:proof.accountId,requestId:command.requestId};
   return serialized(db,()=>{
     const mapping=db.prepare("SELECT jazz_account_id FROM patchboard_jazz_identity WHERE auth_user_id=?").get(proof.subjectId) as {jazz_account_id:string}|undefined;
-    const session=db.prepare("SELECT userId,createdAt,expiresAt FROM session WHERE id=?").get(proof.sessionId) as {userId:string;createdAt:number;expiresAt:number}|undefined;
-    if(mapping?.jazz_account_id!==proof.accountId||session?.userId!==proof.subjectId||!Number.isFinite(session.createdAt)||!Number.isFinite(session.expiresAt)||session.createdAt>proof.verifiedAtMs||session.expiresAt<=now)throw Error("DELETION_REAUTH_REQUIRED");
+    const session=readBoundSession(db,proof.sessionId,proof.subjectId,now);
+    if(mapping?.jazz_account_id!==proof.accountId||!session||session.createdAt>proof.verifiedAtMs)throw Error("DELETION_REAUTH_REQUIRED");
     const prior=db.prepare("SELECT 1 FROM patchboard_account_deletion_intent WHERE subject_id=?").get(proof.subjectId);
     if(prior){exactIntent(db,identity);return identity}
     db.prepare("INSERT INTO patchboard_account_deletion_intent(subject_id,account_id,request_id,phase,created_at_ms) VALUES(?,?,?,'fenced',?)").run(identity.subjectId,identity.accountId,identity.requestId,now);
@@ -45,9 +47,10 @@ export function beginAccountDeletionAdmission(db:DatabaseSync,proof:TrustedFresh
   });
 }
 export function isAccountDeletionFenced(db:DatabaseSync,subjectId:string):boolean{
-  return Boolean(db.prepare("SELECT 1 FROM patchboard_account_deletion_intent WHERE subject_id=?").get(subjectId));
+  return deletionFenced(db,subjectId);
 }
 function assertNoLeases(db:DatabaseSync,subjectId:string){
+  if(hasOutstandingAccountWork(db,subjectId))throw new GrantDrainPending();
   if(db.prepare("SELECT 1 FROM patchboard_mcp_write_lease l JOIN patchboard_oauth_grant g ON g.id=l.grant_id WHERE g.user_id=? LIMIT 1").get(subjectId))throw new GrantDrainPending();
 }
 function assertNoLiveGrants(db:DatabaseSync,subjectId:string){

@@ -1,0 +1,6 @@
+{
+  "webui/src/features/user-settings/api/jazz-billing.ts": "96e8679ffd9af8e1e4e2aa47539a4a61d08755ab63baf5bd615d95aa9a592e74",
+  "integrations/patchboard/apps/server/test/stripe-test-lifecycle.test.mjs": "633c304439dba8c2507febc0259064aff314c6f4db30a97efc2882a47f45bb56",
+  "webui/src/features/user-settings/screens/jazz-billing-screen.tsx": "d20af0214044b01617a0eda99f15f49ded1383ea763a7dd3b486eccc5065b4dd",
+  "webui/src/i18n/locales/ru.json": "97b915baa03f89d8f252e2cfa7dc06a23b1bff5c1503cc34f0f57e50530cc228"
+}
