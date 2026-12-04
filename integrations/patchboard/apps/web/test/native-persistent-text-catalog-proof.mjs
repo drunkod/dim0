@@ -6,6 +6,7 @@ import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
 import {wave52InvitationProof} from "./helpers/wave52-invitation-proof.mjs";
 import {wave53VisibilityProof} from "./helpers/wave53-visibility-proof.mjs";
 import {wave55GlobalEditProof} from "./helpers/wave55-global-edit-proof.mjs";
+import {wave56GlobalSearchProof} from "./helpers/wave56-global-search-proof.mjs";
 import {wave53SelectionProof} from "./helpers/wave53-selection-proof.mjs";
 import {profileCutoverProof} from "./helpers/profile-cutover-proof.mjs";
 import {canvasLayoutGeometryProof} from "./helpers/canvas-layout-geometry-proof.mjs";
@@ -1470,6 +1471,9 @@ try{
       await save("wave51-closeout-result",summary);
       await writeFile(join(evidence,"diagnostics","wave51-closeout-result.json"),JSON.stringify(summary,null,2));
       assert.ok(results.every(r=>r.passed),JSON.stringify(results));
+    }else if(process.argv.includes("--wave56-global-search")){
+      stage="Wave56 global search, edit and Jazz reload";
+      await wave56GlobalSearchProof({owner,editor:await account("Wave56 Editor"),viewer:await account("Wave56 Viewer"),board,origin,api,authorize,connect,success,save});
     }else if(process.argv.includes("--wave55-global-edit")){
       stage="Wave55 attached global edit and independent readback";
       await wave55GlobalEditProof({owner,editor:await account("Wave55 Editor"),viewer:await account("Wave55 Viewer"),board,origin,api,authorize,connect,success,save,readDenials:()=>backend.denials});

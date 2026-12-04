@@ -1,0 +1,36 @@
+{
+  "base": "014116677067d44f74a772cf2e19a510b5f55e6e",
+  "workers": 10,
+  "correction_packets": 4,
+  "unique_final_files": 16,
+  "packet_outputs": 20,
+  "frontend_tests": {
+    "passed": 23,
+    "total": 23
+  },
+  "invitation_tests": {
+    "passed": 12,
+    "total": 12,
+    "expired_single_use_test": true
+  },
+  "exit_codes": {
+    "frontend-tests-final": "0",
+    "frontend-lint-final": "0",
+    "invitation-tests": "0",
+    "helium_hydration": "0"
+  },
+  "initial_browser_attempts": [
+    {
+      "exit": 1,
+      "cause": "CDP response body discarded during navigation"
+    },
+    {
+      "exit": 1,
+      "cause": "rectangle has no title button"
+    },
+    {
+      "exit": 1,
+      "cause": "rectangle has no ProseMirror editor"
+    }
+  ]
+}

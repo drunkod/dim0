@@ -1,0 +1,3 @@
+# #57/#59 — live provider remains unverified
+
+Authorized MacBook process environment inspection reports OPENAI_API_KEY and OPENROUTER_API_KEY absent. No stored browser credential was read, no actual provider invocation attempted. [Wave 55 proof](https://github.com/drunkod/dim0/blob/01411667/docs/migration/wave55/acceptance.md) uses real Jazz, passkeys, OAuth and MCP with scripted provider responses. A live model edit from merged board composer plus independent committed MCP read is still required; no authorized configured provider was available in this inspection. Release the live-provider slot rather than rerun the scripted workflow for this criterion.

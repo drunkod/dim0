@@ -1,0 +1,74 @@
+{
+  "boardId": "01a23fdb-cc74-76a2-ac35-d319827f6ebc",
+  "otherBoardId": "01a23fdb-fa29-7693-9495-4d20c01e4ed5",
+  "entityId": "6114b809-eaa3-4b63-a638-8cf1ebd4cef9",
+  "otherEntityId": "644cca68-35a7-4974-8e2c-f3148a7ff3f1",
+  "versionBefore": 1,
+  "versionAfter": 2,
+  "searches": 1,
+  "patches": 1,
+  "writerMatches": true,
+  "bodyMatches": true,
+  "sameTextOtherBoardUnchanged": true,
+  "bothBoardsAccessible": true,
+  "searchOutsideSnapshot": true,
+  "viewerSearch": true,
+  "privateTrace": true,
+  "rehydrationMatchesMcp": true,
+  "nativeHydrationResponseForwardedUnmodified": true,
+  "scriptedProvider": true,
+  "calls": [
+    {
+      "role": "editor",
+      "round": 0,
+      "tools": [
+        "edit_note",
+        "get_canvas_entity",
+        "search_notes"
+      ]
+    },
+    {
+      "role": "editor",
+      "round": 1,
+      "tools": [
+        "edit_note",
+        "get_canvas_entity",
+        "search_notes"
+      ]
+    },
+    {
+      "role": "editor",
+      "round": 2,
+      "tools": [
+        "edit_note",
+        "get_canvas_entity",
+        "search_notes"
+      ]
+    },
+    {
+      "role": "editor",
+      "round": 3,
+      "tools": [
+        "edit_note",
+        "get_canvas_entity",
+        "search_notes"
+      ]
+    },
+    {
+      "role": "viewer",
+      "round": 0,
+      "tools": [
+        "get_canvas_entity",
+        "search_notes"
+      ]
+    },
+    {
+      "role": "viewer",
+      "round": 1,
+      "tools": [
+        "get_canvas_entity",
+        "search_notes"
+      ]
+    }
+  ]
+}
