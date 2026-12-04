@@ -6,7 +6,7 @@ import type {JazzChatScope} from "./jazz-chat-history"
 
 export type JazzManagedScope=Pick<JazzChatScope,"subjectId"|"accountId">
 export type JazzManagedModelCapabilities={auto:boolean;models:string[]}
-export type JazzManagedModelContext={scope:JazzManagedScope;capabilities:JazzManagedModelCapabilities;verify?:()=>Promise<void>}
+export type JazzManagedModelContext={scope:JazzManagedScope;capabilities:JazzManagedModelCapabilities;verify?:()=>Promise<void>;runId?:string}
 export const disabledJazzManagedModels:JazzManagedModelCapabilities={auto:false,models:[]}
 const modelId=z.string().min(1).max(256).regex(/^[A-Za-z0-9._:/-]+$/)
 export const isJazzManagedModelId=(value:unknown):value is string=>modelId.safeParse(value).success
@@ -59,11 +59,11 @@ export async function discoverJazzManagedModels(scope:JazzManagedScope,verify?:(
 export function createJazzManagedClient(model:string,context:JazzManagedModelContext):LlmClient{
   const fixed={subjectId:context.scope.subjectId,accountId:context.scope.accountId}
   if(!jazzManagedModelAvailable(model,context.capabilities))throw Error("Managed model unavailable")
-  // The resolver creates one client per originating logical action. Retain
-  // its random correlation across model/tool turns and explicit same-client
-  // retry, never across new submissions or a different account. No automatic
-  // retry or persistence across reload; this is not execution idempotency.
-  const runId=crypto.randomUUID()
+  // Board/global submit supplies an already persisted origin ID. Other
+  // explicit actions retain their fresh per-client ID. A recovered ID is
+  // accounting correlation only; constructing a client never dispatches.
+  const runId=context.runId??crypto.randomUUID()
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(runId))throw Error("Invalid managed run ID")
   return {complete:async(messages,tools)=>{
     await verifyScope(fixed,context.verify)
     // The local contract is text-only; never send screenshot data to it.

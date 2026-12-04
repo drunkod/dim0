@@ -23,6 +23,8 @@ import { JazzModelIdInput } from "./jazz-model-id-input"
 import {JazzModelRouting} from "./jazz-managed-model-settings"
 import {jazzManagedFailureNotice} from "./jazz-managed-model"
 import {useJazzManagedModels} from "./use-jazz-managed-models"
+import {beginManagedTurnOrigin,completeManagedTurnOrigin} from "./jazz-managed-turn-origin"
+import {useJazzManagedTurnRecovery} from "./use-jazz-managed-turn-recovery"
 import { jazzModelStorageKey, jazzModelAvailable, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
 
 export function JazzGlobalChatScreen() {
@@ -74,7 +76,11 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
   // A reconciliation read can refresh the transcript, but must never clear
   // the terminal command interruption that keeps this controller blocked.
   const [failureNotice,setFailureNotice]=useState("")
-  const blocked=!!failureNotice
+  const [turnFailure,setTurnFailure]=useState<{threadId:string|null;notice:string}|null>(null)
+  const originatingFailure=turnFailure&&turnFailure.threadId===selected?turnFailure.notice:""
+  // Preserve the existing controller-wide terminal-command block until
+  // reload. Only the managed origin-specific notice is scoped to its thread.
+  const blocked=!!(failureNotice||turnFailure)
   const [notice,setNotice]=useState("")
   const [revision,setRevision]=useState(0)
   const [settings,setSettings]=useState(()=>loadJazzModelSettings(scope))
@@ -93,6 +99,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
   const key=selected??"new"
   const prompt=drafts[key]??""
   const visible=view?.id===selected?view:null
+  const recoveryNotice=useJazzManagedTurnRecovery(ready&&visible&&selected?{...scope,conversationId:selected}:null,!pending)
   const attached=selected?(visible?.attachedBoardId??""):draftAttachment
   const refresh=()=>{if(alive.current)setRevision(n=>n+1)}
   const verify=async()=>{
@@ -182,8 +189,8 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
   },[scope,ready,selected,revision])
   function updateSettings(next:JazzModelSettings){setSettings(next);saveJazzModelSettings(scope,next)}
   async function submit(){
-    const question=prompt.trim(),llm=resolveJazzModel(settings,{scope,capabilities:managedCaps,verify}),origin=selected
-    if(!question||!llm||!ready||blocked||!visible||!attachmentValid||busy.current)return
+    const question=prompt.trim(),origin=selected
+    if(!question||!jazzModelAvailable(settings,managedCaps)||!ready||blocked||!visible||!attachmentValid||busy.current)return
     busy.current=true;setPending(true);setNotice("")
     let threadId=origin
     try{
@@ -194,8 +201,13 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
         if(alive.current&&selectedRef.current===origin)await navigate({to:"/chats/$id",params:{id:threadId},search:attached?{board_id:attached}:{}})
       }
       const frozenId=threadId
+      const frozenScope={...scope,conversationId:frozenId}
+      const managedOrigin=settings.managedModel!==undefined?await beginManagedTurnOrigin(frozenScope,crypto.randomUUID(),verify):undefined
+      const llm=resolveJazzModel(settings,{scope:frozenScope,capabilities:managedCaps,verify,runId:managedOrigin?.runId})
+      if(!llm)throw Error("Model unavailable")
       if(alive.current)setDrafts(current=>({...current,[origin??"new"]:""}))
-      const committedVersion=await runGlobalTurn(scope,frozenId,question,llm,text=>{if(alive.current)setPartial({id:frozenId,text})},refresh,{attachedBoardId:attached||undefined,webSettings,codeSettings,verify,confirmTool:askConfirm})
+      const committedVersion=await runGlobalTurn(scope,frozenId,question,llm,text=>{if(alive.current)setPartial({id:frozenId,text})},refresh,{attachedBoardId:attached||undefined,webSettings,codeSettings,verify,confirmTool:askConfirm,submissionId:managedOrigin?.submissionId})
+      if(managedOrigin)await completeManagedTurnOrigin(managedOrigin,verify)
       // Streaming text is not a committed thread revision. Hydrate the actual
       // confirmed transcript before enabling the next attachment or rename.
       if(alive.current&&selectedRef.current===frozenId){
@@ -205,7 +217,15 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
         if(alive.current&&selectedRef.current===frozenId)setView(current=>current?.id===frozenId&&current.version>record.thread.version?current:
           {id:frozenId,messages:jazzThreadMessagesFromWire(record.messages,scope,frozenId),version:record.thread.version,attachedBoardId:record.thread.attachedBoardId??null})
       }
-    }catch(error){if(alive.current){setFailureNotice(jazzManagedFailureNotice(error)??"Turn interrupted. Reload to reconcile a saved conversation command before retrying.")}}
+    }catch(error){
+      // An interrupted originating turn must not publish its notice in a
+      // different selected thread. The durable metadata remains at origin.
+      if(alive.current){
+        const message=jazzManagedFailureNotice(error)??"Turn interrupted. Reload to reconcile a saved conversation command before retrying."
+        if(settings.managedModel!==undefined)setTurnFailure({threadId,notice:message})
+        else setFailureNotice(message)
+      }
+    }
     finally{busy.current=false;if(alive.current){setPending(false);setPartial(null);refresh()}}
   }
   async function changeThread(kind:"rename"|"delete"){
@@ -249,7 +269,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
       </div>
     </div>
     <div className="mx-auto w-full max-w-3xl px-4 pb-4">
-      {(failureNotice||notice)&&<p role="status" className="pb-2 text-xs text-muted-foreground">{t(failureNotice||notice)}</p>}
+      {(failureNotice||originatingFailure||notice||recoveryNotice||turnFailure)&&<p role="status" className="pb-2 text-xs text-muted-foreground">{t(failureNotice||originatingFailure||notice||recoveryNotice||"Turn interrupted. Reload to reconcile a saved conversation command before retrying.")}</p>}
       <form className="rounded-2xl flex flex-col gap-2 border bg-card p-3 shadow-md" onSubmit={e=>{e.preventDefault();void submit()}}>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <label className="flex min-w-0 items-center gap-2">{t("Attach board")}

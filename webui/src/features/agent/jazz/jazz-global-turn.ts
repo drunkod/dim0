@@ -55,6 +55,7 @@ export type GlobalTurnOptions={
   codeSettings?:JazzCodeSettings
   verify?:()=>Promise<void>
   confirmTool?:ToolContext["confirmTool"]
+  submissionId?:string
 }
 /** Preserve originating thread and revision. Only an explicit, current board
  * association admits the bounded shared tools. The empty store is not a board
@@ -73,7 +74,7 @@ export async function runGlobalTurn(scope: JazzChatScope,threadId:string,questio
   const codeScope={boardId:"global",accountId:scope.accountId}
   const codeCaps=options.confirmTool&&options.codeSettings?.enabled?await discoverJazzCodeCapabilities(codeScope):null
   await verify()
-  const user=jazzMessage({...scope,conversationId:threadId},"user",question)
+  const user={...jazzMessage({...scope,conversationId:threadId},"user",question),...(options.submissionId?{id:options.submissionId}:{})}
   let assistant=jazzMessage({...scope,conversationId:threadId},"assistant","")
   let version=prior.thread.version
   const guardThread=async()=>{

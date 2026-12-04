@@ -1,6 +1,6 @@
 import type {DatabaseSync} from "node:sqlite";
 import {randomUUID} from "node:crypto";
-import {consumeUnboundManagedModelRejection} from "../assistant-managed-model-route.ts";
+import {consumeManagedQuotaRejection,consumeUnboundManagedModelRejection} from "../assistant-managed-model-route.ts";
 import {deletionFenced,reserveAccountWork,settleConfirmedAccountWork,type AccountWorkLease} from "./account-deletion-fence.ts";
 
 export const nativeAccountWorkerId=randomUUID();
@@ -22,9 +22,9 @@ export async function runNativeAccountRequest(sql:DatabaseSync,subjectId:string,
   active.add(lease.id);
   try{
     const response=await action(lease);
-    if(consumeUnboundManagedModelRejection(request,response,lease)){
-      // The exact admitted request returned the unbound managed route result
-      // before prompt read or dispatch. Do not infer settlement from HTTP 503,
+    if(consumeUnboundManagedModelRejection(request,response,lease)||consumeManagedQuotaRejection(request,response,lease)){
+      // Exact trusted pre-dispatch outcome (unbound 503 or committed
+      // quota refusal). Do not infer settlement from HTTP 429/503,
       // provider errors, headers, body fields, or process-local inactivity.
       settleConfirmedAccountWork(sql,lease);
     }else if([200,201,204,400,401,402,403,404,405,409,413,415,422].includes(response.status)){

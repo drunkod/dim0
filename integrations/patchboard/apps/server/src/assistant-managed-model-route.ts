@@ -22,8 +22,13 @@ type Input=z.infer<typeof inputSchema>;
 /** A future deployment must bind an explicitly authorized entitlement/metering
  * adapter, never a generic provider or user-supplied key. No such adapter is
  * installed by the production caller. The port is injected only in local tests. */
+/** Trusted internal accounting decision, not a wire result. admitRun
+ * MUST NOT dispatch inference; its committed quota refusal is the only
+ * quota outcome for which this route can certify no provider dispatch. */
+export type ManagedRunAdmission={kind:"admitted"}|{kind:"quota_refused";window:"minute"|"day"|"month"}|{kind:"unavailable"};
 export type ManagedModelPort={
   catalog:(scope:ManagedModelScope)=>Promise<unknown>;
+  admitRun?:(scope:ManagedModelScope,runId:string|undefined,signal:AbortSignal)=>Promise<ManagedRunAdmission>;
   completeAuthorizedTurn:(scope:ManagedModelScope,input:Input,signal:AbortSignal,runId?:string)=>Promise<unknown>;
 };
 export class ManagedModelPortError extends Error{
@@ -40,6 +45,16 @@ export function consumeUnboundManagedModelRejection(request:Request,response:Res
   if(!proof||proof.request!==request||proof.lease!==lease||response.status!==503||
     request.method!=="POST"||new URL(request.url).pathname!=="/patchboard-private/api/assistant-model/complete")return false;
   unboundRejections.delete(response);
+  return true;
+}
+// Exact response/request/lease identities, separate from the unbound
+// 503 proof. No prompt, run ID, header, or provider error is proof.
+const quotaRejections=new WeakMap<Response,{request:Request;lease:AccountWorkLease}>();
+export function consumeManagedQuotaRejection(request:Request,response:Response,lease:AccountWorkLease):boolean{
+  const proof=quotaRejections.get(response);
+  if(!proof||proof.request!==request||proof.lease!==lease||response.status!==429||
+    request.method!=="POST"||new URL(request.url).pathname!=="/patchboard-private/api/assistant-model/complete")return false;
+  quotaRejections.delete(response);
   return true;
 }
 const maxBytes=262144;
@@ -96,6 +111,15 @@ export async function assistantManagedModelRequest(request:Request,scope:Managed
   if(!(input.model==="auto"?caps.auto:caps.models.includes(input.model)))return json({error:"MANAGED_MODEL_UNAVAILABLE"},503);
   if(request.signal.aborted)return json({error:"MANAGED_MODEL_UNAVAILABLE"},503);
   try{
+    if(port.admitRun){
+      const decision=await port.admitRun(scope,runId,request.signal);
+      if(decision.kind==="quota_refused"&&["minute","day","month"].includes(decision.window)){
+        const response=json({error:"MANAGED_MODEL_UNAVAILABLE"},429);
+        if(admission&&admission.subjectId===scope.subjectId)quotaRejections.set(response,{request,lease:admission});
+        return response;
+      }
+      if(decision.kind!=="admitted"||request.signal.aborted)return json({error:"MANAGED_MODEL_UNAVAILABLE"},503);
+    }
     const reply=replySchema.parse(await port.completeAuthorizedTurn(scope,input,request.signal,runId));
     if(request.signal.aborted)return json({error:"MANAGED_MODEL_UNAVAILABLE"},503);
     return json({...scope,...reply});

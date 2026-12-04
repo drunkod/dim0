@@ -1,0 +1,10 @@
+# Wave 78 / 06-baseline-quota-refusal
+Issues: https://github.com/drunkod/dim0/issues/118, https://github.com/drunkod/dim0/issues/134
+Pinned local baseline ce797239f2b2229bf50c45948fcfe24713b605d0.
+Specification: docs/migration/wave78/contract.md. Precedent: docs/migration/wave77/contract.md, acceptance.md; docs/migration/wave76/contract.md; https://github.com/vcmf/dim0/blob/1bf00bae37bf06234271b6e16e014f2395b3d335/backend/topix/api/router/ai.py#L162. Read-only issue context: #118 managed/BYOK parity and #134 exact durable lifecycle.
+Baseline reproduction using the unchanged Wave77 fixture meter and actual runNativeAccountRequest -> assistantManagedModelRequest. Seed 10 Free units, send new run through exact admitted tracked request, observe 429, zero dispatch, minute 11/day 10/month 10, no accepted slot, exact lease present before dispatch. Close database, separate Node process reads durable lease and usage. Test requires own lease absent after verified refusal and deliberately fails at baseline; integrator executes this test before applying other packets. After correction same test must pass. No real data or production binding.
+All source bytes are architect-authored. Copy only the listed files exactly. Your current directory is already the packet. Do not run pwd, ls, path probes, other preliminary commands, build, test, edit, design, commit, push, access credentials or external services. Execute only these literal commands, stopping on nonzero. The integrator independently verifies every digest.
+/bin/mkdir -p output/integrations/patchboard/apps/server/test
+/bin/cp expected/integrations/patchboard/apps/server/test/account-managed-quota-refusal.test.mjs output/integrations/patchboard/apps/server/test/account-managed-quota-refusal.test.mjs
+/usr/bin/cmp expected/integrations/patchboard/apps/server/test/account-managed-quota-refusal.test.mjs output/integrations/patchboard/apps/server/test/account-managed-quota-refusal.test.mjs
+/usr/bin/shasum -a 256 output/integrations/patchboard/apps/server/test/account-managed-quota-refusal.test.mjs

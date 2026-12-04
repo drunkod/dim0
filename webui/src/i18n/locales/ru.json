@@ -141,6 +141,8 @@
   "Managed models are not available for Jazz accounts yet.": "Управляемые модели пока недоступны для аккаунтов Jazz.",
   "Managed model access denied. Reload to reconcile the conversation before retrying.": "Доступ к управляемой модели запрещён. Перезагрузите страницу для сверки состояния диалога перед повторной попыткой.",
   "Managed model allowance exhausted. Reload to reconcile the conversation before retrying.": "Лимит управляемой модели исчерпан. Перезагрузите страницу для сверки состояния диалога перед повторной попыткой.",
+  "A previous managed turn may be incomplete. Reloading does not retry it.": "Предыдущий запрос к управляемой модели мог не завершиться. Перезагрузка не запускает его повторно.",
+  "Unable to read managed turn recovery.": "Не удалось прочитать состояние восстановления запроса к управляемой модели.",
   "Model routing": "Выбор способа подключения модели",
   "Bring your own key": "Свой ключ провайдера",
   "Managed auto": "Управляемая модель (авто)",

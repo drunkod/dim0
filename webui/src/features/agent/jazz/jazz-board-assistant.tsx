@@ -32,6 +32,8 @@ import { JazzModelIdInput } from "./jazz-model-id-input"
 import {JazzModelRouting} from "./jazz-managed-model-settings"
 import {jazzManagedFailureNotice} from "./jazz-managed-model"
 import {useJazzManagedModels} from "./use-jazz-managed-models"
+import {beginManagedTurnOrigin,completeManagedTurnOrigin} from "./jazz-managed-turn-origin"
+import {useJazzManagedTurnRecovery} from "./use-jazz-managed-turn-recovery"
 import { captureJazzViewportImage } from "./jazz-viewport-vision"
 import { isVisionBoardContextEnabled } from "../local/vision-context-flag"
 import { runAgent } from "../engine/agent-loop"
@@ -111,6 +113,8 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const modelScopeKey = historyReady && account.current?.boardId === boardId ? jazzModelStorageKey(account.current) : null
   const modelSettings = modelScopeKey && taggedModelSettings?.scopeKey === modelScopeKey ? taggedModelSettings.settings : emptyJazzModelSettings()
   const managedCaps=useJazzManagedModels(historyReady?account.current:null,settings)
+  const managedRecoveryNotice=useJazzManagedTurnRecovery(historyReady?account.current:null,historyReady&&!pending&&!selecting)
+  const visibleNotice=notice||managedRecoveryNotice
   const [webCaps,setWebCaps]=useState(disabledJazzWebCapabilities)
   const [taggedWeb,setTaggedWeb]=useState<{scopeKey:string;settings:JazzWebSettings}|null>(null)
   const webSettings=modelScopeKey&&taggedWeb?.scopeKey===modelScopeKey?taggedWeb.settings:emptyJazzWebSettings()
@@ -339,7 +343,11 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         modelSettings.models[modelSettings.provider]?.trim() ?? "",
         modelSettings.managedModel===undefined && modelSettings.visionEnabled && isVisionBoardContextEnabled(), verifyAccount)
       checkScope()
-      const llm = resolveJazzModel(modelSettings,{scope:conversation,capabilities:managedCaps,verify:verifyAccount})
+      // Context compaction itself can call the model; the origin must be
+      // durable before constructing its client, not just before runAgent.
+      const submissionId=crypto.randomUUID()
+      const origin=modelSettings.managedModel!==undefined?await beginManagedTurnOrigin(conversation,submissionId,verifyAccount):undefined
+      const llm = resolveJazzModel(modelSettings,{scope:conversation,capabilities:managedCaps,verify:verifyAccount,runId:origin?.runId})
       if (!llm) throw new Error("Model settings unavailable")
       let repoMessages: ChatMessage[] = conversation.conversationId ? [] : await loadJazzChat(conversation)
       let originVersion=1
@@ -373,7 +381,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       })
       checkScope()
       const context = turnContext.messageContext
-      const user = jazzMessage(conversation, "user", question, context)
+      const user = {...jazzMessage(conversation, "user", question, context),...(origin?{id:origin.submissionId}:{})}
       let assistant = jazzMessage(conversation, "assistant", "")
       const persist = async () => {
         checkScope()
@@ -442,6 +450,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       assistant = { ...assistant, content: { markdown: answer } }
       await persist()
       if (isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setNotice(answer ? "" : "Turn ended without a final answer")
+      if(origin&&answer.trim())await completeManagedTurnOrigin(origin,verifyAccount)
       if(writable && answer)await maybeAutoLabelJazzBoard(boardId,[...repoMessages,user,assistant],llm,verifyAccount)
     } catch (error) {
       if (alive.current && generation.current===turnGeneration && isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setNotice(jazzManagedFailureNotice(error)??"Turn interrupted. Reload to reconcile a saved conversation command before retrying.")
@@ -608,7 +617,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       isStreaming={pending} hasModel={ready} hasMessageContext={includeSelection&&selected > 0}
       hasActiveSurface={!!activeSurface} onOpenFullSheet={() => setOpen(true)}
       progress={progress} attachment={<>{selected>0&&<MessageBoardContextChoiceMenu compact disabled={pending||transforming}/>}{attachment}</>} settingsControl={settingsButton}
-      notice={!pending && notice ? t(notice) : undefined}
+      notice={!pending && visibleNotice ? t(visibleNotice) : undefined}
       sendControl={<button type="button" aria-label={t("Send")} disabled={sendDisabled}
         title={t("Send")} onClick={() => void submit()}
         className="shrink-0 rounded-md px-1 text-sm font-mono text-muted-foreground/70 hover:text-foreground disabled:opacity-50">
@@ -765,7 +774,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
               </div>
             </div>
           </form>
-          {notice && !pending && <p role="status" className="text-xs text-muted-foreground pt-2">{t(notice)}</p>}
+          {visibleNotice && !pending && <p role="status" className="text-xs text-muted-foreground pt-2">{t(visibleNotice)}</p>}
           <p className="p-2 text-center text-[11px] text-muted-foreground/80">{t("AI can make mistakes. Verify important details carefully.")}</p>
         </div>
       </>}
