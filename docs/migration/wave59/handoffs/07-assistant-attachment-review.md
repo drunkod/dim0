@@ -1,0 +1,6 @@
+# #81 — matched parser configuration review
+Original DocAttachButton (1bf00bae) disabled !canParse||busy, resolveParseClient uses signedIn/preferManaged and BYOK Mistral, off returns null; signed-in managed path uses /ai/parse, with BYOK fallback on quota. Current generic Jazz attachment accepts PDF/Markdown/text; PDF gate in DocumentUploadDialog requires actual managed capability or supplied key. Wave55 signed-in Editor managed=false, byok=true, generic attach enabled, PDF selected, key field visible, Upload & Parse disabled, zero parser/document POSTs and unchanged board. This supports unavailable-parser behavior; it is not a matched configured original-versus-Jazz OCR run. No claim that original signed-in service worked without configured managed backend. Preserve text attachment availability. Keep configured comparison open.
+https://github.com/vcmf/dim0/blob/1bf00bae/webui/src/features/agent/components/chat/doc-attach.tsx
+https://github.com/vcmf/dim0/blob/1bf00bae/webui/src/features/agent/engine/doc-parse.ts
+https://github.com/drunkod/dim0/blob/140a59ef/webui/src/features/board/harness/chrome/document-upload-dialog.tsx
+https://github.com/drunkod/dim0/blob/01411667/docs/migration/wave55/evidence/wave55-pdf-availability-result.json

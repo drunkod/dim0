@@ -1,0 +1,32 @@
+{
+  "results": [
+    {
+      "competing": false,
+      "noteId": "da1f81a5-27dd-4136-919e-fac6e7ba17ca",
+      "linkIds": [
+        "ecb44e16-368b-4f28-be40-6f002717b0ef",
+        "b000f8b0-093a-487e-bae9-5c7107f8e5c7"
+      ],
+      "noteVersion": 3,
+      "linkVersions": [
+        3,
+        3
+      ],
+      "exactReplay": true,
+      "sharedHttpReceipt": true,
+      "independentMcp": true,
+      "originalReferences": true,
+      "peersUnchanged": true,
+      "viewerReload": true
+    },
+    {
+      "competing": true,
+      "zeroPartialWrites": true,
+      "independentMcp": true,
+      "peersUnchangedByRestore": true
+    }
+  ],
+  "viewerDenied": true,
+  "staleSecondConnectorDenied": true,
+  "actualMcpMutation": true
+}

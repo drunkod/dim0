@@ -1,0 +1,42 @@
+import { expect, it } from "vitest"
+import type { BoardContent } from "@/features/board/model"
+import { getLocalStores, resetLocalStores } from "@/features/local-stores"
+import { resetIdb } from "@/test/canvas"
+import { newLocalBoard } from "../persist/local/board-registry"
+import { BoardPersistence } from "../persist/local/board-persistence"
+import { jazzAdoptionPayload } from "./jazz-board-adoption"
+import { folderNestedAdoptionTailIds } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
+
+const node=(id:string,styleType:string,parentId:string|null,content:string)=>({
+  id,type:styleType==="folder"?"folder":"rectangle",x:1,y:2,w:100,h:80,z:0,angle:0,content,style:{},groups:[],
+  data:{noteType:"note",styleType,version:3,graphUid:"old",properties:{},...(parentId?{parentId}:{})}
+} as unknown as BoardContent["nodes"][number])
+
+for(const count of [0,3])it("unsupported root folder with "+count+" children retains local snapshot on reopen",async()=>{
+  resetIdb()
+  const meta=newLocalBoard("Wave59 local recovery "+count,1000)
+  const ids=["folder",...Array.from({length:count},(_,i)=>"child-"+i)]
+  const initial:BoardContent={schemaVersion:1 as BoardContent["schemaVersion"],nodes:[node("folder","folder",null,""),...ids.slice(1).map(id=>node(id,"rectangle","folder","Before"))],edges:[],groups:[]}
+  const edited:BoardContent={...initial,nodes:initial.nodes.map(row=>row.id==="child-0"?{...row,content:"Saved nested edit"}:row)}
+  try{
+    const stores=await getLocalStores();await stores.boards.createBoard(meta)
+    const p=new BoardPersistence(meta.id,{engine:stores.engine})
+    await p.foldBase(initial,1);await p.foldBase(edited,2)
+    const before=await p.capture();p.close()
+    const rows=jazzAdoptionPayload(before.content,meta.id)
+    expect(rows.map(row=>row.payload.id).sort()).toEqual(ids.sort())
+    for(const row of rows.filter(row=>row.payload.id!=="folder"))expect(row.payload.parentId).toBe("folder")
+    const prior=rows.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))
+    expect(()=>folderNestedAdoptionTailIds(rows,prior,rows,true)).toThrow(/Only one existing folder-nested note Markdown edit/)
+    expect(await stores.engine.get("sync_meta",meta.id)).toBeUndefined()
+    resetLocalStores()
+    const reopened=await getLocalStores()
+    const again=new BoardPersistence(meta.id,{engine:reopened.engine})
+    try{
+      const after=await again.capture()
+      expect(after).toEqual(before)
+      if(count)expect(after.content.nodes.find(row=>row.id==="child-0")?.content).toBe("Saved nested edit")
+      expect(await reopened.boards.getBoard(meta.id)).toEqual(meta)
+    }finally{again.close()}
+  }finally{resetLocalStores()}
+})

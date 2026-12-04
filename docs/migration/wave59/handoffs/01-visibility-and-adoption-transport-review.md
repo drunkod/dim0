@@ -1,0 +1,6 @@
+# Visibility closure — conditional
+PR #210 at 9ee96b36: clean WebUI job 144917049875 SUCCESS, visibility job 144917050167 SUCCESS. Wave54 evidence: private/public/private versions 1/2/3; Owner and member 200 reads /201 writes, Viewer 200/403, nonmember 403/200/403 reads and no writes. No change in membership, unrelated MCP grant denied, public reader automatically evicted. Historical visibility metadata import excluded under the agreed clean-start policy. Close only after matching qualified merged tree.
+New blocker job 144917050284: adoption reached both real editor saves; page.evaluate was destroyed by navigation at local-board-adoption-proof.mjs:263 when deleting the disposable adopted board. The helper already defines a cookie-sharing contextApi for the follow-up requests. Move the initial deletion to the same contextApi after its definition. Retain the status and deletion assertions and all replay, denial and readback assertions. No production modification.
+https://github.com/drunkod/dim0/actions/runs/47296441182/job/144917050284
+https://github.com/drunkod/dim0/actions/runs/47296441182/job/144917050167
+https://github.com/drunkod/dim0/blob/ea25d924/docs/migration/wave54/evidence/wave53-visibility-result.json

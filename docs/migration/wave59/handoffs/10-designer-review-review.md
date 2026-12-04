@@ -1,0 +1,8 @@
+# #48 / #49 — decision packet, not redesign
+Review existing captures, no new visual claims:
+https://github.com/drunkod/dim0/blob/140a59ef/docs/migration/wave47/evidence/desktop-overview.png
+https://github.com/drunkod/dim0/blob/140a59ef/docs/migration/wave47/evidence/mobile-overview.png
+https://github.com/drunkod/dim0/blob/140a59ef/docs/migration/wave47/evidence/tiny-overview-placeholder.png
+Wave47 title metrics record actual 12px paint and containment at desktop z=.22898 and mobile z=.207513. Compare before-desktop-overview.png and before-mobile-overview.png. Wave51 edge rehearsal verifies empty/single/negative/deep-linked/disconnected/grouped-folder and 430px, canonical geometry unchanged. Decide whether tiny ordinary placeholders need compact identifiers; do not enlarge authored geometry.
+#49: review prior Wave46 actual inspected capture index https://github.com/drunkod/dim0/blob/5890fca9/docs/migration/wave46/49-caption-review.md and https://github.com/drunkod/dim0/actions/runs/47197719275 (caption-arrival and caption-edit artifacts). Captions-after-both-arrival-orders.png and viewer-after-late-response.png; caption-growth-after-1192-light.png and caption-growth-after-430-dark.png; multiline-canvas/editor/export 1192 and 430. Prior inspection noted approximately 12px strip clearance and clipped long mixed-script title contained within card; separate mobile floating assistant overlap from caption collision. Designer decides readability/truncation/clearance in actual original grid. No signoff, no new screenshot inspection claimed. Keep both issues open.
+https://github.com/drunkod/dim0/blob/140a59ef/docs/migration/wave51/49-caption-designer-decision.md

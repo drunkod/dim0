@@ -1,0 +1,5 @@
+# #57 / #59 — shared live-model acceptance
+Presence-only current terminal check did not find an authorized OpenAI/OpenRouter key. No browser secret inspected and no provider call made. On an authorized disposable board use original Model settings with a real provider, record a note's ID/body/version, submit an actual native composer request to edit body, then use an independently authorized reader to compare exact same ID, updated body, writer and version+1, reload. Existing deterministic fixture verifies actual agent loop plus REST/Jazz/MCP and does not substitute for this live check. Current default paired board capability count 27 plus four conditional QA typed-data tools at previously audited main; global attached subset four in #213, not four extra tools. Keep #57 and #59 open.
+https://github.com/drunkod/dim0/issues/59
+https://github.com/drunkod/dim0/blob/140a59ef/webui/src/features/agent/jazz/jazz-board-assistant.tsx
+https://github.com/drunkod/dim0/blob/140a59ef/docs/mcp/jazz-assistant-parity-audit.md

@@ -1,0 +1,4 @@
+# #31 — exact acceptance disposition
+Wave54 /api/me sampling: 32/32 HTTP 200 on clean and returning sessions; historical 500 cause not reproduced. Wave55 recorded post-disconnect POST 401, disconnect 200, server-issued request ID 901c2900-cbc7-4988-ae5d-fe06343fdfc2, sanitized route /patchboard-private-mcp and method POST, caller ID ignored, entity unchanged via independent MCP. This establishes correlated denial, not resolution of the historical 500. The original issue explicitly asks factual tool descriptions and no classifier steering. Do not change wording to influence an external classifier; the historical external ChatGPT observation is not revalidated. Keep open pending merged evidence and documented disposition of these remaining observations.
+https://github.com/drunkod/dim0/blob/01411667/docs/migration/wave55/evidence/wave55-mcp-denial-result.json
+https://github.com/drunkod/dim0/pull/28#issuecomment-7211848583
