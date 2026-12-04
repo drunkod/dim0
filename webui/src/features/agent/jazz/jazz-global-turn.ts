@@ -101,4 +101,5 @@ export async function runGlobalTurn(scope: JazzChatScope,threadId:string,questio
   if(!answer.trim())throw Error("Turn ended without a final answer")
   await verify()
   await persist([{...assistant,content:{markdown:answer}}])
+  return version
 }

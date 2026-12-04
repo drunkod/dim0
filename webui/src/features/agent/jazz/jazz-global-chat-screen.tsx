@@ -152,7 +152,13 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
       if(!selected){setView({id:null,messages:[],version:0,attachedBoardId:null});return}
       if(!rows.some(row=>row.threadId===selected)){setView(null);setNotice("Conversation unavailable");return}
       const record=await readScopedJazzThread(scope,selected)
-      if(active){setView({id:selected,messages:jazzThreadMessagesFromWire(record.messages,scope,selected),version:record.thread.version,attachedBoardId:record.thread.attachedBoardId??null});setNotice("")}
+      if(active){
+        // A read started by an earlier save must not overwrite a newer confirmed
+        // revision of the same selected thread.
+        setView(current=>current?.id===selected&&current.version>record.thread.version?current:
+          {id:selected,messages:jazzThreadMessagesFromWire(record.messages,scope,selected),version:record.thread.version,attachedBoardId:record.thread.attachedBoardId??null})
+        setNotice("")
+      }
     }catch{if(active){setView(null);setNotice("Unable to load conversation")}}})()
     return()=>{active=false}
   },[scope,ready,selected,revision])
@@ -171,7 +177,16 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
       }
       const frozenId=threadId
       if(alive.current)setDrafts(current=>({...current,[origin??"new"]:""}))
-      await runGlobalTurn(scope,frozenId,question,llm,text=>{if(alive.current)setPartial({id:frozenId,text})},refresh,{attachedBoardId:attached||undefined,fetchEnabled:webSettings.fetchEnabled,verify,confirmTool:askConfirm})
+      const committedVersion=await runGlobalTurn(scope,frozenId,question,llm,text=>{if(alive.current)setPartial({id:frozenId,text})},refresh,{attachedBoardId:attached||undefined,fetchEnabled:webSettings.fetchEnabled,verify,confirmTool:askConfirm})
+      // Streaming text is not a committed thread revision. Hydrate the actual
+      // confirmed transcript before enabling the next attachment or rename.
+      if(alive.current&&selectedRef.current===frozenId){
+        const record=await readScopedJazzThread(scope,frozenId)
+        await verify()
+        if(record.thread.version<committedVersion)throw Error("Conversation revision unavailable")
+        if(alive.current&&selectedRef.current===frozenId)setView(current=>current?.id===frozenId&&current.version>record.thread.version?current:
+          {id:frozenId,messages:jazzThreadMessagesFromWire(record.messages,scope,frozenId),version:record.thread.version,attachedBoardId:record.thread.attachedBoardId??null})
+      }
     }catch{if(alive.current){setNotice("Turn interrupted. Reload to reconcile a saved conversation command before retrying.");setBlocked(true)}}
     finally{busy.current=false;if(alive.current){setPending(false);setPartial(null);refresh()}}
   }
