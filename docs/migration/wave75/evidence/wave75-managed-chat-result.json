@@ -1,0 +1,22 @@
+{
+  "productionUnavailable": true,
+  "productionCompletion503": true,
+  "controlledTransport": true,
+  "boardAuto": true,
+  "globalExplicit": true,
+  "sharedSelection": true,
+  "globalThreadId": "a4662f78-1883-43b2-9c9f-6f8e6a485fc5",
+  "globalUnattached": true,
+  "committedGlobalAnswer": true,
+  "calls": [
+    {
+      "mode": "board",
+      "model": "auto"
+    },
+    {
+      "mode": "global",
+      "model": "fixture-b"
+    }
+  ],
+  "liveManagedProvider": false
+}
