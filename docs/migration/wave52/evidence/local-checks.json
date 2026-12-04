@@ -1,0 +1,43 @@
+{
+  "install": {
+    "test": "offline frozen pnpm install",
+    "exit": 0
+  },
+  "server-tests": {
+    "test": "initial focused server tests",
+    "exit": 0,
+    "passed": 28
+  },
+  "server-tsc": {
+    "test": "initial server TypeScript",
+    "exit": 1,
+    "failure": "TS2379: exactOptionalPropertyTypes; absent incidentLink explicitly undefined at HTTP and MCP call sites. Corrected by packet 11."
+  },
+  "server-tests-fixed": {
+    "test": "corrected focused server tests",
+    "exit": 0,
+    "passed": 28
+  },
+  "server-tsc-fixed": {
+    "test": "corrected server TypeScript",
+    "exit": 0
+  },
+  "native-tsc": {
+    "test": "native application TypeScript",
+    "exit": 0
+  },
+  "native-lint": {
+    "test": "targeted ESLint",
+    "exit": 0
+  },
+  "native-tests": {
+    "test": "board-tools and confirmation Vitest",
+    "exit": 0,
+    "passed": 14
+  },
+  "invite-lifecycle": {
+    "test": "invitation lifecycle Node tests",
+    "exit": 0,
+    "passed": 7
+  }
+}

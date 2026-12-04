@@ -1,0 +1,9 @@
+{
+  "phase": "clean",
+  "status": 200,
+  "elapsedMs": 8,
+  "signedIn": true,
+  "hasId": true,
+  "hasAccount": true,
+  "accountMatches": null
+}

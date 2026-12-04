@@ -1,0 +1,17 @@
+{
+  "results": [
+    {
+      "peerChanged": false,
+      "restored": true,
+      "version": 4,
+      "exactReplay": true,
+      "independentMcp": true,
+      "peerUnchanged": true
+    },
+    {
+      "peerChanged": true,
+      "refused": true,
+      "peerUnchanged": true
+    }
+  ]
+}

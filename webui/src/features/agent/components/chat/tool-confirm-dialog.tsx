@@ -37,8 +37,15 @@ const describe = (req: ToolConfirmRequest): { title: string; hint: string; previ
       Icon: GlobeIcon,
     }
   }
-  if(req.name==="restore_latest_note_revision")return {title:"Restore the previous note revision?",hint:"This changes the shared note. The latest saved revision will replace the current content.",preview:asString(req.args.entity_id),Icon:GlobeIcon}
+  if(req.name==="restore_latest_note_revision")return {title:"Restore the previous note revision?",hint:"This restores the latest saved note revision and any retained connector from a linked deletion when its endpoint is unchanged.",preview:asString(req.args.entity_id),Icon:GlobeIcon}
   if (req.name === "delete_canvas_entity") {
+    const incident=req.args.incident_link as {entity_id?:unknown;expected_version?:unknown}|undefined
+    if(incident)return {
+      title:"Delete this note and its connector?",
+      hint:"Both listed shared entities will be removed together. Revision restore requires the other endpoint to remain unchanged.",
+      preview:["Note: "+asString(req.args.entity_id)+" @ version "+asVersion(req.args.expected_version),"Connector: "+asString(incident.entity_id)+" @ version "+asVersion(incident.expected_version)].join("\n"),
+      Icon:GlobeIcon,
+    }
     return {
       title: "Delete this board entity?",
       hint: "This removes the shared entity. A nonempty folder must be emptied first.",

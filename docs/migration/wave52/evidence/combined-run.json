@@ -1,0 +1,16 @@
+{
+  "browser": "installed Helium",
+  "exit": 0,
+  "markers": [
+    "LINKED_NOTE_REVISION_PASS",
+    "GROUPED_NOTE_REVISION_PASS",
+    "NOTE_REVISION_PROOF_PASS",
+    "WAVE52_INVITATION_SESSION_VISIBILITY_PASS"
+  ],
+  "command": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave52-closeout --helium",
+  "previousRunExits": [
+    1,
+    1
+  ],
+  "cssTransport": "Actual local same-origin built CSS GET responses through Playwright route.fetch; no mocked authentication, membership or Jazz requests"
+}

@@ -36,7 +36,7 @@ import {
 import { auth } from "./private-auth/auth.ts";
 import {
   canvasEntityIdPattern, listCanvasEntities, getCanvasEntity, createCanvasEntity, checkAccess,
-  updateCanvasEntity, deleteCanvasEntity,
+  updateCanvasEntity, deleteCanvasEntity, linkedDeletionTarget,
   CanvasPermissionDenied, CanvasConflict, CanvasInvalid, CanvasHierarchyConflict, type CanvasPayload,
 } from "./canvas-entity-service.ts";
 import { getSharedAppletState, saveSharedAppletState } from "./applet-state-service.ts";
@@ -737,18 +737,18 @@ async function executePrivateMcp(
     });
 
   if (canWrite()) mcpServer.registerTool("delete_canvas_entity", {
-    description: "Delete a node/link by UUID with a current version check. Destructive action. FOLDER_NOT_EMPTY means move or delete the children first. ENTITY_HAS_LINKS means delete incident links first.",
+    description: "Delete a node/link by UUID with a current version check. Destructive action. FOLDER_NOT_EMPTY means move or delete children first. For one ordinary root note with exactly one fully attached root connector, explicit incident_link ID/version approval atomically retains both for revision restore. Without it ENTITY_HAS_LINKS means delete incident links first.",
     annotations: { readOnlyHint: false, destructiveHint: true },
     inputSchema: z.object({
       board_id: boardId, entity_id: canvasId,
-      expected_version: z.number().int().positive(),
+      expected_version: z.number().int().positive(),incident_link:linkedDeletionTarget.optional(),
     }).strict(),
-  }, async ({ board_id, entity_id, expected_version }) => withWriteLease(async()=>{
+  }, async ({ board_id, entity_id, expected_version,incident_link }) => withWriteLease(async()=>{
     if (!admitted("board:write")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
     if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
     try {
       return output(await deleteCanvasEntity(db, {
-        boardId: board_id, actorId, id: entity_id, expectedVersion: expected_version,
+        boardId: board_id, actorId, id: entity_id, expectedVersion: expected_version,...(incident_link?{incidentLink:incident_link}:{}),beforeWriteSubmit,
       }));
     } catch (error) { return canvasFailure(error); }
   },undefined,{tool:"delete_canvas_entity"}));

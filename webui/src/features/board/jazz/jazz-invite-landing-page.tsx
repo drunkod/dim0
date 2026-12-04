@@ -34,6 +34,7 @@ export function JazzInviteLandingPage() {
       })
       if (cancelled) return
       if (response.status === 404) {
+        clearPendingJazzInvitation({boardId,token})
         setError("This invitation has expired or been revoked. Ask the owner for a fresh link.")
         setStatus("invalid")
         return
@@ -96,7 +97,7 @@ export function JazzInviteLandingPage() {
       <div className="rounded-2xl border border-border bg-background p-6 shadow-md">
         {status === "loading" && <InviteStatus text="Checking invitation…" />}
         {status === "signed-out" && <SignInPanel onGoSignIn={signIn} role={role} />}
-        {status === "ready" && <ReadyPanel role={role} onOpen={() => void accept()} />}
+        {status === "ready" && <div className="space-y-3"><ReadyPanel role={role} onOpen={() => void accept()} /><Button variant="outline" className="w-full" onClick={cancel}>Cancel invitation</Button></div>}
         {status === "joining" && <InviteStatus text="Joining the board…" />}
         {status === "invalid" && <ErrorPanel message={error} onGoHome={() => location.assign("/boards")} />}
         {status === "retry" && <div className="space-y-3">

@@ -163,8 +163,13 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
     try{
       await verifyGlobalScope(scope)
       const command={threadId:selected,scopeKey:"global",expectedVersion:visible.version,requestId:crypto.randomUUID()}
-      if(kind==="rename")await sendJournaledJazzCommand(scope,{...command,change:{kind,label:label!.trim()}})
-      else await sendJournaledJazzCommand(scope,{...command,change:{kind}})
+      if(kind==="rename"){
+        const result=await sendJournaledJazzCommand(scope,{...command,change:{kind,label:label!.trim()}})
+        if(alive.current){
+          setThreads(rows=>rows.map(row=>row.threadId===selected?result.thread:row))
+          setView(current=>current?.id===selected?{...current,version:result.thread.version}:current)
+        }
+      }else await sendJournaledJazzCommand(scope,{...command,change:{kind}})
       if(kind==="delete"&&alive.current&&selectedRef.current===selected)await navigate({to:"/chats"})
       refresh()
     }catch{if(alive.current){setBlocked(true);setNotice("Unable to update conversation")}}

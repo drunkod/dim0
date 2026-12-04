@@ -2,7 +2,7 @@ import type { Db, JsonValue } from "jazz-tools";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { app } from "@patchboard/jazz-schema";
-import { recordNoteRevision,reserveRecreatedCanvasId } from "./canvas-note-revisions.ts";
+import { captureLinkedDeletion,recordNoteRevision,reserveRecreatedCanvasId } from "./canvas-note-revisions.ts";
 import folderLimits from "@patchboard/jazz-schema/canvas-folder-limits.json" with { type: "json" };
 
 /** Transport-safe, unmodified Dim0 canvas records (notes, documents and links). */
@@ -39,6 +39,12 @@ export class CanvasHierarchyConflict extends Error {
 /** Dim0 emits 32-character UUIDs; Jazz requires canonical 36-character keys. */
 export const canvasEntityIdPattern =
   /^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i;
+
+/** Optional explicit approval of exactly one incident connector. */
+export const linkedDeletionTarget=z.object({
+  entity_id:z.string().regex(canvasEntityIdPattern),
+  expected_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER-2),
+}).strict();
 
 /** Query options shared by transport adapters for legacy and scoped pages. */
 export const canvasPageQuery = z.object({
@@ -497,8 +503,10 @@ export async function updateCanvasEntity(
 /** Remove only an existing in-scope node/link under the current write grant. */
 export async function deleteCanvasEntity(
   db: Db,
-  input: { boardId: string; actorId: string; id: string; expectedVersion: number },
+  input: { boardId: string; actorId: string; id: string; expectedVersion: number; incidentLink?:z.infer<typeof linkedDeletionTarget>;beforeWriteSubmit?:()=>void },
 ): Promise<{ id: string; deleted: true }> {
+  if(input.incidentLink&&!linkedDeletionTarget.safeParse(input.incidentLink).success)throw new CanvasInvalid("Invalid incident connector approval");
+  input.beforeWriteSubmit?.();
   const result = await db.serializableTransaction(async (tx) => {
     await checkAccess(tx, input.boardId, input.actorId, true);
     const entity = await tx.one(app.canvasEntities.where({ id: jazzCanvasStorageId(input.id),deleted:false }));
@@ -518,16 +526,27 @@ export async function deleteCanvasEntity(
       if (rows.some(row => typeof projectCanvasEntity(row).payload.sheetParentId==="string" && jazzCanvasStorageId(projectCanvasEntity(row).payload.sheetParentId as string) === jazzCanvasStorageId(input.id)))
         throw new CanvasHierarchyConflict("FOLDER_NOT_EMPTY");
     }
+    let linked:Awaited<ReturnType<typeof captureLinkedDeletion>>|undefined;
+    let retainedLink:CanvasEntity|undefined;
     if (entity.kind === "node") {
       const links = await tx.all(app.canvasEntities.where({ boardId: input.boardId, kind: "link",deleted:false }));
       const key = jazzCanvasStorageId(input.id);
-      if (links.some(row => {
-        const payload = projectCanvasEntity(row).payload;
-        return [payload.source, payload.target].some(end =>
-          typeof end === "string" && canvasEntityIdPattern.test(end) && jazzCanvasStorageId(end) === key);
-      })) throw new CanvasHierarchyConflict("ENTITY_HAS_LINKS");
+      const incident=links.map(projectCanvasEntity).filter(row => [row.payload.source,row.payload.target].some(end =>
+        typeof end==="string"&&canvasEntityIdPattern.test(end)&&jazzCanvasStorageId(end)===key));
+      if(input.incidentLink){
+        if(incident.length!==1||jazzCanvasStorageId(incident[0]!.id)!==jazzCanvasStorageId(input.incidentLink.entity_id)||
+          incident[0]!.version!==input.incidentLink.expected_version)throw new CanvasConflict();
+        retainedLink=incident[0]!;
+        linked=await captureLinkedDeletion(tx,projectCanvasEntity(entity),retainedLink);
+      }else if(incident.length)throw new CanvasHierarchyConflict("ENTITY_HAS_LINKS");
+    }else if(input.incidentLink)throw new CanvasInvalid("Incident approval requires a note");
+    input.beforeWriteSubmit?.();
+    const retained=await recordNoteRevision(tx, projectCanvasEntity(entity), input.actorId, true,undefined,linked);
+    input.beforeWriteSubmit?.();
+    if(retainedLink){
+      if(!retained)throw new CanvasConflict();
+      tx.update(app.canvasEntities,jazzCanvasStorageId(retainedLink.id),{deleted:true,version:retainedLink.version+1,updatedBy:input.actorId});
     }
-    const retained=await recordNoteRevision(tx, projectCanvasEntity(entity), input.actorId, true);
     if(retained)tx.update(app.canvasEntities,jazzCanvasStorageId(input.id),{deleted:true,version:entity.version+1,updatedBy:input.actorId});
     else tx.delete(app.canvasEntities, jazzCanvasStorageId(input.id));
     const document = await tx.one(app.canvasDocumentTexts.where({ id: jazzCanvasStorageId(input.id) }));
@@ -536,6 +555,7 @@ export async function deleteCanvasEntity(
     // same ID. This cleanup is atomic with its authoritative Canvas deletion.
     const state = await tx.one(app.appletStates.where({ id: jazzCanvasStorageId(input.id) }));
     if (state && state.boardId === input.boardId) tx.delete(app.appletStates, state.id);
+    input.beforeWriteSubmit?.();
     return { id: input.id, deleted: true as const };
   });
   await result.wait({ timeoutMs: 10_000 });

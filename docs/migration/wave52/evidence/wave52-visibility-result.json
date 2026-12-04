@@ -1,0 +1,66 @@
+{
+  "reads": [
+    {
+      "label": "owner",
+      "canvasStatus": 200,
+      "contextStatus": 200,
+      "role": "owner",
+      "visibilityMetadata": false
+    },
+    {
+      "label": "authenticated nonmember",
+      "canvasStatus": 403,
+      "contextStatus": 403,
+      "role": null,
+      "visibilityMetadata": null
+    },
+    {
+      "label": "signed-in invitee before accept",
+      "canvasStatus": 403,
+      "contextStatus": 403,
+      "role": null,
+      "visibilityMetadata": null
+    },
+    {
+      "label": "viewer",
+      "canvasStatus": 200,
+      "contextStatus": 200,
+      "role": "viewer",
+      "visibilityMetadata": false
+    },
+    {
+      "label": "editor/member",
+      "canvasStatus": 200,
+      "contextStatus": 200,
+      "role": "member",
+      "visibilityMetadata": false
+    },
+    {
+      "label": "nonmember after revoked claim",
+      "canvasStatus": 403,
+      "contextStatus": 403,
+      "role": null,
+      "visibilityMetadata": null
+    }
+  ],
+  "writes": [
+    {
+      "label": "owner",
+      "status": 201
+    },
+    {
+      "label": "authenticated nonmember",
+      "status": 403
+    },
+    {
+      "label": "viewer",
+      "status": 403
+    },
+    {
+      "label": "editor/member",
+      "status": 201
+    }
+  ],
+  "absentVisibilityMutationStatus": 404,
+  "publicAccessImplemented": false
+}

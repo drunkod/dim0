@@ -38,6 +38,59 @@ const stableRevisionValue=(value:unknown):unknown=>Array.isArray(value)?value.ma
   value!==null&&typeof value==="object"?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,stableRevisionValue(v)])):value;
 const revisionDigest=(value:unknown)=>createHash("sha256").update(JSON.stringify(stableRevisionValue(value))).digest("hex");
 type RevisionPeer={id:string;version:number;updatedBy:string;digest:string};
+type LinkedDeletion={link:RevisionPeer;peer:RevisionPeer};
+const ordinaryTypes=new Set(["rectangle","text","ellipse","diamond","soft-diamond","tag","layered-circle","layered-rectangle","thought-cloud","capsule","layered-diamond"]);
+const ordinaryRoot=(entity:CanvasEntity)=>isRevisionNote(entity)&&entity.payload.parentId==null&&
+  ordinaryTypes.has(String((entity.payload.style as {type?:unknown})?.type))&&Number.isSafeInteger(entity.version)&&
+  entity.version>0&&entity.version<Number.MAX_SAFE_INTEGER-1;
+const referenceOf=(entity:CanvasEntity):RevisionPeer=>({id:entity.id,version:entity.version,updatedBy:entity.updatedBy,digest:revisionDigest(entity.payload)});
+function otherEndpoint(note:CanvasEntity,link:CanvasEntity):string{
+  const {source,target}=link.payload;
+  if(link.kind!=="link"||link.boardId!==note.boardId||link.payload.parentId!=null||
+    typeof source!=="string"||typeof target!=="string"||source===target||
+    !Number.isSafeInteger(link.version)||link.version<1||link.version>Number.MAX_SAFE_INTEGER-1)
+    throw new CanvasInvalid("Linked revision requires an ordinary root note and one fully attached connector");
+  validateCanvasPayload(note.boardId,"link",link.payload);
+  if(source===note.id)return target;
+  if(target===note.id)return source;
+  throw new CanvasConflict();
+}
+/** The explicitly approved connector is already matched to the live incident
+ * set by deleteCanvasEntity. Capture its exact version/payload and the other
+ * endpoint, before hiding either row. Only ordinary ungrouped root notes. */
+export async function captureLinkedDeletion(tx:RevisionTx,note:CanvasEntity,link:CanvasEntity):Promise<LinkedDeletion>{
+  if(!ordinaryRoot(note)||link.version>=Number.MAX_SAFE_INTEGER-1)throw new CanvasInvalid("Unsupported linked note revision");
+  const peerId=otherEndpoint(note,link);
+  const row=await tx.one(app.canvasEntities.where({id:jazzCanvasStorageId(peerId),deleted:false}));
+  if(!row||row.boardId!==note.boardId)throw new CanvasConflict();
+  const peer=projectCanvasEntity(row);
+  if(peer.id!==peerId||!ordinaryRoot(peer))throw new CanvasInvalid("Unsupported linked revision endpoint");
+  return {link:referenceOf(link),peer:referenceOf(peer)};
+}
+function readRevisionReference(value:unknown):RevisionPeer{
+  if(!value||typeof value!=="object"||Array.isArray(value))throw new CanvasConflict();
+  const ref=value as Partial<RevisionPeer>;
+  if(typeof ref.id!=="string"||typeof ref.version!=="number"||!Number.isSafeInteger(ref.version)||ref.version<1||
+    ref.version>=Number.MAX_SAFE_INTEGER-1||typeof ref.updatedBy!=="string"||typeof ref.digest!=="string"||!/^[a-f0-9]{64}$/.test(ref.digest))
+    throw new CanvasConflict();
+  return {id:ref.id,version:ref.version,updatedBy:ref.updatedBy,digest:ref.digest};
+}
+/** A retained connector row is a private tombstone, not an available link.
+ * Revalidate the surviving endpoint and tombstone before ANY restore writes. */
+async function linkedRestore(tx:RevisionTx,note:CanvasEntity,saved:CanvasPayload,savedBy:string):Promise<CanvasEntity>{
+  if(!ordinaryRoot(note))throw new CanvasConflict();
+  const linkRef=readRevisionReference(saved.link),peerRef=readRevisionReference(saved.peer);
+  const row=await tx.one(app.canvasEntities.where({id:jazzCanvasStorageId(linkRef.id)}));
+  if(!row||!row.deleted||row.boardId!==note.boardId||row.kind!=="link"||
+    row.version!==linkRef.version+1||row.updatedBy!==savedBy)throw new CanvasConflict();
+  const link=projectCanvasEntity(row);
+  if(link.id!==linkRef.id||revisionDigest(link.payload)!==linkRef.digest||otherEndpoint(note,link)!==peerRef.id)throw new CanvasConflict();
+  const peerRow=await tx.one(app.canvasEntities.where({id:jazzCanvasStorageId(peerRef.id),deleted:false}));
+  if(!peerRow||peerRow.boardId!==note.boardId)throw new CanvasConflict();
+  const peer=projectCanvasEntity(peerRow);
+  if(!ordinaryRoot(peer)||revisionDigest(referenceOf(peer))!==revisionDigest(peerRef))throw new CanvasConflict();
+  return link;
+}
 async function groupedDeletionPeers(tx:RevisionTx,entity:CanvasEntity):Promise<RevisionPeer[]|null>{
   const groupId=restorableGroupId(entity);
   if(!groupId)return null;
@@ -78,12 +131,13 @@ export async function reserveRecreatedCanvasId(tx:RevisionTx,boardId:string,kind
 /** Append a pre-mutation snapshot in the same transaction, or fence a type or
  * hierarchy transition which cannot be restored by a single-note operation. */
 export async function recordNoteRevision(
-  tx:RevisionTx, entity:CanvasEntity, actorId:string, deleted:boolean,nextPayload?:CanvasPayload,
+  tx:RevisionTx, entity:CanvasEntity, actorId:string, deleted:boolean,nextPayload?:CanvasPayload,linked?:LinkedDeletion,
 ):Promise<boolean>{
   const entityId=jazzCanvasStorageId(entity.id);
   const head=await tx.one(app.canvasNoteRevisionHeads.where({id:entityId}));
   if(head&&(head.boardId!==entity.boardId||head.deleted))throw new CanvasPermissionDenied();
   if(head&&head.lastVersion!==entity.version)throw new CanvasConflict();
+  if(linked&&(!deleted||!ordinaryRoot(entity)))throw new CanvasInvalid("Unsupported linked note revision");
   const groupedPeers=deleted&&!isRevisionNote(entity)?await groupedDeletionPeers(tx,entity):null;
   const supported=isRevisionNote(entity)||groupedPeers!==null;
   const compatible=deleted||!nextPayload||(isRevisionNote({...entity,payload:nextPayload})&&
@@ -92,7 +146,8 @@ export async function recordNoteRevision(
   const sequence=head?.nextSequence??1;
   if(supported&&compatible){
     if(groupedPeers)await clearHistory(tx,entity.boardId,entityId);
-    const snapshot=groupedPeers?{kind:"grouped-deletion-v1",payload:entity.payload,peers:groupedPeers}:entity.payload;
+    const snapshot=linked?{kind:"linked-deletion-v1",payload:entity.payload,...linked}:
+      groupedPeers?{kind:"grouped-deletion-v1",payload:entity.payload,peers:groupedPeers}:entity.payload;
     tx.insert(app.canvasNoteRevisions,{boardId:entity.boardId,entityId,sequence,snapshotVersion:entity.version,
       snapshot,previousWriter:entity.updatedBy,savedBy:actorId,consumed:false},
       {id:uuidFromHash("dim0:note-revision:v1",entity.boardId,entityId,String(sequence))});
@@ -160,11 +215,16 @@ export async function restoreLatestNoteRevision(db: Db, input: {
     if (!revision) throw new CanvasRevisionNotFound();
     const saved=revision.snapshot as CanvasPayload;
     const grouped=!!saved&&!Object.hasOwn(saved,"id")&&saved.kind==="grouped-deletion-v1";
-    const payload = structuredClone(grouped?saved.payload:saved) as CanvasPayload;
+    const linked=!!saved&&!Object.hasOwn(saved,"id")&&saved.kind==="linked-deletion-v1";
+    const payload = structuredClone(grouped||linked?saved.payload:saved) as CanvasPayload;
     validateCanvasPayload(input.boardId, "node", payload);
     const savedEntity:CanvasEntity={id:input.id,boardId:input.boardId,kind:"node",payload,version:revision.snapshotVersion,updatedBy:revision.previousWriter};
     if(payload.id!==input.id||payload.type!=="note")throw new CanvasInvalid("Incompatible note revision");
-    if(grouped){
+    let retainedLink:CanvasEntity|undefined;
+    if(linked){
+      if(live||!head.deleted||row.updatedBy!==revision.savedBy||revisionDigest(row.payload)!==revisionDigest(payload))throw new CanvasConflict();
+      retainedLink=await linkedRestore(tx,savedEntity,saved,revision.savedBy);
+    }else if(grouped){
       if(live||!head.deleted||payload.version!==revision.snapshotVersion||
         !Array.isArray(saved.peers)||!restorableGroupId(savedEntity))throw new CanvasRevisionNotFound();
       const peers=await groupedDeletionPeers(tx,savedEntity);
@@ -181,6 +241,11 @@ export async function restoreLatestNoteRevision(db: Db, input: {
     const entity = { id: input.id, boardId: input.boardId, kind: "node" as const, payload: restored, version, updatedBy: input.actorId };
     options.beforeWriteSubmit?.();
     tx.update(app.canvasEntities,entityId,{payload:restored,version,updatedBy:input.actorId,deleted:false});
+    if(retainedLink){
+      const linkVersion=retainedLink.version+1;
+      tx.update(app.canvasEntities,jazzCanvasStorageId(retainedLink.id),{payload:{...retainedLink.payload,version:linkVersion},
+        version:linkVersion,updatedBy:input.actorId,deleted:false});
+    }
     tx.update(app.canvasNoteRevisions, revision.id, { consumed: true });
     tx.update(app.canvasNoteRevisionHeads, entityId, { lastVersion: version, deleted: false });
     tx.insert(app.canvasNoteRestoreReceipts, {
