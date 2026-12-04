@@ -1,0 +1,15 @@
+{
+  "wave71": "b4713143e86ed6e2a4ac2d954092f74702c277bb",
+  "correction": "b591069652bea300be3241ed78fadba0a2c1c583",
+  "newsletterAdapterHead": "97cc3c6b3d1d9672b4dc8af8ad180c35d43a6fc6",
+  "combinedTree": "ac78a9b6c0f7b5bb69002dac673f3cbe43fbda74",
+  "paths": {
+    "integrations/patchboard/apps/server/test/typed-catalog-migration.test.mjs": "9baf17454482994031aba064c64bc18ccab277e4311d92f71106351384450e53",
+    "integrations/patchboard/apps/server/test/typed-record-migration.test.mjs": "2dc34e58cefe799e5f92b97aa3bc72bf36b2f2bcaaad5f3daccda666d459c8b4",
+    "integrations/patchboard/apps/server/test/typed-view-migration.test.mjs": "6bb7a841b27ccd6c556a171cb9fa2ee052b26e747b1cf7053453681ee5435a5e",
+    "backend/topix/agents/newsfeed/jazz_service.py": "6b78c687135e2dbe08171a2ae365022eb08b80b93437993d571d3e3a6a90ebdf"
+  },
+  "originalHeadsUnchanged": true,
+  "noMerge": true,
+  "noPush": true
+}

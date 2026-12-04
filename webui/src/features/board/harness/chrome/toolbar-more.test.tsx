@@ -7,6 +7,7 @@ import type {JazzBillingSummary} from "@/features/user-settings/api/jazz-billing
 
 const state = vi.hoisted(() => ({
   boardId: "test-board",
+  jazzQuotaOutside:{document:0,applet:0,"mini-app":0,"code-sandbox":0},
   chromeDialog: null,
   setTool: vi.fn(),
   setChromeDialog: vi.fn(),
@@ -43,6 +44,7 @@ beforeEach(() => {
   clearAccountLocale()
   vi.stubEnv("VITE_DIM0_JAZZ_CANVAS","0")
   state.canParse = false
+  state.jazzQuotaOutside={document:0,applet:0,"mini-app":0,"code-sandbox":0}
   vi.clearAllMocks()
 })
 afterEach(() => {
@@ -154,4 +156,17 @@ test("paid node badges immediately invalidate on account mismatch and reflect fr
   rerender(wrap(mismatch));check("2","2")
   rerender(wrap(scope("basic")));check("2/20","2/60")
   rerender(wrap(scope("free"),true));check("2","2")
+})
+
+test("Jazz paid badges count canonical nodes outside the active folder but local badges do not",()=>{
+  vi.stubEnv("VITE_DIM0_JAZZ_CANVAS","1")
+  state.jazzQuotaOutside={document:1,applet:8,"mini-app":9,"code-sandbox":28}
+  const wrap=(local=false)=><JazzBillingContext.Provider value={scope("free")}><HarnessToolbarMore local={local}/></JazzBillingContext.Provider>
+  const {rerender}=render(wrap())
+  open("More actions")
+  expect(within(screen.getByRole("menuitem",{name:/Applet/})).getByText("10/10")).toBeTruthy()
+  expect(within(screen.getByRole("menuitem",{name:/Code sandbox/})).getByText("30/30")).toBeTruthy()
+  rerender(wrap(true))
+  expect(within(screen.getByRole("menuitem",{name:/Applet/})).getByText("2")).toBeTruthy()
+  expect(within(screen.getByRole("menuitem",{name:/Code sandbox/})).getByText("2")).toBeTruthy()
 })

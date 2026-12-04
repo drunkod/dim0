@@ -80,9 +80,11 @@ const MoreMenuItems = ({
   const setChromeDialog = useBoardAppStore((s) => s.setChromeDialog)
 
   const folderCount = useNodeTypeCount(store, "folder")
-  const documentCount = useNodeTypeCount(store, "document")
-  const codeSandboxCount = useNodeTypeCount(store, "code-sandbox")
-  const appletCount = useNodeTypeCount(store, "applet")
+  const outside=useBoardAppStore(s=>s.jazzQuotaOutside)
+  const extra=(type:JazzQuotaNodeType)=>import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"&&!local?(outside?.[type]??0):0
+  const documentCount = useNodeTypeCount(store, "document")+extra("document")
+  const codeSandboxCount = useNodeTypeCount(store, "code-sandbox")+extra("code-sandbox")
+  const appletCount = useNodeTypeCount(store, "applet")+extra("applet")
 
   return (
     <>

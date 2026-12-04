@@ -125,6 +125,7 @@ export const useCreateHandlers = (
   rootId: string | null,
   styleMemory: StyleMemoryApi,
   canCreateNow?: () => boolean,
+  local = false,
 ): {
   handleCreateDrag: (e: CanvasCreateDragEvent) => void
   beginCreateDrag: (e: PointerEvent) => void
@@ -172,9 +173,11 @@ export const useCreateHandlers = (
         toast.error(`Maximum nesting depth reached (${MAX_BOARD_DEPTH + 1} levels).`)
         return false
       }
-      const count = store.getAllNodes().filter((n) => n.type === type).length
-      const limit=import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"&&isJazzQuotaType(type)
-        ? jazzNodeLimitForScope(type,billing) : nodeLimitFor(type,userPlan)
+      const sceneCount = store.getAllNodes().filter((n) => n.type === type).length
+      const jazzPaid=import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"&&isJazzQuotaType(type)
+      const outside=useBoardAppStore.getState().jazzQuotaOutside
+      const count=sceneCount+(jazzPaid&&!local&&outside?outside[type]:0)
+      const limit=jazzPaid ? jazzNodeLimitForScope(type,billing,local) : nodeLimitFor(type,userPlan)
       if (limit!==null&&count>=limit) {
         const label = CREATE_LABELS[type] ?? type
         toast.error(
@@ -185,7 +188,7 @@ export const useCreateHandlers = (
       }
       return true
     },
-    [store, userPlan, billing, currentFolderDepth],
+    [store, userPlan, billing, currentFolderDepth, local],
   )
 
   const handleCreateDrag = useCallback(

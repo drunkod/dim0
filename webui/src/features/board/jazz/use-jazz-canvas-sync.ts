@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 import { getLocalStores } from "@/features/local-stores"
 import { jazzBreadcrumbItems, type JazzBreadcrumbItem } from "./jazz-breadcrumb-model"
+import {outsideJazzQuotaCounts,type JazzQuotaCounts} from "@/features/board/lib/jazz-quota-count"
 import type { CanvasStore, Op } from "@canvas-harness/core"
 import type { BoardRole } from "@/features/board/api/get-board"
 import type { Graph } from "@/features/board/types/board"
@@ -57,6 +58,7 @@ type SyncCallbacks = {
   onReady: () => void
   onMetadata?: (metadata:{visibility:"private"|"public";title?:string;publicRead:boolean})=>void
   onContents?: (items: JazzBreadcrumbItem[]) => void
+  onQuotaOutside?: (counts: JazzQuotaCounts | null) => void
   onConnection?: (status: "connecting" | "live" | "reconnecting") => void
   onError: (message: string) => void
   onAccessRemoved: (status: 401 | 403) => void
@@ -149,6 +151,7 @@ export function useJazzCanvasSync(
     }
 
     notifyRole(null)
+    if(currentScope())scopeCallbacks.onQuotaOutside?.(null)
     setGenerationActive(store, false)
     callbacksRef.current.onContents?.([])
     callbacksRef.current.onConnection?.("connecting")
@@ -170,6 +173,7 @@ export function useJazzCanvasSync(
       }
       applyGraphToStore(store, empty, { mode: "replace" })
       notifyRole(null)
+      if(currentScope())scopeCallbacks.onQuotaOutside?.(null)
       callbacksRef.current.onContents?.([])
       callbacksRef.current.onConnection?.("reconnecting")
       if (currentScope()) scopeCallbacks.onAccessRemoved(error.status)
@@ -234,6 +238,7 @@ export function useJazzCanvasSync(
         .some((item) => !incoming.has(String(item.id)))
       const mode = !hydrated || removed || incoming.size === 0 ? "replace" : "merge"
       applyGraphToStore(store, graph, { mode })
+      if(currentScope())scopeCallbacks.onQuotaOutside?.(outsideJazzQuotaCounts(snapshot.entities,rootId))
       appliedSignature = signature
       if (!generating) setGenerationActive(store, false)
       versions.clear()
