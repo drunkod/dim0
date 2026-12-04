@@ -22,28 +22,35 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
 class HistorySource(BaseModel):
+    """One previously collected source supplied by Jazz."""
+
     model_config = ConfigDict(extra="forbid")
     url: str = Field(max_length=2048)
     title: str = Field(max_length=1000)
 
 
 class Tracker(BaseModel):
+    """Validated saved tracker with the existing JSON wire aliases."""
+
     model_config = ConfigDict(extra="forbid")
     description: str = Field(max_length=12000)
-    subTopics: list[str] = Field(max_length=100)
+    sub_topics: list[str] = Field(alias="subTopics", max_length=100)
     keywords: list[str] = Field(max_length=300)
-    seedSources: list[str] = Field(max_length=300)
+    seed_sources: list[str] = Field(alias="seedSources", max_length=300)
 
 
 class GenerationInput(BaseModel):
+    """Account-independent generation input from the Jazz service."""
+
     model_config = ConfigDict(extra="forbid")
     topic: str = Field(min_length=1, max_length=2000)
-    rawDescription: str = Field(max_length=4000)
+    raw_description: str = Field(alias="rawDescription", max_length=4000)
     history: list[HistorySource] = Field(max_length=3000)
     tracker: Tracker | None = None
 
 
 def authorize(authorization: str | None) -> None:
+    """Require the configured private pipeline bearer token."""
     token = os.environ.get("PATCHBOARD_NEWSFEED_PIPELINE_TOKEN", "").strip()
     if not token or not hmac.compare_digest(authorization or "", "Bearer " + token):
         raise HTTPException(status_code=401, detail="UNAUTHORIZED")
@@ -70,6 +77,7 @@ def configured_pipeline() -> NewsfeedPipelineConfig | None:
 
 @app.get("/capabilities")
 async def capabilities(authorization: str | None = Header(default=None)):
+    """Report original pipeline configuration without invoking providers."""
     authorize(authorization)
     try:
         available = configured_pipeline() is not None
@@ -80,6 +88,7 @@ async def capabilities(authorization: str | None = Header(default=None)):
 
 @app.post("/generate")
 async def generate(body: GenerationInput, authorization: str | None = Header(default=None)):
+    """Generate from supplied Jazz input without persisting legacy content."""
     authorize(authorization)
     try:
         config = configured_pipeline()
@@ -92,12 +101,12 @@ async def generate(body: GenerationInput, authorization: str | None = Header(def
         if body.tracker:
             t = body.tracker
             tracker = TopicTracker(
-                description=t.description, sub_topics=t.subTopics,
-                keywords=t.keywords, seed_sources=t.seedSources,
+                description=t.description, sub_topics=t.sub_topics,
+                keywords=t.keywords, seed_sources=t.seed_sources,
             )
-            subscription = pipeline._convert_topic_to_subscription(body.topic, body.rawDescription, tracker)
+            subscription = pipeline._convert_topic_to_subscription(body.topic, body.raw_description, tracker)
         else:
-            subscription = await pipeline.create_subscription(body.topic, body.rawDescription)
+            subscription = await pipeline.create_subscription(body.topic, body.raw_description)
         props = subscription.properties
         tracker_result = {
             "description": props.description.text or "",
