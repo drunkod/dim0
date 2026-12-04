@@ -59,6 +59,11 @@ export async function discoverJazzManagedModels(scope:JazzManagedScope,verify?:(
 export function createJazzManagedClient(model:string,context:JazzManagedModelContext):LlmClient{
   const fixed={subjectId:context.scope.subjectId,accountId:context.scope.accountId}
   if(!jazzManagedModelAvailable(model,context.capabilities))throw Error("Managed model unavailable")
+  // The resolver creates one client per originating logical action. Retain
+  // its random correlation across model/tool turns and explicit same-client
+  // retry, never across new submissions or a different account. No automatic
+  // retry or persistence across reload; this is not execution idempotency.
+  const runId=crypto.randomUUID()
   return {complete:async(messages,tools)=>{
     await verifyScope(fixed,context.verify)
     // The local contract is text-only; never send screenshot data to it.
@@ -66,7 +71,7 @@ export function createJazzManagedClient(model:string,context:JazzManagedModelCon
     const body=JSON.stringify({model,messages:toOpenAiMessages(messages),...(tools.length?{tools:toOpenAiTools(tools)}:{})})
     if(new TextEncoder().encode(body).byteLength>262144)throw Error("Managed model request too large")
     const r=await fetch(root+"complete",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-      headers:{...headers(fixed),"content-type":"application/json"},body})
+      headers:{...headers(fixed),"content-type":"application/json","x-run-id":runId},body})
     if(!r.ok){
       await verifyScope(fixed,context.verify)
       if(r.status===403||r.status===429)throw new JazzManagedModelDenied(r.status)

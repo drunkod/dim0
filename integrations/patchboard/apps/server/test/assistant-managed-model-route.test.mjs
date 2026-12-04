@@ -60,3 +60,25 @@ test("invalid catalog and upstream quota errors are fail closed and sanitized",a
   const bad={...port,completeAuthorizedTurn:async()=>({choices:[],secret:"fixture"})};
   assert.equal((await assistantManagedModelRequest(req("complete"),scope,bad)).status,503);
 });
+
+test("bound route passes canonical run correlation only after identity and origin checks",async()=>{
+  const {port}=fixture(),seen=[];
+  const id="00000000-0000-4000-8000-000000000001";
+  const bound={...port,completeAuthorizedTurn:async(s,input,signal,runId)=>{seen.push({s,runId});return reply}};
+  for(const headers of [{"x-run-id":id},{}]){
+    const response=await assistantManagedModelRequest(req("complete",{headers}),scope,bound);
+    assert.equal(response.status,200);
+  }
+  assert.deepEqual(seen,[{s:scope,runId:id},{s:scope,runId:undefined}]);
+  for(const invalid of ["","not-a-uuid",id.toUpperCase()+"X",id+","+id,"00000000-0000-1000-8000-000000000001"]){
+    const request=req("complete",{headers:{"x-run-id":invalid}});
+    const response=await assistantManagedModelRequest(request,scope,bound);
+    assert.equal(response.status,400);assert.equal(request.bodyUsed,false);
+    assert.deepEqual(await response.json(),{error:"INVALID_RUN_ID"});
+  }
+  const mismatch=req("complete",{expected:other,headers:{"x-run-id":id}});
+  assert.equal((await assistantManagedModelRequest(mismatch,scope,bound)).status,403);
+  const unbound=req("complete",{headers:{"x-run-id":"invalid"}});
+  assert.equal((await assistantManagedModelRequest(unbound,scope)).status,503);assert.equal(unbound.bodyUsed,false);
+  assert.equal(seen.length,2);
+});

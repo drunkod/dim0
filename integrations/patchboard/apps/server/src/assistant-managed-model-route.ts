@@ -2,6 +2,10 @@ import {z} from "zod";
 import type {AccountWorkLease} from "./account-adapters/account-deletion-fence.ts";
 
 export type ManagedModelScope={subjectId:string;accountId:string};
+/** An opaque accounting correlation, never authentication, authorization,
+ * a provider idempotency key, or a work-lease completion proof. */
+export const isManagedRunId=(value:unknown):value is string=>typeof value==="string"&&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
 const id=z.string().min(1).max(256).regex(/^[A-Za-z0-9._:/-]+$/);
 const catalogSchema=z.object({auto:z.boolean(),models:z.array(id).max(128)}).strict()
   .refine(v=>new Set(v.models).size===v.models.length&&!v.models.includes("auto")&&(!v.auto||v.models.length>0));
@@ -20,7 +24,7 @@ type Input=z.infer<typeof inputSchema>;
  * installed by the production caller. The port is injected only in local tests. */
 export type ManagedModelPort={
   catalog:(scope:ManagedModelScope)=>Promise<unknown>;
-  completeAuthorizedTurn:(scope:ManagedModelScope,input:Input,signal:AbortSignal)=>Promise<unknown>;
+  completeAuthorizedTurn:(scope:ManagedModelScope,input:Input,signal:AbortSignal,runId?:string)=>Promise<unknown>;
 };
 export class ManagedModelPortError extends Error{
   constructor(readonly status:429|503){super("Managed model unavailable");}
@@ -79,6 +83,12 @@ export async function assistantManagedModelRequest(request:Request,scope:Managed
     if(admission&&admission.subjectId===scope.subjectId)unboundRejections.set(response,{request,lease:admission});
     return response;
   }
+  // An absent run id retains the legacy one-call/one-unit behavior. Only
+  // an injected port can observe this header; the unbound branch above
+  // remains unchanged, even for an invalid header and unread request body.
+  const rawRunId=request.headers.get("x-run-id");
+  if(rawRunId!==null&&!isManagedRunId(rawRunId))return json({error:"INVALID_RUN_ID"},400);
+  const runId=rawRunId??undefined;
   let input:Input;
   try{input=inputSchema.parse(await boundedBody(request));}
   catch{return json({error:"INVALID_MODEL_REQUEST"},400);}
@@ -86,7 +96,7 @@ export async function assistantManagedModelRequest(request:Request,scope:Managed
   if(!(input.model==="auto"?caps.auto:caps.models.includes(input.model)))return json({error:"MANAGED_MODEL_UNAVAILABLE"},503);
   if(request.signal.aborted)return json({error:"MANAGED_MODEL_UNAVAILABLE"},503);
   try{
-    const reply=replySchema.parse(await port.completeAuthorizedTurn(scope,input,request.signal));
+    const reply=replySchema.parse(await port.completeAuthorizedTurn(scope,input,request.signal,runId));
     if(request.signal.aborted)return json({error:"MANAGED_MODEL_UNAVAILABLE"},503);
     return json({...scope,...reply});
   }catch(error){

@@ -7,7 +7,7 @@ const accessNotice="Managed model access denied. Reload to reconcile the convers
 const quotaNotice="Managed model allowance exhausted. Reload to reconcile the conversation before retrying.";
 export async function managedDenialProof({owner,board,origin,api,save}){
   const page=owner.page,scope={subjectId:owner.identity.id,accountId:owner.identity.accountId};
-  const calls=[],errors=[],fallback=[];
+  const calls=[],errors=[],fallback=[],runIds=[];
   let mode="board";
   const request=route=>{
     const r=route.request(),headers=r.headers();
@@ -17,7 +17,7 @@ export async function managedDenialProof({owner,board,origin,api,save}){
     return r;
   };
   const discover=async route=>{
-    try{assert.equal(request(route).method(),"GET");
+    try{const r=request(route);assert.equal(r.method(),"GET");assert.equal(r.headers()["x-run-id"],undefined);
       await route.fulfill({json:{...scope,auto:true,models:["fixture-lite","fixture-pro"]}});
     }catch(error){errors.push(String(error));await route.abort().catch(()=>{});}
   };
@@ -25,6 +25,9 @@ export async function managedDenialProof({owner,board,origin,api,save}){
     try{
       const r=request(route),body=r.postDataJSON();
       assert.equal(r.method(),"POST");
+      const runId=r.headers()["x-run-id"];
+      assert.match(runId,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      runIds.push(runId);
       assert.equal(body.model,mode==="board"?"fixture-pro":"auto");
       assert.ok(body.messages.some(m=>m.role==="user"&&typeof m.content==="string"&&m.content.includes("Wave76 "+mode+" denial")));
       assert.ok(!JSON.stringify(body).includes("synthetic-wave76-byok-key"));
@@ -84,9 +87,10 @@ export async function managedDenialProof({owner,board,origin,api,save}){
     assert.deepEqual(await snapshot(),before);
     assert.deepEqual(calls,[{mode:"board",model:"fixture-pro",status:403},{mode:"global",model:"auto",status:429}]);
     assert.deepEqual(fallback,[]);assert.deepEqual(errors,[]);
+    assert.equal(runIds.length,2);assert.equal(new Set(runIds).size,2);
     await save("wave76-managed-denial-result",{boardTierDenied:true,globalQuotaDenied:true,explicitManagedSelection:true,
       rememberedSyntheticByokRetained:true,byokFallbackCalls:0,controlledPreDispatchDenial:true,liveProvider:false,
-      unchangedBoard:true,globalThreadId:id,globalUserPersisted:true,globalAssistantNotFabricated:true,reconciliationPreserved:true,calls});
+      unchangedBoard:true,globalThreadId:id,globalUserPersisted:true,globalAssistantNotFabricated:true,reconciliationPreserved:true,distinctOriginRunIds:true,runIds,calls});
     console.log("WAVE76_MANAGED_DENIAL_PASS");
   }finally{
     await page.unroute(capUrl,discover).catch(()=>{});await page.unroute(completeUrl,deny).catch(()=>{});

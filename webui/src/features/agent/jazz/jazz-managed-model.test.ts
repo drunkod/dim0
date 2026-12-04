@@ -1,7 +1,10 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest"
-const {identity}=vi.hoisted(()=>({identity:vi.fn()}))
+const {identity,byokResolver}=vi.hoisted(()=>({identity:vi.fn(),byokResolver:vi.fn()}))
 vi.mock("@/features/board/jazz/jazz-auth-client",()=>({currentJazzIdentity:identity}))
+vi.mock("../engine/services/local-llm",()=>({resolveAgentLlm:byokResolver}))
 import {createJazzManagedClient,discoverJazzManagedModels,disabledJazzManagedModels,jazzManagedFailureNotice} from "./jazz-managed-model"
+
+import {emptyJazzModelSettings,resolveJazzModel} from "./jazz-model-config"
 
 const scope={subjectId:"subject-a",accountId:"account-a"}
 const account={id:scope.subjectId,accountId:scope.accountId,name:"A"}
@@ -12,7 +15,7 @@ const reply={...scope,choices:[{message:{role:"assistant",content:"answer"}}]}
 const response=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status})
 const fetcher=vi.fn()
 describe("Jazz managed model transport",()=>{
-  beforeEach(()=>{identity.mockReset();identity.mockResolvedValue(account);fetcher.mockReset();vi.stubGlobal("fetch",fetcher)})
+  beforeEach(()=>{identity.mockReset();identity.mockResolvedValue(account);fetcher.mockReset();byokResolver.mockReset();vi.stubGlobal("fetch",fetcher)})
   afterEach(()=>vi.unstubAllGlobals())
   it("discovery is scoped, configured only by admitted catalog, and otherwise unavailable",async()=>{
     fetcher.mockResolvedValueOnce(response({...scope,...capabilities}))
@@ -38,7 +41,8 @@ describe("Jazz managed model transport",()=>{
     expect(init).toMatchObject({method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
       headers:{"x-expected-account-id":scope.accountId,"x-expected-subject-id":scope.subjectId,"content-type":"application/json"}})
     expect(JSON.parse(init.body)).toEqual({model:"auto",messages})
-    expect(Object.keys(init.headers).sort()).toEqual(["content-type","x-expected-account-id","x-expected-subject-id"])
+    expect(Object.keys(init.headers).sort()).toEqual(["content-type","x-expected-account-id","x-expected-subject-id","x-run-id"])
+    expect(init.headers["x-run-id"]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     fetcher.mockResolvedValueOnce(response({...scope,choices:[{message:{role:"assistant",content:null,
       tool_calls:[{id:"call-1",type:"function",function:{name:"tool_a",arguments:'{"x":1}'}}]}}]}))
     expect(await createJazzManagedClient("fixture-b",context).complete(messages,[{name:"tool_a",description:"tool",parameters:{type:"object"}}]))
@@ -93,5 +97,42 @@ describe("Jazz managed model transport",()=>{
     expect(error.message).toBe("Account changed")
     expect(jazzManagedFailureNotice(error)).toBeNull()
     expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it("same originating board client keeps run correlation on explicit retry and subsequent model calls; new threads and global runs get new IDs",async()=>{
+    const settings={...emptyJazzModelSettings(),managedModel:"auto",models:{openai:"byok-model"},keys:{openai:"fixture-key"}}
+    const origin=(boardId:string,conversationId:string)=>({...context,scope:{...scope,boardId,conversationId}})
+    const client=resolveJazzModel(settings,origin("board-a","thread-a"))!
+    fetcher.mockResolvedValueOnce(response({},503))
+    await expect(client.complete(messages,[])).rejects.toThrow("Managed model request failed (503)")
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    // Deliberately invoke the SAME logical client from the controlled test,
+    // not automatic provider retry and not a new user submission.
+    fetcher.mockResolvedValue(response(reply))
+    await client.complete(messages,[])
+    await client.complete([...messages,{role:"assistant",content:"earlier model turn"}],[])
+    const runIds=()=>fetcher.mock.calls.map(c=>c[1].headers["x-run-id"] as string)
+    expect(new Set(runIds()).size).toBe(1)
+    await resolveJazzModel(settings,origin("board-a","thread-a"))!.complete(messages,[])
+    await resolveJazzModel(settings,origin("board-a","thread-b"))!.complete(messages,[])
+    const global=resolveJazzModel(settings,origin("global","global-thread"))!
+    await global.complete(messages,[])
+    await global.complete(messages,[])
+    const ids=runIds()
+    expect(new Set([ids[0],ids[3],ids[4],ids[5]]).size).toBe(4)
+    expect(ids[6]).toBe(ids[5])
+    const otherScope={subjectId:"subject-b",accountId:"account-b"}
+    identity.mockResolvedValue({id:otherScope.subjectId,accountId:otherScope.accountId,name:"B"})
+    await expect(client.complete(messages,[])).rejects.toThrow("Account changed")
+    expect(fetcher).toHaveBeenCalledTimes(7)
+    fetcher.mockResolvedValueOnce(response({...reply,...otherScope}))
+    await resolveJazzModel(settings,{scope:otherScope,capabilities})!.complete(messages,[])
+    expect(new Set([ids[0],ids[3],ids[4],ids[5],runIds()[7]]).size).toBe(5)
+    expect(byokResolver).not.toHaveBeenCalled()
+    const direct={complete:vi.fn()}
+    byokResolver.mockReturnValue(direct)
+    expect(resolveJazzModel({...settings,managedModel:undefined},context)).toBe(direct)
+    expect(byokResolver).toHaveBeenCalledWith({provider:"openai",model:"byok-model",apiKey:"fixture-key"},{signedIn:false})
+    expect(fetcher).toHaveBeenCalledTimes(8)
   })
 })

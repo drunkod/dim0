@@ -1,0 +1,3 @@
+c726bde0b47c2519866a946243995d46f6c23c5501bcc9e50e128fcac3ec12b7  output/webui/src/features/agent/jazz/jazz-managed-model.ts
+ee4499e67853f22b43316db1814ef60b41cac1a344f5c7b042368c6f7d49860d  output/webui/src/features/agent/jazz/jazz-managed-model.test.ts
+59b1caddefe6fc5919871ea06789b419dcd3bbaa63b517f51b83b11f0089ee0f  output/integrations/patchboard/apps/web/test/helpers/wave76-managed-denial-proof.mjs
