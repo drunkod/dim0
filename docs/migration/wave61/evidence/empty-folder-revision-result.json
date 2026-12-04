@@ -1,0 +1,17 @@
+{
+  "boardId": "01a24072-f9f9-7581-8c6f-bb7c3c6af0c6",
+  "folderId": "6ba7d93d-2151-4e1d-8163-43343276b1ca",
+  "version": 3,
+  "childCount": 0,
+  "originalPayload": true,
+  "actualMcpDeletion": true,
+  "actualMcpRestore": true,
+  "independentViewer": true,
+  "viewerReload": true,
+  "exactReplay": true,
+  "httpSharedReceipt": true,
+  "nonemptyDenied": true,
+  "viewerDenied": true,
+  "staleDenied": true,
+  "peerUnchanged": true
+}

@@ -1,0 +1,105 @@
+{
+  "providers": {
+    "openai": {
+      "options": [
+        {
+          "value": "gpt-5.5",
+          "label": "GPT-5.5"
+        },
+        {
+          "value": "gpt-5.5-pro",
+          "label": "GPT-5.5 Pro"
+        },
+        {
+          "value": "gpt-5.4",
+          "label": "GPT-5.4"
+        },
+        {
+          "value": "gpt-5.4-mini",
+          "label": "GPT-5.4 Mini"
+        },
+        {
+          "value": "gpt-5.4-nano",
+          "label": "GPT-5.4 Nano"
+        }
+      ],
+      "manualModel": "wave61-custom-openai"
+    },
+    "openrouter": {
+      "options": [
+        {
+          "value": "openai/gpt-5.5",
+          "label": "GPT-5.5"
+        },
+        {
+          "value": "openai/gpt-5.5-pro",
+          "label": "GPT-5.5 Pro"
+        },
+        {
+          "value": "openai/gpt-5.4",
+          "label": "GPT-5.4"
+        },
+        {
+          "value": "deepseek/deepseek-v4.1-flash:nitro",
+          "label": "DeepSeek V4.1 Flash"
+        },
+        {
+          "value": "openai/gpt-5.4-mini",
+          "label": "GPT-5.4 Mini"
+        },
+        {
+          "value": "openai/gpt-5.4-nano",
+          "label": "GPT-5.4 Nano"
+        },
+        {
+          "value": "anthropic/claude-opus-4.8",
+          "label": "Claude Opus 4.8"
+        },
+        {
+          "value": "anthropic/claude-sonnet-4.6",
+          "label": "Claude Sonnet 4.6"
+        },
+        {
+          "value": "anthropic/claude-haiku-4.5",
+          "label": "Claude Haiku 4.5"
+        },
+        {
+          "value": "z-ai/glm-5.3-flashx:nitro",
+          "label": "GLM 5.3 FlashX"
+        },
+        {
+          "value": "z-ai/glm-5.3-flash:nitro",
+          "label": "GLM 5.3 Flash"
+        },
+        {
+          "value": "google/gemma-4-31b-it:nitro",
+          "label": "Gemma 4 31B"
+        },
+        {
+          "value": "google/gemma-4-26b-a4b-it:nitro",
+          "label": "Gemma 4 26B"
+        },
+        {
+          "value": "qwen/qwen3.6-plus:nitro",
+          "label": "Qwen3.6 Plus"
+        },
+        {
+          "value": "mistralai/mistral-medium-3-5:nitro",
+          "label": "Mistral Medium 3.5"
+        },
+        {
+          "value": "moonshotai/kimi-k3:nitro",
+          "label": "Kimi K3"
+        }
+      ],
+      "manualModel": "wave61/custom-router"
+    }
+  },
+  "boardGlobalCatalogEqual": true,
+  "manualEntryRetained": true,
+  "providerSwitch": true,
+  "reload": true,
+  "noProviderKey": true,
+  "noInferenceRequested": true,
+  "pinnedSuggestions": true
+}
