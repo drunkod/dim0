@@ -105,6 +105,11 @@ export async function wave55GlobalEditProof({owner,editor,viewer,board,origin,ap
     const detached=await api(sibling,root+"/mutate",{threadId:thread,expectedVersion:pending.thread.version,requestId:randomUUID(),change:{kind:"attach",boardId:null}});
     assert.equal(detached.status,200);
     release();
+    // Require canonical detachment hydration and the terminal notice together.
+    // Previously a successful background read cleared the notice while blocked.
+    const picker=ep.getByRole("combobox",{name:"Attach board",exact:true});
+    await expect(picker).toHaveValue("",opt);
+    await expect(picker).toBeDisabled(opt);
     await expect(ep.getByText("Turn interrupted. Reload to reconcile a saved conversation command before retrying.",{exact:true})).toBeVisible(opt);
     assert.equal(patches,1,"Delayed edit must not reach the canvas service");
     assert.equal((await read(api,sibling,thread)).thread.attachedBoardId,null);

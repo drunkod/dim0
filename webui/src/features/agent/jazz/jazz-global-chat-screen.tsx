@@ -66,7 +66,10 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
   const [partial,setPartial]=useState<{id:string;text:string}|null>(null)
   const [pending,setPending]=useState(false)
   const [ready,setReady]=useState(false)
-  const [blocked,setBlocked]=useState(false)
+  // A reconciliation read can refresh the transcript, but must never clear
+  // the terminal command interruption that keeps this controller blocked.
+  const [failureNotice,setFailureNotice]=useState("")
+  const blocked=!!failureNotice
   const [notice,setNotice]=useState("")
   const [revision,setRevision]=useState(0)
   const [settings,setSettings]=useState(()=>loadJazzModelSettings(scope))
@@ -111,14 +114,14 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
         await navigate({to:"/chats/$id",params:{id:threadId},search:id?{board_id:id}:{},replace:true})
       }
       refresh()
-    }catch{if(alive.current){setNotice("Unable to update conversation");setBlocked(true)}}
+    }catch{if(alive.current){setFailureNotice("Unable to update conversation")}}
     finally{busy.current=false;if(alive.current)setPending(false)}
   }
   const attachmentValid=!attached||(directoryReady&&boards.some(board=>board.board_id===attached))
   useEffect(()=>{
     alive.current=true
     let active=true
-    void (async()=>{try{await recoverGlobalThreads(scope);if(active)setReady(true)}catch{if(active){setBlocked(true);setNotice("Unable to load conversation")}}})()
+    void (async()=>{try{await recoverGlobalThreads(scope);if(active)setReady(true)}catch{if(active){setFailureNotice("Unable to load conversation")}}})()
     return()=>{
       active=false;alive.current=false
       if(ownedConfirm.current&&useToolConfirm.getState().pending===ownedConfirm.current)useToolConfirm.getState().resolve("deny")
@@ -187,7 +190,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
         if(alive.current&&selectedRef.current===frozenId)setView(current=>current?.id===frozenId&&current.version>record.thread.version?current:
           {id:frozenId,messages:jazzThreadMessagesFromWire(record.messages,scope,frozenId),version:record.thread.version,attachedBoardId:record.thread.attachedBoardId??null})
       }
-    }catch{if(alive.current){setNotice("Turn interrupted. Reload to reconcile a saved conversation command before retrying.");setBlocked(true)}}
+    }catch{if(alive.current){setFailureNotice("Turn interrupted. Reload to reconcile a saved conversation command before retrying.")}}
     finally{busy.current=false;if(alive.current){setPending(false);setPartial(null);refresh()}}
   }
   async function changeThread(kind:"rename"|"delete"){
@@ -208,7 +211,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
       }else await sendJournaledJazzCommand(scope,{...command,change:{kind}})
       if(kind==="delete"&&alive.current&&selectedRef.current===selected)await navigate({to:"/chats"})
       refresh()
-    }catch{if(alive.current){setBlocked(true);setNotice("Unable to update conversation")}}
+    }catch{if(alive.current){setFailureNotice("Unable to update conversation")}}
     finally{busy.current=false;if(alive.current)setPending(false)}
   }
   const enabled=ready&&!blocked&&!!visible&&attachmentValid&&!!jazzModelCredential(settings)
@@ -227,11 +230,11 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
       <div className="mx-auto max-w-3xl px-4 pb-5">
         {visible?.messages.map(m=>m.role==="user"?<UserMessage key={m.id} message={m} isLatest={false}/>:<div key={m.id} className="space-y-2 py-3">{!!m.properties.reasoning?.reasoning.length&&<details className="text-xs"><summary>{t("Tool results")} ({m.properties.reasoning.reasoning.length})</summary>{m.properties.reasoning.reasoning.map(step=>step.type==="tool_call"&&<pre key={step.id} className="max-h-40 overflow-auto whitespace-pre-wrap">{step.name}: {typeof step.output==="string"?step.output:JSON.stringify(step.output)}</pre>)}</details>}{m.content.markdown&&<><MarkdownView content={m.content.markdown}/><CopyAnswer answer={m.content.markdown}/></>}</div>)}
         {partial?.id===selected&&<MarkdownView content={partial.text} isStreaming/>}
-        {!visible&&!notice&&<p>{t("Loading…")}</p>}
+        {!visible&&!notice&&!failureNotice&&<p>{t("Loading…")}</p>}
       </div>
     </div>
     <div className="mx-auto w-full max-w-3xl px-4 pb-4">
-      {notice&&<p role="status" className="pb-2 text-xs text-muted-foreground">{t(notice)}</p>}
+      {(failureNotice||notice)&&<p role="status" className="pb-2 text-xs text-muted-foreground">{t(failureNotice||notice)}</p>}
       <form className="rounded-2xl flex flex-col gap-2 border bg-card p-3 shadow-md" onSubmit={e=>{e.preventDefault();void submit()}}>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <label className="flex min-w-0 items-center gap-2">{t("Attach board")}
