@@ -62,6 +62,7 @@ jobs:
           - journey: wave50-closeout
           - journey: wave51-closeout
           - journey: wave52-closeout
+          - journey: wave53-closeout
         journey: [passive-note, row-editing, assistant-parity, assistant-typed-qa, ui-regressions, viewport-vision, canvas-generation, canvas-layout-geometry, selection-draw, canvas-containment, note-revision, board-deletion, local-board-adoption, offline-board-reader, offline-image-reader, offline-markdown-edit, offline-position, profile-cutover, shared-mini-app-state, mini-app-lifecycle, offline-note-conflict, asset-picker, scoped-canvas-discovery, canvas-page-transport, assistant-context-compaction, nested-sheet, sheet-visible-deletion, sheet-subtree-interfaces, document-adoption, image-adoption, mixed-adoption, mixed-adoption-tail, mixed-two-note-adoption, presentation-camera, offline-size, thread-retry, canvas-caption-arrival, canvas-overview-edges, canvas-caption-edit, native-preview, native-trading-attachment, image-assets, nested-folder-adoption, folder-lifecycle, compact-assistant, local-sheet-image, two-folder-adoption, native-memory, native-code]
     defaults:
       run:

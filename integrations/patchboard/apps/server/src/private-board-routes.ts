@@ -15,6 +15,7 @@ import {importCanvasAsset,readCanvasAsset,readBoundedAssetBytes} from "./canvas-
 import {documentParserCapabilities,parseConfiguredDocument,readBoundedPdf,DocumentParserError} from "./assistant-document-parser.ts";
 import { checkAccess, canvasPageQuery, queryCanvasEntityPage } from "./canvas-entity-service.ts";
 import { webServiceCapabilities, searchConfiguredWeb, fetchConfiguredWeb, previewConfiguredWeb, WebServiceError } from "./assistant-web-services.ts";
+import { readBoardVisibility,setBoardVisibility,readNativeBoardContext,readNativeCanvasSnapshot } from "./board-visibility.ts";
 import { readBoardTitle, renameBoardTitle, BoardTitleConflict } from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
 import {formatCanvasEntity,formatCanvasInput} from "./canvas-format.ts";
@@ -46,7 +47,7 @@ import { changeNativeBoardMemberRole } from "./account-adapters/board-member-rol
 import { claimBearerInvitation } from "./account-adapters/bearer-invitation-claim.ts";
 import { BoardRoleChangeError } from "@patchboard/account-domain/native-board-member";
 import {
-  canvasEntityIdPattern, canvasBoardRole, describeCanvasBoard, listCanvasEntities, getCanvasEntity, createCanvasEntity,
+  canvasEntityIdPattern, canvasBoardRole, getCanvasEntity, createCanvasEntity,
   updateCanvasEntity, deleteCanvasEntity, linkedDeletionTarget,
   CanvasPermissionDenied, CanvasConflict, CanvasInvalid, CanvasHierarchyConflict, type CanvasPayload,
 } from "./canvas-entity-service.ts";
@@ -256,7 +257,7 @@ export async function privateBoardRequest(
         return json(await listAssistantThreads(db,accountId,scope,offset,limit));
       }
       if(pathname===threadRoot&&request.method==="POST"){
-        const parsed=z.object({threadId:boardIdSchema,scopeKey:scopeSchema,label:z.string().max(120),requestId}).strict().parse(await safeJson(request));
+        const parsed=z.object({threadId:boardIdSchema,scopeKey:scopeSchema,label:z.string().max(120),requestId,attachedBoardId:boardIdSchema.optional()}).strict().parse(await safeJson(request));
         return json(await createAssistantThread(db,accountId,parsed));
       }
       if(pathname===threadRoot+"/read"&&request.method==="GET")
@@ -265,7 +266,8 @@ export async function privateBoardRequest(
         const change=z.discriminatedUnion("kind",[
           z.object({kind:z.literal("merge"),messages:z.array(z.unknown()).min(1).max(32)}).strict(),
           z.object({kind:z.literal("rename"),label:z.string().max(120)}).strict(),
-          z.object({kind:z.literal("delete")}).strict()
+          z.object({kind:z.literal("delete")}).strict(),
+          z.object({kind:z.literal("attach"),boardId:boardIdSchema.nullable()}).strict()
         ]);
         const parsed=z.object({threadId:boardIdSchema,expectedVersion:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER-1),requestId,change}).strict().parse(await safeJson(request,2_200_000));
         return json(await mutateAssistantThread(db,accountId,parsed));
@@ -308,6 +310,15 @@ export async function privateBoardRequest(
         if(error instanceof DocumentParserError)return json({error:error.message},error.status);
         throw error;
       }
+    }
+    const visibilityPath=pathname.match(/^\/patchboard-private\/api\/boards\/([^/]+)\/visibility$/);
+    if(visibilityPath){
+      const boardId=boardIdSchema.parse(visibilityPath[1]);
+      if(request.method==="GET")return json(await readBoardVisibility(db,boardId,accountId));
+      if(request.method!=="PATCH")return json({error:"METHOD_NOT_ALLOWED"},405);
+      if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+      const input=z.object({visibility:z.enum(["private","public"]),expected_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER-1)}).strict().parse(await safeJson(request,4096));
+      return json(await setBoardVisibility(db,boardId,accountId,input.visibility,input.expected_version));
     }
     if(pathname==="/patchboard-private/api/board-title"){
       try{
@@ -717,8 +728,8 @@ export async function privateBoardRequest(
     // Better Auth account, never to an arbitrary actor ID supplied by the browser.
     if (pathname === "/patchboard-private/api/canvas" && request.method === "GET") {
       const boardId = boardIdSchema.parse(url.searchParams.get("board_id"));
-      const role = await canvasBoardRole(db, boardId, accountId);
-      return json({ board_id: boardId, role, ...await readGenerationSnapshot(privateAuthDatabase(), boardId, () => listCanvasEntities(db, boardId, accountId)) });
+      const snapshot=await readGenerationSnapshot(privateAuthDatabase(),boardId,()=>readNativeCanvasSnapshot(db,boardId,accountId));
+      return json({...snapshot.entities,generation:snapshot.generation});
     }
     if (pathname === "/patchboard-private/api/canvas/presence" && request.method === "POST") {
       const input = presenceInput.parse(await safeJson(request,4096));
@@ -941,7 +952,7 @@ export async function privateBoardRequest(
       return json(await moveCanvasEntities(db, board_id, accountId, input));
     }
     if(pathname==="/patchboard-private/api/canvas/board-context"&&request.method==="GET"){
-      return json(await describeCanvasBoard(db,boardIdSchema.parse(url.searchParams.get("board_id")),accountId));
+      return json(await readNativeBoardContext(db,boardIdSchema.parse(url.searchParams.get("board_id")),accountId));
     }
     if(pathname==="/patchboard-private/api/canvas/format"&&request.method==="POST"){
       const {board_id,...input}=formatCanvasInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,250000));

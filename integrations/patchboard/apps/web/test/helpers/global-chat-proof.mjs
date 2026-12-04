@@ -58,10 +58,26 @@ export async function globalChatProof({owner,browser,board,origin,api,save,forei
     await expect(p2).toHaveURL(origin+"/chats/"+id,opt);
     await expect(p2.getByRole("log")).toContainText(answer,opt);
     assert.deepEqual(await read(p2,id),committed);
+    // Association persists through independent contexts and URL reopening.
+    const attachment=p.getByRole("combobox",{name:"Attach board",exact:true});
+    const secondAttachment=p2.getByRole("combobox",{name:"Attach board",exact:true});
+    await expect(attachment).toBeEnabled(opt);await attachment.selectOption(board);
+    await expect.poll(async()=> (await read(p,id)).thread.attachedBoardId,opt).toBe(board);
+    await navigateStyled(p2,origin+"/chats/"+id);
+    await expect(secondAttachment).toHaveValue(board,opt);
+    assert.equal((await read(p2,id)).thread.attachedBoardId,board);
     await navigateStyled(foreign.page,origin+"/chats/"+id);
     await expect(foreign.page.getByRole("status")).toContainText("Conversation unavailable",opt);
     await expect(foreign.page.getByRole("log")).not.toContainText(answer);
     assert.equal((await api(foreign.page,root+"/read?thread_id="+id)).status,404);
+    await expect(foreign.page.getByRole("combobox",{name:"Attach board",exact:true})).toHaveValue("",opt);
+    await p2.getByRole("button",{name:"Remove attachment",exact:true}).click();
+    await expect.poll(async()=> (await read(p2,id)).thread.attachedBoardId,opt).toBe(null);
+    await navigateStyled(p,origin+"/chats/"+id+"?board_id="+board);
+    await expect(attachment).toHaveValue("",opt);
+    assert.equal((await read(p,id)).thread.attachedBoardId,null);
+    await save("global-association-result",{independentPasskey:true,attachedOnA:true,reopenedOnB:true,removedOnB:true,staleUrlIgnoredOnA:true,foreignDenied:true,noMembershipMutation:true});
+    console.log("GLOBAL_ASSOCIATION_BROWSER_PASS");
     p2.once("dialog",d=>d.accept("Renamed global"));
     await p2.getByRole("button",{name:"Rename",exact:true}).click();
     await expect.poll(async()=> (await read(p2,id)).thread.label,opt).toBe("Renamed global");
@@ -71,5 +87,5 @@ export async function globalChatProof({owner,browser,board,origin,api,save,forei
     assert.deepEqual(await read(p,boardId),boardBefore);
     await save("global-chat-result",{globalCreated:true,switchedWhileStreaming:true,originVersion:3,oneProviderCall:true,boardUnchanged:true,otherThreadUnchanged:true,independentPasskey:true,foreignDenied:true,rename:true,delete:true,homeSidebar:true,scriptedProvider:true});
     console.log("GLOBAL_CHAT_BROWSER_PASS");
-  }finally{release();await secondary?.close().catch(()=>{});}
+  }finally{release();await p.unroute(provider).catch(()=>{});await secondary?.close().catch(()=>{});}
 }

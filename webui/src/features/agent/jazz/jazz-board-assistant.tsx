@@ -10,6 +10,8 @@ import { ThinkingDots } from "@/components/animations/thinking-indicator"
 import { FloatingIslandView } from "@/features/board/components/flow/floating-assistant/floating-island-view"
 import { AnswerCardView } from "@/features/board/components/flow/floating-assistant/answer-card-view"
 import { CopilotSheetFrame } from "@/features/board/components/flow/copilot-sheet"
+import { MessageBoardContextChoiceMenu } from "../components/chat/input-settings/message-board-context"
+import { useChatStore } from "../store/chat-store"
 import { CopyAnswer } from "../components/chat/actions/copy-answer"
 import { UserMessage } from "../components/chat/user-message"
 import { cn } from "@/lib/utils"
@@ -71,6 +73,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const canEdit = useBoardAppStore(s => s.canEdit)
   const activeSurface = useBoardAppStore(s => s.activeNodeSurface)
   const setChromeDialog = useBoardAppStore(s => s.setChromeDialog)
+  const includeSelection=useChatStore(state=>state.enableMessageBoardContextSelection)
   const selected = useSyncExternalStore(
     cb => getCanvasStoreRef()?.subscribe("selection", cb) ?? (() => undefined),
     () => getCanvasStoreRef()?.getSelection().length ?? 0,
@@ -281,7 +284,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     const store = getCanvasStoreRef()
     if (!historyReady || recoveringCommands.current || recoveryBlocked || !role || !store || !jazzModelCredential(modelSettings) || !question || active.current || selectionBusy.current) return
     const scope = useBoardAppStore.getState()
-    const selection = store.getSelection().map(String)
+    const selection = useChatStore.getState().enableMessageBoardContextSelection ? store.getSelection().map(String) : []
     const initialConversation = account.current
     if (!initialConversation || (initialConversation.conversationId && pendingCommands.current.has(initialConversation.conversationId))) return
     const conversation: JazzChatScope = {...initialConversation}
@@ -599,9 +602,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   return <>
     {!open && <FloatingIslandView native
       input={prompt} setInput={setPrompt} handleKeyDown={handleKeyDown}
-      isStreaming={pending} hasModel={ready} hasMessageContext={selected > 0}
+      isStreaming={pending} hasModel={ready} hasMessageContext={includeSelection&&selected > 0}
       hasActiveSurface={!!activeSurface} onOpenFullSheet={() => setOpen(true)}
-      progress={progress} attachment={attachment} settingsControl={settingsButton}
+      progress={progress} attachment={<>{selected>0&&<MessageBoardContextChoiceMenu compact disabled={pending||transforming}/>}{attachment}</>} settingsControl={settingsButton}
       notice={!pending && notice ? t(notice) : undefined}
       sendControl={<button type="button" aria-label={t("Send")} disabled={sendDisabled}
         title={t("Send")} onClick={() => void submit()}
@@ -752,7 +755,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
                 className="flex-1 min-w-0 resize-none border-none outline-none bg-transparent text-base" />
             </div>
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-1">{settingsButton}{attachment}{privateMemoryControl}</div>
+              <div className="flex items-center gap-1">{settingsButton}{attachment}<MessageBoardContextChoiceMenu disabled={pending||transforming}/>{privateMemoryControl}</div>
               <div className="flex items-center gap-2">
                 <span className="hidden select-none px-1 font-mono text-sm text-muted-foreground/70 sm:inline">⌘↵</span>
                 <SendButton type="submit" aria-label={t("Send")} loadingStatus={pending ? "loading" : "loaded"} disabled={sendDisabled} />

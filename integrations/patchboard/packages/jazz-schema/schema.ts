@@ -7,7 +7,7 @@ import { schema as s } from "jazz-tools";
  */
 export const schema = s.defineSchema({
   boards: s.table(
-    { title: s.string(), ownerId: s.uuid(), titleVersion: s.int().default(1), titleOrigin: s.enum("default", "user", "auto").default("user") },
+    { title: s.string(), ownerId: s.uuid(), titleVersion: s.int().default(1), titleOrigin: s.enum("default", "user", "auto").default("user"), visibility: s.enum("private","public").default("private"), visibilityVersion: s.int().default(1) },
     {
       membersViaBoard: s.reverse("boardMembers", "board"),
       shapesViaBoard: s.reverse("shapes", "board"),
@@ -94,7 +94,7 @@ export const schema = s.defineSchema({
   /** Server-only private assistant threads, adoption receipts and revision history. */
   assistantChatThreads: s.table({
     accountId:s.uuid(),scopeKey:s.string(),label:s.string(),version:s.int(),nextOrder:s.int(),
-    createdAtEpochMs:s.float(),updatedAtEpochMs:s.float(),deleted:s.boolean(),
+    createdAtEpochMs:s.float(),updatedAtEpochMs:s.float(),deleted:s.boolean(),attachedBoardId:s.string().default(""),
   }).indexOnly(["accountId","scopeKey","deleted","updatedAtEpochMs"]),
   assistantChatMessages: s.table({
     accountId:s.uuid(),threadId:s.uuid(),messageId:s.string(),order:s.int(),message:s.json(),

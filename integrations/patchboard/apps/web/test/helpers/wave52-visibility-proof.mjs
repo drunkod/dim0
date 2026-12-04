@@ -15,10 +15,9 @@ export async function verifyPrivateWrite({page,api,board,label,allowed}){
   assert.equal(response.status,allowed?201:403);
   return {label,status:response.status};
 }
-/** Probe the absent original owner-authorized visibility mutation on the
- * disposable board only. No permission widening or direct DB manipulation. */
+/** Prior Wave52 boundary probe now proves the restored route requires a version. No unversioned mutation. */
 export async function verifyAbsentVisibilityRoute(page,board){
   const status=await page.evaluate(async board_id=>(await fetch("/patchboard-private/api/boards/"+board_id+"/visibility",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({visibility:"public"}),credentials:"include"})).status,board);
-  assert.equal(status,404);
+  assert.equal(status,400); // strict new route requires expected_version; no mutation
   return status;
 }

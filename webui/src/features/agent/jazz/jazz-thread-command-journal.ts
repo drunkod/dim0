@@ -4,7 +4,8 @@ export type JazzThreadCommand =
   | { threadId: string; scopeKey: string; expectedVersion: number; requestId: string; change: { kind: "merge"; messages: unknown[] } }
   | { threadId: string; scopeKey: string; expectedVersion: number; requestId: string; change: { kind: "rename"; label: string } }
   | { threadId: string; scopeKey: string; expectedVersion: number; requestId: string; change: { kind: "delete" } }
-  | { threadId: string; scopeKey: string; requestId: string; change: { kind: "create"; label: string } }
+  | { threadId: string; scopeKey: string; expectedVersion: number; requestId: string; change: { kind: "attach"; boardId: string | null } }
+  | { threadId: string; scopeKey: string; requestId: string; change: { kind: "create"; label: string; attachedBoardId?: string } }
 
 export type PendingJazzCommand = { key: string; subjectId: string; accountId: string; boardId: string; threadId: string; requestId: string; body: string; command: JazzThreadCommand }
 
@@ -26,7 +27,7 @@ function openJournal(): Promise<IDBDatabase> {
 export function jazzCommandWireBody(command:JazzThreadCommand):string {
   const {threadId,scopeKey,requestId,change}=command
   return change.kind==="create"
-    ? JSON.stringify({threadId,scopeKey,label:change.label,requestId})
+    ? JSON.stringify({threadId,scopeKey,label:change.label,requestId,...(change.attachedBoardId?{attachedBoardId:change.attachedBoardId}:{})})
     : JSON.stringify({threadId,expectedVersion:"expectedVersion" in command?command.expectedVersion:undefined,requestId,change})
 }
 

@@ -1,0 +1,33 @@
+{
+  "browser": "Helium",
+  "results": [
+    {
+      "name": "global-association-signin",
+      "passed": true
+    },
+    {
+      "name": "invitation-board-return",
+      "passed": true
+    },
+    {
+      "name": "selection-context",
+      "passed": true
+    },
+    {
+      "name": "public-visibility",
+      "passed": false,
+      "error": {
+        "type": "Error",
+        "message": "expect(locator).toBeVisible() failed\n\nLocator: getByText([value], { exact: true })\nExpected: visible\nTimeout: 30000ms\nError: element(s) not found\n\nCall log:",
+        "stack": [
+          "coreBundle.js:8588:17",
+          "expect.js:13310:57",
+          "expect.js:13302:23",
+          "wave53-visibility-proof.mjs:59:28",
+          "native-persistent-text-catalog-proof.mjs:1461:13",
+          "native-persistent-text-catalog-proof.mjs:1467:7"
+        ]
+      }
+    }
+  ]
+}

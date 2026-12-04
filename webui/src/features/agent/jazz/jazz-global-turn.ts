@@ -32,10 +32,10 @@ export async function recoverGlobalThreads(scope: JazzChatScope) {
   await verifyGlobalScope(scope)
   for(const entry of await listPendingJazzCommands(scope))await sendJournaledJazzCommand(scope,entry.command,entry)
 }
-export async function createGlobalThread(scope: JazzChatScope,label: string) {
+export async function createGlobalThread(scope: JazzChatScope,label: string,attachedBoardId?:string) {
   await verifyGlobalScope(scope)
   const threadId=crypto.randomUUID()
-  const result=await sendJournaledJazzCommand(scope,{threadId,scopeKey:"global",requestId:crypto.randomUUID(),change:{kind:"create",label:label.slice(0,120)}})
+  const result=await sendJournaledJazzCommand(scope,{threadId,scopeKey:"global",requestId:crypto.randomUUID(),change:{kind:"create",label:label.slice(0,120),...(attachedBoardId?{attachedBoardId}:{})}})
   return result.thread
 }
 /** No implicit board context. An explicit attachment is data for this turn only. */
@@ -57,7 +57,9 @@ export async function runGlobalTurn(scope: JazzChatScope,threadId:string,questio
   const verify=options.verify??(()=>verifyGlobalScope(scope))
   await verify()
   const prior=await readScopedJazzThread(scope,threadId)
-  const attachment=options.attachedBoardId?await loadGlobalAttachment(options.attachedBoardId,verify):undefined
+  const associated=prior.thread.attachedBoardId??undefined
+  if(associated!==options.attachedBoardId)throw Error("Board attachment changed")
+  const attachment=associated?await loadGlobalAttachment(associated,verify):undefined
   const caps=options.fetchEnabled?await discoverJazzWebCapabilities():null
   await verify()
   const tools=caps&&options.confirmTool?createJazzWebTools(caps,{engine:null,fetchEnabled:!!options.fetchEnabled},verify).filter(tool=>tool.name==="fetch"):[]

@@ -57,6 +57,38 @@ try{
     await assert.rejects(()=>mutateAssistantThread(server.db,other,{...write,expectedVersion:2,requestId:"global-foreign"}));
     console.log("GLOBAL_THREAD_STORAGE_PASS",JSON.stringify({global:2,board:before.length,restart:true,replay:true,privateAccount:true,otherThreadUnchanged:true}));
   });
+  await test("global association CAS survives restart, denies cross-account and removed board access",async()=>{
+    const id=randomUUID(),memberThread=randomUUID();
+    const create={threadId:id,scopeKey:"global",label:"Associated",requestId:"attach-create",attachedBoardId:board};
+    const created=await createAssistantThread(server.db,owner,create);
+    assert.equal(created.thread.attachedBoardId,board);
+    assert.deepEqual(await createAssistantThread(server.db,owner,create),{...created,replayed:true});
+    await assert.rejects(()=>createAssistantThread(server.db,owner,{...create,threadId:randomUUID(),attachedBoardId:otherBoard}));
+    await assert.rejects(()=>createAssistantThread(server.db,owner,{...create,threadId:randomUUID(),scopeKey:board}),/INVALID_ATTACHMENT/);
+    const detach={threadId:id,expectedVersion:1,requestId:"detach",change:{kind:"attach",boardId:null}};
+    await assert.rejects(()=>mutateAssistantThread(server.db,other,detach),/THREAD_NOT_FOUND/);
+    await assert.rejects(()=>mutateAssistantThread(server.db,owner,{...detach,threadId:thread,requestId:"board-attach",change:{kind:"attach",boardId:board}}),/INVALID_ATTACHMENT_SCOPE/);
+    await server.close();server=await open();
+    assert.equal((await readAssistantThread(server.db,owner,id)).thread.attachedBoardId,board);
+    assert.equal((await listAssistantThreads(server.db,owner,"global")).threads.find(t=>t.threadId===id).attachedBoardId,board);
+    const detached=await mutateAssistantThread(server.db,owner,detach);
+    assert.equal(detached.thread.attachedBoardId,null);assert.equal(detached.thread.version,2);
+    assert.deepEqual(await mutateAssistantThread(server.db,owner,detach),{...detached,replayed:true});
+    await assert.rejects(()=>mutateAssistantThread(server.db,owner,{...detach,requestId:"stale"}),AssistantThreadConflict);
+    await createAssistantThread(server.db,viewer,{threadId:memberThread,scopeKey:"global",label:"Viewer associated",requestId:"viewer-create",attachedBoardId:board});
+    const member=await server.db.one(app.boardMembers.where({boardId:board,userId:viewer}));
+    await server.db.delete(app.boardMembers,member.id).wait({tier:"global"});
+    try{
+      assert.equal((await readAssistantThread(server.db,viewer,memberThread)).thread.attachedBoardId,board);
+      await assert.rejects(()=>mutateAssistantThread(server.db,viewer,{threadId:memberThread,expectedVersion:1,requestId:"denied-attach",change:{kind:"attach",boardId:board}}));
+      const removed=await mutateAssistantThread(server.db,viewer,{threadId:memberThread,expectedVersion:1,requestId:"allowed-detach",change:{kind:"attach",boardId:null}});
+      assert.equal(removed.thread.attachedBoardId,null);
+    }finally{await server.db.insert(app.boardMembers,{boardId:board,userId:viewer,role:"viewer"},{id:randomUUID()}).wait({tier:"global"});}
+    await server.close();server=await open();
+    assert.equal((await readAssistantThread(server.db,owner,id)).thread.attachedBoardId,null);
+    assert.equal((await readAssistantThread(server.db,viewer,memberThread)).thread.attachedBoardId,null);
+    console.log("GLOBAL_ASSOCIATION_STORAGE_PASS");
+  });
   await test("merge is exact-replay safe, versioned and restart durable",async()=>{
     const first=message();
     const command={threadId:thread,expectedVersion:1,requestId:"merge-1",change:{kind:"merge",messages:[first]}};

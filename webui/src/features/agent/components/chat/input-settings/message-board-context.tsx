@@ -2,9 +2,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { SelectionContextIcon } from "@/components/icons"
 import { useChatStore } from "@/features/agent/store/chat-store"
 import { clsx } from "clsx"
+import { useCopy } from "@/i18n"
 
 
-export const MessageBoardContextChoiceMenu = () => {
+export const MessageBoardContextChoiceMenu = ({compact=false,disabled=false}:{compact?:boolean;disabled?:boolean}={}) => {
+  const {t}=useCopy()
   const enabled = useChatStore((state) => state.enableMessageBoardContextSelection)
   const setEnabled = useChatStore((state) => state.setEnableMessageBoardContextSelection)
 
@@ -17,7 +19,8 @@ export const MessageBoardContextChoiceMenu = () => {
     : "Enable selected nodes context"
 
   const buttonClass = clsx(
-    "transition-all shrink-0 my-icon p-2 rounded-lg hover:bg-accent dark:bg-input/30 dark:hover:bg-accent/50 border border-transparent hover:border-border transition-colors",
+    "transition-all shrink-0 my-icon rounded-lg hover:bg-accent dark:bg-input/30 dark:hover:bg-accent/50 border border-transparent hover:border-border transition-colors disabled:opacity-40",
+    compact?"p-1":"p-2",
     enabled ? "!text-secondary-foreground" : "text-muted-foreground"
   )
 
@@ -28,14 +31,15 @@ export const MessageBoardContextChoiceMenu = () => {
           <button
             className={buttonClass}
             onClick={handleToggle}
-            aria-label="Toggle selected nodes context"
+            type="button" disabled={disabled} aria-pressed={enabled}
+            aria-label={t("Toggle selected nodes context")}
           >
             <SelectionContextIcon className="size-4 shrink-0" strokeWidth={2} />
           </button>
         </TooltipTrigger>
       </div>
       <TooltipContent>
-        {tooltipText}
+        {t(tooltipText)}
       </TooltipContent>
     </Tooltip>
   )

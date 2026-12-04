@@ -1,0 +1,53 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {mkdtemp,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {createJazz,sqlite} from "jazz-tools/backend";
+import {app} from "@patchboard/jazz-schema";
+import permissions from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
+import {readBoardVisibility,setBoardVisibility,readNativeBoardContext,readNativeCanvasSnapshot} from "../src/board-visibility.ts";
+import {checkAccess,canvasBoardRole,describeCanvasBoard,listCanvasEntities,createCanvasEntity,CanvasConflict,CanvasPermissionDenied} from "../src/canvas-entity-service.ts";
+
+process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
+test("owner visibility CAS, restart, native public read and independent strict permissions",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"wave53-visibility-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  let server=await open();
+  const board=randomUUID(),owner=randomUUID(),viewer=randomUUID(),editor=randomUUID(),outsider=randomUUID(),id=randomUUID();
+  const snapshot=actor=>readNativeCanvasSnapshot(server.db,board,actor);
+  const visibility=actor=>readBoardVisibility(server.db,board,actor);
+  const set=(actor,value,version)=>setBoardVisibility(server.db,board,actor,value,version);
+  const create=(actor,noteId)=>createCanvasEntity(server.db,{boardId:board,actorId:actor,kind:"node",payload:{id:noteId,graphUid:board,type:"note",version:1,label:{markdown:"Visibility test"},content:{markdown:"Explicitly shared contents"},style:{type:"rectangle"},properties:{}}});
+  try{
+    await server.db.insert(app.boards,{title:"Visibility fixture",ownerId:owner},{id:board}).wait({tier:"global"});
+    for(const [userId,role] of [[viewer,"viewer"],[editor,"editor"]])await server.db.insert(app.boardMembers,{boardId:board,userId,role}).wait({tier:"global"});
+    const note=await create(owner,id);
+    const members=await server.db.all(app.boardMembers.where({boardId:board}));
+    assert.deepEqual(await visibility(owner),{board_id:board,visibility:"private",version:1});
+    await assert.rejects(()=>snapshot(outsider),CanvasPermissionDenied);
+    await assert.rejects(()=>set(editor,"public",1),CanvasPermissionDenied);
+    await assert.rejects(()=>set(viewer,"public",1),CanvasPermissionDenied);
+    await assert.rejects(()=>set(outsider,"public",1),CanvasPermissionDenied);
+    assert.deepEqual(await set(owner,"public",1),{board_id:board,visibility:"public",version:2});
+    await assert.rejects(()=>set(owner,"private",1),CanvasConflict);
+    await server.close();server=await open();
+    assert.deepEqual(await visibility(outsider),{board_id:board,visibility:"public",version:2});
+    const publicSnapshot=await snapshot(outsider);
+    assert.equal(publicSnapshot.role,"viewer");assert.equal(publicSnapshot.public_read,true);assert.deepEqual(publicSnapshot.entities,[note]);
+    assert.deepEqual(await readNativeBoardContext(server.db,board,outsider),{board_id:board,title:"Visibility fixture"});
+    assert.equal((await snapshot(owner)).role,"owner");assert.equal((await snapshot(editor)).role,"member");assert.equal((await snapshot(viewer)).role,"viewer");
+    assert.equal((await snapshot(viewer)).public_read,false);
+    for(const read of [()=>checkAccess(server.db,board,outsider,false),()=>canvasBoardRole(server.db,board,outsider),()=>describeCanvasBoard(server.db,board,outsider),()=>listCanvasEntities(server.db,board,outsider)])await assert.rejects(read,CanvasPermissionDenied);
+    await assert.rejects(()=>create(outsider,randomUUID()),CanvasPermissionDenied);
+    await assert.rejects(()=>create(viewer,randomUUID()),CanvasPermissionDenied);
+    await create(editor,randomUUID());
+    assert.deepEqual(await set(owner,"private",2),{board_id:board,visibility:"private",version:3});
+    await assert.rejects(()=>snapshot(outsider),CanvasPermissionDenied);
+    await assert.rejects(()=>readNativeBoardContext(server.db,board,outsider),CanvasPermissionDenied);
+    assert.equal((await snapshot(viewer)).entities.length,2);
+    assert.deepEqual(await server.db.all(app.boardMembers.where({boardId:board})),members);
+    console.log("BOARD_VISIBILITY_STORAGE_PASS");
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
+});

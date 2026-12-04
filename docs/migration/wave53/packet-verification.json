@@ -1,0 +1,166 @@
+{
+  "packets": [
+    {
+      "packet": "01-combined-signin",
+      "exit": "0",
+      "exact": true,
+      "actual": {
+        "webui/src/features/signin/components/passkey-form.tsx": "0039c419aecac80eecbc45d6059ceb8600e7cb846aa8bf243c34782ce09a95a4"
+      }
+    },
+    {
+      "packet": "02-combined-ci-matrix",
+      "exit": "0",
+      "exact": true,
+      "actual": {
+        ".github/workflows/patchboard-jazz.yml": "d558633076f194fb38841dcf41f5ea0e14054c3356c77c7925730e6e51f68f94"
+      }
+    },
+    {
+      "packet": "03-private-thread-association-and-schema",
+      "exit": "0",
+      "exact": true,
+      "actual": {
+        "integrations/patchboard/packages/jazz-schema/schema.ts": "06bdc8987ac59d0f0920d36663fad042fe2308dd96d5f8bf75ff6ea623732135",
+        "integrations/patchboard/apps/server/src/assistant-chat-threads.ts": "9331a74abaf21f14e5d2bf840eb1557b449e7aef8960f2883734d4f301e63a9f"
+      }
+    },
+    {
+      "packet": "04-global-composer-authoritative-association",
+      "exit": "0",
+      "exact": true,
+      "actual": {
+        "webui/src/features/agent/jazz/jazz-global-chat-screen.tsx": "58bc641d7156a3b8ede98d98f478c7e16562eca3d79aa068072f84d72ff60578",
+        "webui/src/features/agent/jazz/jazz-global-turn.ts": "c98513842e1876fa4f4018f33bd788f62428b806f5553db595545e851716d780",
+        "webui/src/features/agent/jazz/jazz-thread-command-journal.ts": "d348bb316120cb4f090ba6b3af1785f15e6e11b7ad5b65d44962841eaf121724",
+        "webui/src/features/agent/jazz/jazz-assistant-thread-api.ts": "df28a895dd56a2eff7a667536d8a2251f069fd3cdc6580ec03c668578e48990a"
+      }
+    },
+    {
+      "packet": "05-global-association-proof",
+      "exit": "0",
+      "exact": true,
+      "actual": {
+        "integrations/patchboard/apps/web/test/helpers/global-chat-proof.mjs": "654ab569d04d35c6ee6ec770bce5232d9dd9b60567dba47c14ea4145dbcd06cd",
+        "integrations/patchboard/apps/server/test/assistant-chat-threads.test.mjs": "a3553fe852276a1cc7818fe181684b939ba74db2738c35eae5358ef0ed402f4b"
+      }
+    },
+    {
+      "packet": "06-selection-context-original-control",
+      "exit": "0",
+      "exact": true,
+      "actual": {
+        "webui/src/features/agent/jazz/jazz-board-assistant.tsx": "6b6668e8f2bebb2219ca69f037e6cd3dc20c8da66eb4dd5179951a39b7ba04d1",
+        "webui/src/features/agent/components/chat/input-settings/message-board-context.tsx": "76d8325c1add2b4473977d74c5b9322bf90982168e784c38501d14ba601a39a1",
+        "webui/src/i18n/locales/ru.json": "bc893a969d9fe6a6c6ef0db2c8d0547d2b491d481070310855dd65b9c2c929d5"
+      }
+    },
+    {
+      "packet": "07-selection-request-proof",
+      "exit": "0",
+      "exact": true,
+      "actual": {
+        "integrations/patchboard/apps/web/test/helpers/wave53-selection-proof.mjs": "e4022f29f981b45bd026565bf94e0bd0713f0137c8dc9a68744febc90063aa21"
+      }
+    },
+    {
+      "packet": "08-visibility-owner-cas-and-route-wiring",
+      "exit": "0",
+      "exact": true,
+      "actual": {
+        "integrations/patchboard/apps/server/src/board-visibility.ts": "ebbb44a1f64192fd7750ea228b7d7702971927c1df846697d0fdfbf7966b1a5d",
+        "integrations/patchboard/apps/server/src/private-board-routes.ts": "b152de77abbdcad13d61d7a5cc9929b806c88aa7f5f0776df1308ca94afde7d1"
+      }
+    },
+    {
+      "packet": "09-native-public-reader-boundary",
+      "exit": "0",
+      "exact": true,
+      "actual": {
+        "webui/src/features/board/jazz/jazz-offline-access.ts": "b439df0c5599413eca3e9cf89e241a17df32c00e41ac7c03f77d228990cf42d9",
+        "webui/src/features/board/jazz/jazz-offline-download.ts": "aa3a22a8a06b02637ba8c67dcd82618b568c87ff7fd62b6e7c3f3554f5b2d1b9",
+        "webui/src/features/board/jazz/jazz-canvas-api.ts": "ae0d20c914d18d22a696243a211ef8803fba6ced5ba8dbd18bea266e4eb7cdd0",
+        "webui/src/features/board/jazz/use-jazz-canvas-sync.ts": "5a82d1bd88173c6e000575d23dafa2da38c07faf6f46d6b8cffc5730f415a04e",
+        "webui/src/features/board/harness/canvas/harness-canvas.tsx": "fddab79b38b442b10c0a75461d3b39e5fd0138c36da18f80d5fc53d597c58d24"
+      }
+    },
+    {
+      "packet": "10-visibility-and-combined-proof",
+      "exit": "0",
+      "exact": true,
+      "actual": {
+        "integrations/patchboard/package.json": "0ecc993fb85e416c2076ff14b1e2632186adf14a32f826e2345b94dc9ef9d5cf",
+        "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "060d4d9682c36509adf3a8bcb3c1a96db49151d1a4c92ed522f344baa9865bda",
+        "integrations/patchboard/apps/web/test/helpers/wave52-visibility-proof.mjs": "4aa7734a14df8022b0e2521d7d646393ec027ce014522466af9203134b127d3f",
+        "integrations/patchboard/apps/web/test/helpers/wave53-visibility-proof.mjs": "ed0c6b10ec052c1677c7716eaa8ea7698f49eda80b1c26dcd21a54522aec3dc4",
+        "integrations/patchboard/apps/web/test/helpers/wave52-invitation-proof.mjs": "08e19376165326ea73da6b576577312a2c44235878d85341d899f35e86ba141e",
+        "integrations/patchboard/apps/server/test/board-visibility.test.mjs": "0c4f179762fbaf92a1dbc540f625ce066bdb4b5b297f1f436c3f243a29e040dc"
+      }
+    },
+    {
+      "packet": "11-fixture-and-ci",
+      "exit": "0",
+      "exact": true,
+      "actual": {
+        "integrations/patchboard/apps/server/test/assistant-chat-threads.test.mjs": "38bd8316ba2ed1c2475a19ee83e10adf495a331ec2657a00ebe5183077fffd2f",
+        ".github/workflows/patchboard-jazz.yml": "fff7595814f77aa8c17eb1efff0480510ebc50799ff6f6b5690fbda3878048f5"
+      }
+    },
+    {
+      "packet": "12-passkey-fixture",
+      "exit": "0",
+      "exact": true,
+      "actual": {
+        "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "0c1fd4ec7fe472d7685e06c2fbc40a0c181503294b2bf90de59d5908b6fc5c79"
+      }
+    },
+    {
+      "packet": "13-rename-receipt",
+      "exit": "0",
+      "exact": true,
+      "actual": {
+        "webui/src/features/agent/jazz/jazz-global-chat-screen.tsx": "0f95c330e9e97b00174e927a9d85d3330eb97a879ee5f5454b7aca40905d8bbd"
+      }
+    },
+    {
+      "packet": "14-independent-journeys",
+      "exit": "0",
+      "exact": true,
+      "actual": {
+        "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "c7b16a35232073daf8caece59566e418ba5a88521bbced1ca0dac9802efa0d99",
+        "integrations/patchboard/apps/web/test/helpers/global-chat-proof.mjs": "58963476b778ae87b31f4dbc1b1cd7debe9839f14a71c698072f598d7cdd92ad"
+      }
+    }
+  ],
+  "finalFiles": {
+    "webui/src/features/signin/components/passkey-form.tsx": "0039c419aecac80eecbc45d6059ceb8600e7cb846aa8bf243c34782ce09a95a4",
+    ".github/workflows/patchboard-jazz.yml": "fff7595814f77aa8c17eb1efff0480510ebc50799ff6f6b5690fbda3878048f5",
+    "integrations/patchboard/packages/jazz-schema/schema.ts": "06bdc8987ac59d0f0920d36663fad042fe2308dd96d5f8bf75ff6ea623732135",
+    "integrations/patchboard/apps/server/src/assistant-chat-threads.ts": "9331a74abaf21f14e5d2bf840eb1557b449e7aef8960f2883734d4f301e63a9f",
+    "webui/src/features/agent/jazz/jazz-global-chat-screen.tsx": "0f95c330e9e97b00174e927a9d85d3330eb97a879ee5f5454b7aca40905d8bbd",
+    "webui/src/features/agent/jazz/jazz-global-turn.ts": "c98513842e1876fa4f4018f33bd788f62428b806f5553db595545e851716d780",
+    "webui/src/features/agent/jazz/jazz-thread-command-journal.ts": "d348bb316120cb4f090ba6b3af1785f15e6e11b7ad5b65d44962841eaf121724",
+    "webui/src/features/agent/jazz/jazz-assistant-thread-api.ts": "df28a895dd56a2eff7a667536d8a2251f069fd3cdc6580ec03c668578e48990a",
+    "integrations/patchboard/apps/web/test/helpers/global-chat-proof.mjs": "58963476b778ae87b31f4dbc1b1cd7debe9839f14a71c698072f598d7cdd92ad",
+    "integrations/patchboard/apps/server/test/assistant-chat-threads.test.mjs": "38bd8316ba2ed1c2475a19ee83e10adf495a331ec2657a00ebe5183077fffd2f",
+    "webui/src/features/agent/jazz/jazz-board-assistant.tsx": "6b6668e8f2bebb2219ca69f037e6cd3dc20c8da66eb4dd5179951a39b7ba04d1",
+    "webui/src/features/agent/components/chat/input-settings/message-board-context.tsx": "76d8325c1add2b4473977d74c5b9322bf90982168e784c38501d14ba601a39a1",
+    "webui/src/i18n/locales/ru.json": "bc893a969d9fe6a6c6ef0db2c8d0547d2b491d481070310855dd65b9c2c929d5",
+    "integrations/patchboard/apps/web/test/helpers/wave53-selection-proof.mjs": "e4022f29f981b45bd026565bf94e0bd0713f0137c8dc9a68744febc90063aa21",
+    "integrations/patchboard/apps/server/src/board-visibility.ts": "ebbb44a1f64192fd7750ea228b7d7702971927c1df846697d0fdfbf7966b1a5d",
+    "integrations/patchboard/apps/server/src/private-board-routes.ts": "b152de77abbdcad13d61d7a5cc9929b806c88aa7f5f0776df1308ca94afde7d1",
+    "webui/src/features/board/jazz/jazz-offline-access.ts": "b439df0c5599413eca3e9cf89e241a17df32c00e41ac7c03f77d228990cf42d9",
+    "webui/src/features/board/jazz/jazz-offline-download.ts": "aa3a22a8a06b02637ba8c67dcd82618b568c87ff7fd62b6e7c3f3554f5b2d1b9",
+    "webui/src/features/board/jazz/jazz-canvas-api.ts": "ae0d20c914d18d22a696243a211ef8803fba6ced5ba8dbd18bea266e4eb7cdd0",
+    "webui/src/features/board/jazz/use-jazz-canvas-sync.ts": "5a82d1bd88173c6e000575d23dafa2da38c07faf6f46d6b8cffc5730f415a04e",
+    "webui/src/features/board/harness/canvas/harness-canvas.tsx": "fddab79b38b442b10c0a75461d3b39e5fd0138c36da18f80d5fc53d597c58d24",
+    "integrations/patchboard/package.json": "0ecc993fb85e416c2076ff14b1e2632186adf14a32f826e2345b94dc9ef9d5cf",
+    "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "c7b16a35232073daf8caece59566e418ba5a88521bbced1ca0dac9802efa0d99",
+    "integrations/patchboard/apps/web/test/helpers/wave52-visibility-proof.mjs": "4aa7734a14df8022b0e2521d7d646393ec027ce014522466af9203134b127d3f",
+    "integrations/patchboard/apps/web/test/helpers/wave53-visibility-proof.mjs": "ed0c6b10ec052c1677c7716eaa8ea7698f49eda80b1c26dcd21a54522aec3dc4",
+    "integrations/patchboard/apps/web/test/helpers/wave52-invitation-proof.mjs": "08e19376165326ea73da6b576577312a2c44235878d85341d899f35e86ba141e",
+    "integrations/patchboard/apps/server/test/board-visibility.test.mjs": "0c4f179762fbaf92a1dbc540f625ce066bdb4b5b297f1f436c3f243a29e040dc"
+  },
+  "initialParallelWorkers": 10,
+  "correctiveWorkers": 4
+}

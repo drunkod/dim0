@@ -55,6 +55,7 @@ type SyncCallbacks = {
   isCurrentScope?: () => boolean
   onRole: (role: BoardRole) => void
   onReady: () => void
+  onMetadata?: (metadata:{visibility:"private"|"public";title?:string;publicRead:boolean})=>void
   onContents?: (items: JazzBreadcrumbItem[]) => void
   onConnection?: (status: "connecting" | "live" | "reconnecting") => void
   onError: (message: string) => void
@@ -90,6 +91,7 @@ export function useJazzCanvasSync(
     let busy = false
     let positionFence = false
     let snapshotRole: BoardRole = null
+    let publicRead=false
     let debounce: ReturnType<typeof setTimeout> | null = null
     let appliedSignature: string | null = null
     let readSequence = 0
@@ -177,7 +179,7 @@ export function useJazzCanvasSync(
     /** Paint a Jazz snapshot overlaid with this account's recoverable local drafts. */
     const applySnapshot = async (snapshot: JazzCanvasSnapshot, stale: () => boolean, accept: () => void): Promise<boolean> => {
       if (stale() || busy || dirty.size > 0 || blocked) return false
-      const drafts = await pendingJournal()
+      const drafts = snapshot.public_read===true?[]:await pendingJournal()
       if (stale() || busy || dirty.size > 0 || blocked) return false
       // Record ordering synchronously after the journal read and before painting.
       accept()
@@ -186,7 +188,10 @@ export function useJazzCanvasSync(
       const hasConflict = drafts.some((row) => row.state === "conflict")
       positionFence = drafts.some(row => "position" in row.patch || "size" in row.patch)
       snapshotRole = snapshot.role ?? "viewer"
-      const signature = snapshot.role + ":" + JSON.stringify(drafts.map(row=>[row.id,row.state])) + ":" + snapshot.entities
+      publicRead=snapshot.public_read===true
+      const visibility=snapshot.visibility==="public"?"public":"private"
+      if(currentScope())scopeCallbacks.onMetadata?.({visibility,publicRead,...(typeof snapshot.title==="string"?{title:snapshot.title}:{})})
+      const signature = snapshot.role + ":"+visibility+":"+publicRead+":" + JSON.stringify(drafts.map(row=>[row.id,row.state])) + ":" + snapshot.entities
         .map(({ id, version }) => `${id}:${version}`).sort().join("|")
       if (hydrated && signature === appliedSignature && !hasConflict) {
         if (!generating) setGenerationActive(store, false)
@@ -215,7 +220,7 @@ export function useJazzCanvasSync(
         nodes: scopedNotes as unknown as NonNullable<Graph["nodes"]>,
         edges: scopedLinks as unknown as NonNullable<Graph["edges"]>,
         readonly: snapshot.role === "viewer" || hasConflict || positionFence,
-        visibility: "private",
+        visibility,
         createdAt: new Date(0).toISOString(),
       }
       // Merge handles deletions from a nonempty snapshot, but the Dim0 merge
@@ -244,7 +249,7 @@ export function useJazzCanvasSync(
 
     /** Persist only the latest state of each locally changed entity. */
     const flush = async (): Promise<void> => {
-      if (disposed || accessClosed || !hydrated || busy || blocked) return
+      if (disposed || accessClosed || !hydrated || busy || blocked || publicRead) return
       busy = true
       writeEpoch++
       let attempted = false

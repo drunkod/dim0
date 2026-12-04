@@ -25,6 +25,7 @@ export async function downloadJazzOfflineBoard(boardId: string): Promise<JazzBoa
   const replica=new JazzOfflineReplica(engine)
   try {
     const snapshot=await loadJazzCanvas(boardId)
+    if(snapshot.public_read===true)throw new JazzCanvasApiError(403,"download public board")
     const title=await getJazzBoardTitle(boardId)
     if(snapshot.board_id!==boardId||title.board_id!==boardId)throw new Error("Jazz snapshot board mismatch")
     const assets:JazzOfflineAsset[]=[]

@@ -4,6 +4,8 @@ import {runOfflineNoteConflictProof} from "./helpers/offline-note-conflict-proof
 import {assetPickerProof} from "./helpers/asset-picker-proof.mjs";
 import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
 import {wave52InvitationProof} from "./helpers/wave52-invitation-proof.mjs";
+import {wave53VisibilityProof} from "./helpers/wave53-visibility-proof.mjs";
+import {wave53SelectionProof} from "./helpers/wave53-selection-proof.mjs";
 import {profileCutoverProof} from "./helpers/profile-cutover-proof.mjs";
 import {canvasLayoutGeometryProof} from "./helpers/canvas-layout-geometry-proof.mjs";
 import {presentationCameraProof} from "./helpers/presentation-camera-proof.mjs";
@@ -94,7 +96,7 @@ const threadRetry=process.argv.includes("--thread-retry");
 const wave50Closeout=process.argv.includes("--wave50-closeout");
 const wave51Closeout=process.argv.includes("--wave51-closeout");
 const wave51GlobalOnly=process.argv.includes("--wave51-global-only");
-const globalChat=wave51GlobalOnly||wave51Closeout||wave50Closeout||process.argv.includes("--wave50-global");
+const globalChat=wave51GlobalOnly||wave51Closeout||wave50Closeout||process.argv.includes("--wave50-global")||process.argv.includes("--wave53-closeout");
 const rowEditing=process.argv.includes("--row-editing");
 const assistant=process.argv.includes("--assistant");
 const uiRegressions=process.argv.includes("--ui-regressions");
@@ -1452,6 +1454,21 @@ try{
       await save("wave51-closeout-result",summary);
       await writeFile(join(evidence,"diagnostics","wave51-closeout-result.json"),JSON.stringify(summary,null,2));
       assert.ok(results.every(r=>r.passed),JSON.stringify(results));
+    }else if(process.argv.includes("--wave53-closeout")){
+      const foreign=await account("Wave53 foreign account"),results=[];
+      const run=async(name,fn)=>{
+        stage="Wave 53 "+name;
+        try{await fn();results.push({name,passed:true});}
+        catch(error){results.push({name,passed:false,error:safeException(error)});console.error("WAVE53_JOURNEY_FAILURE",name,JSON.stringify(safeException(error)));}
+      };
+      await run("global-association-signin",()=>globalChatProof({owner,browser,board,origin,api,save,foreign}));
+      await run("invitation-board-return",()=>wave52InvitationProof({browser,owner,outsider:foreign,origin,api,save,diagnostics}));
+      await run("selection-context",()=>wave53SelectionProof({owner,board,origin,api,authorize,connect,success,save}));
+      await run("public-visibility",async()=>wave53VisibilityProof({owner,editor:await account("Wave53 visibility editor"),viewer:await account("Wave53 visibility viewer"),outsider:foreign,origin,api,authorize,connect,success,save}));
+      const summary={browser:helium?"Helium":"Chromium",results};
+      await save("wave53-closeout-result",summary);
+      assert.ok(results.every(r=>r.passed),JSON.stringify(results));
+      console.log("WAVE53_CLOSEOUT_PASS");
     }else if(wave50Closeout){
       const results=[];
       const run=async(name,fn)=>{
