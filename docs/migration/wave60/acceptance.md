@@ -1,0 +1,23 @@
+# Wave 60 - bounded folder promotion and committed chat qualification
+
+## Implementation and acceptance
+- #112: one immutable empty root folder or one root folder with three ordinary existing children, reusing shared admission, existing same-ID command and all-row version fence. Empty folder can acknowledge an advanced captured sequence without rewriting the entity; zero writable child IDs is valid. Existing one-child, two-child and two-folder cases retained. Other structures not broadened. Real Jazz service suite covers unchanged empty folder, replay after restart, invalid structural modifications, stale third child and atomic refusal; existing receipt/journal/schema unchanged.
+- Actual installed Helium empty-folder journey: UI create, initial response lost after actual commit, restart, exact initial replay, original folder v1, zero children, one board, independent authorized MCP and Viewer reload, old local route redirects. No sequence-only tail needed in browser; separate real server test covers sequence-only acknowledgement.
+- Actual three-child journey: UI creates all three original children, second tab edits the first; initial and tail responses lost after real commits, two profile restarts, exact replay, original folder/children IDs and parents, edited child v2, other two children and folder v1, one board. Independent MCP and Viewer reload, deletion denial preserved.
+- #117: deliberately hold genuine unmodified final transcript v3 reads; two held responses, attachment control disabled until released. Immediate attach commits v4 and detach v7, controlled fetch consent and account replacement pass. Real auth/Jazz/MCP with scripted model. No paid inference or live provider claim.
+- Combined Helium process exit 0. 37/37 focused frontend tests (28 adoption, 6 model settings, 3 catalog), 21/21 real-store server tests (20 adoption and one empty-folder restoration gap reproduction), server TypeScript and targeted frontend lint exit 0. Full local application typecheck not newly qualified. One new hosted combined folder journey, previous jobs retained.
+
+## Integration
+- #210 102a8f81: prior 08c87d2b clean WebUI and local-board-adoption jobs passed, but hosted wave51-closeout logged sanitized 409 followed by detach URL timeout. Backport Wave59 confirmed-revision hydration, preserving the read-only board scope and its tool inventory, with persisted v4/v7 assertions. Targeted lint passed; #213 combined rehearsal exercised the same hydration fix with its later tool scope, not an independent exact #210 browser rerun. Fresh hosted qualification required before merge and #133 closure.
+- #211 0f2d8bf3 and #212 ad255319: normal merge ancestry reconciled; both complete trees identical to previous published heads. #213 qualified source commit 5aaf6c39 tree 6d7c18b4ea168ddcc8dc0ab0e34fb6f5f21b0a28 unchanged by reconciliation 155c6d1f. No fifth implementation PR or merge this wave.
+
+## Remaining issue boundaries
+- #131: actual temporary empty-folder reproduction: empty folder deletion succeeds but no revision head/snapshot exists, restore expected v2 returns CanvasRevisionNotFound, state unchanged. This is a gap fixture, not a desired permanent rejection test. Two-connector acceptance from Wave59 retained; no empty-folder restoration implemented.
+- #118: existing account preference/provider/remember/forget and catalog tests pass. Global Model ID lacks the provider-filtered suggestions already present in board settings. Managed catalog/auto/entitlement resolution and live configured provider/rate-limit behavior still open. Source comparison only for this UI gap.
+- #115: Jazz desktop route restores reserved title row, drag region and WindowControls, omits original ConnectionIndicator. No verified native .app found in inspected worktree release bundle paths; no native runtime acceptance. Tauri Enable Sync remains excluded; Windows/Linux not tested.
+- #133: keep open until qualified exact merge; historical metadata import excluded by clean-start policy. Live OCR/model and designer prerequisites remain unchanged. No issue closure this wave.
+
+## Typewriter execution
+Ten initial parallel gpt-6-luna low-reasoning exact-copy workers and one separate corrective backport worker. All 11 exit codes and 20 outputs independently verified byte-for-byte and SHA-256. No worker built, tested, committed or pushed; central integration owns those actions. Verified manifests and exact specifications are in [handoffs](handoffs); test evidence is in [evidence](evidence).
+
+Publication note: the visibility review Markdown copy has one trailing space removed for Git whitespace hygiene. Original verified worker bytes and checksums remain preserved in the local packet; source files are unchanged.

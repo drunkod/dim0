@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {randomUUID as uid} from "node:crypto";
+import {mkdtemp,rm} from "node:fs/promises";
+import {join} from "node:path";
+import {tmpdir} from "node:os";
+import {createJazz,sqlite} from "jazz-tools/backend";
+import {app} from "@patchboard/jazz-schema";
+import privatePermissions from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
+import {createCanvasEntity,deleteCanvasEntity,getCanvasEntity} from "../src/canvas-entity-service.ts";
+import {restoreLatestNoteRevision,CanvasRevisionNotFound} from "../src/canvas-note-revisions.ts";
+process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
+test("fresh empty folder deletion has no restorable snapshot",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"wave60-folder-revision-"));
+  const server=await createJazz({app,permissions:privatePermissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  const boardId=uid(),actorId=uid(),viewer=uid(),id=uid();
+  try{
+    await server.db.insert(app.boards,{title:"Empty folder revision fixture",ownerId:actorId},{id:boardId}).wait({tier:"global"});
+    await server.db.insert(app.boardMembers,{boardId,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    const payload={id,graphUid:boardId,type:"note",version:1,label:{markdown:"Folder"},content:{markdown:""},style:{type:"folder"},properties:{}};
+    await createCanvasEntity(server.db,{boardId,actorId,kind:"node",payload});
+    assert.equal((await getCanvasEntity(server.db,boardId,viewer,id)).version,1);
+    await deleteCanvasEntity(server.db,{boardId,actorId,id,expectedVersion:1});
+    assert.equal(await getCanvasEntity(server.db,boardId,viewer,id),null);
+    const snapshot=async()=>Promise.all([app.canvasEntities,app.canvasNoteRevisionHeads,app.canvasNoteRevisions,app.canvasNoteRestoreReceipts].map(async table=>(await server.db.all(table.where({boardId}))).sort((a,b)=>a.id.localeCompare(b.id))));
+    const before=await snapshot();assert.ok(before.every(rows=>rows.length===0));
+    await assert.rejects(()=>restoreLatestNoteRevision(server.db,{boardId,actorId,id,expectedVersion:2,requestId:uid()}),CanvasRevisionNotFound);
+    assert.deepEqual(await snapshot(),before);
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
+});

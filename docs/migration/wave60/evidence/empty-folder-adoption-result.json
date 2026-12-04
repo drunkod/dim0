@@ -1,0 +1,15 @@
+{
+  "boardId": "3152f33e-f0ed-411e-b2d0-2833c2baf8ee",
+  "folderId": "2077aa12d9f848bdb31b2c0e8f6182a8",
+  "folderVersion": 1,
+  "childCount": 0,
+  "originalId": true,
+  "oneBoard": true,
+  "initialResponseLost": true,
+  "exactInitialReplay": true,
+  "profileRestart": true,
+  "independentMcp": true,
+  "viewerReload": true,
+  "sequenceOnlyTails": 0,
+  "oldRouteRedirect": true
+}
