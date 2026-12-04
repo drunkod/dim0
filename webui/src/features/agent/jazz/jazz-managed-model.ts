@@ -25,7 +25,8 @@ async function verifyScope(scope:JazzManagedScope,guard?:()=>Promise<void>){
   await guard?.()
 }
 class JazzManagedModelDenied extends Error{
-  constructor(readonly status:403|429){super("Managed model request failed ("+status+")");this.name="JazzManagedModelDenied"}
+  readonly status:403|429
+  constructor(status:403|429){super("Managed model request failed ("+status+")");this.status=status;this.name="JazzManagedModelDenied"}
 }
 /** Only authoritative managed HTTP denial is translated. Preserve the existing
  * reconciliation instruction and never display upstream error text. */

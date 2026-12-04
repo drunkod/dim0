@@ -36,7 +36,7 @@ test("identical 503s have different exact lease states after independent worker 
   let db=new DatabaseSync(file);
   const a={subjectId:uid(),accountId:uid()},b={subjectId:uid(),accountId:uid()};
   const admitted={},providerCalls=[];
-  const rows=()=>db.prepare(query).all();
+  const rows=()=>db.prepare(query).all().map(row=>({...row}));
   const run=(key,scope,r,action)=>runNativeAccountRequest(db,scope.subjectId,r,async lease=>{
     assert.ok(lease);admitted[key]=lease.id;
     assert.equal(isNativeAccountWorkActive(lease.id),true);
