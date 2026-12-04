@@ -1,7 +1,7 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest"
 const {identity}=vi.hoisted(()=>({identity:vi.fn()}))
 vi.mock("@/features/board/jazz/jazz-auth-client",()=>({currentJazzIdentity:identity}))
-import {createJazzManagedClient,discoverJazzManagedModels,disabledJazzManagedModels} from "./jazz-managed-model"
+import {createJazzManagedClient,discoverJazzManagedModels,disabledJazzManagedModels,jazzManagedFailureNotice} from "./jazz-managed-model"
 
 const scope={subjectId:"subject-a",accountId:"account-a"}
 const account={id:scope.subjectId,accountId:scope.accountId,name:"A"}
@@ -67,5 +67,31 @@ describe("Jazz managed model transport",()=>{
     fetcher.mockResolvedValueOnce(response({...scope,choices:[]}))
     await expect(createJazzManagedClient("auto",context).complete(messages,[])).rejects.toThrow()
     expect(fetcher).toHaveBeenCalledTimes(3)
+  })
+
+  it("maps only managed denial to sanitized UI notice, never to a fallback",async()=>{
+    for(const [status,notice] of [
+      [403,"Managed model access denied. Reload to reconcile the conversation before retrying."],
+      [429,"Managed model allowance exhausted. Reload to reconcile the conversation before retrying."],
+    ] as const){
+      fetcher.mockResolvedValueOnce(response({error:"private upstream detail"},status))
+      const error=await createJazzManagedClient("fixture-a",context).complete(messages,[]).catch(e=>e)
+      expect(jazzManagedFailureNotice(error)).toBe(notice)
+      expect(error.message).not.toContain("private upstream detail")
+    }
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(jazzManagedFailureNotice(Error("Managed model request failed (403)"))).toBeNull()
+  })
+  it("does not display a delayed denial after the authenticated identity changes",async()=>{
+    let release!:(r:Response)=>void
+    fetcher.mockImplementationOnce(()=>new Promise<Response>(resolve=>{release=resolve}))
+    const pending=createJazzManagedClient("fixture-a",context).complete(messages,[])
+    await vi.waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(1))
+    identity.mockResolvedValue({id:"subject-b",accountId:"account-b",name:"B"})
+    release(response({error:"private upstream detail"},429))
+    const error=await pending.catch(e=>e)
+    expect(error.message).toBe("Account changed")
+    expect(jazzManagedFailureNotice(error)).toBeNull()
+    expect(fetcher).toHaveBeenCalledTimes(1)
   })
 })

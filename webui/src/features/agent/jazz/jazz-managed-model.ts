@@ -24,6 +24,17 @@ async function verifyScope(scope:JazzManagedScope,guard?:()=>Promise<void>){
   if(!actual||!same(scope,{subjectId:actual.id,accountId:actual.accountId}))throw Error("Account changed")
   await guard?.()
 }
+class JazzManagedModelDenied extends Error{
+  constructor(readonly status:403|429){super("Managed model request failed ("+status+")");this.name="JazzManagedModelDenied"}
+}
+/** Only authoritative managed HTTP denial is translated. Preserve the existing
+ * reconciliation instruction and never display upstream error text. */
+export function jazzManagedFailureNotice(error:unknown):string|null{
+  if(!(error instanceof JazzManagedModelDenied))return null
+  return error.status===403
+    ?"Managed model access denied. Reload to reconcile the conversation before retrying."
+    :"Managed model allowance exhausted. Reload to reconcile the conversation before retrying."
+}
 export function jazzManagedModelAvailable(model:string,caps:JazzManagedModelCapabilities){
   return model==="auto"?caps.auto&&caps.models.length>0:caps.models.includes(model)
 }
@@ -55,7 +66,11 @@ export function createJazzManagedClient(model:string,context:JazzManagedModelCon
     if(new TextEncoder().encode(body).byteLength>262144)throw Error("Managed model request too large")
     const r=await fetch(root+"complete",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
       headers:{...headers(fixed),"content-type":"application/json"},body})
-    if(!r.ok)throw Error("Managed model request failed ("+r.status+")")
+    if(!r.ok){
+      await verifyScope(fixed,context.verify)
+      if(r.status===403||r.status===429)throw new JazzManagedModelDenied(r.status)
+      throw Error("Managed model request failed ("+r.status+")")
+    }
     const result=responseSchema.parse(await r.json())
     await verifyScope(fixed,context.verify)
     if(!same(fixed,result))throw Error("Account changed")

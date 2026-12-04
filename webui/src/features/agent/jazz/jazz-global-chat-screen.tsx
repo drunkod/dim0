@@ -21,6 +21,7 @@ import { jazzThreadMessagesFromWire, readScopedJazzThread, sendJournaledJazzComm
 import { createGlobalThread, listGlobalThreads, recoverGlobalThreads, runGlobalTurn, verifyGlobalScope, type GlobalThread } from "./jazz-global-turn"
 import { JazzModelIdInput } from "./jazz-model-id-input"
 import {JazzModelRouting} from "./jazz-managed-model-settings"
+import {jazzManagedFailureNotice} from "./jazz-managed-model"
 import {useJazzManagedModels} from "./use-jazz-managed-models"
 import { jazzModelStorageKey, jazzModelAvailable, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
 
@@ -204,7 +205,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
         if(alive.current&&selectedRef.current===frozenId)setView(current=>current?.id===frozenId&&current.version>record.thread.version?current:
           {id:frozenId,messages:jazzThreadMessagesFromWire(record.messages,scope,frozenId),version:record.thread.version,attachedBoardId:record.thread.attachedBoardId??null})
       }
-    }catch{if(alive.current){setFailureNotice("Turn interrupted. Reload to reconcile a saved conversation command before retrying.")}}
+    }catch(error){if(alive.current){setFailureNotice(jazzManagedFailureNotice(error)??"Turn interrupted. Reload to reconcile a saved conversation command before retrying.")}}
     finally{busy.current=false;if(alive.current){setPending(false);setPartial(null);refresh()}}
   }
   async function changeThread(kind:"rename"|"delete"){

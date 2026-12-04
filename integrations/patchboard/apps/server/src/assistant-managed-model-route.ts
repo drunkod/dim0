@@ -1,4 +1,5 @@
 import {z} from "zod";
+import type {AccountWorkLease} from "./account-adapters/account-deletion-fence.ts";
 
 export type ManagedModelScope={subjectId:string;accountId:string};
 const id=z.string().min(1).max(256).regex(/^[A-Za-z0-9._:/-]+$/);
@@ -25,6 +26,18 @@ export class ManagedModelPortError extends Error{
   constructor(readonly status:429|503){super("Managed model unavailable");}
 }
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{"cache-control":"no-store","referrer-policy":"no-referrer"}});
+// This server-only marker is never serialized into headers or JSON. It binds
+// a terminal no-dispatch response to the original request AND admitted lease
+// object. A copied response, a new lease, or an identical client error cannot
+// manufacture or replay it. Only the unbound production branch issues it.
+const unboundRejections=new WeakMap<Response,{request:Request;lease:AccountWorkLease}>();
+export function consumeUnboundManagedModelRejection(request:Request,response:Response,lease:AccountWorkLease):boolean{
+  const proof=unboundRejections.get(response);
+  if(!proof||proof.request!==request||proof.lease!==lease||response.status!==503||
+    request.method!=="POST"||new URL(request.url).pathname!=="/patchboard-private/api/assistant-model/complete")return false;
+  unboundRejections.delete(response);
+  return true;
+}
 const maxBytes=262144;
 async function boundedBody(request:Request){
   if(Number(request.headers.get("content-length")||0)>maxBytes||!request.body)throw Error("Invalid input");
@@ -50,7 +63,7 @@ async function available(port:ManagedModelPort|undefined,scope:ManagedModelScope
 }
 /** The caller must have already resolved the verified Better Auth subject and
  * its canonical Jazz account. Header values are NOT authentication. */
-export async function assistantManagedModelRequest(request:Request,scope:ManagedModelScope,port?:ManagedModelPort):Promise<Response>{
+export async function assistantManagedModelRequest(request:Request,scope:ManagedModelScope,port?:ManagedModelPort,admission?:AccountWorkLease|null):Promise<Response>{
   const url=new URL(request.url);
   if(request.headers.get("x-expected-account-id")!==scope.accountId||
     request.headers.get("x-expected-subject-id")!==scope.subjectId)return json({error:"ACCOUNT_CHANGED"},403);
@@ -61,7 +74,11 @@ export async function assistantManagedModelRequest(request:Request,scope:Managed
   if(url.pathname!=="/patchboard-private/api/assistant-model/complete")return json({error:"Not found"},404);
   if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
   if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
-  if(!port)return json({error:"MANAGED_MODEL_UNAVAILABLE"},503);
+  if(!port){
+    const response=json({error:"MANAGED_MODEL_UNAVAILABLE"},503);
+    if(admission&&admission.subjectId===scope.subjectId)unboundRejections.set(response,{request,lease:admission});
+    return response;
+  }
   let input:Input;
   try{input=inputSchema.parse(await boundedBody(request));}
   catch{return json({error:"INVALID_MODEL_REQUEST"},400);}

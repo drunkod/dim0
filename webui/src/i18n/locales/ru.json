@@ -139,6 +139,8 @@
   "Board title could not be saved. Retry or reopen the title.": "Не удалось сохранить название доски. Повторите попытку или откройте поле названия заново.",
   "Rename board": "Переименовать доску",
   "Managed models are not available for Jazz accounts yet.": "Управляемые модели пока недоступны для аккаунтов Jazz.",
+  "Managed model access denied. Reload to reconcile the conversation before retrying.": "Доступ к управляемой модели запрещён. Перезагрузите страницу для сверки состояния диалога перед повторной попыткой.",
+  "Managed model allowance exhausted. Reload to reconcile the conversation before retrying.": "Лимит управляемой модели исчерпан. Перезагрузите страницу для сверки состояния диалога перед повторной попыткой.",
   "Model routing": "Выбор способа подключения модели",
   "Bring your own key": "Свой ключ провайдера",
   "Managed auto": "Управляемая модель (авто)",

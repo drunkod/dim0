@@ -6,6 +6,7 @@ import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
 import {emptyFolderRevisionProof} from "./helpers/empty-folder-revision-proof.mjs";
 import {nestedRevisionProof} from "./helpers/wave74-nested-revision-proof.mjs";
 import {managedModelProof} from "./helpers/wave75-managed-model-proof.mjs";
+import {managedDenialProof} from "./helpers/wave76-managed-denial-proof.mjs";
 import {modelSettingsParityProof} from "./helpers/model-settings-parity-proof.mjs";
 import {topicSubscriptionProof} from "./helpers/topic-subscription-proof.mjs";
 import {topicMutationProof} from "./helpers/topic-mutation-proof.mjs";
@@ -116,6 +117,7 @@ const wave51GlobalOnly=process.argv.includes("--wave51-global-only");
 const wave64Attached=process.argv.includes("--wave64-attached-trace")||process.argv.includes("--wave64-combined");
 const wave66Newsletter=process.argv.includes("--wave66-newsletter-actions");
 const wave75Managed=process.argv.includes("--wave75-managed-model");
+const wave76Denial=process.argv.includes("--wave76-managed-denial");
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -1479,7 +1481,10 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave75Managed){
+    if(wave76Denial){
+      stage="Wave76 managed tier and quota denial";
+      await managedDenialProof({owner,board,origin,api,save});
+    }else if(wave75Managed){
       stage="Wave75 managed board/global chat and newsletter Mapify";
       await managedModelProof({owner,board,origin,api,save,fixture:newsletterFixture});
     }else if(process.argv.includes("--wave74-nested-revision")){

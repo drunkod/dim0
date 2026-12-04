@@ -30,6 +30,7 @@ import { emptyJazzModelSettings, jazzModelAvailable, jazzModelStorageKey, loadJa
 import { createJazzWebTools, discoverJazzWebCapabilities, disabledJazzWebCapabilities, emptyJazzWebSettings, loadJazzWebSettings, saveJazzWebSettings, type JazzWebSettings } from "./jazz-web-services"
 import { JazzModelIdInput } from "./jazz-model-id-input"
 import {JazzModelRouting} from "./jazz-managed-model-settings"
+import {jazzManagedFailureNotice} from "./jazz-managed-model"
 import {useJazzManagedModels} from "./use-jazz-managed-models"
 import { captureJazzViewportImage } from "./jazz-viewport-vision"
 import { isVisionBoardContextEnabled } from "../local/vision-context-flag"
@@ -442,8 +443,8 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       await persist()
       if (isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setNotice(answer ? "" : "Turn ended without a final answer")
       if(writable && answer)await maybeAutoLabelJazzBoard(boardId,[...repoMessages,user,assistant],llm,verifyAccount)
-    } catch {
-      if (alive.current && generation.current===turnGeneration && isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setNotice("Turn interrupted. Reload to reconcile a saved conversation command before retrying.")
+    } catch (error) {
+      if (alive.current && generation.current===turnGeneration && isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setNotice(jazzManagedFailureNotice(error)??"Turn interrupted. Reload to reconcile a saved conversation command before retrying.")
     } finally {
       active.current = false
       if (alive.current && generation.current===turnGeneration) {
