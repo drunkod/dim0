@@ -44,6 +44,8 @@ import {navigateStyled} from "./helpers/styled-navigation.mjs";
 import {canvasPageTransportProof} from "./helpers/canvas-page-transport-proof.mjs";
 import {scopedCanvasDiscoveryProof} from "./helpers/scoped-canvas-discovery-proof.mjs";
 import {threadRetryProof} from "./helpers/thread-retry-proof.mjs";
+import {globalChatProof} from "./helpers/global-chat-proof.mjs";
+import {wave50WidgetJourney} from "./helpers/wave50-widget-journey.mjs";
 import {canvasPaginationProof} from "./helpers/canvas-pagination-proof.mjs";
 import {answerDiagramFollowupProof} from "./helpers/answer-diagram-followup-proof.mjs";
 import {selectionDrawProof} from "./helpers/selection-draw-proof.mjs";
@@ -86,6 +88,8 @@ const sharedMiniAppState=process.argv.includes("--shared-mini-app-state");
 const offlineNoteConflict=process.argv.includes("--offline-note-conflict");
 const offlineNote=process.argv.includes("--offline-note")||offlineNoteConflict;
 const threadRetry=process.argv.includes("--thread-retry");
+const wave50Closeout=process.argv.includes("--wave50-closeout");
+const globalChat=wave50Closeout||process.argv.includes("--wave50-global");
 const rowEditing=process.argv.includes("--row-editing");
 const assistant=process.argv.includes("--assistant");
 const uiRegressions=process.argv.includes("--ui-regressions");
@@ -238,7 +242,7 @@ async function account(role,persistent=false){
   const identity=await diagnostics.step(page,role+" signup: verify signed-in identity",null,async()=>{
     const result=(await api(page,"me")).body;assert.ok(result.signedIn);return result;
   });
-  const credential=threadRetry&&persistent?(await cdp.send("WebAuthn.getCredentials",authenticator)).credentials[0]:undefined;
+  const credential=(threadRetry&&persistent||globalChat&&role==="Owner")?(await cdp.send("WebAuthn.getCredentials",authenticator)).credentials[0]:undefined;
   return {context,page,identity,userDataDir,credential};
 }
 async function restartOwnerProfile(owner,offline=false){
@@ -1420,7 +1424,23 @@ try{
     stage="three-client passive note";
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
-    if(threadRetry)await threadRetryProof({owner,browser,board,origin,api,save,restartOwner:()=>restartOwnerProfile(owner)});
+    if(wave50Closeout){
+      const results=[];
+      const run=async(name,fn)=>{
+        stage="Wave 50 "+name;
+        try{await fn();results.push({name,passed:true});}
+        catch(error){results.push({name,passed:false,error:safeException(error)});console.error("WAVE50_JOURNEY_FAILURE",name,JSON.stringify(safeException(error)));}
+      };
+      await run("global",async()=>globalChatProof({owner,browser,board,origin,api,save,foreign:await account("Foreign global account")}));
+      await run("widget",async()=>wave50WidgetJourney({owner,viewer:await account("Historical Widget Viewer"),board,origin,api,authorize,connect,success}));
+      await run("compact",async()=>compactAssistantProof({owner,board,origin,authorize,connect,success,save,evidence}));
+      const summary={browser:helium?"Helium":"Chromium",results};
+      await save("wave50-closeout-result",summary);
+      await writeFile(join(evidence,"diagnostics","wave50-closeout-result.json"),JSON.stringify(summary,null,2));
+      assert.ok(results.every(r=>r.passed),JSON.stringify(results));
+    }else if(globalChat)await globalChatProof({owner,browser,board,origin,api,save,foreign:await account("Foreign global account")});
+    else if(process.argv.includes("--wave50-widget"))await wave50WidgetJourney({owner,viewer:await account("Historical Widget Viewer"),board,origin,api,authorize,connect,success});
+    else if(threadRetry)await threadRetryProof({owner,browser,board,origin,api,save,restartOwner:()=>restartOwnerProfile(owner)});
     else if(process.argv.includes("--native-trading-attachment"))await nativeTradingAttachmentProof({owner,board,origin,save,evidence,diagnostics});
     else if(process.argv.includes("--native-preview"))await nativePreviewProof({owner,board,origin,save,evidence,diagnostics});
     else if(process.argv.includes("--canvas-pagination"))await runPaginationFixture(owner,board);

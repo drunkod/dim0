@@ -37,10 +37,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** Send a journaled POST with identity checks around every attempt. */
-async function sendJournaledRequest<T>(path: string, body: string, verify: () => Promise<void>): Promise<T> {
+async function sendJournaledRequest<T>(path: string, body: string, verify: () => Promise<void>, accountId: string): Promise<T> {
   const send = async () => {
     await verify()
-    const response = await fetch(path, { method: "POST", body, credentials: "same-origin", cache: "no-store", redirect: "error", headers: { Accept: "application/json", "Content-Type": "application/json" } })
+    const response = await fetch(path, { method: "POST", body, credentials: "same-origin", cache: "no-store", redirect: "error", headers: { Accept: "application/json", "Content-Type": "application/json", "X-Expected-Account-Id": accountId } })
     await verify()
     return response
   }
@@ -136,7 +136,7 @@ export async function sendJournaledJazzCommand(scope: JazzChatScope, command: Ja
   }
   await verify()
   const path = entry.command.change.kind === "create" ? ROOT : `${ROOT}/mutate`
-  const send=()=>sendJournaledRequest<MutationResult>(path, entry.body, verify)
+  const send=()=>sendJournaledRequest<MutationResult>(path, entry.body, verify, entry.accountId)
   const lock="sashai-thread:"+[entry.subjectId,entry.accountId,entry.boardId,entry.threadId].map(encodeURIComponent).join(":")
   const result = navigator.locks ? await navigator.locks.request(lock,send) : await send()
   if (!validThread(result.thread) || result.thread.threadId !== entry.threadId || result.thread.scopeKey!==scope.boardId || result.thread.version!==("expectedVersion" in entry.command?entry.command.expectedVersion+1:1) || result.thread.deleted!==(entry.command.change.kind==="delete") || typeof result.replayed !== "boolean") throw new Error("Invalid assistant thread response")

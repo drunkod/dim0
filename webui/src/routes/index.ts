@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router"
 import { RootLayout } from "./root-layout"
 import { ChatScreen } from "@/features/agent/screens/chat-screen"
+import { JazzGlobalChatScreen } from "@/features/agent/jazz/jazz-global-chat-screen"
 import { BoardScreen } from "@/features/board/screens/board-screen"
 import { CaptureSpikePage } from "@/features/dev/capture-spike"
 import { SigninPage } from "@/features/signin/screens/sign-in"
@@ -201,17 +202,17 @@ export const NewChatUrl = "/chats"
 const chatsIndexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: NewChatUrl,
-  beforeLoad: requireVerifiedAuth,
-  component: ChatScreen,
+  beforeLoad: requireBoardAuth,
+  errorComponent: import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? JazzSessionUnavailable : undefined,
+  component: import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? JazzGlobalChatScreen : ChatScreen,
 })
 
 // /chats/:id (protected)
 export const ChatUrl = "/chats/$id"
 const chatRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: ChatUrl,
-  beforeLoad: requireVerifiedAuth,
-  component: ChatScreen,
+  getParentRoute: () => chatsIndexRoute,
+  path: "/$id",
+  component: () => null,
 })
 
 // /boards (protected)
@@ -443,8 +444,7 @@ const routeTree = rootRoute.addChildren([
   resetPasswordRoute,
   indexRoute,
   homeRoute,
-  chatsIndexRoute,
-  chatRoute,
+  chatsIndexRoute.addChildren([chatRoute]),
   dashboardRoute,
   boardRoute.addChildren([sheetRoute, codeSandboxRoute, widgetRoute, miniAppRoute, appletRoute]),
   subscriptionsRoute,

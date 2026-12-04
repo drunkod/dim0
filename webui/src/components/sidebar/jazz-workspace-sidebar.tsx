@@ -138,6 +138,7 @@ export function JazzWorkspaceSidebar() {
           <SidebarGroupLabel>{t("Workspace")}</SidebarGroupLabel>
           <SidebarGroupContent><SidebarMenu>
             <SidebarMenuItem><SidebarMenuButton onClick={goBoards} isActive={pathname==="/boards"}>{t("Boards")}</SidebarMenuButton></SidebarMenuItem>
+            {session && <SidebarMenuItem><SidebarMenuButton onClick={() => {setOpenMobile(false); void navigate({to:"/chats"})}} isActive={pathname==="/chats" || pathname.startsWith("/chats/")}>{t("New chat")}</SidebarMenuButton></SidebarMenuItem>}
             <SidebarMenuItem><SidebarMenuButton onClick={() => { setOpenMobile(false); void navigate({to:"/local"}) }} isActive={pathname==="/local" || pathname==="/local/"}>{t("Local boards")}</SidebarMenuButton></SidebarMenuItem>
             <SidebarMenuItem><SidebarMenuButton onClick={() => { setOpenMobile(false); void navigate({to:"/install"}) }} isActive={pathname==="/install" || pathname==="/install/"}><InstallAppIcon />{t("Install app")}</SidebarMenuButton></SidebarMenuItem>
             {session && <SidebarMenuItem><SidebarMenuButton onClick={() => { setOpenMobile(false); void navigate({to:"/settings"}) }} isActive={pathname==="/settings"}>

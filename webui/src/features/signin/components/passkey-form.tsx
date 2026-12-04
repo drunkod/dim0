@@ -9,9 +9,10 @@ import { continueJazzOAuth, createJazzAccount, currentJazzIdentity, readPendingJ
 function enterWorkspace() {
   if (continueJazzOAuth()) return
   const destination = new URLSearchParams(location.search).get("next")
-  if (!readPendingJazzInvitation() && destination?.startsWith("/boards/")) {
+  const allowedDestination = (path: string) => path.startsWith("/boards/") || path === "/chats" || path.startsWith("/chats/")
+  if (!readPendingJazzInvitation() && destination?.startsWith("/") && !destination.startsWith("//")) {
     const target = new URL(destination, location.origin)
-    if (target.origin === location.origin && target.pathname.startsWith("/boards/")) {
+    if (target.origin === location.origin && allowedDestination(target.pathname)) {
       location.replace(target.href)
       return
     }

@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {expect} from "@playwright/test";
+import {navigateStyled} from "./styled-navigation.mjs";
+
+export async function globalChatProof({owner,browser,board,origin,api,save,foreign}){
+  const p=owner.page,opt={timeout:30000},root="assistant/threads",provider="https://api.openai.com/v1/chat/completions";
+  const boardId=randomUUID(),other=randomUUID(),sentinel="Board transcript remains private",question="Wave 50 global question",answer="Wave 50 global response";
+  const read=async(page,id)=>{const r=await api(page,root+"/read?thread_id="+id);assert.equal(r.status,200);return r.body;};
+  await api(p,root,{threadId:boardId,scopeKey:board,label:"Board thread",requestId:randomUUID()}).then(r=>assert.equal(r.status,200));
+  await api(p,root+"/mutate",{threadId:boardId,expectedVersion:1,requestId:randomUUID(),change:{kind:"merge",messages:[{id:randomUUID(),role:"user",chatUid:boardId,content:{markdown:sentinel},properties:{}}]}}).then(r=>assert.equal(r.status,200));
+  const boardBefore=await read(p,boardId);
+  await api(p,root,{threadId:other,scopeKey:"global",label:"Other global",requestId:randomUUID()}).then(r=>assert.equal(r.status,200));
+  const otherBefore=await read(p,other);
+  await navigateStyled(p,origin+"/boards");
+  await p.getByRole("button",{name:"Toggle Sidebar",exact:true}).click();
+  await p.getByRole("button",{name:"New chat",exact:true}).click();
+  await expect(p).toHaveURL(origin+"/chats",opt);
+  await expect(p.getByRole("heading",{name:"Global chat",exact:true})).toBeVisible(opt);
+  await p.getByRole("button",{name:"Model settings",exact:true}).click();
+  await p.getByLabel("Model ID",{exact:true}).fill("fixture-model");
+  await p.getByLabel("Provider API key",{exact:true}).fill("synthetic-test-key");
+  await p.getByRole("button",{name:"Done",exact:true}).click();
+  let release,arrive,requests=0;
+  const gate=new Promise(resolve=>{release=resolve});
+  const started=new Promise(resolve=>{arrive=resolve});
+  await p.route(provider,async route=>{
+    const body=route.request().postDataJSON();requests++;
+    assert.ok(!body.tools?.length);assert.ok(!JSON.stringify(body.messages).includes(board));
+    assert.ok(!JSON.stringify(body.messages).includes(sentinel));assert.equal(body.messages.at(-1).content,question);
+    arrive();await gate;
+    const chunk=(delta,finish_reason=null)=>({id:"global",object:"chat.completion.chunk",created:0,model:"fixture-model",choices:[{index:0,delta,finish_reason}]});
+    await route.fulfill({contentType:"text/event-stream",body:"data: "+JSON.stringify(chunk({role:"assistant",content:answer}))+"\n\ndata: "+JSON.stringify(chunk({},"stop"))+"\n\ndata: [DONE]\n\n"});
+  });
+  let secondary;
+  try{
+    await p.getByLabel("Ask anything...").fill(question);await p.getByRole("button",{name:"Send",exact:true}).click();
+    await Promise.race([started,new Promise((_,no)=>setTimeout(()=>no(Error("Global provider did not start")),30000))]);
+    const id=new URL(p.url()).pathname.split("/").at(-1);assert.match(id,/^[0-9a-f-]{36}$/);
+    const picker=p.getByRole("combobox",{name:"Conversation",exact:true});await expect(picker).toHaveValue(id,opt);
+    await picker.selectOption(other);await expect(picker).toHaveValue(other,opt);
+    await expect(p.getByRole("log")).not.toContainText(question);
+    release();
+    await expect.poll(async()=> (await read(p,id)).messages.map(m=>m.content.markdown),opt).toEqual([question,answer]);
+    assert.deepEqual(await read(p,other),otherBefore);assert.deepEqual(await read(p,boardId),boardBefore);
+    await picker.selectOption(id);await expect(p.getByRole("log")).toContainText(answer,opt);
+    await navigateStyled(p,origin+"/chats/"+id);await expect(p.getByRole("log")).toContainText(answer,opt);
+    const committed=await read(p,id);assert.equal(committed.thread.version,3);assert.equal(requests,1);
+    assert.ok(owner.credential);
+    secondary=await browser.newContext({viewport:{width:1192,height:756},ignoreHTTPSErrors:true,serviceWorkers:"block"});
+    await secondary.route("**/*",route=>{const u=new URL(route.request().url());return u.origin===origin||["data:","blob:"].includes(u.protocol)?route.continue():route.abort();});
+    const p2=await secondary.newPage(),cdp=await secondary.newCDPSession(p2);
+    await cdp.send("WebAuthn.enable");
+    const auth=await cdp.send("WebAuthn.addVirtualAuthenticator",{options:{protocol:"ctap2",transport:"internal",hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+    await cdp.send("WebAuthn.addCredential",{...auth,credential:owner.credential});
+    await navigateStyled(p2,origin+"/signin?next="+encodeURIComponent("/chats/"+id));
+    await p2.getByRole("button",{name:"Sign in with passkey",exact:true}).click();
+    await expect(p2).toHaveURL(origin+"/chats/"+id,opt);
+    await expect(p2.getByRole("log")).toContainText(answer,opt);
+    assert.deepEqual(await read(p2,id),committed);
+    await navigateStyled(foreign.page,origin+"/chats/"+id);
+    await expect(foreign.page.getByRole("status")).toContainText("Conversation unavailable",opt);
+    await expect(foreign.page.getByRole("log")).not.toContainText(answer);
+    assert.equal((await api(foreign.page,root+"/read?thread_id="+id)).status,404);
+    p2.once("dialog",d=>d.accept("Renamed global"));
+    await p2.getByRole("button",{name:"Rename",exact:true}).click();
+    await expect.poll(async()=> (await read(p2,id)).thread.label,opt).toBe("Renamed global");
+    p2.once("dialog",d=>d.accept());await p2.getByRole("button",{name:"Delete",exact:true}).click();
+    await expect(p2).toHaveURL(origin+"/chats",opt);
+    await navigateStyled(p,origin+"/chats");await expect(p.getByRole("combobox",{name:"Conversation",exact:true}).locator('option[value="'+id+'"]')).toHaveCount(0,opt);
+    assert.deepEqual(await read(p,boardId),boardBefore);
+    await save("global-chat-result",{globalCreated:true,switchedWhileStreaming:true,originVersion:3,oneProviderCall:true,boardUnchanged:true,otherThreadUnchanged:true,independentPasskey:true,foreignDenied:true,rename:true,delete:true,homeSidebar:true,scriptedProvider:true});
+    console.log("GLOBAL_CHAT_BROWSER_PASS");
+  }finally{release();await secondary?.close().catch(()=>{});}
+}

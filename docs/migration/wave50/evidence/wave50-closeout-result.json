@@ -1,0 +1,17 @@
+{
+  "browser": "Helium",
+  "results": [
+    {
+      "name": "global",
+      "passed": true
+    },
+    {
+      "name": "widget",
+      "passed": true
+    },
+    {
+      "name": "compact",
+      "passed": true
+    }
+  ]
+}

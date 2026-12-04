@@ -31,7 +31,8 @@ export function RootLayout() {
   const localWorkspaceRoute = pathname === "/" || pathname === "/local" || pathname.startsWith("/local/") || (!desktop && (pathname === "/install" || pathname === "/install/"))
   const accountRoute = /^\/(signin|signup|jazz-signin)\/?$/.test(pathname)
   const offlineRoute = pathname === "/offline" || pathname.startsWith("/offline/")
-  const jazzRoute = offlineRoute || accountRoute || localWorkspaceRoute ||
+  const chatRoute = pathname === "/chats" || pathname.startsWith("/chats/")
+  const jazzRoute = chatRoute || offlineRoute || accountRoute || localWorkspaceRoute ||
     pathname.startsWith("/shared-view/") || pathname.startsWith("/share/join/") || pathname.startsWith("/jazz-invite/") ||
     pathname === "/boards" || pathname.startsWith("/boards/") ||
     pathname === "/settings" || pathname === "/settings/"
@@ -42,7 +43,7 @@ export function RootLayout() {
         <StyleDefaultsProvider>
           <JazzLocaleBootstrap active={!accountRoute&&!offlineRoute} pathname={pathname} />
           <div className="relative h-dvh w-full overflow-hidden bg-background">
-            {!accountRoute && (localWorkspaceRoute || pathname === "/boards" || pathname.startsWith("/boards/") || pathname === "/settings" || pathname === "/settings/") ?
+            {!accountRoute && (chatRoute || localWorkspaceRoute || pathname === "/boards" || pathname.startsWith("/boards/") || pathname === "/settings" || pathname === "/settings/") ?
               <JazzWorkspace pathname={pathname} desktop={desktop} /> :
               desktop ? (
                 <div className="flex h-full min-h-0 flex-col">

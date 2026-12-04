@@ -34,7 +34,7 @@ import {
 export function useHarnessSurfaceFromUrl(local = false): void {
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const params = useParams({ strict: false }) as { noteId?: string }
+  const params = useParams({ strict: false }) as { noteId?: string; id?: string; boardId?: string }
   const noteId = params.noteId
   const kind = nodeSurfaceKindFromPath(pathname)
 
@@ -72,5 +72,5 @@ export function useHarnessSurfaceFromUrl(local = false): void {
     if (current !== null) {
       useBoardAppStore.setState({ activeNodeSurface: null })
     }
-  }, [noteId, kind])
+  }, [noteId, kind, params.id, params.boardId])
 }

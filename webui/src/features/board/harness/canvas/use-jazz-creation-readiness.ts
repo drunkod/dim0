@@ -47,5 +47,7 @@ export function useJazzCreationReadiness(enabled: boolean, boardId: string | nul
 
   const allowed = !enabled || (!!boardId && hydratedScope === scope && canEdit &&
     (role === "owner" || role === "member"))
-  return { allowed, isCurrentScope, markHydrated, clearHydrated, canCreateNow }
+  // Viewer hydration is sufficient for read-only surfaces; it is not edit permission.
+  const surfaceReady = !enabled || (!!boardId && hydratedScope === scope && role !== null)
+  return { allowed, surfaceReady, isCurrentScope, markHydrated, clearHydrated, canCreateNow }
 }

@@ -696,6 +696,7 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
             tool={effectiveTool}
             ready={ready}
             noteCreationAllowed={jazzCreation.allowed}
+            surfaceReady={jazzCreation.surfaceReady}
             viewMode={viewMode}
             canCollab={!local}
             arrowDefaults={arrowDefaults}
@@ -718,6 +719,7 @@ type InnerProps = {
   tool: string
   ready: boolean
   noteCreationAllowed: boolean
+  surfaceReady: boolean
   viewMode: "board" | "files" | "list"
   canCollab: boolean
   arrowDefaults: ArrowToolDefaults
@@ -735,6 +737,7 @@ function HarnessCanvasInner({
   tool,
   ready,
   noteCreationAllowed,
+  surfaceReady,
   viewMode,
   canCollab,
   arrowDefaults,
@@ -890,7 +893,7 @@ function HarnessCanvasInner({
           </div>
         </>
       )}
-      <NodeSurfaceHost />
+      <NodeSurfaceHost hydrationReady={surfaceReady} jazzMode={jazzMode} />
       <SlidesSheet />
       <PresentationOverlay />
     </>
