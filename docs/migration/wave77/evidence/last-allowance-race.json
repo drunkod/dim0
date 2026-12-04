@@ -1,0 +1,54 @@
+{
+  "commit": "cf515c51e86f915259f65d9f18111ca352ad893f",
+  "tree": "0143b9f2532762fe89c5b6e93914021ebc536098",
+  "observed": {
+    "winner": {
+      "runId": "00000000-0000-4000-8000-000000000009",
+      "status": 200,
+      "providerCalls": 1
+    },
+    "loser": {
+      "runId": "00000000-0000-4000-8000-00000000000a",
+      "status": 429,
+      "providerCalls": 0
+    },
+    "acceptedUnits": 10,
+    "counters": [
+      {
+        "window": "day",
+        "bucket": "2026-12-05",
+        "count": 10
+      },
+      {
+        "window": "minute",
+        "bucket": "2026-12-05T12:00",
+        "count": 11
+      },
+      {
+        "window": "month",
+        "bucket": "2026-12",
+        "count": 10
+      }
+    ],
+    "refusedRetry": 429,
+    "replayedWinner": 200,
+    "afterRetryCounters": [
+      {
+        "window": "day",
+        "bucket": "2026-12-05",
+        "count": 10
+      },
+      {
+        "window": "minute",
+        "bucket": "2026-12-05T12:00",
+        "count": 12
+      },
+      {
+        "window": "month",
+        "bucket": "2026-12",
+        "count": 10
+      }
+    ],
+    "unchangedOtherAccount": true
+  }
+}

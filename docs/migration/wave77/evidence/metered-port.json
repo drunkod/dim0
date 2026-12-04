@@ -1,0 +1,11 @@
+{
+  "commit": "cf515c51e86f915259f65d9f18111ca352ad893f",
+  "tree": "0143b9f2532762fe89c5b6e93914021ebc536098",
+  "observed": {
+    "accountAUnits": 10,
+    "accountBUnits": 3,
+    "providerCalls": 14,
+    "refusedDispatches": 0,
+    "unboundDispatched": false
+  }
+}

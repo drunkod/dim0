@@ -1,0 +1,72 @@
+{
+  "commit": "cf515c51e86f915259f65d9f18111ca352ad893f",
+  "tree": "0143b9f2532762fe89c5b6e93914021ebc536098",
+  "observed": {
+    "initialStatuses": [
+      200,
+      200
+    ],
+    "initialWorkerPids": [
+      67139,
+      67140
+    ],
+    "restartWorkerPid": 67145,
+    "accountA": {
+      "units": 1,
+      "runs": [
+        {
+          "runId": "00000000-0000-4000-8000-000000000001",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        }
+      ],
+      "counters": [
+        {
+          "window": "day",
+          "bucket": "2026-12-05",
+          "count": 1
+        },
+        {
+          "window": "minute",
+          "bucket": "2026-12-05T12:00",
+          "count": 1
+        },
+        {
+          "window": "month",
+          "bucket": "2026-12",
+          "count": 1
+        }
+      ]
+    },
+    "accountB": {
+      "units": 1,
+      "runs": [
+        {
+          "runId": "00000000-0000-4000-8000-000000000001",
+          "acceptedAt": 1796472001000,
+          "expiresAt": 1796475601000
+        }
+      ],
+      "counters": [
+        {
+          "window": "day",
+          "bucket": "2026-12-05",
+          "count": 1
+        },
+        {
+          "window": "minute",
+          "bucket": "2026-12-05T12:00",
+          "count": 1
+        },
+        {
+          "window": "month",
+          "bucket": "2026-12",
+          "count": 1
+        }
+      ]
+    },
+    "providerCallsBeforeRestart": 2,
+    "providerCallsAfterRestart": 1,
+    "independentOtherAccount": true
+  }
+}
