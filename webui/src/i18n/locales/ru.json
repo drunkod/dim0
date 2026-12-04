@@ -40,6 +40,7 @@
   "No attached board": "Без доски",
   "Board attachment unavailable": "Прикреплённая доска недоступна",
   "Remove attachment": "Удалить вложение",
+  "Board tools use your current Jazz permissions.": "Инструменты доски используют ваши текущие права доступа Jazz.",
   "Read-only board context for this turn": "Контекст доски для этого запроса, только чтение",
   "Ask anything...": "Спросите что угодно...",
   "Conversation unavailable": "Разговор недоступен",

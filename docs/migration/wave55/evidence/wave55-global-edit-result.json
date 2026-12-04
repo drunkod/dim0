@@ -1,0 +1,56 @@
+{
+  "boardId": "01a23fc8-428a-7330-b049-ab5b8339b99b",
+  "entityId": "cdb26d19-c6b0-4b22-9b59-0ad558e36dfd",
+  "versionBefore": 1,
+  "versionAfter": 2,
+  "writerMatches": true,
+  "bodyMatches": true,
+  "patches": 1,
+  "independentMcp": true,
+  "viewerReadOnly": true,
+  "detachedBeforeDispatch": true,
+  "unrelatedUnchanged": true,
+  "scriptedProvider": true,
+  "requests": [
+    {
+      "mode": "edit",
+      "tools": [
+        "edit_note",
+        "get_canvas_entity"
+      ]
+    },
+    {
+      "mode": "edit",
+      "tools": [
+        "edit_note",
+        "get_canvas_entity"
+      ]
+    },
+    {
+      "mode": "edit",
+      "tools": [
+        "edit_note",
+        "get_canvas_entity"
+      ]
+    },
+    {
+      "mode": "viewer",
+      "tools": [
+        "get_canvas_entity"
+      ]
+    },
+    {
+      "mode": "viewer",
+      "tools": [
+        "get_canvas_entity"
+      ]
+    },
+    {
+      "mode": "held",
+      "tools": [
+        "edit_note",
+        "get_canvas_entity"
+      ]
+    }
+  ]
+}

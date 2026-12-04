@@ -17,6 +17,7 @@ import { createCanvasLink, createLinkInput } from "./canvas-link-create.ts";
 import { groupCanvasEntities, groupCanvasInput, canvasGroupIdentity } from "./canvas-group.ts";
 import { changeCanvasGeneration } from "./canvas-generation.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { randomUUID } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { access, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -843,6 +844,18 @@ export function handlePrivateMcp(
 ): boolean {
   const url = new URL(req.url ?? "/", privateAuthConfig().origin);
   if (url.pathname !== "/patchboard-private-mcp") return false;
+  // Server-minted HTTP correlation only; never trust a caller request ID or
+  // log credentials, claims, request bodies, URL queries or entity content.
+  const requestId = randomUUID();
+  const method = req.method === "POST" || req.method === "GET" || req.method === "DELETE" ? req.method : "OTHER";
+  res.setHeader("X-Request-Id", requestId);
+  res.once("finish", () => {
+    if (res.statusCode === 401 || res.statusCode === 403) {
+      console.info("PRIVATE_MCP_HTTP_DENIAL", JSON.stringify({
+        requestId, route: "/patchboard-private-mcp", method, status: res.statusCode,
+      }));
+    }
+  });
 
   void (async () => {
     if (req.headers.origin && req.headers.origin !== privateAuthConfig().origin) {

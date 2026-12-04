@@ -1,0 +1,11 @@
+# Wave 55 — scoped global edits, denial correlation and PDF availability
+
+Baseline: `ea25d924`. Ten exact-copy Codex Luna-low packets; 16 unique final source/review files and 19 packet outputs. See [handoffs](handoffs/) and [verification](evidence/verification-summary.json).
+
+- #117: Explicitly attached global threads expose existing Jazz read/edit operations according to role. Plain or detached global threads expose neither. Revalidate account, attachment/version and role before dispatch and after response. Existing versioned note mutation is reused. The Helium fixture commits one ordinary note edit (version 1 to 2), independent Viewer MCP reads the same entity/body/writer, and a delayed tool call after cross-tab detach is blocked. An unrelated board is unchanged. Historical transcript/tool traces remain; detachment does not erase history. An already dispatched mutation cannot be atomically canceled by this client guard; server role/version checks remain authoritative. Broad attached-chat parity remains open.
+- #31: Server generates its own HTTP request ID for private MCP; 401/403 logs contain only normalized method, route, status and generated ID. Revoked writer receives 401 after real disconnect, log and header agree, spoofed ID ignored, independent readback unchanged. Historical transient /api/me cause not established.
+- #81: Actual Editor attachment opens; without managed PDF parser or BYOK key, PDF submit disabled, zero parser/document POSTs and unchanged board. Generic attachment remains enabled for Markdown/text. No matched original signed-in runtime or actual OCR; #124 separate.
+
+Verification: 20/20 focused Vitest; targeted ESLint, server TypeScript and three combined Helium journeys passed. Full local application TypeScript remains blocked by pre-existing reused dependency-tree Tiptap/floating-ui errors; new test union error corrected. Old Wave 51 fixture expectation updated, not rerun separately locally; hosted workflow retains coverage. Browser model response scripted, not live inference. No provider credentials accessed.
+
+Reviews: [#109](109-invitation-closeout.md), [#133](133-visibility-closeout.md), [#210](210-frontend-qualification.md), [#57/#59](57-59-live-provider.md). No issue should be closed on this unmerged follow-up alone.
