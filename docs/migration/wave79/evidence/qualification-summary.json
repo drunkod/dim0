@@ -1,0 +1,69 @@
+{
+  "baseline": "7a81bb12cf843f8e5374204288af482909464dd1",
+  "initialSource": "7dc0608e06dc96228e7d5da5eab72a1d39276aa4",
+  "integrationTestedCommit": "2d6ada5ce57bf4b03b227565bdefde017fbd077e",
+  "integrationTestedTree": "f78f88c15d8bca336e9f8be4d6126bf246b9a75e",
+  "finalBrowserTestedCommit": "ea6b0e2a0d57a63c533c2667667ee6e140fa01b1",
+  "finalBrowserTestedTree": "bef80f3d1d671050948f1c7a20097b039256134b",
+  "integrationInputsUnchangedAtFinal": true,
+  "changesAfterIntegrationPin": [
+    "docs/migration/wave79/evidence/verified-workers.json",
+    "docs/migration/wave79/handoffs/12-full-transcript-restart-proof.md",
+    "docs/migration/wave79/handoffs/12-full-transcript-restart-proof.sha256",
+    "integrations/patchboard/apps/web/test/helpers/wave79-service-run-proof.mjs"
+  ],
+  "exitCodes": {
+    "focused-server": 0,
+    "server-typecheck": 0,
+    "fixture-typecheck": 0,
+    "frontend-typecheck-final": 0,
+    "frontend-lint-final": 0,
+    "frontend-tests-final": 0,
+    "helium-final": 0,
+    "full-integration": 0
+  },
+  "initialQualification": {
+    "frontendTypecheckExit": 2,
+    "frontendLintExit": 1,
+    "frontendTestsExit": 0,
+    "frontendTestsPassed": 93,
+    "browserExit": 1,
+    "browserFailure": "historical answer asserted in collapsed latest-only answer card after board restart; both board submissions passed before failing assertion",
+    "logSha256": "86c872f36a2298a1e08f735556af83ab828b192663d5ba59b8cb94d204952609"
+  },
+  "finalIntegration": {
+    "schema": 2,
+    "server": 327,
+    "mcp": 6,
+    "total": 335,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "logSha256": "d0902d679d68f667edd2612d363e4700079fa00e0496d4687329d70c6b810d5e"
+  },
+  "focusedServer": 48,
+  "focusedFrontend": 93,
+  "executorLaunches": 12,
+  "verifiedExecutors": 12,
+  "verifiedWorkerOutputs": 20,
+  "distinctFinalPaths": 18,
+  "browser": {
+    "exit": 0,
+    "persistentHelium": true,
+    "restarts": 2,
+    "newInferenceRequestsOnRecovery": 0,
+    "totalControlledProviderCalls": 10,
+    "totalAcceptedUnits": 3,
+    "deniedServiceRequests": 0,
+    "wrongAccountHttp": [
+      403,
+      403,
+      403
+    ],
+    "wrongOriginHttp": 403
+  },
+  "productionServerChanged": false,
+  "liveManagedProvider": false,
+  "productionDeletionEnabled": false,
+  "publicationApproved": false
+}
