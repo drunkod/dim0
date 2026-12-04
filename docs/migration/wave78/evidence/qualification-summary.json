@@ -1,0 +1,55 @@
+{
+  "baseline": "ce797239f2b2229bf50c45948fcfe24713b605d0",
+  "testedCommit": "622e3ac3a75361e8495c2219deffa681f1313a2b",
+  "testedTree": "cb1250ee41f611e08f8530f4ccf6c0e8a859c8d3",
+  "exitCodes": {
+    "focused-server": 0,
+    "server-typecheck": 0,
+    "fixture-typecheck": 0,
+    "frontend-typecheck": 0,
+    "frontend-lint": 0,
+    "frontend-tests": 0,
+    "helium": 0,
+    "full-integration": 0
+  },
+  "baselineRegression": {
+    "exit": 1,
+    "observedOutstanding": true,
+    "status": 429,
+    "providerCalls": 0,
+    "logSha256": "ddd9f17163d0d49be14fecf6830814a8cee75d921c4c7bb42cbca23074932e47"
+  },
+  "finalIntegration": {
+    "schema": 2,
+    "server": 326,
+    "mcp": 6,
+    "total": 334,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "logSha256": "f6d2cdf7f7f243ad114c3b8329f9be7e63a66292bb93097fa299ec8db621141b"
+  },
+  "focusedServer": 28,
+  "focusedFrontend": 72,
+  "executorLaunches": 10,
+  "verifiedExecutors": 10,
+  "verifiedWorkerOutputs": 20,
+  "browser": {
+    "exit": 0,
+    "persistentHelium": true,
+    "restarts": 2,
+    "newInferenceRequestsOnRecovery": 0,
+    "totalControlledProviderCalls": 4,
+    "totalAcceptedUnits": 4,
+    "otherThreadNoticeAbsent": true
+  },
+  "integratorDocumentationNormalization": {
+    "path": "docs/migration/wave78/contract.md",
+    "change": "one trailing space removed to satisfy git diff --check; all runtime/test files byte-exact",
+    "workerSha256": "6d5668de709fad254faa378884fe9ffbf036645f917c42a9ca6986355e267583",
+    "integratedSha256": "e639644448d146d93c10393051994a587db41603a2230f9e31e1c6264b7ebd93"
+  },
+  "liveManagedProvider": false,
+  "productionDeletionEnabled": false,
+  "publicationApproved": false
+}

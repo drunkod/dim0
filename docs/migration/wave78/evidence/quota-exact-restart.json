@@ -1,0 +1,134 @@
+{
+  "commit": "622e3ac3a75361e8495c2219deffa681f1313a2b",
+  "tree": "cb1250ee41f611e08f8530f4ccf6c0e8a859c8d3",
+  "observed": {
+    "settled": [
+      "553151a9-f6f4-4bf2-8b2e-0ce6f8248066",
+      "72525048-9883-42aa-b242-af19ed3773d6"
+    ],
+    "outstanding": [
+      {
+        "id": "0c238d0d-40da-40e7-942f-c26aa78b2052",
+        "subject": "subject-a"
+      },
+      {
+        "id": "28e70427-6b62-4468-870e-02e984e7acb3",
+        "subject": "subject-a"
+      },
+      {
+        "id": "633dc287-b299-4bd6-af3f-de246719e29f",
+        "subject": "subject-b"
+      },
+      {
+        "id": "6c696956-2d2d-40ee-868d-36456ed4ea2e",
+        "subject": "subject-a"
+      },
+      {
+        "id": "e4adb1b8-5dd5-4a50-a580-179fdced2a0e",
+        "subject": "subject-a"
+      }
+    ],
+    "aUsage": {
+      "units": 10,
+      "runs": [
+        {
+          "runId": "00000000-0000-4000-8000-000000000000",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000001",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000002",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000003",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000004",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000005",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000006",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000007",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000008",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        },
+        {
+          "runId": "00000000-0000-4000-8000-000000000009",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        }
+      ],
+      "counters": [
+        {
+          "window": "day",
+          "bucket": "2026-12-05",
+          "count": 10
+        },
+        {
+          "window": "minute",
+          "bucket": "2026-12-05T12:00",
+          "count": 12
+        },
+        {
+          "window": "month",
+          "bucket": "2026-12",
+          "count": 10
+        }
+      ]
+    },
+    "bUsage": {
+      "units": 1,
+      "runs": [
+        {
+          "runId": "00000000-0000-4000-8000-000000000014",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        }
+      ],
+      "counters": [
+        {
+          "window": "day",
+          "bucket": "2026-12-05",
+          "count": 1
+        },
+        {
+          "window": "minute",
+          "bucket": "2026-12-05T12:00",
+          "count": 1
+        },
+        {
+          "window": "month",
+          "bucket": "2026-12",
+          "count": 1
+        }
+      ]
+    },
+    "providerCalls": 2,
+    "secondAccountUnchanged": true,
+    "reopened": true
+  }
+}
