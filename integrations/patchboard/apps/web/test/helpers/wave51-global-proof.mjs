@@ -58,9 +58,13 @@ export async function wave51GlobalProof({owner,board,origin,api,authorize,connec
     const thread=new URL(p.url()).pathname.split("/").at(-1);
     await expect(attach).toBeEnabled(opt);await attach.selectOption(board);
     await expect(p).toHaveURL(u=>u.searchParams.get("board_id")===board,opt);
+    const attachedThread=await read(api,p,thread);
+    assert.equal(attachedThread.thread.attachedBoardId,board);assert.equal(attachedThread.thread.version,4);
     mode="attached";await send(p,"Read explicit board");await expect(log).toContainText("Wave 51 attached answer",opt);
     await p.getByRole("button",{name:"Remove attachment",exact:true}).click();
     await expect(p).toHaveURL(u=>!u.searchParams.has("board_id"),opt);
+    const detachedThread=await read(api,p,thread);
+    assert.equal(detachedThread.thread.attachedBoardId,null);assert.equal(detachedThread.thread.version,7);
     mode="removed";await send(p,"Detached prompt");await expect(log).toContainText("Wave 51 removed answer",opt);
     const detached=await read(api,p,thread);assert.ok(!JSON.stringify(detached).includes(body));
     assert.deepEqual(await canvas(),before);
