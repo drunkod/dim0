@@ -1,0 +1,21 @@
+{
+  "browser": "Helium",
+  "results": [
+    {
+      "name": "global-association-signin",
+      "passed": true
+    },
+    {
+      "name": "invitation-board-return",
+      "passed": true
+    },
+    {
+      "name": "selection-context",
+      "passed": true
+    },
+    {
+      "name": "public-visibility",
+      "passed": true
+    }
+  ]
+}

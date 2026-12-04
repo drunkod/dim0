@@ -70,7 +70,7 @@ test("exact #22 store and SQL shares survive both catalog migrations and reopen"
     }
     jazz=await open(app,permissions);sql=new DatabaseSync(sqlPath);installTypedViewShareLedger(sql);
     async function verify(){
-      assert.deepEqual(normalize(await snap(jazz.db,app,view.viewId)),before.map((row,i)=>i===0?{...row,titleVersion:1,titleOrigin:"user"}:row));
+      assert.deepEqual(normalize(await snap(jazz.db,app,view.viewId)),before.map((row,i)=>i===0?{...row,titleVersion:1,titleOrigin:"user",visibility:"private",visibilityVersion:1}:row));
       assert.deepEqual(ledger(),ledgerBefore);
       assert.deepEqual(await querySavedTypedView(jazz.db,sql,{...q,shareToken:active.shareToken}),projected);
       await assert.rejects(()=>querySavedTypedView(jazz.db,sql,{...q,shareToken:revoked.shareToken}),TypedViewAccessDenied);

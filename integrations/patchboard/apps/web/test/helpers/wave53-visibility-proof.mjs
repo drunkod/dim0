@@ -20,9 +20,12 @@ export async function wave53VisibilityProof({owner,editor,viewer,outsider,origin
     assert.equal((await api(account.page,"join",{board_id:board,token})).status,200);
   };
   await join(editor,"editor");await join(viewer,"viewer");
-  const note=randomUUID(),body="PUBLIC_VISIBILITY_"+randomUUID();
-  const seeded=await api(op,"canvas/create",{board_id:board,kind:"node",payload:{id:note,graphUid:board,type:"note",version:1,label:{markdown:"Public fixture note"},content:{markdown:body},style:{type:"rectangle"},properties:{}}});
-  assert.equal(seeded.status,201);
+  const note=randomUUID(),body="PUBLIC_VISIBILITY_"+randomUUID(),anchor=randomUUID();
+  // Make Fit board enter the low-zoom disclosure range deterministically.
+  // Both are real persisted ordinary notes, not injected DOM fixtures.
+  const seedNote=async(id,title,markdown,x)=>api(op,"canvas/create",{board_id:board,kind:"node",payload:{id,graphUid:board,type:"note",version:1,label:{markdown:title},content:{markdown},style:{type:"rectangle"},properties:{nodePosition:{type:"position",position:{x,y:0}},nodeSize:{type:"size",size:{width:320,height:240}},nodeZIndex:{type:"number",number:0}}}});
+  assert.equal((await seedNote(note,"Public fixture note",body,-2400)).status,201);
+  assert.equal((await seedNote(anchor,"Public fixture overview anchor","Disposable overview anchor",2400)).status,201);
   const beforeMembers=(await api(op,"members?board_id="+board)).body.members;
   const other=await api(outsider.page,"boards",{title:"Independent MCP grant"});
   assert.equal(other.status,201);
@@ -54,15 +57,30 @@ export async function wave53VisibilityProof({owner,editor,viewer,outsider,origin
     // Native public board mount and automatic eviction on owner transition.
     const p=outsider.page;
     await navigateStyled(p,origin+"/boards/"+board);
-    await expect(p.locator("[data-canvas-host]")).toBeVisible({timeout:30000});
-    const contents=p.getByText("Board contents",{exact:true});
-    await expect(contents).toBeVisible({timeout:30000});
+    const host=p.locator("[data-canvas-host]"),opt={timeout:30000};
+    await expect(host).toBeVisible(opt);
+    // Use the real Fit board control. The control is present before hydration,
+    // so repeat this read-only action until the hydrated scene has fitted.
+    const fit=p.getByRole("button",{name:"Fit board",exact:true});
+    await expect(fit).toBeVisible(opt);
+    const zoom=()=>host.evaluate(el=>{
+      const overlay=el.children[1];
+      return overlay?new DOMMatrix(getComputedStyle(overlay).transform).a:1;
+    });
+    const zoomBefore=await zoom();
+    await expect.poll(async()=>{await fit.click();return await zoom();},opt).toBeLessThan(0.35);
+    const zoomAfter=await zoom();
+    assert.ok(Number.isFinite(zoomAfter)&&zoomAfter>0&&zoomAfter<0.35);
+    const contents=p.locator("summary").filter({hasText:"Board contents"});
+    await expect(contents).toBeVisible(opt);
     await contents.click();
-    await expect(p.getByText("Public fixture note",{exact:true}).first()).toBeVisible({timeout:30000});
+    const list=contents.locator("..");
+    await expect(list.getByText("Public fixture note",{exact:true})).toBeVisible(opt);
+    await expect(list.getByText("Public fixture overview anchor",{exact:true})).toBeVisible(opt);
     assert.equal((await set(op,"private",2)).status,200);
     await expect(p).toHaveURL(url=>url.pathname==="/boards"&&url.searchParams.get("access")==="removed",{timeout:30000});
     await phase("private-again",false,3);
-    await save("wave53-visibility-result",{rows,assetDenied:true,docSearchDenied:true,staleDenied:true,nonOwnerDenied:true,nativePublicRead:true,automaticEviction:true,independentMcpGrant:true});
+    await save("wave53-visibility-result",{rows,assetDenied:true,docSearchDenied:true,staleDenied:true,nonOwnerDenied:true,nativePublicRead:true,zoomBefore,zoomAfter,automaticEviction:true,independentMcpGrant:true});
     console.log("WAVE53_VISIBILITY_PASS");
   }finally{await client.close();}
 }
