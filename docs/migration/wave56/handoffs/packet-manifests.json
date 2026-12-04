@@ -1,0 +1,50 @@
+{
+  "01-search-adapter": {
+    "webui/src/features/agent/jazz/jazz-global-board-tools.ts": "2a002a92ab4286db07b6ffa711c497f8591095a7c44e8bdde00cd3180a6d607f",
+    "webui/src/features/agent/jazz/jazz-global-turn.ts": "6d85381a4075fa8c690d3f6ef55754de65b7b91d958832b1c3bdac511e2f17aa"
+  },
+  "02-search-regressions": {
+    "webui/src/features/agent/jazz/jazz-global-turn.test.ts": "4ab90774536c7afaa1d02dc6dbcf9fa0fc79aeed5940874815745c34efe4bdb6"
+  },
+  "02b-test-body-narrowing": {
+    "webui/src/features/agent/jazz/jazz-global-turn.test.ts": "3aad860e05c29ec50d6fd34b93c1a5f5e3f8c7ca9eabd65f9674928cdd79387d"
+  },
+  "03-helium-search-proof": {
+    "integrations/patchboard/apps/web/test/helpers/wave56-global-search-proof.mjs": "93466401d4048b07eed2383eac4cfe54c0265136b4b789c56022ff254c1acf60",
+    "integrations/patchboard/apps/web/test/helpers/wave51-global-proof.mjs": "e87aa1e10db9c6b26711a7e6db6e39c586fbdcae8a2509d5cbf22ea8e1045d72",
+    "integrations/patchboard/apps/web/test/helpers/wave55-global-edit-proof.mjs": "4e131c6c99a7fced10b1a154220e17afe5b9114fb533825366c17e77b538729b",
+    "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "ea9e5d81b0afb47afd8289b6af68764210967bd972c0e2c1007bf1050efee530",
+    "integrations/patchboard/package.json": "45cafe50b197281b80fae407b20bb66e36e4c1ad2b3975f96e06bb37155b7806",
+    ".github/workflows/patchboard-jazz.yml": "3e1c2226303d9ea8025c4f94aa25bb98b14a4ee7a9c8ef4c86734e33117789e2"
+  },
+  "03b-reload-proof-correction": {
+    "integrations/patchboard/apps/web/test/helpers/wave56-global-search-proof.mjs": "a14d1399dd7c102acac0f5e9abc6ae57caebb9177df78449966fbc9dd9edb835"
+  },
+  "03c-rectangle-proof-correction": {
+    "integrations/patchboard/apps/web/test/helpers/wave56-global-search-proof.mjs": "a8d4c965fcbdf036ef1c30cb37bd403fc6adc409622dd284a25278269026990b"
+  },
+  "03d-hydration-transport-correction": {
+    "integrations/patchboard/apps/web/test/helpers/wave56-global-search-proof.mjs": "b3ab342f03401ed49da4db8fdee8fd5c0d1febb11c59d333e13f11747f11de12"
+  },
+  "04-mcp-wording-review": {
+    "docs/migration/wave56/31-mcp-closeout.md": "37f663f6484a4a28f94e03d673410533b79c79af7c2a6e2f80c4191b06da86f6"
+  },
+  "05-invitation-review": {
+    "docs/migration/wave56/109-expiry-review.md": "6ed631380c0742afb5cd3a458e4aa57c1d87500fc1baa29445eb7b8d93f1af94"
+  },
+  "06-visibility-review": {
+    "docs/migration/wave56/133-hosted-review.md": "8c6ce989d04b535392bcb726ecdd1315e160c2d37bf2506b6e8532fb90359d64"
+  },
+  "07-frontend-qualification": {
+    "docs/migration/wave56/frontend-qualification.md": "a5fc4ce7dfed78bff3422e94352d3ed1c48cd6b0a135f1ba5cecb11434a9b00b"
+  },
+  "08-original-pdf-comparison": {
+    "docs/migration/wave56/81-original-attachment.md": "ee542db64ff3c86e6b50c56a304cbd1d64c60715b9714aa35e39df850495e172"
+  },
+  "09-live-provider-review": {
+    "docs/migration/wave56/57-59-provider.md": "7b7b8785d077a7f7ff58272be5bf5065ca5f2edadd9528a0b1f2950d773e2e51"
+  },
+  "10-jazz-authority-audit": {
+    "docs/migration/wave56/110-jazz-authority.md": "6d332488963416e1c25bee83fc6bd790ba07b1a13529e32401a8559db69c8480"
+  }
+}

@@ -16,6 +16,9 @@ vi.mock("./jazz-assistant-thread-api", async importOriginal => ({
 
 const board="123e4567-e89b-42d3-a456-426614174001"
 const entity="123e4567-e89b-42d3-a456-426614174002"
+const otherBoard="123e4567-e89b-42d3-a456-426614174004"
+const otherEntity="123e4567-e89b-42d3-a456-426614174005"
+const query="shared sentinel"
 const threadId="123e4567-e89b-42d3-a456-426614174003"
 const scope={subjectId:"subject",accountId:"account",boardId:"global"}
 const args={entity_id:entity,expected_version:1,request_id:"global-edit-1",markdown:"Updated note"}
@@ -36,7 +39,7 @@ describe("global attached board tool dispatch",()=>{
     thread={threadId,scopeKey:"global",label:"Global",version:1,nextOrder:0,createdAtEpochMs:1,updatedAtEpochMs:1,deleted:false,attachedBoardId:board}
     requestNames.length=0;prompts.length=0
     verify.mockImplementation(async()=>{})
-    vi.mocked(listGlobalAttachmentBoards).mockImplementation(async()=>member?[{board_id:board,title:"Board",role}]:[])
+    vi.mocked(listGlobalAttachmentBoards).mockImplementation(async()=>member?[{board_id:board,title:"Board",role},{board_id:otherBoard,title:"Other board",role}]:[])
     vi.mocked(loadGlobalAttachment).mockResolvedValue("bounded board snapshot")
     vi.mocked(readScopedJazzThread).mockImplementation(async()=>({thread:{...thread},messages:[]}))
     vi.mocked(sendJournaledJazzCommand).mockImplementation(async(_scope,command)=>{
@@ -44,7 +47,13 @@ describe("global attached board tool dispatch",()=>{
       thread={...thread,version:thread.version+1}
       return {thread:{...thread},replayed:false,confirmed:true}
     })
-    fetch.mockImplementation(async(url:string)=>{
+    fetch.mockImplementation(async(url:string,init?:RequestInit)=>{
+      if(url.endsWith("/search")){
+        if(typeof init?.body!=="string")throw Error("Expected serialized search body")
+        const body=JSON.parse(init.body)
+        if(body.offset===undefined && body.query===query)return new Response(JSON.stringify({matches:[],next_offset:24}))
+        return new Response(JSON.stringify({matches:[{id:body.board_id===board?entity:otherEntity,version:1,title:"Same title",snippet:query,parent_id:null}],next_offset:null}))
+      }
       if(url.includes("/entity?"))return new Response(JSON.stringify({id:entity,boardId:board,kind:"node",version:1,payload:{content:{markdown:"Before"}},updatedBy:"account"}))
       if(url.endsWith("/patch"))return new Response(JSON.stringify({id:entity,boardId:board,kind:"node",version:2,payload:{content:{markdown:"Updated note"}},updatedBy:"account",receiptId:"receipt",eventId:"event",previousVersion:1,replayed:false}))
       throw Error("Unexpected request")
@@ -62,14 +71,14 @@ describe("global attached board tool dispatch",()=>{
   }
   it("plain chat offers no board tools or live context even for a fabricated tool call",async()=>{
     thread.attachedBoardId=null
-    await run([()=>toolCall("edit_note",args),()=>final],{})
-    expect(requestNames).toEqual([[],[]])
+    await run([()=>toolCall("edit_note",args),()=>toolCall("search_notes",{query}),()=>final],{})
+    expect(requestNames).toEqual([[],[],[]])
     expect(prompts[0].at(-1)?.content).toBe("Edit the note")
     expect(fetch).not.toHaveBeenCalled()
   })
   it("uses the existing read and receipt-backed edit against exactly the attached board",async()=>{
     const committedVersion=await run([()=>toolCall("get_canvas_entity",{entity_id:entity}),()=>toolCall("edit_note",args),()=>final])
-    expect(requestNames.every(names=>names.join(",")==="get_canvas_entity,edit_note")).toBe(true)
+    expect(requestNames.every(names=>names.join(",")==="search_notes,get_canvas_entity,edit_note")).toBe(true)
     expect(prompts[0].at(-1)?.content).toContain("bounded board snapshot")
     expect(fetch).toHaveBeenCalledTimes(2)
     expect(fetch.mock.calls[0][0]).toBe("/patchboard-private/api/canvas/entity?board_id="+board+"&entity_id="+entity)
@@ -80,8 +89,37 @@ describe("global attached board tool dispatch",()=>{
   it("Viewer gets a read only; model cannot invent an edit or board override",async()=>{
     role="viewer"
     await run([()=>toolCall("get_canvas_entity",{entity_id:entity}),()=>toolCall("edit_note",args),()=>toolCall("get_canvas_entity",{entity_id:entity,board_id:"other"}),()=>final])
-    expect(requestNames.every(names=>names.join(",")==="get_canvas_entity")).toBe(true)
+    expect(requestNames.every(names=>names.join(",")==="search_notes,get_canvas_entity")).toBe(true)
     expect(fetch).toHaveBeenCalledTimes(1)
+  })
+  it("Viewer searches only the attached board, continues empty pages and rejects board overrides",async()=>{
+    role="viewer"
+    await run([
+      ()=>toolCall("search_notes",{query}),
+      ()=>toolCall("search_notes",{query,offset:24}),
+      ()=>toolCall("search_notes",{query,board_id:otherBoard}),
+      ()=>final,
+    ])
+    expect(requestNames.every(names=>names.join(",")==="search_notes,get_canvas_entity")).toBe(true)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls.map(call=>JSON.parse(call[1].body))).toEqual([
+      {board_id:board,query},{board_id:board,query,offset:24},
+    ])
+    expect(prompts[2].some(m=>m.role==="tool"&&m.content.includes(entity))).toBe(true)
+    expect(JSON.stringify(prompts)).not.toContain(otherEntity)
+  })
+  it("blocks delayed search after another device detaches the thread",async()=>{
+    await expect(run([()=>{thread={...thread,version:thread.version+1,attachedBoardId:null};return toolCall("search_notes",{query})}])).rejects.toThrow("stale thread")
+    expect(fetch).not.toHaveBeenCalled()
+  })
+  it("blocks a search result after attachment changes during the read",async()=>{
+    fetch.mockImplementationOnce(async()=>{
+      thread={...thread,version:thread.version+1,attachedBoardId:otherBoard}
+      return new Response(JSON.stringify({matches:[{id:entity,version:1,title:"Same title",snippet:query,parent_id:null}],next_offset:null}))
+    })
+    await expect(run([()=>toolCall("search_notes",{query})])).rejects.toThrow("stale thread")
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(prompts).toHaveLength(1)
   })
   it("stops a delayed edit if another device detached the originating thread",async()=>{
     await expect(run([()=>{thread={...thread,version:thread.version+1,attachedBoardId:null};return toolCall("edit_note",args)}])).rejects.toThrow("stale thread")

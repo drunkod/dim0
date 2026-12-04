@@ -1,0 +1,26 @@
+{
+  "pr209": {
+    "qualified_head": "f4f57558d34b30d0154815f1808701732b6408d8",
+    "reconciled_head": "13cae673f35ba213c8e105473b80a9e16765e012",
+    "identical_tree": "4a5b27545e2a791da90ef9afff6175f3cfdbb39c",
+    "old_webui_job": "https://github.com/drunkod/dim0/actions/runs/47278052465/job/144856534252",
+    "old_webui_conclusion": "success",
+    "verified_commands": [
+      "npm ci",
+      "make lint-ui",
+      "tsc -p tsconfig.app.json --noEmit"
+    ],
+    "new_head_webui_job_present_at_inspection": false
+  },
+  "pr210": {
+    "head": "ea25d9246a8b974e9842b752ff5875ccc4d137ab",
+    "jazz_integration": "success",
+    "visibility_browser_at_inspection": "success",
+    "visibility_job": "https://github.com/drunkod/dim0/actions/runs/47281278326/job/144867211398"
+  },
+  "pr211": {
+    "head": "014116677067d44f74a772cf2e19a510b5f55e6e",
+    "wave55_browser": "success",
+    "jazz_integration": "success"
+  }
+}

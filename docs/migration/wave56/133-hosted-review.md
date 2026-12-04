@@ -1,0 +1,3 @@
+# #133 — hosted qualification review
+
+[Wave 54 local private/public/private acceptance](https://github.com/drunkod/dim0/blob/ea25d924/docs/migration/wave54/acceptance.md) verifies authorized visibility change, authenticated nonmember read and eviction after private restore; unchanged membership and no unrelated MCP grant. At the initial Wave 56 inspection #210 remained pending on the stacked branch. Its hosted result must be tied to the exact head, then reconciled with merged main. Do not close this issue merely on local evidence. No legacy public/private metadata import is claimed under the clean-start policy.

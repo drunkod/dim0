@@ -39,7 +39,7 @@ export async function wave51GlobalProof({owner,board,origin,api,authorize,connec
     if(mode==="plain"||mode==="removed"||mode==="swap"){
       assert.equal(messages.includes(body),false);assert.equal(messages.includes(board),false);assert.deepEqual(tools,[]);
     }
-    if(mode==="attached"){assert.deepEqual([...tools].sort(),["edit_note","get_canvas_entity"]);assert.ok(messages.includes(body)&&messages.includes(board)&&messages.includes(id));}
+    if(mode==="attached"){assert.deepEqual([...tools].sort(),["edit_note","get_canvas_entity","search_notes"]);assert.ok(messages.includes(body)&&messages.includes(board)&&messages.includes(id));}
     if(mode==="swap"){arrive();await gate;return stream(route,{content:"Late account A answer"}).catch(()=>{});}
     if(mode==="deny"||mode==="allow"){
       assert.deepEqual(tools,["fetch"]);assert.ok(!messages.includes(body)&&!messages.includes(board));
