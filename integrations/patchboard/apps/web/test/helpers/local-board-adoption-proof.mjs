@@ -260,8 +260,6 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     await expect(list(a).getByText(title,{exact:true})).toHaveCount(0,opt);
     await expect(a.getByRole("list",{name:"Your boards"}).getByText(title,{exact:true})).toHaveCount(1,opt);
     await navigateStyled(a,localUrl);await expect(a).toHaveURL(dir+"/"+id,opt);
-    const deletion=await api(a,"boards/delete",{board_id:id,request_id:randomUUID()});
-    assert.equal(deletion.status,200);assert.equal(deletion.body.deleted,true);
     // Deletion can redirect either page. The authenticated context request
     // shares cookies with its page but does not depend on a live JS document.
     const contextApi=async(context,path,data)=>{
@@ -271,6 +269,8 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
       try{return {status:response.status(),body:await response.json()}}
       finally{await response.dispose()}
     };
+    const deletion=await contextApi(a.context(),"boards/delete",{board_id:id,request_id:randomUUID()});
+    assert.equal(deletion.status,200);assert.equal(deletion.body.deleted,true);
     const delayed=await contextApi(a.context(),"boards/adopt",first);
     assert.equal(delayed.status,409,JSON.stringify(delayed.body));
     assert.equal(delayed.body.error,"ADOPTION_REQUEST_CONFLICT");
