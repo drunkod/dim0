@@ -1,0 +1,22 @@
+{
+  "integrations/patchboard/packages/jazz-schema/schema.ts": "e985b4de137525cff2ca3a2dc069c4643ed922420c130ed6e69e68a7117dca86",
+  "integrations/patchboard/packages/jazz-schema/private-permissions.ts": "8bb2e590c7cabd82238e3b7b5b3c1b330393daafb452f516cb6eee49ee79ee7e",
+  "integrations/patchboard/apps/server/test/fixtures/pre-topic-mutations-schema/jazz.generated.ts": "8ea195301053ca406e10c92343346eea710219907b45e8168a13863d42ee7854",
+  "integrations/patchboard/apps/server/test/fixtures/pre-topic-mutations-schema/jazz.app.json": "4d55f41c290833846b2013e3674aad9b0755b16ff8425ad1677556fc13326a83",
+  "integrations/patchboard/apps/server/test/fixtures/pre-topic-mutations-schema/private.permissions.json": "bdb9ac0b161c76a70c58102aa5fd04e7b1804eea228c6f25d3eaec4ce6032751",
+  "integrations/patchboard/apps/server/src/topic-subscriptions.ts": "f8021737ffdfd5a999b3ec424464b2e5614e4b3625cff3673b3f4a3fd4dcb5c1",
+  "integrations/patchboard/apps/server/src/private-board-routes.ts": "6f96ea24bba102bd91288c75b131eedfe95b66e801980ce6ffc41d79a02ed42a",
+  "webui/src/features/newsfeed/api/jazz-subscriptions.ts": "d153ec14acc26f00ce4b33ce0b3fc4f66aaaddf087c88c5808040c290dba7f8f",
+  "webui/src/features/newsfeed/screens/jazz-subscriptions.tsx": "7169d4931ade0c8cd067696f58d81cce5ba4c81ce89b34ed477b3b90f658eafb",
+  "webui/src/features/newsfeed/components/jazz-topic-mutation-dialog.tsx": "ef87921615d14c34582d5e244629083e2f60c0b4632736d669df80ac6fb736ae",
+  "webui/src/features/newsfeed/components/subscription-card.tsx": "4ae5cd4276a7955f2b08b691e506c73bf4ba9da87d02d6be7d670cb5b81677da",
+  "webui/src/i18n/locales/ru.json": "b623b95459cd72f67f80e6fbccd516ff193b91e3e683d58e7a95d6967dbc2dfa",
+  "integrations/patchboard/apps/server/test/topic-subscriptions.test.mjs": "2993098d5affd0b92654261a1ba530bbc66c0f3088b3548ac8be250a4c068f06",
+  "integrations/patchboard/apps/server/test/topic-subscription-mutations.test.mjs": "68f9bdec7d0c238f04a7031b2b89afb0247923ba039ec271d4d6428fad01dfef",
+  "webui/src/features/newsfeed/api/jazz-subscriptions.test.ts": "08fd8f745ba63f6558030688917fbd1517f87fb93204542da32bd95000e84108",
+  "webui/src/features/newsfeed/components/jazz-topic-mutation-dialog.test.tsx": "2f4f606542ef18b8ac76a2b0fb38a6111b5fbe518c68e38ce49290522802868a",
+  "integrations/patchboard/apps/web/test/helpers/topic-mutation-proof.mjs": "03255f0b3a47fa67cb3eea5b0bd153b55babf561bd8304cc700f105e928a80ce",
+  "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "f15fa98aedcdad02b0523369742425f678abcd584dc2d79fb554a1c830a7904f",
+  "integrations/patchboard/package.json": "e552cffc4e0ff559f79f81efd6ee3169168d45f334405d0914e1578eb6e0e4f5",
+  ".github/workflows/patchboard-jazz.yml": "86124847f9dd284fc452c2c21c230b7595e1f7281bcf883e89fb6505679b9534"
+}

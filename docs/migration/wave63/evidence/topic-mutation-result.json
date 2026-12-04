@@ -1,0 +1,21 @@
+{
+  "subscriptionId": "c024f3101082477eaba89a274748d83f",
+  "cancelEditAndDelete": true,
+  "staleDraftDenied": true,
+  "versionBefore": 1,
+  "concurrentVersion": 2,
+  "editedVersion": 3,
+  "deletedVersion": 4,
+  "exactEditReplay": true,
+  "lostEditResponse": true,
+  "delayedCreateAfterEdit": true,
+  "delayedCreateAfterDelete": true,
+  "exactDeleteReplay": true,
+  "reloadEdited": true,
+  "sidebarRenamed": true,
+  "confirmedDeleteReturnsList": true,
+  "reloadDeleted": true,
+  "foreignHeaderDenied": true,
+  "sameIdOtherAccountPreserved": true,
+  "noLegacySubscriptions": true
+}
