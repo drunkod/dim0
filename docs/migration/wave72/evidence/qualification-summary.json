@@ -1,0 +1,88 @@
+{
+  "sourceCommit": "ad81c2f26082712e047c1aa7bfcc9e03a95c9a62",
+  "sourceTree": "7f8054bd0c26119c30e57e5c17672c14082c98ad",
+  "exitCodes": {
+    "focused-server": 0,
+    "frontend-lint": 0,
+    "frontend-tests": 0,
+    "helium": 0,
+    "integration": 0,
+    "server-tsc": 0
+  },
+  "integration": {
+    "tests": [
+      2,
+      294,
+      6
+    ],
+    "pass": [
+      2,
+      294,
+      6
+    ],
+    "fail": [
+      0,
+      0,
+      0
+    ],
+    "cancelled": [
+      0,
+      0,
+      0
+    ],
+    "skipped": [
+      0,
+      0,
+      0
+    ]
+  },
+  "focusedFrontend": {
+    "passed": 46,
+    "files": 7
+  },
+  "focusedServer": {
+    "passed": 4
+  },
+  "frontendTypecheck": {
+    "status": "failed",
+    "unchangedBaselineDiagnosticPaths": [
+      "src/components/editor/tiptap/block-handle.tsx",
+      "src/components/editor/tiptap/code-block/code-block-extension.ts",
+      "src/components/editor/tiptap/editor.tsx",
+      "src/components/editor/tiptap/extensions.ts",
+      "src/components/editor/tiptap/highlight/highlight-extension.ts",
+      "src/components/editor/tiptap/image/image-extension.ts",
+      "src/components/editor/tiptap/page/page-mention-extension.ts",
+      "src/components/editor/tiptap/page/page-ref-extension.ts",
+      "src/components/editor/tiptap/page/page-suggestion.ts",
+      "src/components/editor/tiptap/page/subpage-extension.ts",
+      "src/components/editor/tiptap/slash-command/commands.ts",
+      "src/components/editor/tiptap/slash-command/suggestion.ts",
+      "src/components/editor/tiptap/toc/toc-block-extension.ts",
+      "src/components/editor/tiptap/toggle/toggle-extensions.ts",
+      "src/components/editor/tiptap/underline/underline-extension.test.ts",
+      "src/components/editor/tiptap/underline/underline-extension.ts",
+      "src/components/markdown/sanitize-schema.test.ts",
+      "src/features/board/harness/node-types/sheet/sheet-inline-editor.tsx",
+      "src/features/widgets/components/trading-widget.tsx",
+      "src/features/widgets/components/weather-widget.tsx"
+    ],
+    "newChangedFileDiagnostics": 0
+  },
+  "workers": {
+    "model": "gpt-6-luna",
+    "reasoning": "low",
+    "launched": 7,
+    "verified": 7,
+    "verifiedFiles": 22,
+    "notLaunched": [
+      2,
+      3,
+      4
+    ],
+    "reason": "Bundled tool call blocked before device execution; not retried or rerouted."
+  },
+  "pythonAdapterSyntax": "passed",
+  "liveProviderCalls": false,
+  "published": false
+}
