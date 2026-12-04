@@ -56,12 +56,12 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
   const {t}=useCopy()
   const navigate=useNavigate()
   const selected=useRouterState({select:s=>s.location.pathname.match(/^\/chats\/([^/]+)\/?$/)?.[1]??null})
-  const attached=useRouterState({select:s=>new URLSearchParams(s.location.searchStr).get("board_id")??""})
+  const draftAttachment=useRouterState({select:s=>new URLSearchParams(s.location.searchStr).get("board_id")??""})
   const scope=useRef<JazzChatScope>(jazzChatScope(identity,"global")).current
   const accountKey=jazzModelStorageKey(scope)
   const selectedRef=useRef(selected);selectedRef.current=selected
   const [threads,setThreads]=useState<GlobalThread[]>([])
-  const [view,setView]=useState<{id:string|null;messages:ChatMessage[];version:number}|null>(null)
+  const [view,setView]=useState<{id:string|null;messages:ChatMessage[];version:number;attachedBoardId:string|null}|null>(null)
   const [drafts,setDrafts]=useState<Record<string,string>>({})
   const [partial,setPartial]=useState<{id:string;text:string}|null>(null)
   const [pending,setPending]=useState(false)
@@ -80,6 +80,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
   const key=selected??"new"
   const prompt=drafts[key]??""
   const visible=view?.id===selected?view:null
+  const attached=selected?(visible?.attachedBoardId??""):draftAttachment
   const refresh=()=>{if(alive.current)setRevision(n=>n+1)}
   const verify=async()=>{
     if(!alive.current)throw Error("Account changed")
@@ -95,7 +96,24 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
     try{const decision=await result;await verify();return decision}
     finally{ownedConfirm.current=null}
   }
-  const attach=(id:string)=>void (selected?navigate({to:"/chats/$id",params:{id:selected},search:id?{board_id:id}:{}}):navigate({to:"/chats",search:id?{board_id:id}:{}}))
+  const attach=async(id:string)=>{
+    if(busy.current||blocked||!visible||id===attached)return
+    if(id&&(!directoryReady||!boards.some(board=>board.board_id===id)))return
+    if(!selected){await navigate({to:"/chats",search:id?{board_id:id}:{}});return}
+    const threadId=selected
+    busy.current=true;setPending(true);setNotice("")
+    try{
+      await verify()
+      const result=await sendJournaledJazzCommand(scope,{threadId,scopeKey:"global",expectedVersion:visible.version,requestId:crypto.randomUUID(),change:{kind:"attach",boardId:id||null}})
+      await verify()
+      if(selectedRef.current===threadId){
+        setView(current=>current?.id===threadId?{...current,version:result.thread.version,attachedBoardId:result.thread.attachedBoardId??null}:current)
+        await navigate({to:"/chats/$id",params:{id:threadId},search:id?{board_id:id}:{},replace:true})
+      }
+      refresh()
+    }catch{if(alive.current){setNotice("Unable to update conversation");setBlocked(true)}}
+    finally{busy.current=false;if(alive.current)setPending(false)}
+  }
   const attachmentValid=!attached||(directoryReady&&boards.some(board=>board.board_id===attached))
   useEffect(()=>{
     alive.current=true
@@ -110,7 +128,10 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
     let active=true
     const check=()=>verifyGlobalScope(scope)
     void listGlobalAttachmentBoards(check).then(rows=>{if(active){setBoards(rows);setDirectoryReady(true)}}).catch(()=>{if(active){setBoards([]);setDirectoryReady(false)}})
-    return()=>{active=false}
+    const refreshDirectory=()=>{if(document.visibilityState==="visible")void listGlobalAttachmentBoards(check).then(rows=>{if(active){setBoards(rows);setDirectoryReady(true)}}).catch(()=>{if(active){setBoards([]);setDirectoryReady(false)}})}
+    window.addEventListener("focus",refreshDirectory)
+    const timer=setInterval(refreshDirectory,5000)
+    return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",refreshDirectory)}
   },[scope,revision])
   useEffect(()=>{
     if(!settingsOpen)return
@@ -128,10 +149,16 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
       const rows=await listGlobalThreads(scope)
       if(!active)return
       setThreads(rows)
-      if(!selected){setView({id:null,messages:[],version:0});return}
+      if(!selected){setView({id:null,messages:[],version:0,attachedBoardId:null});return}
       if(!rows.some(row=>row.threadId===selected)){setView(null);setNotice("Conversation unavailable");return}
       const record=await readScopedJazzThread(scope,selected)
-      if(active){setView({id:selected,messages:jazzThreadMessagesFromWire(record.messages,scope,selected),version:record.thread.version});setNotice("")}
+      if(active){
+        // A read started by an earlier save must not overwrite a newer confirmed
+        // revision of the same selected thread.
+        setView(current=>current?.id===selected&&current.version>record.thread.version?current:
+          {id:selected,messages:jazzThreadMessagesFromWire(record.messages,scope,selected),version:record.thread.version,attachedBoardId:record.thread.attachedBoardId??null})
+        setNotice("")
+      }
     }catch{if(active){setView(null);setNotice("Unable to load conversation")}}})()
     return()=>{active=false}
   },[scope,ready,selected,revision])
@@ -144,13 +171,22 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
     try{
       await verifyGlobalScope(scope)
       if(!threadId){
-        const thread=await createGlobalThread(scope,question)
+        const thread=await createGlobalThread(scope,question,attached||undefined)
         threadId=thread.threadId
         if(alive.current&&selectedRef.current===origin)await navigate({to:"/chats/$id",params:{id:threadId},search:attached?{board_id:attached}:{}})
       }
       const frozenId=threadId
       if(alive.current)setDrafts(current=>({...current,[origin??"new"]:""}))
-      await runGlobalTurn(scope,frozenId,question,llm,text=>{if(alive.current)setPartial({id:frozenId,text})},refresh,{attachedBoardId:attached||undefined,fetchEnabled:webSettings.fetchEnabled,verify,confirmTool:askConfirm})
+      const committedVersion=await runGlobalTurn(scope,frozenId,question,llm,text=>{if(alive.current)setPartial({id:frozenId,text})},refresh,{attachedBoardId:attached||undefined,fetchEnabled:webSettings.fetchEnabled,verify,confirmTool:askConfirm})
+      // Streaming text is not a committed thread revision. Hydrate the actual
+      // confirmed transcript before enabling the next attachment or rename.
+      if(alive.current&&selectedRef.current===frozenId){
+        const record=await readScopedJazzThread(scope,frozenId)
+        await verify()
+        if(record.thread.version<committedVersion)throw Error("Conversation revision unavailable")
+        if(alive.current&&selectedRef.current===frozenId)setView(current=>current?.id===frozenId&&current.version>record.thread.version?current:
+          {id:frozenId,messages:jazzThreadMessagesFromWire(record.messages,scope,frozenId),version:record.thread.version,attachedBoardId:record.thread.attachedBoardId??null})
+      }
     }catch{if(alive.current){setNotice("Turn interrupted. Reload to reconcile a saved conversation command before retrying.");setBlocked(true)}}
     finally{busy.current=false;if(alive.current){setPending(false);setPartial(null);refresh()}}
   }
@@ -167,7 +203,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
         const result=await sendJournaledJazzCommand(scope,{...command,change:{kind,label:label!.trim()}})
         if(alive.current){
           setThreads(rows=>rows.map(row=>row.threadId===selected?result.thread:row))
-          setView(current=>current?.id===selected?{...current,version:result.thread.version}:current)
+          setView(current=>current?.id===selected?{...current,version:result.thread.version,attachedBoardId:result.thread.attachedBoardId??null}:current)
         }
       }else await sendJournaledJazzCommand(scope,{...command,change:{kind}})
       if(kind==="delete"&&alive.current&&selectedRef.current===selected)await navigate({to:"/chats"})
@@ -199,13 +235,13 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
       <form className="rounded-2xl flex flex-col gap-2 border bg-card p-3 shadow-md" onSubmit={e=>{e.preventDefault();void submit()}}>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <label className="flex min-w-0 items-center gap-2">{t("Attach board")}
-            <select aria-label={t("Attach board")} className="min-w-0 max-w-[16rem] rounded border bg-background p-1" disabled={pending||!directoryReady} value={attached} onChange={e=>attach(e.target.value)}>
+            <select aria-label={t("Attach board")} className="min-w-0 max-w-[16rem] rounded border bg-background p-1" disabled={pending||blocked||!visible||!directoryReady} value={attached} onChange={e=>void attach(e.target.value)}>
               <option value="">{t("No attached board")}</option>
               {attached&&!boards.some(board=>board.board_id===attached)&&<option value={attached}>{t("Board attachment unavailable")}</option>}
               {boards.map(board=><option key={board.board_id} value={board.board_id}>{board.title}</option>)}
             </select>
           </label>
-          {attached&&<Button type="button" size="sm" variant="ghost" disabled={pending} onClick={()=>attach("")}>{t("Remove attachment")}</Button>}
+          {attached&&<Button type="button" size="sm" variant="ghost" disabled={pending||blocked||!visible} onClick={()=>void attach("")}>{t("Remove attachment")}</Button>}
           {attached&&<span className="text-muted-foreground">{t("Read-only board context for this turn")}</span>}
         </div>
         <TextareaAutosize aria-label={t("Ask anything...")} placeholder={t(jazzModelCredential(settings)?"Ask anything...":"Set a model key to start")} minRows={1} maxRows={12} disabled={!enabled||pending} value={prompt}

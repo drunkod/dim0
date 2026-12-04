@@ -51,6 +51,7 @@ export async function openOfflineBoard(boardId: string, deps: AccessDeps): Promi
   if (online) {
     try {
       const current = await deps.snapshot(boardId)
+      if(current.public_read===true){await deps.repository.remove(scope);return null}
       if (current.board_id !== boardId || !["owner","member","viewer"].includes(current.role ?? "")) return null
     } catch (error) {
       if (error instanceof JazzCanvasApiError && (error.status === 401 || error.status === 403 || error.status === 404)) {

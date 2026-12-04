@@ -1,0 +1,21 @@
+{
+  "observed": [
+    {
+      "phase": "on",
+      "selectedIds": [
+        "87599f5e-5e37-4ffb-a3c9-747ea3dc9af3"
+      ],
+      "selectedBody": true,
+      "boardInventory": true
+    },
+    {
+      "phase": "off",
+      "selectedIds": [],
+      "selectedBody": false,
+      "boardInventory": true
+    }
+  ],
+  "canvasUnchanged": true,
+  "scriptedProvider": true,
+  "originalProfile": "Original signed-in toggle source at 1bf00bae; original local-only runtime had no toggle; no matched original signed-in backend run"
+}

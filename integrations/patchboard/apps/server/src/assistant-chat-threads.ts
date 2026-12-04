@@ -13,7 +13,7 @@ export class AssistantThreadConflict extends Error {
 export class AssistantThreadInvalid extends Error {
   constructor(readonly code:string) { super(code); this.name="AssistantThreadInvalid"; }
 }
-type ThreadRow={id:string;accountId:string;scopeKey:string;label:string;version:number;nextOrder:number;createdAtEpochMs:number;updatedAtEpochMs:number;deleted:boolean};
+type ThreadRow={id:string;accountId:string;scopeKey:string;label:string;version:number;nextOrder:number;createdAtEpochMs:number;updatedAtEpochMs:number;deleted:boolean;attachedBoardId?:string};
 type SafeMessage={id:string;role:"user"|"assistant"|"system";content:{markdown:string};chatUid:string;properties:Record<string,JsonValue>;createdAt?:string;updatedAt?:string;deletedAt?:string;sentAt?:string;isDeepResearch?:boolean};
 const digest=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const hashId=(namespace:string,...parts:string[])=>{
@@ -53,7 +53,7 @@ function validateMessage(input:unknown,threadId:string):SafeMessage {
   return safe;
 }
 async function authorize(db:Pick<Db,"one">,scopeKey:string,accountId:string){if(scopeKey!=="global")await checkAccess(db,scopeKey,accountId,false);}
-const publicRow=(r:ThreadRow)=>({threadId:r.id,scopeKey:r.scopeKey,label:r.label,version:r.version,nextOrder:r.nextOrder,createdAtEpochMs:r.createdAtEpochMs,updatedAtEpochMs:r.updatedAtEpochMs,deleted:r.deleted});
+const publicRow=(r:ThreadRow)=>({threadId:r.id,scopeKey:r.scopeKey,label:r.label,version:r.version,nextOrder:r.nextOrder,createdAtEpochMs:r.createdAtEpochMs,updatedAtEpochMs:r.updatedAtEpochMs,deleted:r.deleted,attachedBoardId:r.attachedBoardId||null});
 const exactReceipt=(prior:{accountId:string;threadId:string;requestId:string;fingerprint:string;committedVersion:number},current:ThreadRow,accountId:string,requestId:string,fingerprint:string)=>{
   if(prior.accountId!==accountId||prior.threadId!==current.id||prior.requestId!==requestId||prior.fingerprint!==fingerprint)throw new AssistantThreadConflict("REQUEST_ID_CONFLICT");
   if(prior.committedVersion!==current.version)throw new AssistantThreadConflict("RECEIPT_STALE");
@@ -69,10 +69,11 @@ async function retryTransaction<T>(apply:()=>Promise<T>):Promise<T>{
   throw new AssistantThreadConflict("STALE_STATE");
 }
 /** Create once. The immutable request receipt prevents a lost response from duplicating a thread. */
-export async function createAssistantThread(db:Db,accountId:string,input:{threadId:string;scopeKey:string;label:string;requestId:string}) {
+export async function createAssistantThread(db:Db,accountId:string,input:{threadId:string;scopeKey:string;label:string;requestId:string;attachedBoardId?:string|undefined}) {
   account(accountId);scope(input.scopeKey);
   if(!uuid.test(input.threadId)||!requestPattern.test(input.requestId)||typeof input.label!=="string"||input.label.length>120)throw new AssistantThreadInvalid("INVALID_THREAD");
-  const receiptId=hashId("assistant-chat-receipt",accountId,input.threadId,input.requestId),fingerprint=digest({kind:"create",scopeKey:input.scopeKey,label:input.label});
+  if(input.attachedBoardId!==undefined&&(input.scopeKey!=="global"||!uuid.test(input.attachedBoardId)))throw new AssistantThreadInvalid("INVALID_ATTACHMENT");
+  const receiptId=hashId("assistant-chat-receipt",accountId,input.threadId,input.requestId),fingerprint=digest({kind:"create",scopeKey:input.scopeKey,label:input.label,...(input.attachedBoardId?{attachedBoardId:input.attachedBoardId}:{})});
   return retryTransaction(async()=>{
     const write=await db.serializableTransaction(async tx=>{
       await authorize(tx,input.scopeKey,accountId);
@@ -84,8 +85,9 @@ export async function createAssistantThread(db:Db,accountId:string,input:{thread
         return {thread:publicRow(current),replayed:true};
       }
       if(prior)throw new AssistantThreadConflict("THREAD_ID_CONFLICT");
+      if(input.attachedBoardId)await checkAccess(tx,input.attachedBoardId,accountId,false);
       const now=Date.now();
-      const row={id:input.threadId,accountId,scopeKey:input.scopeKey,label:input.label,version:1,nextOrder:0,createdAtEpochMs:now,updatedAtEpochMs:now,deleted:false};
+      const row={id:input.threadId,accountId,scopeKey:input.scopeKey,label:input.label,version:1,nextOrder:0,createdAtEpochMs:now,updatedAtEpochMs:now,deleted:false,attachedBoardId:input.attachedBoardId??""};
       const {id,...fields}=row;
       tx.insert(app.assistantChatThreads,fields,{id});
       tx.insert(app.assistantChatReceipts,{accountId,threadId:id,requestId:input.requestId,fingerprint,committedVersion:1},{id:receiptId});
@@ -118,8 +120,8 @@ export async function readAssistantThread(db:Db,accountId:string,threadId:string
   });
   return read.value;
 }
-type Change={kind:"merge";messages:unknown[]}|{kind:"rename";label:string}|{kind:"delete"};
-type NormalizedChange={kind:"merge";messages:SafeMessage[]}|{kind:"rename";label:string}|{kind:"delete"};
+type Change={kind:"merge";messages:unknown[]}|{kind:"rename";label:string}|{kind:"delete"}|{kind:"attach";boardId:string|null};
+type NormalizedChange={kind:"merge";messages:SafeMessage[]}|{kind:"rename";label:string}|{kind:"delete"}|{kind:"attach";boardId:string|null};
 /** CAS-merge by message ID. A conflict never discards another turn or resurrects a deleted thread. */
 export async function mutateAssistantThread(db:Db,accountId:string,input:{threadId:string;expectedVersion:number;requestId:string;change:Change}) {
   account(accountId);
@@ -134,6 +136,10 @@ export async function mutateAssistantThread(db:Db,accountId:string,input:{thread
     if(typeof change.label!=="string"||change.label.length>120)throw new AssistantThreadInvalid("INVALID_LABEL");
     normalized={kind:"rename",label:change.label};
   }else if(change.kind==="delete")normalized={kind:"delete"};
+  else if(change.kind==="attach"){
+    if(change.boardId!==null&&(typeof change.boardId!=="string"||!uuid.test(change.boardId)))throw new AssistantThreadInvalid("INVALID_ATTACHMENT");
+    normalized={kind:"attach",boardId:change.boardId};
+  }
   else throw new AssistantThreadInvalid("INVALID_CHANGE");
   const fingerprint=digest({expectedVersion:input.expectedVersion,change:normalized});
   const receiptId=hashId("assistant-chat-receipt",accountId,input.threadId,input.requestId);
@@ -147,9 +153,14 @@ export async function mutateAssistantThread(db:Db,accountId:string,input:{thread
       if(prior){exactReceipt(prior,current,accountId,input.requestId,fingerprint);return {thread:publicRow(current),replayed:true};}
       if(current.version!==input.expectedVersion)throw new AssistantThreadConflict("STALE_STATE");
       if(current.deleted)throw new AssistantThreadInvalid("THREAD_DELETED");
+      if(normalized.kind==="attach"){
+        if(current.scopeKey!=="global")throw new AssistantThreadInvalid("INVALID_ATTACHMENT_SCOPE");
+        if(normalized.boardId)await checkAccess(tx,normalized.boardId,accountId,false);
+      }
       const next={...current,version:current.version+1,updatedAtEpochMs:Date.now()};
       if(normalized.kind==="rename")next.label=normalized.label;
-      if(normalized.kind==="delete")next.deleted=true;
+      if(normalized.kind==="attach")next.attachedBoardId=normalized.boardId??"";
+      if(normalized.kind==="delete"){next.deleted=true;next.attachedBoardId="";}
       if(normalized.kind==="merge"){
         const existing=await tx.all(app.assistantChatMessages.where({accountId,threadId:input.threadId}).limit(MAX_MESSAGES+1));
         const byId=new Map(existing.map(m=>[m.messageId,m]));
@@ -170,7 +181,7 @@ export async function mutateAssistantThread(db:Db,accountId:string,input:{thread
         next.nextOrder=order;
       }
       if(normalized.kind==="delete")for(const message of await tx.all(app.assistantChatMessages.where({accountId,threadId:input.threadId})))tx.delete(app.assistantChatMessages,message.id);
-      tx.update(app.assistantChatThreads,input.threadId,{version:next.version,nextOrder:next.nextOrder,label:next.label,updatedAtEpochMs:next.updatedAtEpochMs,deleted:next.deleted});
+      tx.update(app.assistantChatThreads,input.threadId,{version:next.version,nextOrder:next.nextOrder,label:next.label,updatedAtEpochMs:next.updatedAtEpochMs,deleted:next.deleted,attachedBoardId:next.attachedBoardId??""});
       tx.insert(app.assistantChatReceipts,{accountId,threadId:input.threadId,requestId:input.requestId,fingerprint,committedVersion:next.version},{id:receiptId});
       return {thread:publicRow(next),replayed:false};
     });

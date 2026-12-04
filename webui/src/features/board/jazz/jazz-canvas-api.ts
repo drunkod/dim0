@@ -20,6 +20,10 @@ export type JazzCanvasSnapshot = {
   board_id: string
   role?: "owner" | "member" | "viewer"
   entities: JazzCanvasRecord[]
+  visibility?: "private"|"public"
+  visibility_version?:number
+  title?:string
+  public_read?:boolean
   generation?: { active: boolean; revision: number }
 }
 

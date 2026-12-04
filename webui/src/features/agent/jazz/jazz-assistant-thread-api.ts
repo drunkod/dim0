@@ -7,7 +7,7 @@ import { jazzCommandWireBody, clearPendingJazzCommand, journalJazzCommand, type 
 const ROOT = "/patchboard-private/api/assistant/threads"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
-type Thread = { threadId: string; scopeKey: string; label: string; version: number; nextOrder: number; createdAtEpochMs: number; updatedAtEpochMs: number; deleted: boolean }
+type Thread = { threadId: string; scopeKey: string; label: string; version: number; nextOrder: number; createdAtEpochMs: number; updatedAtEpochMs: number; deleted: boolean; attachedBoardId?: string | null }
 type ListResult = { threads: Thread[]; nextOffset: number | null }
 type ReadResult = { thread: Thread; messages: ChatMessage[] }
 type MutationResult = { thread: Thread; replayed: boolean }
@@ -20,7 +20,7 @@ const validThread = (value: unknown): value is Thread => {
   return typeof thread.threadId === "string" && UUID.test(thread.threadId) &&
     typeof thread.scopeKey === "string" && typeof thread.label === "string" && thread.label.length <= 120 &&
     Number.isSafeInteger(thread.version) && Number.isSafeInteger(thread.nextOrder) &&
-    Number.isSafeInteger(thread.createdAtEpochMs) && Number.isSafeInteger(thread.updatedAtEpochMs) && typeof thread.deleted === "boolean"
+    Number.isSafeInteger(thread.createdAtEpochMs) && Number.isSafeInteger(thread.updatedAtEpochMs) && typeof thread.deleted === "boolean" && (thread.attachedBoardId===undefined || thread.attachedBoardId===null || (thread.scopeKey==="global"&&typeof thread.attachedBoardId==="string"&&UUID.test(thread.attachedBoardId)))
 }
 
 /** Avoid applying an async response to a different visible conversation. */
@@ -118,7 +118,7 @@ export async function readJazzAssistantThread(threadId: string): Promise<ReadRes
 }
 
 /** Apply one caller-versioned command; callers must retain the exact command on retry. */
-export async function mutateJazzAssistantThread(command: { threadId: string; expectedVersion: number; requestId: string; change: { kind: "merge"; messages: WireMessage[] } | { kind: "rename"; label: string } | { kind: "delete" } }): Promise<MutationResult> {
+export async function mutateJazzAssistantThread(command: { threadId: string; expectedVersion: number; requestId: string; change: { kind: "merge"; messages: WireMessage[] } | { kind: "rename"; label: string } | { kind: "delete" } | {kind:"attach";boardId:string|null} }): Promise<MutationResult> {
   const result = await request<MutationResult>(`${ROOT}/mutate`, { method: "POST", body: JSON.stringify(command) })
   if (!validThread(result.thread) || result.thread.threadId !== command.threadId || typeof result.replayed !== "boolean") throw new Error("Invalid assistant thread response")
   return result
@@ -140,6 +140,9 @@ export async function sendJournaledJazzCommand(scope: JazzChatScope, command: Ja
   const lock="sashai-thread:"+[entry.subjectId,entry.accountId,entry.boardId,entry.threadId].map(encodeURIComponent).join(":")
   const result = navigator.locks ? await navigator.locks.request(lock,send) : await send()
   if (!validThread(result.thread) || result.thread.threadId !== entry.threadId || result.thread.scopeKey!==scope.boardId || result.thread.version!==("expectedVersion" in entry.command?entry.command.expectedVersion+1:1) || result.thread.deleted!==(entry.command.change.kind==="delete") || typeof result.replayed !== "boolean") throw new Error("Invalid assistant thread response")
+  const change=entry.command.change
+  if(change.kind==="attach"&&(result.thread.attachedBoardId??null)!==change.boardId)throw new Error("Invalid assistant attachment receipt")
+  if(change.kind==="create"&&(result.thread.attachedBoardId??null)!==(change.attachedBoardId??null))throw new Error("Invalid assistant attachment receipt")
   await verify()
   await clearPendingJazzCommand(entry)
   return { ...result, confirmed: true }

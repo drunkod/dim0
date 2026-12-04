@@ -1,0 +1,52 @@
+{
+  "clean": {
+    "status": 200,
+    "elapsedMs": 7,
+    "signedIn": true,
+    "hasId": true,
+    "hasAccount": true
+  },
+  "returning": {
+    "status": 200,
+    "elapsedMs": 12,
+    "signedIn": true,
+    "hasId": true,
+    "hasAccount": true
+  },
+  "sameAccount": true,
+  "observedMeStatuses": [
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200,
+    200
+  ],
+  "server500Observed": false
+}

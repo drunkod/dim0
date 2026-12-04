@@ -114,10 +114,15 @@ export async function wave52InvitationProof({browser,owner,outsider,origin,api,s
     assert.equal((await api(outsider.page,"join",{board_id:board,token:new URLSearchParams(revoked.url.hash.slice(1)).get("invite")})).status,404);
     reads.push(await read(outsider.page,"nonmember after revoked claim",null,false));
     assert.deepEqual(await roleRow(clean.accountId),promoted);assert.equal((await members()).length,2);
-    stages.push({stage:"upgrade then viewer replay and revoked refusal",joins,members:2,roleVersion:promoted.role_version});
+    await signOut();
+    await navigateStyled(p,origin+"/signin?next="+encodeURIComponent("/boards/"+board));
+    await p.getByRole("button",{name:"Sign in with passkey",exact:true}).click();
+    await expect(p).toHaveURL(origin+"/boards/"+board,opt);
+    assert.equal(joins,4);assert.deepEqual(await roleRow(clean.accountId),promoted);
+    stages.push({stage:"upgrade then viewer replay and revoked refusal; ordinary board return",joins,members:2,roleVersion:promoted.role_version});
     await save("wave52-invitation-result",{directReturn:true,zeroJoinBeforeAccept:true,anonymousPreview:true,roleUpgradeOnly:true,reusableReplay:true,revokedDenied:true,stages});
     await save("wave52-session-result",{clean:clean.observation,returning:returning.observation,sameAccount:true,observedMeStatuses:tracker.responses,server500Observed:tracker.responses.includes(500)});
-    await save("wave52-visibility-result",{reads,writes,absentVisibilityMutationStatus:visibilityMutation,publicAccessImplemented:false});
+    await save("wave52-visibility-result",{reads,writes,unversionedVisibilityMutationStatus:visibilityMutation,privateDefaultPreserved:true});
     assert.ok(!tracker.responses.includes(500),"Actual me 500 observed; do not claim clean session acceptance");
     console.log("WAVE52_INVITATION_SESSION_VISIBILITY_PASS");
   }catch(error){

@@ -1,0 +1,14 @@
+{
+  "globalCreated": true,
+  "switchedWhileStreaming": true,
+  "originVersion": 3,
+  "oneProviderCall": true,
+  "boardUnchanged": true,
+  "otherThreadUnchanged": true,
+  "independentPasskey": true,
+  "foreignDenied": true,
+  "rename": true,
+  "delete": true,
+  "homeSidebar": true,
+  "scriptedProvider": true
+}

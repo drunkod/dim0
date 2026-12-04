@@ -1,0 +1,6 @@
+{
+  "integrations/patchboard/apps/server/test/typed-catalog-migration.test.mjs": "430eeb90d06689a439ce264ff7600e249612823f4658964a2af7457a38e1244e",
+  "integrations/patchboard/apps/server/test/typed-record-migration.test.mjs": "216cd1126109d83b401b83858ae30d351261ce2a57da25195e65a116c410f37c",
+  "integrations/patchboard/apps/server/test/typed-view-migration.test.mjs": "a8b14811ae7773d2bf7292428a213bcf5d3af5330e59c3cebbd44033ac418b69",
+  "integrations/patchboard/apps/web/test/helpers/wave53-visibility-proof.mjs": "8a7f18d5c7ed4b567593d5b66f216e506d1d551cb4bf21ed2a56f3ba9984db0b"
+}

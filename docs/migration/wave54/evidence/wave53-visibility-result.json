@@ -1,0 +1,133 @@
+{
+  "rows": [
+    {
+      "label": "private",
+      "version": 1,
+      "results": [
+        {
+          "label": "owner",
+          "canvasStatus": 200,
+          "contextStatus": 200,
+          "role": "owner",
+          "visibilityMetadata": false,
+          "writeStatus": 201
+        },
+        {
+          "label": "member",
+          "canvasStatus": 200,
+          "contextStatus": 200,
+          "role": "member",
+          "visibilityMetadata": false,
+          "writeStatus": 201
+        },
+        {
+          "label": "viewer",
+          "canvasStatus": 200,
+          "contextStatus": 200,
+          "role": "viewer",
+          "visibilityMetadata": false,
+          "writeStatus": 403
+        },
+        {
+          "label": "nonmember",
+          "canvasStatus": 403,
+          "contextStatus": 403,
+          "role": null,
+          "visibilityMetadata": null,
+          "writeStatus": 403
+        }
+      ],
+      "mcpDenied": true,
+      "membershipUnchanged": true
+    },
+    {
+      "label": "public",
+      "version": 2,
+      "results": [
+        {
+          "label": "owner",
+          "canvasStatus": 200,
+          "contextStatus": 200,
+          "role": "owner",
+          "visibilityMetadata": false,
+          "writeStatus": 201
+        },
+        {
+          "label": "member",
+          "canvasStatus": 200,
+          "contextStatus": 200,
+          "role": "member",
+          "visibilityMetadata": false,
+          "writeStatus": 201
+        },
+        {
+          "label": "viewer",
+          "canvasStatus": 200,
+          "contextStatus": 200,
+          "role": "viewer",
+          "visibilityMetadata": false,
+          "writeStatus": 403
+        },
+        {
+          "label": "nonmember",
+          "canvasStatus": 200,
+          "contextStatus": 200,
+          "role": "viewer",
+          "visibilityMetadata": false,
+          "writeStatus": 403
+        }
+      ],
+      "mcpDenied": true,
+      "membershipUnchanged": true
+    },
+    {
+      "label": "private-again",
+      "version": 3,
+      "results": [
+        {
+          "label": "owner",
+          "canvasStatus": 200,
+          "contextStatus": 200,
+          "role": "owner",
+          "visibilityMetadata": false,
+          "writeStatus": 201
+        },
+        {
+          "label": "member",
+          "canvasStatus": 200,
+          "contextStatus": 200,
+          "role": "member",
+          "visibilityMetadata": false,
+          "writeStatus": 201
+        },
+        {
+          "label": "viewer",
+          "canvasStatus": 200,
+          "contextStatus": 200,
+          "role": "viewer",
+          "visibilityMetadata": false,
+          "writeStatus": 403
+        },
+        {
+          "label": "nonmember",
+          "canvasStatus": 403,
+          "contextStatus": 403,
+          "role": null,
+          "visibilityMetadata": null,
+          "writeStatus": 403
+        }
+      ],
+      "mcpDenied": true,
+      "membershipUnchanged": true
+    }
+  ],
+  "assetDenied": true,
+  "docSearchDenied": true,
+  "staleDenied": true,
+  "nonOwnerDenied": true,
+  "nativePublicRead": true,
+  "zoomBefore": 1,
+  "zoomAfter": 0.273331,
+  "automaticEviction": true,
+  "independentMcpGrant": true
+}

@@ -331,12 +331,13 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
       setIsLoading(true)
       window.location.replace(status === 401 ? "/signin" : "/boards?access=removed")
     },
+    onMetadata: ({visibility,title,publicRead})=>{setBoardVisibility(visibility);if(publicRead&&title!==undefined)setBoardLabel(title)},
     onReady: () => {
       jazzCreation.markHydrated()
       setIsLoading(false)
       setReady(true)
-      setBoardVisibility("private")
-      // JazzBoardBreadcrumb owns committed, revision-aware title refresh.
+      // Metadata is supplied by the accepted native snapshot.
+      // JazzBoardBreadcrumb owns committed, revision-aware member title refresh.
     },
     onError: (error) => {
       console.error("[jazz-canvas]", error)

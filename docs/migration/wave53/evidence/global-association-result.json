@@ -1,0 +1,9 @@
+{
+  "independentPasskey": true,
+  "attachedOnA": true,
+  "reopenedOnB": true,
+  "removedOnB": true,
+  "staleUrlIgnoredOnA": true,
+  "foreignDenied": true,
+  "noMembershipMutation": true
+}

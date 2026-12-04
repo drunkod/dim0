@@ -47,7 +47,7 @@ test("persisted #19 typed rows, receipts and events survive additive saved-view 
     const before=await snapshot(jazz.db,older);
     // Catalog migration adds a nullable primary marker; legacy fields must
     // keep their original identity and must NOT become primary fields.
-    const expected=before.map((row,i)=>i===0?{...row,titleVersion:1,titleOrigin:"user"}:i===3||i===4?{...row,primary:null}:row);
+    const expected=before.map((row,i)=>i===0?{...row,titleVersion:1,titleOrigin:"user",visibility:"private",visibilityVersion:1}:i===3||i===4?{...row,primary:null}:row);
     await jazz.close();jazz=null;
     process.env.JAZZ_APP_DIR=newDir;
     jazz=await open(app,permissions);
