@@ -1,4 +1,4 @@
-import {assertAdoptedDocumentCountWithinQuota} from "./jazz-document-quota.ts";
+import {assertAdoptedNodeCountsWithinQuota} from "./jazz-document-quota.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db } from "jazz-tools";
@@ -268,7 +268,7 @@ export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput, bill
     for(const doc of prepared.documents){
       if(await tx.one(app.canvasDocumentTexts.where({id:jazzCanvasStorageId(doc.id)})))throw new CanvasConflict();
     }
-    await assertAdoptedDocumentCountWithinQuota(tx,input.actorId,prepared.entities.filter(e=>e.kind==="node"&&e.payload.type==="document").length,billingEnv);
+    await assertAdoptedNodeCountsWithinQuota(tx,input.actorId,prepared.entities,billingEnv);
     await assertNewOwnedBoardWithinQuota(tx,input.actorId,billingEnv);
     tx.insert(app.boards, { title: prepared.title, ownerId: input.actorId, titleOrigin: "user" }, { id: input.boardId });
     for(const asset of uniqueAssets.values())stageCanvasAsset(tx,input.boardId,input.actorId,asset.bytes,asset.mime);

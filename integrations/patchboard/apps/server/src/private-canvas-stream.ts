@@ -70,8 +70,10 @@ export function handlePrivateCanvasStream(
       closed = true;
       readShutdown?.removeEventListener("abort", close);
       if (heartbeat) clearInterval(heartbeat);
-      unregister();
+      // Mark closed first; queued callbacks cannot emit. Only acknowledge
+      // the durable reservation after unsubscribe and response termination.
       try{unsubscribe()}finally{if(!res.writableEnded)res.end()}
+      unregister();
     };
     const registered=registerAccountReadStream(sql,session.user.id,close);
     if(!registered){res.writeHead(401,{"Cache-Control":"no-store"}).end();return;}
@@ -106,6 +108,7 @@ export function handlePrivateCanvasStream(
       }
     };
 
+    try {
     unsubscribe = db.subscribe(app.canvasEntities.where({ boardId,deleted:false }), {
       onUpdate: (rows) => {
         serial = serial.then(async () => {
@@ -129,6 +132,7 @@ export function handlePrivateCanvasStream(
     }, 15_000);
     heartbeat.unref();
     if (closed) unsubscribe();
+    } catch (error) { close(); throw error; }
   })().catch(() => {
     if (!res.headersSent) res.writeHead(503, { "Cache-Control": "no-store" });
     if (!res.writableEnded) res.end();

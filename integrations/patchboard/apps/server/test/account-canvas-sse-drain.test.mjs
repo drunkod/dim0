@@ -57,7 +57,10 @@ test("fence promptly closes only the deleting account's real canvas SSE stream",
     const readerA=ra.body.getReader(),readerA2=ra2.body.getReader(),readerB=rb.body.getReader();
     const readUntil=async(reader,text)=>{let buffer="";for(;;){const r=await reader.read();assert.equal(r.done,false);buffer+=new TextDecoder().decode(r.value);if(buffer.includes(text))return buffer}};
     await within(Promise.all([readUntil(readerA,"Initial"),readUntil(readerA2,"Initial"),readUntil(readerB,"Initial")]));
-    assert.equal(hasOutstandingAccountWork(sql,sa),false);assert.equal(hasOutstandingAccountWork(sql,sb),false);
+    // The existing application drain must not finish while any tracked stream
+    // remains live, including an independent account stream.
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM patchboard_account_work_lease WHERE subject_id=? AND operation=?").get(sa,"READ canvas SSE").n,2);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM patchboard_account_work_lease WHERE subject_id=? AND operation=?").get(sb,"READ canvas SSE").n,1);
     const untilClosed=async reader=>{for(;;){if((await reader.read()).done)return true}};
     const aClosed=Promise.all([untilClosed(readerA),untilClosed(readerA2)]);
     const verifiedAtMs=Date.now();
@@ -67,7 +70,8 @@ test("fence promptly closes only the deleting account's real canvas SSE stream",
     const bUpdate=readUntil(readerB,"Independent update");
     await server.db.update(app.canvasEntities,note,{payload:{...payload,version:2,label:{markdown:"Independent update"}},version:2,updatedBy:b}).wait({tier:"global"});
     assert.match(await within(bUpdate),/Independent update/);
-    assert.equal(hasOutstandingAccountWork(sql,sb),false);
+    assert.equal(hasOutstandingAccountWork(sql,sa),false);
+    assert.equal(hasOutstandingAccountWork(sql,sb),true);
     console.log("WAVE70_ACCOUNT_SSE_DRAIN_PASS",JSON.stringify({aClosed:2,bContinued:true,reconnectDenied:true}));
   }finally{abort.abort();shutdown.abort();http.closeAllConnections();if(http.listening)await new Promise(r=>http.close(r));deletionSql.close();await server.close();closePrivateAuthDatabase();await rm(root,{recursive:true,force:true})}
 });

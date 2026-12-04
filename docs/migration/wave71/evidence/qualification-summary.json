@@ -1,0 +1,96 @@
+{
+  "base": "8f166fcf7def8a54b53fd064f7f3dc15d6155ea8",
+  "migrationCorrection": "b591069652bea300be3241ed78fadba0a2c1c583",
+  "executors": {
+    "launched": 12,
+    "verified": 11,
+    "outputs": 26,
+    "distinctPaths": 25,
+    "model": "gpt-6-luna",
+    "reasoning": "low",
+    "nonOutput": "01-delivery-tree-review",
+    "replacement": "11-delivery-exact-copy",
+    "fixtureCorrection": "12-correct-held-lease-fixture"
+  },
+  "finalServer": {
+    "passed": 50,
+    "total": 50,
+    "typecheckExit": 0,
+    "lintExit": 0,
+    "lintWarnings": 10
+  },
+  "focusedFrontend": {
+    "passed": 36,
+    "total": 36,
+    "lintExit": 0,
+    "fullTypecheckExit": 2,
+    "diagnosticPaths": [
+      "webui/src/components/editor/tiptap/block-handle.tsx",
+      "webui/src/components/editor/tiptap/code-block/code-block-extension.ts",
+      "webui/src/components/editor/tiptap/editor.tsx",
+      "webui/src/components/editor/tiptap/extensions.ts",
+      "webui/src/components/editor/tiptap/highlight/highlight-extension.ts",
+      "webui/src/components/editor/tiptap/image/image-extension.ts",
+      "webui/src/components/editor/tiptap/page/page-mention-extension.ts",
+      "webui/src/components/editor/tiptap/page/page-ref-extension.ts",
+      "webui/src/components/editor/tiptap/page/page-suggestion.ts",
+      "webui/src/components/editor/tiptap/page/subpage-extension.ts",
+      "webui/src/components/editor/tiptap/slash-command/commands.ts",
+      "webui/src/components/editor/tiptap/slash-command/suggestion.ts",
+      "webui/src/components/editor/tiptap/toc/toc-block-extension.ts",
+      "webui/src/components/editor/tiptap/toggle/toggle-extensions.ts",
+      "webui/src/components/editor/tiptap/underline/underline-extension.test.ts",
+      "webui/src/components/editor/tiptap/underline/underline-extension.ts",
+      "webui/src/components/markdown/sanitize-schema.test.ts",
+      "webui/src/features/board/harness/node-types/sheet/sheet-inline-editor.tsx",
+      "webui/src/features/widgets/components/trading-widget.tsx",
+      "webui/src/features/widgets/components/weather-widget.tsx"
+    ],
+    "changedDiagnosticPaths": []
+  },
+  "markers": {
+    "WAVE71_CROSS_PROCESS_DRAIN_PASS": {
+      "remoteFence": true,
+      "remoteStreamClosed": true,
+      "independentWrite": true,
+      "workerRestart": true,
+      "titleReceipt": true,
+      "unknownLeases": 2,
+      "cleanupBlocked": true
+    },
+    "WAVE71_PAID_NODE_QUOTA_PASS": {
+      "applet": [
+        10,
+        20,
+        100
+      ],
+      "sandbox": [
+        30,
+        60,
+        300
+      ],
+      "legacySeparate": true,
+      "oss": true,
+      "restart": true,
+      "adoptionReplay": true
+    },
+    "WAVE71_LAST_NODE_SLOT_PASS": {
+      "types": [
+        "applet",
+        "code-sandbox"
+      ],
+      "oneEach": true,
+      "losersAbsent": true,
+      "restart": true
+    }
+  },
+  "scope": {
+    "localOnly": true,
+    "freshBrowserRun": false,
+    "freshExternalMcpQuotaJourney": false,
+    "freshFullIntegrationRun": false,
+    "liveBillingProvider": false,
+    "productionDeletion": false,
+    "crossProcessSharedLocalSqliteOnly": true
+  }
+}

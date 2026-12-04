@@ -8,6 +8,8 @@ export function installAccountDeletionFence(db:DatabaseSync){
   if(!columns.some(c=>c.name==="worker_id"))db.exec("ALTER TABLE patchboard_account_work_lease ADD COLUMN worker_id TEXT");
   if(!columns.some(c=>c.name==="operation_identity"))db.exec("ALTER TABLE patchboard_account_work_lease ADD COLUMN operation_identity TEXT");
 }
+/** Read the authoritative shared SQLite file on every admission. Never cache
+ * a negative result: another process can commit the irreversible fence. */
 export function deletionFenced(db:DatabaseSync,subjectId:string):boolean{
   return Boolean(db.prepare("SELECT 1 FROM patchboard_account_deletion_intent WHERE subject_id=?").get(subjectId));
 }
@@ -17,6 +19,8 @@ export type AccountWorkLease={id:string;subjectId:string};
  * may settle the exact lease. The caller must reconcile unknown commits. */
 export function reserveAccountWork(db:DatabaseSync,subjectId:string,operation:string,workerId?:string):AccountWorkLease|null{
   const id=randomUUID();
+  // The INSERT SELECT and deletion intent INSERT serialize on the same
+  // SQLite writer lock across processes; no process-local gate is authority.
   const result=db.prepare("INSERT INTO patchboard_account_work_lease(id,subject_id,operation,opened_at_ms,worker_id) SELECT ?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM patchboard_account_deletion_intent WHERE subject_id=?)")
     .run(id,subjectId,operation,Date.now(),workerId??null,subjectId);
   return result.changes===1?{id,subjectId}:null;

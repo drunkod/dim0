@@ -1,7 +1,8 @@
 import {runNativeAccountRequest} from "./account-adapters/account-native-work.ts";
 import type {AccountWorkLease} from "./account-adapters/account-deletion-fence.ts";
 import {bindNativePatchLease} from "./account-adapters/account-native-patch-recovery.ts";
-import {JazzDocumentQuotaReached} from "./jazz-document-quota.ts";
+import {bindNativeTitleLease} from "./account-adapters/account-native-title-recovery.ts";
+import {JazzNodeQuotaReached} from "./jazz-document-quota.ts";
 import { deleteSheetSubtreeInput, deleteSheetSubtree } from "./canvas-sheet-subtree.ts";
 import { createSheetChildInput, createSheetChild } from "./canvas-sheet-child.ts";
 import {createAssistantThread,listAssistantThreads,readAssistantThread,mutateAssistantThread,AssistantThreadConflict,AssistantThreadInvalid} from "./assistant-chat-threads.ts";
@@ -375,7 +376,9 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
           expected_version:z.number().int().positive(),request_id:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
           origin:z.enum(["user","auto"])}).strict().parse(await safeJson(request));
         if(parsed.board_id!==boardId)return json({error:"Invalid board title request"},400);
-        return json(await renameBoardTitle(db,accountId,{boardId,title:parsed.title,expectedVersion:parsed.expected_version,requestId:parsed.request_id,origin:parsed.origin}));
+        const input={boardId,title:parsed.title,expectedVersion:parsed.expected_version,requestId:parsed.request_id,origin:parsed.origin};
+        if(lease)bindNativeTitleLease(privateAuthDatabase(),lease,accountId,input);
+        return json(await renameBoardTitle(db,accountId,input));
       }catch(error){
         if(error instanceof BoardTitleConflict)return json({error:error.code},409);
         throw error;
@@ -1094,7 +1097,7 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     }
     return json({ error: "Not found" }, 404);
   } catch (error) {
-    if(error instanceof JazzBoardQuotaReached||error instanceof JazzDocumentQuotaReached)return json({error:error.message},402);
+    if(error instanceof JazzBoardQuotaReached||error instanceof JazzNodeQuotaReached)return json({error:error.message},402);
     if (error instanceof z.ZodError || error instanceof SyntaxError) return json({ error: "Invalid input" }, 400);
     if (error instanceof PrivatePermissionDenied) return json({ error: "Not authorized" }, 403);
     if (error instanceof DemoBoardMissing) return json({ error: "Board unavailable" }, 404);

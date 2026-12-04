@@ -134,3 +134,24 @@ test("Jazz document badge drops the prior account limit on invalidation and neve
   rerender(wrap(scope("free"),true))
   expect(within(document).getByText("2")).toBeTruthy()
 })
+
+test.each([["free",true,"2/10","2/30"],["basic",true,"2/20","2/60"],["plus",true,"2/100","2/300"],["plus",false,"2","2"]] as const)("Jazz applet and sandbox badges follow %s billing=%s",(plan,enabled,applet,sandbox)=>{
+  vi.stubEnv("VITE_DIM0_JAZZ_CANVAS","1")
+  render(<JazzBillingContext.Provider value={scope(plan,enabled)}><HarnessToolbarMore/></JazzBillingContext.Provider>)
+  open("More actions")
+  expect(within(screen.getByRole("menuitem",{name:/Applet/})).getByText(applet)).toBeTruthy()
+  expect(within(screen.getByRole("menuitem",{name:/Code sandbox/})).getByText(sandbox)).toBeTruthy()
+})
+test("paid node badges immediately invalidate on account mismatch and reflect fresh plan or local mode",()=>{
+  vi.stubEnv("VITE_DIM0_JAZZ_CANVAS","1")
+  const wrap=(value:JazzBillingScope,local=false)=><JazzBillingContext.Provider value={value}><HarnessToolbarMore local={local}/></JazzBillingContext.Provider>
+  const {rerender}=render(wrap(scope("plus")))
+  open("More actions")
+  const applet=screen.getByRole("menuitem",{name:/Applet/}),sandbox=screen.getByRole("menuitem",{name:/Code sandbox/})
+  const check=(a:string,b:string)=>{expect(within(applet).getByText(a)).toBeTruthy();expect(within(sandbox).getByText(b)).toBeTruthy()}
+  check("2/100","2/300")
+  const mismatch=scope("plus");mismatch.identity={...mismatch.identity!,accountId:"22222222-2222-4222-8222-222222222222"}
+  rerender(wrap(mismatch));check("2","2")
+  rerender(wrap(scope("basic")));check("2/20","2/60")
+  rerender(wrap(scope("free"),true));check("2","2")
+})

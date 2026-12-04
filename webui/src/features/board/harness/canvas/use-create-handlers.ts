@@ -5,11 +5,12 @@ import type { CanvasCreateDragEvent } from "@canvas-harness/react"
 import {
   MAX_BOARD_DEPTH,
   canCreateSubBoard,
-  isNodeTypeAtLimit,
   nodeLimitFor,
 } from "@/features/board/lib/board-limit"
 import { createDefaultNote } from "@/features/board/types/note"
 import { useAppStore } from "@/store"
+import {useJazzBilling} from "@/features/user-settings/api/jazz-billing-context"
+import {isJazzQuotaType,jazzNodeLimitForScope} from "@/features/board/lib/jazz-node-limit"
 import { canvasTypeToDim0 } from "../convert/node-type"
 import { useBoardAppStore } from "../store/board-app-store"
 import { noteToNode, type NoteNodeData } from "../convert/note-to-node"
@@ -130,6 +131,7 @@ export const useCreateHandlers = (
   cancelCreateDrag: () => void
 } => {
   const userPlan = useAppStore((s) => s.userPlan)
+  const billing=useJazzBilling()
   const currentFolderDepth = useBoardAppStore((s) => s.currentFolderDepth)
   const ticket = useRef<{ pointerId: number; tool: string } | null>(null)
 
@@ -171,17 +173,19 @@ export const useCreateHandlers = (
         return false
       }
       const count = store.getAllNodes().filter((n) => n.type === type).length
-      if (isNodeTypeAtLimit(type, userPlan, count)) {
+      const limit=import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"&&isJazzQuotaType(type)
+        ? jazzNodeLimitForScope(type,billing) : nodeLimitFor(type,userPlan)
+      if (limit!==null&&count>=limit) {
         const label = CREATE_LABELS[type] ?? type
         toast.error(
-          `You've reached this board's ${label} limit (${nodeLimitFor(type, userPlan)}). ` +
+          `You've reached this board's ${label} limit (${limit}). ` +
           `Upgrade for more.`,
         )
         return false
       }
       return true
     },
-    [store, userPlan, currentFolderDepth],
+    [store, userPlan, billing, currentFolderDepth],
   )
 
   const handleCreateDrag = useCallback(

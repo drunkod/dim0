@@ -1,4 +1,4 @@
-import {JazzDocumentQuotaReached} from "./jazz-document-quota.ts";
+import {JazzNodeQuotaReached} from "./jazz-document-quota.ts";
 import { deleteSheetSubtreeInput, deleteSheetSubtree, canvasSheetSubtreeIdentity } from "./canvas-sheet-subtree.ts";
 import { createSheetChildInput, createSheetChild, canvasSheetChildIdentity } from "./canvas-sheet-child.ts";
 import {boardTitleOperationIdentity,readBoardTitle,renameBoardTitle,BoardTitleConflict} from "./board-title.ts";
@@ -298,7 +298,7 @@ async function executePrivateMcp(
       : error instanceof CanvasPatchCommitUnknown ? "COMMIT_OUTCOME_UNKNOWN: retry same request_id"
       : error instanceof CanvasPermissionDenied ? "BOARD_ACCESS_DENIED"
       : error instanceof CanvasHierarchyConflict ? error.code
-      : error instanceof JazzDocumentQuotaReached ? "DOCUMENT_LIMIT_REACHED"
+      : error instanceof JazzNodeQuotaReached ? error.message
       : error instanceof CanvasConflict ? "VERSION_CONFLICT"
       : error instanceof CanvasAppletInvalid ? "APPLET_SOURCE_INVALID: "+error.message
       : error instanceof CanvasInvalid ? "INVALID_ENTITY"

@@ -1,4 +1,5 @@
-import {assertNewDocumentWithinQuota} from "./jazz-document-quota.ts";
+import {assertNewNodeWithinQuota} from "./jazz-document-quota.ts";
+import {jazzQuotaNodeType} from "../../../packages/jazz-schema/document-plan-limit.ts";
 import type { Db, JsonValue } from "jazz-tools";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -441,7 +442,8 @@ export async function createCanvasEntity(
     if (input.kind === "link") await validateCanvasLinkEndpoints(tx, input.boardId, payload, input.inferLinkParent === true);
     if (Object.hasOwn(payload, "sheetParentId") || payload.parentId != null || isCanvasFolder(input.kind, payload))
       await validateCanvasCreatePlacement(tx, input.boardId, input.kind, payload);
-    if(input.kind==="node"&&payload.type==="document")await assertNewDocumentWithinQuota(tx,input.boardId,input.actorId);
+    const quotaType=jazzQuotaNodeType(input.kind,payload);
+    if(quotaType)await assertNewNodeWithinQuota(tx,input.boardId,input.actorId,quotaType);
     const version=await reserveRecreatedCanvasId(tx,input.boardId,input.kind,payload);
     if(version!==1)payload.version=version;
     input.beforeWriteSubmit?.();
@@ -490,6 +492,10 @@ export async function updateCanvasEntity(
         throw new CanvasHierarchyConflict("FOLDER_TYPE_IMMUTABLE");
     }
     const payload = { ...input.payload };
+    // Same-type updates consume no additional slot. A generic style change
+    // into a capped type is an allocation too, never a quota bypass.
+    const quotaType=jazzQuotaNodeType(entity.kind,payload);
+    if(quotaType&&quotaType!==jazzQuotaNodeType(entity.kind,previous))await assertNewNodeWithinQuota(tx,input.boardId,input.actorId,quotaType);
     await recordNoteRevision(tx, projectCanvasEntity(entity), input.actorId, false,payload);
     if (entity.kind === "link") await validateCanvasLinkEndpoints(tx, input.boardId, payload, false);
     const version = entity.version + 1;
