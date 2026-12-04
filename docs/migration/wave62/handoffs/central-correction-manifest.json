@@ -1,0 +1,6 @@
+{
+  "reason": "Worker returned exit zero but no files; architect applied exact test-only correction centrally",
+  "files": {
+    "integrations/patchboard/apps/web/test/helpers/topic-subscription-proof.mjs": "17a0432f4611cdc68d158e1014ba809fed98924c39da081b5f734348f7391b5d"
+  }
+}

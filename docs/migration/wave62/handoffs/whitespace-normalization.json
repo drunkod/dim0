@@ -1,0 +1,6 @@
+{
+  "path": "webui/src/features/newsfeed/api/jazz-topic-context.ts",
+  "beforeSha256": "d4a8bf75a38ed5ede43d0acd0f80479d9727a48719dcf2229341fbfdd14844ed",
+  "afterSha256": "3912952aabf75525e6fc64406821cd7a6a10a3ad56d4afaccdcc4b15bf1bce22",
+  "change": "Remove one trailing blank line; no runtime or test behavior changed"
+}
