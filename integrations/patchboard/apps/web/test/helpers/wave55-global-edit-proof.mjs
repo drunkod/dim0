@@ -52,12 +52,12 @@ export async function wave55GlobalEditProof({owner,editor,viewer,board,origin,ap
   await ep.route(provider,async route=>{
     const req=route.request().postDataJSON();requests.push({mode,tools:toolNames(req)});
     if(mode==="held"){
-      assert.deepEqual(toolNames(req),["edit_note","get_canvas_entity","search_notes"]);
+      assert.deepEqual(toolNames(req),["doc_search","edit_note","get_canvas_entity","search_notes"]);
       arrive();await gate;
       return stream(route,callDelta("edit_note",{entity_id:note,expected_version:2,request_id:randomUUID(),markdown:"Must not commit"}),"tool_calls");
     }
     assert.equal(mode,"edit");
-    assert.deepEqual(toolNames(req),["edit_note","get_canvas_entity","search_notes"]);
+    assert.deepEqual(toolNames(req),["doc_search","edit_note","get_canvas_entity","search_notes"]);
     if(round===0){
       assert.ok(req.messages.at(-1).content.includes(board)&&req.messages.at(-1).content.includes(original));
       round++;return stream(route,callDelta("get_canvas_entity",{entity_id:note}),"tool_calls");
@@ -75,7 +75,7 @@ export async function wave55GlobalEditProof({owner,editor,viewer,board,origin,ap
   let viewerRound=0;
   await vp.route(provider,async route=>{
     const req=route.request().postDataJSON();requests.push({mode:"viewer",tools:toolNames(req)});
-    assert.deepEqual(toolNames(req),["get_canvas_entity","search_notes"]);
+    assert.deepEqual(toolNames(req),["doc_search","get_canvas_entity","search_notes"]);
     if(viewerRound++===0)return stream(route,callDelta("get_canvas_entity",{entity_id:note}),"tool_calls");
     const result=JSON.parse(req.messages.at(-1).content);
     assert.equal(result.id,note);assert.equal(result.version,2);assert.equal(result.payload.content.markdown,body);

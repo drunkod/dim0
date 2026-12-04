@@ -185,10 +185,11 @@ export function deleteJazzCanvasEntity(
   id: string,
   expectedVersion: number,
   incidentLink?:{entity_id:string;expected_version:number},
+  incidentLinks?:{entity_id:string;expected_version:number}[],
 ): Promise<{ id: string; deleted: true }> {
   return jsonRequest("delete", "/delete", {
     method: "POST",
-    data: { board_id: boardId, entity_id: id, expected_version: expectedVersion,...(incidentLink?{incident_link:incidentLink}:{}) },
+    data: { board_id: boardId, entity_id: id, expected_version: expectedVersion,...(incidentLink?{incident_link:incidentLink}:{}),...(incidentLinks?{incident_links:incidentLinks}:{}) },
   })
 }
 

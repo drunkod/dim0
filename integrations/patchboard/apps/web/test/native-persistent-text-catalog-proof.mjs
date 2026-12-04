@@ -6,6 +6,7 @@ import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
 import {wave52InvitationProof} from "./helpers/wave52-invitation-proof.mjs";
 import {wave53VisibilityProof} from "./helpers/wave53-visibility-proof.mjs";
 import {wave55GlobalEditProof} from "./helpers/wave55-global-edit-proof.mjs";
+import {wave58GlobalDocumentProof} from "./helpers/wave58-global-document-proof.mjs";
 import {wave56GlobalSearchProof} from "./helpers/wave56-global-search-proof.mjs";
 import {wave53SelectionProof} from "./helpers/wave53-selection-proof.mjs";
 import {profileCutoverProof} from "./helpers/profile-cutover-proof.mjs";
@@ -1352,7 +1353,7 @@ try{
   await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
   const pwaArgs=pwaLaunchArgs();
   browser=await chromium.launch(helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",args:["--no-first-run","--no-default-browser-check","--disable-background-networking",...pwaArgs]}:{headless:true,args:pwaArgs});
-  const owner=await account("Owner",offlineNote||threadRetry||process.argv.includes("--two-folder-adoption")||process.argv.includes("--nested-folder-adoption")||process.argv.includes("--local-board-adoption")||process.argv.includes("--document-adoption")||process.argv.includes("--image-adoption")||process.argv.includes("--mixed-adoption")||process.argv.includes("--mixed-adoption-tail")||process.argv.includes("--mixed-two-note-adoption")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
+  const owner=await account("Owner",offlineNote||threadRetry||process.argv.includes("--two-child-adoption")||process.argv.includes("--two-folder-adoption")||process.argv.includes("--nested-folder-adoption")||process.argv.includes("--local-board-adoption")||process.argv.includes("--document-adoption")||process.argv.includes("--image-adoption")||process.argv.includes("--mixed-adoption")||process.argv.includes("--mixed-adoption-tail")||process.argv.includes("--mixed-two-note-adoption")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
   if(other)assert.notEqual(owner.identity.id,other.identity.id);
   stage="create native board: submit and verify POST 201";
   const createdBoard=op.waitForResponse(r=>r.url().endsWith("/api/boards")&&r.request().method()==="POST");
@@ -1471,6 +1472,15 @@ try{
       await save("wave51-closeout-result",summary);
       await writeFile(join(evidence,"diagnostics","wave51-closeout-result.json"),JSON.stringify(summary,null,2));
       assert.ok(results.every(r=>r.passed),JSON.stringify(results));
+    }else if(process.argv.includes("--wave58-combined")){
+      stage="Wave58 attached document citation";
+      await wave58GlobalDocumentProof({owner,viewer:await account("Wave58 Viewer"),board,origin,api,authorize,connect,success,save});
+      stage="Wave58 two-child adoption";
+      const adopter=await account("Wave58 Adoption Owner",true);
+      await localBoardAdoptionProof({owner:adopter,viewer:await account("Wave58 Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,twoChildren:true});
+    }else if(process.argv.includes("--wave58-global-document")){
+      stage="Wave58 attached document citation";
+      await wave58GlobalDocumentProof({owner,viewer:await account("Wave58 Viewer"),board,origin,api,authorize,connect,success,save});
     }else if(process.argv.includes("--wave56-global-search")){
       stage="Wave56 global search, edit and Jazz reload";
       await wave56GlobalSearchProof({owner,editor:await account("Wave56 Editor"),viewer:await account("Wave56 Viewer"),board,origin,api,authorize,connect,success,save});
@@ -1520,6 +1530,7 @@ try{
     else if(process.argv.includes("--native-code"))await nativeCodeProof({owner,board,origin,api,save,evidence,diagnostics});
     else if(process.argv.includes("--compact-assistant"))await compactAssistantProof({owner,board,origin,authorize,connect,success,save,evidence});
     else if(process.argv.includes("--local-sheet-image"))await localSheetImageProof({owner,origin,save,evidence});
+    else if(process.argv.includes("--two-child-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Two Child Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner),nestedFolder:true,twoChildren:true});
     else if(process.argv.includes("--two-folder-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Two Folder Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner),nestedFolder:true,moveFolder:true});
     else if(process.argv.includes("--nested-folder-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Nested Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner),nestedFolder:true});
     else if(process.argv.includes("--local-board-adoption"))await localBoardAdoptionProof({owner,viewer:await account("Adoption Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});

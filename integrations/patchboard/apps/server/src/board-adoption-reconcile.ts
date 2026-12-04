@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { folderNestedAdoptionTailId } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
+import { folderNestedAdoptionTailIds } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import { WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { recordNoteRevision } from "./canvas-note-revisions.ts";
@@ -71,10 +71,10 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
   const desiredById=new Map(desired.map(entry=>[entry.storageId,entry])),baselineById=new Map(baseline.map(entry=>[entry.storageId,entry]));
   if(baselineById.size!==baseline.length)throw new CanvasInvalid("Duplicate baseline entity ID");
   if(baseline.some(entry=>!desiredById.has(entry.storageId)))throw new CanvasInvalid("Deletion is outside this reconciliation slice");
-  let nestedNoteId:string|undefined;
+  let nestedNoteIds:string[]=[];
   if(!assetBearing){
     if([...initial.entities,...desired,...baseline].some(entry=>!isSafeNote(entry))){
-      try{nestedNoteId=folderNestedAdoptionTailId(initial.entities,baseline,desired);}
+      try{nestedNoteIds=folderNestedAdoptionTailIds(initial.entities,baseline,desired);}
       catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid folder-nested adoption tail");}
     }
   }else{
@@ -175,11 +175,11 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
         if(row&&stable(normalize(next.payload,row.version))===stable(row.payload)){
           result.push({kind:row.kind,version:row.version,payload:row.payload});continue;
         }
-        if(!isSafeNote(next)&&!(row&&String(next.payload.id)===nestedNoteId))throw new CanvasInvalid("Only ordinary root notes or the admitted existing folder-nested note may be changed by this reconciliation slice");
+        if(!isSafeNote(next)&&!(row&&nestedNoteIds.includes(String(next.payload.id))))throw new CanvasInvalid("Only ordinary root notes or the admitted existing folder-nested notes may be changed by this reconciliation slice");
         const version=(row?.version??0)+1,payload=normalize(next.payload,version);
         validateCanvasPayload(boardId,"node",payload);
         if(row){
-          if(String(next.payload.id)===nestedNoteId&&row.payload.parentId!==payload.parentId){
+          if(nestedNoteIds.includes(String(next.payload.id))&&row.payload.parentId!==payload.parentId){
             // Both folders were checked against the exact canonical baseline
             // above; resolve the admitted destination in this transaction.
             await validateCanvasCreatePlacement(tx,boardId,"node",payload);

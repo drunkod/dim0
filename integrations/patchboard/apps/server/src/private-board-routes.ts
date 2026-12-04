@@ -5,7 +5,7 @@ import {listAssistantMemory,mutateAssistantMemory,memoryCommandSchema,AssistantM
 import {codeInput,codeServiceCapabilities,runConfiguredCode,CodeServiceError} from "./assistant-code-service.ts";
 import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoptionImagesSchema,BoardAdoptionConflict} from "./board-adoption.ts";
 import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
-import {folderNestedAdoptionTailId} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
+import {folderNestedAdoptionTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {deletePrivateBoard} from "./board-deletion.ts";
 import {revokeGrantWithReceipt,GrantDrainPending} from "./account-adapters/grant-admission.ts";
 import { readGenerationSnapshot } from "./canvas-generation.ts";
@@ -48,7 +48,7 @@ import { claimBearerInvitation } from "./account-adapters/bearer-invitation-clai
 import { BoardRoleChangeError } from "@patchboard/account-domain/native-board-member";
 import {
   canvasEntityIdPattern, canvasBoardRole, getCanvasEntity, createCanvasEntity,
-  updateCanvasEntity, deleteCanvasEntity, linkedDeletionTarget,
+  updateCanvasEntity, deleteCanvasEntity, linkedDeletionTarget, linkedDeletionTargets,
   CanvasPermissionDenied, CanvasConflict, CanvasInvalid, CanvasHierarchyConflict, type CanvasPayload,
 } from "./canvas-entity-service.ts";
 import { getSharedAppletState, saveSharedAppletState, getSharedMiniAppState, saveSharedMiniAppState } from "./applet-state-service.ts";
@@ -372,7 +372,7 @@ export async function privateBoardRequest(
         if(!rootCapture){
           if(command.documents!==undefined||command.image!==undefined||command.images!==undefined)
             return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);
-          try{folderNestedAdoptionTailId(command.entities,command.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),command.entities,true);}
+          try{folderNestedAdoptionTailIds(command.entities,command.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),command.entities,true);}
           catch{return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);}
         }
         return json(await adoptCapturedBoard(db,{...command,actorId:accountId}));
@@ -1036,11 +1036,11 @@ export async function privateBoardRequest(
     if (pathname === "/patchboard-private/api/canvas/delete" && request.method === "POST") {
       const parsed = z.object({
         board_id: boardIdSchema, entity_id: entityIdSchema,
-        expected_version: z.number().int().positive(), incident_link:linkedDeletionTarget.optional(),
+        expected_version: z.number().int().positive(), incident_link:linkedDeletionTarget.optional(),incident_links:linkedDeletionTargets.optional(),
       }).strict().parse(await safeJson(request));
       return json(await deleteCanvasEntity(db, {
         boardId: parsed.board_id, actorId: accountId, id: parsed.entity_id,
-        expectedVersion: parsed.expected_version,...(parsed.incident_link?{incidentLink:parsed.incident_link}:{}),
+        expectedVersion: parsed.expected_version,...(parsed.incident_link?{incidentLink:parsed.incident_link}:{}),...(parsed.incident_links?{incidentLinks:parsed.incident_links}:{}),
       }));
     }
     if (pathname === "/patchboard-private/api/canvas/delete-sheet-subtree" && request.method === "POST") {

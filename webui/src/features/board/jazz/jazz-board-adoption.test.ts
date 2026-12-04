@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import type { BoardContent } from "@/features/board/model"
-import { folderNestedAdoptionTailId } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
+import { folderNestedAdoptionTailId, folderNestedAdoptionTailIds } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
 import { adoptionCommandImages, assertAdoptionSnapshotSize, serializeCapturedImages, adoptCapturedJazzBoard, jazzAdoptionPayload, validateProtectedAdoptionTail, reconcileCapturedJazzBoardTail, type JazzBoardAdoptionDependencies, type JazzAdoptionCommand, type JazzAdoptionReconcileJournal, type JazzBoardReconcileDependencies } from "./jazz-board-adoption"
 
 const board = (nodes: BoardContent["nodes"] = [], edges: BoardContent["edges"] = []): BoardContent => ({
@@ -485,5 +485,36 @@ describe("bounded two-folder structural promotion",()=>{
     expect(desired.filter(row=>row.payload.id==="child")).toHaveLength(1)
     expect(desired.find(row=>row.payload.id==="child")?.payload.parentId).toBe("folder-b")
     expect(previous.find(row=>row.payload.id==="child")?.payload.parentId).toBe("folder-a")
+  })
+})
+
+describe("bounded one-folder two-child promotion",()=>{
+  it("admits both existing bodies only and replays the immutable journal",async()=>{
+    const folder=node("folder",{styleType:"folder"});folder.type="folder"
+    const a=node("a",{parentId:"folder"});a.content="First before"
+    const b=node("b",{parentId:"folder"});b.content="Second before"
+    const entities=jazzAdoptionPayload(board([folder,a,b]),"board-id")
+    const previous:JazzBoardReconcileDependencies["previous"]=entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))
+    expect(folderNestedAdoptionTailIds(entities,previous,entities,true)).toEqual(["a","b"])
+    const tail={content:board([folder,{...a,content:"First after"},{...b,content:"Second after"}]),seq:5}
+    const desired=jazzAdoptionPayload(tail.content,"board-id")
+    const initial:JazzAdoptionCommand={boardId:"board-id",actorId:"actor-id",title:"Two children",requestId:"initial",capturedSeq:4,entities}
+    expect(folderNestedAdoptionTailIds(entities,previous,desired)).toEqual(["a","b"])
+    expect(()=>validateProtectedAdoptionTail(initial,previous,desired)).not.toThrow()
+    const bad=(id:string,patch:Record<string,unknown>)=>desired.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...patch}}:row)
+    for(const variant of [bad("b",{parentId:null}),bad("folder",{label:{markdown:"changed"}}),bad("a",{content:{markdown:"file://missing"}}),desired.slice(0,2),[desired[0],desired[1],desired[1]]])
+      expect(()=>validateProtectedAdoptionTail(initial,previous,variant as JazzAdoptionCommand["entities"])).toThrow()
+    let saved:JazzAdoptionReconcileJournal|undefined
+    const sent:JazzAdoptionReconcileJournal["command"][]=[]
+    const deps:JazzBoardReconcileDependencies={boardId:"board-id",actorId:"actor-id",hasExclusiveWriterFence:()=>true,withWriterFence:async run=>run(),flushPersistence:async()=>{},
+      capture:async()=>tail,initial,previous,previousCapturedSeq:4,requestId:()=>"two-child-tail",
+      loadReconcileJournal:async()=>saved,saveReconcileJournal:async value=>{saved=structuredClone(value)},
+      sendReconcile:async command=>{sent.push(structuredClone(command));if(sent.length===1)throw new Error("response lost");return {receiptId:"two-child-receipt",capturedSeq:5,replayed:true,snapshotHash:"a".repeat(64)}}}
+    expect((await reconcileCapturedJazzBoardTail(deps)).status).toBe("failed")
+    expect(saved?.state).toBe("pending")
+    const capture=vi.fn(async()=>{throw new Error("must replay frozen journal")})
+    expect((await reconcileCapturedJazzBoardTail({...deps,capture})).status).toBe("reconciled")
+    expect(capture).not.toHaveBeenCalled();expect(sent).toHaveLength(2);expect(sent[0]).toEqual(sent[1])
+    expect(saved?.state).toBe("confirmed")
   })
 })

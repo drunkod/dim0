@@ -1,7 +1,7 @@
 /** Shared client/server admission for a bounded folder-nested promotion tail.
  * One root folder and one ordinary child may change body Markdown. A second
  * bounded slice admits exactly two root folders and one ordinary child, and
- * allows only its parent to change between those existing folders. All other
+ * allows only its parent to change between those existing folders. One root folder and two existing ordinary children may change only body Markdown. All other
  * structural and asset-bearing nested snapshots remain unsupported.
  */
 type Payload = Record<string, unknown>
@@ -29,7 +29,7 @@ const ordinary = (row: Entry) => row.kind==="node" && row.payload.type==="note" 
   !Object.hasOwn(row.payload,"sheetParentId") &&
   !(Array.isArray(style(row.payload).groupIds) && (style(row.payload).groupIds as unknown[]).length) &&
   !hasAsset(row.payload)
-const invalid = (): never => { throw new Error("Only one existing folder-nested note Markdown edit or a parent-only move between two existing root folders is supported by this reconciliation slice") }
+const invalid = (): never => { throw new Error("Only one existing folder-nested note Markdown edit or a parent-only move between two existing root folders or two existing child body edits is supported by this reconciliation slice") }
 
 /** Strict parent-only tail. The immutable initial snapshot and acknowledged
  * baseline are independently fenced by the caller's receipt digests. Both
@@ -92,4 +92,42 @@ export function folderNestedAdoptionTailId(
   const body=object(nextChild.payload.content).markdown
   if(typeof object(child.payload.content).markdown!=="string"||typeof object(beforeChild.payload.content).markdown!=="string"||typeof body!=="string"||(!allowUnchanged&&body===object(beforeChild.payload.content).markdown)||body.length>16000)return invalid()
   return child.payload.id
+}
+
+/** Bounded extension: one immutable root folder, exactly two existing ordinary
+ * child notes, zero structural changes. Return both allowed child IDs; the
+ * caller advances only rows whose Markdown actually differs. No journal shape
+ * or receipt fingerprint changes. Existing single-child contracts remain. */
+export function folderNestedAdoptionTailIds(
+  initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],allowUnchanged=false,
+):string[]{
+  const rootFolder=(row:Entry)=>row.kind==="node"&&row.payload.type==="note"&&style(row.payload).type==="folder"&&
+    row.payload.parentId==null&&!Object.hasOwn(row.payload,"sheetParentId")&&!hasAsset(row.payload)&&
+    (style(row.payload).groupIds===undefined||(Array.isArray(style(row.payload).groupIds)&&(style(row.payload).groupIds as unknown[]).length===0))
+  const folders=initial.filter(rootFolder)
+  if(initial.length!==3||folders.length!==1)return [folderNestedAdoptionTailId(initial,previous,desired,allowUnchanged)]
+  const validIds=(rows:readonly Entry[])=>rows.length===3&&rows.every(row=>typeof row.payload.id==="string"&&row.payload.id.length>0)&&new Set(rows.map(row=>row.payload.id)).size===3
+  if(![initial,previous,desired].every(validIds))return invalid()
+  const folder=folders[0]!,folderId=folder.payload.id
+  const children=initial.filter(row=>row!==folder)
+  const find=(rows:readonly Entry[],id:unknown)=>rows.find(row=>row.payload.id===id)
+  const baseFolder=previous.find(row=>row.payload.id===folderId),nextFolder=find(desired,folderId)
+  if(!baseFolder||!nextFolder||!rootFolder(baseFolder)||!rootFolder(nextFolder)||baseFolder.version!==1||baseFolder.payload.version!==1||
+    stable(normalize(baseFolder.payload))!==stable(normalize(folder.payload))||
+    stable(normalize(nextFolder.payload))!==stable(normalize(folder.payload)))return invalid()
+  let changed=false
+  for(const child of children){
+    const base=previous.find(row=>row.payload.id===child.payload.id),next=find(desired,child.payload.id)
+    if(!base||!next||!ordinary(child)||!ordinary(base)||!ordinary(next)||
+      child.payload.parentId!==folderId||base.payload.parentId!==folderId||next.payload.parentId!==folderId||
+      !Number.isSafeInteger(base.version)||base.version<1||base.version>=Number.MAX_SAFE_INTEGER||base.payload.version!==base.version||
+      stable(stripBody(child.payload))!==stable(stripBody(base.payload))||
+      stable(stripBody(base.payload))!==stable(stripBody(next.payload)))return invalid()
+    const firstBody=object(child.payload.content).markdown,oldBody=object(base.payload.content).markdown,body=object(next.payload.content).markdown
+    if(typeof firstBody!=="string"||firstBody.length>16000||typeof oldBody!=="string"||oldBody.length>16000||
+      typeof body!=="string"||body.length>16000)return invalid()
+    if(body!==oldBody)changed=true
+  }
+  if(!allowUnchanged&&!changed)return invalid()
+  return children.map(row=>String(row.payload.id)).sort()
 }

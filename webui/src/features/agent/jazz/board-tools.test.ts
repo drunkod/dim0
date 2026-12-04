@@ -176,3 +176,25 @@ describe("linked deletion consent and exact transport",()=>{
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({board_id:board,...command})
   })
 })
+
+describe("two explicitly approved connectors",()=>{
+  afterEach(()=>vi.unstubAllGlobals())
+  it("preserves both IDs and versions through approval and native HTTP",async()=>{
+    const board="5a1bcf50-5978-4229-a79d-3dc475cb5c4e",id="00000000-0000-4000-8000-000000000001"
+    const incident_links=[{entity_id:"00000000-0000-4000-8000-000000000002",expected_version:4},{entity_id:"00000000-0000-4000-8000-000000000003",expected_version:6}]
+    const command={entity_id:id,expected_version:3,incident_links}
+    const fetch=vi.fn().mockResolvedValue(new Response(JSON.stringify({id,deleted:true})));vi.stubGlobal("fetch",fetch)
+    const tool=jazzBoardTools(board,null,true,()=>{}).find(t=>t.name==="delete_canvas_entity")!
+    expect(tool.parameters.safeParse(command).success).toBe(true)
+    expect(tool.parameters.safeParse({...command,incident_links:[incident_links[0]]}).success).toBe(false)
+    expect(tool.parameters.safeParse({...command,board_id:board}).success).toBe(false)
+    const deny=vi.fn().mockResolvedValue("deny")
+    expect(await tool.run(command,{confirmTool:deny} as unknown as ToolContext)).toEqual({error:"user_declined"})
+    expect(fetch).not.toHaveBeenCalled()
+    const allow=vi.fn().mockResolvedValue("once")
+    expect(await tool.run(command,{confirmTool:allow} as unknown as ToolContext)).toEqual({id,deleted:true})
+    expect(allow).toHaveBeenCalledWith({name:"delete_canvas_entity",args:command})
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({board_id:board,...command})
+  })
+})

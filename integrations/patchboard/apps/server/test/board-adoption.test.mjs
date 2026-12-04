@@ -469,3 +469,46 @@ for(const stale of ["none","source","destination","note"])test("two-folder paren
     assert.deepEqual(await snapshot(),after);
   }finally{await server.close();await rm(path,{recursive:true,force:true})}
 });
+
+for(const stale of [false,true])test("one folder two ordinary children: atomic body-only tail and replay, stale="+stale,async()=>{
+  const path=await mkdtemp(join(tmpdir(),"jazz-two-child-adoption-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();let server=await open();
+  const boardId=uid(),actorId=uid(),viewer=uid(),folderId=uid(),a=uid(),b=uid();
+  const folder=note(boardId,folderId,{version:1,style:{type:"folder"}});
+  const first=note(boardId,a,{version:1,parentId:folderId,content:{markdown:"First before"}});
+  const second=note(boardId,b,{version:1,parentId:folderId,content:{markdown:"Second before"}});
+  const entities=[folder,first,second].map(payload=>({kind:"node",payload}));
+  const initial={boardId,actorId,title:"Two children",requestId:"initial",capturedSeq:4,entities};
+  const previous=entities.map(row=>({...row,version:1}));
+  const desired=entities.map(row=>row.payload.id===folderId?row:{...row,payload:{...row.payload,content:{markdown:row.payload.id===a?"First after":"Second after"}}});
+  const command={initial,previousCapturedSeq:4,previous,capturedSeq:5,requestId:"two_child_tail",entities:desired};
+  const snapshot=async()=>Promise.all([app.canvasEntities,app.canvasBatchReceipts,app.boardAdoptionReceipts,app.canvasNoteRevisionHeads,app.canvasNoteRevisions].map(async table=>(await server.db.all(table.where({boardId}))).sort((a,b)=>a.id.localeCompare(b.id))));
+  try{
+    const adopted=await adoptCapturedBoard(server.db,initial);
+    await server.db.insert(app.boardMembers,{boardId,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    const original=await listCanvasEntities(server.db,boardId,viewer);
+    assert.deepEqual(original.map(row=>row.id).sort(),[folderId,a,b].sort());
+    const mutate=(id,patch)=>desired.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...patch}}:row);
+    for(const bad of [mutate(folderId,{label:{markdown:"Changed folder"}}),mutate(b,{parentId:null}),mutate(a,{properties:{}}),mutate(b,{content:{markdown:"blob:bad"}}),desired.slice(0,2),[desired[0],desired[1],desired[1]]]){
+      const before=await snapshot();await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...command,entities:bad}),CanvasInvalid);assert.deepEqual(await snapshot(),before);
+    }
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...command,initial:{...initial,actorId:viewer}}),CanvasPermissionDenied);
+    if(stale){
+      const row=original.find(row=>row.id===b);
+      await updateCanvasEntity(server.db,{boardId,actorId,id:b,expectedVersion:row.version,payload:{...row.payload,content:{markdown:"Independent edit"}}});
+      const before=await snapshot();await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,command),CanvasConflict);
+      assert.deepEqual(await snapshot(),before);return;
+    }
+    const result=await reconcileBoardAdoptionTail(server.db,command);assert.equal(result.replayed,false);
+    const rows=await listCanvasEntities(server.db,boardId,viewer);
+    assert.deepEqual(rows.find(row=>row.id===folderId),original.find(row=>row.id===folderId));
+    for(const [id,body] of [[a,"First after"],[b,"Second after"]]){
+      const row=rows.find(row=>row.id===id);
+      assert.equal(row.version,2);assert.equal(row.payload.parentId,folderId);assert.equal(row.payload.content.markdown,body);assert.equal(row.updatedBy,actorId);
+    }
+    const after=await snapshot();await server.close();server=await open();
+    assert.deepEqual(await adoptCapturedBoard(server.db,initial),{...adopted,replayed:true});
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,command),{...result,replayed:true});
+    assert.deepEqual(await snapshot(),after);assert.deepEqual(await listCanvasEntities(server.db,boardId,viewer),rows);
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
+});
