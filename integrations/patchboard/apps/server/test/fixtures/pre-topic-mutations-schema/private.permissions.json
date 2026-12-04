@@ -1,0 +1,335 @@
+{
+  "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
+  "tables": {
+    "accountPreferenceActivity": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "accountPreferenceReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "accountPreferences": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "agentRuns": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "appletStates": {
+      "read": {
+        "anyOf": [
+          "exists boards(id = this.boardId, ownerId = session.user)",
+          "exists boardMembers(boardId = this.boardId, userId = session.user)"
+        ]
+      },
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "assistantChatMessages": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "assistantChatReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "assistantChatThreads": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "assistantMemoryBuckets": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "assistantMemoryReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "baseMemberships": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "boardAdoptionReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "boardDeletionReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "boardInvites": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "boardMemberRoleReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "boardMembers": {
+      "read": {
+        "anyOf": [
+          "exists boards(id = this.boardId, ownerId = session.user)",
+          "exists boardMembers(boardId = this.boardId, userId = session.user)"
+        ]
+      },
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "boardTitleReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "boardWorkspaceBindings": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "boards": {
+      "read": {
+        "anyOf": [
+          "exists boards(id = this.id, ownerId = session.user)",
+          "exists boardMembers(boardId = this.id, userId = session.user)"
+        ]
+      },
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasAssetChunks": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasAssets": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasBatchReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasDocumentTexts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasEntities": {
+      "read": {
+        "allOf": [
+          {
+            "anyOf": [
+              "exists boards(id = this.boardId, ownerId = session.user)",
+              "exists boardMembers(boardId = this.boardId, userId = session.user)"
+            ]
+          },
+          "deleted = false"
+        ]
+      },
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasNoteRestoreReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasNoteRevisionHeads": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasNoteRevisions": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasPatchEvents": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "canvasPatchReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "checkpoints": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "comments": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "cursors": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "legacyCanvasNoteMigrations": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "mcpRequests": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "proposals": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "shapes": {
+      "read": {
+        "anyOf": [
+          "exists boards(id = this.boardId, ownerId = session.user)",
+          "exists boardMembers(boardId = this.boardId, userId = session.user)"
+        ]
+      },
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "tasks": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "topicSubscriptions": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "typedCatalogEvents": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "typedCatalogReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "typedDatasets": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "typedFields": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "typedPatchEvents": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "typedPatchReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "typedRecords": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "typedViews": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "workspaceAccountReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "workspaceMemberships": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "workspaceOwnerSets": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "workspaces": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    }
+  }
+}

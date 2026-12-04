@@ -11,7 +11,7 @@ import guest from "@patchboard/jazz-schema/jazz.permissions.json" with {type:"js
 import {createTopicSubscription,listTopicSubscriptions,TopicSubscriptionConflict} from "../src/topic-subscriptions.ts";
 process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
 test("topic rows are server-only in both policy profiles",()=>{
-  for(const policy of [permissions,guest])assert.deepEqual(policy.tables.topicSubscriptions,{read:"false",insert:"false",update:"false",delete:"false"});
+  for(const policy of [permissions,guest])for(const table of ["topicSubscriptions","topicSubscriptionReceipts"])assert.deepEqual(policy.tables[table],{read:"false",insert:"false",update:"false",delete:"false"});
 });
 test("fresh account topics keep original IDs, exact replay and isolated owner across restart",async()=>{
   const path=await mkdtemp(join(tmpdir(),"dim0-topic-subscriptions-"));
@@ -23,7 +23,7 @@ test("fresh account topics keep original IDs, exact replay and isolated owner ac
   try{
     assert.deepEqual(await list(a),{accountId:a,subscriptions:[]});assert.deepEqual(await list(b),{accountId:b,subscriptions:[]});
     const first=await create(a,command);assert.equal(first.replayed,false);assert.equal(first.subscription.id,id);
-    assert.equal(first.subscription.userUid,a);assert.equal(first.subscription.label.markdown,"Research topic");
+    assert.equal(first.subscription.version,1);assert.equal(first.subscription.userUid,a);assert.equal(first.subscription.label.markdown,"Research topic");
     assert.deepEqual(first.subscription.properties.rawDescription,{type:"text",text:"Original description"});
     assert.equal(first.subscription.createdAt,first.subscription.updatedAt);
     assert.deepEqual(await create(a,command),{...first,replayed:true});

@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "8f035b8e9087a99b6afb4fc4db06912b03afa67870f3832a63c3afe46a4a939b"
+    "sha256": "c4cef2e141dd521efd186fc4a1c8b9bf481b6db631eaeaa8fe3c0dd68b83375b"
   },
   "tables": {
     "accountPreferenceActivity": {
@@ -346,6 +346,12 @@
           "exists boardMembers(boardId = this.boardId, userId = session.user, role in ['editor', 'admin'])"
         ]
       }
+    },
+    "topicSubscriptionReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
     },
     "topicSubscriptions": {
       "read": "false",

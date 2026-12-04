@@ -253,6 +253,12 @@
       "update": "false",
       "delete": "false"
     },
+    "topicSubscriptionReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "topicSubscriptions": {
       "read": "false",
       "insert": "false",

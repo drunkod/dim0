@@ -16,11 +16,13 @@ export function SubscriptionCard({
   sub,
   onClick,
   onDelete,
+  deleteLabel = "Delete",
   estimatedDurationSec = 20
 }: {
   sub: Subscription
   onClick?: () => void
   onDelete?: () => void
+  deleteLabel?: string
   estimatedDurationSec?: number
 }) {
   const title = sub.label?.markdown ?? ''
@@ -145,7 +147,7 @@ export function SubscriptionCard({
           className='text-destructive focus:text-destructive'
         >
           <DeleteIcon className='w-4 h-4 mr-2' strokeWidth={2} />
-          Delete
+          {deleteLabel}
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

@@ -462,5 +462,13 @@
   "Topics are saved. Newsletter generation and editing are not available in Jazz yet.": "Темы сохраняются. Создание и редактирование выпусков новостей пока недоступно в Jazz.",
   "Newsletter generation is unavailable": "Создание выпусков новостей недоступно",
   "Failed to load subscriptions": "Не удалось загрузить подписки",
-  "Topic not found": "Тема не найдена"
+  "Topic not found": "Тема не найдена",
+  "Save": "Сохранить",
+  "Edit topic": "Редактировать тему",
+  "Delete topic": "Удалить тему",
+  "Delete topic?": "Удалить тему?",
+  "This removes the topic from your subscriptions.": "Тема будет удалена из ваших подписок.",
+  "Update the title and description of this topic.": "Измените название и описание темы.",
+  "Topic changed or is unavailable. Close and reopen it to use the latest version.": "Тема изменилась или недоступна. Закройте и снова откройте её, чтобы использовать последнюю версию.",
+  "Could not confirm the change. Retry the same request or close and check the topic.": "Не удалось подтвердить изменение. Повторите тот же запрос или закройте окно и проверьте тему."
 }

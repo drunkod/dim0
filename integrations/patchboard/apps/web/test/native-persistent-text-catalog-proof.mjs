@@ -6,6 +6,7 @@ import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
 import {emptyFolderRevisionProof} from "./helpers/empty-folder-revision-proof.mjs";
 import {modelSettingsParityProof} from "./helpers/model-settings-parity-proof.mjs";
 import {topicSubscriptionProof} from "./helpers/topic-subscription-proof.mjs";
+import {topicMutationProof} from "./helpers/topic-mutation-proof.mjs";
 import {wave52InvitationProof} from "./helpers/wave52-invitation-proof.mjs";
 import {wave53VisibilityProof} from "./helpers/wave53-visibility-proof.mjs";
 import {wave55GlobalEditProof} from "./helpers/wave55-global-edit-proof.mjs";
@@ -1491,6 +1492,9 @@ try{
       await save("wave51-closeout-result",summary);
       await writeFile(join(evidence,"diagnostics","wave51-closeout-result.json"),JSON.stringify(summary,null,2));
       assert.ok(results.every(r=>r.passed),JSON.stringify(results));
+    }else if(process.argv.includes("--wave63-topic-mutation")){
+      stage="Wave63 Jazz topic mutations";
+      await topicMutationProof({owner,other:await account("Wave63 Topic Account B"),origin,save});
     }else if(process.argv.includes("--wave62-topic-subscription")){
       stage="Wave62 Jazz topic subscription";
       await topicSubscriptionProof({owner,other:await account("Wave62 Topic Account B"),origin,browser,save});
