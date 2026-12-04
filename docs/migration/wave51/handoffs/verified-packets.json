@@ -1,0 +1,132 @@
+{
+  "base": "5890fca94259348511c9dbd236847985a7d9499a",
+  "packets": [
+    {
+      "packet": "01-explicit-board-attachment",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "webui/src/features/agent/jazz/jazz-global-attachment.ts": "265f06268c5e9f55ac23ae8bb263d9d2d3b8f5e95e564b9dd50386cbbcc110e9",
+        "webui/src/routes/index.ts": "17fde890b9911c32cd0a4e386f8160a83d3ef1abdcc69141a410b4e4ce5689eb"
+      }
+    },
+    {
+      "packet": "02-global-consent-fetch",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "webui/src/features/agent/jazz/jazz-global-turn.ts": "a62383e6ab24907eb7fda7bb2c9578d665079071e24ea53e65c3d68524caacde"
+      }
+    },
+    {
+      "packet": "03-global-composer-and-account-fence",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "webui/src/features/agent/jazz/jazz-global-chat-screen.tsx": "129dc7b923c1faf02ec9d154875de005bd230f0f6e7af4aba5fc0aeb42ef4c8f",
+        "webui/src/i18n/locales/ru.json": "5ef4b210b9bbe1cb58038afbac0d72a3bb15f9e024f9a054413e354409d66aca"
+      }
+    },
+    {
+      "packet": "04-global-request-and-account-browser",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "integrations/patchboard/apps/web/test/helpers/wave51-global-proof.mjs": "85f52cece12322018584e1fe817e4ccf80af6a49bdea87380a92265d13603541"
+      }
+    },
+    {
+      "packet": "05-original-response-actions",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "docs/migration/wave51/proofs/original-response-actions.mjs": "3c542ef7609e5b886da1385a03968eeb4575eabfcc4e117cd7ad1e4ac7994a12"
+      }
+    },
+    {
+      "packet": "06-jazz-response-actions",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "integrations/patchboard/apps/web/test/helpers/wave51-response-actions-proof.mjs": "08d2b4bf9801610fbc2696f00ce4687397d1bb0714373bf169cade1255fc9d45"
+      }
+    },
+    {
+      "packet": "07-ordinary-shape-paint-measurement",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "integrations/patchboard/apps/web/test/helpers/canvas-overview-edges-proof.mjs": "0209ae181573c0a6bafde4f9a4f19e204f3c4c5f7de4cb87cf46a5c60f4b7214"
+      }
+    },
+    {
+      "packet": "08-widget-authoring-contract",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "docs/migration/wave51/128-widget-authoring-decision.md": "f1c74faa404d747ebcfc6aa9472bc1e7e35aa2e8454da9d967ff45e4a676e8a1"
+      }
+    },
+    {
+      "packet": "09-live-provider-boundary",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "docs/migration/wave51/57-59-live-provider.md": "e2fb7300c677b4558e8db7a142d3e1383cd700ba52141e9f409c9aecf7c98380"
+      }
+    },
+    {
+      "packet": "10-caption-review-and-focused-runner",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "c09fd49d8a7cce8e4896dec1e060d37b3267205ce71fe1fc7dea06a6631cbf01",
+        "integrations/patchboard/package.json": "9447cbd98eeed8717c3bdd094112cedabffb28cf2b1e573dd055ca4158dd017c",
+        ".github/workflows/patchboard-jazz.yml": "3d687c6b64c126acfafb47fa32eccbbd952a7c90a6308f152a3882896a5f1f98",
+        "docs/migration/wave51/49-caption-designer-decision.md": "52eb2a8dae0686e1a0971328e25ce4135ca2e06c5ad3eb2554a783ffa2f094ad"
+      }
+    },
+    {
+      "packet": "11-lint-correction",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "webui/src/features/agent/jazz/jazz-global-attachment.ts": "b1fc0257aa8be4dad8b83506365d3d7261b4f79181a3025c2e9c9a4b0179e769"
+      }
+    },
+    {
+      "packet": "12-account-switch-fixture-correction",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "integrations/patchboard/apps/web/test/helpers/wave51-global-proof.mjs": "f1ca0d8f176088dd76e4f648007d0df9383b39a6cd1cbd00eed05dcb88dd5b18",
+        "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "b4f7b0e5492e626b049305393ce14412805c87f177c81da3c7961e63f8015c82"
+      }
+    },
+    {
+      "packet": "13-bitmap-measurement-correction",
+      "exit": 0,
+      "exact": true,
+      "files": {
+        "integrations/patchboard/apps/web/test/helpers/canvas-overview-edges-proof.mjs": "1683a246c04d1cd89c70da2040833efc6b58331b539f79a32b839850958fbc92"
+      }
+    }
+  ],
+  "final_file_hashes": {
+    "webui/src/features/agent/jazz/jazz-global-attachment.ts": "b1fc0257aa8be4dad8b83506365d3d7261b4f79181a3025c2e9c9a4b0179e769",
+    "webui/src/routes/index.ts": "17fde890b9911c32cd0a4e386f8160a83d3ef1abdcc69141a410b4e4ce5689eb",
+    "webui/src/features/agent/jazz/jazz-global-turn.ts": "a62383e6ab24907eb7fda7bb2c9578d665079071e24ea53e65c3d68524caacde",
+    "webui/src/features/agent/jazz/jazz-global-chat-screen.tsx": "129dc7b923c1faf02ec9d154875de005bd230f0f6e7af4aba5fc0aeb42ef4c8f",
+    "webui/src/i18n/locales/ru.json": "5ef4b210b9bbe1cb58038afbac0d72a3bb15f9e024f9a054413e354409d66aca",
+    "integrations/patchboard/apps/web/test/helpers/wave51-global-proof.mjs": "f1ca0d8f176088dd76e4f648007d0df9383b39a6cd1cbd00eed05dcb88dd5b18",
+    "docs/migration/wave51/proofs/original-response-actions.mjs": "3c542ef7609e5b886da1385a03968eeb4575eabfcc4e117cd7ad1e4ac7994a12",
+    "integrations/patchboard/apps/web/test/helpers/wave51-response-actions-proof.mjs": "08d2b4bf9801610fbc2696f00ce4687397d1bb0714373bf169cade1255fc9d45",
+    "integrations/patchboard/apps/web/test/helpers/canvas-overview-edges-proof.mjs": "1683a246c04d1cd89c70da2040833efc6b58331b539f79a32b839850958fbc92",
+    "docs/migration/wave51/128-widget-authoring-decision.md": "f1c74faa404d747ebcfc6aa9472bc1e7e35aa2e8454da9d967ff45e4a676e8a1",
+    "docs/migration/wave51/57-59-live-provider.md": "e2fb7300c677b4558e8db7a142d3e1383cd700ba52141e9f409c9aecf7c98380",
+    "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "b4f7b0e5492e626b049305393ce14412805c87f177c81da3c7961e63f8015c82",
+    "integrations/patchboard/package.json": "9447cbd98eeed8717c3bdd094112cedabffb28cf2b1e573dd055ca4158dd017c",
+    ".github/workflows/patchboard-jazz.yml": "3d687c6b64c126acfafb47fa32eccbbd952a7c90a6308f152a3882896a5f1f98",
+    "docs/migration/wave51/49-caption-designer-decision.md": "52eb2a8dae0686e1a0971328e25ce4135ca2e06c5ad3eb2554a783ffa2f094ad"
+  }
+}

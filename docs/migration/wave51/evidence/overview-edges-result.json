@@ -1,0 +1,104 @@
+{
+  "passed": true,
+  "stages": [
+    {
+      "label": "empty",
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "z": 1,
+        "left": 0,
+        "top": 0,
+        "width": 1192,
+        "height": 756,
+        "safeTop": 104,
+        "safeBottom": 600
+      }
+    },
+    {
+      "label": "single-note",
+      "camera": {
+        "x": -756,
+        "y": -442,
+        "z": 1,
+        "left": 0,
+        "top": 0,
+        "width": 1192,
+        "height": 756,
+        "safeTop": 104,
+        "safeBottom": 600
+      }
+    },
+    {
+      "label": "deep-linked-negative-node",
+      "camera": {
+        "x": -1436,
+        "y": -888,
+        "z": 1,
+        "left": 0,
+        "top": 0,
+        "width": 1192,
+        "height": 756,
+        "safeTop": 104,
+        "safeBottom": 600
+      }
+    },
+    {
+      "label": "negative-disconnected-desktop",
+      "camera": {
+        "x": -1554.001804001804,
+        "y": -952.999702999703,
+        "z": 0.363636,
+        "left": 0,
+        "top": 0,
+        "width": 1192,
+        "height": 756,
+        "safeTop": 104,
+        "safeBottom": 600
+      }
+    },
+    {
+      "label": "negative-disconnected-430",
+      "camera": {
+        "x": -1112.3870838392052,
+        "y": -2062.3252653738627,
+        "z": 0.179558,
+        "left": 0,
+        "top": 0,
+        "width": 430,
+        "height": 756,
+        "safeTop": 146,
+        "safeBottom": 583.5
+      }
+    },
+    {
+      "label": "grouped-folder-desktop",
+      "camera": {
+        "x": -1468.9119754811377,
+        "y": -921.5728805156174,
+        "z": 0.354992,
+        "left": 0,
+        "top": 0,
+        "width": 1192,
+        "height": 756,
+        "safeTop": 104,
+        "safeBottom": 600
+      }
+    },
+    {
+      "label": "grouped-folder-430",
+      "camera": {
+        "x": -1345.716353111433,
+        "y": -2628.986975397974,
+        "z": 0.1382,
+        "left": 0,
+        "top": 0,
+        "width": 430,
+        "height": 756,
+        "safeTop": 146,
+        "safeBottom": 583.5
+      }
+    }
+  ],
+  "canonicalUnchanged": true
+}

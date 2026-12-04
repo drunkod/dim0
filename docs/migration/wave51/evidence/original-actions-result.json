@@ -1,0 +1,244 @@
+{
+  "source": "1bf00bae37bf06234271b6e16e014f2395b3d335",
+  "localOnly": true,
+  "scriptedProvider": true,
+  "viewport": [
+    {
+      "width": 430,
+      "height": 756,
+      "composerVisible": false,
+      "sourceClass": "hidden md:flex"
+    },
+    {
+      "width": 430,
+      "height": 756,
+      "answerVisible": false,
+      "sourceClass": "hidden md:block"
+    }
+  ],
+  "clipboardExact": true,
+  "actions": [
+    {
+      "kind": "Notify",
+      "nodeDelta": 1,
+      "edgeDelta": 0,
+      "providerCalls": 0,
+      "confirmation": "original local action directly launches",
+      "createdIds": [
+        "4350ad950afc42318aac475747ca0f55"
+      ]
+    },
+    {
+      "kind": "Mapify",
+      "nodeDelta": 2,
+      "edgeDelta": 1,
+      "providerCalls": 2,
+      "confirmation": "original local action directly launches",
+      "createdIds": [
+        "baede456-0aad-4779-b26b-9c56f7d92de1",
+        "5e695d0c-5ccf-4c1c-b356-782feb58a37e"
+      ]
+    },
+    {
+      "kind": "Schemify",
+      "nodeDelta": 2,
+      "edgeDelta": 1,
+      "providerCalls": 2,
+      "confirmation": "original local action directly launches",
+      "createdIds": [
+        "3677b077-5915-4c8d-b9f2-b5ab89769266",
+        "1ed2c413-c7f6-440a-91d8-bb1f8d6ff324"
+      ]
+    }
+  ],
+  "drawer430": {
+    "x": 0,
+    "y": 0,
+    "width": 430,
+    "height": 756
+  },
+  "controlsDesktop": [
+    {
+      "label": "Dim0",
+      "disabled": false
+    },
+    {
+      "label": "Install app",
+      "disabled": false
+    },
+    {
+      "label": "Home",
+      "disabled": false
+    },
+    {
+      "label": "New board",
+      "disabled": false
+    },
+    {
+      "label": "Untitled board",
+      "disabled": false
+    },
+    {
+      "label": "Expand board"
+    },
+    {
+      "label": "Enable sync",
+      "disabled": false
+    },
+    {
+      "label": "Sign in to sync & share",
+      "disabled": false
+    },
+    {
+      "label": "Toggle theme",
+      "disabled": false
+    },
+    {
+      "label": "Toggle Sidebar",
+      "disabled": false
+    },
+    {
+      "label": "Reset zoom to 100%",
+      "disabled": false
+    },
+    {
+      "label": "Undo",
+      "disabled": true
+    },
+    {
+      "label": "Redo",
+      "disabled": true
+    },
+    {
+      "label": "Board background",
+      "disabled": false
+    },
+    {
+      "label": "Change view",
+      "disabled": false
+    },
+    {
+      "label": "Pan",
+      "disabled": false
+    },
+    {
+      "label": "Select",
+      "disabled": false
+    },
+    {
+      "label": "Add shape",
+      "disabled": false
+    },
+    {
+      "label": "Connector",
+      "disabled": false
+    },
+    {
+      "label": "Text",
+      "disabled": false
+    },
+    {
+      "label": "Note",
+      "disabled": false
+    },
+    {
+      "label": "Pen",
+      "disabled": false
+    },
+    {
+      "label": "Eraser",
+      "disabled": false
+    },
+    {
+      "label": "Slides",
+      "disabled": false
+    },
+    {
+      "label": "More actions",
+      "disabled": false
+    },
+    {
+      "label": "Untitled board — click to rename",
+      "disabled": false
+    },
+    {
+      "label": "Open full chat",
+      "disabled": false
+    },
+    {
+      "label": "Attach a PDF",
+      "disabled": true
+    },
+    {
+      "label": "Agent settings",
+      "disabled": false
+    },
+    {
+      "label": "Copy current answer to the clipboard",
+      "disabled": false
+    },
+    {
+      "label": "Convert current answer to a sticky note",
+      "disabled": false
+    },
+    {
+      "label": "Convert current answer to a mind map",
+      "disabled": false
+    },
+    {
+      "label": "Convert current answer to a schema",
+      "disabled": false
+    },
+    {
+      "label": "Open full chat",
+      "disabled": false
+    },
+    {
+      "label": "Dismiss",
+      "disabled": false
+    },
+    {
+      "label": "General",
+      "disabled": false
+    },
+    {
+      "label": "Model providers",
+      "disabled": false
+    },
+    {
+      "label": "Web search",
+      "disabled": false
+    },
+    {
+      "label": "Code interpreter",
+      "disabled": false
+    },
+    {
+      "label": "Documents",
+      "disabled": false
+    },
+    {
+      "label": "Forget keys on this device",
+      "disabled": false
+    },
+    {
+      "label": "OpenRouter",
+      "disabled": false
+    },
+    {
+      "label": "OpenAI",
+      "disabled": false
+    },
+    {
+      "label": "Save",
+      "disabled": false
+    },
+    {
+      "label": "Close",
+      "disabled": false
+    }
+  ],
+  "dismissed": true,
+  "modelCalls": 5,
+  "passed": true
+}

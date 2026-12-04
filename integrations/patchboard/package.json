@@ -41,6 +41,7 @@
     "test:native:native-preview": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --native-preview",
     "test:native:assistant-parity": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --assistant",
     "test:native:assistant-typed-qa": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --assistant-typed-qa",
+    "test:native:wave51-closeout": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave51-closeout",
     "test:native:wave50-closeout": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave50-closeout",
     "test:native:global-chat": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave50-global",
     "test:native:historical-widget": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave50-widget",

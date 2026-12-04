@@ -1,0 +1,80 @@
+{
+  "attachmentExplicit": true,
+  "detachedNextPrompt": true,
+  "boardUnchanged": true,
+  "configuredFetchOnly": true,
+  "deniedRequests": 0,
+  "allowedRequests": 1,
+  "durableToolTrace": true,
+  "sameTabSessionReplacement": true,
+  "draftIsolation": true,
+  "originalThreadUnchangedAfterSwitch": true,
+  "scriptedProvider": true,
+  "controlledFetch": true,
+  "calls": [
+    {
+      "mode": "plain",
+      "tools": [],
+      "containsAttachment": false,
+      "containsBoard": false,
+      "lastRole": "user"
+    },
+    {
+      "mode": "attached",
+      "tools": [],
+      "containsAttachment": true,
+      "containsBoard": true,
+      "lastRole": "user"
+    },
+    {
+      "mode": "removed",
+      "tools": [],
+      "containsAttachment": false,
+      "containsBoard": false,
+      "lastRole": "user"
+    },
+    {
+      "mode": "deny",
+      "tools": [
+        "fetch"
+      ],
+      "containsAttachment": false,
+      "containsBoard": false,
+      "lastRole": "user"
+    },
+    {
+      "mode": "deny",
+      "tools": [
+        "fetch"
+      ],
+      "containsAttachment": false,
+      "containsBoard": false,
+      "lastRole": "tool"
+    },
+    {
+      "mode": "allow",
+      "tools": [
+        "fetch"
+      ],
+      "containsAttachment": false,
+      "containsBoard": false,
+      "lastRole": "user"
+    },
+    {
+      "mode": "allow",
+      "tools": [
+        "fetch"
+      ],
+      "containsAttachment": false,
+      "containsBoard": false,
+      "lastRole": "tool"
+    },
+    {
+      "mode": "swap",
+      "tools": [],
+      "containsAttachment": false,
+      "containsBoard": false,
+      "lastRole": "user"
+    }
+  ]
+}

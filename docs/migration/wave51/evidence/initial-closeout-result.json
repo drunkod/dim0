@@ -1,0 +1,26 @@
+{
+  "browser": "Helium",
+  "results": [
+    {
+      "name": "global-attachment-fetch-account",
+      "passed": false,
+      "error": {
+        "type": "Error",
+        "message": "locator.click: Error: strict mode violation: getByRole([value], { name: [value], exact: true }) resolved to 2 elements:\n    1) [element] aka getByRole([value], { name: [value] }).first()\n    2) [element] aka getByRole([value], { name: [value] }).nth(1)\n\nCall log:\n  - waiting for getByRole([value], { name: [value], exact: true })\n",
+        "stack": [
+          "wave51-global-proof.mjs:94:68",
+          "native-persistent-text-catalog-proof.mjs:1434:13",
+          "native-persistent-text-catalog-proof.mjs:1443:7"
+        ]
+      }
+    },
+    {
+      "name": "response-actions",
+      "passed": true
+    },
+    {
+      "name": "ordinary-shape-paint",
+      "passed": true
+    }
+  ]
+}

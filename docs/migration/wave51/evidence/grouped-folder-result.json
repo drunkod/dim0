@@ -1,0 +1,25 @@
+{
+  "folderId": "ef23f46a-a144-4ee6-bda2-47bf92599af3",
+  "groupId": "582e826c-d170-40f3-a291-cc35f2695c7d",
+  "grouped": [
+    "8bf8e541-a092-4822-b6e3-205fbd8116bd",
+    "1d35bf0e-3ef1-499b-a337-7bba5e488023",
+    "0bf7eef7-0195-4570-9b61-0ed499ead646"
+  ],
+  "groupedCamera": {
+    "x": -1345.716353111433,
+    "y": -2628.986975397974,
+    "z": 0.1382,
+    "left": 0,
+    "top": 0,
+    "width": 430,
+    "height": 756,
+    "safeTop": 146,
+    "safeBottom": 583.5
+  },
+  "canonicalUnchanged": true,
+  "desktopAnd430Fit": true,
+  "reload": true,
+  "linkedGroup": true,
+  "designerReadabilityApproval": false
+}
