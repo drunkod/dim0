@@ -126,6 +126,58 @@ export async function noteRevisionProof({owner,viewer,board,origin,api,authorize
       assert.deepEqual(await get(peerId),fixed);
     }
     await save("linked-note-revision-result",{results:linkedResults,viewerDenied:true,unapprovedDeleteDenied:true,staleConnectorDenied:true});
+    // Real MCP writer + independent OAuth Viewer reader. Preserve existing
+    // one-connector and grouped cases above. Every record is disposable.
+    const twoConnectorResults=[];
+    for(const competing of [false,true]){
+      const noteId=randomUUID(),peerA=randomUUID(),peerB=randomUUID(),linkA=randomUUID(),linkB=randomUUID();
+      const get=entity_id=>reader.callTool({name:"get_canvas_entity",arguments:{board_id:board,entity_id}}).then(success);
+      const note=async(id,title,x)=>call("write_note",{id,title,markdown:title+" body",note_type:"rectangle",x,y:90});
+      await note(noteId,"Two-connector saved note",20);
+      await note(peerA,"First surviving peer",440);
+      await note(peerB,"Second surviving peer",850);
+      await call("link_notes",{id:linkA,source_id:peerA,target_id:noteId,label:"First reference"});
+      await call("link_notes",{id:linkB,source_id:noteId,target_id:peerB,label:"Second reference"});
+      const original=await get(noteId),a=await get(peerA),b=await get(peerB),first=await get(linkA),second=await get(linkB);
+      for(const row of [original,a,b,first,second])assert.equal(row.version,1);
+      const approved={board_id:board,entity_id:noteId,expected_version:original.version,
+        incident_links:[{entity_id:linkB,expected_version:second.version},{entity_id:linkA,expected_version:first.version}]};
+      const snapshot=async()=>Promise.all([noteId,peerA,peerB,linkA,linkB].map(get));
+      const before=await snapshot();
+      assert.equal((await api(other,"canvas/delete",approved)).status,403);
+      const stale={...approved,incident_links:[approved.incident_links[0],{...approved.incident_links[1],expected_version:first.version+1}]};
+      assert.equal((await writer.callTool({name:"delete_canvas_entity",arguments:stale})).isError,true);
+      assert.deepEqual(await snapshot(),before);
+      const removed=await writer.callTool({name:"delete_canvas_entity",arguments:approved}).then(success);
+      assert.deepEqual(removed,{id:noteId,deleted:true});
+      assert.deepEqual(await snapshot(),[null,a,b,null,null]);
+      if(competing)await call("patch_canvas_entity",{entity_id:peerB,expected_version:b.version,request_id:randomUUID(),field_patch:{content_markdown:"Competing second endpoint edit"}});
+      const fixed=await get(peerB);
+      const command={board_id:board,entity_id:noteId,expected_version:original.version+1,request_id:randomUUID()};
+      assert.equal((await api(other,"canvas/restore-latest",command)).status,403);
+      const restore=()=>writer.callTool({name:"restore_latest_note_revision",arguments:command}).then(success);
+      if(competing){
+        assert.equal((await writer.callTool({name:"restore_latest_note_revision",arguments:command})).isError,true);
+        assert.deepEqual(await snapshot(),[null,a,fixed,null,null]);
+        twoConnectorResults.push({competing:true,zeroPartialWrites:true,independentMcp:true,peersUnchangedByRestore:true});
+      }else{
+        const result=await restore();
+        const restored=value=>({...value,version:value.version+2,payload:{...value.payload,version:value.version+2}});
+        assert.deepEqual(result.entity,restored(original));
+        const expected=[restored(original),a,b,restored(first),restored(second)];
+        assert.deepEqual(await snapshot(),expected);
+        assert.deepEqual(await restore(),{...result,replayed:true});
+        const replay=await api(page,"canvas/restore-latest",command);assert.equal(replay.status,200);assert.deepEqual(replay.body,{...result,replayed:true});
+        await navigateStyled(other,origin+"/boards/"+board+"?center="+noteId);
+        await expect(other.locator("[data-canvas-host]")).toBeVisible({timeout:30000});
+        assert.deepEqual(await snapshot(),expected);
+        const inventory=await reader.callTool({name:"list_canvas_entities",arguments:{board_id:board,limit:500}}).then(success);
+        assert.deepEqual(inventory.entities.filter(e=>[noteId,linkA,linkB].includes(e.id)).map(e=>e.id).sort(),[noteId,linkA,linkB].sort());
+        twoConnectorResults.push({competing:false,noteId,linkIds:[linkA,linkB],noteVersion:result.entity.version,linkVersions:[expected[3].version,expected[4].version],exactReplay:true,sharedHttpReceipt:true,independentMcp:true,originalReferences:true,peersUnchanged:true,viewerReload:true});
+      }
+    }
+    await save("two-connector-mcp-revision-result",{results:twoConnectorResults,viewerDenied:true,staleSecondConnectorDenied:true,actualMcpMutation:true});
+    console.log("TWO_CONNECTOR_MCP_REVISION_PASS");
     console.log("LINKED_NOTE_REVISION_PASS");
     console.log("GROUPED_NOTE_REVISION_PASS");
     console.log("NOTE_REVISION_PROOF_PASS");

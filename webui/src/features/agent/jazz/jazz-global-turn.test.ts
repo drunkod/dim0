@@ -83,13 +83,14 @@ describe("global attached board tool dispatch",()=>{
     expect(fetch).not.toHaveBeenCalled()
   })
   it("uses the existing read and receipt-backed edit against exactly the attached board",async()=>{
-    await run([()=>toolCall("get_canvas_entity",{entity_id:entity}),()=>toolCall("edit_note",args),()=>final])
+    const committedVersion=await run([()=>toolCall("get_canvas_entity",{entity_id:entity}),()=>toolCall("edit_note",args),()=>final])
     expect(requestNames.every(names=>names.join(",")==="doc_search,search_notes,get_canvas_entity,edit_note")).toBe(true)
     expect(prompts[0].at(-1)?.content).toContain("bounded board snapshot")
     expect(fetch).toHaveBeenCalledTimes(2)
     expect(fetch.mock.calls[0][0]).toBe("/patchboard-private/api/canvas/entity?board_id="+board+"&entity_id="+entity)
     expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({board_id:board,entity_id:entity,expected_version:1,request_id:"global-edit-1",field_patch:{content_markdown:"Updated note"}})
     expect(thread.version).toBe(5)
+    expect(committedVersion).toBe(thread.version)
   })
   it("Viewer gets a read only; model cannot invent an edit or board override",async()=>{
     role="viewer"

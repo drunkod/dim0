@@ -1452,6 +1452,13 @@ try{
     if(wave51GlobalOnly){
       stage="Wave 51 global attachment, fetch and account switch";
       await wave51GlobalProof({owner,board,origin,api,authorize,connect,success,save});
+      if(process.argv.includes("--wave59-revision-after-global")){
+        stage="Wave59 independent two-connector MCP revision";
+        const revisionOwner=await account("Wave59 Revision Owner");
+        const created=await api(revisionOwner.page,"boards",{title:"Wave59 revision rehearsal"});
+        assert.equal(created.status,201);
+        await noteRevisionProof({owner:revisionOwner,viewer:await account("Wave59 Revision Viewer"),board:created.body.board_id,origin,api,authorize,connect,success,save});
+      }
     }else if(wave51Closeout){
       const results=[];
       const run=async(name,fn)=>{
