@@ -8,6 +8,7 @@ import {nestedRevisionProof} from "./helpers/wave74-nested-revision-proof.mjs";
 import {managedModelProof} from "./helpers/wave75-managed-model-proof.mjs";
 import {managedDenialProof} from "./helpers/wave76-managed-denial-proof.mjs";
 import {managedRestartProof} from "./helpers/wave78-managed-restart-proof.mjs";
+import {serviceRunProof} from "./helpers/wave79-service-run-proof.mjs";
 import {modelSettingsParityProof} from "./helpers/model-settings-parity-proof.mjs";
 import {topicSubscriptionProof} from "./helpers/topic-subscription-proof.mjs";
 import {topicMutationProof} from "./helpers/topic-mutation-proof.mjs";
@@ -120,6 +121,7 @@ const wave66Newsletter=process.argv.includes("--wave66-newsletter-actions");
 const wave75Managed=process.argv.includes("--wave75-managed-model");
 const wave76Denial=process.argv.includes("--wave76-managed-denial");
 const wave78Restart=process.argv.includes("--wave78-managed-restart");
+const wave79ServiceRun=process.argv.includes("--wave79-service-run");
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -250,7 +252,7 @@ const api=(page,path,data)=>page.evaluate(async({path,data})=>{
 },{path,data});
 const pwaEnabled=process.argv.includes("--pwa-proof")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")||process.argv.includes("--offline-markdown-edit")||process.argv.includes("--offline-position")||process.argv.includes("--offline-size");
 const pwaLaunchArgs=()=>pwaEnabled?["--ignore-certificate-errors-spki-list="+createHash("sha256").update(execFileSync("openssl",["pkey","-pubin","-outform","DER"],{input:execFileSync("openssl",["x509","-in",cert,"-pubkey","-noout"])})).digest("base64")]:[];
-const persistentBrowserOptions=()=>wave78Restart&&helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",
+const persistentBrowserOptions=()=>(wave78Restart||wave79ServiceRun)&&helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",
   args:["--no-first-run","--no-default-browser-check","--disable-background-networking",...pwaLaunchArgs()]}:{headless:true,args:pwaLaunchArgs()};
 async function account(role,persistent=false){
   const userDataDir=persistent?join(root,"offline-note-browser-profile"):undefined;
@@ -1382,7 +1384,7 @@ try{
   await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
   const pwaArgs=pwaLaunchArgs();
   browser=await chromium.launch(helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",args:["--no-first-run","--no-default-browser-check","--disable-background-networking",...pwaArgs]}:{headless:true,args:pwaArgs});
-  const owner=await account("Owner",wave78Restart||offlineNote||threadRetry||process.argv.includes("--two-child-adoption")||process.argv.includes("--two-folder-adoption")||process.argv.includes("--nested-folder-adoption")||process.argv.includes("--local-board-adoption")||process.argv.includes("--document-adoption")||process.argv.includes("--image-adoption")||process.argv.includes("--mixed-adoption")||process.argv.includes("--mixed-adoption-tail")||process.argv.includes("--mixed-two-note-adoption")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
+  const owner=await account("Owner",wave79ServiceRun||wave78Restart||offlineNote||threadRetry||process.argv.includes("--two-child-adoption")||process.argv.includes("--two-folder-adoption")||process.argv.includes("--nested-folder-adoption")||process.argv.includes("--local-board-adoption")||process.argv.includes("--document-adoption")||process.argv.includes("--image-adoption")||process.argv.includes("--mixed-adoption")||process.argv.includes("--mixed-adoption-tail")||process.argv.includes("--mixed-two-note-adoption")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
   if(other)assert.notEqual(owner.identity.id,other.identity.id);
   stage="create native board: submit and verify POST 201";
   const createdBoard=op.waitForResponse(r=>r.url().endsWith("/api/boards")&&r.request().method()==="POST");
@@ -1485,7 +1487,10 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave78Restart){
+    if(wave79ServiceRun){
+      stage="Wave79 shared managed model/web/code run correlation";
+      await serviceRunProof({owner,board,origin,api,save,restartOwner:()=>restartOwnerProfile(owner)});
+    }else if(wave78Restart){
       stage="Wave78 managed board/global origin recovery";
       await managedRestartProof({owner,board,origin,api,save,restartOwner:()=>restartOwnerProfile(owner)});
     }else if(wave76Denial){

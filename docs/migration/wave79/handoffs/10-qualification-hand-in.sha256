@@ -1,0 +1,4 @@
+1a0a73d2c3c734121709a78d546091717472005645b488a3fc361bfa0e09de6c  output/integrations/patchboard/package.json
+5a84a7a8fa4caa97b37b9531cf4bde528cc20550500bed00969b006709cb1cf3  output/integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs
+d2436f439f3e9402fffdfbf4c177d1b5701867c05da3d83b9e62bc83077b29a0  output/docs/migration/wave79/contract.md
+9147ba0a9470078d8ed8452050cc25af19da5fadf57fa495783019603ab979b9  output/docs/migration/wave79/release-comparison.md

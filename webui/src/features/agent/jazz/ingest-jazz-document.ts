@@ -4,6 +4,7 @@ import { generateUuid } from "@/lib/common"
 import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 import { loadJazzCanvas, writeJazzDocument } from "@/features/board/jazz/jazz-canvas-api"
 import { parseJazzDocument } from "./jazz-document-parser"
+import type {JazzServiceTurnContext} from "./jazz-service-turn-context"
 
 /** Parsed uploads and text files share the server's canonical native chunker.
  * Do not create a speculative canvas node: the authoritative Jazz live query
@@ -11,11 +12,15 @@ import { parseJazzDocument } from "./jazz-document-parser"
  */
 export async function ingestJazzDocument(options: {
   boardId: string; rootId: string | null; file: File; position: {x:number;y:number};
-  providerKey?:string; confirmReplace: (title:string) => boolean | Promise<boolean>;
+  providerKey?:string; serviceTurn?:JazzServiceTurnContext; confirmReplace: (title:string) => boolean | Promise<boolean>;
 }) {
-  const {boardId,rootId,file,position,providerKey,confirmReplace}=options
+  const {boardId,rootId,file,position,providerKey,confirmReplace,serviceTurn}=options
   const identity=await currentJazzIdentity()
   if(!identity)throw new Error("Sign in to upload a shared document")
+  if(serviceTurn){
+    serviceTurn.assertScope({subjectId:identity.id,accountId:identity.accountId,boardId,conversationId:serviceTurn.scope.conversationId})
+    await serviceTurn.verifyOrigin()
+  }
   if(file.size>5*1024*1024)throw new Error("Document must be under 5 MB")
   if(file.name.toLowerCase().endsWith(".pdf")&&(file.type&&file.type!=="application/pdf"))throw new Error("Upload must be a PDF")
   const snapshot=await loadJazzCanvas(boardId,identity.accountId)
@@ -34,13 +39,14 @@ export async function ingestJazzDocument(options: {
   let parsed:{markdown:string;pages:number;page_markdown?:string[]}
   if(/\.(md|markdown|txt)$/i.test(file.name))parsed={markdown:await file.text(),pages:1}
   else if(/\.pdf$/i.test(file.name)||file.type==="application/pdf"){
-    parsed=await parseJazzDocument(boardId,file,providerKey)
+    parsed=await parseJazzDocument(boardId,file,providerKey,serviceTurn)
   }else throw new Error("Upload a PDF, Markdown or text file")
   if(!parsed.markdown.trim())throw new Error("No readable text found")
   if(parsed.markdown.length>200000||parsed.pages<1||parsed.pages>30)
     throw new Error("Document must have at most 30 pages and 200,000 extracted characters")
   const current=await currentJazzIdentity()
   if(current?.id!==identity.id||current.accountId!==identity.accountId)throw new Error("Account changed during upload")
+  if(serviceTurn)await serviceTurn.verifyOrigin()
   return writeJazzDocument(boardId,{
     id:existing?.id??generateUuid(),expected_version:existing?.version??0,request_id:generateUuid(),
     title:file.name,markdown:parsed.markdown,pages:parsed.pages,...(parsed.page_markdown?{page_markdown:parsed.page_markdown}:{}),

@@ -33,6 +33,7 @@ import {JazzModelRouting} from "./jazz-managed-model-settings"
 import {jazzManagedFailureNotice} from "./jazz-managed-model"
 import {useJazzManagedModels} from "./use-jazz-managed-models"
 import {beginManagedTurnOrigin,completeManagedTurnOrigin} from "./jazz-managed-turn-origin"
+import {createJazzServiceTurnContext,type JazzServiceTurnContext} from "./jazz-service-turn-context"
 import {useJazzManagedTurnRecovery} from "./use-jazz-managed-turn-recovery"
 import { captureJazzViewportImage } from "./jazz-viewport-vision"
 import { isVisionBoardContextEnabled } from "../local/vision-context-flag"
@@ -305,6 +306,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
           current.boardRole !== role || (writable && !current.canEdit)) throw new Error("Board context changed")
     }
 
+    let serviceTurn:JazzServiceTurnContext|undefined
     active.current = true
     setPending(true)
     setNotice("")
@@ -347,7 +349,8 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       // durable before constructing its client, not just before runAgent.
       const submissionId=crypto.randomUUID()
       const origin=modelSettings.managedModel!==undefined?await beginManagedTurnOrigin(conversation,submissionId,verifyAccount):undefined
-      const llm = resolveJazzModel(modelSettings,{scope:conversation,capabilities:managedCaps,verify:verifyAccount,runId:origin?.runId})
+      serviceTurn=createJazzServiceTurnContext(conversation,verifyAccount,origin?.runId)
+      const llm = resolveJazzModel(modelSettings,{scope:conversation,capabilities:managedCaps,verify:serviceTurn.verifyOrigin,runId:serviceTurn.runId})
       if (!llm) throw new Error("Model settings unavailable")
       let repoMessages: ChatMessage[] = conversation.conversationId ? [] : await loadJazzChat(conversation)
       let originVersion=1
@@ -411,13 +414,13 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       }
       await persist()
       if(isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current))setPrompt("")
-      const currentWebCaps=await discoverJazzWebCapabilities()
+      const currentWebCaps=await discoverJazzWebCapabilities(conversation.accountId)
       await verifyAccount()
       setWebCaps(currentWebCaps)
       const currentCodeCaps=await discoverJazzCodeCapabilities(conversation)
       await verifyAccount()
       setCodeCaps(currentCodeCaps)
-      const tools = [...createJazzCodeTools(currentCodeCaps,codeSettings,conversation,verifyAccount),...createJazzWebTools(currentWebCaps,webSettings,verifyAccount),...jazzBoardTools(boardId, scope.rootId, writable, checkScope), ...memoryTools, makeJazzTradingTool(),
+      const tools = [...createJazzCodeTools(currentCodeCaps,codeSettings,conversation,verifyAccount,serviceTurn),...createJazzWebTools(currentWebCaps,webSettings,verifyAccount,conversation.accountId,serviceTurn),...jazzBoardTools(boardId, scope.rootId, writable, checkScope), ...memoryTools, makeJazzTradingTool(),
         ...jazzTypedDataTools(boardId, capabilities, writable, checkScope, credential)].map(tool => ({
         ...tool, run: async (...args: Parameters<typeof tool.run>) => {
           await verifyAccount()
@@ -455,6 +458,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     } catch (error) {
       if (alive.current && generation.current===turnGeneration && isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setNotice(jazzManagedFailureNotice(error)??"Turn interrupted. Reload to reconcile a saved conversation command before retrying.")
     } finally {
+      serviceTurn?.close()
       active.current = false
       if (alive.current && generation.current===turnGeneration) {
         if (isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setPartial("")

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { LlmClient, LlmMessage, LlmToolDef, LlmTurn } from "../engine/types"
 import { runGlobalTurn, type GlobalTurnOptions } from "./jazz-global-turn"
+import {createJazzServiceTurnContext} from "./jazz-service-turn-context"
 import { listGlobalAttachmentBoards, loadGlobalAttachment } from "./jazz-global-attachment"
 import { readScopedJazzThread, sendJournaledJazzCommand } from "./jazz-assistant-thread-api"
 
@@ -113,6 +114,27 @@ describe("global attached board tool dispatch",()=>{
     await run([()=>toolCall("fetch",{url:"https://example.com/source"}),()=>final],{webSettings:{engine:"tavily",fetchEnabled:true},confirmTool:async()=>"once"})
     expect(requestNames).toEqual([["fetch"],["fetch"]]);expect(fetch).toHaveBeenCalledTimes(2)
     expect(fetch.mock.calls[1][0]).toBe("/patchboard-private/api/assistant-web/fetch")
+  })
+  it("passes one frozen originating run ID through actual global search and code with changing transcript revisions",async()=>{
+    thread.attachedBoardId=null
+    const fixed={...scope,conversationId:threadId},serviceTurn=createJazzServiceTurnContext(fixed,verify)
+    const settings={enabled:true,key:"",rememberKey:false,autoAllow:false}
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({search:["tavily"],fetch:false,preview:false})))
+      .mockResolvedValueOnce(new Response(JSON.stringify({managed:true,byok:true})))
+      .mockResolvedValueOnce(new Response(JSON.stringify({answer:"",results:[{url:"https://example.com/source",title:"Citation"}]})))
+      .mockResolvedValueOnce(new Response(JSON.stringify({status:"success",stdout:"4",stderr:"",duration_ms:1})))
+    await run([()=>toolCall("web_search",{query}),()=>toolCall("code_interpreter",{language:"python",code:"print(2+2)"}),()=>final],
+      {webSettings:{engine:"tavily",fetchEnabled:false},codeSettings:settings,confirmTool:async()=>"once",serviceTurn})
+    expect(fetch).toHaveBeenCalledTimes(4)
+    expect(fetch.mock.calls.slice(0,2).map(c=>new Headers(c[1]?.headers).get("x-run-id"))).toEqual([null,null])
+    expect(fetch.mock.calls.slice(2).map(c=>new Headers(c[1]?.headers).get("x-run-id"))).toEqual([serviceTurn.runId,serviceTurn.runId])
+    expect(new URL(fetch.mock.calls[3][0],"https://fixture.invalid").searchParams.get("expected_version")).toBe("3")
+    for(const other of [{...fixed,conversationId:"other"},{...fixed,accountId:"other"},{...fixed,subjectId:"other"}]){
+      await expect(run([()=>final],{serviceTurn:createJazzServiceTurnContext(other,verify)})).rejects.toThrow("origin mismatch")
+    }
+    serviceTurn.close()
+    await expect(run([()=>final],{serviceTurn})).rejects.toThrow("Service turn ended")
+    expect(fetch).toHaveBeenCalledTimes(4)
   })
   it("uses a detached originating global thread/version for code and persists its result",async()=>{
     thread.attachedBoardId=null

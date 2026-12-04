@@ -1,0 +1,149 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-shared-turn-context",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-service-turn-context.ts",
+          "sha256": "03273d3e549983fac78bc3d64c8a076d66607b4ad14814077ea75ced1410c0cb"
+        }
+      ]
+    },
+    {
+      "name": "02-board-tool-construction",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-board-assistant.tsx",
+          "sha256": "f958c1157b969697fb95bb947a387409789847ce1c8e4c81d4df08fd20000e14"
+        }
+      ]
+    },
+    {
+      "name": "03-global-tool-construction",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-global-chat-screen.tsx",
+          "sha256": "57e7e2f3350f8f53046fca7524fc4637f11f8b621bde75c6c9e362608d9badd9"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-global-turn.ts",
+          "sha256": "4b8a8eb9fe08290a3721c27f96a092f713d96a57bafa2e48c72159d6f4c8a074"
+        }
+      ]
+    },
+    {
+      "name": "04-web-correlation",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-web-services.ts",
+          "sha256": "83710a03e3fd9b690f42a74fdaf6077e98737485d691f61bff383ec5d582ec43"
+        }
+      ]
+    },
+    {
+      "name": "05-code-correlation",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-code-services.ts",
+          "sha256": "559026cf7537d93649ac2b530351e26b35afc247df4fb21b3474911d8750b42b"
+        }
+      ]
+    },
+    {
+      "name": "06-parser-correlation",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-document-parser.ts",
+          "sha256": "c52092674d6cc96ddb2127e5550a130297fb586e79174e944ff9d57cec3b682e"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/ingest-jazz-document.ts",
+          "sha256": "319b353f9004b4be676214bf66080ae578d29036522f620206504a72a7c8fd51"
+        }
+      ]
+    },
+    {
+      "name": "07-shared-fixture-accounting",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/assistant-service-run-accounting.test.mjs",
+          "sha256": "343551051e6be86f97ab449c43f786464f37d9d66adb551f5d8840c4be372e88"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave79-service-meter-worker.mjs",
+          "sha256": "50753c2be6a09aa10d504c9b665742bd8681e165aee88ab43843e3cdf87fb082"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave79-service-meter.ts",
+          "sha256": "e3ede91f9e6a9d568bc4dcb2352499b681291654ba8ce459f95b4dc5afcabaf0"
+        }
+      ]
+    },
+    {
+      "name": "08-boundary-and-negative-tests",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-service-turn-context.test.ts",
+          "sha256": "ad706a66f42d358899c8304fe1dcb65fd51e34fe116b275e3139eddbc7a0fb5b"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-global-turn.test.ts",
+          "sha256": "87ada773380ba9c6cf0cfcb3efa6366314807184877a97eac2cc1743ac46c43d"
+        }
+      ]
+    },
+    {
+      "name": "09-paired-helium-journey",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave79-service-run-proof.mjs",
+          "sha256": "08fc2e3c6e1dfdbfb91395cc33e79f24cb7376f2a94659e527c6d3276f742a4b"
+        }
+      ]
+    },
+    {
+      "name": "10-qualification-hand-in",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/package.json",
+          "sha256": "1a0a73d2c3c734121709a78d546091717472005645b488a3fc361bfa0e09de6c"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+          "sha256": "5a84a7a8fa4caa97b37b9531cf4bde528cc20550500bed00969b006709cb1cf3"
+        },
+        {
+          "path": "docs/migration/wave79/contract.md",
+          "sha256": "d2436f439f3e9402fffdfbf4c177d1b5701867c05da3d83b9e62bc83077b29a0"
+        },
+        {
+          "path": "docs/migration/wave79/release-comparison.md",
+          "sha256": "9147ba0a9470078d8ed8452050cc25af19da5fadf57fa495783019603ab979b9"
+        }
+      ]
+    }
+  ],
+  "verifiedOutputs": 18
+}

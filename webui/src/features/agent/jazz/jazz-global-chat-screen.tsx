@@ -24,6 +24,7 @@ import {JazzModelRouting} from "./jazz-managed-model-settings"
 import {jazzManagedFailureNotice} from "./jazz-managed-model"
 import {useJazzManagedModels} from "./use-jazz-managed-models"
 import {beginManagedTurnOrigin,completeManagedTurnOrigin} from "./jazz-managed-turn-origin"
+import {createJazzServiceTurnContext,type JazzServiceTurnContext} from "./jazz-service-turn-context"
 import {useJazzManagedTurnRecovery} from "./use-jazz-managed-turn-recovery"
 import { jazzModelStorageKey, jazzModelAvailable, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
 
@@ -193,6 +194,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
     if(!question||!jazzModelAvailable(settings,managedCaps)||!ready||blocked||!visible||!attachmentValid||busy.current)return
     busy.current=true;setPending(true);setNotice("")
     let threadId=origin
+    let serviceTurn:JazzServiceTurnContext|undefined
     try{
       await verifyGlobalScope(scope)
       if(!threadId){
@@ -203,10 +205,11 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
       const frozenId=threadId
       const frozenScope={...scope,conversationId:frozenId}
       const managedOrigin=settings.managedModel!==undefined?await beginManagedTurnOrigin(frozenScope,crypto.randomUUID(),verify):undefined
-      const llm=resolveJazzModel(settings,{scope:frozenScope,capabilities:managedCaps,verify,runId:managedOrigin?.runId})
+      serviceTurn=createJazzServiceTurnContext(frozenScope,verify,managedOrigin?.runId)
+      const llm=resolveJazzModel(settings,{scope:frozenScope,capabilities:managedCaps,verify:serviceTurn.verifyOrigin,runId:serviceTurn.runId})
       if(!llm)throw Error("Model unavailable")
       if(alive.current)setDrafts(current=>({...current,[origin??"new"]:""}))
-      const committedVersion=await runGlobalTurn(scope,frozenId,question,llm,text=>{if(alive.current)setPartial({id:frozenId,text})},refresh,{attachedBoardId:attached||undefined,webSettings,codeSettings,verify,confirmTool:askConfirm,submissionId:managedOrigin?.submissionId})
+      const committedVersion=await runGlobalTurn(scope,frozenId,question,llm,text=>{if(alive.current)setPartial({id:frozenId,text})},refresh,{attachedBoardId:attached||undefined,webSettings,codeSettings,verify,confirmTool:askConfirm,submissionId:managedOrigin?.submissionId,serviceTurn})
       if(managedOrigin)await completeManagedTurnOrigin(managedOrigin,verify)
       // Streaming text is not a committed thread revision. Hydrate the actual
       // confirmed transcript before enabling the next attachment or rename.
@@ -226,7 +229,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
         else setFailureNotice(message)
       }
     }
-    finally{busy.current=false;if(alive.current){setPending(false);setPartial(null);refresh()}}
+    finally{serviceTurn?.close();busy.current=false;if(alive.current){setPending(false);setPartial(null);refresh()}}
   }
   async function changeThread(kind:"rename"|"delete"){
     if(!selected||!visible||busy.current||blocked)return

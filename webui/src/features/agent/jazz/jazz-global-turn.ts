@@ -11,6 +11,7 @@ import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 import { jazzMessage, withJazzToolResult, type JazzChatScope } from "./jazz-chat-history"
 import { listJazzAssistantThreads, readScopedJazzThread, sendJournaledJazzCommand, jazzThreadMessagesToWire } from "./jazz-assistant-thread-api"
 import { listPendingJazzCommands } from "./jazz-thread-command-journal"
+import type {JazzServiceTurnContext} from "./jazz-service-turn-context"
 
 export type GlobalThread = Awaited<ReturnType<typeof listJazzAssistantThreads>>["threads"][number]
 export async function verifyGlobalScope(scope: JazzChatScope) {
@@ -56,12 +57,15 @@ export type GlobalTurnOptions={
   verify?:()=>Promise<void>
   confirmTool?:ToolContext["confirmTool"]
   submissionId?:string
+  serviceTurn?:JazzServiceTurnContext
 }
 /** Preserve originating thread and revision. Only an explicit, current board
  * association admits the bounded shared tools. The empty store is not a board
  * data source. Off-board consent remains independent of board attachment. */
 export async function runGlobalTurn(scope: JazzChatScope,threadId:string,question:string,llm:LlmClient,onUpdate:(text:string)=>void,onSaved:()=>void,options:GlobalTurnOptions={}) {
   const verify=options.verify??(()=>verifyGlobalScope(scope))
+  const serviceTurn=options.serviceTurn
+  serviceTurn?.assertScope({...scope,conversationId:threadId})
   await verify()
   const prior=await readScopedJazzThread(scope,threadId)
   const associated=prior.thread.attachedBoardId??undefined
@@ -71,7 +75,7 @@ export async function runGlobalTurn(scope: JazzChatScope,threadId:string,questio
   const attachment=associated?await loadGlobalAttachment(associated,verify):undefined
   const web=options.webSettings??{engine:null,fetchEnabled:!!options.fetchEnabled}
   const caps=options.confirmTool&&(web.engine||web.fetchEnabled||web.previewEnabled)?await discoverJazzWebCapabilities(scope.accountId):null
-  const codeScope={boardId:"global",accountId:scope.accountId}
+  const codeScope={boardId:"global",accountId:scope.accountId,subjectId:scope.subjectId}
   const codeCaps=options.confirmTool&&options.codeSettings?.enabled?await discoverJazzCodeCapabilities(codeScope):null
   await verify()
   const user={...jazzMessage({...scope,conversationId:threadId},"user",question),...(options.submissionId?{id:options.submissionId}:{})}
@@ -92,8 +96,8 @@ export async function runGlobalTurn(scope: JazzChatScope,threadId:string,questio
     await guardThread()
   }
   const externalTools=[
-    ...(caps?createJazzWebTools(caps,web,guardThread,scope.accountId):[]),
-    ...(codeCaps&&options.codeSettings?createJazzCodeTools(codeCaps,options.codeSettings,{...codeScope,threadId,expectedVersion:()=>version},guardThread):[]),
+    ...(caps?createJazzWebTools(caps,web,guardThread,scope.accountId,serviceTurn):[]),
+    ...(codeCaps&&options.codeSettings?createJazzCodeTools(codeCaps,options.codeSettings,{...codeScope,threadId,expectedVersion:()=>version},guardThread,serviceTurn):[]),
   ].map(tool=>({...tool,run:async(...args:Parameters<typeof tool.run>)=>{
     const result=await tool.run(...args)
     await guardThread()

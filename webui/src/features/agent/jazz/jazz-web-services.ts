@@ -5,6 +5,7 @@ import type { SearchClient, FetchClient, SearchResult } from "../engine/services
 import { makeWebSearchTool, managedSearchClient } from "../engine/web-search"
 import { makeFetchTool, managedFetchClient } from "../engine/fetch-url"
 import { parallelSearchPost } from "../engine/services/parallel-search"
+import {jazzServiceRunHeaders,type JazzServiceTurnContext} from "./jazz-service-turn-context"
 
 export type JazzWebCapabilities = { search: ("linkup" | "tavily" | "perplexity" | "exa")[]; fetch: boolean; preview: boolean }
 export const disabledJazzWebCapabilities: JazzWebCapabilities = { search: [], fetch: false, preview: false }
@@ -43,13 +44,18 @@ const fetchSchema=z.object({url:urlSchema,title:z.string().nullable(),text:z.str
 const previewSchema=z.object({url:urlSchema,title:z.string().nullable(),description:z.string().max(500)})
 
 
-const jsonPost = async <T>(path: string, body: unknown, schema: z.ZodType<T>, expectedAccountId?:string): Promise<T> => {
+const jsonPost = async <T>(path: string, body: unknown, schema: z.ZodType<T>, expectedAccountId?:string, turn?:JazzServiceTurnContext, includeRun=true): Promise<T> => {
+  if(turn)await turn.verifyOrigin()
+  const runHeaders=jazzServiceRunHeaders(turn,expectedAccountId)
   const response = await fetch(path, {
-    method: "POST", credentials: "include", cache: "no-store",
-    headers: { "Content-Type": "application/json", ...(expectedAccountId?{"X-Expected-Account-Id":expectedAccountId}:{}) }, body: JSON.stringify(body),
+    method: "POST", credentials: "include", cache: "no-store", ...(turn?{redirect:"error" as const}:{}),
+    headers: { "Content-Type": "application/json", ...(expectedAccountId?{"X-Expected-Account-Id":expectedAccountId}:{}), ...(includeRun?runHeaders:{}) }, body: JSON.stringify(body),
   })
+  if(turn)await turn.verifyOrigin()
   if (!response.ok) throw new Error("Web service request failed: " + response.status)
-  return schema.parse(await response.json())
+  const result=schema.parse(await response.json())
+  if(turn)await turn.verifyOrigin()
+  return result
 }
 
 const guarded = (tool: Tool): Tool => ({
@@ -66,6 +72,7 @@ export const createJazzWebTools = (
   settings: JazzWebSettings,
   verify: () => Promise<void>,
   expectedAccountId?:string,
+  turn?:JazzServiceTurnContext,
 ): Tool[] => {
   if (typeof navigator !== "undefined" && !navigator.onLine) return []
   const tools: Tool[] = []
@@ -74,11 +81,16 @@ export const createJazzWebTools = (
     let post: SearchPost
     if (engine === "parallel") post = async (body) => {
       await verify()
-      return parallelSearchPost()(body)
+      // Direct anonymous keyless search never receives our account/run IDs.
+      if(turn)await turn.verifyOrigin()
+      jazzServiceRunHeaders(turn,expectedAccountId)
+      const result=await parallelSearchPost()(body)
+      if(turn)await turn.verifyOrigin()
+      return result
     }
     else post = async (body) => {
       await verify()
-      return jsonPost<SearchResponse>("/patchboard-private/api/assistant-web/search", { ...body, engine },searchSchema,expectedAccountId)
+      return jsonPost<SearchResponse>("/patchboard-private/api/assistant-web/search", { ...body, engine },searchSchema,expectedAccountId,turn)
     }
     const client: SearchClient = managedSearchClient({ engine: engine === "parallel" ? undefined : engine, post })
     tools.push(guarded(makeWebSearchTool(client)))
@@ -86,7 +98,7 @@ export const createJazzWebTools = (
   if (settings.fetchEnabled && caps.fetch) {
     const post: FetchPost = async (body) => {
       await verify()
-      return jsonPost("/patchboard-private/api/assistant-web/fetch", body,fetchSchema,expectedAccountId)
+      return jsonPost("/patchboard-private/api/assistant-web/fetch", body,fetchSchema,expectedAccountId,turn)
     }
     const client: FetchClient = managedFetchClient({ post })
     tools.push(guarded(makeFetchTool(client)))
@@ -98,7 +110,9 @@ export const createJazzWebTools = (
       parameters: z.object({url:urlSchema}),
       run: async ({url}) => {
         await verify()
-        return jsonPost("/patchboard-private/api/assistant-web/preview",{url},previewSchema,expectedAccountId)
+        // Preview has no original managed-run policy; fence the context
+        // without assigning that service a new accounting contract.
+        return jsonPost("/patchboard-private/api/assistant-web/preview",{url},previewSchema,expectedAccountId,turn,false)
       },
     })))
   }
