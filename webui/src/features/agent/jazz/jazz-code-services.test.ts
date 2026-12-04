@@ -2,7 +2,7 @@ import {runAgent} from "../engine/agent-loop"
 import {freshStore} from "@/test/canvas"
 import {ScriptedLlm,toolTurn} from "@/test/llm"
 import {beforeEach,describe,expect,it,vi} from "vitest"
-import {createJazzCodeTools,disabledJazzCodeCapabilities,emptyJazzCodeSettings,loadJazzCodeSettings,saveJazzCodeSettings} from "./jazz-code-services"
+import {createJazzCodeTools,discoverJazzCodeCapabilities,disabledJazzCodeCapabilities,emptyJazzCodeSettings,loadJazzCodeSettings,saveJazzCodeSettings} from "./jazz-code-services"
 
 const scope={boardId:"51f65177-6a6b-4317-b4b2-bff853634ef8",accountId:"5a1bcf50-5978-4229-a79d-3dc475cb5c4e"}
 const caps={managed:true,byok:true}
@@ -54,6 +54,31 @@ describe("Jazz code interpreter",()=>{
     f.mockReset().mockRejectedValueOnce(Error("lost response"))
     await expect(tool.run(args,ctx)).rejects.toThrow("lost response")
     expect(f).toHaveBeenCalledTimes(1)
+  })
+  it("global capabilities require no board and run uses the frozen thread and current committed revision",async()=>{
+    const f=vi.spyOn(globalThis,"fetch").mockResolvedValueOnce(new Response(JSON.stringify(caps))).mockImplementation(async()=>result())
+    const global={boardId:"global",accountId:scope.accountId}
+    expect(await discoverJazzCodeCapabilities(global)).toEqual(caps)
+    const capabilityUrl=f.mock.calls[0][0]
+    if(typeof capabilityUrl!=="string")throw Error("Expected same-origin URL string")
+    const capability=new URL(capabilityUrl,"https://fixture.invalid")
+    expect(capability.searchParams.get("scope")).toBe("global");expect(capability.searchParams.has("board_id")).toBe(false)
+    const verify=vi.fn(async()=>{})
+    const ctx={confirmTool:async()=>"once" as const} as never
+    const absent=createJazzCodeTools(caps,settings,global,verify)[0]
+    await expect(absent.run(args,ctx)).rejects.toThrow("originating conversation")
+    expect(f).toHaveBeenCalledTimes(1)
+    let version=2
+    const tool=createJazzCodeTools(caps,settings,{...global,threadId:scope.boardId,expectedVersion:()=>version},verify)[0]
+    version=3
+    expect(await tool.run(args,ctx)).toMatchObject({ok:true,stdout:"4\n"})
+    const requestUrl=f.mock.calls[1][0]
+    if(typeof requestUrl!=="string")throw Error("Expected same-origin URL string")
+    const request=new URL(requestUrl,"https://fixture.invalid")
+    expect(request.searchParams.get("scope")).toBe("global")
+    expect(request.searchParams.get("thread_id")).toBe(scope.boardId)
+    expect(request.searchParams.get("expected_version")).toBe("3")
+    expect(request.searchParams.has("board_id")).toBe(false)
   })
   it("stores keys only by explicit opt-in and never shares device preferences across accounts",()=>{
     const a="code-test-account-a",b="code-test-account-b"

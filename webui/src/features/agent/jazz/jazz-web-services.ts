@@ -12,9 +12,9 @@ export const disabledJazzWebCapabilities: JazzWebCapabilities = { search: [], fe
 const capabilitiesSchema = z.object({ search: z.array(z.enum(["linkup", "tavily", "perplexity", "exa"])), fetch: z.boolean(), preview: z.boolean() })
 
 /** Reads provider availability without retrieving provider credentials. */
-export const discoverJazzWebCapabilities = async (): Promise<JazzWebCapabilities> => {
+export const discoverJazzWebCapabilities = async (expectedAccountId?:string): Promise<JazzWebCapabilities> => {
   try {
-    const response = await fetch("/patchboard-private/api/assistant-web/capabilities", { credentials: "include", cache: "no-store" })
+    const response = await fetch("/patchboard-private/api/assistant-web/capabilities", { credentials: "include", cache: "no-store", ...(expectedAccountId?{headers:{"X-Expected-Account-Id":expectedAccountId}}:{}) })
     if (!response.ok) return disabledJazzWebCapabilities
     const parsed = capabilitiesSchema.safeParse(await response.json())
     return parsed.success ? parsed.data : disabledJazzWebCapabilities
@@ -43,10 +43,10 @@ const fetchSchema=z.object({url:urlSchema,title:z.string().nullable(),text:z.str
 const previewSchema=z.object({url:urlSchema,title:z.string().nullable(),description:z.string().max(500)})
 
 
-const jsonPost = async <T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> => {
+const jsonPost = async <T>(path: string, body: unknown, schema: z.ZodType<T>, expectedAccountId?:string): Promise<T> => {
   const response = await fetch(path, {
     method: "POST", credentials: "include", cache: "no-store",
-    headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json", ...(expectedAccountId?{"X-Expected-Account-Id":expectedAccountId}:{}) }, body: JSON.stringify(body),
   })
   if (!response.ok) throw new Error("Web service request failed: " + response.status)
   return schema.parse(await response.json())
@@ -65,6 +65,7 @@ export const createJazzWebTools = (
   caps: JazzWebCapabilities,
   settings: JazzWebSettings,
   verify: () => Promise<void>,
+  expectedAccountId?:string,
 ): Tool[] => {
   if (typeof navigator !== "undefined" && !navigator.onLine) return []
   const tools: Tool[] = []
@@ -77,7 +78,7 @@ export const createJazzWebTools = (
     }
     else post = async (body) => {
       await verify()
-      return jsonPost<SearchResponse>("/patchboard-private/api/assistant-web/search", { ...body, engine },searchSchema)
+      return jsonPost<SearchResponse>("/patchboard-private/api/assistant-web/search", { ...body, engine },searchSchema,expectedAccountId)
     }
     const client: SearchClient = managedSearchClient({ engine: engine === "parallel" ? undefined : engine, post })
     tools.push(guarded(makeWebSearchTool(client)))
@@ -85,7 +86,7 @@ export const createJazzWebTools = (
   if (settings.fetchEnabled && caps.fetch) {
     const post: FetchPost = async (body) => {
       await verify()
-      return jsonPost("/patchboard-private/api/assistant-web/fetch", body,fetchSchema)
+      return jsonPost("/patchboard-private/api/assistant-web/fetch", body,fetchSchema,expectedAccountId)
     }
     const client: FetchClient = managedFetchClient({ post })
     tools.push(guarded(makeFetchTool(client)))
@@ -97,7 +98,7 @@ export const createJazzWebTools = (
       parameters: z.object({url:urlSchema}),
       run: async ({url}) => {
         await verify()
-        return jsonPost("/patchboard-private/api/assistant-web/preview",{url},previewSchema)
+        return jsonPost("/patchboard-private/api/assistant-web/preview",{url},previewSchema,expectedAccountId)
       },
     })))
   }

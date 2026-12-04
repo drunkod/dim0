@@ -2,7 +2,7 @@ import { deleteSheetSubtreeInput, deleteSheetSubtree } from "./canvas-sheet-subt
 import { createSheetChildInput, createSheetChild } from "./canvas-sheet-child.ts";
 import {createAssistantThread,listAssistantThreads,readAssistantThread,mutateAssistantThread,AssistantThreadConflict,AssistantThreadInvalid} from "./assistant-chat-threads.ts";
 import {listAssistantMemory,mutateAssistantMemory,memoryCommandSchema,AssistantMemoryConflict} from "./assistant-memory.ts";
-import {codeInput,codeServiceCapabilities,runConfiguredCode,CodeServiceError} from "./assistant-code-service.ts";
+import {assistantCodeRequest} from "./assistant-code-route.ts";
 import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoptionImagesSchema,BoardAdoptionConflict} from "./board-adoption.ts";
 import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
 import {folderNestedAdoptionTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
@@ -141,6 +141,12 @@ export async function privateBoardRequest(
     }
   }
   if (!session) return json({ error: "Sign in required" }, 401);
+  // Global web clients fence the initiating account in addition to the session.
+  // Existing board clients that do not send this optional header are unchanged.
+  if(pathname.startsWith("/patchboard-private/api/assistant-web/")){
+    const expected=request.headers.get("x-expected-account-id");
+    if(expected!==null&&expected!==await jazzAccountFor(session.user.id))return json({error:"ACCOUNT_CHANGED"},403);
+  }
   if (pathname === "/patchboard-private/api/assistant-web/capabilities" && request.method === "GET")
     return json(webServiceCapabilities());
   if (pathname === "/patchboard-private/api/assistant-web/search" || pathname === "/patchboard-private/api/assistant-web/fetch" || pathname === "/patchboard-private/api/assistant-web/preview") {
@@ -230,21 +236,8 @@ export async function privateBoardRequest(
       const result=await createTopicSubscription(db,accountId,await safeJson(request,32768));
       return json(result,result.replayed?200:201);
     }
-    if(pathname==="/patchboard-private/api/assistant-code/capabilities"||pathname==="/patchboard-private/api/assistant-code/run"){
-      const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
-      if(boardIdSchema.parse(url.searchParams.get("expected_account_id"))!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
-      await checkAccess(db,boardId,accountId,false);
-      if(pathname.endsWith("/capabilities")&&request.method==="GET")return json(codeServiceCapabilities());
-      if(!pathname.endsWith("/run")||request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
-      if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
-      const byokKey=z.string().trim().min(1).max(4096).optional().parse(request.headers.get("X-Provider-Key")??undefined);
-      try{
-        return json(await runConfiguredCode(codeInput.parse(await safeJson(request,262144)),{...(byokKey?{byokKey}:{}),signal:request.signal}));
-      }catch(error){
-        if(error instanceof CodeServiceError)return json({error:error.message},error.status);
-        throw error;
-      }
-    }
+    if(pathname==="/patchboard-private/api/assistant-code/capabilities"||pathname==="/patchboard-private/api/assistant-code/run")
+      return await assistantCodeRequest(request,db,accountId);
     if(pathname==="/patchboard-private/api/assistant/memory"){
       const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
       // The session, not the expected ID, is authority. The additional fence

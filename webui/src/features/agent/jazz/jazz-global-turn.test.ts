@@ -35,6 +35,7 @@ describe("global attached board tool dispatch",()=>{
   const prompts:LlmMessage[][]=[]
   beforeEach(()=>{
     vi.resetAllMocks()
+    Object.defineProperty(navigator,"onLine",{configurable:true,value:true})
     role="editor";member=true
     thread={threadId,scopeKey:"global",label:"Global",version:1,nextOrder:0,createdAtEpochMs:1,updatedAtEpochMs:1,deleted:false,attachedBoardId:board}
     requestNames.length=0;prompts.length=0
@@ -81,6 +82,52 @@ describe("global attached board tool dispatch",()=>{
     expect(requestNames).toEqual([[],[],[],[]])
     expect(prompts[0].at(-1)?.content).toBe("Edit the note")
     expect(fetch).not.toHaveBeenCalled()
+  })
+  it("offers configured search without fetch and uses the selected provider only after approval",async()=>{
+    thread.attachedBoardId=null
+    const caps={search:["tavily"],fetch:true,preview:false}
+    const web={engine:"tavily",fetchEnabled:false}
+    const options={webSettings:web,confirmTool:vi.fn(async()=>"deny" as const)}
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify(caps)))
+    await run([()=>toolCall("web_search",{query}),()=>final],options)
+    expect(requestNames).toEqual([["web_search"],["web_search"]])
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(options.confirmTool).toHaveBeenCalledOnce()
+    requestNames.length=0;prompts.length=0;fetch.mockClear()
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify(caps))).mockResolvedValueOnce(new Response(JSON.stringify({answer:"",results:[{url:"https://example.com/source",title:"Citation",content:"Evidence"}]})))
+    await run([()=>toolCall("web_search",{query}),()=>final],{webSettings:web,confirmTool:async()=>"once"})
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls[0][1].headers).toEqual({"X-Expected-Account-Id":scope.accountId})
+    expect(fetch.mock.calls[1][0]).toBe("/patchboard-private/api/assistant-web/search")
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({query,engine:"tavily"})
+    expect(fetch.mock.calls[1][1].headers["X-Expected-Account-Id"]).toBe(scope.accountId)
+    expect(prompts[1].some(m=>m.role==="tool"&&m.content.includes("https://example.com/source"))).toBe(true)
+  })
+  it("keeps unavailable search hidden and retains independent fetch",async()=>{
+    thread.attachedBoardId=null
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({search:[],fetch:true,preview:false})))
+    await run([()=>toolCall("web_search",{query}),()=>final],{webSettings:{engine:"tavily",fetchEnabled:false},confirmTool:async()=>"once"})
+    expect(requestNames).toEqual([[],[]]);expect(fetch).toHaveBeenCalledTimes(1)
+    requestNames.length=0;fetch.mockClear()
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({search:[],fetch:true,preview:false}))).mockResolvedValueOnce(new Response(JSON.stringify({url:"https://example.com/source",title:null,text:"Fetched"})))
+    await run([()=>toolCall("fetch",{url:"https://example.com/source"}),()=>final],{webSettings:{engine:"tavily",fetchEnabled:true},confirmTool:async()=>"once"})
+    expect(requestNames).toEqual([["fetch"],["fetch"]]);expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls[1][0]).toBe("/patchboard-private/api/assistant-web/fetch")
+  })
+  it("uses a detached originating global thread/version for code and persists its result",async()=>{
+    thread.attachedBoardId=null
+    const settings={enabled:true,key:"",rememberKey:false,autoAllow:false}
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({managed:true,byok:true}))).mockResolvedValueOnce(new Response(JSON.stringify({status:"success",stdout:"4",stderr:"",duration_ms:1})))
+    await run([()=>toolCall("code_interpreter",{language:"python",code:"print(2+2)"}),()=>final],{codeSettings:settings,confirmTool:async()=>"once"})
+    expect(requestNames).toEqual([["code_interpreter"],["code_interpreter"]])
+    expect(fetch).toHaveBeenCalledTimes(2)
+    const endpoint=new URL(fetch.mock.calls[1][0],"https://fixture.invalid")
+    expect(endpoint.searchParams.get("scope")).toBe("global")
+    expect(endpoint.searchParams.get("thread_id")).toBe(threadId)
+    expect(endpoint.searchParams.get("expected_version")).toBe("2")
+    expect(endpoint.searchParams.has("board_id")).toBe(false)
+    expect(prompts[1].some(m=>m.role==="tool"&&m.content.includes('"stdout":"4"'))).toBe(true)
+    expect(thread.version).toBe(4)
   })
   it("uses the existing read and receipt-backed edit against exactly the attached board",async()=>{
     const committedVersion=await run([()=>toolCall("get_canvas_entity",{entity_id:entity}),()=>toolCall("edit_note",args),()=>final])

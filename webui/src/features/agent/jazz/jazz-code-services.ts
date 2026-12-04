@@ -3,7 +3,7 @@ import {makeCodeInterpreterTool,managedCodeClient,type CodePost} from "../engine
 import type {Tool,ToolContext} from "../engine/types"
 import type {JazzChatScope} from "./jazz-chat-history"
 
-type Scope=Pick<JazzChatScope,"boardId"|"accountId">
+type Scope=Pick<JazzChatScope,"boardId"|"accountId">&{threadId?:string;expectedVersion?:()=>number}
 export type JazzCodeCapabilities={managed:boolean;byok:boolean}
 export const disabledJazzCodeCapabilities:JazzCodeCapabilities={managed:false,byok:false}
 const capabilitySchema=z.object({managed:z.boolean(),byok:z.boolean()}).strict()
@@ -24,8 +24,17 @@ export function saveJazzCodeSettings(accountKey:string,settings:JazzCodeSettings
       autoAllow:settings.autoAllow,...(settings.rememberKey?{key:settings.key}:{})}))
   }catch{/* optional device preference */}
 }
-const codePath=(scope:Scope,kind:"capabilities"|"run")=>
-  "/patchboard-private/api/assistant-code/"+kind+"?"+new URLSearchParams({board_id:scope.boardId,expected_account_id:scope.accountId}).toString()
+const codePath=(scope:Scope,kind:"capabilities"|"run")=>{
+  const params=new URLSearchParams(scope.boardId==="global"?{scope:"global",expected_account_id:scope.accountId}:{board_id:scope.boardId,expected_account_id:scope.accountId})
+  if(scope.boardId==="global"){
+    if(kind==="run"){
+      const version=scope.expectedVersion?.()
+      if(!scope.threadId||typeof version!=="number"||!Number.isSafeInteger(version)||version<1)throw Error("Global code requires an originating conversation")
+      params.set("thread_id",scope.threadId);params.set("expected_version",String(version))
+    }
+  }
+  return "/patchboard-private/api/assistant-code/"+kind+"?"+params.toString()
+}
 export async function discoverJazzCodeCapabilities(scope:Scope):Promise<JazzCodeCapabilities>{
   try{
     const r=await fetch(codePath(scope,"capabilities"),{credentials:"same-origin",cache:"no-store",redirect:"error"})
