@@ -644,7 +644,7 @@ async function executePrivateMcp(
   }));
 
   if(canWrite())mcpServer.registerTool("restore_latest_note_revision",{
-    description:"Restore the latest saved revision of one ordinary note using its current version and a stable request_id. The note must be on the board approved in this grant.",
+    description:"Restore the latest saved revision of one ordinary note, or an eligible deleted empty root folder, using its current version and a stable request_id. The entity must be on the board approved in this grant.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:z.object({board_id:boardId,entity_id:canvasId,
       expected_version:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER-1),

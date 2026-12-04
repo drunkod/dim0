@@ -3,6 +3,8 @@ import {pdfDocumentProof} from "./helpers/pdf-document-proof.mjs";
 import {runOfflineNoteConflictProof} from "./helpers/offline-note-conflict-proof.mjs";
 import {assetPickerProof} from "./helpers/asset-picker-proof.mjs";
 import {noteRevisionProof} from "./helpers/note-revision-proof.mjs";
+import {emptyFolderRevisionProof} from "./helpers/empty-folder-revision-proof.mjs";
+import {modelSettingsParityProof} from "./helpers/model-settings-parity-proof.mjs";
 import {wave52InvitationProof} from "./helpers/wave52-invitation-proof.mjs";
 import {wave53VisibilityProof} from "./helpers/wave53-visibility-proof.mjs";
 import {wave55GlobalEditProof} from "./helpers/wave55-global-edit-proof.mjs";
@@ -1488,6 +1490,11 @@ try{
       await save("wave51-closeout-result",summary);
       await writeFile(join(evidence,"diagnostics","wave51-closeout-result.json"),JSON.stringify(summary,null,2));
       assert.ok(results.every(r=>r.passed),JSON.stringify(results));
+    }else if(process.argv.includes("--wave61-restoration-model-settings")){
+      stage="Wave61 empty-folder revision";
+      await emptyFolderRevisionProof({owner,viewer:await account("Wave61 Revision Viewer"),board,origin,api,authorize,connect,success,save});
+      stage="Wave61 model settings parity";
+      await modelSettingsParityProof({owner,board,origin,save});
     }else if(process.argv.includes("--wave60-folder-adoption")){
       await wave60Folders();
     }else if(process.argv.includes("--wave58-combined")){

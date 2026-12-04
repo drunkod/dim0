@@ -18,6 +18,7 @@ import type { ChatMessage } from "../types/chat"
 import { jazzChatScope, type JazzChatScope } from "./jazz-chat-history"
 import { jazzThreadMessagesFromWire, readScopedJazzThread, sendJournaledJazzCommand } from "./jazz-assistant-thread-api"
 import { createGlobalThread, listGlobalThreads, recoverGlobalThreads, runGlobalTurn, verifyGlobalScope, type GlobalThread } from "./jazz-global-turn"
+import { JazzModelIdInput } from "./jazz-model-id-input"
 import { jazzModelStorageKey, jazzModelCredential, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
 
 export function JazzGlobalChatScreen() {
@@ -254,7 +255,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
       <DialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-md">
         <DialogTitle>{t("Model settings")}</DialogTitle>
         <label className="grid gap-1">{t("Provider")}<select aria-label={t("Provider")} className="rounded-md border bg-background p-2" value={settings.provider} onChange={e=>updateSettings({...settings,provider:e.target.value==="openrouter"?"openrouter":"openai"})}><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option></select></label>
-        <label className="grid gap-1">{t("Model ID")}<input aria-label={t("Model ID")} className="rounded-md border bg-background p-2" maxLength={256} value={settings.models[settings.provider]??""} onChange={e=>updateSettings({...settings,models:{...settings.models,[settings.provider]:e.target.value}})}/></label>
+        <label className="grid gap-1">{t("Model ID")}<JazzModelIdInput label={t("Model ID")} provider={settings.provider} className="rounded-md border bg-background p-2" value={settings.models[settings.provider]??""} onChange={value=>updateSettings({...settings,models:{...settings.models,[settings.provider]:value}})}/></label>
         <label className="grid gap-1">{t("Provider API key")}<input aria-label={t("Provider API key")} type="password" autoComplete="off" className="rounded-md border bg-background p-2" maxLength={4096} value={settings.keys[settings.provider]??""} onChange={e=>updateSettings({...settings,keys:{...settings.keys,[settings.provider]:e.target.value}})}/></label>
         <label className="flex gap-2 text-sm"><input type="checkbox" checked={settings.rememberKey} onChange={e=>updateSettings({...settings,rememberKey:e.target.checked})}/>{t("Remember provider keys on this device")}</label>
         <Button variant="ghost" onClick={()=>updateSettings({...settings,keys:{},rememberKey:false})}>{t("Forget keys on this device")}</Button>

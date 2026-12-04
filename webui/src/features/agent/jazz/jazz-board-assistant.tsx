@@ -28,10 +28,9 @@ import { SendButton } from "../components/chat/send-button"
 import type { ByokProvider } from "../engine/byok-client"
 import { emptyJazzModelSettings, jazzModelCredential, jazzModelStorageKey, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
 import { createJazzWebTools, discoverJazzWebCapabilities, disabledJazzWebCapabilities, emptyJazzWebSettings, loadJazzWebSettings, saveJazzWebSettings, type JazzWebSettings } from "./jazz-web-services"
-import { jazzPublicModelCatalog } from "./jazz-model-catalog"
+import { JazzModelIdInput } from "./jazz-model-id-input"
 import { captureJazzViewportImage } from "./jazz-viewport-vision"
 import { isVisionBoardContextEnabled } from "../local/vision-context-flag"
-import { byokModelForId } from "../types/model-catalog"
 import { runAgent } from "../engine/agent-loop"
 import type { ChatMessage } from "../types/chat"
 import { buildJazzTurnContext } from "./jazz-turn-context"
@@ -799,14 +798,8 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
                 </select>
               </label>
               <label className="grid gap-1">{t("Model ID")}
-                <input aria-label={t("Model ID")} list="jazz-provider-models" maxLength={256} disabled={!historyReady} className="rounded-lg border border-border bg-background px-2.5 py-2" value={modelSettings.models[modelSettings.provider] ?? ""}
-                  onChange={e => updateModelSettings(current => ({ ...current, models: { ...current.models, [current.provider]: e.target.value } }))} placeholder={t("Model ID")} />
-                <datalist id="jazz-provider-models">
-                  {jazzPublicModelCatalog.map(entry => {
-                    const route = byokModelForId(jazzPublicModelCatalog, entry.id, modelSettings.provider)
-                    return route ? <option key={entry.id} value={route}>{entry.label}</option> : null
-                  })}
-                </datalist>
+                <JazzModelIdInput label={t("Model ID")} provider={modelSettings.provider} disabled={!historyReady} className="rounded-lg border border-border bg-background px-2.5 py-2" value={modelSettings.models[modelSettings.provider] ?? ""}
+                  onChange={value => updateModelSettings(current => ({ ...current, models: { ...current.models, [current.provider]: value } }))} placeholder={t("Model ID")} />
               </label>
               <label className="grid gap-1">{t("Provider API key")}
                 <input type="password" autoComplete="off" aria-label={t("Provider API key")} maxLength={4096} className="rounded-lg border border-border bg-background px-2.5 py-2"

@@ -21,6 +21,7 @@ import { getBillingPublicConfig } from '@/features/user-settings/api/billing'
 import { initConnectionState } from '@/features/connection/connection-state'
 import { OfflineOverlay } from '@/features/connection/offline-overlay'
 import { ConnectionIndicator } from '@/features/connection/connection-indicator'
+import { JazzDesktopConnectionIndicator } from '@/features/connection/jazz-desktop-connection-indicator'
 import { isTauri } from '@/platform'
 import { DesktopBrand, WindowControls } from '@/features/desktop/desktop-chrome'
 import { AuthGraphTexture } from '@/features/signin/components/auth-graph-texture'
@@ -90,7 +91,7 @@ function JazzWorkspace({ pathname, desktop }: { pathname: string; desktop: boole
         {!presenting && <><SidebarTrigger aria-label={t("Toggle Sidebar")} /><DesktopBrand /></>}
         {!presenting && isLocalBoard && <Link to="/local" className="rounded-md border bg-background/80 px-3 py-2 text-xs font-medium backdrop-blur">← {t("Boards")}</Link>}
         {!presenting && isBoard && <Link to="/boards" className="rounded-md border bg-background/80 px-3 py-2 text-xs font-medium backdrop-blur">← {t("Boards")}</Link>}
-        <div className="ml-auto flex items-center self-stretch"><WindowControls /></div>
+        <div className="ml-auto flex items-center gap-2 self-stretch"><JazzDesktopConnectionIndicator /><WindowControls /></div>
       </div>
       <div className="flex min-h-0 w-full flex-1">{workspace}</div>
     </> : workspace}
