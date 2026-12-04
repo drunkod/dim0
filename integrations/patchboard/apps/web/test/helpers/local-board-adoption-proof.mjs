@@ -3,11 +3,13 @@ import {randomUUID} from "node:crypto";
 import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
 
-export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize,connect,success,save,restartOwner,nestedFolder=false,moveFolder=false,twoChildren=false}) {
-  const opt={timeout:30000},title=twoChildren?"Two-child adoption rehearsal":moveFolder?"Two-folder move adoption rehearsal":nestedFolder?"Nested two-tab adoption rehearsal":"Two-tab adoption rehearsal",initialBody="Initial local note",editedBody=moveFolder?initialBody:"Saved by second local tab";
-  assert.ok(!twoChildren||nestedFolder&&!moveFolder);
-  const secondBody="Second local note stays";
-  let secondNoteId=null;
+export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize,connect,success,save,restartOwner,nestedFolder=false,moveFolder=false,twoChildren=false,threeChildren=false}) {
+  const opt={timeout:30000},title=threeChildren?"Three-child adoption rehearsal":twoChildren?"Two-child adoption rehearsal":moveFolder?"Two-folder move adoption rehearsal":nestedFolder?"Nested two-tab adoption rehearsal":"Two-tab adoption rehearsal",initialBody="Initial local note",editedBody=moveFolder?initialBody:"Saved by second local tab";
+  const multipleChildren=twoChildren||threeChildren;
+  assert.ok(!multipleChildren||nestedFolder&&!moveFolder);
+  assert.ok(!(twoChildren&&threeChildren));
+  const secondBody="Second local note stays",thirdBody="Third local note stays";
+  let secondNoteId=null,thirdNoteId=null;
   let a=owner.page,b,releaseCommit;
   const dir=origin+"/boards";
   const list=page=>page.getByRole("list",{name:"On this device"});
@@ -21,7 +23,7 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     // Local Sheet wrappers do not expose a stable DOM node-id attribute.
     // The fixture contains one editable Sheet; prove its ID using the oplog.
     const controls=page.getByTitle("Double-click to edit",{exact:true});
-    const control=twoChildren?controls.filter({has:page.getByText(previous??"Empty sheet",{exact:true})}):controls;
+    const control=multipleChildren?controls.filter({has:page.getByText(previous??"Empty sheet",{exact:true})}):controls;
     const inspect=()=>page.evaluate(({expected,noteId})=>({
       focused:document.hasFocus(),
       editorCount:document.querySelectorAll(".ProseMirror[contenteditable=true]").length,
@@ -109,7 +111,7 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
   const createdNoteId=await newNoteId();
   await edit(a,initialBody,createdNoteId);
   await expect.poll(async()=>JSON.stringify(await readLocal(a,id,"oplog")),opt).toContain(initialBody);
-  if(twoChildren){
+  if(multipleChildren){
     await a.keyboard.press("Escape");await navigateStyled(a,editUrl);
     await expect(a.getByText(initialBody,{exact:true})).toBeVisible(opt);
     await a.getByRole("button",{name:"Note",exact:true}).click();
@@ -119,6 +121,17 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     assert.notEqual(secondNoteId,createdNoteId);
     await edit(a,secondBody,secondNoteId);
     await expect(a.getByText(initialBody,{exact:true})).toBeVisible(opt);
+    if(threeChildren){
+      await a.keyboard.press("Escape");await navigateStyled(a,editUrl);
+      await expect(a.getByText(secondBody,{exact:true})).toBeVisible(opt);
+      await a.getByRole("button",{name:"Note",exact:true}).click();
+      await a.mouse.move(1000,310);await a.mouse.down();await a.mouse.move(1320,540,{steps:10});await a.mouse.up();
+      const thirdId=async()=>((await readLocal(a,id,"oplog"))??[]).flatMap(row=>row.batch.ops??[]).find(op=>op.type==="node.add"&&op.node.type==="sheet"&&![createdNoteId,secondNoteId].includes(op.node.id))?.node?.id??null;
+      await expect.poll(thirdId,opt).not.toBeNull();thirdNoteId=await thirdId();
+      await edit(a,thirdBody,thirdNoteId);
+      await expect(a.getByText(initialBody,{exact:true})).toBeVisible(opt);
+      await expect(a.getByText(secondBody,{exact:true})).toBeVisible(opt);
+    }
   }
   await navigateStyled(a,dir);
   await list(a).getByRole("heading",{name:"Untitled board",exact:true}).dispatchEvent("dblclick");
@@ -138,15 +151,17 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
   try{
     await promote();
     await expect.poll(()=>receipt?.status,opt).toBe(200);
-    assert.equal(first.boardId,id);assert.equal(first.entities.length,twoChildren||moveFolder?3:nestedFolder?2:1);
+    assert.equal(first.boardId,id);assert.equal(first.entities.length,threeChildren?4:twoChildren||moveFolder?3:nestedFolder?2:1);
     const initialNote=first.entities.find(row=>row.payload.content?.markdown===initialBody);
     assert.ok(initialNote);
     const noteId=initialNote.payload.id;
     assert.equal(noteId,createdNoteId);
     const initialFolder=nestedFolder?first.entities.find(row=>row.payload.id===folderId):null;
     const targetFolder=moveFolder?first.entities.find(row=>row.payload.id===targetFolderId):null;
-    const initialSecond=twoChildren?first.entities.find(row=>row.payload.id===secondNoteId):null;
-    if(twoChildren){assert.ok(initialSecond);assert.equal(initialSecond.payload.parentId,folderId);assert.equal(initialSecond.payload.content.markdown,secondBody);}
+    const initialSecond=multipleChildren?first.entities.find(row=>row.payload.id===secondNoteId):null;
+    const initialThird=threeChildren?first.entities.find(row=>row.payload.id===thirdNoteId):null;
+    if(threeChildren){assert.ok(initialThird);assert.equal(initialThird.payload.parentId,folderId);assert.equal(initialThird.payload.content.markdown,thirdBody);}
+    if(multipleChildren){assert.ok(initialSecond);assert.equal(initialSecond.payload.parentId,folderId);assert.equal(initialSecond.payload.content.markdown,secondBody);}
     if(moveFolder)assert.equal(targetFolder?.payload.style.type,"folder");
     if(nestedFolder){assert.ok(initialFolder);assert.equal(initialFolder.payload.style.type,"folder");assert.equal(initialNote.payload.parentId,folderId);}
     assert.equal(receipt.body.boardId,id);
@@ -156,7 +171,8 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     b=await owner.context.newPage();
     await navigateStyled(b,editUrl);
     await expect(b.getByText(initialBody,{exact:true})).toBeVisible(opt);
-    if(twoChildren)await expect(b.getByText(secondBody,{exact:true})).toBeVisible(opt);
+    if(multipleChildren)await expect(b.getByText(secondBody,{exact:true})).toBeVisible(opt);
+    if(threeChildren)await expect(b.getByText(thirdBody,{exact:true})).toBeVisible(opt);
     if(moveFolder){
       // A test-only persisted structural operation, not a claimed UI move
       // gesture. Use the actual local oplog envelope and shared writer lock;
@@ -227,10 +243,12 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     assert.equal((await readLocal(a,id,"boards")).kind,"local-only");
     if(nestedFolder){assert.deepEqual(lostTail.entities.find(row=>row.payload.id===folderId),initialFolder);assert.equal(lostTail.entities.find(row=>row.payload.id===noteId).payload.parentId,moveFolder?targetFolderId:folderId);}
     if(moveFolder){assert.deepEqual(lostTail.entities.find(row=>row.payload.id===targetFolderId),targetFolder);assert.deepEqual(lostTail.entities.find(row=>row.payload.id===noteId).payload,{...initialNote.payload,parentId:targetFolderId});}
-    if(twoChildren)assert.deepEqual(lostTail.entities.find(row=>row.payload.id===secondNoteId),initialSecond);
+    if(multipleChildren)assert.deepEqual(lostTail.entities.find(row=>row.payload.id===secondNoteId),initialSecond);
+    if(threeChildren)assert.deepEqual(lostTail.entities.find(row=>row.payload.id===thirdNoteId),initialThird);
     const committedTail=await api(a,"canvas?board_id="+id);assert.equal(committedTail.status,200);
     assert.equal(committedTail.body.entities.find(e=>e.id===noteId).version,2);
-    if(twoChildren)assert.equal(committedTail.body.entities.find(e=>e.id===secondNoteId).version,1);
+    if(multipleChildren)assert.equal(committedTail.body.entities.find(e=>e.id===secondNoteId).version,1);
+    if(threeChildren)assert.equal(committedTail.body.entities.find(e=>e.id===thirdNoteId).version,1);
     a=await restartOwner();
     await navigateStyled(a,dir);assert.equal((await api(a,"me")).body.signedIn,true);
     await expect(card()).toBeVisible(opt);
@@ -247,7 +265,8 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     assert.equal(meta.kind,"synced");assert.equal(meta.jazzAdoptedAccountId,owner.identity.accountId);
     if(nestedFolder)await navigateStyled(a,dir+"/"+id+"?root_id="+(moveFolder?targetFolderId:folderId));
     await expect(a.getByText(editedBody,{exact:true})).toBeVisible(opt);
-    if(twoChildren)await expect(a.getByText(secondBody,{exact:true})).toBeVisible(opt);
+    if(multipleChildren)await expect(a.getByText(secondBody,{exact:true})).toBeVisible(opt);
+    if(threeChildren)await expect(a.getByText(thirdBody,{exact:true})).toBeVisible(opt);
     const issued=await api(a,"invite",{board_id:id,role:"viewer"});assert.equal(issued.status,201);
     const token=new URL(issued.body.invite_url).searchParams.get("invite");assert.ok(token);
     const joined=await api(viewer.page,"join",{board_id:id,token});assert.equal(joined.status,200);
@@ -261,16 +280,20 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
       if(moveFolder){const target=await read(targetFolderId);assert.deepEqual(target.payload,{...targetFolder.payload,version:1});assert.equal(target.version,1);}
       assert.deepEqual(parent.payload,{...initialFolder.payload,version:1});assert.equal(parent.version,1);
       const inventory=success(await mcp.callTool({name:"list_canvas_entities",arguments:{board_id:id,limit:500}})).entities;
-      assert.deepEqual(inventory.map(row=>row.id).sort(),(twoChildren?[folderId,noteId,secondNoteId]:moveFolder?[folderId,targetFolderId,noteId]:[folderId,noteId]).sort());
+      assert.deepEqual(inventory.map(row=>row.id).sort(),(threeChildren?[folderId,noteId,secondNoteId,thirdNoteId]:twoChildren?[folderId,noteId,secondNoteId]:moveFolder?[folderId,targetFolderId,noteId]:[folderId,noteId]).sort());
       await navigateStyled(viewer.page,dir+"/"+id+"?root_id="+(moveFolder?targetFolderId:folderId));
       await expect(viewer.page.getByText(editedBody,{exact:true})).toBeVisible(opt);
       await viewer.page.reload({waitUntil:"load"});
       await expect(viewer.page.getByText(editedBody,{exact:true})).toBeVisible(opt);
       assert.deepEqual(await read(noteId),entity);assert.deepEqual(await read(folderId),parent);
-      if(twoChildren){
+      if(multipleChildren){
         const second=await read(secondNoteId);assert.equal(second.version,1);assert.deepEqual(second.payload,{...initialSecond.payload,version:1});
         await expect(viewer.page.getByText(secondBody,{exact:true})).toBeVisible(opt);
-        await save("two-child-adoption-result",{boardId:id,folderId,noteId,secondNoteId,version:entity.version,secondVersion:second.version,parentVersion:parent.version,oneBoard:true,twoChildren:true,originalIds:true,originalParent:true,independentMcp:true,independentViewerReload:true,secondTabEdit:true,twoRestarts:true,exactTailReplay:true});
+        if(threeChildren){
+          const third=await read(thirdNoteId);assert.equal(third.version,1);assert.deepEqual(third.payload,{...initialThird.payload,version:1});
+          await expect(viewer.page.getByText(thirdBody,{exact:true})).toBeVisible(opt);
+          await save("three-child-adoption-result",{boardId:id,folderId,noteId,secondNoteId,thirdNoteId,version:entity.version,secondVersion:second.version,thirdVersion:third.version,parentVersion:parent.version,oneBoard:true,threeChildren:true,originalIds:true,originalParent:true,independentMcp:true,independentViewerReload:true,secondTabEdit:true,twoRestarts:true,exactTailReplay:true});
+        }else await save("two-child-adoption-result",{boardId:id,folderId,noteId,secondNoteId,version:entity.version,secondVersion:second.version,parentVersion:parent.version,oneBoard:true,twoChildren:true,originalIds:true,originalParent:true,independentMcp:true,independentViewerReload:true,secondTabEdit:true,twoRestarts:true,exactTailReplay:true});
       }else if(moveFolder){
         assert.deepEqual(entity.payload,{...initialNote.payload,parentId:targetFolderId,version:2});
         await navigateStyled(viewer.page,dir+"/"+id+"?root_id="+folderId);await expect(viewer.page.getByText(initialBody,{exact:true})).toHaveCount(0,opt);
@@ -311,6 +334,6 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     const denied=await mcp.callTool({name:"get_canvas_entity",arguments:{board_id:id,entity_id:entity.id}}).catch(()=>({isError:true}));
     assert.equal(denied.isError,true);
     await save("local-adoption-result",{boardId:id,requestReplay:true,tailResponseLostAndReplayed:true,secondTabEdit:true,processRestart:true,originalEntityId:entity.id,entityVersion:entity.version,oneBoard:true,oldRouteRedirect:true,deletedBoardCannotBeReadopted:true,deletedBoardReadDenied:true});
-    console.log(twoChildren?"TWO_CHILD_ADOPTION_PASS":moveFolder?"TWO_FOLDER_ADOPTION_PASS":nestedFolder?"NESTED_FOLDER_ADOPTION_PASS":"LOCAL_ADOPTION_PASS",id,entity.version);
+    console.log(threeChildren?"THREE_CHILD_ADOPTION_PASS":twoChildren?"TWO_CHILD_ADOPTION_PASS":moveFolder?"TWO_FOLDER_ADOPTION_PASS":nestedFolder?"NESTED_FOLDER_ADOPTION_PASS":"LOCAL_ADOPTION_PASS",id,entity.version);
   }finally{releaseCommit?.();await b?.close();await mcp?.close()}
 }

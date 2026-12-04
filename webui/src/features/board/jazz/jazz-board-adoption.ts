@@ -106,7 +106,8 @@ export function validateProtectedAdoptionTail(
   const images = adoptionCommandImages(initial)
   if (initial.documents === undefined && images.length === 0) {
     // Match server admission for hierarchical asset-free tails. Root-only
-    // creation/reconciliation keeps the existing behavior.
+    // creation/reconciliation keeps the existing behavior. A valid empty
+    // folder has no writable child IDs; a sequence-only tail retains its row.
     if ([...initial.entities,...previous,...entities].some(row=>!ordinaryRootNote(row)))
       folderNestedAdoptionTailIds(initial.entities,previous,entities,true)
     return

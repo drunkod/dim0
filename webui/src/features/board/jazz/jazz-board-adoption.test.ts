@@ -518,3 +518,49 @@ describe("bounded one-folder two-child promotion",()=>{
     expect(saved?.state).toBe("confirmed")
   })
 })
+
+describe("bounded empty-folder and three-child promotion",()=>{
+  for(const count of [0,3])it("validates and freezes the "+count+"-child snapshot and reconciliation",async()=>{
+    const folder=node("folder",{styleType:"folder"});folder.type="folder"
+    const children=Array.from({length:count},(_,i)=>node("child-"+i,{parentId:"folder"}))
+    const local={content:board([folder,...children]),seq:4}
+    const entities=jazzAdoptionPayload(local.content,"board-id")
+    const previous:JazzBoardReconcileDependencies["previous"]=entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))
+    const initial:JazzAdoptionCommand={boardId:"board-id",actorId:"actor-id",title:"Board",requestId:"initial",capturedSeq:4,entities}
+    const ids=children.map(n=>n.id).sort()
+    expect(folderNestedAdoptionTailIds(entities,previous,entities,true)).toEqual(ids)
+    const tail={content:board([folder,...children.map((n,i)=>i===0?{...n,content:"Edited first"}:n)]),seq:5}
+    const desired=jazzAdoptionPayload(tail.content,"board-id")
+    expect(folderNestedAdoptionTailIds(entities,previous,desired)).toEqual(ids)
+    expect(()=>validateProtectedAdoptionTail(initial,previous,desired)).not.toThrow()
+    const bad=(id:string,patch:Record<string,unknown>)=>desired.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...patch}}:row)
+    for(const variant of [bad("folder",{label:{markdown:"Changed folder"}}),bad("folder",{parentId:"outside"}),[...desired,desired[0]],desired.slice(1)])
+      expect(()=>validateProtectedAdoptionTail(initial,previous,variant)).toThrow()
+    if(count){
+      for(const variant of [bad("child-2",{parentId:null}),bad("child-1",{content:{markdown:"blob:bad"}}),bad("child-2",{properties:{}}),[...desired.slice(0,3),desired[2]]])
+        expect(()=>validateProtectedAdoptionTail(initial,previous,variant)).toThrow()
+      expect(()=>folderNestedAdoptionTailIds(entities,previous,entities)).toThrow()
+    }
+    // Initial command retains exact identity and complete snapshot across a lost response.
+    const {deps,setLocal}=makeDeps()
+    setLocal(local)
+    const initialSent:JazzAdoptionCommand[]=[]
+    deps.send=async command=>{initialSent.push(structuredClone(command));if(initialSent.length===1)throw Error("response lost");return {boardId:command.boardId,adopted:true,capturedSeq:command.capturedSeq,entityCount:command.entities.length}}
+    expect((await adoptCapturedJazzBoard(deps)).status).toBe("failed")
+    const capture=vi.fn(async()=>{throw Error("Must replay frozen initial")})
+    expect((await adoptCapturedJazzBoard({...deps,capture})).status).toBe("adopted")
+    expect(capture).not.toHaveBeenCalled();expect(initialSent).toHaveLength(2);expect(initialSent[0]).toEqual(initialSent[1])
+    expect(initialSent[0].entities).toEqual(entities)
+    let saved:JazzAdoptionReconcileJournal|undefined
+    const sent:JazzAdoptionReconcileJournal["command"][]=[]
+    const reconcile:JazzBoardReconcileDependencies={boardId:"board-id",actorId:"actor-id",hasExclusiveWriterFence:()=>true,withWriterFence:async run=>run(),flushPersistence:async()=>{},
+      capture:async()=>tail,initial,previous,previousCapturedSeq:4,requestId:()=>"bounded-tail",
+      loadReconcileJournal:async()=>saved,saveReconcileJournal:async value=>{saved=structuredClone(value)},
+      sendReconcile:async command=>{sent.push(structuredClone(command));if(sent.length===1)throw Error("response lost");return {receiptId:"bounded-receipt",capturedSeq:5,replayed:true,snapshotHash:"b".repeat(64)}}}
+    expect((await reconcileCapturedJazzBoardTail(reconcile)).status).toBe("failed")
+    expect(saved?.state).toBe("pending")
+    expect((await reconcileCapturedJazzBoardTail({...reconcile,capture})).status).toBe("reconciled")
+    expect(capture).not.toHaveBeenCalled();expect(sent).toHaveLength(2);expect(sent[0]).toEqual(sent[1])
+    expect(sent[0].entities).toEqual(desired);expect(saved?.state).toBe("confirmed")
+  })
+})

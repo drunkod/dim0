@@ -50,7 +50,9 @@ const receiptValue=(value:unknown):ReconcileReceipt=>{
   return row as ReconcileReceipt;
 };
 
-/** Reconcile ordinary root notes or one admitted existing folder-nested note. The original adoption receipt proves
+/** Reconcile ordinary root notes or admitted folder-nested note bodies. An empty
+ * immutable folder may advance the captured sequence without an entity write.
+ * The original adoption receipt proves
  * the first baseline; subsequent receipt digests prove the acknowledged tail.
  * Every new mutation also compares all current canonical rows, so a remote
  * writer cannot be overwritten by an older local capture. */

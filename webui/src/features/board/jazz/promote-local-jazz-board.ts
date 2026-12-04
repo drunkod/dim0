@@ -68,6 +68,8 @@ function captureEntities(content:Awaited<ReturnType<BoardPersistence["capture"]>
   const imageIds=new Set(images.map(image=>image.entityId))
   if(entities.some(entry=>!ordinaryNote(entry)&&!(entry.kind==="node"&&entry.payload.type==="document"&&documents.some(doc=>doc.id===entry.payload.id))&&!(entry.kind==="node"&&entry.payload.type==="note"&&imageIds.has(String(entry.payload.id))))){
     if(documents.length||images.length)throw new Error("Only ordinary root notes can be synced in this version. Your board is still local.")
+    // Validation is the admission result, not a nonempty writable-child list.
+    // An immutable empty folder is valid and must keep its own identity.
     folderNestedAdoptionTailIds(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,true)
   }
   assertAdoptionSnapshotSize(entities,documents,images,legacyImage)

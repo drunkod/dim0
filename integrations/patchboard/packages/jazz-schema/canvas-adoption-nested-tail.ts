@@ -1,8 +1,10 @@
 /** Shared client/server admission for a bounded folder-nested promotion tail.
  * One root folder and one ordinary child may change body Markdown. A second
  * bounded slice admits exactly two root folders and one ordinary child, and
- * allows only its parent to change between those existing folders. One root folder and two existing ordinary children may change only body Markdown. All other
- * structural and asset-bearing nested snapshots remain unsupported.
+ * allows only its parent to change between those existing folders. One root
+ * folder with two or three existing ordinary children admits body-only edits.
+ * One empty immutable root folder admits a sequence-only acknowledgement. All
+ * other structural and asset-bearing nested snapshots remain unsupported.
  */
 type Payload = Record<string, unknown>
 type Entry = { kind: "node" | "link"; payload: Payload }
@@ -29,7 +31,7 @@ const ordinary = (row: Entry) => row.kind==="node" && row.payload.type==="note" 
   !Object.hasOwn(row.payload,"sheetParentId") &&
   !(Array.isArray(style(row.payload).groupIds) && (style(row.payload).groupIds as unknown[]).length) &&
   !hasAsset(row.payload)
-const invalid = (): never => { throw new Error("Only one existing folder-nested note Markdown edit or a parent-only move between two existing root folders or two existing child body edits is supported by this reconciliation slice") }
+const invalid = (): never => { throw new Error("Only one existing folder-nested note Markdown edit or a parent-only move between two existing root folders or an immutable empty root folder or two or three existing child body edits is supported by this reconciliation slice") }
 
 /** Strict parent-only tail. The immutable initial snapshot and acknowledged
  * baseline are independently fenced by the caller's receipt digests. Both
@@ -94,10 +96,10 @@ export function folderNestedAdoptionTailId(
   return child.payload.id
 }
 
-/** Bounded extension: one immutable root folder, exactly two existing ordinary
- * child notes, zero structural changes. Return both allowed child IDs; the
- * caller advances only rows whose Markdown actually differs. No journal shape
- * or receipt fingerprint changes. Existing single-child contracts remain. */
+/** Bounded extension: one immutable root folder with zero, two or three
+ * ordinary children. Return exactly the allowed child IDs. An empty array
+ * admits only an unchanged empty folder, including sequence-only reconciliation.
+ * No journal/fingerprint change; legacy single-child and two-folder cases remain. */
 export function folderNestedAdoptionTailIds(
   initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],allowUnchanged=false,
 ):string[]{
@@ -105,8 +107,8 @@ export function folderNestedAdoptionTailIds(
     row.payload.parentId==null&&!Object.hasOwn(row.payload,"sheetParentId")&&!hasAsset(row.payload)&&
     (style(row.payload).groupIds===undefined||(Array.isArray(style(row.payload).groupIds)&&(style(row.payload).groupIds as unknown[]).length===0))
   const folders=initial.filter(rootFolder)
-  if(initial.length!==3||folders.length!==1)return [folderNestedAdoptionTailId(initial,previous,desired,allowUnchanged)]
-  const validIds=(rows:readonly Entry[])=>rows.length===3&&rows.every(row=>typeof row.payload.id==="string"&&row.payload.id.length>0)&&new Set(rows.map(row=>row.payload.id)).size===3
+  if(![1,3,4].includes(initial.length)||folders.length!==1)return [folderNestedAdoptionTailId(initial,previous,desired,allowUnchanged)]
+  const validIds=(rows:readonly Entry[])=>rows.length===initial.length&&rows.every(row=>typeof row.payload.id==="string"&&row.payload.id.length>0)&&new Set(rows.map(row=>row.payload.id)).size===initial.length
   if(![initial,previous,desired].every(validIds))return invalid()
   const folder=folders[0]!,folderId=folder.payload.id
   const children=initial.filter(row=>row!==folder)
@@ -115,6 +117,9 @@ export function folderNestedAdoptionTailIds(
   if(!baseFolder||!nextFolder||!rootFolder(baseFolder)||!rootFolder(nextFolder)||baseFolder.version!==1||baseFolder.payload.version!==1||
     stable(normalize(baseFolder.payload))!==stable(normalize(folder.payload))||
     stable(normalize(nextFolder.payload))!==stable(normalize(folder.payload)))return invalid()
+  // The folder itself has already been checked byte-for-byte, modulo version.
+  // Its canonical version stays 1; an advanced local sequence needs no write.
+  if(children.length===0)return []
   let changed=false
   for(const child of children){
     const base=previous.find(row=>row.payload.id===child.payload.id),next=find(desired,child.payload.id)

@@ -68,6 +68,7 @@ import {nativeMemoryProof} from "./helpers/native-memory-proof.mjs";
 import {nativeCodeProof} from "./helpers/native-code-proof.mjs";
 import {localSheetImageProof} from "./helpers/local-sheet-image-proof.mjs";
 import {localBoardAdoptionProof} from "./helpers/local-board-adoption-proof.mjs";
+import {emptyFolderAdoptionProof} from "./helpers/empty-folder-adoption-proof.mjs";
 import {mixedTwoNoteAdoptionProof} from "./helpers/mixed-two-note-adoption-proof.mjs";
 import {mixedAdoptionProof} from "./helpers/mixed-adoption-proof.mjs";
 import {imageAdoptionProof} from "./helpers/image-adoption-proof.mjs";
@@ -1449,9 +1450,17 @@ try{
     stage="three-client passive note";
     await runPassiveNoteProof({owner,editor:other,viewer:await account("Viewer"),board,origin,api,save,evidence,diagnostics,browser:helium?"installed Helium "+browser.version():browser.version()});
   }else if(narrowChrome){
+    const wave60Folders=async()=>{
+      const adopter=await account("Wave60 Adoption Owner",true),viewer=await account("Wave60 Adoption Viewer");
+      stage="Wave60 empty folder adoption";
+      await emptyFolderAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter)});
+      stage="Wave60 three-child adoption";
+      await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
+    };
     if(wave51GlobalOnly){
       stage="Wave 51 global attachment, fetch and account switch";
       await wave51GlobalProof({owner,board,origin,api,authorize,connect,success,save});
+      if(process.argv.includes("--wave60-folder-adoption"))await wave60Folders();
       if(process.argv.includes("--wave59-revision-after-global")){
         stage="Wave59 independent two-connector MCP revision";
         const revisionOwner=await account("Wave59 Revision Owner");
@@ -1479,6 +1488,8 @@ try{
       await save("wave51-closeout-result",summary);
       await writeFile(join(evidence,"diagnostics","wave51-closeout-result.json"),JSON.stringify(summary,null,2));
       assert.ok(results.every(r=>r.passed),JSON.stringify(results));
+    }else if(process.argv.includes("--wave60-folder-adoption")){
+      await wave60Folders();
     }else if(process.argv.includes("--wave58-combined")){
       stage="Wave58 attached document citation";
       await wave58GlobalDocumentProof({owner,viewer:await account("Wave58 Viewer"),board,origin,api,authorize,connect,success,save});

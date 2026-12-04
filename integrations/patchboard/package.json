@@ -75,6 +75,7 @@
     "test:native:sheet-visible-deletion": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --sheet-entity-deletion",
     "test:native:nested-sheet-reference-undo": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --nested-sheet-reference-undo",
     "test:native:wave58-global-document": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave58-global-document",
+    "test:native:wave60-folder-adoption": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave60-folder-adoption",
     "test:native:two-child-adoption": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --two-child-adoption",
     "test:native:wave56-global-search": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave56-global-search",
     "test:native:wave55-global-edit": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave55-global-edit",
