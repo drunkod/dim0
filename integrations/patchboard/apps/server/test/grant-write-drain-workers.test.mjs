@@ -82,10 +82,14 @@ test("MCP grant drain: distinct OS processes serialize SQL while one Jazz author
   for(const grant of Object.values(grants))sql.prepare(`INSERT INTO patchboard_oauth_grant
     (id,user_id,client_id,board_id,created_at_ms) VALUES(?,?,?,?,?)`).run(
       grant.id,grant.userId,grant.clientId,grant.boardId,Date.now());
-  const admissions=Object.fromEntries(Object.entries(grants).map(([key,g])=>[
-    key,admitVerifiedMcpGrant(sql,g,new Set(["board:read","board:write"]))
-  ]));
-  assert.ok(Object.values(admissions).every(Boolean));
+  // Each subtest represents a distinct authenticated request. Do not start
+  // its production 60-second admission lifetime while earlier workers run.
+  const scopes=new Set(["board:read","board:write"]);
+  function freshAdmission(key){
+    const admission=admitVerifiedMcpGrant(sql,grants[key],scopes);
+    assert.ok(admission);
+    return admission;
+  }
   const leaseOp=(command)=>({
     tool:"patch_canvas_entity",identity:canvasPatchOperationIdentity(command)
   });
@@ -129,8 +133,9 @@ test("MCP grant drain: distinct OS processes serialize SQL while one Jazz author
 
     await t.test("A lease in process A blocks revoke in process B until Jazz v8 authority and lease release",async()=>{
       const request=patch(rows.first,"crossproc-first");
+      const admission=freshAdmission("A");
       const A=await spawnWorker("reserve",{
-        grant:grants.A,admission:admissions.A,operation:leaseOp(request)});
+        grant:grants.A,admission,operation:leaseOp(request)});
       const ready=await A.get("ready");
       assert.ok(ready.lease?.id);
       const B=await spawnWorker("disconnect",{
@@ -139,7 +144,7 @@ test("MCP grant drain: distinct OS processes serialize SQL while one Jazz author
         WHERE grant_id=?`).get(grants.A.id),"pending across workers");
       assert.equal(grantState("A").revoked_at_ms,null);
       assert.equal(outstandingMcpWrites(sql,grants.A.id),1);
-      assert.equal(beginProtectedMcpWriteLease(sql,admissions.A,grants.A),null);
+      assert.equal(beginProtectedMcpWriteLease(sql,admission,grants.A),null);
       const result=await patchCanvasLabelMarkdown(jazz.db,request);
       assert.equal(result.version,8);
       assert.equal(result.updatedBy,actor);
@@ -157,12 +162,13 @@ test("MCP grant drain: distinct OS processes serialize SQL while one Jazz author
     });
 
     await t.test("revoke in process B before A's lease denies a previously admitted callback",async()=>{
+      const admission=freshAdmission("C");
       const B=await spawnWorker("disconnect",{
         grant:grants.C,requestId:"crossproc-revoke-C"});
       assert.equal((await B.get("result")).status,200);
       assert.equal((await B.exit).code,0);
       const A=await spawnWorker("reserveOnce",{
-        grant:grants.C,admission:admissions.C,
+        grant:grants.C,admission,
         operation:leaseOp(patch(rows.denied,"crossproc-denied"))});
       assert.equal((await A.get("result")).lease,null);
       assert.equal((await A.exit).code,0);
@@ -172,7 +178,7 @@ test("MCP grant drain: distinct OS processes serialize SQL while one Jazz author
 
     await t.test("crash after lease with no Jazz receipt stays pending, even across worker restart",async()=>{
       const A=await spawnWorker("reserve",{
-        grant:grants.D,admission:admissions.D,
+        grant:grants.D,admission:freshAdmission("D"),
         operation:leaseOp(patch(rows.crashed,"unknown-no-receipt"))});
       const held=await A.get("ready");
       assert.ok(held.lease?.id);
@@ -207,8 +213,9 @@ test("MCP grant drain: distinct OS processes serialize SQL while one Jazz author
     await t.test("crash after exact Jazz receipt: new worker verifies event and settles once",async()=>{
       const request=patch(rows.recovered,"worker-durable-event");
       await jazz.close();
+      const admission=freshAdmission("E");
       const A=await spawnWorker("reserve",{
-        grant:grants.E,admission:admissions.E,operation:leaseOp(request),command:request});
+        grant:grants.E,admission,operation:leaseOp(request),command:request});
       const held=await A.get("ready");
       const result=await A.get("committed");
       assert.deepEqual(await A.get("unfenced"),{status:"WORKER_MAY_STILL_COMMIT",settled:false});
@@ -228,7 +235,7 @@ test("MCP grant drain: distinct OS processes serialize SQL while one Jazz author
       // delayed recovery worker runs. Lease's verified SQL subject/board
       // survive independently and may still be reconciled.
       sql.prepare("DELETE FROM patchboard_mcp_admission WHERE id=?")
-        .run(admissions.E.id);
+        .run(admission.id);
       const unsafe=await spawnWorker("reconcile",{
         leaseId:held.lease.id,workerTerminated:false});
       assert.deepEqual(await unsafe.get("result"),
@@ -282,7 +289,8 @@ test("MCP grant drain: distinct OS processes serialize SQL while one Jazz author
       const operation={tool:"create_sheet_child",identity};
       const command={boardId,actorId:actor,input};
       await jazz.close();
-      const A=await spawnWorker("reserve",{grant:grants.G,admission:admissions.G,operation,command});
+      const admission=freshAdmission("G");
+      const A=await spawnWorker("reserve",{grant:grants.G,admission,operation,command});
       const held=await A.get("ready"),committed=await A.get("committed");
       assert.ok(held.lease?.id);
       assert.equal(committed.receiptId,identity.receiptId);
@@ -308,8 +316,8 @@ test("MCP grant drain: distinct OS processes serialize SQL while one Jazz author
       const disconnected=await revoked.get("result");assert.equal(disconnected.status,200);assert.equal((await revoked.exit).code,0);
       assert.ok(grantState("G").revoked_at_ms);
       assert.equal(outstandingMcpWrites(sql,grants.G.id),0);
-      assert.equal(authorizeProtectedMcpInvocation(sql,admissions.G,grants.G,"board:write"),false);
-      assert.equal(beginProtectedMcpWriteLease(sql,admissions.G,grants.G,operation),null);
+      assert.equal(authorizeProtectedMcpInvocation(sql,admission,grants.G,"board:write"),false);
+      assert.equal(beginProtectedMcpWriteLease(sql,admission,grants.G,operation),null);
       // Independent, still-authorized session with the same Jazz actor can
       // recover the immutable receipt. The revoked OAuth grant cannot.
       jazz=await openJazz();
@@ -324,7 +332,13 @@ test("MCP grant drain: distinct OS processes serialize SQL while one Jazz author
     });
 
     await t.test("other client still commits; forged fingerprint never releases its pending lease",async()=>{
-      const b=beginProtectedMcpWriteLease(sql,admissions.B,grants.B,{
+      // Reproduce expiry without sleeping or extending the production TTL.
+      // An expired callback must not create a lease; a new request can.
+      const expired=admitVerifiedMcpGrant(sql,grants.B,scopes,Date.now()-60_001);
+      assert.ok(expired);
+      assert.equal(beginProtectedMcpWriteLease(sql,expired,grants.B),null);
+      assert.equal(outstandingMcpWrites(sql,grants.B.id),0);
+      const b=beginProtectedMcpWriteLease(sql,freshAdmission("B"),grants.B,{
         tool:"patch_canvas_entity",
         identity:canvasPatchOperationIdentity(patch(rows.independent,"independent-B"))
       });
@@ -338,7 +352,7 @@ test("MCP grant drain: distinct OS processes serialize SQL while one Jazz author
       const bad={...canvasPatchOperationIdentity(request),
         fingerprint:"0".repeat(64)};
       const F=await spawnWorker("reserve",{
-        grant:grants.F,admission:admissions.F,
+        grant:grants.F,admission:freshAdmission("F"),
         operation:{tool:"patch_canvas_entity",identity:bad}});
       const held=await F.get("ready");
       await patchCanvasLabelMarkdown(jazz.db,request);
