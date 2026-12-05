@@ -54,12 +54,13 @@ export async function continuousActivityProof(fixture){
     const result={board:server.board,actor:server.actor,rows:writes.rows,oldEpoch,newEpoch:fresh.epoch,
       statuses:observer.trace,requests:observer.requests.length,streamRequests:observer.streams.length,
       presenceRequests:observer.presenceRequests.length,nativeEntityOrModelWrites:observer.nativeWrites.length,
+      mainFrameDocumentRequestsAfterReady:observer.documentRequests.length-observer.readyDocumentCount,initialDocumentRequests:observer.readyDocumentCount,
       pollAfterExit:0,pollAfterRestartExit:0,canonicalAfterRestart:true,noBrowserReload:true,actualStatusRoute:true,actualCallbacks:true,realJazz:true,
       serverInstanceRestart:true,independentProcessRestart:false,externalOAuthClient:false,newGrant:false,liveProvider:false,russianQualified:false};
     await save("wave82-continuous-result",result);
     console.log("WAVE82_CONTINUOUS_ACTIVITY_PASS "+JSON.stringify({board:server.board,rows:writes.rows.map(r=>r.canonical),activeCounts:writes.rows.map(r=>r.active.active_count),recent:writes.rows.map(r=>r.recent.last_result),newEpoch:fresh.epoch,pollAfterExit:0,canonicalAfterRestart:true,realStatus:true,newGrant:false}));
   }catch(error){
-    await save("wave82-continuous-failure",{stage,error:String(error),trace:observer?.trace??[],requests:observer?.requests??[],nativeWrites:observer?.nativeWrites??[],presenceRequests:observer?.presenceRequests??[],errors:observer?.errors??[],rows:writes?.rows??[]});
+    await save("wave82-continuous-failure",{stage,error:String(error),trace:observer?.trace??[],requests:observer?.requests??[],nativeWrites:observer?.nativeWrites??[],presenceRequests:observer?.presenceRequests??[],navigations:observer?.navigations??[],documentRequests:observer?.documentRequests??[],readyDocumentCount:observer?.readyDocumentCount??null,errors:observer?.errors??[],rows:writes?.rows??[]});
     await observer?.screenshot("failure").catch(()=>{});
     throw error;
   }finally{await observer?.close().catch(()=>{});await server.close()}

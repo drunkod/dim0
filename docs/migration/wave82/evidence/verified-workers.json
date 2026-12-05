@@ -176,8 +176,23 @@
           "sha256": "2b05fc68fb35c6b1855ec12398ca7a189a882930d6bde518008d796e56562ffb"
         }
       ]
+    },
+    {
+      "name": "14-document-navigation-boundary",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave82-helium-activity-observer.mjs",
+          "sha256": "d97c058a21305ad97f7d6b5b032a2294273d9387c23ee9bc56a94d04e7c3d6f0"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave82-continuous-activity-proof.mjs",
+          "sha256": "a8e5a8c823f658f934c1a0e3b2a2f236b0281567ae1bdee48f7c28b3becd5b1f"
+        }
+      ]
     }
   ],
-  "verifiedOutputs": 21,
+  "verifiedOutputs": 23,
   "distinctFinalPaths": 16
 }

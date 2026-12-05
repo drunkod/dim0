@@ -21,11 +21,12 @@ export async function openHeliumObserver({server,evidence}){
   const page=await context.newPage();
   const status=()=>page.getByTestId("jazz-external-activity");
   const mode=()=>page.getByTestId("jazz-observation-mode");
-  const trace=[],requests=[],errors=[],nativeWrites=[],presenceRequests=[],navigations=[],streams=[];
-  let observing=false,lastSeq=0,lastEpoch;
+  const trace=[],requests=[],errors=[],nativeWrites=[],presenceRequests=[],navigations=[],documentRequests=[],streams=[];
+  let observing=false,lastSeq=0,lastEpoch,readyDocumentCount=0,readyNavigationCount=0;
   page.on("framenavigated",f=>{if(f===page.mainFrame())navigations.push(f.url())});
   page.on("request",r=>{
     const u=new URL(r.url());
+    if(r.isNavigationRequest()&&r.resourceType()==="document"&&r.frame()===page.mainFrame())documentRequests.push(u.href);
     if(u.origin!==origin)return;
     if(u.pathname===api+"agent-activity")requests.push({method:r.method(),board:u.searchParams.get("board_id")});
     if(u.pathname===api+"canvas/stream")streams.push(u.searchParams.get("board_id"));
@@ -72,7 +73,11 @@ export async function openHeliumObserver({server,evidence}){
   };
   const assertStable=()=>{
     assert.deepEqual(errors,[]);assert.deepEqual(nativeWrites,[]);
-    assert.equal(navigations.filter(u=>u===origin+"/boards/"+board).length,1,"board reloaded");
+    // Router same-document events are not document reloads. Initial
+    // styled navigation can also retry a read-only page before readiness.
+    assert.equal(documentRequests.length,readyDocumentCount,"new main-frame document request after readiness");
+    assert.equal(page.url(),origin+"/boards/"+board,"board route changed");
+    assert.ok(navigations.slice(readyNavigationCount).every(u=>u===origin+"/boards/"+board),"observer left board");
     assert.ok(requests.every(r=>r.method==="GET"&&r.board===board));
   };
   try{
@@ -82,12 +87,15 @@ export async function openHeliumObserver({server,evidence}){
     await expect.poll(()=>streams.includes(board),opt).toBe(true);
     await expect(mode().getByRole("button",{name:"Observe external MCP",exact:true})).toBeEnabled(opt);
     assert.equal(requests.length,0);
+    readyDocumentCount=documentRequests.length;readyNavigationCount=navigations.length;
+    assert.ok(readyDocumentCount>=1);
+    assert.equal(page.url(),origin+"/boards/"+board);
     await enter();
     await expect(status()).toHaveText(unknown,opt);
     const empty=await latest(v=>v.status==="unknown"&&v.active_count===0);
     assert.equal(empty.board_id,board);
     let initialCount=trace.length;
-    return {page,trace,requests,errors,nativeWrites,presenceRequests,navigations,streams,empty,enter,leave,status,screenshot,latest,assertStable,read,
+    return {page,trace,requests,errors,nativeWrites,presenceRequests,navigations,documentRequests,readyDocumentCount,readyNavigationCount,streams,empty,enter,leave,status,screenshot,latest,assertStable,read,
       async initialUnknown(){await expect(status()).toHaveText(unknown,opt);assert.equal(trace.filter(v=>v.status==="active").length,0)},
       async active(tool){
         const since=initialCount;
