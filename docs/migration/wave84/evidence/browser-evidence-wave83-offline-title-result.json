@@ -1,0 +1,225 @@
+{
+  "board": "01a243ce-ee20-7630-9bb4-8c8fc61c15b2",
+  "successfulId": "27cb5074-37cc-4f80-ab8e-3d6a8160e0cc",
+  "conflictId": "a7c24dc2-a7ce-4c8e-b945-2342c1577fd0",
+  "successRow": {
+    "id": "[\"c90b566b-ec83-48e1-8fdd-cf07872a87be\",\"01a243ce-ee20-7630-9bb4-8c8fc61c15b2\",\"27cb5074-37cc-4f80-ab8e-3d6a8160e0cc\",\"df3f283e-cfb5-4347-9731-5bdd8044114a\"]",
+    "accountBoard": "[\"c90b566b-ec83-48e1-8fdd-cf07872a87be\",\"01a243ce-ee20-7630-9bb4-8c8fc61c15b2\"]",
+    "accountId": "c90b566b-ec83-48e1-8fdd-cf07872a87be",
+    "subjectId": "42c73239-9d85-42ac-8025-c0e05e9dee85",
+    "boardId": "01a243ce-ee20-7630-9bb4-8c8fc61c15b2",
+    "entityId": "27cb5074-37cc-4f80-ab8e-3d6a8160e0cc",
+    "expectedVersion": 1,
+    "requestId": "df3f283e-cfb5-4347-9731-5bdd8044114a",
+    "patch": {
+      "label_markdown": "Wave83 saved offline title"
+    },
+    "state": "pending",
+    "createdAt": 1796434040380
+  },
+  "conflictRow": {
+    "id": "[\"c90b566b-ec83-48e1-8fdd-cf07872a87be\",\"01a243ce-ee20-7630-9bb4-8c8fc61c15b2\",\"a7c24dc2-a7ce-4c8e-b945-2342c1577fd0\",\"d377e5c2-d9c7-4231-850f-8370b3296c88\"]",
+    "accountBoard": "[\"c90b566b-ec83-48e1-8fdd-cf07872a87be\",\"01a243ce-ee20-7630-9bb4-8c8fc61c15b2\"]",
+    "accountId": "c90b566b-ec83-48e1-8fdd-cf07872a87be",
+    "subjectId": "42c73239-9d85-42ac-8025-c0e05e9dee85",
+    "boardId": "01a243ce-ee20-7630-9bb4-8c8fc61c15b2",
+    "entityId": "a7c24dc2-a7ce-4c8e-b945-2342c1577fd0",
+    "expectedVersion": 1,
+    "requestId": "d377e5c2-d9c7-4231-850f-8370b3296c88",
+    "patch": {
+      "label_markdown": "Wave83 recoverable local title"
+    },
+    "state": "conflict",
+    "createdAt": 1796434040598
+  },
+  "committed": {
+    "id": "27cb5074-37cc-4f80-ab8e-3d6a8160e0cc",
+    "boardId": "01a243ce-ee20-7630-9bb4-8c8fc61c15b2",
+    "kind": "node",
+    "payload": {
+      "id": "27cb5074-37cc-4f80-ab8e-3d6a8160e0cc",
+      "graphUid": "01a243ce-ee20-7630-9bb4-8c8fc61c15b2",
+      "type": "note",
+      "version": 2,
+      "label": {
+        "markdown": "Wave83 saved offline title"
+      },
+      "content": {
+        "markdown": "Wave83 original body stays"
+      },
+      "style": {
+        "type": "rectangle"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 40,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 2,
+    "updatedBy": "c90b566b-ec83-48e1-8fdd-cf07872a87be"
+  },
+  "conflictCanonical": {
+    "id": "a7c24dc2-a7ce-4c8e-b945-2342c1577fd0",
+    "boardId": "01a243ce-ee20-7630-9bb4-8c8fc61c15b2",
+    "kind": "node",
+    "payload": {
+      "id": "a7c24dc2-a7ce-4c8e-b945-2342c1577fd0",
+      "graphUid": "01a243ce-ee20-7630-9bb4-8c8fc61c15b2",
+      "type": "note",
+      "version": 2,
+      "label": {
+        "markdown": "Wave83 newer canonical title"
+      },
+      "content": {
+        "markdown": "Wave83 concurrent body stays"
+      },
+      "style": {
+        "type": "rectangle"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 400,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 2,
+    "updatedBy": "c90b566b-ec83-48e1-8fdd-cf07872a87be"
+  },
+  "receipt": {
+    "id": "27cb5074-37cc-4f80-ab8e-3d6a8160e0cc",
+    "boardId": "01a243ce-ee20-7630-9bb4-8c8fc61c15b2",
+    "kind": "node",
+    "payload": {
+      "id": "27cb5074-37cc-4f80-ab8e-3d6a8160e0cc",
+      "graphUid": "01a243ce-ee20-7630-9bb4-8c8fc61c15b2",
+      "type": "note",
+      "version": 2,
+      "label": {
+        "markdown": "Wave83 saved offline title"
+      },
+      "content": {
+        "markdown": "Wave83 original body stays"
+      },
+      "style": {
+        "type": "rectangle"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 40,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 2,
+    "updatedBy": "c90b566b-ec83-48e1-8fdd-cf07872a87be",
+    "previousVersion": 1,
+    "receiptId": "53888000-97aa-510b-8801-98aff20a2cdf",
+    "eventId": "104b3c78-dc60-53f7-b215-bf7a08abfe61",
+    "replayed": true
+  },
+  "firstInput": {
+    "board_id": "01a243ce-ee20-7630-9bb4-8c8fc61c15b2",
+    "entity_id": "27cb5074-37cc-4f80-ab8e-3d6a8160e0cc",
+    "expected_version": 1,
+    "request_id": "df3f283e-cfb5-4347-9731-5bdd8044114a",
+    "field_patch": {
+      "label_markdown": "Wave83 saved offline title"
+    }
+  },
+  "replayedInput": {
+    "board_id": "01a243ce-ee20-7630-9bb4-8c8fc61c15b2",
+    "entity_id": "27cb5074-37cc-4f80-ab8e-3d6a8160e0cc",
+    "expected_version": 1,
+    "request_id": "df3f283e-cfb5-4347-9731-5bdd8044114a",
+    "field_patch": {
+      "label_markdown": "Wave83 saved offline title"
+    }
+  },
+  "rejected": {
+    "board_id": "01a243ce-ee20-7630-9bb4-8c8fc61c15b2",
+    "entity_id": "a7c24dc2-a7ce-4c8e-b945-2342c1577fd0",
+    "expected_version": 1,
+    "request_id": "d377e5c2-d9c7-4231-850f-8370b3296c88",
+    "field_patch": {
+      "label_markdown": "Wave83 recoverable local title"
+    }
+  },
+  "trace": [
+    {
+      "input": {
+        "board_id": "01a243ce-ee20-7630-9bb4-8c8fc61c15b2",
+        "entity_id": "27cb5074-37cc-4f80-ab8e-3d6a8160e0cc",
+        "expected_version": 1,
+        "request_id": "df3f283e-cfb5-4347-9731-5bdd8044114a",
+        "field_patch": {
+          "label_markdown": "Wave83 saved offline title"
+        }
+      },
+      "account": "c90b566b-ec83-48e1-8fdd-cf07872a87be"
+    },
+    {
+      "input": {
+        "board_id": "01a243ce-ee20-7630-9bb4-8c8fc61c15b2",
+        "entity_id": "27cb5074-37cc-4f80-ab8e-3d6a8160e0cc",
+        "expected_version": 1,
+        "request_id": "df3f283e-cfb5-4347-9731-5bdd8044114a",
+        "field_patch": {
+          "label_markdown": "Wave83 saved offline title"
+        }
+      },
+      "account": "c90b566b-ec83-48e1-8fdd-cf07872a87be"
+    },
+    {
+      "input": {
+        "board_id": "01a243ce-ee20-7630-9bb4-8c8fc61c15b2",
+        "entity_id": "a7c24dc2-a7ce-4c8e-b945-2342c1577fd0",
+        "expected_version": 1,
+        "request_id": "d377e5c2-d9c7-4231-850f-8370b3296c88",
+        "field_patch": {
+          "label_markdown": "Wave83 recoverable local title"
+        }
+      },
+      "account": "c90b566b-ec83-48e1-8fdd-cf07872a87be"
+    }
+  ],
+  "offlineWrites": [],
+  "unexpectedWrites": [],
+  "cancelledNoDraft": true,
+  "exactReplay": true,
+  "profileRestarts": 2,
+  "sameOwnerObserver": true,
+  "externalMcp": false
+}
