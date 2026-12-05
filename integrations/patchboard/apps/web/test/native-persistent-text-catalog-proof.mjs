@@ -146,7 +146,8 @@ const wave85Continuity=process.argv.includes("--wave85-local-continuity");
 const wave86Continuity=process.argv.includes("--wave86-local-continuity");
 const wave87Continuity=process.argv.includes("--wave87-local-continuity");
 const wave88Continuity=process.argv.includes("--wave88-local-continuity");
-const wave89Continuity=process.argv.includes("--wave89-local-continuity");
+const wave90AccountSwitch=process.argv.includes("--wave90-account-switch-only");
+const wave89Continuity=process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch;
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -320,10 +321,10 @@ async function account(role,persistent=false){
   const identity=await diagnostics.step(page,role+" signup: verify signed-in identity",null,async()=>{
     const result=(await api(page,"me")).body;assert.ok(result.signedIn);return result;
   });
-  const credential=(threadRetry&&persistent||globalChat&&role==="Owner")?(await cdp.send("WebAuthn.getCredentials",authenticator)).credentials[0]:undefined;
+  const credential=(threadRetry&&persistent||globalChat&&role==="Owner"||wave90AccountSwitch&&persistent&&role==="Owner")?(await cdp.send("WebAuthn.getCredentials",authenticator)).credentials[0]:undefined;
   return {context,page,identity,userDataDir,credential};
 }
-async function restartOwnerProfile(owner,offline=false){
+async function restartOwnerProfile(owner,offline=false,credential){
   assert.ok(typeof owner.userDataDir==="string"&&owner.userDataDir.length>0,"restartOwnerProfile requires a persistent owner profile");
   await owner.context.close();persistentContexts.delete(owner.context);
   const context=await chromium.launchPersistentContext(owner.userDataDir,{...persistentBrowserOptions(),viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:pwaEnabled?"allow":"block",permissions:["clipboard-read","clipboard-write"]});
@@ -338,7 +339,8 @@ async function restartOwnerProfile(owner,offline=false){
   page.on("pageerror",()=>console.error("LOCAL_BROWSER_ERROR","Owner restarted"));
   page.on("response",response=>{const u=new URL(response.url());if(u.origin===origin&&response.status()>=400)console.log("LOCAL_BROWSER_HTTP",response.status(),safeRequestPath(response.url()));});
   const cdp=await context.newCDPSession(page);await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator",{options:{protocol:"ctap2",transport:"internal",hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+  const authenticator=await cdp.send("WebAuthn.addVirtualAuthenticator",{options:{protocol:"ctap2",transport:"internal",hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+  if(credential)await cdp.send("WebAuthn.addCredential",{...authenticator,credential});
   if(offline){
     await context.setOffline(true);
     await cdp.send("Network.enable");
@@ -1515,12 +1517,12 @@ try{
     if(wave89Continuity){
       assert.ok(helium,"Wave89 proof requires installed Helium");
       const results=[];
-      const sequence=async(conflict,keepCurrent=false)=>{
+      const sequence=async(conflict,keepCurrent=false,accountSwitch=false)=>{
         await navigateStyled(owner.page,origin+"/boards");
-        const title=keepCurrent?"Wave90 three-save Keep current":conflict?"Wave89 three-save conflict rehearsal":"Wave89 three-save replay rehearsal";
+        const title=accountSwitch?"Wave90 account switch rehearsal":keepCurrent?"Wave90 three-save Keep current":conflict?"Wave89 three-save conflict rehearsal":"Wave89 three-save replay rehearsal";
         const created=await api(owner.page,"boards",{title});assert.equal(created.status,201);
         owner.offlineCdp=undefined;
-        await offlineOrderedSequenceProof({owner,browser,board:created.body.board_id,origin,api,save,evidence,conflict,keepCurrent,restartOwner:offline=>restartOwnerProfile(owner,offline)});
+        await offlineOrderedSequenceProof({owner,browser,board:created.body.board_id,origin,api,save,evidence,conflict,keepCurrent,accountSwitch,restartOwner:(offline,credential)=>restartOwnerProfile(owner,offline,credential)});
       };
       const journeys=[
         ["three-root manual UI promotion move",()=>multiRootManualMoveAdoptionProof({owner,origin,api,save,evidence,restartOwner:()=>restartOwnerProfile(owner)})],
@@ -1528,7 +1530,8 @@ try{
         ["three-save explicit conflict recovery",()=>sequence(true)],
         ["three-save Keep current",()=>sequence(true,true)],
       ];
-      for(const [name,run] of journeys.filter(([name])=>!process.argv.includes("--wave89-chain-only")||name.startsWith("three-save"))
+      if(wave90AccountSwitch)journeys.push(["three-save account switch",()=>sequence(false,false,true)]);
+      for(const [name,run] of journeys.filter(([name])=>!wave90AccountSwitch||name==="three-save account switch").filter(([name])=>!process.argv.includes("--wave89-chain-only")||name.startsWith("three-save"))
         .filter(([name])=>!process.argv.includes("--wave89-move-only")||name==="three-root manual UI promotion move")){
         stage="Wave89 "+name;
         try{await run();results.push({name,passed:true})}

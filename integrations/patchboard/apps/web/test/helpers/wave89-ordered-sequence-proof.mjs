@@ -6,15 +6,15 @@ import {navigateStyled} from "./styled-navigation.mjs";
 
 // Real offline download, IndexedDB, receipt API and fresh persistent Helium
 // profiles. A same-account observer reads only this disposable board.
-export async function offlineOrderedSequenceProof({owner,browser,board,origin,api,save,evidence,restartOwner,conflict,keepCurrent=false}){
+export async function offlineOrderedSequenceProof({owner,browser,board,origin,api,save,evidence,restartOwner,conflict,keepCurrent=false,accountSwitch=false}){
   const options={timeout:30000},boardUrl=origin+"/boards/"+board;
   const noteId=randomUUID(),originalTitle="Wave89 original title",originalBody="Wave89 original body";
   const firstPatch={label_markdown:"Wave89 first saved title",content_markdown:"Wave89 first saved body"};
   const secondPatch={label_markdown:"Wave89 second saved title",content_markdown:"Wave89 second saved body"};
   const thirdPatch={label_markdown:"Wave89 final saved title"};
   const finalPatch={...secondPatch,...thirdPatch};
-  const boardTitle=keepCurrent?"Wave90 three-save Keep current":conflict?"Wave89 three-save conflict rehearsal":"Wave89 three-save replay rehearsal";
-  const evidencePrefix=keepCurrent?"wave90-keep":conflict?"wave89-conflict":"wave89-replay";
+  const boardTitle=accountSwitch?"Wave90 account switch rehearsal":keepCurrent?"Wave90 three-save Keep current":conflict?"Wave89 three-save conflict rehearsal":"Wave89 three-save replay rehearsal";
+  const evidencePrefix=accountSwitch?"wave90-account-switch":keepCurrent?"wave90-keep":conflict?"wave89-conflict":"wave89-replay";
   const competingPatch={label_markdown:"Wave89 competing Jazz title",content_markdown:"Wave89 competing Jazz body"};
   const path="/patchboard-private/api/canvas/patch",endpoint="**"+path;
   let page=owner.page,observer,disconnected=false,measuring=false,stage="seed disposable notes",routeError;
@@ -29,7 +29,7 @@ export async function offlineOrderedSequenceProof({owner,browser,board,origin,ap
       else if(url.pathname.startsWith("/patchboard-private/api/canvas")&&url.pathname!=="/patchboard-private/api/canvas/presence")unexpectedWrites.push(url.pathname);
     });
   };
-  const readJournal=target=>target.evaluate(async({boardId,accountId,ids})=>{
+  const readJournal=(target,accountId=owner.identity.accountId)=>target.evaluate(async({boardId,accountId,ids})=>{
     const db=await new Promise((resolve,reject)=>{
       const request=indexedDB.open("dim0");request.onerror=()=>reject(request.error);request.onsuccess=()=>resolve(request.result);
     });
@@ -43,7 +43,7 @@ export async function offlineOrderedSequenceProof({owner,browser,board,origin,ap
       });
       return rows.sort((a,b)=>a.expectedVersion-b.expectedVersion);
     }finally{db.close();}
-  },{boardId:board,accountId:owner.identity.accountId,ids:[noteId]});
+  },{boardId:board,accountId,ids:[noteId]});
   const openOfflineBoard=async target=>{
     await target.goto(origin+"/offline",{waitUntil:"domcontentloaded"});
     await expect.poll(()=>target.evaluate(()=>navigator.onLine),options).toBe(false);
@@ -158,6 +158,102 @@ export async function offlineOrderedSequenceProof({owner,browser,board,origin,ap
     await expect(opened.getByText(thirdPatch.label_markdown,{exact:true})).toBeVisible(options);
     await expect(opened.getByText(secondPatch.content_markdown,{exact:true})).toBeVisible(options);
     assert.deepEqual(trace,[]);assert.deepEqual(offlineWrites,[]);
+    if(accountSwitch){
+      stage="leave the offline reader before reconnecting with pending drafts";
+      assert.ok(owner.credential,"disposable owner passkey is required");
+      await page.goto("about:blank");
+      page=await restartOwner(false);owner.offlineCdp=undefined;
+      disconnected=false;attach(page);
+      await navigateStyled(page,origin+"/boards");
+      assert.equal((await api(page,"me")).body.accountId,owner.identity.accountId);
+      assert.deepEqual(await journal(page),rows);
+      assert.deepEqual(trace,[]);
+      stage="sign out and create an independent account in the same profile";
+      await page.getByRole("button",{name:"Sign out",exact:true}).click();
+      await expect(page).toHaveURL(origin+"/signin",options);
+      await navigateStyled(page,origin+"/signup");
+      await page.getByRole("button",{name:"Create account with passkey",exact:true}).click();
+      await expect(page).toHaveURL(origin+"/boards",options);
+      const replacement=(await api(page,"me")).body;
+      assert.ok(replacement.signedIn);
+      assert.notEqual(replacement.accountId,owner.identity.accountId);
+      assert.notEqual(replacement.id,owner.identity.id);
+      stage="replacement account cannot read or replay owner drafts";
+      await navigateStyled(page,origin+"/offline");
+      await expect(page.getByText("No downloaded boards for this account.",{exact:true})).toBeVisible(options);
+      await navigateStyled(page,origin+"/offline/"+board);
+      const unavailable=page.getByText("This board is not available offline.",{exact:true});
+      await expect(unavailable).toBeVisible(options);
+      const isolated=async()=>{
+        await expect(page.locator('article[data-entity-id="'+noteId+'"]')).toHaveCount(0);
+        await expect(page.getByText(thirdPatch.label_markdown,{exact:true})).toHaveCount(0);
+        await expect(page.getByText(secondPatch.content_markdown,{exact:true})).toHaveCount(0);
+        assert.deepEqual(await journal(page),rows);
+        assert.deepEqual(await journal(page,replacement.accountId),[]);
+        assert.deepEqual(trace,[]);assert.deepEqual(unexpectedWrites,[]);
+      };
+      await isolated();
+      disconnected=true;await setOffline(page,true);
+      await page.goto(origin+"/offline/"+board,{waitUntil:"domcontentloaded"});
+      await expect(unavailable).toBeVisible(options);
+      await isolated();
+      disconnected=false;await setOffline(page,false);
+      await expect(unavailable).toBeVisible(options);
+      await isolated();
+      await page.screenshot({path:join(evidence,evidencePrefix+"-replacement-isolated.png")});
+      stage="sign out replacement and restore the original disposable owner";
+      await navigateStyled(page,origin+"/boards");
+      await page.getByRole("button",{name:"Sign out",exact:true}).click();
+      await expect(page).toHaveURL(origin+"/signin",options);
+      page=await restartOwner(false,owner.credential);owner.offlineCdp=undefined;attach(page);
+      await navigateStyled(page,origin+"/signin");
+      await page.getByRole("button",{name:"Sign in with passkey",exact:true}).click();
+      await expect(page).toHaveURL(origin+"/boards",options);
+      const returned=(await api(page,"me")).body;
+      assert.equal(returned.accountId,owner.identity.accountId);
+      assert.equal(returned.id,owner.identity.id);
+      assert.deepEqual(await journal(page),rows);
+      assert.deepEqual(await read(page,noteId),original);
+      assert.deepEqual(trace,[]);
+      stage="returned owner sees all three drafts offline";
+      disconnected=true;await setOffline(page,true);await openOfflineBoard(page);
+      const restored=await articleFor(page,noteId,originalTitle,originalBody);
+      await expect(restored.getByText(thirdPatch.label_markdown,{exact:true})).toBeVisible(options);
+      await expect(restored.getByText(secondPatch.content_markdown,{exact:true})).toBeVisible(options);
+      assert.deepEqual(await journal(page),rows);
+      await page.screenshot({path:join(evidence,evidencePrefix+"-owner-restored.png")});
+      stage="only returned owner replays three original requests in order";
+      const receipts=[];
+      await page.route(endpoint,async route=>{
+        try{
+          const index=receipts.length;
+          assert.ok(index<rows.length);
+          assert.deepEqual(route.request().postDataJSON(),inputs(rows[index]));
+          assert.equal(route.request().headers()["x-expected-account-id"],owner.identity.accountId);
+          assert.deepEqual(await journal(page),rows.slice(index));
+          const response=await route.fetch();assert.equal(response.status(),200);
+          const receipt=await response.json();
+          assert.equal(receipt.replayed,false);
+          assert.equal(receipt.previousVersion,index+1);assert.equal(receipt.version,index+2);
+          assert.ok(receipts.every(prior=>prior.receiptId!==receipt.receiptId&&prior.eventId!==receipt.eventId));
+          receipts.push(receipt);await route.fulfill({response});
+        }catch(error){routeError=String(error);await route.abort("failed").catch(()=>{})}
+      });
+      disconnected=false;await setOffline(page,false);
+      await expect.poll(()=>receipts.length===3||!!routeError,options).toBe(true);
+      assert.equal(routeError,undefined);
+      await expect.poll(()=>journal(page),options).toEqual([]);
+      const final=await read(page,noteId);
+      assert.deepEqual(final,expected(expected(expected(original,firstPatch),secondPatch),finalPatch));
+      assert.equal(final.version,4);
+      assert.deepEqual(trace.map(row=>row.input),rows.map(inputs));
+      assert.ok(trace.every(row=>row.account===owner.identity.accountId));
+      assert.deepEqual(offlineWrites,[]);assert.deepEqual(unexpectedWrites,[]);
+      await save("wave90-account-switch-result",{board,noteId,ownerAccountId:owner.identity.accountId,replacementAccountId:replacement.accountId,
+        immutableRequestIds:rows.map(row=>row.requestId),replacementWrites:0,ownerDraftsRestored:true,versions:receipts.map(row=>row.version),
+        finalVersion:final.version,trace,offlineWrites,unexpectedWrites,profileRestarts:3,externalMcp:false});
+      return;
+    }
     if(!conflict){
       stage="reconnect and lose actual first committed acknowledgement";
       let lost,firstInput;

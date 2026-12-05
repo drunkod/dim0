@@ -1,0 +1,22 @@
+{
+  "base_revision": "64519875daf8c6e81559c62f651a464581010ec8",
+  "browser": "installed Helium",
+  "command": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave90-account-switch-only --helium",
+  "exit": 0,
+  "journeys": [
+    {
+      "name": "three-save account switch",
+      "passed": true
+    }
+  ],
+  "workers": 2,
+  "output_files": 2,
+  "full_integration_rerun": false,
+  "external_mcp": false,
+  "screenshots": {
+    "wave90-account-switch-replacement-isolated.png": "7592ad6278e8b201954abdd6c9077a2dbe6fe54fb3499fb3c60a732434e6052a",
+    "wave90-account-switch-owner-restored.png": "92ca2d840ef32c5d72ececa65f433407c472b435ebab5c07575bcf3a77d7ef28",
+    "wave90-account-switch-three-saves-pending.png": "b4dcfb4359ccab64379a6a64d58e5e87c43cfb5ea2ad05604099fc783a198010"
+  },
+  "log_sha256": "1d848bee90a686adee19195630b33d0e03bab8a81aa6b38408d5cf89cb8eb515"
+}
