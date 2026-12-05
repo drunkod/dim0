@@ -70,7 +70,7 @@ export async function fourChildAdoptionProof({owner,origin,api,save,evidence,res
   };
   await navigateStyled(a,dir);
   await list(a).getByText("New Board",{exact:true}).click();
-  await expect(a).toHaveURL(/\\/local\\/.+/,opt);
+  await expect(a).toHaveURL(/\/local\/.+/,opt);
   const localUrl=a.url(),id=new URL(localUrl).pathname.split("/")[2];
   const ops=async page=>((await readLocal(page,id,"oplog"))??[]).flatMap(row=>row.batch.ops??[]);
   await a.getByRole("button",{name:"More actions",exact:true}).click();

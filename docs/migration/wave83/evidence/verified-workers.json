@@ -162,8 +162,19 @@
           "sha256": "53a9f9b7ef08ceb4f6c9b83cfc6aaa7759638f999870610af813ebe0f5d0e28a"
         }
       ]
+    },
+    {
+      "name": "12-browser-url-syntax",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave83-four-child-adoption-proof.mjs",
+          "sha256": "5e104a4fa5acfcb98ad9f490aaa3c583ea863dbccdbad394b385304351ed02de"
+        }
+      ]
     }
   ],
-  "verifiedOutputs": 21,
+  "verifiedOutputs": 22,
   "distinctFinalPaths": 19
 }
