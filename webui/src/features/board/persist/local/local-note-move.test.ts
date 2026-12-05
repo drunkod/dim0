@@ -86,5 +86,5 @@ it("Wave88 pure move rejects invalid source, unsupported layout and another affe
   expect(()=>planLocalNoteMove(content,boardId,"folder-b","child-a",4,journal)).toThrow()
   expect(()=>planLocalNoteMove(content,boardId,"folder-a","folder-b",4,journal)).toThrow()
   expect(()=>planLocalNoteMove({...content,nodes:[...content.nodes,node("third",null,"folder","")]},boardId,"folder-a","child-a",4)).toThrow()
-  expect(()=>planLocalNoteMove({...content,nodes:content.nodes.map(n=>String(n.id)==="sibling-a"?{...n,data:{...n.data,parentId:"folder-b"}}:n)},boardId,"folder-a","child-a",5,journal)).toThrow()
+  expect(()=>planLocalNoteMove({...content,nodes:content.nodes.map(n=>String(n.id)==="sibling-a"&&n.data?{...n,data:{...n.data,parentId:"folder-b"}}:n)},boardId,"folder-a","child-a",5,journal)).toThrow()
 })

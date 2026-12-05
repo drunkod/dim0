@@ -42,8 +42,9 @@ export function LocalNoteMoveDialog({store,selection,onClose}:{store:CanvasStore
       guard()
       await writer!.commitLocalNoteMove(plan,store.clientId,guard)
       void queryClient.invalidateQueries({queryKey:["localBoardContents",selection.boardId]})
-      // A late completion cannot navigate away from another board/layer.
-      guard()
+      // The write is durable now. Losing the scope only prevents navigation;
+      // it must not report a successfully committed move as failed.
+      try{guard()}catch{if(alive.current)onClose();return}
       onClose()
       void navigate({to:LocalBoardUrl,params:{boardId:selection.boardId},search:{root_id:plan.destinationId}})
     }catch{if(alive.current){setPlan(null);setFailed(true)}}

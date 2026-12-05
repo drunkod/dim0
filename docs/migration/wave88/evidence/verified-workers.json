@@ -135,8 +135,23 @@
           "sha256": "95f4b12fef3a344bb2d84296264f3a93ab7d3faf25c136b8f622d341abbac1da"
         }
       ]
+    },
+    {
+      "name": "11-type-and-post-commit-guard",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/persist/local/local-note-move.test.ts",
+          "sha256": "a4ef8635bd61ca98f3ab67c89defcd8816bd3989abed3560872bead8c5933118"
+        },
+        {
+          "path": "webui/src/features/board/harness/chrome/local-note-move-dialog.tsx",
+          "sha256": "cba8a5aa219172e1cb59efad42268e06ab22f4f7ca84996985dd5d41bde83fc7"
+        }
+      ]
     }
   ],
-  "verifiedOutputs": 16,
+  "verifiedOutputs": 18,
   "distinctFinalPaths": 16
 }
