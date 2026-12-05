@@ -1,0 +1,14 @@
+{
+  "task_id": "wave91-pr218-01",
+  "base_revision": "c8223e22c01c294532201427d327a9b3e0e37089",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/typed-catalog-migration.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "430eeb90d06689a439ce264ff7600e249612823f4658964a2af7457a38e1244e",
+      "expected_sha256": "9baf17454482994031aba064c64bc18ccab277e4311d92f71106351384450e53",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

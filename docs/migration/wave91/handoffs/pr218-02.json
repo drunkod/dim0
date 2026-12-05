@@ -1,0 +1,14 @@
+{
+  "task_id": "wave91-pr218-02",
+  "base_revision": "c8223e22c01c294532201427d327a9b3e0e37089",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/typed-record-migration.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "216cd1126109d83b401b83858ae30d351261ce2a57da25195e65a116c410f37c",
+      "expected_sha256": "2dc34e58cefe799e5f92b97aa3bc72bf36b2f2bcaaad5f3daccda666d459c8b4",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
