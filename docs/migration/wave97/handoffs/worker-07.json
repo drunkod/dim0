@@ -1,0 +1,14 @@
+{
+  "task_id": "wave97-07",
+  "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+  "files": [
+    {
+      "path": "webui/src/features/board/persist/local/local-note-move.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "d265fc9b4e069fe274f2384338c30fb66d23ce2bb0d7a55fe98b010fbd71f769",
+      "expected_sha256": "d9564dd583f04753dbae0672111c1e034aed1d084e6f2cc6efcd7154e1c28172",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

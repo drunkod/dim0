@@ -3,7 +3,7 @@ import folderLimits from "./canvas-folder-limits.json" with {type:"json"}
 /** Shared client/server admission for a bounded folder-nested promotion tail.
  * One root folder and one ordinary child may change title/body Markdown. A second
  * bounded slice admits multiple root folders and ordinary children, and
- * allows one or two child parents to change together between those existing folders. One root
+ * allows existing ordinary child parents to change together between those existing folders. One root
  * or multiple immutable folders (including existing nested folders) with ordinary children admit
  * title and/or body Markdown edits up to the existing 500-entity snapshot limit.
  * Empty immutable folders admit a sequence-only acknowledgement. All
@@ -95,15 +95,18 @@ function rootFolderMoveTailIds(initial:readonly Entry[],previous:readonly Previo
     if(typeof body!=="string"||body.length>16000||
       stable(withoutParent(child.payload))!==stable(withoutParent(base.payload))||
       stable(withoutParent(base.payload))!==stable(withoutParent(next.payload)))return invalid()
-    if(child.payload.parentId!==base.payload.parentId||base.payload.parentId!==next.payload.parentId)
-      moved.add(String(child.payload.id))
-    if(child.payload.parentId!==base.payload.parentId)priorMoved.add(String(child.payload.id))
+    // Every non-parent field has already been checked against the original.
+    // Once acknowledged, a participant stays fenced even after returning to
+    // its original parent. A versioned baseline is receipt-bound by caller.
+    const participated=base.version>1||child.payload.parentId!==base.payload.parentId
+    if(participated||base.payload.parentId!==next.payload.parentId)moved.add(String(child.payload.id))
+    if(participated)priorMoved.add(String(child.payload.id))
     if(base.payload.parentId!==next.payload.parentId){changed=true;changedIds.add(String(child.payload.id))}
   }
-  // A first parent-only tail may move at most two existing children together.
-  // An acknowledged non-original parent permits only those same children to
+  // A first parent-only tail may move existing children within the existing
+  // snapshot bounds. An acknowledged batch permits only its participants to
   // move onward/back, never a new participant or combined structural/text edit.
-  if(moved.size>2||(!allowUnchanged&&!changed)||
+  if((!allowUnchanged&&!changed)||
     (priorMoved.size>0&&[...changedIds].some(id=>!priorMoved.has(id))))return invalid()
   if(moved.size>0)return [...moved].sort()
   // Retain the old direct single-child allowUnchanged contract.
@@ -190,7 +193,7 @@ export function folderNestedAdoptionTailIds(
   const children=initial.filter(row=>!folderIds.has(row.payload.id))
   const previousById=new Map(previous.map(row=>[row.payload.id,row]))
   const desiredById=new Map(desired.map(row=>[row.payload.id,row]))
-  // The only structural command is up to two existing ordinary children moving
+  // The only structural command is existing ordinary children moving
   // among existing root folders. All other records are immutable.
   // Never combine a move with text edits or admit nested-folder moves.
   if(!nested&&folders.length>=2&&children.length>0&&children.some(child=>

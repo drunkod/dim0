@@ -1,0 +1,8 @@
+# Wave 97 exact implementation packet 01
+Pinned base: 0fd8883c99418c3bcc38638fe4fefe2695732e12. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Extend exactly one bound move plus one bound resize in either order; successor retains mixedAfter and mixedSize, including resize-first position suffix. Pair proof requires exactly one of each geometry type; same pending identity/version/CAS guards and two-operation limit; forbid duplicate move/resize and legacy/foreign/third entries. Existing geometry receipt verification and immutable reviewed replacements already support both types.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; docs/migration/wave96/acceptance.md; validMixedPair, isPendingHead, resolveMixedConflict, submitJazzNoteOutboxEntry
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave97-_c9b54o2/worker-01/expected/webui/src/features/board/jazz/jazz-note-outbox.ts webui/src/features/board/jazz/jazz-note-outbox.ts
+cp /Users/test/work/wave97-_c9b54o2/worker-01/expected/webui/src/features/board/persist/local/idb.ts webui/src/features/board/persist/local/idb.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

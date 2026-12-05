@@ -192,7 +192,7 @@ export async function resolveOfflineGeometryConflict(scope:ReplicaScope,review:O
 /** Review only the unacknowledged mixed pair or its remaining suffix.
  * Current Jazz values are read after role/identity verification; a committed
  * predecessor is never reconstructed or silently reapplied. */
-type MixedValues=TextValues&({position:{x:number;y:number};size?:never}|{size:{width:number;height:number};position?:never})
+type MixedValues=TextValues&{position?:{x:number;y:number};size?:{width:number;height:number}}
 export type OfflineMixedConflictReview={
   scope:ReplicaScope
   entries:JazzNoteOutboxRecord[]
@@ -215,18 +215,22 @@ export async function reviewOfflineMixedConflict(scope:ReplicaScope,entries:read
     row.payload.graphUid!==scope.boardId||row.payload.version!==row.version||row.version<first.expectedVersion||
     typeof row.updatedBy!=="string"||!row.updatedBy||!eligibleOfflineTitle(row)||!eligibleOfflinePosition(row))throw unavailable()
   const title=readOfflineNoteTitle(row.payload),body=readOfflineNoteBody(row.payload),position=readOfflineNotePosition(row.payload),size=readOfflineNoteSize(row.payload)
-  const resize=saved.some(entry=>entry.mixedSize===true||"size" in entry.patch)
+  const hasMove=saved.some(entry=>"position" in entry.patch)
+  // When geometry is pending, show exactly those pending fields. For a
+  // text-only suffix retain the previous text/geometry review context.
+  const resize=saved.some(entry=>"size" in entry.patch)||!hasMove&&saved.some(entry=>entry.mixedSize===true)
+  const move=hasMove||!resize
   if(title===null||body.length>16000||!position||resize&&(!size||!eligibleOfflineSize(row)))throw unavailable()
   const exact=await outbox.readMixedConflict(scope,saved)
   localGuard(scope,active)
-  const values:MixedValues=resize?{title,body,size:size!}:{title,body,position}
+  const values:MixedValues={title,body,...(move?{position}:{}),...(resize?{size:size!}:{})}
   const current={version:row.version,updatedBy:row.updatedBy,...values}
   let proposed:MixedValues=structuredClone(values)
   for(const entry of exact){
-    if("position" in entry.patch&&!resize)proposed={title:proposed.title,body:proposed.body,position:{...entry.patch.position}}
+    if("position" in entry.patch&&move)proposed={...proposed,position:{...entry.patch.position}}
     else if("size" in entry.patch&&resize){
       if(entry.patch.size.width<Math.max(1,Number(row.payload.minWidth??1))||entry.patch.size.height<Math.max(1,Number(row.payload.minHeight??1)))throw unavailable()
-      proposed={title:proposed.title,body:proposed.body,size:{...entry.patch.size}}
+      proposed={...proposed,size:{...entry.patch.size}}
     }
     else if(validConflictTextPatch(entry.patch))proposed={...proposed,...applyTextPatch(proposed,entry.patch)}
     else throw unavailable()

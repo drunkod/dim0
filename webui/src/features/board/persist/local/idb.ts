@@ -117,7 +117,7 @@ export type JazzNoteOutboxRecord = {
   boundBody?: true
   /** Subject-bound resize admitted by the mixed-capable editor. */
   boundSize?: true
-  /** Successor of a text/resize pair (including a surviving text suffix). */
+  /** Successor of a mixed pair containing resize, including its surviving suffix. */
   mixedSize?: true
   /** Confirmed stale-write rejection of this mixed queue head; absent for ambiguous access/transport outcomes. */
   mixedStale?: true

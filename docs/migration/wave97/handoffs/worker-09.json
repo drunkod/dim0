@@ -1,0 +1,21 @@
+{
+  "task_id": "wave97-09",
+  "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave89-multi-root-move-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "906de4ef325bfc6b6da07a2381a6c17cf9967ff4da7fe2ac65fb6d1e120aaca5",
+      "expected_sha256": "8b7bc461e3bd7d80d58e3ba5a3f5e69dbf006fdb62c47145558887aba74938e9",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "edc57e843261c2b1dbe8fe84c63767efb87edcf02bb041564153f4e671ec095c",
+      "expected_sha256": "a14ccc7a26ef9972080bab7d013fb5ea0dd329be7d00773eb38a0968178cf36a",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

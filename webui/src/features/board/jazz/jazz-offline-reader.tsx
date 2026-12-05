@@ -154,7 +154,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const validRename=validOfflineTitle(draft)&&draft!==title
   const validPair=validOfflineTitleBody(draft,bodyDraft)&&(draft!==title||bodyDraft!==effective.body)
   const canMove=offlineWritable&&eligibleOfflinePosition(entity)&&!!position&&
-    (!entry||eligibleOfflineTitle(entity)&&canAppendPositionDraft(scope,entity.id,entity.version,noteEntries))
+    (!entry||eligibleOfflineTitle(entity)&&(!sizeEntry||eligibleOfflineSize(entity))&&canAppendPositionDraft(scope,entity.id,entity.version,noteEntries))
   const canResize=offlineWritable&&eligibleOfflineSize(entity)&&!!size&&
     (!entry||eligibleOfflineTitle(entity)&&canAppendSizeDraft(scope,entity.id,entity.version,noteEntries))
   const nextSize={width:Number(width),height:Number(height)}

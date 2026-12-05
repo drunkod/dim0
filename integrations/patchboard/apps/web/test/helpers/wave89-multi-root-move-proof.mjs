@@ -4,8 +4,8 @@ import {join} from "node:path";
 import {navigateStyled} from "./styled-navigation.mjs";
 
 // The original owner-only journey remains available; optional independent Viewer uses a disposable read-only grant.
-export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,authorize,connect,success,save,evidence,restartOwner,twoMoves=false}){
-  const opt={timeout:30000},title=twoMoves?"Wave93 two-child move adoption":"Wave89 manual-move adoption";
+export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,authorize,connect,success,save,evidence,restartOwner,twoMoves=false,threeMoves=false}){
+  const opt={timeout:30000},title=threeMoves?"Wave97 three-child move adoption":twoMoves?"Wave93 two-child move adoption":"Wave89 manual-move adoption";
   const bodies=["Wave89 moving note body","Wave89 source sibling body","Wave89 untouched B sibling body","Wave89 destination C sibling body"];
   let a=owner.page,b,observer,releaseCommit,mcp;
   const dir=origin+"/boards";
@@ -103,8 +103,8 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
   }
   const editUrls=folderIds.map(folderId=>localUrl+"?root_id="+folderId);
   const originalParents=[folderIds[0],folderIds[0],folderIds[1],folderIds[2]];
-  const finalParents=[folderIds[2],folderIds[0],twoMoves?folderIds[0]:folderIds[1],folderIds[2]];
-  const movedIndices=twoMoves?[0,2]:[0],finalVersions=ids=>ids.map((_,i)=>movedIndices.includes(i)?2:1);
+  const finalParents=[folderIds[2],folderIds[0],twoMoves||threeMoves?folderIds[0]:folderIds[1],threeMoves?folderIds[1]:folderIds[2]];
+  const movedIndices=threeMoves?[0,2,3]:twoMoves?[0,2]:[0],finalVersions=ids=>ids.map((_,i)=>movedIndices.includes(i)?2:1);
   for(let i=0;i<bodies.length;i++){
     await navigateStyled(a,localUrl+"?root_id="+originalParents[i]);
     await expect(a).toHaveURL(url=>url.searchParams.get("root_id")===originalParents[i],opt);
@@ -203,7 +203,7 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
     await dialog.getByRole("button",{name:"Move note",exact:true}).click();
     await expect(b).toHaveURL(url=>url.searchParams.get("root_id")===folderIds[2],opt);
     await expect(b.getByText(bodies[0],{exact:true})).toBeVisible(opt);
-    if(twoMoves){
+    if(twoMoves||threeMoves){
       await navigateStyled(b,editUrls[1]);
       dialog=await openMove(2,1);
       await dialog.getByRole("combobox",{name:"Destination folder",exact:true}).selectOption(folderIds[0]);
@@ -211,6 +211,15 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
       await dialog.getByRole("button",{name:"Move note",exact:true}).click();
       await expect(b).toHaveURL(url=>url.searchParams.get("root_id")===folderIds[0],opt);
       await expect(b.getByText(bodies[2],{exact:true})).toBeVisible(opt);
+    }
+    if(threeMoves){
+      await navigateStyled(b,editUrls[2]);
+      dialog=await openMove(3,2);
+      await dialog.getByRole("combobox",{name:"Destination folder",exact:true}).selectOption(folderIds[1]);
+      await expect(dialog.getByRole("button",{name:"Move note",exact:true})).toBeEnabled(opt);
+      await dialog.getByRole("button",{name:"Move note",exact:true}).click();
+      await expect(b).toHaveURL(url=>url.searchParams.get("root_id")===folderIds[1],opt);
+      await expect(b.getByText(bodies[3],{exact:true})).toBeVisible(opt);
     }
     const afterMove=await readLocal(b,id,"oplog");
     assert.deepEqual(afterMove.filter(row=>row.seq<=first.capturedSeq),beforeMove);
@@ -227,7 +236,7 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
     }
     assert.deepEqual(await readLocal(b,id,"sync_meta"),beforeJournal);
     for(const folder of folderIds)await checkLayer(b,localUrl,folder,finalParents);
-    await save(twoMoves?"wave93-local-parent-operations":"wave89-local-parent-operation",{seq:committed.seq,batchId:committed.batch.id,noteId:ids[0],source:folderIds[0],destination:folderIds[2],operation,operations:appended,actualUiMove:true,cancelPreserved:true,localReloaded:true});
+    await save(threeMoves?"wave97-local-parent-operations":twoMoves?"wave93-local-parent-operations":"wave89-local-parent-operation",{seq:committed.seq,batchId:committed.batch.id,noteId:ids[0],source:folderIds[0],destination:folderIds[2],operation,operations:appended,actualUiMove:true,cancelPreserved:true,localReloaded:true});
     assert.ok((await readLocal(b,id,"oplog")).some(row=>row.seq>first.capturedSeq));
     await b.close();b=undefined;releaseCommit();
     await expect(a.getByRole("alert")).toBeVisible(opt);
@@ -330,7 +339,8 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
     await navigateStyled(a,dir);
     await expect(list(a).getByText(title,{exact:true})).toHaveCount(0,opt);
     await expect(a.getByText(title,{exact:true})).toHaveCount(1,opt);
-    await save(twoMoves?"wave93-two-child-adoption-result":viewer?"wave91-independent-adoption-result":"wave89-manual-move-adoption-result",{boardId:id,folderIds,noteIds:ids,versions:ids.map(noteId=>rows.find(r=>r.id===noteId).version),parentVersions:folderIds.map(folderId=>rows.find(r=>r.id===folderId).version),folderParents:[null,null,null],originalParents,parents:finalParents,bodies,initial:first,tail:lostTail,receipt:replayedReceipt,profileRestarts:2,exactReplay:true,oneBoard:true,sameOwnerSecondTab:true,actualUiMove:true,cancelPreserved:true,externalMcp:!!viewer,...(independent??{})});
+    await save(threeMoves?"wave97-three-child-adoption-result":twoMoves?"wave93-two-child-adoption-result":viewer?"wave91-independent-adoption-result":"wave89-manual-move-adoption-result",{boardId:id,folderIds,noteIds:ids,versions:ids.map(noteId=>rows.find(r=>r.id===noteId).version),parentVersions:folderIds.map(folderId=>rows.find(r=>r.id===folderId).version),folderParents:[null,null,null],originalParents,parents:finalParents,bodies,initial:first,tail:lostTail,receipt:replayedReceipt,profileRestarts:2,exactReplay:true,oneBoard:true,sameOwnerSecondTab:true,actualUiMove:true,cancelPreserved:true,externalMcp:!!viewer,...(independent??{})});
+    if(threeMoves)console.log("WAVE97_THREE_CHILD_ADOPTION_PASS",JSON.stringify({boardId:id,versions:finalVersions(ids),oneTail:true,exactReplay:true,independentViewer:!!viewer,independentMcp:!!viewer}));
     if(twoMoves)console.log("WAVE93_TWO_CHILD_ADOPTION_PASS",JSON.stringify({boardId:id,versions:finalVersions(ids),oneTail:true,exactReplay:true,independentViewer:!!viewer,independentMcp:!!viewer}));
   }finally{releaseCommit?.();await b?.close().catch(()=>{});await observer?.close().catch(()=>{});await mcp?.close().catch(()=>{})}
 }

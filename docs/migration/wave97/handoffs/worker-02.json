@@ -1,0 +1,14 @@
+{
+  "task_id": "wave97-02",
+  "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-conflicts.ts",
+      "operation": "replace",
+      "baseline_sha256": "6d469d7e6c25a577a634b309a750d177439468f01d3bdd8bd12b2a49036ce323",
+      "expected_sha256": "c0ca10ef07c1032d06bf38df3a74db020165f41dbac9696703a3f23acc3ee4a9",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
