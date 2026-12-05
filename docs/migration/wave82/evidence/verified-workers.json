@@ -1,0 +1,153 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-pinned-native-build",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src-tauri/Cargo.lock",
+          "sha256": "56016cbf522f58894c099d4fa8be152c84b5181d77d70f393fe83084e5dd4e00"
+        },
+        {
+          "path": "docs/migration/wave82/contract.md",
+          "sha256": "e988f2f0e5d0225a6c89ce2beb7337bd1092bc0fd90c9cada3924022bb566905"
+        },
+        {
+          "path": "docs/migration/wave82/native/build-disposable.sh",
+          "sha256": "865a3d14e8b04599c4ddf32a46c8fbf666ad6543b9ae68efba6b107a6fbc046a"
+        }
+      ]
+    },
+    {
+      "name": "02-native-window-actions",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "docs/migration/wave82/native/native-probe.swift",
+          "sha256": "aed860ddf4941baedf977785e525b4044a8fcf18c4ab629af856b3d2dd47029c"
+        },
+        {
+          "path": "docs/migration/wave82/native/window_actions.py",
+          "sha256": "8a08edde5ca1e9321834a86a503c36f0d11cb97e8abe350b73eead8a9b69dcf5"
+        }
+      ]
+    },
+    {
+      "name": "03-local-board-restart",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "docs/migration/wave82/native/local_restart.py",
+          "sha256": "8de35cb6332953c527cb14162e74604bf110e0550ff5540253bbe71eaff20360"
+        }
+      ]
+    },
+    {
+      "name": "04-native-account-route-boundary",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "docs/migration/wave82/native/account_route.py",
+          "sha256": "397a978933d9dc261530943b019a48e481627941e79a4158d6989836e4c49d2a"
+        }
+      ]
+    },
+    {
+      "name": "05-native-connection-boundary",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "docs/migration/wave82/native/connection_boundary.py",
+          "sha256": "11e4782cedfd95d7f5338e60c33fb785aa703ec25fe88781b63694d1077e0d89"
+        }
+      ]
+    },
+    {
+      "name": "06-native-focus-layout",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "docs/migration/wave82/native/native_qa.py",
+          "sha256": "327ef29ca502c478dd9471f9d0154992b404e620f719e1714f7f12fd87f9e5c1"
+        }
+      ]
+    },
+    {
+      "name": "07-shared-fixture-and-real-server",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave81-mcp-activity-fixture.mjs",
+          "sha256": "6aebc4a01bd9a0505adcdfc049bbb3148433685aa9761f14ab6cfa255d52a5fb"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/catalog-mcp-lease.test.mjs",
+          "sha256": "ba0c0a6b5bb705f63c43cf88f03057332998488955e25155c5f42ebba855e70c"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave82-local-activity-server.mjs",
+          "sha256": "4d82def3919b67339974a307528729cf8021ab48cbe281dbe488153611f577bb"
+        }
+      ]
+    },
+    {
+      "name": "08-actual-create-update-hold",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave82-actual-activity-writes.mjs",
+          "sha256": "3dbb4ee79f257b288f0f20df879adc75ff49922cec196c38020e94d04b8cd210"
+        }
+      ]
+    },
+    {
+      "name": "09-helium-real-activity-observer",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave82-helium-activity-observer.mjs",
+          "sha256": "01e593ea48d37aa893b6ff7e2ef503a80c471aa09186e4c65df672f6b1b84a49"
+        }
+      ]
+    },
+    {
+      "name": "10-exit-restart-and-qualification",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave82-continuous-activity-proof.mjs",
+          "sha256": "a5393da37fe37fd90d399a10f0f280d3eed5ffd81b171f6f622db8a625cc2ac8"
+        },
+        {
+          "path": "docs/migration/wave82/run-continuous-activity.sh",
+          "sha256": "98161a375b91ace148dd6b7f0ad6e132c30d85b49d4c63836a4ea0d31b34fbbf"
+        }
+      ]
+    },
+    {
+      "name": "11-native-build-quoting",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "docs/migration/wave82/native/build-disposable.sh",
+          "sha256": "c87a51ac35f32db195bbc1915cf4fce53395fae7ed8be5a7e78ba74c15f7a8f5"
+        }
+      ]
+    }
+  ],
+  "verifiedOutputs": 17,
+  "distinctFinalPaths": 16
+}

@@ -51,16 +51,7 @@ export function delayedWaits(db){
       const value=Reflect.get(target,key,target);return typeof value==="function"?value.bind(target):value;
     }})};
 }
-export async function withActivityFixture({sql,grant,admit},role,exercise){
-  // The only SQL grant is the existing catalog-mcp-lease fixture row.
-  const grantCount=()=>sql.prepare("SELECT COUNT(*) AS n FROM patchboard_oauth_grant").get().n;
-  const before=grantCount();assert.equal(before,1);
-  process.env.JAZZ_APP_DIR=new URL("../../../../packages/jazz-schema",import.meta.url).pathname;
-  const root=await mkdtemp(join(tmpdir(),"dim0-wave81-callbacks-"));
-  const jazz=await createJazz({app,permissions,store:sqlite({path:join(root,"jazz")}),authenticate:()=>null}).ready();
-  const db=jazz.db,board=grant.boardId,actor=randomUUID(),owner=role==="owner"?actor:randomUUID(),foreign=randomUUID();
-  const opened=[];
-  const open=async(activity,domainDb=db,scopes=["board:write"])=>{
+export async function openFixtureActivitySdk({sql,grant,admit,actor,board,activity,db:domainDb,scopes=["board:write"]}){
     const admission=admit(...scopes);assert.ok(admission);
     const context=new AsyncLocalStorage();
     const admitted=()=>authorizeProtectedMcpInvocation(sql,admission,grant,"board:write",Date.now(),context.getStore()?.id);
@@ -71,12 +62,27 @@ export async function withActivityFixture({sql,grant,admit},role,exercise){
     };
     const mcp=new McpServer({name:"wave81-existing-fixture",version:"1"});
     const client=new Client({name:"wave81-in-memory-sdk",version:"1"});
-    opened.push({mcp,client});
     const args={db:domainDb,actorId:actor,boardId:board,admitted,withWriteLease,output,errorText,canvasFailure,activity};
     registerPrivateCreateCanvasEntity(mcp,args);registerPrivateUpdateCanvasEntity(mcp,args);
     const [clientTransport,serverTransport]=InMemoryTransport.createLinkedPair();
-    await mcp.connect(serverTransport);await client.connect(clientTransport);
-    return client;
+    try{await mcp.connect(serverTransport);await client.connect(clientTransport)}
+    catch(error){await client.close().catch(()=>{});await mcp.close().catch(()=>{});throw error}
+    return {client,close:async()=>{await client.close().catch(()=>{});await mcp.close().catch(()=>{})}};
+}
+
+export async function withActivityFixture({sql,grant,admit},role,exercise){
+  // The only SQL grant is the existing catalog-mcp-lease fixture row.
+  const grantCount=()=>sql.prepare("SELECT COUNT(*) AS n FROM patchboard_oauth_grant").get().n;
+  const before=grantCount();assert.equal(before,1);
+  process.env.JAZZ_APP_DIR=new URL("../../../../packages/jazz-schema",import.meta.url).pathname;
+  const root=await mkdtemp(join(tmpdir(),"dim0-wave81-callbacks-"));
+  const jazz=await createJazz({app,permissions,store:sqlite({path:join(root,"jazz")}),authenticate:()=>null}).ready();
+  const db=jazz.db,board=grant.boardId,actor=randomUUID(),owner=role==="owner"?actor:randomUUID(),foreign=randomUUID();
+  const opened=[];
+  const open=async(activity,domainDb=db,scopes=["board:write"])=>{
+    const linked=await openFixtureActivitySdk({sql,grant,admit,actor,board,activity,db:domainDb,scopes});
+    opened.push(linked);
+    return linked.client;
   };
   try{
     await db.insert(app.boards,{title:"Disposable activity board",ownerId:owner},{id:board}).wait({tier:"global"});
@@ -86,7 +92,7 @@ export async function withActivityFixture({sql,grant,admit},role,exercise){
     assert.equal(outstandingMcpWrites(sql,grant.id),0);
     assert.equal(grantCount(),before,"no additional synthetic or real grant");
   }finally{
-    for(const {client,mcp} of opened.reverse()){await client.close().catch(()=>{});await mcp.close().catch(()=>{})}
+    for(const linked of opened.reverse())await linked.close();
     await jazz.close();await rm(root,{recursive:true,force:true});
   }
 }

@@ -24,6 +24,11 @@ test("catalog reservation requires both scopes, pending permits only exact catal
     await t.test("observed registered create/update callbacks, canonical Jazz results and exact lease lifetime",()=>positiveActivityProof({sql:db,grant,admit}));
     await t.test("denied calls, manual writes and idle/list do not create external activity",()=>negativeActivityProof({sql:db,grant,admit}));
     assert.equal(outstandingMcpWrites(db,grant.id),0);
+    if(process.env.DIM0_WAVE82_ACTIVITY_UI==="1"){
+      const {continuousActivityProof}=await import("./helpers/wave82-continuous-activity-proof.mjs");
+      await t.test("continuous real SDK callback to authorized Helium canvas observation",{timeout:180000},()=>continuousActivityProof({sql:db,grant,admit}));
+      assert.equal(outstandingMcpWrites(db,grant.id),0);
+    }
     for(const scopes of [["board:write"],["board:read","table:create"]]){
       assert.equal(beginProtectedMcpWriteLease(db,admit(...scopes),grant,op),null);
     }
