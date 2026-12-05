@@ -167,8 +167,19 @@
           "sha256": "98f8855b1b3f6fd4086d4e11a219f1a7284e4b60516d8a63fe045655e72ada7a"
         }
       ]
+    },
+    {
+      "name": "11-scoped-title-caption-browser-correction",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave86-nested-title-adoption-proof.mjs",
+          "sha256": "9fe922b2633a621d34074b6a1cc4e9917855c4f2530fa15ec836af7263b65fe6"
+        }
+      ]
     }
   ],
-  "verifiedOutputs": 24,
+  "verifiedOutputs": 25,
   "distinctFinalPaths": 24
 }

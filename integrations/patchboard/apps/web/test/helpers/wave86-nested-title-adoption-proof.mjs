@@ -75,15 +75,21 @@ export async function nestedFolderTitleAdoptionProof({owner,origin,api,save,evid
   await expect(a).toHaveURL(/\/local\/.+/,opt);
   const localUrl=a.url(),id=new URL(localUrl).pathname.split("/")[2];
   const ops=async page=>((await readLocal(page,id,"oplog"))??[]).flatMap(row=>row.batch.ops??[]);
-  const rename=async(page,noteId,previous,next)=>{
+  const rename=async(page,noteId,previous,next,body)=>{
     await page.bringToFront();
-    const caption=page.getByRole("button",{name:previous,exact:true});
+    // NodeTitleCaption is a sibling of the Sheet body in its stable wrapper.
+    // The local folder breadcrumb may also be named Untitled; scope the
+    // gesture to the exact sheet whose body and durable note ID we prove.
+    const sheet=page.getByTitle("Double-click to edit",{exact:true}).filter({has:page.getByText(body,{exact:true})});
+    await expect(sheet).toHaveCount(1,opt);
+    const wrapper=sheet.locator("..");
+    const caption=wrapper.getByRole("button",{name:previous,exact:true});
     await expect(caption).toHaveCount(1,opt);await expect(caption).toBeVisible(opt);
     await caption.click();
-    const input=page.locator('input[placeholder="Untitled"]');
+    const input=wrapper.locator('input[placeholder="Untitled"]');
     await expect(input).toHaveCount(1,opt);await expect(input).toBeFocused(opt);
     await input.fill(next);await input.press("Enter");
-    await expect(page.getByRole("button",{name:next,exact:true})).toBeVisible(opt);
+    await expect(wrapper.getByRole("button",{name:next,exact:true})).toBeVisible(opt);
     await expect.poll(async()=> (await ops(page)).some(op=>op.type==="node.update"&&op.id===noteId&&op.patch?.data?.label?.markdown===next),opt).toBe(true);
     await save("wave86-rename-"+noteId+"-"+(page===a?"A":"B"),{noteId,previous,next,exactOplogEdit:true});
   };
@@ -110,7 +116,7 @@ export async function nestedFolderTitleAdoptionProof({owner,origin,api,save,evid
     const noteId=await getId();assert.ok(noteId);ids.push(noteId);
     await edit(a,bodies[i],noteId);
     await a.keyboard.press("Escape");
-    await rename(a,noteId,"Untitled",titles[i]);
+    await rename(a,noteId,"Untitled",titles[i],bodies[i]);
     await a.keyboard.press("Escape");
   }
   assert.equal(new Set([...folderIds,...ids]).size,4);
@@ -151,7 +157,7 @@ export async function nestedFolderTitleAdoptionProof({owner,origin,api,save,evid
     b=await owner.context.newPage();
     for(let i=0;i<2;i++){
       await navigateStyled(b,editUrls[i]);
-      await rename(b,ids[i],titles[i],renamed[i]);
+      await rename(b,ids[i],titles[i],renamed[i],bodies[i]);
       if(i===1)await edit(b,changed[i],ids[i],bodies[i]);
     }
     assert.ok((await readLocal(b,id,"oplog")).some(row=>row.seq>first.capturedSeq));
