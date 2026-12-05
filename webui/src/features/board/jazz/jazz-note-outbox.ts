@@ -2,7 +2,23 @@ import type { StorageEngine } from "@/features/board/persist/local/engine"
 import type { JazzNoteOutboxRecord } from "@/features/board/persist/local/idb"
 
 
-export type JazzNotePatch = { content_markdown: string } | { label_markdown: string } | { position: { x: number; y: number } } | { size: { width: number; height: number } }
+export type JazzNotePatch = JazzNoteOutboxRecord["patch"]
+export type JazzTitleBodyPatch = { label_markdown: string; content_markdown: string }
+
+const assetRef=/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i
+const patchKeys=(patch:unknown):string[]=>patch!==null&&typeof patch==="object"&&!Array.isArray(patch)?Object.keys(patch).sort():[]
+/** Exact pair, independent of property order. Empty body is valid. */
+export function validJazzTitleBodyPatch(patch:unknown):patch is JazzTitleBodyPatch {
+  if(patchKeys(patch).join(",")!=="content_markdown,label_markdown")return false
+  const {label_markdown:title,content_markdown:body}=patch as Record<string,unknown>
+  return typeof title==="string"&&!!title.trim()&&title.length<=2000&&!assetRef.test(title)&&
+    typeof body==="string"&&body.length<=16000&&!assetRef.test(body)
+}
+/** Retain all established single-field forms; unknown multi-field shapes never dispatch. */
+export function supportedJazzNotePatchShape(patch:unknown):boolean {
+  const keys=patchKeys(patch)
+  return keys.length===1&&["content_markdown","label_markdown","position","size"].includes(keys[0])||validJazzTitleBodyPatch(patch)
+}
 
 export type JazzNoteOutboxScope = {
   accountId: string
@@ -41,8 +57,8 @@ export class JazzNoteOutbox {
     requireEmpty?: boolean
     beforeCommit?: () => void
   }): Promise<JazzNoteOutboxRecord> {
-    const keys = input.patch && typeof input.patch === "object" ? Object.keys(input.patch) : []
-    if (keys.length !== 1 || (keys[0] !== "content_markdown" && keys[0] !== "label_markdown" && keys[0] !== "position" && keys[0] !== "size")) {
+    const keys = patchKeys(input.patch)
+    if (!supportedJazzNotePatchShape(input.patch)) {
       throw new Error("Invalid Jazz note patch")
     }
     if (keys[0] === "position") {
@@ -66,7 +82,7 @@ export class JazzNoteOutbox {
     if (keys[0] === "content_markdown" && typeof (input.patch as {content_markdown:unknown}).content_markdown !== "string") {
       throw new Error("Invalid Jazz Markdown patch")
     }
-    const title = keys[0] === "label_markdown"
+    const title = keys.includes("label_markdown")
     if (title) {
       const markdown = (input.patch as {label_markdown:unknown}).label_markdown
       if (typeof input.subjectId !== "string" || !input.subjectId || input.subjectId.length > 256 ||
@@ -133,7 +149,17 @@ export class JazzNoteOutbox {
     requestId?: string
     previousVersion?: number
     updatedBy?: string
+    boardId?: string
+    kind?: string
+    payload?: Record<string,unknown>
   }): Promise<void> {
+    if ("label_markdown" in entry.patch && "content_markdown" in entry.patch &&
+        (!validJazzTitleBodyPatch(entry.patch) || receipt.boardId!==entry.boardId || receipt.kind!=="node" ||
+         receipt.payload?.id!==entry.entityId || receipt.payload.graphUid!==entry.boardId || receipt.payload.version!==receipt.version ||
+         (receipt.payload.label as {markdown?:unknown}|undefined)?.markdown!==entry.patch.label_markdown ||
+         (receipt.payload.content as {markdown?:unknown}|undefined)?.markdown!==entry.patch.content_markdown)) {
+      throw new Error("Jazz note patch receipt does not match the journal entry")
+    }
     if (receipt.id !== entry.entityId || receipt.version !== entry.expectedVersion + 1 ||
         ("label_markdown" in entry.patch && (receipt.previousVersion !== entry.expectedVersion || receipt.updatedBy !== entry.accountId)) ||
         (receipt.requestId !== undefined && receipt.requestId !== entry.requestId) ||
@@ -149,14 +175,19 @@ export class JazzNoteOutbox {
         index: "by-account-board",
         range: { lower: key, upper: key },
       })).filter((candidate) => candidate.entityId === saved.entityId).sort(compareEntries)
-      const samePayload = "content_markdown" in saved.patch && "content_markdown" in entry.patch
-        ? saved.patch.content_markdown === entry.patch.content_markdown
-        : "label_markdown" in saved.patch && "label_markdown" in entry.patch
-          ? saved.patch.label_markdown === entry.patch.label_markdown
-        : "position" in saved.patch && "position" in entry.patch ?
-          saved.patch.position.x === entry.patch.position.x && saved.patch.position.y === entry.patch.position.y
-          : "size" in saved.patch && "size" in entry.patch &&
-            saved.patch.size.width === entry.patch.size.width && saved.patch.size.height === entry.patch.size.height
+      const sameKeys=patchKeys(saved.patch).join(",")===patchKeys(entry.patch).join(",")
+      const samePayload = sameKeys && (
+        "label_markdown" in saved.patch && "content_markdown" in saved.patch
+          ? validJazzTitleBodyPatch(saved.patch) && validJazzTitleBodyPatch(entry.patch) &&
+            saved.patch.label_markdown===entry.patch.label_markdown && saved.patch.content_markdown===entry.patch.content_markdown
+          : "content_markdown" in saved.patch && "content_markdown" in entry.patch
+            ? saved.patch.content_markdown === entry.patch.content_markdown
+            : "label_markdown" in saved.patch && "label_markdown" in entry.patch
+              ? saved.patch.label_markdown === entry.patch.label_markdown
+              : "position" in saved.patch && "position" in entry.patch ?
+                saved.patch.position.x === entry.patch.position.x && saved.patch.position.y === entry.patch.position.y
+                : "size" in saved.patch && "size" in entry.patch &&
+                  saved.patch.size.width === entry.patch.size.width && saved.patch.size.height === entry.patch.size.height)
       const sameEntry = saved.expectedVersion === entry.expectedVersion &&
         saved.requestId === entry.requestId &&
         saved.accountId === entry.accountId && saved.boardId === entry.boardId && saved.entityId === entry.entityId &&

@@ -2,9 +2,9 @@
  * One root folder and one ordinary child may change body Markdown. A second
  * bounded slice admits exactly two root folders and one ordinary child, and
  * allows only its parent to change between those existing folders. One root
- * folder with existing ordinary children admits body-only edits up to the
- * existing 500-entity snapshot limit.
- * One empty immutable root folder admits a sequence-only acknowledgement. All
+ * or multiple immutable root folders with existing ordinary children admit
+ * body-only edits up to the existing 500-entity snapshot limit.
+ * Empty immutable root folders admit a sequence-only acknowledgement. All
  * other structural and asset-bearing nested snapshots remain unsupported.
  */
 type Payload = Record<string, unknown>
@@ -32,7 +32,7 @@ const ordinary = (row: Entry) => row.kind==="node" && row.payload.type==="note" 
   !Object.hasOwn(row.payload,"sheetParentId") &&
   !(Array.isArray(style(row.payload).groupIds) && (style(row.payload).groupIds as unknown[]).length) &&
   !hasAsset(row.payload)
-const invalid = (): never => { throw new Error("Only one existing folder-nested note Markdown edit or a parent-only move between two existing root folders or an immutable empty root folder or existing ordinary child body edits within the snapshot limits is supported by this reconciliation slice") }
+const invalid = (): never => { throw new Error("Only one existing folder-nested note Markdown edit or a parent-only move between two existing root folders or an immutable empty root folder or existing ordinary child body edits across immutable root folders within the snapshot limits is supported by this reconciliation slice") }
 
 /** Strict parent-only tail. The immutable initial snapshot and acknowledged
  * baseline are independently fenced by the caller's receipt digests. Both
@@ -97,9 +97,9 @@ export function folderNestedAdoptionTailId(
   return child.payload.id
 }
 
-/** One immutable root folder with zero or multiple ordinary children, bounded
+/** Immutable root folders with zero or multiple ordinary children, bounded
  * by the existing snapshot limits. Return exactly the allowed child IDs. An empty array
- * admits only an unchanged empty folder, including sequence-only reconciliation.
+ * admits only unchanged empty folders, including sequence-only reconciliation.
  * No journal/fingerprint change; legacy single-child and two-folder cases remain. */
 export function folderNestedAdoptionTailIds(
   initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],allowUnchanged=false,
@@ -109,28 +109,39 @@ export function folderNestedAdoptionTailIds(
     (style(row.payload).groupIds===undefined||(Array.isArray(style(row.payload).groupIds)&&(style(row.payload).groupIds as unknown[]).length===0))
   const folders=initial.filter(rootFolder)
   if([initial,previous,desired].some(rows=>rows.length>500))return invalid()
-  // Keep the established one-child and two-folder parent-only commands
-  // exactly as before. The multi-child branch admits no new shape.
+  // Preserve the established single-folder/single-child command exactly.
   // Wire snapshots remain independently bounded to 2 MiB by both callers.
-  if(initial.length===2||folders.length!==1)return [folderNestedAdoptionTailId(initial,previous,desired,allowUnchanged)]
+  if(folders.length===1&&initial.length===2)return [folderNestedAdoptionTailId(initial,previous,desired,allowUnchanged)]
+  if(!folders.length)return invalid()
   const validIds=(rows:readonly Entry[])=>rows.length===initial.length&&rows.every(row=>typeof row.payload.id==="string"&&row.payload.id.length>0)&&new Set(rows.map(row=>row.payload.id)).size===initial.length
   if(![initial,previous,desired].every(validIds))return invalid()
-  const folder=folders[0]!,folderId=folder.payload.id
-  const children=initial.filter(row=>row!==folder)
+  const folderIds=new Set(folders.map(row=>row.payload.id))
+  const children=initial.filter(row=>!folderIds.has(row.payload.id))
   const previousById=new Map(previous.map(row=>[row.payload.id,row]))
   const desiredById=new Map(desired.map(row=>[row.payload.id,row]))
-  const baseFolder=previousById.get(folderId),nextFolder=desiredById.get(folderId)
-  if(!baseFolder||!nextFolder||!rootFolder(baseFolder)||!rootFolder(nextFolder)||baseFolder.version!==1||baseFolder.payload.version!==1||
-    stable(normalize(baseFolder.payload))!==stable(normalize(folder.payload))||
-    stable(normalize(nextFolder.payload))!==stable(normalize(folder.payload)))return invalid()
-  // The folder itself has already been checked byte-for-byte, modulo version.
-  // Its canonical version stays 1; an advanced local sequence needs no write.
+  // The only structural command is the established two-folder/one-child
+  // parent-only move, including replay after a previous acknowledged move.
+  // Never combine a move with a body edit, or allow moves in larger forests.
+  if(folders.length===2&&children.length===1){
+    const child=children[0]!,base=previousById.get(child.payload.id),next=desiredById.get(child.payload.id)
+    if(base?.payload.parentId!==child.payload.parentId||next?.payload.parentId!==base?.payload.parentId)
+      return [twoFolderMoveTailId(initial,previous,desired,allowUnchanged)]
+  }
+  for(const folder of folders){
+    const base=previousById.get(folder.payload.id),next=desiredById.get(folder.payload.id)
+    if(!base||!next||!rootFolder(base)||!rootFolder(next)||base.version!==1||base.payload.version!==1||
+      stable(normalize(base.payload))!==stable(normalize(folder.payload))||
+      stable(normalize(next.payload))!==stable(normalize(folder.payload)))return invalid()
+  }
+  // Every folder is checked byte-for-byte modulo version; canonical versions stay 1.
   if(children.length===0)return []
   let changed=false
   for(const child of children){
     const base=previousById.get(child.payload.id),next=desiredById.get(child.payload.id)
     if(!base||!next||!ordinary(child)||!ordinary(base)||!ordinary(next)||
-      child.payload.parentId!==folderId||base.payload.parentId!==folderId||next.payload.parentId!==folderId||
+      !folderIds.has(child.payload.parentId)||base.payload.parentId!==child.payload.parentId||next.payload.parentId!==child.payload.parentId||
+      (folders.length>1&&[child,base,next].some(row=>style(row.payload).groupIds!==undefined&&
+        (!Array.isArray(style(row.payload).groupIds)||(style(row.payload).groupIds as unknown[]).length>0)))||
       !Number.isSafeInteger(base.version)||base.version<1||base.version>=Number.MAX_SAFE_INTEGER||base.payload.version!==base.version||
       stable(stripBody(child.payload))!==stable(stripBody(base.payload))||
       stable(stripBody(base.payload))!==stable(stripBody(next.payload)))return invalid()

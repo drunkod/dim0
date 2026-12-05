@@ -210,7 +210,9 @@ export function useJazzCanvasSync(
       const noteById = new Map(scopedNotes.map((note) => [String(note.id), note]))
       for (const draft of drafts) {
         const note = noteById.get(draft.entityId)
-        if (!note || note.type !== "note" || !("content_markdown" in draft.patch)) continue
+        // Combined offline text drafts use the exclusive title fence. Keep
+        // both live fields canonical, even when the pair is conflicted.
+        if (!note || note.type !== "note" || !("content_markdown" in draft.patch) || "label_markdown" in draft.patch) continue
         const content = note.content
         note.content = {
           ...(content && typeof content === "object" && !Array.isArray(content)
