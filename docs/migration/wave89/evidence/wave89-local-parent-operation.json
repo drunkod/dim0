@@ -1,0 +1,122 @@
+{
+  "seq": 12,
+  "batchId": "5c1c0352-e94b-4cf8-93d5-ed5bb83cecc5",
+  "noteId": "d07dcf5d94594f3198224ae1cb302248",
+  "source": "9139e305db164ba59eca68fb1bb4d734",
+  "destination": "378ae7c5c4674a5d8853413e54238fda",
+  "operation": {
+    "type": "node.update",
+    "id": "d07dcf5d94594f3198224ae1cb302248",
+    "patch": {
+      "data": {
+        "noteType": "note",
+        "styleType": "sheet",
+        "version": 1,
+        "createdAt": "2026-12-05T02:54:50.135Z",
+        "graphUid": "46081a41-ce75-4b44-8ee3-facd7e17cbf8",
+        "parentId": "378ae7c5c4674a5d8853413e54238fda",
+        "minWidth": 440,
+        "minHeight": 440,
+        "roughSeed": 3900197650,
+        "properties": {
+          "emoji": {
+            "type": "icon",
+            "icon": {
+              "type": "emoji",
+              "emoji": ""
+            }
+          },
+          "pinned": {
+            "type": "boolean",
+            "boolean": false
+          },
+          "listOrder": {
+            "type": "number",
+            "number": 0
+          },
+          "url": {
+            "type": "url"
+          },
+          "imageUrl": {
+            "type": "image"
+          },
+          "iconData": {
+            "type": "icon"
+          },
+          "slideName": {
+            "type": "text"
+          },
+          "slideNumber": {
+            "type": "number"
+          },
+          "programmingLanguage": {
+            "type": "text",
+            "text": "python"
+          }
+        },
+        "_storedColors": {
+          "backgroundColor": "#00000000",
+          "strokeColor": "#00000000",
+          "textColor": "#000000"
+        }
+      }
+    },
+    "prev": {
+      "data": {
+        "noteType": "note",
+        "styleType": "sheet",
+        "version": 1,
+        "createdAt": "2026-12-05T02:54:50.135Z",
+        "graphUid": "46081a41-ce75-4b44-8ee3-facd7e17cbf8",
+        "parentId": "9139e305db164ba59eca68fb1bb4d734",
+        "minWidth": 440,
+        "minHeight": 440,
+        "roughSeed": 3900197650,
+        "properties": {
+          "emoji": {
+            "type": "icon",
+            "icon": {
+              "type": "emoji",
+              "emoji": ""
+            }
+          },
+          "pinned": {
+            "type": "boolean",
+            "boolean": false
+          },
+          "listOrder": {
+            "type": "number",
+            "number": 0
+          },
+          "url": {
+            "type": "url"
+          },
+          "imageUrl": {
+            "type": "image"
+          },
+          "iconData": {
+            "type": "icon"
+          },
+          "slideName": {
+            "type": "text"
+          },
+          "slideNumber": {
+            "type": "number"
+          },
+          "programmingLanguage": {
+            "type": "text",
+            "text": "python"
+          }
+        },
+        "_storedColors": {
+          "backgroundColor": "#00000000",
+          "strokeColor": "#00000000",
+          "textColor": "#000000"
+        }
+      }
+    }
+  },
+  "actualUiMove": true,
+  "cancelPreserved": true,
+  "localReloaded": true
+}
