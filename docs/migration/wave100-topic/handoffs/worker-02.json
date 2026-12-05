@@ -1,0 +1,14 @@
+{
+  "task_id": "wave100-02",
+  "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+  "files": [
+    {
+      "path": "webui/src/features/newsfeed/components/jazz-topic-mutation-dialog.test.tsx",
+      "operation": "replace",
+      "baseline_sha256": "2f4f606542ef18b8ac76a2b0fb38a6111b5fbe518c68e38ce49290522802868a",
+      "expected_sha256": "f01a51a22adb4d13036b4c926a4e1fae8a0af8a6296e1b98ff4674da2678d99b",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

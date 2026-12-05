@@ -1,0 +1,145 @@
+{
+  "base": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+  "workers": [
+    {
+      "worker": "worker-01",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave100-01",
+        "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/topic-mutation-proof.mjs",
+            "operation": "replace",
+            "baseline_sha256": "03255f0b3a47fa67cb3eea5b0bd153b55babf561bd8304cc700f105e928a80ce",
+            "expected_sha256": "ea677035e5ea7075b0b30a289e42246799daa112a8a29c331fc8912f2b409b9d",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-02",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave100-02",
+        "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+        "files": [
+          {
+            "path": "webui/src/features/newsfeed/components/jazz-topic-mutation-dialog.test.tsx",
+            "operation": "replace",
+            "baseline_sha256": "2f4f606542ef18b8ac76a2b0fb38a6111b5fbe518c68e38ce49290522802868a",
+            "expected_sha256": "f01a51a22adb4d13036b4c926a4e1fae8a0af8a6296e1b98ff4674da2678d99b",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-03",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave100-03",
+        "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/server/test/topic-subscription-mutations.test.mjs",
+            "operation": "replace",
+            "baseline_sha256": "68f9bdec7d0c238f04a7031b2b89afb0247923ba039ec271d4d6428fad01dfef",
+            "expected_sha256": "1f49cb9450e79ad3daf319fb6f130f43feaffa058584a686c5a5ddfc324f9c2c",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-04",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave100-04",
+        "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+        "files": [
+          {
+            "path": "webui/src/features/newsfeed/screens/jazz-subscriptions.test.tsx",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "e336b37e4f8196890a6ea158d7494f9e8af6d85058096b61ec715023b196b240",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-09",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave100-09",
+        "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+        "files": [
+          {
+            "path": "docs/migration/wave100-topic/delivery-contract.md",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "3176b679ff7cf8a3cba5fd419e52757576218a5f8a44d0a596a0e7408c1b8d68",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "task_id": "wave100-11",
+      "byte_exact": true,
+      "exit": 0,
+      "files": 1,
+      "manifest": {
+        "task_id": "wave100-11",
+        "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/topic-mutation-proof.mjs",
+            "operation": "replace",
+            "baseline_sha256": "ea677035e5ea7075b0b30a289e42246799daa112a8a29c331fc8912f2b409b9d",
+            "expected_sha256": "e6279fe4176a1465fe225c11023c64b622a722d6b88585b8be5b882be473bacd",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      },
+      "worker": "worker-11",
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write"
+    }
+  ],
+  "uniqueFiles": 5
+}

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave100-01",
+  "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/topic-mutation-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "03255f0b3a47fa67cb3eea5b0bd153b55babf561bd8304cc700f105e928a80ce",
+      "expected_sha256": "ea677035e5ea7075b0b30a289e42246799daa112a8a29c331fc8912f2b409b9d",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

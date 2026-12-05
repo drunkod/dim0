@@ -1,0 +1,14 @@
+{
+  "task_id": "wave100-04",
+  "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+  "files": [
+    {
+      "path": "webui/src/features/newsfeed/screens/jazz-subscriptions.test.tsx",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "e336b37e4f8196890a6ea158d7494f9e8af6d85058096b61ec715023b196b240",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

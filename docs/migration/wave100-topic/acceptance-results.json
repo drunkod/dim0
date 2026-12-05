@@ -1,0 +1,56 @@
+{
+  "base": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+  "exits": {
+    "server": 0,
+    "frontend": 0,
+    "chromium": 0,
+    "helium": 0,
+    "lint": 0,
+    "typecheck": 0
+  },
+  "verifiedWorkers": 6,
+  "uniqueFiles": 5,
+  "frontendTests": 13,
+  "serverTests": 7,
+  "browser": {
+    "helium": {
+      "form": {
+        "topic": "Wave63 revised title",
+        "rawDescription": "Wave63 revised description"
+      },
+      "commandExpectedVersion": 2,
+      "commandMatchesForm": true,
+      "canonicalVersion": 3,
+      "canonicalMatchesForm": true,
+      "exactReplay": true,
+      "rendered": "Wave63 revised title\nWave63 revised description",
+      "completeJourney": true,
+      "boundarySha256": "445545760664417775578fd368d561e0e8b2c8bf83fca9b7528ad463a3e4f935"
+    },
+    "chromium": {
+      "form": {
+        "topic": "Wave63 revised title",
+        "rawDescription": "Wave63 revised description"
+      },
+      "commandExpectedVersion": 2,
+      "commandMatchesForm": true,
+      "canonicalVersion": 3,
+      "canonicalMatchesForm": true,
+      "exactReplay": true,
+      "rendered": "Wave63 revised title\nWave63 revised description",
+      "completeJourney": true,
+      "boundarySha256": "97036c0039ffa081c6c6a628f652ad07250eb972499bce568c3874d1dc84c087"
+    }
+  },
+  "rootCauseEstablished": false,
+  "productionChanged": false,
+  "freshHostedRequired": true,
+  "evidenceSha256": {
+    "helium.log": "ecd34208b04d24ac36d9928c3bb37fa53615f1889ca6a5a4135680ac537d8054",
+    "lint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "frontend.log": "2828d790188e8461a81d619be1e5f9ba55cca2b65f8b90cb2ab80c92e0f6576d",
+    "chromium.log": "7450db6f9a86ac3ea960d2eac449fc89db84afabfa44281c6370c9e4491457ab",
+    "typecheck.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "server.log": "79f588f84632e0b697f3de4041c289790e49b3b1ae6a0db5cf69d2922d0a42ff"
+  }
+}

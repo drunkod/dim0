@@ -1,0 +1,14 @@
+{
+  "task_id": "wave100-09",
+  "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+  "files": [
+    {
+      "path": "docs/migration/wave100-topic/delivery-contract.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "3176b679ff7cf8a3cba5fd419e52757576218a5f8a44d0a596a0e7408c1b8d68",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
