@@ -1,0 +1,73 @@
+--- a/webui/src/main.tsx
++++ b/webui/src/main.tsx
+@@ -8,6 +8,8 @@
+ import { RouterProvider } from '@tanstack/react-router'
+ import { registerSW } from 'virtual:pwa-register'
+ import { isTauri, isWebKitWebview } from './platform'
++import { startupMark } from './wave95-startup-marker'
++startupMark('main-imports-ready', location.pathname)
+ 
+ /**
+  * Registers the PWA service worker and keeps it up to date automatically.
+@@ -35,6 +37,7 @@
+ // with the `cursive` fallback (WebKit won't load a canvas-only font on its own).
+ preloadCanvasFonts()
+ 
++startupMark('react-render-requested', location.pathname)
+ createRoot(document.getElementById('root')!).render(
+   <StrictMode>
+     <QueryClientProvider client={queryClient}>
+--- a/webui/src/features/board/jazz/jazz-device-boards-page.tsx
++++ b/webui/src/features/board/jazz/jazz-device-boards-page.tsx
+@@ -1,4 +1,5 @@
+ import { useEffect, useRef, useState } from "react"
++import { startupMark } from "@/wave95-startup-marker"
+ import { Link, useNavigate } from "@tanstack/react-router"
+ import { useCopy } from "@/i18n"
+ import { currentJazzIdentity } from "./jazz-auth-client"
+@@ -10,6 +11,8 @@
+   const { t } = useCopy()
+   const navigate = useNavigate()
+   const local = useLocalBoards()
++  useEffect(() => { startupMark("dashboard-mounted", location.pathname) }, [])
++  useEffect(() => { if (local.ready) startupMark("dashboard-local-ready") }, [local.ready])
+   const selectedLocal = useRef(false)
+   const [session, setSession] = useState<"checking" | "signed-in" | "signed-out" | "unavailable">("checking")
+   const [error, setError] = useState(false)
+--- a/webui/src/features/local-stores.ts
++++ b/webui/src/features/local-stores.ts
+@@ -6,6 +6,7 @@
+  * calls `createLocalStores` with a SQLite-backed engine instead; every consumer
+  * that goes through `getLocalStores` is then repointed with no other change.
+  */
++import { startupMark } from "@/wave95-startup-marker"
+ import { IndexedDbEngine } from "@/features/board/persist/local/indexeddb-engine"
+ import { SqliteEngine } from "@/features/board/persist/local/sqlite-engine"
+ import { BoardRegistry } from "@/features/board/persist/local/board-registry"
+@@ -52,16 +53,19 @@
+ 
+ 
+ export const getLocalStores = async (): Promise<LocalStores> => {
++  startupMark("get-local-stores", isTauri() ? "sqlite" : "indexeddb")
+   if (singleton) return singleton
+   if (!opening) {
+     opening = openEngine()
+       .then((engine) => {
++        startupMark("local-engine-opened")
+         singleton = createLocalStores(engine)
+         return singleton
+       })
+       .catch((err) => {
+         // Don't cache a rejected open — otherwise one transient failure poisons
+         // every later call. Reset so the next getLocalStores() retries.
++        startupMark("local-engine-error", err instanceof Error ? err.message : String(err))
+         opening = null
+         throw err
+       })
+--- /dev/null
++++ b/webui/src/wave95-startup-marker.ts
+@@ -0,0 +1,4 @@
++// Only included in the disposable diagnostic source archive.
++export function startupMark(stage: string, detail = ""): void {
++  (window as Window & { __wave95Mark?: (stage: string, detail: string) => void }).__wave95Mark?.(stage, detail)
++}

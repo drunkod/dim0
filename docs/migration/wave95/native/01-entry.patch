@@ -1,0 +1,36 @@
+--- a/webui/index.html
++++ b/webui/index.html
+@@ -12,6 +12,33 @@
+     <meta name="mobile-web-app-capable" content="yes" />
+     <meta name="apple-mobile-web-app-title" content="SashAI" />
+     <title>SashAI</title>
++    <!-- Diagnostic build only. Capture resource/import errors before module evaluation. -->
++    <script>
++      (function () {
++        window.__wave95Mark = function (stage, detail) {
++          var text = String(detail || "").slice(0, 250).replace(/https?:\/\/[^\s]+/g, "[url]");
++          console.info("WAVE95_STARTUP", stage, text);
++          try {
++            if (window.__TAURI_INTERNALS__) {
++              Promise.resolve(window.__TAURI_INTERNALS__.invoke("wave95_startup_marker", {stage: stage, detail: text})).catch(function () {});
++            }
++          } catch (_) {}
++        };
++        window.addEventListener("error", function (event) {
++          var target = event.target, resource = target && (target.src || target.href);
++          if (resource && target !== window) {
++            var path = "[resource]";
++            try { path = new URL(resource, location.href).pathname; } catch (_) {}
++            window.__wave95Mark("resource-error", path);
++          } else window.__wave95Mark("javascript-error", event.message || "unknown");
++        }, true);
++        window.addEventListener("unhandledrejection", function (event) {
++          window.__wave95Mark("unhandled-rejection", event.reason && (event.reason.message || String(event.reason)));
++        });
++        document.addEventListener("DOMContentLoaded", function () { window.__wave95Mark("dom-content-loaded"); });
++        window.__wave95Mark("html-start", location.pathname);
++      })();
++    </script>
+     <script src="/config.js"></script>
+     <script>
+       // Theme bootstrap — applies stored theme + mode before React mounts so

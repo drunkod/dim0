@@ -8,17 +8,36 @@ import { redeemJazzInvite, type JazzInviteRedemption } from "./jazz-invite-lifec
  * Native Dim0 passkey entry point. The verified session and OAuth protocol
  * remain on the same origin as the Jazz API; no Patchboard app UI is needed.
  */
-const client = createAuthClient({
-  baseURL: window.location.origin,
+const makeClient = (origin: string) => createAuthClient({
+  baseURL: origin,
   basePath: "/patchboard-auth",
   plugins: [passkeyClient()],
 })
+let client: ReturnType<typeof makeClient> | undefined
+
+/** Packaged macOS Tauri has a custom-protocol origin, not the HTTP(S)
+ * same-origin Jazz backend. Importing local-board modules must not construct
+ * an unsupported auth client or pretend a remote account is signed out.
+ * Keep HTTP(S) browser/dev behavior and the existing authentication boundary. */
+function jazzHttpOrigin(): string {
+  const { protocol, origin } = window.location
+  if (protocol !== "https:" && protocol !== "http:") {
+    throw new Error("Jazz account connection is unavailable on this application origin")
+  }
+  return origin
+}
+
+function getClient(): ReturnType<typeof makeClient> {
+  const origin = jazzHttpOrigin()
+  return client ??= makeClient(origin)
+}
 
 export type JazzIdentity = { id: string; name: string; accountId: string }
 
 let identityCheck = 0
 
 export async function currentJazzIdentity(): Promise<JazzIdentity | null> {
+  jazzHttpOrigin()
   const check = ++identityCheck
   const response = await fetch("/patchboard-private/api/me", {
     credentials: "include", cache: "no-store",
@@ -38,6 +57,7 @@ export async function currentJazzIdentity(): Promise<JazzIdentity | null> {
 }
 
 export async function createJazzAccount(): Promise<JazzIdentity> {
+  const auth = getClient()
   const response = await fetch("/patchboard-private/api/registration-intent", {
     method: "POST", credentials: "include",
     headers: { "content-type": "application/json" }, body: "{}",
@@ -45,7 +65,7 @@ export async function createJazzAccount(): Promise<JazzIdentity> {
   if (!response.ok) throw new Error("Unable to create passkey registration (" + response.status + ")")
   const intent = await response.json() as { context?: string }
   if (!intent.context) throw new Error("Missing verified registration intent")
-  const result = await client.passkey.addPasskey({
+  const result = await auth.passkey.addPasskey({
     context: intent.context, createSession: true, name: "SashAI passkey",
   })
   if (result.error) throw new Error(result.error.message ?? "Passkey creation failed")
@@ -55,7 +75,7 @@ export async function createJazzAccount(): Promise<JazzIdentity> {
 }
 
 export async function signInToJazz(): Promise<JazzIdentity> {
-  const result = await client.signIn.passkey()
+  const result = await getClient().signIn.passkey()
   if (result.error) throw new Error(result.error.message ?? "Passkey sign-in failed")
   const identity = await currentJazzIdentity()
   if (!identity) throw new Error("Passkey did not establish an authenticated session")
@@ -63,7 +83,7 @@ export async function signInToJazz(): Promise<JazzIdentity> {
 }
 
 export async function signOutOfJazz(): Promise<void> {
-  const result = await client.signOut()
+  const result = await getClient().signOut()
   if (result.error) throw new Error(result.error.message ?? "Unable to sign out")
   identityCheck++
   forgetOfflineIdentity()
@@ -97,20 +117,21 @@ export function clearPendingJazzInvitation(expected?: { boardId: string; token: 
 }
 
 export async function redeemPendingJazzInvitation(): Promise<JazzInviteRedemption> {
-  return redeemJazzInvite(readPendingJazzInvitation(), async (pending) => fetch(
-    "/patchboard-private/api/join", {
+  return redeemJazzInvite(readPendingJazzInvitation(), async (pending) => {
+    jazzHttpOrigin()
+    return fetch("/patchboard-private/api/join", {
       method: "POST", credentials: "include",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ board_id: pending.boardId, token: pending.token }),
-    },
-  ), clearPendingJazzInvitation)
+    })
+  }, clearPendingJazzInvitation)
 }
 
 /** Preserve OAuth PKCE/state, but never follow caller-provided callback URLs. */
 export function continueJazzOAuth(): boolean {
   const request = new URLSearchParams(location.search)
   if (!request.has("sig") || !request.has("client_id")) return false
-  const authorize = new URL("/patchboard-auth/oauth2/authorize", location.origin)
+  const authorize = new URL("/patchboard-auth/oauth2/authorize", jazzHttpOrigin())
   for (const key of ["client_id", "redirect_uri", "response_type", "code_challenge",
     "code_challenge_method", "scope", "state", "resource", "nonce"]) {
     for (const value of request.getAll(key)) authorize.searchParams.append(key, value)

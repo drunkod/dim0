@@ -113,6 +113,8 @@ export type JazzNoteOutboxRecord = {
   mixedAfter?: string
   /** Explicit provenance for a position saved through the mixed-capable editor. */
   boundPosition?: true
+  /** Explicit subject-bound ordinary root body save; legacy body rows remain unchanged. */
+  boundBody?: true
   /** Subject-bound resize admitted by the mixed-capable editor. */
   boundSize?: true
   /** Successor of a text/resize pair (including a surviving text suffix). */

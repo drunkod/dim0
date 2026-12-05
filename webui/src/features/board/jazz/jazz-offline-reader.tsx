@@ -17,7 +17,7 @@ import { eligibleOfflineMarkdown, eligibleOfflinePosition, eligibleOfflineSize, 
 
 import { useDownloadedBoards } from "./use-downloaded-boards"
 import { OfflineConflictControls } from "./jazz-offline-conflict-controls"
-import { validConflictTextPatch,validConflictGeometryPatch,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendTitleAfterSize,canAppendPositionDraft,canAppendSizeDraft,MAX_PENDING_TITLE_DRAFTS,isTitleConflictChain,isMixedConflictSuffix,type TitleConflictChain } from "./jazz-note-outbox"
+import { validConflictTextPatch,validConflictGeometryPatch,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendBodyAfterPosition,canAppendTitleAfterSize,canAppendPositionDraft,canAppendSizeDraft,MAX_PENDING_TITLE_DRAFTS,isTitleConflictChain,isMixedConflictSuffix,type TitleConflictChain } from "./jazz-note-outbox"
 
 /** Use the original shape/edge conversion and renderer in an isolated,
  * disposable store. Do not mount live custom-node code or any editing hooks. */
@@ -138,14 +138,13 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const entry=noteEntries.at(-1),hasConflict=noteEntries.some(row=>row.state==="conflict")
   const positionEntry=noteEntries.find(row=>"position" in row.patch)
   const sizeEntry=noteEntries.find(row=>"size" in row.patch)
-  const content=entity.payload.content as {markdown?:unknown}|undefined
   const position=readOfflineNotePosition(entity.payload)
   const size=readOfflineNoteSize(entity.payload)
-  const body=entry&&"content_markdown" in entry.patch&&!("label_markdown" in entry.patch)?entry.patch.content_markdown:(typeof content?.markdown==="string"?content.markdown:"")
   const offlineWritable=!online&&entries!==null&&record.snapshot.public_read!==true&&["owner","member"].includes(record.snapshot.role??"")
-  const canEdit=offlineWritable&&!entry
-  const canMarkdown=canEdit&&eligibleOfflineMarkdown(entity)
   const effective=offlineSavedText(entity,noteEntries)
+  const body=effective.body
+  const bodyMixedEligible=eligibleOfflineTitle(entity)&&eligibleOfflinePosition(entity)
+  const canMarkdown=offlineWritable&&eligibleOfflineMarkdown(entity)&&(!entry||bodyMixedEligible&&canAppendBodyAfterPosition(scope,entity.id,entity.version,noteEntries))
   const title=effective.title
   const canRename=offlineWritable&&eligibleOfflineTitle(entity)&&title!==null&&
     (!entry||canAppendTitleDrafts(scope,entity.id,entity.version,noteEntries)||
@@ -164,10 +163,10 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const validMove=!!position&&x.trim()!==""&&y.trim()!==""&&Number.isFinite(next.x)&&Number.isFinite(next.y)&&
     Math.abs(next.x)<=1e6&&Math.abs(next.y)<=1e6&&(next.x!==position.x||next.y!==position.y)
   const save=async()=>{
-    if(saving||editing==="markdown"&&!canMarkdown||editing==="title"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validRename)||editing==="title-body"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validPair)||editing==="position"&&(!offlineWritable||!eligibleOfflinePosition(entity)||!validMove)||editing==="size"&&(!offlineWritable||!eligibleOfflineSize(entity)||!validResize)||!editing)return
+    if(saving||editing==="markdown"&&(!offlineWritable||!eligibleOfflineMarkdown(entity))||editing==="title"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validRename)||editing==="title-body"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validPair)||editing==="position"&&(!offlineWritable||!eligibleOfflinePosition(entity)||!validMove)||editing==="size"&&(!offlineWritable||!eligibleOfflineSize(entity)||!validResize)||!editing)return
     setSaving(true);setError(false)
     try{
-      const saved=editing==="markdown"?await saveOfflineMarkdown(record,scope,entity.id,draft):editing==="title"?await saveOfflineTitle(record,scope,entity.id,draft,predecessor):editing==="title-body"?await saveOfflineTitleBody(record,scope,entity.id,draft,bodyDraft,predecessor):editing==="position"?await saveOfflinePosition(record,scope,entity.id,next,predecessor):await saveOfflineSize(record,scope,entity.id,nextSize,predecessor)
+      const saved=editing==="markdown"?await saveOfflineMarkdown(record,scope,entity.id,draft,predecessor):editing==="title"?await saveOfflineTitle(record,scope,entity.id,draft,predecessor):editing==="title-body"?await saveOfflineTitleBody(record,scope,entity.id,draft,bodyDraft,predecessor):editing==="position"?await saveOfflinePosition(record,scope,entity.id,next,predecessor):await saveOfflineSize(record,scope,entity.id,nextSize,predecessor)
       if(sameOfflineIdentity(scope,readOfflineIdentity())){onSaved(saved);setEditing(null);setPredecessor(undefined)}
     }catch{setError(true)}
     finally{setSaving(false)}
@@ -180,13 +179,13 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
     {offlineWritable&&noteEntries.length>=MAX_PENDING_TITLE_DRAFTS&&!hasConflict&&<p role="status">{t("Offline draft limit reached ({{count}}). Reconnect before saving another edit.",{count:MAX_PENDING_TITLE_DRAFTS})}</p>}
     {positionEntry&&"position" in positionEntry.patch&&<p className="select-text">{t("Draft position: {{x}}, {{y}}",{x:String(positionEntry.patch.position.x),y:String(positionEntry.patch.position.y)})}</p>}
     {noteEntries.length===2&&noteEntries[1].mixedAfter!==undefined&&<ol className="list-decimal pl-5">
-      {noteEntries.map((row,index)=><li key={row.id}>{t(index===0?"First saved draft":"Second saved draft")}: {t("position" in row.patch?"Move offline note":"size" in row.patch?"Resize offline note":"Edit title and body")}</li>)}
+      {noteEntries.map((row,index)=><li key={row.id}>{t(index===0?"First saved draft":"Second saved draft")}: {t("position" in row.patch?"Move offline note":"size" in row.patch?"Resize offline note":row.boundBody?"Edit offline Markdown":"Edit title and body")}</li>)}
     </ol>}
     {sizeEntry&&"size" in sizeEntry.patch&&<p className="select-text">{t("Draft size: {{width}}, {{height}}",{width:String(sizeEntry.patch.size.width),height:String(sizeEntry.patch.size.height)})}</p>}
     {!editing&&<div className="flex flex-wrap gap-2">
       {canRename&&title!==null&&<Button variant="outline" onClick={()=>{setPredecessor(entry?structuredClone(noteEntries):undefined);setDraft(title);setEditing("title");setError(false)}}>{t("Rename")}</Button>}
       {canRename&&title!==null&&<Button variant="outline" onClick={()=>{setPredecessor(entry?structuredClone(noteEntries):undefined);setDraft(title);setBodyDraft(effective.body);setEditing("title-body");setError(false)}}>{t("Edit title and body")}</Button>}
-      {canMarkdown&&<Button variant="outline" onClick={()=>{setDraft(body);setEditing("markdown");setError(false)}}>{t("Edit offline Markdown")}</Button>}
+      {canMarkdown&&<Button variant="outline" onClick={()=>{setPredecessor(bodyMixedEligible?structuredClone(noteEntries):undefined);setDraft(body);setEditing("markdown");setError(false)}}>{t("Edit offline Markdown")}</Button>}
       {canMove&&position&&<Button variant="outline" onClick={()=>{setPredecessor(structuredClone(noteEntries));setX(String(position.x));setY(String(position.y));setEditing("position");setError(false)}}>{t("Move offline note")}</Button>}
       {canResize&&size&&<Button variant="outline" onClick={()=>{setPredecessor(structuredClone(noteEntries));setWidth(String(size.width));setHeight(String(size.height));setEditing("size");setError(false)}}>{t("Resize offline note")}</Button>}
     </div>}
@@ -201,7 +200,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
       <Button variant="outline" disabled={saving||!validPair} onClick={()=>void save()}>{t("Save offline draft")}</Button>
       {error&&<p role="alert">{t("Could not save offline draft. Your text is retained in the editor.")}</p>}
     </div>}
-    {editing==="markdown"&&canMarkdown&&<div className="grid gap-2">
+    {editing==="markdown"&&offlineWritable&&eligibleOfflineMarkdown(entity)&&<div className="grid gap-2">
       <textarea aria-label={t("Offline Markdown draft")} value={draft} maxLength={16000} onChange={event=>setDraft(event.target.value)} className="min-h-40 w-full rounded-md border bg-background p-2"/>
       <Button variant="outline" disabled={saving||draft===body} onClick={()=>void save()}>{t("Save offline draft")}</Button>
       {error&&<p role="alert">{t("Could not save offline draft. Your text is retained in the editor.")}</p>}

@@ -1,0 +1,257 @@
+{
+  "base": "147784ed94a4f3375900e173bfe4d2bc8dd9f8a7",
+  "deliveryMain": "00ae87af2170dd6cc905b4de008468632a7fd4f4",
+  "verifiedWorkers": 12,
+  "uniqueFiles": 18,
+  "testFiles": 15,
+  "testsPassed": 285,
+  "testsSkipped": 1,
+  "newBodyPositionTestsPassed": 18,
+  "authOriginTestsPassed": 3,
+  "exits": {
+    "native-build": 126,
+    "native-build-rerun": 0,
+    "native": 1,
+    "native-fixed-build": 0,
+    "native-fixed": 1,
+    "focused": 0,
+    "regression": 0,
+    "typecheck-final": 0,
+    "lint": 0,
+    "helium": 1,
+    "helium-web": 0
+  },
+  "native": {
+    "beforeTables": 0,
+    "afterTables": 14,
+    "firstJavaScriptFailure": "BetterAuthError: Invalid base URL: tauri://localhost",
+    "afterDashboardReady": true,
+    "afterSqliteInvocationsComplete": true,
+    "localBoardRestart": false,
+    "foregroundWindowQualified": false,
+    "packagedSignedInTransport": false,
+    "cleanDisposableIdentity": true,
+    "initial": {
+      "bundle": "com.sashai.wave82.b4bb5b45bfb64d7881c4def100518430",
+      "architecture": "Mach-O 64-bit executable arm64",
+      "stages": [
+        {
+          "stage": "prelaunch",
+          "database": {
+            "exists": false
+          }
+        },
+        {
+          "stage": "process-launch",
+          "pid": 6031
+        },
+        {
+          "stage": "activation",
+          "passed": false,
+          "error": "activate: Disposable app is not frontmost"
+        },
+        {
+          "stage": "usable-native-window",
+          "passed": false,
+          "error": "snapshot: No uniquely accessible native AXWindow with geometry",
+          "conditions": {
+            "window": false,
+            "frontmost": false,
+            "newBoard": false,
+            "minimize": false
+          },
+          "database": {
+            "exists": true,
+            "tables": [],
+            "counts": {}
+          }
+        },
+        {
+          "stage": "cleanup",
+          "passed": true
+        }
+      ],
+      "localRestart": false,
+      "firstFailure": "usable-native-window"
+    },
+    "corrected": {
+      "bundle": "com.sashai.wave82.4c1c033a57804954891c5609ead3b791",
+      "architecture": "Mach-O 64-bit executable arm64",
+      "stages": [
+        {
+          "stage": "prelaunch",
+          "database": {
+            "exists": false
+          }
+        },
+        {
+          "stage": "process-launch",
+          "pid": 7264
+        },
+        {
+          "stage": "activation",
+          "passed": false,
+          "error": "activate: Disposable app is not frontmost"
+        },
+        {
+          "stage": "usable-native-window",
+          "passed": false,
+          "error": "snapshot: No uniquely accessible native AXWindow with geometry",
+          "conditions": {
+            "window": false,
+            "frontmost": false,
+            "newBoard": false,
+            "minimize": false
+          },
+          "database": {
+            "exists": true,
+            "tables": [
+              "boards",
+              "chat_messages",
+              "chats",
+              "chunks",
+              "documents",
+              "jazz_board_replicas",
+              "jazz_note_outbox",
+              "memories",
+              "mini_app_state",
+              "oplog",
+              "snapshot_meta",
+              "snapshots",
+              "sync_meta",
+              "views"
+            ],
+            "counts": {
+              "boards": 0,
+              "oplog": 0,
+              "snapshots": 0
+            }
+          }
+        },
+        {
+          "stage": "cleanup",
+          "passed": true
+        }
+      ],
+      "localRestart": false,
+      "firstFailure": "usable-native-window"
+    }
+  },
+  "offline": {
+    "versions": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "sameNote": true,
+    "competingTitlePreserved": true,
+    "onlyRemainingOperation": true,
+    "exactReplay": true,
+    "queueEmpty": true,
+    "cancelPreserved": true,
+    "profileRestarts": 2
+  },
+  "web": {
+    "boardId": "01a24731-3c4d-7dc0-97a8-0ee6aec004e7",
+    "entityId": "d020d451-c0c0-4034-98a0-a0e8133a3f67",
+    "version": 1,
+    "writer": "b512d095-be22-4967-b394-3eb032d61359",
+    "source": "https://example.com/wave95-controlled",
+    "title": "Wave95 saved web result",
+    "body": "Controlled Wave95 page evidence\n\n[Fixture source](https://example.com/wave95-controlled)",
+    "unconfiguredHidden": true,
+    "cancelNoServiceOrCanvasWrite": true,
+    "confirmedCalls": [
+      "search",
+      "fetch"
+    ],
+    "oneNativeWrite": true,
+    "canonicalReload": true,
+    "citationPreserved": true,
+    "threadPersisted": true,
+    "scriptedProvider": true,
+    "liveProvider": false,
+    "independent": {
+      "independentViewer": true,
+      "readOnlyOAuth": true,
+      "sameId": true,
+      "sameVersion": true,
+      "sameWriter": true,
+      "canonicalExact": true,
+      "viewerReload": true,
+      "sourceVisible": true
+    },
+    "modelCalls": [
+      {
+        "phase": "plain",
+        "round": 1
+      },
+      {
+        "phase": "deny",
+        "round": 1
+      },
+      {
+        "phase": "deny",
+        "round": 2
+      },
+      {
+        "phase": "allow",
+        "round": 1
+      },
+      {
+        "phase": "allow",
+        "round": 2
+      },
+      {
+        "phase": "allow",
+        "round": 3
+      },
+      {
+        "phase": "allow",
+        "round": 4
+      }
+    ],
+    "capabilityReads": [
+      {
+        "configured": false,
+        "accountScoped": false
+      },
+      {
+        "configured": false,
+        "accountScoped": true
+      },
+      {
+        "configured": true,
+        "accountScoped": false
+      },
+      {
+        "configured": true,
+        "accountScoped": true
+      },
+      {
+        "configured": true,
+        "accountScoped": true
+      },
+      {
+        "configured": true,
+        "accountScoped": false
+      }
+    ]
+  },
+  "provider": {
+    "live": false,
+    "originalSignedInRuntimeEstablished": false
+  },
+  "evidenceSha256": {
+    "native-evidence/native.stderr": "acf293591b2211f1e01fa715bd35b3d217c3efb4e2504974a9188f38c61f8ce5",
+    "native-evidence/native-startup-result.json": "9eb6e95f2e8033b39344f45bf8e35d02a6f0e46ace88791c4ee29f00c53e406f",
+    "native-fixed-evidence/native.stderr": "ae294d903bd3fb22b09d9d34ecd675c0bd6511145fa48ebd69e5b4ada4d4e8d7",
+    "native-fixed-evidence/native-startup-result.json": "8dff856a6e58c8aa5a4050fe35fe0cec88a25b1adc7b40e440f0b67b6c2a0f5a",
+    "regression.log": "2544d3ed2f5c63e8c7e6caf45b8ed2090be8deadc2a56d08f4fbbcd5f2681976",
+    "helium.log": "a3757ae6790b04510fb6ff3f83f3c827c7e7023d647fce23216c8ed286fd4150",
+    "helium-evidence/wave95-body-position-apply-result.json": "0ccda1ef5f5fa16e5ce0404ce6365f8563904d9ee9d2a76872698b6a9a638139",
+    "helium-web.log": "b1f099b4635d72d79ecf1ffe80e4a211a3c9455811de18b18898dc938876753a",
+    "helium-web-evidence/wave95-web-result.json": "729fc153eec1b0c67e034330cca17a3a8b2c83638ef89ee6c4cbf0274c77b689"
+  }
+}
