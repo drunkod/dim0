@@ -2,6 +2,19 @@
 
 In-flight work, phased plans, and durable engineering follow-ups. Sourced from code markers, recent PR reviews, and design drafts — this **drifts**; verify against the codebase. Terminology is in [`architecture.md`](./architecture.md).
 
+## Strategic workstream — native AI chat and external MCP parity
+
+**North star — one board capability contract, two AI entry points.** Embedded chat and an authorized external MCP client reach the same typed operations against canonical Jazz data. The browser remains the native conversational runtime; the external client owns its own inference. Do not revive the legacy server-agent runtime or export private credentials.
+
+**Verified delivery baseline:** [main bd7aff63](https://github.com/drunkod/dim0/commit/bd7aff63fe1e939ad29f0b6f4763d9bbc6704079), after #224–#227. The native Jazz assistant, scoped context and typed writes have been restored; the standard discovery proof inventories 27 paired tools, mapped list_boards context and five explicit raw/legacy MCP-only tools. See [current paired inventory](./mcp/current-parity-inventory.md) and [conditional/private/service inventory](./mcp/conditional-parity-inventory.md). Counts are profile-specific, not a parity percentage.
+
+- **Delivered bounded slices:** native Jazz agent (#61), restored original chat presentation (#82), board-scoped conversation continuity (Wave93/96), note, folder, layout, applet, diagram, document and revision operations; see the linked inventory and Wave92/101 acceptance. Existing scripted-provider rehearsals verify real Jazz writes/readback, not live inference.
+- **Completed experiment:** [#60](https://github.com/drunkod/dim0/issues/60) original opt-in M0/M1 single-process two-tool external MCP observation. [#226](https://github.com/drunkod/dim0/pull/226) merged as d8b4624af9c71bd1ad423d565680e9bb37a1984f after 72/72 hosted checks, including the [disconnect/drain/reconnect job](https://github.com/drunkod/dim0/actions/runs/47554317577/job/145780946664). No board-wide lock or automatic grant changes. M2 and broader instrumentation remain follow-on scope.
+- **P0 remaining:** [#59](https://github.com/drunkod/dim0/issues/59) and [#57](https://github.com/drunkod/dim0/issues/57) live authorized model edit and independent MCP readback after reload; [acceptance gate](./mcp/live-provider-acceptance.md). A scripted response does not satisfy this gate.
+- **Continuous parity:** complete the inventory of active manual UI/chat and every conditional profile; retain role, consent, version/receipt, identity and Jazz authority. Classify client-owned, retired, unavailable and intentionally excluded capabilities with explicit product decisions. Compare canonical results, not tool names or prose. No unclassified gaps or unapproved exception claims.
+
+Historical December 1 baseline and engineering design (retained for provenance, not current implementation instructions): [capability parity audit](./mcp/chat-capability-parity.md), [native assistant and external-control sprint handoff](./mcp/native-assistant-mcp-control-sprint.md). The pre-Jazz migration sections below retain their original scope; they are not the current Jazz runtime status.
+
 ## In-flight cutovers / migrations
 
 **North star — one agent runtime, in the browser.** The agent is migrating *entirely* to the client-side (local) engine; the server-side OpenAI-Agents runtime is being retired. End state: every chat runs the in-browser tool-calling loop against BYOK-or-managed models, and the backend keeps only the thin metered `/ai/*` proxies — no in-process agent, no `AssistantManager`/`Plan`, no server-side board writes via `AgentBoardBridge`. This is the single largest planned change in the agent domain.

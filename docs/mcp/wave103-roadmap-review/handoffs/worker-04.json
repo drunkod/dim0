@@ -1,0 +1,14 @@
+{
+  "task_id": "wave103-04",
+  "base_revision": "dcd01b26dbaf76b43bda36ffb0e54706a0a0bc9d",
+  "files": [
+    {
+      "path": "docs/mcp/live-provider-acceptance.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "eb61d2a3fa86dd304284b0501f2129a697cd637792ffdd4b46ce3b54de260c62",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

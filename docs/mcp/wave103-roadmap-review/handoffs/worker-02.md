@@ -1,0 +1,7 @@
+# Wave 102 exact implementation packet 02
+Pinned base: dcd01b26dbaf76b43bda36ffb0e54706a0a0bc9d. Issue: https://github.com/drunkod/dim0/issues/57
+Contract and acceptance: Publish exact 27-entry standard-profile mapping, mechanically extracted by architect from pinned fixture and cross-checked against active native and MCP registrations, with explicit mapped context and five raw reverse entries. No runtime discovery claims or new tests.
+Source documentation/examples: https://github.com/drunkod/dim0/blob/bd7aff63/integrations/patchboard/apps/web/test/helpers/native-assistant-proof.mjs#L39-L47; https://github.com/drunkod/dim0/issues/57
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave103-docs-q41ocreu/worker-02/expected/docs/mcp/current-parity-inventory.md docs/mcp/current-parity-inventory.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.
