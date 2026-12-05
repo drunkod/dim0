@@ -22,6 +22,8 @@ export interface FloatingIslandViewProps {
   sendControl?: ReactNode
   notice?: string
   native?: boolean
+  composerReadOnly?: boolean
+  modeControl?: ReactNode
 }
 
 
@@ -29,7 +31,7 @@ export interface FloatingIslandViewProps {
 export function FloatingIslandView({
   input, setInput, handleKeyDown, isStreaming, hasModel, hasMessageContext,
   hasActiveSurface, onOpenFullSheet, progress, attachment, settingsControl,
-  sendControl, notice, native = false,
+  sendControl, notice, native = false, composerReadOnly = false, modeControl,
 }: FloatingIslandViewProps) {
   const { t } = useCopy()
   return (
@@ -37,6 +39,7 @@ export function FloatingIslandView({
       className={cn("absolute bottom-1 left-1/2 -translate-x-1/2 z-[60] w-[min(580px,calc(100vw-4rem))] pointer-events-auto flex-col gap-1.5", native ? "flex max-md:bottom-24 max-md:w-[calc(100%-1rem)]" : "hidden md:flex")}>
       <div className={floatingAssistantFrame(isStreaming)}>
         {progress}
+        {modeControl}
         <div className='flex items-center gap-2 p-3'>
           <div className={cn(
             'flex flex-1 min-w-0 items-center gap-2',
@@ -83,6 +86,7 @@ export function FloatingIslandView({
             minRows={1}
             maxRows={4}
             disabled={isStreaming || !hasModel}
+            readOnly={composerReadOnly}
             className='flex-1 min-w-0 bg-transparent text-sm outline-none resize-none py-1 placeholder:text-muted-foreground scrollbar-thin'
           />
           {sendControl ?? <span className='shrink-0 text-sm text-muted-foreground/70 font-mono px-1 select-none hidden sm:inline'>⌘↵</span>}

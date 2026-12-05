@@ -1,0 +1,107 @@
+import {act} from "react"
+import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react"
+import {afterEach,beforeEach,describe,expect,it,vi} from "vitest"
+import {JazzBoardAssistant} from "./jazz-board-assistant"
+import {JazzObservationModeSelector} from "./jazz-observation-mode-selector"
+import {applyAccountLocale,clearAccountLocale,localeSessionEpoch} from "@/i18n"
+import {useBoardAppStore} from "@/features/board/harness/store/board-app-store"
+import {resolveJazzModel} from "./jazz-model-config"
+
+const fixtures=vi.hoisted(()=>({
+  identity:{id:"subject-a",accountId:"account-a",name:"Fixture"},
+  boardId:"board-a",model:{provider:"openai",models:{openai:"fixture-model"},keys:{openai:"fixture-key"},rememberKey:false,visionEnabled:false},
+  history:[{id:"old-user",role:"user",chatUid:"fixture",createdAt:"2026-12-05T00:00:00Z",content:{markdown:"Earlier question"},properties:{}},
+    {id:"old-answer",role:"assistant",chatUid:"fixture",createdAt:"2026-12-05T00:00:01Z",content:{markdown:"Earlier answer"},properties:{}}],
+  store:{subscribe:()=>()=>{},getSelection:()=>[]},
+  caps:{auto:false,models:[]},navigate:vi.fn(),
+}))
+vi.mock("@/features/board/harness/store/board-app-store",async()=>{
+  const {create}=await import("zustand")
+  const useBoardAppStore=create<{
+    boardId:string;boardRole:string;canEdit:boolean;chatSheetOpen:boolean;activeNodeSurface:null;rootId:null;
+    setChatSheetOpen:(open:boolean)=>void;setChromeDialog:()=>void
+  }>(set=>({boardId:fixtures.boardId,boardRole:"owner",canEdit:true,chatSheetOpen:false,activeNodeSurface:null,rootId:null,
+    setChatSheetOpen:open=>set({chatSheetOpen:open}),setChromeDialog:()=>{}}))
+  return {useBoardAppStore}
+})
+vi.mock("@/features/board/harness/canvas-store-ref",()=>({getCanvasStoreRef:()=>fixtures.store}))
+vi.mock("@/features/board/jazz/jazz-auth-client",()=>({currentJazzIdentity:vi.fn(async()=>fixtures.identity)}))
+vi.mock("@tanstack/react-router",async orig=>({...await orig<typeof import("@tanstack/react-router")>(),useNavigate:()=>fixtures.navigate}))
+vi.mock("@/features/local-stores",()=>({getLocalStores:vi.fn()}))
+vi.mock("./jazz-chat-history",async orig=>({...await orig<typeof import("./jazz-chat-history")>(),loadJazzChat:vi.fn(async()=>fixtures.history)}))
+vi.mock("./jazz-assistant-thread-api",async orig=>({...await orig<typeof import("./jazz-assistant-thread-api")>(),listJazzAssistantThreads:vi.fn(async()=>({threads:[],nextOffset:null}))}))
+vi.mock("./jazz-thread-command-journal",async orig=>({...await orig<typeof import("./jazz-thread-command-journal")>(),listPendingJazzCommands:vi.fn(async()=>[])}))
+vi.mock("./jazz-model-config",async orig=>({...await orig<typeof import("./jazz-model-config")>(),loadJazzModelSettings:()=>fixtures.model,resolveJazzModel:vi.fn(()=>null)}))
+vi.mock("./use-jazz-managed-models",()=>({useJazzManagedModels:()=>fixtures.caps}))
+vi.mock("./use-jazz-managed-turn-recovery",()=>({useJazzManagedTurnRecovery:()=>""}))
+vi.mock("./typed-data-tools",async orig=>({...await orig<typeof import("./typed-data-tools")>(),discoverTypedData:vi.fn(async()=>({}))}))
+vi.mock("./jazz-web-services",async orig=>({...await orig<typeof import("./jazz-web-services")>(),discoverJazzWebCapabilities:vi.fn(async()=>({search:[],fetch:false,preview:false}))}))
+vi.mock("./jazz-code-services",async orig=>({...await orig<typeof import("./jazz-code-services")>(),discoverJazzCodeCapabilities:vi.fn(async()=>({managed:false,byok:false}))}))
+vi.mock("./jazz-selection-actions",()=>({registerJazzSelectionRunner:()=>()=>{},runJazzSelectionAction:vi.fn()}))
+vi.mock("@/components/markdown/markdown-view",()=>({MarkdownView:({content}:{content:string})=><span>{content}</span>}))
+vi.mock("@/features/board/components/flow/copilot-sheet",()=>({CopilotSheetFrame:({open,children}:{open:boolean;children:React.ReactNode})=>open?<div>{children}</div>:null}))
+vi.mock("../components/chat/user-message",()=>({UserMessage:()=>null}))
+vi.mock("../components/chat/memory-button",()=>({MemoryButton:()=>null}))
+vi.mock("../components/chat/input-settings/message-board-context",()=>({MessageBoardContextChoiceMenu:()=>null}))
+vi.mock("../components/chat/actions/copy-answer",()=>({CopyAnswer:()=>null}))
+vi.mock("./jazz-trading-attachment",()=>({JazzTradingAttachment:()=>null}))
+vi.mock("@/features/board/jazz/jazz-board-title",()=>({maybeAutoLabelJazzBoard:vi.fn()}))
+
+const ask=()=>screen.getByRole("textbox",{name:"Ask this board"}) as HTMLTextAreaElement
+const send=()=>screen.getByRole("button",{name:"Send",exact:true}) as HTMLButtonElement
+const openDrawer=()=>act(()=>useBoardAppStore.getState().setChatSheetOpen(true))
+const ready=()=>waitFor(()=>expect(ask().disabled).toBe(false))
+describe("board assistant M0 observation experiment",()=>{
+  beforeEach(()=>{vi.clearAllMocks();clearAccountLocale();useBoardAppStore.getState().setChatSheetOpen(false)})
+  afterEach(()=>{cleanup();vi.unstubAllEnvs();clearAccountLocale()})
+  it("flag off does not render mode chrome and preserves ordinary submit path",async()=>{
+    vi.stubEnv("VITE_SASHAI_MCP_OBSERVE","0")
+    render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
+    await ready()
+    expect(screen.queryByTestId("jazz-observation-mode")).toBeNull()
+    fireEvent.change(ask(),{target:{value:"Flag-off question"}})
+    expect(send().disabled).toBe(false);fireEvent.click(send())
+    await waitFor(()=>expect(resolveJazzModel).toHaveBeenCalledTimes(1))
+  })
+  it("guards compact Enter and Send and drawer Enter/form/Send, keeps history and draft, returns explicitly",async()=>{
+    vi.stubEnv("VITE_SASHAI_MCP_OBSERVE","1")
+    render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
+    await ready()
+    expect(ask().readOnly).toBe(false)
+    const mode=screen.getByRole("button",{name:"Observe external MCP"})
+    expect(mode.getAttribute("aria-pressed")).toBe("false")
+    fireEvent.change(ask(),{target:{value:"Keep this draft"}})
+    fireEvent.click(mode)
+    expect(ask().readOnly).toBe(true);expect(ask().value).toBe("Keep this draft");expect(send().disabled).toBe(true)
+    expect(screen.getByText(/activity not monitored/)).toBeTruthy()
+    fireEvent.keyDown(ask(),{key:"Enter",code:"Enter"});fireEvent.click(send())
+    expect(resolveJazzModel).not.toHaveBeenCalled()
+    expect(useBoardAppStore.getState().canEdit).toBe(true)
+    openDrawer()
+    expect(screen.getByText("Earlier answer")).toBeTruthy()
+    expect(ask().value).toBe("Keep this draft");expect(ask().readOnly).toBe(true)
+    fireEvent.keyDown(ask(),{key:"Enter",code:"Enter"});fireEvent.click(send())
+    const form=ask().closest("form");if(!form)throw Error("Drawer composer form missing")
+    fireEvent.submit(form)
+    expect(resolveJazzModel).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button",{name:"Return to assistant"}))
+    expect(ask().readOnly).toBe(false);expect(ask().value).toBe("Keep this draft")
+    expect(send().disabled).toBe(false);fireEvent.submit(form)
+    await waitFor(()=>expect(resolveJazzModel).toHaveBeenCalledTimes(1))
+  })
+  it("selector distinguishes unavailable model and unmonitored activity, keeps focus and translates Russian",()=>{
+    const change=vi.fn(),{rerender}=render(<JazzObservationModeSelector observing={false} ready={false} busy={false} onChange={change}/>)
+    const button=screen.getByRole("button",{name:"Observe external MCP"})
+    button.focus();fireEvent.click(button);expect(change).toHaveBeenCalledWith("observe_external_mcp")
+    rerender(<JazzObservationModeSelector observing ready={false} busy={false} onChange={change}/>)
+    expect(document.activeElement).toBe(button)
+    expect(screen.getByRole("status").textContent).toContain("External activity unknown.")
+    expect(screen.getByRole("status").textContent).toContain("Native chat unavailable.")
+    act(()=>applyAccountLocale("ru-RU",1,localeSessionEpoch()))
+    expect(screen.getByRole("button",{name:"Вернуться к ассистенту"})).toBe(button)
+    expect(screen.getByRole("status").textContent).toContain("активность не отслеживается")
+    rerender(<JazzObservationModeSelector observing ready={false} busy onChange={change}/>)
+    expect((button as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(button);expect(change).toHaveBeenCalledTimes(1)
+  })
+})

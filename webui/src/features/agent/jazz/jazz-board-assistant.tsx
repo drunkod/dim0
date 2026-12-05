@@ -35,6 +35,8 @@ import {useJazzManagedModels} from "./use-jazz-managed-models"
 import {beginManagedTurnOrigin,completeManagedTurnOrigin} from "./jazz-managed-turn-origin"
 import {createJazzServiceTurnContext,type JazzServiceTurnContext} from "./jazz-service-turn-context"
 import {useJazzManagedTurnRecovery} from "./use-jazz-managed-turn-recovery"
+import {isJazzObservationEnabled,jazzObservationScopeKey,useJazzObservationMode,type JazzAssistantMode} from "./jazz-observation-mode"
+import {JazzObservationModeSelector} from "./jazz-observation-mode-selector"
 import { captureJazzViewportImage } from "./jazz-viewport-vision"
 import { isVisionBoardContextEnabled } from "../local/vision-context-flag"
 import { runAgent } from "../engine/agent-loop"
@@ -111,6 +113,10 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const [selecting,setSelecting] = useState(false)
   const selectionBusy=useRef(false)
   const [historyReady, setHistoryReady] = useState(false)
+  const {controller:observation,selected:observationSelection}=useJazzObservationMode()
+  const observationScope=historyReady&&account.current?.boardId===boardId?jazzObservationScopeKey(account.current):null
+  const observing=isJazzObservationEnabled()&&observationScope!==null&&observationSelection===observationScope
+  const isObserving=()=>observation.isObserving(account.current?.boardId===boardId?jazzObservationScopeKey(account.current):null)
   const modelScopeKey = historyReady && account.current?.boardId === boardId ? jazzModelStorageKey(account.current) : null
   const modelSettings = modelScopeKey && taggedModelSettings?.scopeKey === modelScopeKey ? taggedModelSettings.settings : emptyJazzModelSettings()
   const managedCaps=useJazzManagedModels(historyReady?account.current:null,settings)
@@ -156,6 +162,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   useEffect(() => {
     const run = ++generation.current
     let cancelled = false
+    observation.reset()
     account.current = null
     selectionEpoch.current++
     selectionBusy.current=false;setSelecting(false)
@@ -265,6 +272,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       } catch {
         if (cancelled || generation.current !== run) return
       }
+      observation.reset()
       account.current = null
       selectionEpoch.current++;updateSelectedThread(null);setThreads([]);setLegacyAvailable(false)
       threadVersions.current.clear();pendingCommands.current.clear()
@@ -285,12 +293,12 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       document.removeEventListener("visibilitychange", onVisible)
       window.removeEventListener("focus", onVisible)
     }
-  }, [boardId, role, setTaggedModelSettings])
+  }, [boardId, role, setTaggedModelSettings, observation])
 
   async function submit() {
     const question = prompt.trim()
     const store = getCanvasStoreRef()
-    if (!historyReady || recoveringCommands.current || recoveryBlocked || !role || !store || !jazzModelAvailable(modelSettings,managedCaps) || !question || active.current || selectionBusy.current) return
+    if (isObserving() || !historyReady || recoveringCommands.current || recoveryBlocked || !role || !store || !jazzModelAvailable(modelSettings,managedCaps) || !question || active.current || selectionBusy.current) return
     const scope = useBoardAppStore.getState()
     const selection = useChatStore.getState().enableMessageBoardContextSelection ? store.getSelection().map(String) : []
     const initialConversation = account.current
@@ -317,6 +325,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         checkScope()
         const identity = await currentJazzIdentity()
         if (!identity || identity.id !== conversation.subjectId || identity.accountId !== conversation.accountId) {
+          observation.reset()
           account.current = null
           setMessages([])
           setHistoryReady(false)
@@ -469,7 +478,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
 
   const ready = historyReady && !!role && jazzModelAvailable(modelSettings,managedCaps)
   useEffect(() => registerJazzSelectionRunner({
-    boardId, available: ready && canEdit && role !== "viewer" && !pending && !transforming && !activeSurface,
+    boardId, available: !observing && ready && canEdit && role !== "viewer" && !pending && !transforming && !activeSurface,
     run: async input => {
       const conversation = account.current
       const store = getCanvasStoreRef()
@@ -489,7 +498,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         if (!identity || !conversation || identity.id!==conversation.subjectId || identity.accountId!==conversation.accountId) throw new Error("Account changed")
         check()
       }
-      if (!ready || active.current || !conversation || !store || !key) throw new Error("Assistant unavailable")
+      if (observation.isObserving(conversation?jazzObservationScopeKey(conversation):null) || !ready || active.current || !conversation || !store || !key) throw new Error("Assistant unavailable")
       check()
       const current = modelSettingsRef.current
       const llm = current?.scopeKey === jazzModelStorageKey(conversation) ? resolveJazzModel(current.settings,{scope:conversation,capabilities:managedCaps,verify}) : null
@@ -506,15 +515,23 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         if (alive.current) setTransforming(false)
       }
     },
-  }), [boardId, ready, role, canEdit, pending, transforming, activeSurface, managedCaps])
+  }), [boardId, ready, role, canEdit, pending, transforming, activeSurface, managedCaps, observing, observation])
 
-  const sendDisabled = pending || transforming || selecting || recoveringCommands.current || recoveryBlocked || !!(selectedThread && pendingCommands.current.has(selectedThread)) || !ready || !prompt.trim()
+  const sendDisabled = observing || pending || transforming || selecting || recoveringCommands.current || recoveryBlocked || !!(selectedThread && pendingCommands.current.has(selectedThread)) || !ready || !prompt.trim()
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
       event.preventDefault()
       if (!sendDisabled) void submit()
     }
   }
+  const modeBusy=pending||transforming||selecting||recoveringCommands.current||recoveryBlocked||!!diagramRecovery||!historyReady
+  const changeMode=(next:JazzAssistantMode)=>{
+    if(!alive.current||!observationScope||account.current?.boardId!==boardId||
+      jazzObservationScopeKey(account.current)!==observationScope)return
+    observation.change(observationScope,next,modeBusy||active.current||selectionBusy.current)
+  }
+  const modeControl=isJazzObservationEnabled()&&observationScope?<JazzObservationModeSelector
+    observing={observing} ready={ready} busy={modeBusy} onChange={changeMode}/>:undefined
   const lastAssistant = [...messages].reverse().find(m => m.role === "assistant")
   const precedingUser = lastAssistant && [...messages.slice(0, messages.indexOf(lastAssistant))].reverse().find(m => m.role === "user")
   const settingsButton = <button type="button" disabled={pending || transforming || selecting}
@@ -536,7 +553,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     const scope=useBoardAppStore.getState(), store=getCanvasStoreRef(), conversation=account.current
     const pendingKey=conversation ? diagramPendingKey(jazzChatKey(conversation),messageId,kind) : undefined
     const retry=kind!=="Notify"&&!!pendingKey&&hasPendingJazzDiagram(pendingKey)
-    if(active.current||!store||!conversation||!scope.canEdit||!role||role==="viewer"||(kind!=="Notify"&&!ready&&!retry))return
+    if(active.current||!store||!conversation||!scope.canEdit||!role||role==="viewer"||(kind!=="Notify"&&(isObserving()||(!ready&&!retry))))return
     if(confirmation&&(confirmation.chatKey!==jazzChatKey(conversation)||confirmation.rootId!==scope.rootId)){
       setDiagramRecovery(null)
       toast.error(t("Board context changed"))
@@ -589,7 +606,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const responseActions = (text: string, messageId:string, compact = false) => <div className={cn("flex items-center gap-1", compact ? "flex-col" : "flex-row")}>
     <CopyAnswer answer={text} compact={compact} />
     {([{ label: "Notify", Icon: NotebookIcon }, { label: "Mapify", Icon: TreeMapIcon }, { label: "Schemify", Icon: SchemaMapIcon }] as const).map(({ label, Icon }) =>
-      <button key={label} type="button" disabled={!canEdit || !historyReady || role==="viewer" || pending || transforming || (label!=="Notify"&&!ready&&!(account.current&&hasPendingJazzDiagram(diagramPendingKey(jazzChatKey(account.current),messageId,label))))} aria-label={t(label)} title={t(label)} onClick={()=>void transform(label,text,messageId)}
+      <button key={label} type="button" disabled={!canEdit || !historyReady || role==="viewer" || pending || transforming || (label!=="Notify"&&(observing||(!ready&&!(account.current&&hasPendingJazzDiagram(diagramPendingKey(jazzChatKey(account.current),messageId,label))))))} aria-label={t(label)} title={t(label)} onClick={()=>void transform(label,text,messageId)}
         className={cn("flex items-center justify-center gap-2 rounded-md text-muted-foreground hover:bg-accent disabled:opacity-40", compact ? "size-8" : "text-xs p-1")}>
         <Icon className="size-4 shrink-0" strokeWidth={2} />
         {!compact && t(label)}
@@ -617,8 +634,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   }}/>
   return <>
     {!open && <FloatingIslandView native
-      input={prompt} setInput={setPrompt} handleKeyDown={handleKeyDown}
+      input={prompt} setInput={value=>{if(!isObserving())setPrompt(value)}} handleKeyDown={handleKeyDown}
       isStreaming={pending} hasModel={ready} hasMessageContext={includeSelection&&selected > 0}
+      composerReadOnly={observing} modeControl={modeControl}
       hasActiveSurface={!!activeSurface} onOpenFullSheet={() => setOpen(true)}
       progress={progress} attachment={<>{selected>0&&<MessageBoardContextChoiceMenu compact disabled={pending||transforming}/>}{attachment}</>} settingsControl={settingsButton}
       notice={!pending && visibleNotice ? t(visibleNotice) : undefined}
@@ -761,13 +779,14 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
           {progress}
         </div>
         <div className="mt-auto px-4 pb-4">
+          {modeControl}
           <form onSubmit={e => { e.preventDefault(); if (!sendDisabled) void submit() }}
             className="rounded-2xl relative flex flex-col text-card-foreground text-base p-3 gap-2 border bg-card backdrop-blur-md backdrop-saturate-150 supports-[backdrop-filter]:bg-card/70 shadow-md border-border focus-within:border-secondary-foreground/50 focus-within:ring-4 focus-within:ring-secondary-foreground/10">
             <div className="flex items-start gap-2">
               <span className="mt-1 shrink-0 rounded bg-secondary px-2 py-0.5 font-mono text-xs text-secondary-foreground">{activeSurface ? "@page" : "@board"}</span>
               <TextareaAutosize aria-label={t("Ask this board")} placeholder={t(ready ? "Ask about this board, or give a task…" : "Set a model key to start")}
-                minRows={1} maxRows={15} disabled={!ready || pending} value={prompt}
-                onChange={e => setPrompt(e.target.value)} onKeyDown={handleKeyDown}
+                minRows={1} maxRows={15} disabled={!ready || pending} readOnly={observing} value={prompt}
+                onChange={e => {if(!isObserving())setPrompt(e.target.value)}} onKeyDown={handleKeyDown}
                 className="flex-1 min-w-0 resize-none border-none outline-none bg-transparent text-base" />
             </div>
             <div className="flex items-center justify-between gap-3">

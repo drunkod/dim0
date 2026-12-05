@@ -1,0 +1,10 @@
+# Wave 80 / 08-activity-tracker-regressions
+Issues: https://github.com/drunkod/dim0/issues/60
+Pinned local baseline 3afaf5b626452ef53d8d3a28e15399e1bff285cc.
+Specification: docs/migration/wave80/contract.md. Precedent: https://github.com/drunkod/dim0/issues/60 ; docs/mcp/jazz-assistant-parity-audit.md ; docs/migration/wave79/contract.md ; docs/migration/wave79/acceptance.md.
+Use synthetic verified caller fixture only. Assert no observation before admission; independently overlapping handle lifetime, successful/replayed/failed/uncertain classifications, board isolation and exact idempotent close. Stale open handle remains bounded/unknown not idle or silently dropped; second call active count remains known, late exact completion accepted, uncertainty latched until stale empty record expiration; new epoch starts unknown; out-of-order and foreign observations rejected. Overflow marks unknown or no record; no active eviction. Telemetry begin/complete/close/classify errors preserve original returned object/error and exactly one underlying execution. Register in required integration via packet 10. No actual MCP grant or new permissions.
+All source bytes are architect-authored. Copy only the listed files exactly. Your current directory is already the packet. Do not run pwd, ls, path probes, other preliminary commands, build, test, edit, design, commit, push, access credentials or external services. Execute only these literal commands, stopping on nonzero. The integrator independently verifies every digest.
+/bin/mkdir -p output/integrations/patchboard/apps/server/test
+/bin/cp expected/integrations/patchboard/apps/server/test/assistant-observation-activity.test.mjs output/integrations/patchboard/apps/server/test/assistant-observation-activity.test.mjs
+/usr/bin/cmp expected/integrations/patchboard/apps/server/test/assistant-observation-activity.test.mjs output/integrations/patchboard/apps/server/test/assistant-observation-activity.test.mjs
+/usr/bin/shasum -a 256 output/integrations/patchboard/apps/server/test/assistant-observation-activity.test.mjs

@@ -1,0 +1,135 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-observation-mode-state",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-observation-mode.ts",
+          "sha256": "204e481db1ad21341672e1bee8db5d2791193a46c3e7d9d2e5da4ed4718662fd"
+        }
+      ]
+    },
+    {
+      "name": "02-board-assistant-integration",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-board-assistant.tsx",
+          "sha256": "278dac8a03c309183aa0e419daba05cdca3319b4d74017ca92c869a4a0925532"
+        }
+      ]
+    },
+    {
+      "name": "03-accessible-mode-selector",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-observation-mode-selector.tsx",
+          "sha256": "4a582347b200a0eec337ce1266b1ad3e2ea91171edc926b909dfbf2b8133f4e8"
+        },
+        {
+          "path": "webui/src/features/board/components/flow/floating-assistant/floating-island-view.tsx",
+          "sha256": "3f734ec149435eabb7fbce010c96511d9d704e275890ef9ac6f44c2c80936072"
+        }
+      ]
+    },
+    {
+      "name": "04-english-russian-copy",
+      "exit": 0,
+      "verified": false,
+      "files": [],
+      "blocked": true,
+      "launches": 2,
+      "reason": "Both unchanged workspace-write attempts refused before producing any file. No alternate execution or permission change."
+    },
+    {
+      "name": "05-component-regressions",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-observation-mode.test.ts",
+          "sha256": "73ae879a0cdb5ee3db589f0e66725eb3aea0d034591b3d5091fcd07b68e5b0d7"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-board-observation.test.tsx",
+          "sha256": "f7c4851ef334c72a442dfc5ca1cd87b2a1f787e42a408fdf802119ea9c44eb6e"
+        }
+      ]
+    },
+    {
+      "name": "06-helium-observation-acceptance",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+          "sha256": "ecc04907cc439447a894b8cc9c37791c402a8c8f2420c112443526e8910f1562"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave80-observation-mode-proof.mjs",
+          "sha256": "08303c27b879fc2e312d75e16057068d036111566a65d4f3d84d170d0592b7e9"
+        }
+      ]
+    },
+    {
+      "name": "07-local-activity-tracker",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave80-activity-tracker.ts",
+          "sha256": "e5d8361936f6724522319064125ee2a4ffca17e3cfcd47261443d1d416f0f313"
+        }
+      ]
+    },
+    {
+      "name": "08-activity-tracker-regressions",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/assistant-observation-activity.test.mjs",
+          "sha256": "fcef33db3c29bbf353e07fa4c12c796a897f568ed1f89dd997c692959038a2f9"
+        }
+      ]
+    },
+    {
+      "name": "09-queue-reconciliation",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "docs/migration/wave80/release-queue.md",
+          "sha256": "c667df0c1f15af0aec34e54d38e06ee96048af3a252c31326149df45e0d74866"
+        }
+      ]
+    },
+    {
+      "name": "10-migration-correction-and-qualification",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/package.json",
+          "sha256": "2db5546ec13dc2687e97ba7f38b4a9a6bcdb521cd4576b8188d85f05bc98bb46"
+        },
+        {
+          "path": "docs/migration/wave80/contract.md",
+          "sha256": "84e19c09b60cd74f9e5915302934c5e69ad0e160e44ed2b312ad478f7dd6f124"
+        },
+        {
+          "path": "docs/migration/wave80/qualify-reconciled-migrations.sh",
+          "sha256": "1f28f73f72e5c768cc875d1465c042aafee9c709543b4f24f34a6840e3f4cb8a"
+        }
+      ]
+    }
+  ],
+  "verifiedOutputs": 14
+}

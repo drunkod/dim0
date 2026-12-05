@@ -1,0 +1,3 @@
+2db5546ec13dc2687e97ba7f38b4a9a6bcdb521cd4576b8188d85f05bc98bb46  output/integrations/patchboard/package.json
+84e19c09b60cd74f9e5915302934c5e69ad0e160e44ed2b312ad478f7dd6f124  output/docs/migration/wave80/contract.md
+1f28f73f72e5c768cc875d1465c042aafee9c709543b4f24f34a6840e3f4cb8a  output/docs/migration/wave80/qualify-reconciled-migrations.sh
