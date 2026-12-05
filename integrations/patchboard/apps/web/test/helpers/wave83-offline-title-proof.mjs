@@ -84,7 +84,7 @@ export async function offlineTitleProof({owner,browser,board,origin,api,save,evi
     await navigateStyled(page,boardUrl);
     for(const [id,title,body,x] of [[successfulId,successfulTitle,successfulBody,40],[conflictId,conflictTitle,conflictBody,400]]){
       const response=await api(page,"canvas/create",{board_id:board,kind:"node",payload:{id,graphUid:board,type:"note",version:1,label:{markdown:title},content:{markdown:body},style:{type:"rectangle"},properties:{nodePosition:{type:"position",position:{x,y:40}},nodeSize:{type:"size",size:{width:320,height:180}}}}});
-      assert.equal(response.status,200,JSON.stringify(response));
+      assert.equal(response.status,201,JSON.stringify(response));
     }
     const original=await read(page,successfulId),conflictOriginal=await read(page,conflictId);
     assert.equal(original.version,1);assert.equal(conflictOriginal.version,1);

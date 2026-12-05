@@ -147,8 +147,23 @@
           "sha256": "c6ae986cd1947e9c5ac290ec00b8fbaf6782ae0f145deb29157aaffb97315435"
         }
       ]
+    },
+    {
+      "name": "11-type-and-http-fixture-correction",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/use-jazz-canvas-sync.test.tsx",
+          "sha256": "e063299eb4c85c9512e011ed0db8406e236385ab164da3abd1b617e862c50d00"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave83-offline-title-proof.mjs",
+          "sha256": "53a9f9b7ef08ceb4f6c9b83cfc6aaa7759638f999870610af813ebe0f5d0e28a"
+        }
+      ]
     }
   ],
-  "verifiedOutputs": 19,
+  "verifiedOutputs": 21,
   "distinctFinalPaths": 19
 }

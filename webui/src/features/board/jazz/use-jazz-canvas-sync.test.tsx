@@ -140,7 +140,7 @@ describe("useJazzCanvasSync", () => {
     await vi.waitFor(()=>expect(callbacks.roles.at(-1)).toBe("owner"))
     expect(patchJazzCanvasMarkdown).toHaveBeenCalledExactlyOnceWith(BOARD_ID,NOTE_ID,3,saved.requestId,saved.patch,ACCOUNT_ID)
     expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
-    expect(store.getNode(asNodeId(NOTE_ID))?.data?.label).toEqual({markdown:"Renamed"})
+    expect((store.getNode(asNodeId(NOTE_ID))?.data as {label?:unknown}|undefined)?.label).toEqual({markdown:"Renamed"})
   })
   it("retains a title draft on viewer downgrade without sending any patch",async()=>{
     const queue=new JazzNoteOutbox(engine),scope={subjectId:identity.id,accountId:ACCOUNT_ID,boardId:BOARD_ID}
@@ -150,7 +150,7 @@ describe("useJazzCanvasSync", () => {
     await vi.waitFor(async()=>expect(await queue.list(scope)).toEqual([{...saved,state:"conflict"}]))
     expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
     expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
-    expect(store.getNode(asNodeId(NOTE_ID))?.data?.label).toEqual({markdown:"Note"})
+    expect((store.getNode(asNodeId(NOTE_ID))?.data as {label?:unknown}|undefined)?.label).toEqual({markdown:"Note"})
   })
 
   it("retries a rejected identity initialization and drains only that account", async () => {
