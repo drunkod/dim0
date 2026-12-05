@@ -1,0 +1,7 @@
+# Wave 94 exact implementation packet 05
+Pinned base: dede617dbfb0619aecf698981c2466283962efb4. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Reuse actual Wave93 competing Editor, offline restart, stale successor, Cancel, Apply, real commit/lost receipt/restart and exact replay. Replace move with size only, assert dimensions in current/proposed review, boundSize/mixedSize markers, immutable position/body and final size/version.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; docs/migration/wave93/acceptance.md; offline-size-proof.mjs and wave93-mixed-apply-proof.mjs
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave94-d121qhhn/worker-05/expected/integrations/patchboard/apps/web/test/helpers/wave94-mixed-size-proof.mjs integrations/patchboard/apps/web/test/helpers/wave94-mixed-size-proof.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

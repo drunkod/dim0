@@ -112,6 +112,9 @@ import {offlineOrderedSequenceProof} from "./helpers/wave89-ordered-sequence-pro
 import {offlineMixedSequenceProof} from "./helpers/wave92-mixed-sequence-proof.mjs";
 import {offlineMixedApplyProof} from "./helpers/wave93-mixed-apply-proof.mjs";
 import {boardFullChatProof} from "./helpers/wave93-board-full-chat-proof.mjs";
+import {offlineMixedSizeProof} from "./helpers/wave94-mixed-size-proof.mjs";
+import {externalActivityProof} from "./helpers/wave94-external-activity-proof.mjs";
+import {openNestedReader} from "./helpers/wave94-nested-reader.mjs";
 import {offlinePositionProof} from "./helpers/offline-position-proof.mjs";
 import {offlineMarkdownEditProof} from "./helpers/offline-markdown-edit-proof.mjs";
 import {offlineImageReaderProof} from "./helpers/offline-image-reader-proof.mjs";
@@ -158,7 +161,12 @@ const wave93Apply=wave93All||process.argv.includes("--wave93-mixed-apply");
 const wave93Adoption=wave93All||process.argv.includes("--wave93-two-child-adoption");
 const wave93FullChat=wave93All||process.argv.includes("--wave93-full-chat");
 const wave93=wave93Apply||wave93Adoption||wave93FullChat;
-const wave89Continuity=process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93;
+const wave94All=process.argv.includes("--wave94-closeout");
+const wave94Size=wave94All||process.argv.includes("--wave94-mixed-size");
+const wave94Activity=wave94All||process.argv.includes("--wave94-external-activity");
+const wave94Revision=wave94All||process.argv.includes("--wave94-nested-revision");
+const wave94=wave94Size||wave94Activity||wave94Revision;
+const wave89Continuity=process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94;
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -211,7 +219,7 @@ await new Promise((yes,no)=>tls.once("error",no).listen(tlsPort,"127.0.0.1",yes)
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^(PATCHBOARD_|DIM0_|BETTER_AUTH_|VITE_|JAZZ_|DATABASE_URL$|APP_PORT$|PORT$|STRIPE_|APP_BASE_URL$)/.test(k)));
 Object.assign(env,{CI:"1",PATCHBOARD_PRIVATE_ROOT:storeRoot,PATCHBOARD_PRIVATE_DEV:typedAssistant?"1":"0",PATCHBOARD_PRIVATE_ORIGIN:origin,
   PATCHBOARD_PRIVATE_PORT:String(backendPort),PATCHBOARD_OAUTH_CI_RESTART:typedAssistant?"1":"0",PATCHBOARD_QA_TYPED_RECORD:typedAssistant?"1":"0",PATCHBOARD_QA_HTTPS_TEXT_TABLE:"0",PATCHBOARD_PERSISTENT_TEXT_CATALOG:"0",PATCHBOARD_PERSISTENT_FILTERED_SHARING:"0",PATCHBOARD_PERSISTENT_MCP_TABLE_CREATE:"0",PATCHBOARD_PERSISTENT_NATIVE_ROW_EDITING:"0",PATCHBOARD_ACC051_INFLIGHT_QA:"0",
-  PATCHBOARD_PRIVATE_DIM0_ONLY:"1",VITE_DIM0_JAZZ_CANVAS:"1",VITE_DIM0_QA_NATIVE_SAVED_VIEW:"0",VITE_DIM0_QA_NATIVE_CATALOG_READONLY:"0",VITE_DIM0_PERSISTENT_TEXT_CATALOG:"1",VITE_DIM0_PERSISTENT_FILTERED_SHARING:"0",VITE_DIM0_PERSISTENT_NATIVE_ROW_EDITING:rowEditing?"1":"0",...(wave80Observation||wave81Activity?{VITE_SASHAI_MCP_OBSERVE:"1"}:{}),...(wave81Activity?{VITE_SASHAI_MCP_ACTIVITY:"1",PATCHBOARD_MCP_OBSERVE:"1"}:{}),DIM0_JAZZ_PUBLIC_HOST:hostname,APP_PORT:String(uiPort),NODE_EXTRA_CA_CERTS:cert});
+  PATCHBOARD_PRIVATE_DIM0_ONLY:"1",VITE_DIM0_JAZZ_CANVAS:"1",VITE_DIM0_QA_NATIVE_SAVED_VIEW:"0",VITE_DIM0_QA_NATIVE_CATALOG_READONLY:"0",VITE_DIM0_PERSISTENT_TEXT_CATALOG:"1",VITE_DIM0_PERSISTENT_FILTERED_SHARING:"0",VITE_DIM0_PERSISTENT_NATIVE_ROW_EDITING:rowEditing?"1":"0",...(wave80Observation||wave81Activity||wave94Activity?{VITE_SASHAI_MCP_OBSERVE:"1"}:{}),...(wave81Activity||wave94Activity?{VITE_SASHAI_MCP_ACTIVITY:"1",PATCHBOARD_MCP_OBSERVE:"1"}:{}),DIM0_JAZZ_PUBLIC_HOST:hostname,APP_PORT:String(uiPort),NODE_EXTRA_CA_CERTS:cert});
 const jobs=[];
 const persistentContexts=new Set();
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -263,7 +271,9 @@ function rawBackend(path,requestHost){
 async function startBackend(enabled=backendMode,sharing=sharingMode,mcp=mcpMode){
   backendMode=enabled;sharingMode=sharing;mcpMode=mcp;
   const profile={PATCHBOARD_PRIVATE_ROOT:storeRoot,PATCHBOARD_PERSISTENT_TEXT_CATALOG:enabled,PATCHBOARD_PERSISTENT_FILTERED_SHARING:sharing,PATCHBOARD_PERSISTENT_MCP_TABLE_CREATE:mcp,PATCHBOARD_PERSISTENT_NATIVE_ROW_EDITING:rowEditing&&enabled==="1"?"1":"0"};
-  backend=restoreRehearsal||rowEditing||assistant||uiRegressions
+  backend=wave94Activity
+    ?launch(process.execPath,["--import","tsx","test/helpers/wave94-activity-private-demo.ts"],join(patchboard,"apps/server"),{...profile,DIM0_WAVE94_ACTIVITY_FIXTURE:"1"})
+    :restoreRehearsal||rowEditing||assistant||uiRegressions
     ?launch(process.execPath,["--import","tsx","src/private-demo.ts"],join(patchboard,"apps/server"),profile)
     :launch("pnpm",["--filter","@patchboard/server","exec","tsx","src/private-demo.ts"],patchboard,profile);
   for(let i=0;i<160;i++){
@@ -1578,7 +1588,26 @@ try{
         const created=await api(owner.page,"boards",{title:"Wave93 board full chat"});assert.equal(created.status,201);
         await boardFullChatProof({owner,board:created.body.board_id,origin,api,save});
       }]);
-      for(const [name,run] of journeys.filter(([name])=>!wave93||name.startsWith("Wave93 ")).filter(([name])=>!wave92MixedSequence||name.startsWith("mixed ")).filter(([name])=>!wave90AccountSwitch||name==="three-save account switch").filter(([name])=>!wave90DowngradeGeometry||name==="three-save Viewer downgrade"||name==="three-save stale geometry").filter(([name])=>!process.argv.includes("--wave89-chain-only")||name.startsWith("three-save"))
+      if(wave94Size)journeys.push(["Wave94 mixed resize Apply",async()=>{
+        await navigateStyled(owner.page,origin+"/boards");
+        const boardTitle="Wave94 mixed resize Apply";
+        const created=await api(owner.page,"boards",{title:boardTitle});assert.equal(created.status,201);
+        owner.offlineCdp=undefined;
+        await offlineMixedSizeProof({owner,competitor:await account("Wave94 independent resize Editor"),browser,board:created.body.board_id,boardTitle,origin,api,save,evidence,restartOwner:offline=>restartOwnerProfile(owner,offline)});
+      }]);
+      if(wave94Revision)journeys.push(["Wave94 independent nested revision",async()=>{
+        await navigateStyled(owner.page,origin+"/boards");
+        const created=await api(owner.page,"boards",{title:"Wave94 independent nested revision"});assert.equal(created.status,201);
+        const board=created.body.board_id;
+        const observer=await openNestedReader({owner,viewer:await account("Wave94 independent revision Viewer"),board,origin,api,authorize,connect,success});
+        try{await nestedRevisionProof({owner,board,origin,api,save,observer})}finally{await observer.close()}
+      }]);
+      if(wave94Activity)journeys.push(["Wave94 independent Russian observation",async()=>{
+        await navigateStyled(owner.page,origin+"/boards");
+        const created=await api(owner.page,"boards",{title:"Wave94 independent observation"});assert.equal(created.status,201);
+        await externalActivityProof({owner,editor:await account("Wave94 independent MCP Editor"),board:created.body.board_id,origin,api,authorize,connect,success,save,evidence,root});
+      }]);
+      for(const [name,run] of journeys.filter(([name])=>!wave94||name.startsWith("Wave94 ")).filter(([name])=>!wave93||name.startsWith("Wave93 ")).filter(([name])=>!wave92MixedSequence||name.startsWith("mixed ")).filter(([name])=>!wave90AccountSwitch||name==="three-save account switch").filter(([name])=>!wave90DowngradeGeometry||name==="three-save Viewer downgrade"||name==="three-save stale geometry").filter(([name])=>!process.argv.includes("--wave89-chain-only")||name.startsWith("three-save"))
         .filter(([name])=>!(process.argv.includes("--wave89-move-only")||wave91IndependentAdoption)||name==="three-root manual UI promotion move")){
         stage="Wave89 "+name;
         try{await run();results.push({name,passed:true})}

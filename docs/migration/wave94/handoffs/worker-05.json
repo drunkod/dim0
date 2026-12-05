@@ -1,0 +1,14 @@
+{
+  "task_id": "wave94-05",
+  "base_revision": "dede617dbfb0619aecf698981c2466283962efb4",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave94-mixed-size-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "6f8e580473a669afbee37dca731551fa384350edd076c6600e3bd9770ac0ad50",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

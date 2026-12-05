@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 
-export async function nestedFixture({page,board,api,suffix}){
+export async function nestedFixture({page,board,api,suffix,observer}){
   const parentId=randomUUID(),childId=randomUUID(),siblingId=randomUUID();
   const create=async(id,title,x,parent_id)=>{
     const result=await api(page,"canvas/create-folder",{board_id:board,id,title,x,y:90,...(parent_id?{parent_id}:{})});
@@ -25,9 +25,12 @@ export async function nestedFixture({page,board,api,suffix}){
   assert.deepEqual(await get(parentId),parent);
   assert.deepEqual(await get(siblingId),sibling);
   assert.equal((await inventory()).filter(r=>r.payload.parentId===childId).length,0);
+  const fixture={parentId,childId,siblingId,parent,original,sibling,get,inventory,command:{entity_id:childId,expected_version:2,request_id:randomUUID()}};
+  await observer?.before(fixture);
   const removed=await api(page,"canvas/delete",{board_id:board,entity_id:childId,expected_version:1});
   assert.equal(removed.status,200);assert.deepEqual(removed.body,{id:childId,deleted:true});
   assert.equal(await get(childId),null);
   assert.deepEqual(await get(parentId),parent);assert.deepEqual(await get(siblingId),sibling);
-  return {parentId,childId,siblingId,parent,original,sibling,get,inventory,command:{entity_id:childId,expected_version:2,request_id:randomUUID()}};
+  await observer?.deleted(fixture);
+  return fixture;
 }

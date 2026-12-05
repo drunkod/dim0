@@ -17,7 +17,7 @@ import { eligibleOfflineMarkdown, eligibleOfflinePosition, eligibleOfflineSize, 
 
 import { useDownloadedBoards } from "./use-downloaded-boards"
 import { OfflineConflictControls } from "./jazz-offline-conflict-controls"
-import { validConflictTextPatch,validConflictGeometryPatch,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendPositionDraft,MAX_PENDING_TITLE_DRAFTS,isTitleConflictChain,isMixedConflictSuffix,type TitleConflictChain } from "./jazz-note-outbox"
+import { validConflictTextPatch,validConflictGeometryPatch,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendTitleAfterSize,canAppendPositionDraft,canAppendSizeDraft,MAX_PENDING_TITLE_DRAFTS,isTitleConflictChain,isMixedConflictSuffix,type TitleConflictChain } from "./jazz-note-outbox"
 
 /** Use the original shape/edge conversion and renderer in an isolated,
  * disposable store. Do not mount live custom-node code or any editing hooks. */
@@ -137,6 +137,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const noteEntries=(entries??[]).filter(candidate=>candidate.entityId===entity.id).sort((a,b)=>a.expectedVersion-b.expectedVersion)
   const entry=noteEntries.at(-1),hasConflict=noteEntries.some(row=>row.state==="conflict")
   const positionEntry=noteEntries.find(row=>"position" in row.patch)
+  const sizeEntry=noteEntries.find(row=>"size" in row.patch)
   const content=entity.payload.content as {markdown?:unknown}|undefined
   const position=readOfflineNotePosition(entity.payload)
   const size=readOfflineNoteSize(entity.payload)
@@ -148,12 +149,14 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const title=effective.title
   const canRename=offlineWritable&&eligibleOfflineTitle(entity)&&title!==null&&
     (!entry||canAppendTitleDrafts(scope,entity.id,entity.version,noteEntries)||
-      eligibleOfflinePosition(entity)&&canAppendTitleAfterPosition(scope,entity.id,entity.version,noteEntries))
+      eligibleOfflinePosition(entity)&&canAppendTitleAfterPosition(scope,entity.id,entity.version,noteEntries)||
+      eligibleOfflineSize(entity)&&canAppendTitleAfterSize(scope,entity.id,entity.version,noteEntries))
   const validRename=validOfflineTitle(draft)&&draft!==title
   const validPair=validOfflineTitleBody(draft,bodyDraft)&&(draft!==title||bodyDraft!==effective.body)
   const canMove=offlineWritable&&eligibleOfflinePosition(entity)&&!!position&&
     (!entry||eligibleOfflineTitle(entity)&&canAppendPositionDraft(scope,entity.id,entity.version,noteEntries))
-  const canResize=canEdit&&eligibleOfflineSize(entity)&&!!size
+  const canResize=offlineWritable&&eligibleOfflineSize(entity)&&!!size&&
+    (!entry||eligibleOfflineTitle(entity)&&canAppendSizeDraft(scope,entity.id,entity.version,noteEntries))
   const nextSize={width:Number(width),height:Number(height)}
   const validResize=!!size&&width.trim()!==""&&height.trim()!==""&&Number.isFinite(nextSize.width)&&Number.isFinite(nextSize.height)&&
     nextSize.width>=Math.max(1,Number(entity.payload.minWidth??1))&&nextSize.height>=Math.max(1,Number(entity.payload.minHeight??1))&&nextSize.width<=10000&&nextSize.height<=10000&&(nextSize.width!==size.width||nextSize.height!==size.height)
@@ -161,10 +164,10 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const validMove=!!position&&x.trim()!==""&&y.trim()!==""&&Number.isFinite(next.x)&&Number.isFinite(next.y)&&
     Math.abs(next.x)<=1e6&&Math.abs(next.y)<=1e6&&(next.x!==position.x||next.y!==position.y)
   const save=async()=>{
-    if(saving||editing==="markdown"&&!canMarkdown||editing==="title"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validRename)||editing==="title-body"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validPair)||editing==="position"&&(!offlineWritable||!eligibleOfflinePosition(entity)||!validMove)||editing==="size"&&(!canResize||!validResize)||!editing)return
+    if(saving||editing==="markdown"&&!canMarkdown||editing==="title"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validRename)||editing==="title-body"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validPair)||editing==="position"&&(!offlineWritable||!eligibleOfflinePosition(entity)||!validMove)||editing==="size"&&(!offlineWritable||!eligibleOfflineSize(entity)||!validResize)||!editing)return
     setSaving(true);setError(false)
     try{
-      const saved=editing==="markdown"?await saveOfflineMarkdown(record,scope,entity.id,draft):editing==="title"?await saveOfflineTitle(record,scope,entity.id,draft,predecessor):editing==="title-body"?await saveOfflineTitleBody(record,scope,entity.id,draft,bodyDraft,predecessor):editing==="position"?await saveOfflinePosition(record,scope,entity.id,next,predecessor):await saveOfflineSize(record,scope,entity.id,nextSize)
+      const saved=editing==="markdown"?await saveOfflineMarkdown(record,scope,entity.id,draft):editing==="title"?await saveOfflineTitle(record,scope,entity.id,draft,predecessor):editing==="title-body"?await saveOfflineTitleBody(record,scope,entity.id,draft,bodyDraft,predecessor):editing==="position"?await saveOfflinePosition(record,scope,entity.id,next,predecessor):await saveOfflineSize(record,scope,entity.id,nextSize,predecessor)
       if(sameOfflineIdentity(scope,readOfflineIdentity())){onSaved(saved);setEditing(null);setPredecessor(undefined)}
     }catch{setError(true)}
     finally{setSaving(false)}
@@ -177,15 +180,15 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
     {offlineWritable&&noteEntries.length>=MAX_PENDING_TITLE_DRAFTS&&!hasConflict&&<p role="status">{t("Offline draft limit reached ({{count}}). Reconnect before saving another edit.",{count:MAX_PENDING_TITLE_DRAFTS})}</p>}
     {positionEntry&&"position" in positionEntry.patch&&<p className="select-text">{t("Draft position: {{x}}, {{y}}",{x:String(positionEntry.patch.position.x),y:String(positionEntry.patch.position.y)})}</p>}
     {noteEntries.length===2&&noteEntries[1].mixedAfter!==undefined&&<ol className="list-decimal pl-5">
-      {noteEntries.map((row,index)=><li key={row.id}>{t(index===0?"First saved draft":"Second saved draft")}: {t("position" in row.patch?"Move offline note":"Edit title and body")}</li>)}
+      {noteEntries.map((row,index)=><li key={row.id}>{t(index===0?"First saved draft":"Second saved draft")}: {t("position" in row.patch?"Move offline note":"size" in row.patch?"Resize offline note":"Edit title and body")}</li>)}
     </ol>}
-    {entry&&"size" in entry.patch&&<p className="select-text">{t("Draft size: {{width}}, {{height}}",{width:String(entry.patch.size.width),height:String(entry.patch.size.height)})}</p>}
+    {sizeEntry&&"size" in sizeEntry.patch&&<p className="select-text">{t("Draft size: {{width}}, {{height}}",{width:String(sizeEntry.patch.size.width),height:String(sizeEntry.patch.size.height)})}</p>}
     {!editing&&<div className="flex flex-wrap gap-2">
       {canRename&&title!==null&&<Button variant="outline" onClick={()=>{setPredecessor(entry?structuredClone(noteEntries):undefined);setDraft(title);setEditing("title");setError(false)}}>{t("Rename")}</Button>}
       {canRename&&title!==null&&<Button variant="outline" onClick={()=>{setPredecessor(entry?structuredClone(noteEntries):undefined);setDraft(title);setBodyDraft(effective.body);setEditing("title-body");setError(false)}}>{t("Edit title and body")}</Button>}
       {canMarkdown&&<Button variant="outline" onClick={()=>{setDraft(body);setEditing("markdown");setError(false)}}>{t("Edit offline Markdown")}</Button>}
       {canMove&&position&&<Button variant="outline" onClick={()=>{setPredecessor(structuredClone(noteEntries));setX(String(position.x));setY(String(position.y));setEditing("position");setError(false)}}>{t("Move offline note")}</Button>}
-      {canResize&&size&&<Button variant="outline" onClick={()=>{setWidth(String(size.width));setHeight(String(size.height));setEditing("size");setError(false)}}>{t("Resize offline note")}</Button>}
+      {canResize&&size&&<Button variant="outline" onClick={()=>{setPredecessor(structuredClone(noteEntries));setWidth(String(size.width));setHeight(String(size.height));setEditing("size");setError(false)}}>{t("Resize offline note")}</Button>}
     </div>}
     {editing==="title"&&offlineWritable&&eligibleOfflineTitle(entity)&&<div className="grid gap-2">
       <input aria-label={t("Rename")} value={draft} maxLength={2000} onChange={event=>setDraft(event.target.value)} className="w-full rounded-md border bg-background p-2"/>
@@ -209,7 +212,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
       <Button variant="outline" disabled={saving||!validMove} onClick={()=>void save()}>{t("Save offline position")}</Button>
       {error&&<p role="alert">{t("Could not save offline position. The original position is unchanged.")}</p>}
     </div>}
-    {editing==="size"&&canResize&&<div className="grid gap-2">
+    {editing==="size"&&offlineWritable&&eligibleOfflineSize(entity)&&<div className="grid gap-2">
       <label>{t("Offline width")}<input aria-label={t("Offline width")} type="number" step="any" value={width} onChange={event=>setWidth(event.target.value)} className="ml-2 rounded border px-2"/></label>
       <label>{t("Offline height")}<input aria-label={t("Offline height")} type="number" step="any" value={height} onChange={event=>setHeight(event.target.value)} className="ml-2 rounded border px-2"/></label>
       <Button variant="outline" disabled={saving||!validResize} onClick={()=>void save()}>{t("Save offline size")}</Button>

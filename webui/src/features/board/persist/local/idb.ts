@@ -113,6 +113,10 @@ export type JazzNoteOutboxRecord = {
   mixedAfter?: string
   /** Explicit provenance for a position saved through the mixed-capable editor. */
   boundPosition?: true
+  /** Subject-bound resize admitted by the mixed-capable editor. */
+  boundSize?: true
+  /** Successor of a text/resize pair (including a surviving text suffix). */
+  mixedSize?: true
   /** Confirmed stale-write rejection of this mixed queue head; absent for ambiguous access/transport outcomes. */
   mixedStale?: true
   patch: { content_markdown: string } | { label_markdown: string } | { label_markdown: string; content_markdown: string } | { position: { x: number; y: number } } | { size: { width: number; height: number } }

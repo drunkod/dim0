@@ -1,0 +1,8 @@
+# Wave 94 exact implementation packet 09
+Pinned base: dede617dbfb0619aecf698981c2466283962efb4. Issue: https://github.com/drunkod/dim0/issues/131
+Contract and acceptance: Use single positive nested-folder cycle with optional exact observer hooks before deletion and after deletion, then after existing owner native confirmed restore, exact HTTP replay, and owner reload. Preserve prior Wave74 default and changed-parent negative assertions. New evidence only after independent Viewer proof.
+Source documentation/examples: https://github.com/drunkod/dim0/blob/7bcafc58/docs/migration/wave74/131-independent-reader.md; wave74-restore-http-replay.mjs and wave74-changed-parent-proof.mjs
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave94-d121qhhn/worker-09/expected/integrations/patchboard/apps/web/test/helpers/wave74-nested-fixture.mjs integrations/patchboard/apps/web/test/helpers/wave74-nested-fixture.mjs
+cp /Users/test/work/wave94-d121qhhn/worker-09/expected/integrations/patchboard/apps/web/test/helpers/wave74-nested-revision-proof.mjs integrations/patchboard/apps/web/test/helpers/wave74-nested-revision-proof.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

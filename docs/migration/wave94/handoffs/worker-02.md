@@ -1,0 +1,8 @@
+# Wave 94 exact implementation packet 02
+Pinned base: dede617dbfb0619aecf698981c2466283962efb4. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Admit text after subject-bound size or size after exact single title predecessor; revalidate same downloaded size, identity, root eligibility and minima. Mixed review selects size by immutable successor provenance (also text-only suffix), computes proposed fields over fresh canonical state, preserves competing fields and denies newly invalid sizes. Reuse existing ordered resolver.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; docs/migration/wave93/acceptance.md; saveOfflinePosition and reviewOfflineGeometryConflict
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave94-d121qhhn/worker-02/expected/webui/src/features/board/jazz/jazz-offline-markdown.ts webui/src/features/board/jazz/jazz-offline-markdown.ts
+cp /Users/test/work/wave94-d121qhhn/worker-02/expected/webui/src/features/board/jazz/jazz-offline-conflicts.ts webui/src/features/board/jazz/jazz-offline-conflicts.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

@@ -1,0 +1,255 @@
+{
+  "base": "dede617dbfb0619aecf698981c2466283962efb4",
+  "delivery": {
+    "pullRequest": 219,
+    "qualifiedHead": "7bcafc5882a6e2242f5d63ab7fba3667cb502015",
+    "successfulChecks": 77,
+    "merge": "dede617dbfb0619aecf698981c2466283962efb4",
+    "supersededDraftsClosed": [
+      217,
+      218
+    ],
+    "issueClosures": 0
+  },
+  "typewriter": {
+    "originalVerified": 10,
+    "originalFiles": 17,
+    "correctionVerified": 1,
+    "finalUniqueFiles": 17
+  },
+  "checks": {
+    "focused": {
+      "passed": 142,
+      "skipped": 1
+    },
+    "offlineRegression": {
+      "files": 13,
+      "passed": 264,
+      "skipped": 1
+    },
+    "typescriptExit": 0,
+    "targetedLintExit": 0,
+    "initialCombinedBrowserExit": 1,
+    "correctedActivityBrowserExit": 0,
+    "nativeProbeBuildExit": 0,
+    "nativeProbeExit": 1
+  },
+  "resize": {
+    "board": "01a2471f-22bf-70e2-8965-1cc04f4d84bc",
+    "noteId": "8c8de7be-f292-48d6-8169-d598fa209d97",
+    "versions": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "sameNote": true,
+    "independentCompetingEditor": true,
+    "competingBodyPreserved": true,
+    "originalConflict": 409,
+    "onlyRemainingOperation": true,
+    "exactReplay": true,
+    "queueEmpty": true,
+    "cancelPreserved": true,
+    "profileRestarts": 2
+  },
+  "revision": {
+    "boardId": "01a2471f-6fe0-7282-895a-009d4558b2bd",
+    "parentId": "28dd5fbb-58b2-4760-afa7-ab27cd656bfb",
+    "childId": "9c98781d-45b7-4a22-993e-88108c387877",
+    "independentViewer": true,
+    "readOnlyOAuth": true,
+    "beforeDeleteVersion": 1,
+    "absentAfterDelete": true,
+    "viewerRestoreDenied": true,
+    "restoredVersion": 3,
+    "originalId": true,
+    "originalParent": true,
+    "siblingUnchanged": true,
+    "viewerBreadcrumbAfterReload": true,
+    "httpReplay": true,
+    "ownerBreadcrumbAfterReload": true
+  },
+  "activity": {
+    "boardId": "01a24722-0860-7782-b292-3d42250b1a51",
+    "controlBoardId": "01a24722-1bdf-79e1-b6bd-8b3e0c3b5c81",
+    "results": [
+      {
+        "width": 1440,
+        "height": 900,
+        "version": 1,
+        "rects": [
+          {
+            "x": 431,
+            "y": 774.5,
+            "width": 578,
+            "height": 44
+          },
+          {
+            "x": 539,
+            "y": 831.5,
+            "width": 351.140625,
+            "height": 28
+          },
+          {
+            "x": 898.140625,
+            "y": 835.5,
+            "width": 24.859375,
+            "height": 20
+          },
+          {
+            "x": 443,
+            "y": 781.5,
+            "width": 156.390625,
+            "height": 30
+          }
+        ],
+        "focusPreserved": true,
+        "draftPreserved": true,
+        "pollAfterExit": 0
+      },
+      {
+        "width": 430,
+        "height": 756,
+        "version": 2,
+        "rects": [
+          {
+            "x": 9,
+            "y": 520.5,
+            "width": 412,
+            "height": 44
+          },
+          {
+            "x": 117,
+            "y": 576.5,
+            "width": 185.140625,
+            "height": 48
+          },
+          {
+            "x": 310.140625,
+            "y": 590.5,
+            "width": 24.859375,
+            "height": 20
+          },
+          {
+            "x": 21,
+            "y": 527.5,
+            "width": 156.390625,
+            "height": 30
+          }
+        ],
+        "focusPreserved": true,
+        "draftPreserved": true,
+        "pollAfterExit": 0
+      }
+    ],
+    "controlQuiet": true,
+    "nativeEntityAndAssistantWrites": 0,
+    "independentOAuthEditor": true,
+    "actualStatus": true,
+    "controlPolls": 7,
+    "observerPolls": 6,
+    "rows": [
+      {
+        "tool": "create_canvas_entity",
+        "boardId": "01a24722-0860-7782-b292-3d42250b1a51",
+        "entityId": "e8d2198a-5813-4be6-9a5d-398feb68da24",
+        "version": 1,
+        "localCorrelationId": "f0aca1e2-1164-42a9-9325-350640a549ad",
+        "publicRequestId": null,
+        "active": {
+          "board_id": "01a24722-0860-7782-b292-3d42250b1a51",
+          "epoch": "e92b87c7-a0e7-49dd-9ba8-9c8ee92ee717",
+          "seq": 4,
+          "status": "active",
+          "active_count": 1
+        },
+        "recent": {
+          "board_id": "01a24722-0860-7782-b292-3d42250b1a51",
+          "epoch": "e92b87c7-a0e7-49dd-9ba8-9c8ee92ee717",
+          "seq": 6,
+          "status": "recent",
+          "active_count": 0,
+          "last_tool": "create_canvas_entity",
+          "last_result": "committed"
+        },
+        "canonicalVersion": 1,
+        "canonicalWriterVerified": true,
+        "nativeAndMcpCanonicalExact": true
+      },
+      {
+        "tool": "update_canvas_entity",
+        "boardId": "01a24722-0860-7782-b292-3d42250b1a51",
+        "entityId": "e8d2198a-5813-4be6-9a5d-398feb68da24",
+        "version": 2,
+        "localCorrelationId": "41284a3f-1ab8-47a8-b624-e20c99bd7553",
+        "publicRequestId": null,
+        "active": {
+          "board_id": "01a24722-0860-7782-b292-3d42250b1a51",
+          "epoch": "e92b87c7-a0e7-49dd-9ba8-9c8ee92ee717",
+          "seq": 10,
+          "status": "active",
+          "active_count": 1,
+          "last_tool": "create_canvas_entity",
+          "last_result": "committed"
+        },
+        "recent": {
+          "board_id": "01a24722-0860-7782-b292-3d42250b1a51",
+          "epoch": "e92b87c7-a0e7-49dd-9ba8-9c8ee92ee717",
+          "seq": 12,
+          "status": "recent",
+          "active_count": 0,
+          "last_tool": "update_canvas_entity",
+          "last_result": "committed"
+        },
+        "canonicalVersion": 2,
+        "canonicalWriterVerified": true,
+        "nativeAndMcpCanonicalExact": true
+      }
+    ]
+  },
+  "desktop": {
+    "architecture": "Mach-O 64-bit executable arm64",
+    "stages": [
+      {
+        "stage": "prelaunch",
+        "database": {
+          "exists": true,
+          "tables": [],
+          "counts": {}
+        }
+      },
+      {
+        "stage": "process-launch"
+      },
+      {
+        "stage": "activation",
+        "passed": true
+      },
+      {
+        "stage": "usable-native-window",
+        "passed": false,
+        "error": "Native window found, but local dashboard controls/frontmost condition not ready",
+        "database": {
+          "exists": true,
+          "tables": [],
+          "counts": {}
+        }
+      },
+      {
+        "stage": "cleanup",
+        "passed": true
+      }
+    ],
+    "localRestart": false,
+    "firstFailure": "usable-native-window"
+  },
+  "localProofSha256": {
+    "helium-evidence/wave94-mixed-size-apply-result.json": "2257ac0f75ad7d571a1e0715c92f0bb59da3e6b4b3cdd9cfb0bd066cfbcf49a1",
+    "helium-evidence/wave94-independent-nested-revision-result.json": "0bfab5a5fc51e956cb080696593167344d2b9abb015698a2dc4fcca03d7c883c",
+    "helium-activity-rerun/wave94-external-activity-result.json": "bb6fe7bf11139015ecc352cef677528a18525f848435635ce33e70de04a80da2",
+    "native-evidence/native-startup-result.json": "83ff21b61d0f124cfd26a7928e871cc1da0bf39ed26b8e1d5d3fd8dc2af2aa6e",
+    "helium-activity-rerun/wave94-observe-ru-1440.png": "94804887e913f914c2ba63583348f360872498df57207ca53ca3adae7b386926",
+    "helium-activity-rerun/wave94-observe-ru-430.png": "9e3efacceb7746ff7d1d400bc6e87853bf975b140a05bfe9b4184c485faca34a"
+  }
+}

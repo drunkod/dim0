@@ -6,9 +6,9 @@ import {restoreTurn} from "./wave74-restore-turn.mjs";
 import {changedParentProof} from "./wave74-changed-parent-proof.mjs";
 import {restoreHttpReplay} from "./wave74-restore-http-replay.mjs";
 
-export async function nestedRevisionProof({owner,board,origin,api,save}){
+export async function nestedRevisionProof({owner,board,origin,api,save,observer}){
   const page=owner.page,opt={timeout:30000},url=origin+"/boards/"+board;
-  const fixture=await nestedFixture({page,board,api,suffix:"positive"});
+  const fixture=await nestedFixture({page,board,api,suffix:"positive",observer});
   await navigateStyled(page,url);
   const configureModel=async()=>{
     await page.getByRole("button",{name:"Model settings",exact:true}).click();
@@ -46,12 +46,14 @@ export async function nestedRevisionProof({owner,board,origin,api,save}){
   assert.deepEqual(await fixture.get(fixture.childId),result.entity);
   assert.deepEqual(await fixture.get(fixture.parentId),fixture.parent);
   assert.deepEqual(await fixture.get(fixture.siblingId),fixture.sibling);
+  const independent=observer?await observer.restored(fixture,result):null;
+  if(independent)await save("wave94-independent-nested-revision-result",{boardId:board,parentId:fixture.parentId,childId:fixture.childId,...independent,httpReplay:true,ownerBreadcrumbAfterReload:true});
   await save("wave74-positive-restoration-result",{boardId:board,parentId:fixture.parentId,childId:fixture.childId,version:3,declineNoWrite:true,confirmedNativeRestore:true,exactPayload:true,httpReplay:true,rootAndChildBreadcrumbAfterReload:true,emptyChild:true,unrelatedSiblingUnchanged:true});
   await navigateStyled(page,url);
   // A full navigation remounts the assistant. The synthetic key is deliberately
   // not remembered; configure it again through the ordinary settings UI.
   await configureModel();
   const conflict=await changedParentProof({page,board,api});
-  await save("wave74-nested-revision-result",{boardId:board,parentId:fixture.parentId,childId:fixture.childId,version:3,declineNoWrite:true,confirmedNativeRestore:true,exactPayload:true,httpReplay:true,rootAndChildBreadcrumbAfterReload:true,emptyChild:true,unrelatedSiblingUnchanged:true,changedParent:conflict,scriptedProvider:true,independentExternalMcp:false});
+  await save("wave74-nested-revision-result",{boardId:board,parentId:fixture.parentId,childId:fixture.childId,version:3,declineNoWrite:true,confirmedNativeRestore:true,exactPayload:true,httpReplay:true,rootAndChildBreadcrumbAfterReload:true,emptyChild:true,unrelatedSiblingUnchanged:true,changedParent:conflict,scriptedProvider:true,independentExternalMcp:!!independent});
   console.log("WAVE74_NESTED_REVISION_PASS");
 }
