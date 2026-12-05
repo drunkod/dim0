@@ -1,0 +1,15 @@
+{
+  "task_id": "wave94-correction-01",
+  "base_revision": "dede617dbfb0619aecf698981c2466283962efb4",
+  "supersedes": "wave94-06",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave94-external-activity-client.mjs",
+      "operation": "replace",
+      "baseline_sha256": "b3e08baeef44ecd9a46803ee19a5cc82b8cca1be722677001aecc911851edc3f",
+      "expected_sha256": "b467858302515929c2fa8873f996bc98267cb8bfdbda0968af58ca8cc0d2617e",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

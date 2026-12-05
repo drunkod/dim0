@@ -4,7 +4,7 @@ import { currentJazzIdentity } from "./jazz-auth-client"
 import { JazzCanvasApiError, loadJazzCanvas, type JazzCanvasRecord } from "./jazz-canvas-api"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import { JazzOfflineReplica, type ReplicaScope } from "./jazz-offline-replica"
-import { JazzNoteOutbox, validJazzTitleBodyPatch,isReviewedDraft,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendPositionDraft,isBoundPositionDraft,titleDraftPredecessors,type TitleDraftPredecessors,strictTextDraft } from "./jazz-note-outbox"
+import { JazzNoteOutbox, validJazzTitleBodyPatch,isReviewedDraft,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendTitleAfterSize,canAppendPositionDraft,canAppendSizeDraft,isBoundGeometryDraft,titleDraftPredecessors,type TitleDraftPredecessors,strictTextDraft } from "./jazz-note-outbox"
 import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
 
 // This increment deliberately excludes applets, documents, image-bearing notes,
@@ -69,7 +69,8 @@ export async function saveOfflineTitle(record:JazzBoardReplicaRecord,scope:Repli
   if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineTitle(entity)||
       readOfflineNoteTitle(entity.payload)!==readOfflineNoteTitle(displayed.payload)||
       appendAfter!==undefined&&!canAppendTitleDrafts(scope,entityId,entity.version,titleDraftPredecessors(appendAfter))&&
-      !(eligibleOfflinePosition(entity)&&eligibleOfflinePosition(displayed)&&canAppendTitleAfterPosition(scope,entityId,entity.version,titleDraftPredecessors(appendAfter)))||
+      !((eligibleOfflinePosition(entity)&&eligibleOfflinePosition(displayed)&&canAppendTitleAfterPosition(scope,entityId,entity.version,titleDraftPredecessors(appendAfter))||
+        eligibleOfflineSize(entity)&&eligibleOfflineSize(displayed)&&canAppendTitleAfterSize(scope,entityId,entity.version,titleDraftPredecessors(appendAfter))))||
       title===offlineSavedText(entity,titleDraftPredecessors(appendAfter)).title)
     throw new Error("Offline title draft is not eligible")
   return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:scope.subjectId,boardId:scope.boardId,entityId,
@@ -108,7 +109,8 @@ export async function saveOfflineTitleBody(record:JazzBoardReplicaRecord,scope:R
       readOfflineNoteTitle(entity.payload)!==readOfflineNoteTitle(displayed.payload)||
       readOfflineNoteBody(entity.payload)!==readOfflineNoteBody(displayed.payload)||
       appendAfter!==undefined&&!canAppendTitleDrafts(scope,entityId,entity.version,titleDraftPredecessors(appendAfter))&&
-      !(eligibleOfflinePosition(entity)&&eligibleOfflinePosition(displayed)&&canAppendTitleAfterPosition(scope,entityId,entity.version,titleDraftPredecessors(appendAfter))))
+      !((eligibleOfflinePosition(entity)&&eligibleOfflinePosition(displayed)&&canAppendTitleAfterPosition(scope,entityId,entity.version,titleDraftPredecessors(appendAfter))||
+        eligibleOfflineSize(entity)&&eligibleOfflineSize(displayed)&&canAppendTitleAfterSize(scope,entityId,entity.version,titleDraftPredecessors(appendAfter)))))
     throw new Error("Offline title and body draft is not eligible")
   const effective=offlineSavedText(entity,titleDraftPredecessors(appendAfter))
   if(title===effective.title&&body===effective.body)throw new Error("Offline title and body draft is not eligible")
@@ -145,17 +147,26 @@ export function eligibleOfflineSize(row:JazzCanvasRecord):boolean {
   const widthMin=min(row.payload.minWidth),heightMin=min(row.payload.minHeight)
   return widthMin!==null&&heightMin!==null&&size.width>=widthMin&&size.height>=heightMin&&size.width<=10000&&size.height<=10000
 }
-/** Save one eligible note size against its downloaded revision. */
-export async function saveOfflineSize(record:JazzBoardReplicaRecord,scope:ReplicaScope,entityId:string,size:{width:number;height:number}):Promise<JazzNoteOutboxRecord>{
+/** Save a standalone legacy size or one explicitly bound resize against the
+ * downloaded revision and the exact displayed predecessor sequence. */
+export async function saveOfflineSize(record:JazzBoardReplicaRecord,scope:ReplicaScope,entityId:string,size:{width:number;height:number},appendAfter?:TitleDraftPredecessors):Promise<JazzNoteOutboxRecord>{
   const check=()=>{if(navigator.onLine||!bound(scope))throw new Error("Offline identity or network state changed")}
   check()
-  if(!validScope(record,scope)||!editableRole(record.snapshot.role)||!Number.isFinite(size.width)||!Number.isFinite(size.height)||size.width<1||size.height<1||size.width>10000||size.height>10000)throw new Error("Offline size draft is not eligible")
+  if(!validScope(record,scope)||record.snapshot.public_read===true||!editableRole(record.snapshot.role)||!Number.isFinite(size.width)||!Number.isFinite(size.height)||size.width<1||size.height<1||size.width>10000||size.height>10000)throw new Error("Offline size draft is not eligible")
   const {engine}=await getLocalStores();check()
   const saved=await new JazzOfflineReplica(engine).read(scope);check()
-  if(!saved||!editableRole(saved.snapshot.role)||saved.downloadedAt!==record.downloadedAt)throw new Error("Offline copy changed; reopen the note")
-  const entity=saved.snapshot.entities.find(candidate=>candidate.id===entityId),displayed=record.snapshot.entities.find(candidate=>candidate.id===entityId),old=entity&&readOfflineNoteSize(entity.payload)
-  if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineSize(entity)||!old||size.width<Math.max(1,(entity.payload.minWidth as number|undefined)??1)||size.height<Math.max(1,(entity.payload.minHeight as number|undefined)??1)||old.width===size.width&&old.height===size.height)throw new Error("Offline size draft is not eligible")
-  return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,boardId:scope.boardId,entityId,baseVersion:entity.version,requestId:crypto.randomUUID(),patch:{size:{width:size.width,height:size.height}},requireEmpty:true,beforeCommit:check})
+  if(!saved||saved.snapshot.public_read===true||!editableRole(saved.snapshot.role)||saved.downloadedAt!==record.downloadedAt)throw new Error("Offline copy changed; reopen the note")
+  const entity=saved.snapshot.entities.find(candidate=>candidate.id===entityId),displayed=record.snapshot.entities.find(candidate=>candidate.id===entityId)
+  const old=entity&&readOfflineNoteSize(entity.payload),shown=displayed&&readOfflineNoteSize(displayed.payload)
+  const predecessors=titleDraftPredecessors(appendAfter)
+  if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineSize(entity)||!eligibleOfflineSize(displayed)||!old||!shown||
+    old.width!==shown.width||old.height!==shown.height||
+    size.width<Math.max(1,Number(entity.payload.minWidth??1))||size.height<Math.max(1,Number(entity.payload.minHeight??1))||
+    old.width===size.width&&old.height===size.height||
+    appendAfter!==undefined&&predecessors.length>0&&(!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
+      !canAppendSizeDraft(scope,entityId,entity.version,predecessors)))throw new Error("Offline size draft is not eligible")
+  return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:appendAfter===undefined?undefined:scope.subjectId,boardId:scope.boardId,entityId,baseVersion:entity.version,
+    requestId:crypto.randomUUID(),patch:{size:{width:size.width,height:size.height}},requireEmpty:true,appendAfter,beforeCommit:check})
 }
 
 export async function listOfflineMarkdown(scope:ReplicaScope):Promise<JazzNoteOutboxRecord[]> {
@@ -239,7 +250,7 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
     }
     return result()
   }
-  try{board=await (pending.some(row=>isReviewedDraft(row)||strictTextDraft(row)||isBoundPositionDraft(row))?loadJazzCanvas(scope.boardId,scope.accountId):loadJazzCanvas(scope.boardId))}
+  try{board=await (pending.some(row=>isReviewedDraft(row)||strictTextDraft(row)||isBoundGeometryDraft(row))?loadJazzCanvas(scope.boardId,scope.accountId):loadJazzCanvas(scope.boardId))}
   catch(error){
     if(error instanceof JazzCanvasApiError&&[403,404].includes(error.status))return deny()
     return result()

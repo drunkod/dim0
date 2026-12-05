@@ -1,0 +1,21 @@
+{
+  "task_id": "wave94-09",
+  "base_revision": "dede617dbfb0619aecf698981c2466283962efb4",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave74-nested-fixture.mjs",
+      "operation": "replace",
+      "baseline_sha256": "77a3453a14aa2f74c58377a9e859a245a84f29b469ebfad1399533f348d53063",
+      "expected_sha256": "4a4da6c19f75e3426670340cb94815f00a729fde7852d1071e0414e11d0d31c3",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave74-nested-revision-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "bff5744d3a484882381593e30885d244df521adb12cbbfee0d1a0d668d3e2e61",
+      "expected_sha256": "b6476c4e16575ce5173ca6117123975345e85e6d7af9952a051254df577a6d70",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

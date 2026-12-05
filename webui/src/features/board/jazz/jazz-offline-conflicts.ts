@@ -192,7 +192,7 @@ export async function resolveOfflineGeometryConflict(scope:ReplicaScope,review:O
 /** Review only the unacknowledged mixed pair or its remaining suffix.
  * Current Jazz values are read after role/identity verification; a committed
  * predecessor is never reconstructed or silently reapplied. */
-type MixedValues=TextValues&{position:{x:number;y:number}}
+type MixedValues=TextValues&({position:{x:number;y:number};size?:never}|{size:{width:number;height:number};position?:never})
 export type OfflineMixedConflictReview={
   scope:ReplicaScope
   entries:JazzNoteOutboxRecord[]
@@ -214,14 +214,20 @@ export async function reviewOfflineMixedConflict(scope:ReplicaScope,entries:read
   if(matches.length!==1||!row||row.boardId!==scope.boardId||row.payload.id!==first.entityId||
     row.payload.graphUid!==scope.boardId||row.payload.version!==row.version||row.version<first.expectedVersion||
     typeof row.updatedBy!=="string"||!row.updatedBy||!eligibleOfflineTitle(row)||!eligibleOfflinePosition(row))throw unavailable()
-  const title=readOfflineNoteTitle(row.payload),body=readOfflineNoteBody(row.payload),position=readOfflineNotePosition(row.payload)
-  if(title===null||body.length>16000||!position)throw unavailable()
+  const title=readOfflineNoteTitle(row.payload),body=readOfflineNoteBody(row.payload),position=readOfflineNotePosition(row.payload),size=readOfflineNoteSize(row.payload)
+  const resize=saved.some(entry=>entry.mixedSize===true||"size" in entry.patch)
+  if(title===null||body.length>16000||!position||resize&&(!size||!eligibleOfflineSize(row)))throw unavailable()
   const exact=await outbox.readMixedConflict(scope,saved)
   localGuard(scope,active)
-  const current={version:row.version,updatedBy:row.updatedBy,title,body,position}
-  let proposed:MixedValues={title,body,position:{...position}}
+  const values:MixedValues=resize?{title,body,size:size!}:{title,body,position}
+  const current={version:row.version,updatedBy:row.updatedBy,...values}
+  let proposed:MixedValues=structuredClone(values)
   for(const entry of exact){
-    if("position" in entry.patch)proposed={...proposed,position:{...entry.patch.position}}
+    if("position" in entry.patch&&!resize)proposed={title:proposed.title,body:proposed.body,position:{...entry.patch.position}}
+    else if("size" in entry.patch&&resize){
+      if(entry.patch.size.width<Math.max(1,Number(row.payload.minWidth??1))||entry.patch.size.height<Math.max(1,Number(row.payload.minHeight??1)))throw unavailable()
+      proposed={title:proposed.title,body:proposed.body,size:{...entry.patch.size}}
+    }
     else if(validConflictTextPatch(entry.patch))proposed={...proposed,...applyTextPatch(proposed,entry.patch)}
     else throw unavailable()
   }

@@ -1,0 +1,4 @@
+# Exact Wave94 correction 01
+Issue https://github.com/drunkod/dim0/issues/60; source https://github.com/drunkod/dim0/blob/7bcafc58/docs/migration/wave82/acceptance.md and wave82-actual-activity-writes.mjs, canvas-note-create.ts. First browser attempt completed actual create and observed active/recent canonical readback, then failed the native title locator. Use the complete canonical Sheet template (same fields as buildTypedCanvasPayload), not the minimal rectangle fixture. Do not remove any UI, scope, status or canonical equality assertion. Architect authored final exact bytes. Copy exactly:
+cp /Users/test/work/wave94-d121qhhn/correction-01/expected/integrations/patchboard/apps/web/test/helpers/wave94-external-activity-client.mjs integrations/patchboard/apps/web/test/helpers/wave94-external-activity-client.mjs
+Stop. No research, edits, tests, builds, dependencies, git or agent spawning. Report copy failure and stop.

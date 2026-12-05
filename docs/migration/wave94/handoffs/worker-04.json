@@ -1,0 +1,14 @@
+{
+  "task_id": "wave94-04",
+  "base_revision": "dede617dbfb0619aecf698981c2466283962efb4",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-mixed-size.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "d52f4d90be0a35e3f536b087c81b6f3a1377698df3e6a12200e5186bffea94ca",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,7 @@
+# Wave 94 exact implementation packet 04
+Pinned base: dede617dbfb0619aecf698981c2466283962efb4. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Specialize the proven Wave93 position-pair tests for resize in a new suite, preserving original tests. Both orders, old standalone size compatibility, forged/foreign/stale predecessor, hidden third save, suffix geometry provenance, competing edit, exact replacement, two concurrent reviews, unknown outcome, Keep current, real IndexedDB restart and exact replay.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; docs/migration/wave93/acceptance.md; jazz-offline-mixed-sequence.test.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave94-d121qhhn/worker-04/expected/webui/src/features/board/jazz/jazz-offline-mixed-size.test.ts webui/src/features/board/jazz/jazz-offline-mixed-size.test.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

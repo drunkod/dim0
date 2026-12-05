@@ -1,0 +1,21 @@
+{
+  "task_id": "wave94-10",
+  "base_revision": "dede617dbfb0619aecf698981c2466283962efb4",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "5934e7e6407d878ae15a2348ab086ae437d6a7e1fed5b17487c070dc2433bd9f",
+      "expected_sha256": "ec7f2ff400d79284aaa8203c7ddc740411b915bb7adbb461e076660cb2ecb741",
+      "mode": "0644"
+    },
+    {
+      "path": "docs/migration/wave94/native-startup-probe.py",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "256af2a620d08257e6dae1fa8770168b2fe525ef0986257e55f453354b804440",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

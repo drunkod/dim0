@@ -1,0 +1,28 @@
+{
+  "task_id": "wave94-01",
+  "base_revision": "dede617dbfb0619aecf698981c2466283962efb4",
+  "files": [
+    {
+      "path": "webui/src/features/board/persist/local/idb.ts",
+      "operation": "replace",
+      "baseline_sha256": "6aa8c2bdfc1065f08f62745869dce0cb44d595968e3b826c95ed24d5c7e3f24d",
+      "expected_sha256": "497a0ada2c8aa6f8d0ae38669eeacea0b52130037bd1da8918c36c1084691412",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-note-outbox.ts",
+      "operation": "replace",
+      "baseline_sha256": "bb56a4ac91162f514a180e10834e402e0660448053399dc8cb6e03fc09c6eec2",
+      "expected_sha256": "1d9f548673a0048660610b3901a09d44485960b3aaa53532f83478bfc001d925",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-note-outbox-replay.ts",
+      "operation": "replace",
+      "baseline_sha256": "7b709eabb0005b3948a9b38ff0cd692579e85b0e7b1d55f90c6e7ff7eda0f40a",
+      "expected_sha256": "827ecc6db17d338f9fc7b4cefa0cc3e457ecf0ffe8d4117e94c6de885d0bc8d7",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
