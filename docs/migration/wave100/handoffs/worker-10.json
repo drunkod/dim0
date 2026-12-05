@@ -1,0 +1,14 @@
+{
+  "task_id": "wave100-10",
+  "base_revision": "40a498f1fea3e316e6da3785035368306d31316b",
+  "files": [
+    {
+      "path": "docs/migration/wave100/downstream-contract.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "1a490894cbb7277df8dbe301ed99cc8c40a775e18d08311bc57eb8541a477fba",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

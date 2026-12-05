@@ -1,0 +1,14 @@
+{
+  "task_id": "wave100-07",
+  "base_revision": "40a498f1fea3e316e6da3785035368306d31316b",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave100-revoke-reader.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "f114bdd59377cd54023230673c4ad805a8050e915fbc9926e541680e6ca00d71",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

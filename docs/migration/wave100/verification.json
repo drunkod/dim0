@@ -1,0 +1,176 @@
+{
+  "base": "40a498f1fea3e316e6da3785035368306d31316b",
+  "workers": [
+    {
+      "worker": "worker-05",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave100-05",
+        "base_revision": "40a498f1fea3e316e6da3785035368306d31316b",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave100-revoke-client.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "5e3547cac8763afadc5c97ff7c2cbea43b3fb728e8edf4abfe92ece19c584b3e",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-06",
+      "exit": 0,
+      "files": 2,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave100-06",
+        "base_revision": "40a498f1fea3e316e6da3785035368306d31316b",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave100-revoke-proof.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "2ddb5422f67c33598d4caf1870df1cf37c0e8b32dac7f026a050060fbe6845cd",
+            "mode": "0644"
+          },
+          {
+            "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+            "operation": "replace",
+            "baseline_sha256": "b66c1633f3475cfd13e845400f0205bbbf0989867f920797869e82163e6bfaed",
+            "expected_sha256": "755320d5455d613fb52b0179c9e247f519adaa0bdf1a9962a5d2669aa9d949a4",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-07",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave100-07",
+        "base_revision": "40a498f1fea3e316e6da3785035368306d31316b",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave100-revoke-reader.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "f114bdd59377cd54023230673c4ad805a8050e915fbc9926e541680e6ca00d71",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-08",
+      "exit": 0,
+      "files": 3,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave100-08",
+        "base_revision": "40a498f1fea3e316e6da3785035368306d31316b",
+        "files": [
+          {
+            "path": "integrations/patchboard/package.json",
+            "operation": "replace",
+            "baseline_sha256": "af3d245ab6ac7a5ea23997305208d7c961f34eeceb1d4f3e488d738398d1a78d",
+            "expected_sha256": "81ca4b0ba65567144705a02836bbee29dfb6a2f1888e0fda215fdc783478b795",
+            "mode": "0644"
+          },
+          {
+            "path": ".github/workflows/patchboard-jazz.yml",
+            "operation": "replace",
+            "baseline_sha256": "826a526c524543b874f494a66ea357edb3f96e07f3e1fe2d822ab03db83aa33e",
+            "expected_sha256": "462a8503a68a6209613033e874b582ae509ea663167fe309dbe364482d7e367a",
+            "mode": "0644"
+          },
+          {
+            "path": "docs/migration/wave100/activity-closeout.md",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "2dd5d1adf5f5803c0269ad524fc822c5cf6152a1c652667e7ff95ce35f4e8b29",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-10",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave100-10",
+        "base_revision": "40a498f1fea3e316e6da3785035368306d31316b",
+        "files": [
+          {
+            "path": "docs/migration/wave100/downstream-contract.md",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "1a490894cbb7277df8dbe301ed99cc8c40a775e18d08311bc57eb8541a477fba",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "task_id": "wave100-13",
+      "byte_exact": true,
+      "exit": 0,
+      "files": 1,
+      "manifest": {
+        "task_id": "wave100-13",
+        "base_revision": "40a498f1fea3e316e6da3785035368306d31316b",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave100-revoke-proof.mjs",
+            "operation": "replace",
+            "baseline_sha256": "2ddb5422f67c33598d4caf1870df1cf37c0e8b32dac7f026a050060fbe6845cd",
+            "expected_sha256": "39ebda89c279cff3a2d4f9b0e07ca37b1a3c7ffbe4cfd496084d14b7e5aded16",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      },
+      "worker": "worker-13",
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write"
+    }
+  ],
+  "uniqueFiles": 8,
+  "rejected": [
+    {
+      "worker": "worker-12",
+      "exit": 0,
+      "byte_exact": false,
+      "actualFiles": 0,
+      "reason": "Executor reported read restriction without attempting copy. No sandbox denial observed. Unchanged permissions and exact fresh retry verified separately.",
+      "logSha256": "e569b8c254aaa0625b143d3733492b14b38b7d879c2a39aeb28d4615a8bc47e4"
+    }
+  ]
+}
