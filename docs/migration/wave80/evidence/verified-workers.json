@@ -140,8 +140,19 @@
           "sha256": "40cd13de559680c2ee37851a7c498496f042a56cb73b3e0156406ae85aa12ea8"
         }
       ]
+    },
+    {
+      "name": "12-browser-animation-and-case-evidence",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave80-observation-mode-proof.mjs",
+          "sha256": "c97a943230469a851703934dbe715f626627575c4a592133b12b54fe9ab8a0bb"
+        }
+      ]
     }
   ],
-  "verifiedOutputs": 15,
+  "verifiedOutputs": 16,
   "distinctFinalPaths": 14
 }

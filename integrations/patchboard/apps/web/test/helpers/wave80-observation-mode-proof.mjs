@@ -74,9 +74,16 @@ export async function observationModeProof({owner,board,origin,api,save,evidence
     assert.deepEqual(activityRequests,[]);
   };
   const bounds=async(drawer)=>{
-    const selector=mode(),rects=await Promise.all([selector.boundingBox(),ask().boundingBox(),send().boundingBox(),button(drawer?c.back:c.back,selector).boundingBox()]);
-    assert.ok(rects.every(r=>inside(r,c.width,c.height)),JSON.stringify({locale:c.locale,width:c.width,drawer,rects}));
-    assert.ok(!intersects(rects[0],rects[1])&&!intersects(rects[0],rects[2])&&!intersects(rects[1],rects[2]),"mode/composer controls overlap");
+    const selector=mode();
+    let rects=[];
+    const valid=()=>rects.every(r=>inside(r,c.width,c.height))&&!intersects(rects[0],rects[1])&&!intersects(rects[0],rects[2])&&!intersects(rects[1],rects[2]);
+    // Wait for the existing Radix opening animation to settle. Keep the
+    // original viewport and intersection assertions, with bounded polling.
+    await expect.poll(async()=>{
+      rects=await Promise.all([selector.boundingBox(),ask().boundingBox(),send().boundingBox(),button(c.back,selector).boundingBox()]);
+      return valid();
+    },opt).toBe(true);
+    assert.ok(valid(),JSON.stringify({locale:c.locale,width:c.width,drawer,rects}));
     return rects;
   };
   const locale=async tag=>page.evaluate(async tag=>{
@@ -147,6 +154,18 @@ export async function observationModeProof({owner,board,origin,api,save,evidence
       assert.ok(committed.messages.some(m=>m.role==="assistant"&&m.content.markdown===calls.at(-1).answer));
       assert.deepEqual(errors,[]);results.push({locale:c.locale,width:c.width,height:c.height,modeDefaultEmbedded:true,keyboardFocus:true,compactBounds:compact,drawerBounds:drawer,
         historyReadable:true,draftPreserved:true,blockedModelCalls:0,afterReturnModelCalls:1,threadId:id});
+      await save("wave80-"+c.locale+"-"+c.width+"-case-result",{case:results.at(-1),manual:manual??null,calls:[...calls],
+        unavailableHonest:true,busySwitchDenied:true,activityRequests:activityRequests.length,controlledModel:true,liveProvider:false,externalClient:false});
+      console.log("WAVE80_OBSERVATION_CASE_PASS "+JSON.stringify({locale:c.locale,width:c.width,blockedModelCalls:0,afterReturnModelCalls:1}));
+      if(c.locale==="en"&&c.width===430){
+        // Independently record completed English acceptance before testing RU.
+        const count=calls.length,confirmed=await readThread(id);
+        if(await page.getByLabel(c.thread,{exact:true}).isVisible())await button(c.close).click();
+        await toggle(c.observe);await navigateStyled(page,url);
+        await expect(button(c.observe,mode())).toBeEnabled(opt);await enabled();
+        await assertZero(count,id,confirmed);
+        await save("wave80-en-reload-result",{reloadResetsEmbedded:true,historyPreserved:true,modelCallsBefore:count,modelCallsAfter:calls.length,activityRequests:0});
+      }
     }
     const before=calls.length,transcript=await readThread(id);
     if(await page.getByLabel(c.thread,{exact:true}).isVisible())await button(c.close).click();
