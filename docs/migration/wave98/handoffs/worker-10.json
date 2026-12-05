@@ -1,0 +1,28 @@
+{
+  "task_id": "wave98-10",
+  "base_revision": "ba6f0bf7813286d1021fff998d34c71769800eea",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave87-adoption-sibling-move.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "51ddd31bd17ead90918c97a8dc1bcd6a100624347b840d4b95f359b112c71a13",
+      "expected_sha256": "eaa4cdff8f43b5fc0a49b5203da8e24c20949e442e0214691f2ab04d471bca1f",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/board-adoption.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "8a7e13c66805606722ef8797ffcc8d4fb1cfbe4f1143e81fd3e6bb0560cba7d8",
+      "expected_sha256": "9b3fd0eb9ce7835caaa9609c5b389b5a026bad9ee85aebd7eb207178b6e0a746",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "a14ccc7a26ef9972080bab7d013fb5ea0dd329be7d00773eb38a0968178cf36a",
+      "expected_sha256": "f6e8c4ef6b670a0d2fd2b477594cc885a6065393d34293fb52ff299838276a6c",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

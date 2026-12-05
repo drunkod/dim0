@@ -69,7 +69,7 @@ export async function reviewedGeometryReceiptId(entry:JazzNoteOutboxRecord):Prom
 function sameConflictIdentity(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
   return a.state==="conflict"&&b.state==="conflict"&&a.id===b.id&&a.accountBoard===b.accountBoard&&
     a.accountId===b.accountId&&a.subjectId===b.subjectId&&a.boardId===b.boardId&&a.entityId===b.entityId&&
-    a.requestId===b.requestId&&a.expectedVersion===b.expectedVersion&&a.createdAt===b.createdAt&&a.reviewedFrom===b.reviewedFrom&&a.mixedAfter===b.mixedAfter&&a.boundPosition===b.boundPosition&&a.boundBody===b.boundBody&&a.boundSize===b.boundSize&&a.mixedSize===b.mixedSize&&a.mixedStale===b.mixedStale
+    a.requestId===b.requestId&&a.expectedVersion===b.expectedVersion&&a.createdAt===b.createdAt&&a.reviewedFrom===b.reviewedFrom&&a.mixedAfter===b.mixedAfter&&a.boundPosition===b.boundPosition&&a.boundBody===b.boundBody&&a.boundSize===b.boundSize&&a.mixedSize===b.mixedSize&&a.mixedThird===b.mixedThird&&a.mixedStale===b.mixedStale
 }
 export function sameTextConflict(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
   return sameConflictIdentity(a,b)&&validConflictTextPatch(a.patch)&&validConflictTextPatch(b.patch)&&patchKeys(a.patch).join(",")===patchKeys(b.patch).join(",")&&
@@ -117,7 +117,8 @@ function boundDraftIdentity(scope:JazzNoteOutboxScope,entityId:string,version:nu
     typeof entry.requestId==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(entry.requestId)&&entry.expectedVersion===version&&
     Number.isSafeInteger(entry.createdAt)&&entry.createdAt>=0&&
     (entry.mixedStale===undefined||entry.mixedStale===true&&entry.state==="conflict")&&
-    (entry.mixedSize===undefined||entry.mixedSize===true&&typeof entry.mixedAfter==="string")
+    (entry.mixedSize===undefined||entry.mixedSize===true&&typeof entry.mixedAfter==="string")&&
+    (entry.mixedThird===undefined||entry.mixedThird===true&&entry.mixedSize===true&&typeof entry.mixedAfter==="string")
 }
 function ordinaryBoundDraft(scope:JazzNoteOutboxScope,entityId:string,version:number,entry:JazzNoteOutboxRecord):boolean{
   return !isReviewedDraft(entry)&&boundDraftIdentity(scope,entityId,version,entry)
@@ -166,7 +167,7 @@ export function validBoundGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
 function validMixedPair(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):boolean{
   if(rows.length!==2)return false
   const [a,b]=rows
-  return a.mixedAfter===undefined&&a.mixedSize===undefined&&b.mixedAfter===a.requestId&&a.requestId!==b.requestId&&
+  return a.mixedThird===undefined&&b.mixedThird===undefined&&a.mixedAfter===undefined&&a.mixedSize===undefined&&b.mixedAfter===a.requestId&&a.requestId!==b.requestId&&
     (b.mixedSize===true)===(validBoundSizeDraft(a)||validBoundSizeDraft(b))&&
     isReviewedDraft(a)===isReviewedDraft(b)&&(!isReviewedDraft(a)||a.reviewedFrom!==b.reviewedFrom)&&
     mixedDraftIdentity(scope,a.entityId,a.expectedVersion,a)&&mixedDraftIdentity(scope,a.entityId,a.expectedVersion+1,b)&&
@@ -179,32 +180,62 @@ function validMixedSuffix(scope:JazzNoteOutboxScope,row:JazzNoteOutboxRecord):bo
     mixedDraftIdentity(scope,row.entityId,row.expectedVersion,row)&&(titlePatch(row)||validBoundBodyDraft(row)||
       row.mixedSize===true&&validBoundSizeDraft(row)||validBoundPositionDraft(row))
 }
+type MixedKind="text"|"position"|"size"
+function mixedKind(row:JazzNoteOutboxRecord):MixedKind|null{
+  return titlePatch(row)||validBoundBodyDraft(row)?"text":validBoundPositionDraft(row)?"position":validBoundSizeDraft(row)?"size":null
+}
+/** The first two operations use the existing pair contract unchanged. Only
+ * the third carries explicit triple provenance, so an acknowledged head is
+ * never rewritten and old two-entry journals remain readable. */
+function validMixedSequence(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):boolean{
+  if(validMixedPair(scope,rows))return true
+  if(rows.length!==2&&rows.length!==3)return false
+  const head=rows[0],last=rows[rows.length-1],prev=rows[rows.length-2]
+  if(last.mixedThird!==true||last.mixedSize!==true||last.mixedAfter!==prev.requestId||
+    !validMixedSuffix(scope,last)||last.entityId!==head.entityId||
+    last.expectedVersion!==prev.expectedVersion+1||
+    rows.some(row=>row.entityId!==head.entityId||isReviewedDraft(row)!==isReviewedDraft(head))||
+    new Set(rows.map(row=>row.requestId)).size!==rows.length||
+    isReviewedDraft(head)&&new Set(rows.map(row=>row.reviewedFrom)).size!==rows.length||
+    rows.some(row=>row.reviewedFrom!==undefined&&rows.some(other=>other.requestId===row.reviewedFrom)))return false
+  const kinds=rows.map(mixedKind)
+  if(kinds.includes(null)||new Set(kinds).size!==rows.length)return false
+  if(rows.length===3)return validMixedPair(scope,rows.slice(0,2))
+  // Only an acknowledged-prefix suffix may begin with a predecessor link.
+  return head.mixedThird===undefined&&validMixedSuffix(scope,head)&&head.mixedAfter!==last.requestId
+}
+function canAppendMixedThird(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,
+  rows:readonly JazzNoteOutboxRecord[],kind:MixedKind):boolean{
+  return rows.length===2&&Number.isSafeInteger(baseVersion+3)&&rows[0].entityId===entityId&&
+    rows[0].expectedVersion===baseVersion&&rows.every(row=>row.state==="pending"&&!isReviewedDraft(row))&&
+    validMixedPair(scope,rows)&&rows.every(row=>mixedKind(row)!==kind)
+}
 export function canAppendPositionDraft(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
-  return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&(ordinaryTitleDraft(scope,entityId,baseVersion,rows[0])||ordinaryBodyDraft(scope,entityId,baseVersion,rows[0]))||canAppendTitleAfterSize(scope,entityId,baseVersion,rows)
+  return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&(ordinaryTitleDraft(scope,entityId,baseVersion,rows[0])||ordinaryBodyDraft(scope,entityId,baseVersion,rows[0]))||rows.length===1&&canAppendTitleAfterSize(scope,entityId,baseVersion,rows)||canAppendMixedThird(scope,entityId,baseVersion,rows,"position")
 }
 export function canAppendTitleAfterPosition(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
   return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&rows[0].mixedAfter===undefined&&
-    ordinaryBoundDraft(scope,entityId,baseVersion,rows[0])&&validBoundPositionDraft(rows[0])
+    ordinaryBoundDraft(scope,entityId,baseVersion,rows[0])&&validBoundPositionDraft(rows[0])||canAppendMixedThird(scope,entityId,baseVersion,rows,"text")
 }
 export function canAppendBodyAfterPosition(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
   return canAppendTitleAfterPosition(scope,entityId,baseVersion,rows)
 }
 export function canAppendSizeDraft(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
-  return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&(ordinaryTitleDraft(scope,entityId,baseVersion,rows[0])||ordinaryBodyDraft(scope,entityId,baseVersion,rows[0]))||canAppendTitleAfterPosition(scope,entityId,baseVersion,rows)
+  return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&(ordinaryTitleDraft(scope,entityId,baseVersion,rows[0])||ordinaryBodyDraft(scope,entityId,baseVersion,rows[0]))||rows.length===1&&canAppendTitleAfterPosition(scope,entityId,baseVersion,rows)||canAppendMixedThird(scope,entityId,baseVersion,rows,"size")
 }
 export function canAppendTitleAfterSize(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
   return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&rows[0].mixedAfter===undefined&&
-    ordinaryBoundDraft(scope,entityId,baseVersion,rows[0])&&validBoundSizeDraft(rows[0])
+    ordinaryBoundDraft(scope,entityId,baseVersion,rows[0])&&validBoundSizeDraft(rows[0])||canAppendMixedThird(scope,entityId,baseVersion,rows,"text")
 }
 export function canAppendBodyAfterSize(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
   return canAppendTitleAfterSize(scope,entityId,baseVersion,rows)
 }
 export function isMixedConflictSuffix(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):boolean{
   return rows.length===1?rows[0].state==="conflict"&&validMixedSuffix(scope,rows[0]):
-    validMixedPair(scope,rows)&&rows[0].state==="conflict"&&["pending","conflict"].includes(rows[1].state)
+    validMixedSequence(scope,rows)&&rows[0].state==="conflict"&&rows.slice(1).every(row=>["pending","conflict"].includes(row.state))
 }
 export function canReplaceMixedConflict(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[],version:number):boolean{
-  return isMixedConflictSuffix(scope,rows)&&rows[0].mixedStale===true&&Number.isSafeInteger(version)&&
+  return isMixedConflictSuffix(scope,rows)&&rows[0].mixedStale===true&&rows.slice(1).every(row=>row.state==="pending")&&Number.isSafeInteger(version)&&
     version>=rows[0].expectedVersion&&Number.isSafeInteger(version+rows.length)
 }
 function exactMixedConflict(scope:JazzNoteOutboxScope,rows:JazzNoteOutboxRecord[],reviewed:readonly JazzNoteOutboxRecord[]):JazzNoteOutboxRecord[]{
@@ -333,7 +364,7 @@ export class JazzNoteOutbox {
       })
       const entityEntries = entries.filter((entry) => entry.entityId === input.entityId).sort(compareEntries)
       const exclusive = title || boundBody || keys[0] === "position" || keys[0] === "size"
-      let mixedAfter:string|undefined,mixedSize=false
+      let mixedAfter:string|undefined,mixedSize=false,mixedThird=false
       if(input.appendAfter!==undefined){
         const reviewed=titleDraftPredecessors(input.appendAfter)
         const validGeometry=(keys[0]==="position"||keys[0]==="size")&&validConflictGeometryPatch(input.patch)&&
@@ -352,7 +383,11 @@ export class JazzNoteOutbox {
           entityEntries.some(row=>row.requestId===input.requestId)||
           !/^[A-Za-z0-9_-]{1,128}$/.test(input.requestId))
           throw new Error("Jazz note draft already exists or changed; reopen the note")
-        if(mixed){mixedAfter=entityEntries[0].requestId;mixedSize=keys[0]==="size"||validBoundSizeDraft(entityEntries[0])}
+        if(mixed){
+          mixedAfter=entityEntries[entityEntries.length-1].requestId
+          mixedSize=keys[0]==="size"||entityEntries.some(validBoundSizeDraft)
+          mixedThird=entityEntries.length===2
+        }
       }else if ((input.requireEmpty || exclusive || entityEntries.some((entry) => "position" in entry.patch || "size" in entry.patch || strictTextDraft(entry))) && entityEntries.length) {
         throw new Error("Jazz note draft already exists")
       }
@@ -366,6 +401,7 @@ export class JazzNoteOutbox {
         ...(title || boundBody || (keys[0]==="position"||keys[0]==="size")&&input.appendAfter!==undefined ? {subjectId: input.subjectId!} : {}),
         ...(mixedAfter===undefined?{}:{mixedAfter}),
         ...(mixedSize?{mixedSize:true as const}:{}),
+        ...(mixedThird?{mixedThird:true as const}:{}),
         ...(keys[0]==="position"&&input.appendAfter!==undefined?{boundPosition:true as const}:{}),
         ...(boundBody?{boundBody:true as const}:{}),
         ...(keys[0]==="size"&&input.appendAfter!==undefined?{boundSize:true as const}:{}),
@@ -408,9 +444,10 @@ export class JazzNoteOutbox {
     if(!rows[0]||!samePendingEntry(rows[0],entry))return false
     // A strict text suffix may begin after an acknowledged predecessor.
     // Never dispatch through a malformed, mixed, hidden or conflicted chain.
-    if(rows.length>1&&rows.some(row=>strictTextDraft(row)||isBoundGeometryDraft(row)||row.mixedAfter!==undefined||row.mixedSize!==undefined))
-      return (validTitleSequence(entry,entry.entityId,entry.expectedVersion,rows)||validMixedPair(entry,rows))&&rows.every(row=>row.state==="pending")
+    if(rows.length>1&&rows.some(row=>strictTextDraft(row)||isBoundGeometryDraft(row)||row.mixedAfter!==undefined||row.mixedSize!==undefined||row.mixedThird!==undefined))
+      return (validTitleSequence(entry,entry.entityId,entry.expectedVersion,rows)||validMixedSequence(entry,rows))&&rows.every(row=>row.state==="pending")
     if(entry.mixedAfter!==undefined)return validMixedSuffix(entry,entry)
+    if(entry.mixedThird!==undefined)return false
     if(isBoundGeometryDraft(entry))return validBoundGeometryDraft(entry)
     if(entry.boundBody!==undefined)return validBoundBodyDraft(entry)
     if(entry.mixedSize!==undefined)return false
@@ -452,15 +489,15 @@ export class JazzNoteOutbox {
       }
       const replacements:JazzNoteOutboxRecord[]=exact.map((row,index)=>{
         const requestId=requestIds[index]!
-        const after=exact.length===1?row.mixedAfter:index===0?undefined:requestIds[index-1]
+        const after=index===0?row.mixedAfter:requestIds[index-1]
         return {id:JSON.stringify([scope.accountId,scope.boardId,row.entityId,requestId]),accountBoard:key,
           accountId:scope.accountId,subjectId:scope.subjectId!,boardId:scope.boardId,entityId:row.entityId,
           requestId,expectedVersion:version+index,patch:structuredClone(row.patch),state:"pending",createdAt:Date.now(),
           reviewedFrom:row.requestId,...(after===undefined?{}:{mixedAfter:after}),
           ...(row.boundPosition===true?{boundPosition:true as const}:{}),...(row.boundBody===true?{boundBody:true as const}:{}),
-          ...(row.boundSize===true?{boundSize:true as const}:{}),...(row.mixedSize===true?{mixedSize:true as const}:{})}
+          ...(row.boundSize===true?{boundSize:true as const}:{}),...(row.mixedSize===true?{mixedSize:true as const}:{}),...(row.mixedThird===true?{mixedThird:true as const}:{})}
       })
-      if(!(replacements.length===1?validMixedSuffix(scope,replacements[0]):validMixedPair(scope,replacements)))
+      if(!(replacements.length===1?validMixedSuffix(scope,replacements[0]):validMixedSequence(scope,replacements)))
         throw new Error("Invalid mixed replacement")
       for(const row of replacements)if(await tx.get("jazz_note_outbox",row.id))throw new Error("Offline resolution request already exists")
       beforeCommit()
@@ -638,7 +675,7 @@ export class JazzNoteOutbox {
       const sameEntry = saved.expectedVersion === entry.expectedVersion &&
         saved.requestId === entry.requestId &&
         saved.accountId === entry.accountId && saved.boardId === entry.boardId && saved.entityId === entry.entityId &&
-        saved.subjectId === entry.subjectId && saved.reviewedFrom === entry.reviewedFrom && saved.mixedAfter===entry.mixedAfter && saved.boundPosition===entry.boundPosition && saved.boundBody===entry.boundBody && saved.boundSize===entry.boundSize && saved.mixedSize===entry.mixedSize && saved.mixedStale===entry.mixedStale &&
+        saved.subjectId === entry.subjectId && saved.reviewedFrom === entry.reviewedFrom && saved.mixedAfter===entry.mixedAfter && saved.boundPosition===entry.boundPosition && saved.boundBody===entry.boundBody && saved.boundSize===entry.boundSize && saved.mixedSize===entry.mixedSize && saved.mixedThird===entry.mixedThird && saved.mixedStale===entry.mixedStale &&
         (!isReviewedDraft(saved)||validReviewedDraft(saved)) &&
         samePayload
       if (saved.state !== "pending" || entries[0]?.id !== saved.id || !sameEntry) {
@@ -661,7 +698,7 @@ export class JazzNoteOutbox {
           index:"by-account-board",range:{lower:key,upper:key},
         })).filter(row=>row.entityId===entry.entityId).sort(compareEntries)
         mixedStale=rows[0]?.id===entry.id&&rows.every(row=>row.state==="pending")&&
-          (rows.length===1?validMixedSuffix(entry,saved):validMixedPair(entry,rows))
+          (rows.length===1?validMixedSuffix(entry,saved):validMixedSequence(entry,rows))
       }
       await tx.put("jazz_note_outbox", { ...saved, state: "conflict", ...(mixedStale?{mixedStale:true as const}:{}) })
     })

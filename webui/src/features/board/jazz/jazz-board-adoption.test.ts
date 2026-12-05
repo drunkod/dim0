@@ -465,7 +465,7 @@ describe("bounded two-folder structural promotion",()=>{
     expect(()=>validateProtectedAdoptionTail(initial,previous,desired)).not.toThrow()
     expect(folderNestedAdoptionTailId(entities,previous,desired)).toBe("child")
     const bad=(id:string,patch:Record<string,unknown>)=>desired.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...patch}}:row)
-    for(const variant of [bad("child",{parentId:null}),bad("child",{parentId:"foreign"}),bad("child",{content:{markdown:"Changed body"}}),
+    for(const variant of [bad("child",{parentId:null}),bad("child",{parentId:"foreign"}),bad("child",{content:{markdown:"Changed body",other:"unrelated metadata"}}),
       bad("folder-b",{label:{markdown:"Changed folder"}}),desired.slice(0,2),[desired[0],desired[0],desired[2]]])
       expect(()=>validateProtectedAdoptionTail(initial,previous,variant as JazzAdoptionCommand["entities"])).toThrow()
     let saved:JazzAdoptionReconcileJournal|undefined

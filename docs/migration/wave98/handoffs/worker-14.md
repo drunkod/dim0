@@ -1,0 +1,4 @@
+# Wave98 exact reproduction
+Issue: https://github.com/drunkod/dim0/issues/120. Pinned base ba6f0bf7813286d1021fff998d34c71769800eea. Baseline worker-06 verified output, expected bytes and hashes in manifest.json. This exact file already contains the architect-authored fixture correction matching assistant-code-service.ts capability contract. All decisions complete. Your only task is to execute this literal copy command immediately in your empty output directory:
+cp /Users/test/work/wave98-3d4h2dvj/worker-14/expected/integrations/patchboard/apps/web/test/helpers/wave98-code-result-proof.mjs integrations/patchboard/apps/web/test/helpers/wave98-code-result-proof.mjs
+Then stop. No other commands or actions, tests, builds, dependencies, editing, research, Git or delegation. If copy fails report error and stop.

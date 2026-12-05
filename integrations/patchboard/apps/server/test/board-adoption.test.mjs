@@ -444,7 +444,7 @@ for(const stale of ["none","source","destination","note"])test("two-folder paren
     assert.equal(original.length,3);
     const mutate=(id,patch)=>desired.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...patch}}:row);
     for(const bad of [
-      mutate(childId,{parentId:null}),mutate(childId,{parentId:uid()}),mutate(childId,{content:{markdown:"Changed body"}}),
+      mutate(childId,{parentId:null}),mutate(childId,{parentId:uid()}),mutate(childId,{content:{markdown:"Changed body",other:"unrelated metadata"}}),
       mutate(from,{label:{markdown:"Changed folder"}}),mutate(childId,{properties:{}}),desired.slice(0,2),
       [...desired.slice(0,2),desired[0]],mutate(childId,{style:{type:"rectangle",groupIds:["group"]}})
     ]){const before=await snapshot();await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...input,entities:bad}),CanvasInvalid);assert.deepEqual(await snapshot(),before)}

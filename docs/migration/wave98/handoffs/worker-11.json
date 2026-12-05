@@ -1,0 +1,14 @@
+{
+  "task_id": "wave98-11",
+  "base_revision": "ba6f0bf7813286d1021fff998d34c71769800eea",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-triple.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "1e6f600a994882fc32352db16af114d1d2f3e80e4b0071d963477aebb4bed581",
+      "expected_sha256": "274d6a00c7bd108f778eb7951add0187110db9860ab780505b682839c8922b17",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

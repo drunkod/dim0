@@ -68,6 +68,8 @@ export async function saveOfflineTitle(record:JazzBoardReplicaRecord,scope:Repli
   const entity=saved.snapshot.entities.find(candidate=>candidate.id===entityId),displayed=record.snapshot.entities.find(candidate=>candidate.id===entityId)
   if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineTitle(entity)||
       readOfflineNoteTitle(entity.payload)!==readOfflineNoteTitle(displayed.payload)||
+      titleDraftPredecessors(appendAfter).length===2&&titleDraftPredecessors(appendAfter).some(row=>"position" in row.patch||"size" in row.patch)&&
+      (!eligibleOfflinePosition(entity)||!eligibleOfflinePosition(displayed)||!eligibleOfflineSize(entity)||!eligibleOfflineSize(displayed))||
       appendAfter!==undefined&&!canAppendTitleDrafts(scope,entityId,entity.version,titleDraftPredecessors(appendAfter))&&
       !((eligibleOfflinePosition(entity)&&eligibleOfflinePosition(displayed)&&canAppendTitleAfterPosition(scope,entityId,entity.version,titleDraftPredecessors(appendAfter))||
         eligibleOfflineSize(entity)&&eligibleOfflineSize(displayed)&&canAppendTitleAfterSize(scope,entityId,entity.version,titleDraftPredecessors(appendAfter))))||
@@ -108,6 +110,8 @@ export async function saveOfflineTitleBody(record:JazzBoardReplicaRecord,scope:R
   if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
       readOfflineNoteTitle(entity.payload)!==readOfflineNoteTitle(displayed.payload)||
       readOfflineNoteBody(entity.payload)!==readOfflineNoteBody(displayed.payload)||
+      titleDraftPredecessors(appendAfter).length===2&&titleDraftPredecessors(appendAfter).some(row=>"position" in row.patch||"size" in row.patch)&&
+      (!eligibleOfflinePosition(entity)||!eligibleOfflinePosition(displayed)||!eligibleOfflineSize(entity)||!eligibleOfflineSize(displayed))||
       appendAfter!==undefined&&!canAppendTitleDrafts(scope,entityId,entity.version,titleDraftPredecessors(appendAfter))&&
       !((eligibleOfflinePosition(entity)&&eligibleOfflinePosition(displayed)&&canAppendTitleAfterPosition(scope,entityId,entity.version,titleDraftPredecessors(appendAfter))||
         eligibleOfflineSize(entity)&&eligibleOfflineSize(displayed)&&canAppendTitleAfterSize(scope,entityId,entity.version,titleDraftPredecessors(appendAfter)))))
@@ -161,6 +165,7 @@ export async function saveOfflineSize(record:JazzBoardReplicaRecord,scope:Replic
   const predecessors=titleDraftPredecessors(appendAfter)
   if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineSize(entity)||!eligibleOfflineSize(displayed)||!old||!shown||
     old.width!==shown.width||old.height!==shown.height||
+    predecessors.some(row=>"position" in row.patch)&&(!eligibleOfflinePosition(entity)||!eligibleOfflinePosition(displayed))||
     size.width<Math.max(1,Number(entity.payload.minWidth??1))||size.height<Math.max(1,Number(entity.payload.minHeight??1))||
     old.width===size.width&&old.height===size.height||
     appendAfter!==undefined&&predecessors.length>0&&(!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
@@ -199,6 +204,7 @@ export async function saveOfflineMarkdown(record:JazzBoardReplicaRecord,scope:Re
     appendAfter!==undefined&&(saved.snapshot.public_read===true||record.snapshot.public_read===true||
       !eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||!eligibleOfflinePosition(entity)||!eligibleOfflinePosition(displayed)||
       readOfflineNoteBody(entity.payload)!==readOfflineNoteBody(displayed.payload)||
+      predecessors.some(row=>"size" in row.patch)&&(!eligibleOfflineSize(entity)||!eligibleOfflineSize(displayed))||
       predecessors.length>0&&!(canAppendBodyAfterPosition(scope,entityId,entity.version,predecessors)||
         eligibleOfflineSize(entity)&&eligibleOfflineSize(displayed)&&canAppendBodyAfterSize(scope,entityId,entity.version,predecessors)))||
     markdown===readOfflineNoteBody(entity.payload))
