@@ -1,0 +1,163 @@
+{
+  "baseline": "041322417da04f395be8ba5fadf9458d2669af40",
+  "integratedSource": "99103841800e5c5691d9a59735abcd889071e610",
+  "integratedTree": "70963dd4d0840f96b5bad311e28648de7d9fff69",
+  "requiredTestsRevision": [
+    "75f1442ab23e0b45b136ab7d2a7a1f6079b8564c",
+    "e71e2310c035e89970ebe3de05d32f0963618584"
+  ],
+  "adoptionBrowserRevision": [
+    "6c520df2ac2fe4fc79499290240adc905e737e23",
+    "c9d9da754cf5340201dbf66834348ad28a49730d"
+  ],
+  "offlineTitleBrowserRevision": [
+    "99103841800e5c5691d9a59735abcd889071e610",
+    "70963dd4d0840f96b5bad311e28648de7d9fff69"
+  ],
+  "workers": 13,
+  "originalWorkers": 10,
+  "correctiveWorkers": 3,
+  "executionAttempts": 15,
+  "rejectedAttempts": [
+    {
+      "packet": "01-shared-folder-validator",
+      "exit": 0,
+      "reason": "No output files despite claim"
+    },
+    {
+      "packet": "10-offline-title-helium-journey",
+      "exit": 143,
+      "reason": "Stalled after first cmp; only that worker stopped"
+    }
+  ],
+  "verifiedOutputs": 24,
+  "distinctFinalPaths": 19,
+  "requiredIntegration": {
+    "schema": 2,
+    "server": 337,
+    "mcp": 6,
+    "passed": 345,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "focusedFrontend": {
+    "passed": 171,
+    "skipped": 1,
+    "failed": 0
+  },
+  "frontendTypecheck": true,
+  "targetedLint": true,
+  "serverTypecheck": true,
+  "newRealJazzCases": 3,
+  "fourChildBrowser": true,
+  "offlineTitleBrowser": true,
+  "offlineTitleRetryExit": 0,
+  "browserFirstFailure": "Invalid regex before build",
+  "browserCombinedFailure": "Offline reconnect CDP session remained disconnected; drafts survived; zero patch requests",
+  "logs": {
+    "baseline-reproduction": {
+      "sha256": "b0c757993b57c7de72f3f470001cb61ce43f491156094240ab1cd68031df5360",
+      "bytes": 503,
+      "exit": null
+    },
+    "tsc-first": {
+      "sha256": "a78868c99062e514dfc8e0bf5ab14c4f57a752cba0f72519add77c2303bd6043",
+      "bytes": 246,
+      "exit": 2
+    },
+    "lint-first": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "exit": 0
+    },
+    "frontend-first": {
+      "sha256": "d21191883849a23632464d3a58027cad3f2ecf6db5d370501dc31b46ee955808",
+      "bytes": 2477,
+      "exit": 0
+    },
+    "server-tsc": {
+      "sha256": "8366207267355d3e3d5bf3bf6e8c94c5f93f6078c34f08973fa2b38cdda6cc92",
+      "bytes": 15,
+      "exit": 0
+    },
+    "server-focused-first": {
+      "sha256": "1685385e4b8e058ebd3350362d672d534d2ae290c4d4e04e49d15f6f07119377",
+      "bytes": 1206,
+      "exit": 0
+    },
+    "tsc-final": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "exit": 0
+    },
+    "lint-final": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "exit": 0
+    },
+    "frontend-final": {
+      "sha256": "af2472974b73be1bfa0a92d5b879b6f71bc6d12f1802a6f12be839b82404655e",
+      "bytes": 2720,
+      "exit": 0
+    },
+    "integration": {
+      "sha256": "c288b0f6788f560b3c19f5e72ca491c61a515046040ccef9fd4c1c4a970859e8",
+      "bytes": 129050,
+      "exit": 0
+    },
+    "browser-first": {
+      "sha256": "b746cbfe8bf7d9ba3eed4f2976102a38db49a251a11ac248960879991784f22c",
+      "bytes": 1212,
+      "exit": 1
+    },
+    "browser-r2": {
+      "sha256": "f2f8dbafcea2d6f03f0c04acf7b3b049ce6df957b255ee4663a1494252490c87",
+      "bytes": 3892,
+      "exit": 1
+    },
+    "browser-r3": {
+      "sha256": "e05cfe699bce8d8e896c1fbcc6ffc43530e560e4c52fed2ae4e2f01183debc77",
+      "bytes": 705,
+      "exit": 0
+    }
+  },
+  "hostedReadOnly": {
+    "openIssues": 23,
+    "prs": [
+      {
+        "number": 216,
+        "head": "97cc3c6b3d1d9672b4dc8af8ad180c35d43a6fc6",
+        "mergeState": "CLEAN",
+        "draft": true,
+        "base": "main",
+        "passed": 76,
+        "total": 76
+      },
+      {
+        "number": 217,
+        "head": "e7326d46ef260717c384f8957f5775c5f9e8e614",
+        "mergeState": "CLEAN",
+        "draft": true,
+        "base": "feat/wave67-billing-deletion-contract",
+        "passed": 71,
+        "total": 71
+      },
+      {
+        "number": 218,
+        "head": "c8223e22c01c294532201427d327a9b3e0e37089",
+        "mergeState": "UNSTABLE",
+        "draft": true,
+        "base": "feat/wave68-billing-events-identity",
+        "passed": 70,
+        "total": 71
+      }
+    ]
+  },
+  "pushed": false,
+  "merged": false,
+  "issueClosed": false,
+  "newToolGrant": false,
+  "securityOrPermissionsChanged": false,
+  "realCustomerDataOrBillingAccessed": false
+}
