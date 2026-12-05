@@ -1,0 +1,88 @@
+{
+  "width": 430,
+  "height": 756,
+  "geometry": {
+    "boxes": {
+      "mode": {
+        "x": 9,
+        "y": 540.5,
+        "width": 412,
+        "height": 42
+      },
+      "status": {
+        "x": 155.546875,
+        "y": 553,
+        "width": 209.5390625,
+        "height": 16.5
+      },
+      "ask": {
+        "x": 117,
+        "y": 595.5,
+        "width": 185.140625,
+        "height": 28
+      },
+      "send": {
+        "x": 310.140625,
+        "y": 599.5,
+        "width": 24.859375,
+        "height": 20
+      },
+      "summary": {
+        "x": 12,
+        "y": 684,
+        "width": 112.4140625,
+        "height": 20
+      },
+      "disclaimer": {
+        "x": 8,
+        "y": 643.5,
+        "width": 414,
+        "height": 16.5
+      }
+    },
+    "pointerOpened": true,
+    "insideViewport": true,
+    "noOverlap": true
+  },
+  "drawerGeometry": {
+    "boxes": {
+      "mode": {
+        "x": 22.408512115478516,
+        "y": 571.5,
+        "width": 396.99999618530273,
+        "height": 42
+      },
+      "status": {
+        "x": 168.95538330078125,
+        "y": 584,
+        "width": 209.5390625,
+        "height": 16.5
+      },
+      "ask": {
+        "x": 95.40851593017578,
+        "y": 626.5,
+        "width": 310.99999237060547,
+        "height": 24
+      },
+      "send": {
+        "x": 370.40850830078125,
+        "y": 658.5,
+        "width": 36,
+        "height": 36
+      },
+      "summary": null,
+      "disclaimer": null
+    },
+    "pointerOpened": null,
+    "insideViewport": true,
+    "noOverlap": true
+  },
+  "keyboardFocus": true,
+  "draftPreserved": true,
+  "historyPreserved": true,
+  "staleUnknown": true,
+  "restartFresh": true,
+  "blockedModelCalls": 0,
+  "afterReturnModelCalls": 1,
+  "pollAfterReturn": 0
+}
