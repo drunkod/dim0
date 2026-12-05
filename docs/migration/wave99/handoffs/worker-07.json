@@ -1,0 +1,21 @@
+{
+  "task_id": "wave99-07",
+  "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave99-activity-private-demo.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "03a832272221b185a9645077b8a1536e4bdd15882eccd655bdb6fd1e86afa508",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave99-external-overlap-client.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "acdfd09bddf6e59d5a71ef21f4f6bcbde1f2e8efa443de795fbf7eca31c325b5",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

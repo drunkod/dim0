@@ -1,0 +1,14 @@
+{
+  "task_id": "wave99-11",
+  "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave99-cross-note-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "46e4f874931767cb436ca8b0843a42a7c189b32df809a8ffb3f0e7070e1d6273",
+      "expected_sha256": "c564463765164ff8400d6cf6c2343de230f27032925cbc3b01d3d0f966a373ef",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

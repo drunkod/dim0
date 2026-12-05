@@ -1,0 +1,14 @@
+{
+  "task_id": "wave99-03",
+  "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave99-adoption-reader.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "7c58387e5df9cb7096b41e02086c8f4f7542e4867ab1d275a9248cc2657b9989",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

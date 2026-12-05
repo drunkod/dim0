@@ -1,0 +1,8 @@
+# Wave 99 exact implementation packet 04
+Pinned base: ee56d8646935d53285adbf5ca19a7c993bcd71db. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Actual offline save APIs with interleaved A-body/B-body/A-move/A-resize. Deterministic note A then B replay. A commits body; competing title makes move stale; resize blocked; B commits. Also lose A first response after real modeled commit; first pass retains exact all rows and no B dispatch; next pass exact A replay then known conflict and B. Reuse real memory and IndexedDB engines, model receipts only in test. No production loop change.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; Wave98 triple test; replayOfflineMarkdown; compareEntries
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave99-wrzo408_/worker-04/expected/webui/src/features/board/jazz/jazz-offline-cross-note-fixture.ts webui/src/features/board/jazz/jazz-offline-cross-note-fixture.ts
+cp /Users/test/work/wave99-wrzo408_/worker-04/expected/webui/src/features/board/jazz/jazz-offline-cross-note.test.ts webui/src/features/board/jazz/jazz-offline-cross-note.test.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.
