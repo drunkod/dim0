@@ -1,7 +1,7 @@
 import {Badge} from "@/components/ui/badge"
 import {useRef,useState} from "react"
 import {currentJazzIdentity} from "@/features/board/jazz/jazz-auth-client"
-import {openJazzStripeTestSession} from "../api/jazz-billing"
+import {JazzStripeCheckoutExpired,openJazzStripeTestSession} from "../api/jazz-billing"
 import {Button} from "@/components/ui/button"
 import {Card,CardContent,CardDescription,CardHeader,CardTitle} from "@/components/ui/card"
 import {TierBadge} from "../components/tier-badge"
@@ -16,22 +16,29 @@ const statusLabels={active:"Active",trialing:"Trialing",past_due:"Past due",canc
 export function JazzBillingScreen(){
   const {t,language}=useCopy(),navigate=useNavigate(),scope=useJazzBilling(),summary=scope.summary
   const [busy,setBusy]=useState(false),[error,setError]=useState(false)
-  const pending=useRef(new Map<string,string>())
-  const start=async(plan?:"basic"|"plus")=>{
+  const pending=useRef(new Map<string,string>()),inFlight=useRef(false)
+  const [expired,setExpired]=useState<{accountId:string;requestId:string;plan:"basic"|"plus"}|null>(null)
+  const replaceable=expired&&expired.accountId===scope.identity?.accountId&&expired.requestId===summary?.checkout_request_id?expired:null
+  const start=async(plan?:"basic"|"plus",replaceExpired=false)=>{
     const identity=scope.identity
-    if(busy||!identity||!summary?.test_mode||!(plan?summary.checkout_available:summary.portal_available))return
-    const key=identity.accountId+":"+(plan??"portal")
-    const requestId=(plan?summary.checkout_request_id:null)||pending.current.get(key)||crypto.randomUUID()
+    if(inFlight.current||busy||!identity||!summary?.test_mode||!(plan?summary.checkout_available:summary.portal_available))return
+    if(replaceExpired&&(!plan||!replaceable||replaceable.plan!==plan))return
+    const oldRequest=replaceExpired?replaceable?.requestId:undefined
+    const key=identity.accountId+":"+(plan??"portal")+(oldRequest?":replace:"+oldRequest:"")
+    const requestId=(oldRequest?null:plan?summary.checkout_request_id:null)||pending.current.get(key)||crypto.randomUUID()
     pending.current.set(key,requestId)
-    setBusy(true);setError(false)
+    inFlight.current=true;setBusy(true);setError(false)
     try{
       const current=await currentJazzIdentity()
       if(current?.id!==identity.id||current.accountId!==identity.accountId)throw Error("Account changed")
-      const url=await openJazzStripeTestSession(identity,{request_id:requestId,...(plan?{plan}:{})})
+      const url=await openJazzStripeTestSession(identity,{request_id:requestId,...(plan?{plan}:{}),...(oldRequest?{replace_expired_request_id:oldRequest}:{})})
       const after=await currentJazzIdentity()
       if(after?.id!==identity.id||after.accountId!==identity.accountId)throw Error("Account changed")
       window.location.assign(url)
-    }catch{setError(true);setBusy(false)}
+    }catch(err){
+      if(plan&&err instanceof JazzStripeCheckoutExpired)setExpired({accountId:identity.accountId,requestId,plan})
+      setError(true);setBusy(false)
+    }finally{inFlight.current=false}
   }
   return <div className="absolute inset-0 overflow-y-auto scrollbar-thin bg-background">
     <div className="mx-auto w-full max-w-4xl px-6 py-20 space-y-6">
@@ -54,6 +61,7 @@ export function JazzBillingScreen(){
         {summary.test_mode?<div className="space-y-3">
           <p role="status" className="text-sm text-muted-foreground">{t("Stripe test mode only. No live payments. Other paid-tier quotas are not enforced yet.")}</p>
           {summary.portal_available&&<Button disabled={busy} variant="outline" onClick={()=>void start()}>{t("Open test billing portal")}</Button>}
+          {replaceable&&summary.checkout_available&&<Button disabled={busy} onClick={()=>void start(replaceable.plan,true)}>{t("Start a new test checkout")}</Button>}
           {error&&<p role="alert">{t("Stripe test session unavailable. Retry the same checkout or use the portal.")}</p>}
         </div>:<p role="status" className="text-sm text-muted-foreground">{t("Checkout and billing portal are not available in this Jazz billing increment. Other paid-tier quotas are not enforced yet.")}</p>}
       </>}

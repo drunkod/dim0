@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {randomUUID as uid} from "node:crypto";
+import {mkdtemp,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {createJazz,sqlite} from "jazz-tools/backend";
+import {app} from "@patchboard/jazz-schema";
+import permissions from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
+import {writeCanvasDocument} from "../src/canvas-document.ts";
+import {jazzDocumentLimit} from "../../../packages/jazz-schema/document-plan-limit.ts";
+import {assertAdoptedDocumentCountWithinQuota} from "../src/jazz-document-quota.ts";
+process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
+test("original per-board document limit, exact replay, replacement and OSS",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"dim0-wave69-document-quota-"));
+  const names=["VITE_BILLING_ENABLED","PATCHBOARD_JAZZ_BILLING_SUMMARY_ENABLED","STRIPE_SECRET_KEY","STRIPE_WEBHOOK_SECRET","STRIPE_PRICE_BASIC_MONTHLY","STRIPE_PRICE_PLUS_MONTHLY","APP_BASE_URL"];
+  const old=Object.fromEntries(names.map(k=>[k,process.env[k]]));
+  Object.assign(process.env,{VITE_BILLING_ENABLED:"1",PATCHBOARD_JAZZ_BILLING_SUMMARY_ENABLED:"1",STRIPE_SECRET_KEY:"sk_test_fixture",STRIPE_WEBHOOK_SECRET:"whsec_fixture",STRIPE_PRICE_BASIC_MONTHLY:"price_basic",STRIPE_PRICE_PLUS_MONTHLY:"price_plus",APP_BASE_URL:"https://fixture.invalid"});
+  const server=await createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  const a=uid(),b=uid(),board=uid();
+  const make=()=>{const id=uid();return {id,request_id:uid(),title:id,markdown:"fixture text",pages:1,expected_version:0,x:0,y:0,parent_id:null}};
+  const write=cmd=>writeCanvasDocument(server.db,board,a,cmd);
+  try{
+    await server.db.insert(app.boards,{ownerId:a,title:"Quota fixture"},{id:board}).wait({tier:"global",timeoutMs:10000});
+    assert.deepEqual(["free","basic","plus"].map(plan=>jazzDocumentLimit(plan,true)),[3,10,25]);
+    assert.equal(jazzDocumentLimit("free",false),null);
+    const first=make(),second=make(),third=make(),fourth=make();
+    await write(first);await write(second);await write(third);
+    await assert.rejects(write(fourth),/DOCUMENT_LIMIT_REACHED/);
+    assert.equal((await write(first)).replayed,true);
+    const {x,y,parent_id,...original}=first;
+    const replaced=await write({...original,request_id:uid(),expected_version:1,markdown:"updated text"});
+    assert.equal(replaced.version,2);
+    assert.equal((await server.db.all(app.canvasEntities.where({boardId:board,kind:"node",deleted:false}))).length,3);
+    await assert.rejects(server.db.serializableTransaction(tx=>assertAdoptedDocumentCountWithinQuota(tx,b,4)),/DOCUMENT_LIMIT_REACHED/);
+    const admitted=await server.db.serializableTransaction(tx=>assertAdoptedDocumentCountWithinQuota(tx,b,3));await admitted.wait({timeoutMs:10000});
+    process.env.VITE_BILLING_ENABLED="0";
+    await write(fourth);
+    assert.equal((await server.db.all(app.canvasEntities.where({boardId:board,kind:"node",deleted:false}))).length,4);
+  }finally{for(const k of names){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k]}await server.close();await rm(path,{recursive:true,force:true})}
+});

@@ -3,7 +3,7 @@ import {act,cleanup,render,screen,waitFor} from "@testing-library/react"
 import {afterEach,describe,expect,it,vi} from "vitest"
 import {currentJazzIdentity,type JazzIdentity} from "@/features/board/jazz/jazz-auth-client"
 import {offlineIdentityEvent} from "@/features/board/jazz/jazz-offline-identity"
-import {getJazzBillingSummary,syncedBoardQuotaReached,type JazzBillingSummary} from "./jazz-billing"
+import {getJazzBillingSummary,syncedBoardQuotaReached,JazzStripeCheckoutExpired,openJazzStripeTestSession,type JazzBillingSummary} from "./jazz-billing"
 import {useJazzBilling} from "./jazz-billing-context"
 import {JazzBillingScopeProvider} from "./jazz-billing-scope"
 
@@ -42,6 +42,17 @@ describe("verified Jazz billing scope",()=>{
     await act(async()=>{release(response(summary(a,"plus")));await delayed})
     expect(screen.queryByText("plus")).toBeNull()
     expect(screen.getByText("basic")).toBeTruthy()
+  })
+  it("distinguishes confirmed checkout expiry and sends an explicit account-bound replacement",async()=>{
+    const fetcher=vi.fn().mockResolvedValueOnce(Response.json({error:"CHECKOUT_EXPIRED"},{status:409}))
+      .mockResolvedValueOnce(Response.json({checkout_url:"https://checkout.stripe.com/c/pay/cs_test_fixture"}))
+      .mockResolvedValueOnce(Response.json({error:"STRIPE_TEST_REQUEST_UNCONFIRMED"},{status:503}))
+    vi.stubGlobal("fetch",fetcher)
+    await expect(openJazzStripeTestSession(a,{request_id:"old",plan:"basic"})).rejects.toBeInstanceOf(JazzStripeCheckoutExpired)
+    const replacement={request_id:"new",plan:"basic" as const,replace_expired_request_id:"old"}
+    await expect(openJazzStripeTestSession(a,replacement)).resolves.toBe("https://checkout.stripe.com/c/pay/cs_test_fixture")
+    expect(fetcher).toHaveBeenLastCalledWith("/patchboard-private/api/billing/checkout-session",expect.objectContaining({body:JSON.stringify(replacement),headers:expect.objectContaining({"X-Expected-Account-Id":a.accountId})}))
+    await expect(openJazzStripeTestSession(a,replacement)).rejects.toThrow("Stripe test session unavailable")
   })
   it("does not fetch an entitlement in a local workspace",()=>{
     const fetcher=vi.fn()

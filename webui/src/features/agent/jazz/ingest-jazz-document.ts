@@ -1,3 +1,5 @@
+import {getJazzBillingSummary} from "@/features/user-settings/api/jazz-billing"
+import {jazzDocumentLimit} from "../../../../../integrations/patchboard/packages/jazz-schema/document-plan-limit"
 import { generateUuid } from "@/lib/common"
 import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 import { loadJazzCanvas, writeJazzDocument } from "@/features/board/jazz/jazz-canvas-api"
@@ -16,7 +18,7 @@ export async function ingestJazzDocument(options: {
   if(!identity)throw new Error("Sign in to upload a shared document")
   if(file.size>5*1024*1024)throw new Error("Document must be under 5 MB")
   if(file.name.toLowerCase().endsWith(".pdf")&&(file.type&&file.type!=="application/pdf"))throw new Error("Upload must be a PDF")
-  const snapshot=await loadJazzCanvas(boardId)
+  const snapshot=await loadJazzCanvas(boardId,identity.accountId)
   if(snapshot.role==="viewer")throw new Error("Document upload requires edit permission")
   const existing=snapshot.entities.find(entity=>{
     const label=entity.payload.label
@@ -24,6 +26,11 @@ export async function ingestJazzDocument(options: {
       typeof label==="object" && label!==null && "markdown" in label && label.markdown===file.name
   })
   if(existing&&!(await confirmReplace(file.name)))return null
+  if(!existing){
+    const billing=await getJazzBillingSummary(identity)
+    const limit=jazzDocumentLimit(billing.plan,billing.billing_enabled)
+    if(limit!==null&&snapshot.entities.filter(e=>e.kind==="node"&&e.payload.type==="document").length>=limit)throw Error("DOCUMENT_LIMIT_REACHED")
+  }
   let parsed:{markdown:string;pages:number;page_markdown?:string[]}
   if(/\.(md|markdown|txt)$/i.test(file.name))parsed={markdown:await file.text(),pages:1}
   else if(/\.pdf$/i.test(file.name)||file.type==="application/pdf"){
@@ -38,5 +45,5 @@ export async function ingestJazzDocument(options: {
     id:existing?.id??generateUuid(),expected_version:existing?.version??0,request_id:generateUuid(),
     title:file.name,markdown:parsed.markdown,pages:parsed.pages,...(parsed.page_markdown?{page_markdown:parsed.page_markdown}:{}),
     ...(!existing?{...position,parent_id:rootId}:{}),
-  })
+  },identity.accountId)
 }

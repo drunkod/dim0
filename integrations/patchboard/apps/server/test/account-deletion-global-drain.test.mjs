@@ -1,0 +1,142 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {randomUUID as uid} from "node:crypto";
+import {mkdtemp,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {DatabaseSync} from "node:sqlite";
+import {createJazz,sqlite} from "jazz-tools/backend";
+import {createJazzClient} from "jazz-tools";
+import {createServer} from "node:http";
+import {runNativeAccountRequest} from "../src/account-adapters/account-native-work.ts";
+import {createAccountDeletionDrain} from "../src/account-adapters/account-deletion-global-drain.ts";
+import {hasOutstandingAccountWork} from "../src/account-adapters/account-deletion-fence.ts";
+import {getMigrations} from "better-auth/db/migration";
+import {app} from "@patchboard/jazz-schema";
+import permissions from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
+import {beginAccountDeletionAdmission,isAccountDeletionFenced} from "../src/account-adapters/account-deletion-identity.ts";
+import {reserveAccountWork,settleConfirmedAccountWork} from "../src/account-adapters/account-deletion-fence.ts";
+import {admitVerifiedMcpGrant,authorizeProtectedMcpInvocation,GrantDrainPending} from "../src/account-adapters/grant-admission.ts";
+import {beginProtectedMcpWriteLease,settleProtectedMcpWriteLease} from "../src/account-adapters/grant-write-drain.ts";
+import {installDeletionFinalizationLedger,recoverPreparedDeletion} from "../src/account-adapters/account-deletion-recovery.ts";
+import {betterAuthDeletionPort} from "../src/account-adapters/better-auth-deletion-port.ts";
+import {rememberJazzMemberIdentity} from "../src/private-auth/member-directory.ts";
+import {readAccountDeletionPreflight} from "../src/account-adapters/account-deletion-preflight.ts";
+
+process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
+test("native write, SDK session drain and actual Better Auth recovery preserve the independent account",{timeout:90000},async()=>{
+  const root=await mkdtemp(join(tmpdir(),"dim0-wave69-deletion-"));
+  process.env.PATCHBOARD_PRIVATE_ROOT=join(root,"auth-fixture");
+  process.env.PATCHBOARD_PRIVATE_ORIGIN="https://deletion-fixture.localhost";
+  process.env.PATCHBOARD_PRIVATE_DIM0_ONLY="1";
+  // Import actual provider only AFTER setting a fresh disposable root.
+  const {auth}=await import("../src/private-auth/auth.ts");
+  const {privateAuthDatabase,closePrivateAuthDatabase}=await import("../src/private-auth/db.ts");
+  const {privateAuthConfig}=await import("../src/private-auth/config.ts");
+  const ctx=await auth.$context;
+  await (await getMigrations(auth.options)).runMigrations();
+  let sql=new DatabaseSync(privateAuthConfig().databasePath);sql.exec("PRAGMA foreign_keys=ON");
+  installDeletionFinalizationLedger(sql);
+  const sa=uid(),sb=uid(),board=uid(),note=uid(),member=uid(),hosts=new Map();
+  const open=()=>createJazz({app,permissions,store:sqlite({path:join(root,"jazz")}),authenticate:request=>{
+    const entry=hosts.get(new URL(request.url).host);
+    return entry&&request.headers.get("authorization")==="Bearer "+entry.token&&!isAccountDeletionFenced(sql,entry.subject)?{userId:entry.subject,expiresAt:Math.floor(Date.now()/1000)+3600}:null;
+  }}).ready();
+  let server=await open();
+  const a=await server.createAccountFor(sa),b=await server.createAccountFor(sb);
+  const clients=[],origins=[];
+  const listen=async(subject)=>{
+    const http=createServer((req,res)=>server.nodeHandler(req,res,()=>{res.writeHead(404);res.end()}));
+    await server.attach(http);await new Promise(r=>http.listen(0,"127.0.0.1",r));
+    origins.push(http);const host="127.0.0.1:"+http.address().port;hosts.set(host,{subject,token:uid()});
+    return "http://"+host+server.basePath;
+  };
+  const connect=async(url)=>{const token=hosts.get(new URL(url).host).token;const client=await createJazzClient({serverUrl:url,driver:{type:"memory"},bearer:()=>token});clients.push(client);return client};
+  const closeClients=async()=>{for(const client of clients.splice(0))await client.close();for(const http of origins.splice(0))await new Promise(r=>http.close(r));hosts.clear()};
+  const request=new Request("https://deletion-fixture.localhost/patchboard-private/api/canvas/entity",{method:"POST"});
+  const intent={subjectId:sa,accountId:a,requestId:"wave69-finalize"};
+  const put=async(table,value,id=uid())=>server.db.insert(table,value,{id}).wait({tier:"global"});
+  let finalizeCalls=0;
+  const provider=betterAuthDeletionPort(ctx,sql,createAccountDeletionDrain(sql,server,true));
+  try{
+    for(const [subject,account] of [[sa,a],[sb,b]]){
+      await ctx.internalAdapter.createUser({id:subject,name:"Disposable fixture",email:undefined,emailVerified:false},{method:"passkey"});
+      rememberJazzMemberIdentity(sql,account,subject);
+      await ctx.adapter.create({model:"passkey",data:{name:"Synthetic fixture",userId:subject,credentialID:uid(),publicKey:"fixture-only",counter:0,deviceType:"singleDevice",backedUp:false,createdAt:new Date()}});
+      await put(app.accountPreferences,{accountId:account,locale:"en",version:1,updatedAtEpochMs:Date.now()});
+    }
+    const sessionA=await ctx.internalAdapter.createSession(sa),sessionB=await ctx.internalAdapter.createSession(sb);
+    assert.ok(sessionA&&sessionB);
+    await put(app.boards,{ownerId:b,title:"Independent board"},board);
+    await put(app.boardMembers,{boardId:board,userId:a,role:"editor"},member);
+    await put(app.canvasEntities,{boardId:board,kind:"node",payload:{id:note,type:"note",content:{markdown:"Shared history"}},version:1,updatedBy:a},note);
+    let shared=await server.db.one(app.canvasEntities.where({id:note}));
+    const urlA=await listen(sa),urlB=await listen(sb),clientA=await connect(urlA),clientB=await connect(urlB);
+    assert.equal((await clientA.db.one(app.boards.where({id:board}))).id,board);
+    assert.equal((await clientB.db.one(app.boards.where({id:board}))).id,board);
+    const other=await readAccountDeletionPreflight(server.db,b);
+    const grantA={id:uid(),userId:sa,clientId:uid(),boardId:board};
+    const grantB={id:uid(),userId:sb,clientId:uid(),boardId:board};
+    const grantInsert=sql.prepare("INSERT INTO patchboard_oauth_grant(id,user_id,client_id,board_id,created_at_ms) VALUES(?,?,?,?,?)");
+    for(const grant of [grantA,grantB])grantInsert.run(grant.id,grant.userId,grant.clientId,grant.boardId,Date.now());
+    const scopes=new Set(["board:read","board:write"]),admission=admitVerifiedMcpGrant(sql,grantA,scopes);assert.ok(admission);
+    const mcpLease=beginProtectedMcpWriteLease(sql,admission,grantA);assert.ok(mcpLease);
+    let enter,release;const entered=new Promise(r=>enter=r),wait=new Promise(r=>release=r);
+    const native=runNativeAccountRequest(sql,sa,request,async()=>{
+      enter();await wait;
+      await server.db.update(app.canvasEntities,note,{payload:{...shared.payload,content:{markdown:"Confirmed in-flight write"}},version:2,updatedBy:a}).wait({tier:"global"});
+      return Response.json({committed:true});
+    },true);
+    await entered;assert.equal(hasOutstandingAccountWork(sql,sa),true);
+    const verifiedAtMs=Date.now();
+    // The browser journey separately exercises the real signed WebAuthn proof.
+    assert.deepEqual(beginAccountDeletionAdmission(sql,{subjectId:sa,accountId:a,sessionId:sessionA.id,verifiedAtMs},{expectedAccountId:a,requestId:intent.requestId,confirmation:"DELETE_ACCOUNT"},verifiedAtMs),intent);
+    assert.equal(isAccountDeletionFenced(sql,sa),true);assert.equal(isAccountDeletionFenced(sql,sb),false);
+    assert.equal(reserveAccountWork(sql,sa,"new"),null);const otherLease=reserveAccountWork(sql,sb,"independent");assert.ok(otherLease);settleConfirmedAccountWork(sql,otherLease);
+    assert.equal(admitVerifiedMcpGrant(sql,grantA,scopes),null);
+    assert.equal(authorizeProtectedMcpInvocation(sql,admission,grantA,"board:read"),false);
+    assert.equal(authorizeProtectedMcpInvocation(sql,admission,grantA,"board:write",Date.now(),mcpLease.id),true);
+    assert.equal(await ctx.internalAdapter.createSession(sa),null);
+    let dispatched=false;
+    assert.equal((await runNativeAccountRequest(sql,sa,request,async()=>{dispatched=true;return Response.json({})},true)).status,401);
+    assert.equal(dispatched,false);
+    assert.equal((await runNativeAccountRequest(sql,sb,request,async()=>Response.json({ok:true}),true)).status,200);
+    assert.equal(hasOutstandingAccountWork(sql,sb),false);
+    // Unknown independent work stays outstanding; it cannot block A.
+    await runNativeAccountRequest(sql,sb,request,async()=>Response.json({retry_same_request_only:true},{status:503}),true);
+    assert.equal(hasOutstandingAccountWork(sql,sb),true);
+    await assert.rejects(recoverPreparedDeletion(server.db,sql,intent,provider),GrantDrainPending);
+    settleProtectedMcpWriteLease(sql,mcpLease);
+    await assert.rejects(recoverPreparedDeletion(server.db,sql,intent,provider),GrantDrainPending);
+    assert.equal(await server.db.one(app.accountPrivateCleanupReceipts.where({id:a})),null);
+    release();assert.equal((await native).status,200);assert.equal(hasOutstandingAccountWork(sql,sa),false);
+    shared=await server.db.one(app.canvasEntities.where({id:note}));assert.equal(shared.version,2);
+    await provider.assertGlobalQuiesced(intent);
+    const drain=sql.prepare("SELECT ended_sessions,request_id FROM patchboard_account_jazz_session_drain WHERE subject_id=?").get(sa);
+    assert.equal(drain.request_id,intent.requestId);assert.ok(drain.ended_sessions>=1,"A had an admitted SDK sync session to revoke");
+    await clientA.refresh();assert.equal(clientA.getSnapshot().status,"signed-out");
+    assert.equal((await clientB.db.one(app.boards.where({id:board}))).id,board);
+    console.log("WAVE69_JAZZ_SESSIONS_REVOKED",drain.ended_sessions);
+    // Stop after durable Jazz cleanup, then after actual provider deletion.
+    await assert.rejects(recoverPreparedDeletion(server.db,sql,intent,{...provider,finalize:async()=>{throw Error("INTERRUPTED_BEFORE_FINALIZATION")}}),/INTERRUPTED_BEFORE_FINALIZATION/);
+    assert.ok(await server.db.one(app.accountPrivateCleanupReceipts.where({id:a})));
+    assert.ok(await ctx.internalAdapter.findUserById(sa));
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM session WHERE userId=?").get(sa).n,0);
+    await closeClients();await server.close();sql.close();sql=new DatabaseSync(privateAuthConfig().databasePath);sql.exec("PRAGMA foreign_keys=ON");server=await open();
+    assert.equal(hasOutstandingAccountWork(sql,sb),true);
+    const fresh=betterAuthDeletionPort(ctx,sql,createAccountDeletionDrain(sql,server,true));
+    await assert.rejects(recoverPreparedDeletion(server.db,sql,intent,{...fresh,finalize:async subject=>{finalizeCalls++;await fresh.finalize(subject);throw Error("INTERRUPTED_AFTER_PROVIDER_DELETE")}}),/INTERRUPTED_AFTER_PROVIDER_DELETE/);
+    assert.equal(await ctx.internalAdapter.findUserById(sa),null);assert.equal(await fresh.finalized(sa),true);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM patchboard_account_deletion_finalized WHERE subject_id=?").get(sa).n,0);
+    const result=await recoverPreparedDeletion(server.db,sql,intent,{...fresh,finalize:async()=>{throw Error("MUST_NOT_REPEAT_PROVIDER_DELETE")}});
+    assert.equal(result.identityFinalized,true);assert.equal(finalizeCalls,1);
+    assert.deepEqual(await recoverPreparedDeletion(server.db,sql,intent,fresh),{...result,replayed:true});
+    assert.equal((await readAccountDeletionPreflight(server.db,a)).private_rows,0);
+    assert.deepEqual(await readAccountDeletionPreflight(server.db,b),other);
+    assert.deepEqual(await server.db.one(app.canvasEntities.where({id:note})),shared);
+    assert.equal(await server.db.one(app.boardMembers.where({id:member})),null);
+    assert.ok(await ctx.internalAdapter.findUserById(sb));assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM passkey WHERE userId=?").get(sb).n,1);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM session WHERE userId=?").get(sb).n,1);
+    assert.ok(admitVerifiedMcpGrant(sql,grantB,scopes));assert.equal(admitVerifiedMcpGrant(sql,grantA,scopes),null);
+  }finally{await closeClients();sql.close();closePrivateAuthDatabase();await server.close();await rm(root,{recursive:true,force:true})}
+});

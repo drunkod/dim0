@@ -37,6 +37,12 @@
       "update": "false",
       "delete": "false"
     },
+    "accountStripeCheckoutRetirements": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "accountStripeEvents": {
       "read": "false",
       "insert": "false",

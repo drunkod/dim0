@@ -199,6 +199,8 @@
   "Unlimited synced boards": "Неограниченное число синхронизированных досок",
   "Checkout and billing portal are not available in this Jazz billing increment. Other paid-tier quotas are not enforced yet.": "Оплата и управление подпиской пока недоступны в Jazz. Остальные тарифные лимиты ещё не применяются.",
   "Open test checkout": "Открыть тестовую оплату",
+  "Start a new test checkout": "Начать новую тестовую оплату",
+  "DOCUMENT_LIMIT_REACHED": "Достигнут лимит документов на доске",
   "Open test billing portal": "Открыть тестовый портал оплаты",
   "Stripe test mode only. No live payments. Other paid-tier quotas are not enforced yet.": "Только тестовый режим Stripe. Реальных платежей нет. Остальные тарифные лимиты ещё не применяются.",
   "Stripe test session unavailable. Retry the same checkout or use the portal.": "Тестовый сеанс Stripe недоступен. Повторите ту же операцию оплаты или откройте портал.",

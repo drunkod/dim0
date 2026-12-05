@@ -1,3 +1,4 @@
+import {assertNewDocumentWithinQuota} from "./jazz-document-quota.ts";
 import type { Db, JsonValue } from "jazz-tools";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -440,6 +441,7 @@ export async function createCanvasEntity(
     if (input.kind === "link") await validateCanvasLinkEndpoints(tx, input.boardId, payload, input.inferLinkParent === true);
     if (Object.hasOwn(payload, "sheetParentId") || payload.parentId != null || isCanvasFolder(input.kind, payload))
       await validateCanvasCreatePlacement(tx, input.boardId, input.kind, payload);
+    if(input.kind==="node"&&payload.type==="document")await assertNewDocumentWithinQuota(tx,input.boardId,input.actorId);
     const version=await reserveRecreatedCanvasId(tx,input.boardId,input.kind,payload);
     if(version!==1)payload.version=version;
     input.beforeWriteSubmit?.();

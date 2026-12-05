@@ -1,0 +1,56 @@
+{
+  "01-delivery": {
+    "docs/migration/wave69/delivery.md": "6dac5c67157adc233d41cd5bbbc3951a0bf7305ffa1e647dc0b5c8584ce298ce"
+  },
+  "02-provider-readiness": {
+    "docs/migration/wave69/129-provider-qualification.md": "7eee2a6c7e65df36187b254abd5930f5a6e8bddef59b5b6da8d30f7e94ab420e"
+  },
+  "03-expired-checkout": {
+    "integrations/patchboard/apps/server/src/stripe-test-sessions.ts": "18cf7f98cfea4f1beed3f4488d8e51f2a4eb300a31a984685f9ce02cd9f30ba5",
+    "integrations/patchboard/packages/jazz-schema/schema.ts": "346437f0ba7952ffc1d799b2497b8769729646ede751a4933591319cb148708f",
+    "integrations/patchboard/packages/jazz-schema/private-permissions.ts": "64d7ef3c738d1e58fdeb991172a887f65e879b0fa28c1ab7de822ee60b02164d"
+  },
+  "04-checkout-recovery-test": {
+    "integrations/patchboard/apps/server/test/stripe-checkout-recovery.test.mjs": "67fd1fc1b22c0f00930d8a103741e1060ec1c4e80275c03992fa81b5b9dbb71b"
+  },
+  "05-document-quota": {
+    "integrations/patchboard/packages/jazz-schema/document-plan-limit.ts": "1e9d32cb4aeb696bc4473254c0982d14444f811f812a6c74ee70243587a6caab",
+    "integrations/patchboard/apps/server/src/jazz-document-quota.ts": "85d3f994a24cc9c07827384ca6a65f3f7d6a3a5f914072128f0dd7cebd04a365",
+    "integrations/patchboard/apps/server/test/document-quota.test.mjs": "53f50a633150f7cbfc48b0a915168238a7691a8b5b03b97d7fa80d29be65b5b0",
+    "integrations/patchboard/apps/server/src/canvas-document.ts": "66517343a87c46c281b4ea2d70b136e516be46a8f5ce17e9c824c7531f39a081",
+    "integrations/patchboard/apps/server/src/canvas-entity-service.ts": "df1fd8539c89e5218b8540eb3c608a9790662ce3c282442fa83e12988ab93674",
+    "integrations/patchboard/apps/server/src/board-adoption.ts": "75f4afc39802c0e366e36989ac62a4b47186e1edb00fe320fd36514a744bd19d",
+    "integrations/patchboard/apps/server/src/private-mcp.ts": "0c696f0966785d0afd6e77a1b9a7d8e45f0e7b9be3451ae52378488b856e8d90",
+    "integrations/patchboard/apps/server/src/account-adapters/grant-write-drain.ts": "30d9572935ca01c90440f22f2da2fb5aa3fed0336547575a9a97cf652332e330",
+    "webui/src/features/agent/jazz/ingest-jazz-document.ts": "6d4566417a7a336368066abd29a8392c86b4ee7c55bea534c3dd3094b7f7665e",
+    "webui/src/features/board/harness/chrome/document-upload-dialog.tsx": "48ef5ef3362d70482eedc6b7fd172716959abd6363e5908af3e4a1eadb00c2d2",
+    "webui/src/features/board/jazz/jazz-canvas-api.ts": "3818b5047a70aafb94ad663a4bf36f148c8f5034faf0cb44504d497b0f3ac237"
+  },
+  "06-billing-recovery-ui": {
+    "webui/src/features/user-settings/api/jazz-billing.ts": "7c3a12d24405536493cc528bd5288c3321a1db3f5efdbb2aadcffed6a334c274",
+    "webui/src/features/user-settings/screens/jazz-billing-screen.tsx": "d13d2db4e6da3c0a2a90dd0a34862e1954f554b789619433564156e1f3a0275b",
+    "webui/src/i18n/locales/ru.json": "6558c246ff4e810c3a531e628a812b188a4d6f1354d76a6b4cf05545989105da",
+    "docs/migration/wave69/130-provider-qualification.md": "c95dd027cb5a8d112b11180d08ff8fcbcec6c07e1d055d674f6a50d1413a4183"
+  },
+  "07-native-write-admission": {
+    "integrations/patchboard/apps/server/src/account-adapters/account-native-work.ts": "ff261677ed030a61679fa8e019900ee358f607c886bd888e4f326373df47c3b0",
+    "integrations/patchboard/apps/server/src/private-board-routes.ts": "a0271aca006a5ae5017b65d1cca6abb10f32b428f631d67284889ab2b767f46c",
+    "integrations/patchboard/apps/server/src/private-canvas-stream.ts": "785a8986aab691eb06bf093a0883c1e847417b9c4859b63954382eb9a135e6ab"
+  },
+  "08-jazz-session-drain": {
+    "integrations/patchboard/apps/server/src/account-adapters/account-jazz-session-drain.ts": "f71dccd21a32f943538a885b34ab93693a3742fe457832ca63d4fd3b5edc1248"
+  },
+  "09-deletion-drain-composition": {
+    "integrations/patchboard/apps/server/src/account-adapters/account-deletion-global-drain.ts": "f0c2a69b4441bd432b6a6d57ab5dbb21e9f6e64262999e295671dbfe67128a0e"
+  },
+  "10-combined-deletion-regression": {
+    "integrations/patchboard/apps/server/test/account-deletion-global-drain.test.mjs": "70357b07d45aaa3bf2ca74be44854b15a6acaca3336de9b0c85a8d2cac5d9e62",
+    "integrations/patchboard/package.json": "7fcf1417647bd8d0d8f249f9e355df62489427bd48513fbe20090b1998141ec8"
+  },
+  "11-fixture-and-ui-correction": {
+    "integrations/patchboard/apps/server/test/document-quota.test.mjs": "8ebd16d3e682d9de0756f6c7e185f93e1f6ca58730e31b2adf08edc53d99bf2d",
+    "integrations/patchboard/apps/server/test/account-deletion-global-drain.test.mjs": "135c5030cdc9643a730e0c432c94fe3f0a104fa4dc7802aa49533b5ab05cf9c0",
+    "webui/src/features/board/harness/chrome/document-upload-dialog.tsx": "5438985f5d8c2775b8917a9a96d9fac2b075fc5f8c6c59cc7e5b19e34189aef3",
+    "webui/src/features/user-settings/api/jazz-billing.test.tsx": "e24da2a70c87374326b2e87649f6bab16220360af47b1fa3a1b6455e1d6c18b5"
+  }
+}
