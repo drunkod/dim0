@@ -1,0 +1,395 @@
+{
+  "base": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+  "workers": [
+    {
+      "worker": "worker-01",
+      "exit": 0,
+      "files": 2,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave93-01",
+        "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+        "files": [
+          {
+            "path": "webui/src/features/board/persist/local/idb.ts",
+            "operation": "replace",
+            "baseline_sha256": "aa8717b13f5e2a46d711d334b864b7b5055271f415b239dae4293538a457f9d8",
+            "expected_sha256": "6aa8c2bdfc1065f08f62745869dce0cb44d595968e3b826c95ed24d5c7e3f24d",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/board/jazz/jazz-note-outbox.ts",
+            "operation": "replace",
+            "baseline_sha256": "046e3535cddbe8819b09da8a68081f767be9cf3472642887b624dec13100f741",
+            "expected_sha256": "bb56a4ac91162f514a180e10834e402e0660448053399dc8cb6e03fc09c6eec2",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-02",
+      "exit": 0,
+      "files": 2,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave93-02",
+        "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+        "files": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-offline-conflicts.ts",
+            "operation": "replace",
+            "baseline_sha256": "64169896c70345515d93636a8f98b96463dba715cc1669c59aa6bb71b69e6444",
+            "expected_sha256": "56021780c8d7d91125d58bc36344658cfdb47023e7053e6c2ed243fa58513599",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/board/jazz/jazz-offline-markdown.ts",
+            "operation": "replace",
+            "baseline_sha256": "16737dd31f70cfa1171ee1350a74128cf619325122d6c8eb116132a3db5bc944",
+            "expected_sha256": "a31c03feb4230f7bef42d005eade197bd763044ad774832f08501f31e8a81cc9",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-03",
+      "exit": 0,
+      "files": 3,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave93-03",
+        "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+        "files": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx",
+            "operation": "replace",
+            "baseline_sha256": "5a832fdcca40c5f43df2cddcff84a2ed5300f480371fd755e7197e1556aceefe",
+            "expected_sha256": "e293f329c920c54be5c2ba4c13320d90b538429595bcdcf25e357dc113316688",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/board/jazz/jazz-offline-reader.tsx",
+            "operation": "replace",
+            "baseline_sha256": "be2bd0b0cffd71288ae7386ce9aeb2b551d5fea5554afd2f175a125106ca3435",
+            "expected_sha256": "6a9a75f395e6bc97eb1dd814abba10cb36477f07bcad18f3d9d7f237a12e7cb8",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/i18n/locales/ru.json",
+            "operation": "replace",
+            "baseline_sha256": "2c29c66e764e78c26c455b4e876b400f25aa220e1fdda196cfbbbb5052fc2da8",
+            "expected_sha256": "0b54b2f99d1bb11eae856e0538c29a83d660ee174672459b4eee1817e7b33245",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-04",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave93-04",
+        "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+        "files": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-offline-mixed-sequence.test.ts",
+            "operation": "replace",
+            "baseline_sha256": "7158dedbc67604bb1d963afa2feb2523c769e5b07fec23fb4aef8c77f58c3d91",
+            "expected_sha256": "b11ad3fcbe23b04202f0112abd113817966a807ee55d53502efb5fee5aa66000",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-05",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave93-05",
+        "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave93-mixed-apply-proof.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "5ec1227c61d99dc867155952be2c94a902cb4b633b4904d58234e05e558334e9",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-06",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave93-06",
+        "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+        "files": [
+          {
+            "path": "webui/src/features/board/persist/local/local-note-move.test.ts",
+            "operation": "replace",
+            "baseline_sha256": "8b964b62fe0b20206e2181bcd514145b6297c93821d16df7a64791f792f050c2",
+            "expected_sha256": "d265fc9b4e069fe274f2384338c30fb66d23ce2bb0d7a55fe98b010fbd71f769",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-07",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave93-07",
+        "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave89-multi-root-move-proof.mjs",
+            "operation": "replace",
+            "baseline_sha256": "fa3a8bf5713a4c22a897355637976a8ae4aaaa0a9476400b803f90c2f1ad6b86",
+            "expected_sha256": "906de4ef325bfc6b6da07a2381a6c17cf9967ff4da7fe2ac65fb6d1e120aaca5",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-08",
+      "exit": 0,
+      "files": 4,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave93-08",
+        "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+        "files": [
+          {
+            "path": "webui/src/routes/index.ts",
+            "operation": "replace",
+            "baseline_sha256": "dffe1c0c0c20a008d52c7aa46f20ab620471bc07edaf9c560bc4b5fc3701f004",
+            "expected_sha256": "f4af7811f2705bc576b44bd5473570902fd75eb2bab95f86180d60648ff9bd92",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/agent/jazz/jazz-board-chat-page.tsx",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "935869fa54741995e7700620c9b4775cf4c051cd914ad573be8bdde9a445ac09",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/board/components/flow/copilot-sheet.tsx",
+            "operation": "replace",
+            "baseline_sha256": "0abe9d6e0fa4f25510b642462e0c6bc9c52e07cb9601bd8aea1e6cb90bbd8f9b",
+            "expected_sha256": "1c49746a90820724f1a0db8d746d63faaace5aa15807bff4912c14506a724d04",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/board/components/board-view.tsx",
+            "operation": "replace",
+            "baseline_sha256": "f57660863e5985ca91f38db9ef3b5c568bbdb485e3366ff00adce7fee9fa34dd",
+            "expected_sha256": "d4652d20e5828f500e76a90489fd9fb57b3af201ca8b1da27c04e2329439433e",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-09",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave93-09",
+        "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+        "files": [
+          {
+            "path": "webui/src/features/agent/jazz/jazz-board-assistant.tsx",
+            "operation": "replace",
+            "baseline_sha256": "377ccf7398e282f55b9f9618d27700dabeecbc362b3c5c7b397f6c90a1b384e0",
+            "expected_sha256": "95f061c063f3ae8baee49098a053e26268bce3dae47693d01733c0a9acab5caf",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-10",
+      "exit": 0,
+      "files": 2,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave93-10",
+        "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave93-board-full-chat-proof.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "9c276ec9c3b691f3d693797851b954a49033b63857bba997c878f1b980cc207b",
+            "mode": "0644"
+          },
+          {
+            "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+            "operation": "replace",
+            "baseline_sha256": "8e5bda5ecd3538eb550ac7c71c095d13a28b4796681ba92557f0c9357d96f59a",
+            "expected_sha256": "5934e7e6407d878ae15a2348ab086ae437d6a7e1fed5b17487c070dc2433bd9f",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    }
+  ],
+  "corrections": [
+    {
+      "task_id": "wave93-correction-01",
+      "byte_exact": true,
+      "exit": 0,
+      "files": 4,
+      "manifest": {
+        "task_id": "wave93-correction-01",
+        "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+        "files": [
+          {
+            "path": "webui/src/features/agent/jazz/jazz-board-chat-page.tsx",
+            "operation": "replace",
+            "baseline_sha256": "935869fa54741995e7700620c9b4775cf4c051cd914ad573be8bdde9a445ac09",
+            "expected_sha256": "61f543c3987959fd41cab1c2cfb6d19f6efbcd4383e77cac630cee19397cbc26",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/agent/jazz/jazz-board-assistant.tsx",
+            "operation": "replace",
+            "baseline_sha256": "95f061c063f3ae8baee49098a053e26268bce3dae47693d01733c0a9acab5caf",
+            "expected_sha256": "1a981f8aacb94e164d4fa38a3a0169141b8b8e63ed791e7f8222afb88d13258c",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/board/components/board-view.tsx",
+            "operation": "replace",
+            "baseline_sha256": "d4652d20e5828f500e76a90489fd9fb57b3af201ca8b1da27c04e2329439433e",
+            "expected_sha256": "d9fa391f0194d2202db41162e5241783d4b16f836b3874228ad20e4c416b9aa8",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/agent/jazz/jazz-board-chat-route.ts",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "845791946e23f2b2de6c53d12e1e196b4c9c4f655d6cbbaadc9b04156a96d2bf",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "task_id": "wave93-correction-02",
+      "accepted": false,
+      "reason": "Empty output; executor declined ordinary copies without attempting them; nothing integrated."
+    },
+    {
+      "task_id": "wave93-correction-03",
+      "byte_exact": true,
+      "exit": 0,
+      "files": 3,
+      "manifest": {
+        "task_id": "wave93-correction-03",
+        "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+        "files": [
+          {
+            "path": "webui/src/i18n/locales/ru.json",
+            "operation": "replace",
+            "baseline_sha256": "0b54b2f99d1bb11eae856e0538c29a83d660ee174672459b4eee1817e7b33245",
+            "expected_sha256": "e712257365242379a95f3675f28a52818672bea2ef545a44de00a12a98413361",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/agent/jazz/jazz-board-observation.test.tsx",
+            "operation": "replace",
+            "baseline_sha256": "40cd13de559680c2ee37851a7c498496f042a56cb73b3e0156406ae85aa12ea8",
+            "expected_sha256": "3fcce22ea53386ed51becf21d0c74b8a9d2bc14b34f55b12f5f0c0fa3b0ec66c",
+            "mode": "0644"
+          },
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave93-board-full-chat-proof.mjs",
+            "operation": "replace",
+            "baseline_sha256": "9c276ec9c3b691f3d693797851b954a49033b63857bba997c878f1b980cc207b",
+            "expected_sha256": "4a74ed282eea47587f6290e38d131fb9aad022fcc2179655719417cfa6a10121",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    }
+  ],
+  "final_source_sha256": {
+    "webui/src/features/board/persist/local/idb.ts": "6aa8c2bdfc1065f08f62745869dce0cb44d595968e3b826c95ed24d5c7e3f24d",
+    "webui/src/features/board/jazz/jazz-note-outbox.ts": "bb56a4ac91162f514a180e10834e402e0660448053399dc8cb6e03fc09c6eec2",
+    "webui/src/features/board/jazz/jazz-offline-conflicts.ts": "56021780c8d7d91125d58bc36344658cfdb47023e7053e6c2ed243fa58513599",
+    "webui/src/features/board/jazz/jazz-offline-markdown.ts": "a31c03feb4230f7bef42d005eade197bd763044ad774832f08501f31e8a81cc9",
+    "webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx": "e293f329c920c54be5c2ba4c13320d90b538429595bcdcf25e357dc113316688",
+    "webui/src/features/board/jazz/jazz-offline-reader.tsx": "6a9a75f395e6bc97eb1dd814abba10cb36477f07bcad18f3d9d7f237a12e7cb8",
+    "webui/src/i18n/locales/ru.json": "e712257365242379a95f3675f28a52818672bea2ef545a44de00a12a98413361",
+    "webui/src/features/board/jazz/jazz-offline-mixed-sequence.test.ts": "b11ad3fcbe23b04202f0112abd113817966a807ee55d53502efb5fee5aa66000",
+    "integrations/patchboard/apps/web/test/helpers/wave93-mixed-apply-proof.mjs": "5ec1227c61d99dc867155952be2c94a902cb4b633b4904d58234e05e558334e9",
+    "webui/src/features/board/persist/local/local-note-move.test.ts": "d265fc9b4e069fe274f2384338c30fb66d23ce2bb0d7a55fe98b010fbd71f769",
+    "integrations/patchboard/apps/web/test/helpers/wave89-multi-root-move-proof.mjs": "906de4ef325bfc6b6da07a2381a6c17cf9967ff4da7fe2ac65fb6d1e120aaca5",
+    "webui/src/routes/index.ts": "f4af7811f2705bc576b44bd5473570902fd75eb2bab95f86180d60648ff9bd92",
+    "webui/src/features/agent/jazz/jazz-board-chat-page.tsx": "61f543c3987959fd41cab1c2cfb6d19f6efbcd4383e77cac630cee19397cbc26",
+    "webui/src/features/board/components/flow/copilot-sheet.tsx": "1c49746a90820724f1a0db8d746d63faaace5aa15807bff4912c14506a724d04",
+    "webui/src/features/board/components/board-view.tsx": "d9fa391f0194d2202db41162e5241783d4b16f836b3874228ad20e4c416b9aa8",
+    "webui/src/features/agent/jazz/jazz-board-assistant.tsx": "1a981f8aacb94e164d4fa38a3a0169141b8b8e63ed791e7f8222afb88d13258c",
+    "integrations/patchboard/apps/web/test/helpers/wave93-board-full-chat-proof.mjs": "4a74ed282eea47587f6290e38d131fb9aad022fcc2179655719417cfa6a10121",
+    "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "5934e7e6407d878ae15a2348ab086ae437d6a7e1fed5b17487c070dc2433bd9f",
+    "webui/src/features/agent/jazz/jazz-board-chat-route.ts": "845791946e23f2b2de6c53d12e1e196b4c9c4f655d6cbbaadc9b04156a96d2bf",
+    "webui/src/features/agent/jazz/jazz-board-observation.test.tsx": "3fcce22ea53386ed51becf21d0c74b8a9d2bc14b34f55b12f5f0c0fa3b0ec66c"
+  }
+}

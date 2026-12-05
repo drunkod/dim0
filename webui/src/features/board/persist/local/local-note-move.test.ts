@@ -82,11 +82,11 @@ it("Wave88 exact durable parent move survives IndexedDB close/reopen",async()=>{
   try{expect(await reopened.capture()).toEqual(before);expect(await oplog(two)).toHaveLength(1)}
   finally{reopened.close();two.close()}
 })
-it("Wave88 pure move rejects invalid source, unsupported layout and another affected child during promotion",()=>{
+it("Wave93 pure move rejects invalid source and unsupported layout; two distinct children now permitted",()=>{
   expect(()=>planLocalNoteMove(content,boardId,"folder-b","child-a",4,journal)).toThrow()
   expect(()=>planLocalNoteMove(content,boardId,"folder-a","folder-b",4,journal)).toThrow()
   expect(()=>planLocalNoteMove({...content,nodes:[...content.nodes,node("third",null,"folder","")]},boardId,"folder-a","child-a",4)).toThrow()
-  expect(()=>planLocalNoteMove({...content,nodes:content.nodes.map(n=>String(n.id)==="sibling-a"&&n.data?{...n,data:{...n.data,parentId:"folder-b"}}:n)},boardId,"folder-a","child-a",5,journal)).toThrow()
+  expect(planLocalNoteMove({...content,nodes:content.nodes.map(n=>String(n.id)==="sibling-a"&&n.data?{...n,data:{...n.data,parentId:"folder-b"}}:n)},boardId,"folder-a","child-a",5,journal)).toMatchObject({noteId:"child-a",destinationId:"folder-b",seq:5})
 })
 
 const multi:BoardContent={...content,nodes:[...content.nodes,node("folder-c",null,"folder",""),node("sibling-c","folder-c","rectangle","body C")]}
@@ -146,6 +146,47 @@ for(const {label,make} of engineCases)describe("Wave89 explicit destination "+la
       const before=await oplog(engine)
       await expect(writer.commitLocalNoteMove(plan,asClientId("client"),()=>{})).rejects.toThrow()
       expect(await oplog(engine)).toEqual(before)
+    }finally{writer.close();engine.close()}
+  })
+})
+
+for(const {label,make} of engineCases)describe("Wave93 two local moves before frozen promotion tail "+label,()=>{
+  it("commits two exclusive parent-only oplog operations; stale second and frozen/third plans are read-only",async()=>{
+    const engine=await make(),writer=new BoardPersistence(boardId,{engine})
+    try{
+      await seed(engine)
+      await engine.put("snapshots",{content:multi,seq:4},boardId)
+      await engine.put("sync_meta",{boardId,syncedSeq:0,jazzAdoption:multiJournal})
+      const first=await writer.previewLocalNoteMove("folder-a","child-a","folder-c")
+      const stale=await writer.previewLocalNoteMove("folder-b","sibling-b","folder-a")
+      await writer.commitLocalNoteMove(first,asClientId("client"),()=>{})
+      const afterFirst=await oplog(engine)
+      await expect(writer.commitLocalNoteMove(stale,asClientId("client"),()=>{})).rejects.toThrow()
+      expect(await oplog(engine)).toEqual(afterFirst)
+      const second=await writer.previewLocalNoteMove("folder-b","sibling-b","folder-a")
+      expect(second.seq).toBe(5)
+      const frozen={boardId,syncedSeq:0,jazzAdoption:{...multiJournal,pending:{command:"frozen"}}}
+      await engine.put("sync_meta",frozen)
+      await expect(writer.commitLocalNoteMove(second,asClientId("client"),()=>{})).rejects.toThrow()
+      expect(await oplog(engine)).toEqual(afterFirst)
+      expect(await engine.get("sync_meta",boardId)).toEqual(frozen)
+      await engine.put("sync_meta",{boardId,syncedSeq:0,jazzAdoption:multiJournal})
+      await writer.commitLocalNoteMove(second,asClientId("client"),()=>{})
+      const rows=await oplog(engine)
+      expect(rows.map(r=>r.seq)).toEqual([5,6])
+      expect(rows.map(r=>r.batch.ops.length)).toEqual([1,1])
+      expect(rows.map(r=>r.batch.ops[0])).toEqual([
+        {type:"node.update",id:asNodeId("child-a"),patch:{data:{...multi.nodes[2].data,parentId:"folder-c"}},prev:{data:multi.nodes[2].data}},
+        {type:"node.update",id:asNodeId("sibling-b"),patch:{data:{...multi.nodes[4].data,parentId:"folder-a"}},prev:{data:multi.nodes[4].data}},
+      ])
+      const captured=await writer.capture()
+      expect(captured.seq).toBe(6)
+      const parents:Record<string,string>={"child-a":"folder-c","sibling-b":"folder-a"}
+      expect(jazzAdoptionPayload(captured.content,boardId)).toEqual(multiInitial.entities.map(row=>
+        parents[String(row.payload.id)]?{...row,payload:{...row.payload,parentId:parents[String(row.payload.id)]}}:row))
+      await expect(writer.previewLocalNoteMove("folder-a","sibling-a","folder-b")).rejects.toThrow()
+      expect(await oplog(engine)).toEqual(rows)
+      expect(await engine.get("sync_meta",boardId)).toEqual({boardId,syncedSeq:0,jazzAdoption:multiJournal})
     }finally{writer.close();engine.close()}
   })
 })

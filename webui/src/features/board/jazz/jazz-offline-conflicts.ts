@@ -2,7 +2,7 @@ import { getLocalStores } from "@/features/local-stores"
 import type { JazzNoteOutboxRecord } from "../persist/local/idb"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { loadJazzCanvas } from "./jazz-canvas-api"
-import { JazzNoteOutbox,sameTextConflict,strictTextDraft,validConflictTextPatch,isReviewedTextDraft,validReviewedTextDraft,validConflictGeometryPatch,isReviewedDraft,validReviewedDraft,sameGeometryConflict,composeTitleConflictChain,type TitleConflictChain,type JazzConflictTextPatch } from "./jazz-note-outbox"
+import { JazzNoteOutbox,sameTextConflict,strictTextDraft,validConflictTextPatch,isReviewedTextDraft,validReviewedTextDraft,validConflictGeometryPatch,isReviewedDraft,validReviewedDraft,sameGeometryConflict,canReplaceMixedConflict,composeTitleConflictChain,type TitleConflictChain,type JazzConflictTextPatch } from "./jazz-note-outbox"
 import { readOfflineIdentity,sameOfflineIdentity } from "./jazz-offline-identity"
 import { eligibleOfflineTitle,readOfflineNoteTitle,readOfflineNoteBody,eligibleOfflinePosition,eligibleOfflineSize,readOfflineNotePosition,readOfflineNoteSize } from "./jazz-offline-markdown"
 import type { ReplicaScope } from "./jazz-offline-replica"
@@ -198,7 +198,7 @@ export type OfflineMixedConflictReview={
   entries:JazzNoteOutboxRecord[]
   current:MixedValues&{version:number;updatedBy:string}
   proposed:MixedValues
-  canApply:false
+  canApply:boolean
 }
 export async function reviewOfflineMixedConflict(scope:ReplicaScope,entries:readonly JazzNoteOutboxRecord[],
   active:()=>boolean=()=>true):Promise<OfflineMixedConflictReview>{
@@ -225,17 +225,21 @@ export async function reviewOfflineMixedConflict(scope:ReplicaScope,entries:read
     else if(validConflictTextPatch(entry.patch))proposed={...proposed,...applyTextPatch(proposed,entry.patch)}
     else throw unavailable()
   }
-  return {scope:{...scope},entries:structuredClone(exact),current,proposed,canApply:false}
+  return {scope:{...scope},entries:structuredClone(exact),current,proposed,
+    canApply:canReplaceMixedConflict(scope,exact,row.version)}
 }
-/** Mixed Apply deliberately unavailable. Keep current clears only the exact
- * reviewed unacknowledged suffix, in one local transaction, after fresh read. */
+/** Re-read canonical values and the exact durable suffix before either
+ * decision. Apply creates only known-uncommitted immutable replacements;
+ * subsequent races are handled by ordinary CAS and receipt replay. */
 export async function resolveOfflineMixedConflict(scope:ReplicaScope,review:OfflineMixedConflictReview,
-  decision:"keep-current"|"apply-draft",active:()=>boolean=()=>true):Promise<null>{
-  if(!sameScope(scope,review.scope)||decision!=="keep-current")throw unavailable()
+  decision:"keep-current"|"apply-draft",active:()=>boolean=()=>true):Promise<JazzNoteOutboxRecord[]|null>{
+  if(!sameScope(scope,review.scope)||decision!=="keep-current"&&decision!=="apply-draft")throw unavailable()
   const fresh=await reviewOfflineMixedConflict(scope,review.entries,active)
   if(JSON.stringify(fresh.current)!==JSON.stringify(review.current)||
-    JSON.stringify(fresh.proposed)!==JSON.stringify(review.proposed))throw unavailable()
+    JSON.stringify(fresh.proposed)!==JSON.stringify(review.proposed)||
+    decision==="apply-draft"&&(!review.canApply||!fresh.canApply))throw unavailable()
   const {engine}=await getLocalStores()
   await verified(scope,active)
-  return new JazzNoteOutbox(engine).keepMixedConflict(scope,fresh.entries,fresh.current.version,()=>localGuard(scope,active))
+  return new JazzNoteOutbox(engine).resolveMixedConflict(scope,fresh.entries,fresh.current.version,decision,
+    decision==="apply-draft"?fresh.entries.map(()=>crypto.randomUUID()):[],()=>localGuard(scope,active))
 }

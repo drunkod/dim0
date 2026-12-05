@@ -26,7 +26,7 @@ vi.mock("@/features/board/harness/store/board-app-store",async()=>{
 })
 vi.mock("@/features/board/harness/canvas-store-ref",()=>({getCanvasStoreRef:()=>fixtures.store}))
 vi.mock("@/features/board/jazz/jazz-auth-client",()=>({currentJazzIdentity:vi.fn(async()=>fixtures.identity)}))
-vi.mock("@tanstack/react-router",async orig=>({...await orig<typeof import("@tanstack/react-router")>(),useNavigate:()=>fixtures.navigate}))
+vi.mock("@tanstack/react-router",async orig=>({...await orig<typeof import("@tanstack/react-router")>(),useNavigate:()=>fixtures.navigate,useRouterState:({select}:{select:(state:{location:{pathname:string;searchStr:string}})=>unknown})=>select({location:{pathname:"/boards/"+fixtures.boardId,searchStr:""}})}))
 vi.mock("@/features/local-stores",()=>({getLocalStores:vi.fn()}))
 vi.mock("./jazz-chat-history",async orig=>({...await orig<typeof import("./jazz-chat-history")>(),loadJazzChat:vi.fn(async()=>fixtures.history)}))
 vi.mock("./jazz-assistant-thread-api",async orig=>({...await orig<typeof import("./jazz-assistant-thread-api")>(),listJazzAssistantThreads:vi.fn(async()=>({threads:[],nextOffset:null}))}))

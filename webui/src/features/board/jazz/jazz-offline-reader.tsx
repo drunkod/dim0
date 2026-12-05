@@ -112,9 +112,11 @@ function useOfflineMarkdown(scope:ReplicaScope,online:boolean) {
     void run().catch(()=>{})
     return()=>{active=false}
   },[subjectId,accountId,boardId,online,revision])
-  const onResolved=(oldId:string|string[],next:JazzNoteOutboxRecord|null)=>{
+  const onResolved=(oldId:string|string[],next:JazzNoteOutboxRecord|JazzNoteOutboxRecord[]|null)=>{
     const removed=new Set(Array.isArray(oldId)?oldId:[oldId])
-    setEntries(rows=>[...(rows??[]).filter(item=>!removed.has(item.id)&&item.id!==next?.id),...(next?[next]:[])])
+    const replacements=Array.isArray(next)?next:next?[next]:[]
+    const inserted=new Set(replacements.map(row=>row.id))
+    setEntries(rows=>[...(rows??[]).filter(item=>!removed.has(item.id)&&!inserted.has(item.id)),...replacements])
     setRevision(value=>value+1)
   }
   return {entries,synced,onResolved,onSaved:(row:JazzNoteOutboxRecord)=>{setEntries(rows=>[...(rows??[]).filter(item=>item.id!==row.id),row]);setRevision(value=>value+1)}}
@@ -229,7 +231,7 @@ function reviewableMixed(scope:ReplicaScope,row:JazzNoteOutboxRecord,entries:Jaz
   return isMixedConflictSuffix(scope,suffix)&&suffix[0].id===row.id?suffix:null
 }
 function OfflineConflictList({scope,entries,onResolved}:{scope:ReplicaScope;entries:JazzNoteOutboxRecord[]|null;
-  onResolved:(oldId:string|string[],next:JazzNoteOutboxRecord|null)=>void}){
+  onResolved:(oldId:string|string[],next:JazzNoteOutboxRecord|JazzNoteOutboxRecord[]|null)=>void}){
   const {t}=useCopy()
   const rows=entries??[]
   const conflicts=rows.filter(row=>reviewableConflict(row,rows))

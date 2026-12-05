@@ -1,0 +1,28 @@
+{
+  "task_id": "wave93-correction-03",
+  "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+  "files": [
+    {
+      "path": "webui/src/i18n/locales/ru.json",
+      "operation": "replace",
+      "baseline_sha256": "0b54b2f99d1bb11eae856e0538c29a83d660ee174672459b4eee1817e7b33245",
+      "expected_sha256": "e712257365242379a95f3675f28a52818672bea2ef545a44de00a12a98413361",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/jazz/jazz-board-observation.test.tsx",
+      "operation": "replace",
+      "baseline_sha256": "40cd13de559680c2ee37851a7c498496f042a56cb73b3e0156406ae85aa12ea8",
+      "expected_sha256": "3fcce22ea53386ed51becf21d0c74b8a9d2bc14b34f55b12f5f0c0fa3b0ec66c",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave93-board-full-chat-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "9c276ec9c3b691f3d693797851b954a49033b63857bba997c878f1b980cc207b",
+      "expected_sha256": "4a74ed282eea47587f6290e38d131fb9aad022fcc2179655719417cfa6a10121",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

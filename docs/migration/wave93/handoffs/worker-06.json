@@ -1,0 +1,14 @@
+{
+  "task_id": "wave93-06",
+  "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+  "files": [
+    {
+      "path": "webui/src/features/board/persist/local/local-note-move.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "8b964b62fe0b20206e2181bcd514145b6297c93821d16df7a64791f792f050c2",
+      "expected_sha256": "d265fc9b4e069fe274f2384338c30fb66d23ce2bb0d7a55fe98b010fbd71f769",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

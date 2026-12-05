@@ -4,8 +4,8 @@ import {join} from "node:path";
 import {navigateStyled} from "./styled-navigation.mjs";
 
 // The original owner-only journey remains available; optional independent Viewer uses a disposable read-only grant.
-export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,authorize,connect,success,save,evidence,restartOwner}){
-  const opt={timeout:30000},title="Wave89 manual-move adoption";
+export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,authorize,connect,success,save,evidence,restartOwner,twoMoves=false}){
+  const opt={timeout:30000},title=twoMoves?"Wave93 two-child move adoption":"Wave89 manual-move adoption";
   const bodies=["Wave89 moving note body","Wave89 source sibling body","Wave89 untouched B sibling body","Wave89 destination C sibling body"];
   let a=owner.page,b,observer,releaseCommit,mcp;
   const dir=origin+"/boards";
@@ -103,7 +103,8 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
   }
   const editUrls=folderIds.map(folderId=>localUrl+"?root_id="+folderId);
   const originalParents=[folderIds[0],folderIds[0],folderIds[1],folderIds[2]];
-  const finalParents=[folderIds[2],folderIds[0],folderIds[1],folderIds[2]];
+  const finalParents=[folderIds[2],folderIds[0],twoMoves?folderIds[0]:folderIds[1],folderIds[2]];
+  const movedIndices=twoMoves?[0,2]:[0],finalVersions=ids=>ids.map((_,i)=>movedIndices.includes(i)?2:1);
   for(let i=0;i<bodies.length;i++){
     await navigateStyled(a,localUrl+"?root_id="+originalParents[i]);
     await expect(a).toHaveURL(url=>url.searchParams.get("root_id")===originalParents[i],opt);
@@ -164,20 +165,22 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
     await navigateStyled(b,editUrls[0]);
     const moving=b.getByTitle("Double-click to edit",{exact:true}).filter({has:b.getByText(bodies[0],{exact:true})});
     await expect(moving).toBeVisible(opt);
-    const openMove=async()=>{
-      await moving.dblclick();
+    const openMove=async(index=0,sourceIndex=0)=>{
+      const target=b.getByTitle("Double-click to edit",{exact:true}).filter({has:b.getByText(bodies[index],{exact:true})});
+      await expect(target).toBeVisible(opt);
+      await target.dblclick();
       const editor=b.locator(".ProseMirror[contenteditable=true]");
       await expect(editor).toBeVisible(opt);
       await editor.press("Escape");
-      await expect(moving).toBeVisible(opt);
-      await moving.click({button:"right"});
+      await expect(target).toBeVisible(opt);
+      await target.click({button:"right"});
       await b.getByRole("menuitem",{name:"Move to folder",exact:true}).click();
       const dialog=b.getByRole("dialog",{name:"Move to folder",exact:true});
       await expect(dialog).toBeVisible(opt);
       const selector=dialog.getByRole("combobox",{name:"Destination folder",exact:true});
       await expect(selector).toBeVisible(opt);
       const choices=await selector.locator("option").evaluateAll(options=>options.map(option=>({id:option.value,label:option.textContent?.trim()})).filter(option=>option.id));
-      assert.deepEqual(choices.map(option=>option.id).sort(),[folderIds[1],folderIds[2]].sort());
+      assert.deepEqual(choices.map(option=>option.id).sort(),folderIds.filter((_,i)=>i!==sourceIndex).sort());
       assert.ok(choices.every(option=>option.label.includes(option.id)));
       await expect(selector).toHaveValue("");
       await expect(dialog.getByRole("button",{name:"Move note",exact:true})).toBeDisabled(opt);
@@ -200,20 +203,31 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
     await dialog.getByRole("button",{name:"Move note",exact:true}).click();
     await expect(b).toHaveURL(url=>url.searchParams.get("root_id")===folderIds[2],opt);
     await expect(b.getByText(bodies[0],{exact:true})).toBeVisible(opt);
+    if(twoMoves){
+      await navigateStyled(b,editUrls[1]);
+      dialog=await openMove(2,1);
+      await dialog.getByRole("combobox",{name:"Destination folder",exact:true}).selectOption(folderIds[0]);
+      await expect(dialog.getByRole("button",{name:"Move note",exact:true})).toBeEnabled(opt);
+      await dialog.getByRole("button",{name:"Move note",exact:true}).click();
+      await expect(b).toHaveURL(url=>url.searchParams.get("root_id")===folderIds[0],opt);
+      await expect(b.getByText(bodies[2],{exact:true})).toBeVisible(opt);
+    }
     const afterMove=await readLocal(b,id,"oplog");
     assert.deepEqual(afterMove.filter(row=>row.seq<=first.capturedSeq),beforeMove);
     const appended=afterMove.filter(row=>row.seq>first.capturedSeq);
-    assert.equal(appended.length,1);const committed=appended[0];
-    assert.equal(committed.seq,first.capturedSeq+1);
-    assert.equal(committed.batch.ops.length,1);
-    const operation=committed.batch.ops[0];
-    assert.equal(operation.type,"node.update");assert.equal(operation.id,ids[0]);
-    assert.deepEqual(Object.keys(operation.patch),["data"]);
-    assert.equal(operation.prev.data.parentId,folderIds[0]);
-    assert.deepEqual(operation.patch.data,{...operation.prev.data,parentId:folderIds[2]});
+    assert.equal(appended.length,movedIndices.length);const committed=appended[0],operation=committed.batch.ops[0];
+    for(const [index,noteIndex] of movedIndices.entries()){
+      const op=appended[index];
+      assert.equal(op.seq,first.capturedSeq+index+1);assert.equal(op.batch.ops.length,1);
+      const change=op.batch.ops[0];
+      assert.equal(change.type,"node.update");assert.equal(change.id,ids[noteIndex]);
+      assert.deepEqual(Object.keys(change.patch),["data"]);
+      assert.equal(change.prev.data.parentId,originalParents[noteIndex]);
+      assert.deepEqual(change.patch.data,{...change.prev.data,parentId:finalParents[noteIndex]});
+    }
     assert.deepEqual(await readLocal(b,id,"sync_meta"),beforeJournal);
     for(const folder of folderIds)await checkLayer(b,localUrl,folder,finalParents);
-    await save("wave89-local-parent-operation",{seq:committed.seq,batchId:committed.batch.id,noteId:ids[0],source:folderIds[0],destination:folderIds[2],operation,actualUiMove:true,cancelPreserved:true,localReloaded:true});
+    await save(twoMoves?"wave93-local-parent-operations":"wave89-local-parent-operation",{seq:committed.seq,batchId:committed.batch.id,noteId:ids[0],source:folderIds[0],destination:folderIds[2],operation,operations:appended,actualUiMove:true,cancelPreserved:true,localReloaded:true});
     assert.ok((await readLocal(b,id,"oplog")).some(row=>row.seq>first.capturedSeq));
     await b.close();b=undefined;releaseCommit();
     await expect(a.getByRole("alert")).toBeVisible(opt);
@@ -238,10 +252,11 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
     assert.equal((await readLocal(a,id,"boards")).kind,"local-only");
     for(const noteId of [...folderIds,...ids]){
       const old=first.entities.find(row=>row.payload.id===noteId),next=lostTail.entities.find(row=>row.payload.id===noteId);
-      assert.deepEqual(next,noteId===ids[0]?{...old,payload:{...old.payload,parentId:folderIds[2]}}:old);
+      const index=ids.indexOf(noteId);
+      assert.deepEqual(next,movedIndices.includes(index)?{...old,payload:{...old.payload,parentId:finalParents[index]}}:old);
     }
-    const committedRows=await canonical(a);checkRows(committedRows,[2,1,1,1],finalParents);
-    for(const row of initialCanonical)assert.deepEqual(committedRows.find(next=>next.id===row.id),row.id===ids[0]?{...row,version:2,updatedBy:owner.identity.accountId,payload:{...row.payload,version:2,parentId:folderIds[2]}}:row);
+    const committedRows=await canonical(a);checkRows(committedRows,finalVersions(ids),finalParents);
+    for(const row of initialCanonical){const index=ids.indexOf(row.id);assert.deepEqual(committedRows.find(next=>next.id===row.id),movedIndices.includes(index)?{...row,version:2,updatedBy:owner.identity.accountId,payload:{...row.payload,version:2,parentId:finalParents[index]}}:row);}
     a=await restartOwner();await navigateStyled(a,dir);
     assert.deepEqual(await readLocal(a,id,"sync_meta"),pending);
     assert.equal((await readLocal(a,id,"boards")).kind,"local-only");
@@ -256,7 +271,7 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
     assert.deepEqual(replayedReceipt,{...lostReceipt,replayed:true});
     const registry=await readLocal(a,id,"boards");assert.equal(registry.kind,"synced");
     assert.equal(registry.jazzAdoptedAccountId,owner.identity.accountId);
-    const rows=await canonical(a);assert.deepEqual(rows,committedRows);checkRows(rows,[2,1,1,1],finalParents);
+    const rows=await canonical(a);assert.deepEqual(rows,committedRows);checkRows(rows,finalVersions(ids),finalParents);
     observer=await owner.context.newPage();
     await navigateStyled(observer,origin+"/boards/"+id);
     for(let i=0;i<folderIds.length;i++){
@@ -315,6 +330,7 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
     await navigateStyled(a,dir);
     await expect(list(a).getByText(title,{exact:true})).toHaveCount(0,opt);
     await expect(a.getByText(title,{exact:true})).toHaveCount(1,opt);
-    await save(viewer?"wave91-independent-adoption-result":"wave89-manual-move-adoption-result",{boardId:id,folderIds,noteIds:ids,versions:ids.map(noteId=>rows.find(r=>r.id===noteId).version),parentVersions:folderIds.map(folderId=>rows.find(r=>r.id===folderId).version),folderParents:[null,null,null],originalParents,parents:finalParents,bodies,initial:first,tail:lostTail,receipt:replayedReceipt,profileRestarts:2,exactReplay:true,oneBoard:true,sameOwnerSecondTab:true,actualUiMove:true,cancelPreserved:true,externalMcp:!!viewer,...(independent??{})});
+    await save(twoMoves?"wave93-two-child-adoption-result":viewer?"wave91-independent-adoption-result":"wave89-manual-move-adoption-result",{boardId:id,folderIds,noteIds:ids,versions:ids.map(noteId=>rows.find(r=>r.id===noteId).version),parentVersions:folderIds.map(folderId=>rows.find(r=>r.id===folderId).version),folderParents:[null,null,null],originalParents,parents:finalParents,bodies,initial:first,tail:lostTail,receipt:replayedReceipt,profileRestarts:2,exactReplay:true,oneBoard:true,sameOwnerSecondTab:true,actualUiMove:true,cancelPreserved:true,externalMcp:!!viewer,...(independent??{})});
+    if(twoMoves)console.log("WAVE93_TWO_CHILD_ADOPTION_PASS",JSON.stringify({boardId:id,versions:finalVersions(ids),oneTail:true,exactReplay:true,independentViewer:!!viewer,independentMcp:!!viewer}));
   }finally{releaseCommit?.();await b?.close().catch(()=>{});await observer?.close().catch(()=>{});await mcp?.close().catch(()=>{})}
 }

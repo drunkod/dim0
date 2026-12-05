@@ -1,5 +1,6 @@
 import { useEffect } from "react"
-import { useNavigate, useSearch } from "@tanstack/react-router"
+import { useNavigate, useSearch, useRouterState } from "@tanstack/react-router"
+import { boardChatThreadFromPath } from "@/features/agent/jazz/jazz-board-chat-route"
 import { seedTranscriptsFromServer } from "@/features/agent/local/seed-transcripts"
 import { useLocalMessagesStore } from "@/features/agent/store/local-messages-store"
 import { ToolConfirmDialog } from "@/features/agent/components/chat/tool-confirm-dialog"
@@ -35,6 +36,8 @@ export const BoardView: React.FC = () => {
   // mounted for synced boards, so `local` is always false here.
   const browserAgent = useBrowserAgentActive(boardId, false)
   const jazzMode = import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1"
+  const pathname=useRouterState({select:state=>state.location.pathname})
+  const fullChat=!!(jazzMode&&boardId&&boardChatThreadFromPath(pathname,boardId))
   const syncTranscript = browserAgent && !jazzMode
 
   // Own the local-store init at the screen level (mirrors LocalBoardScreen), so
@@ -64,7 +67,7 @@ export const BoardView: React.FC = () => {
   return (
     <div className="absolute inset-0 h-full w-full overflow-hidden">
       <div className="relative h-full w-full bg-background">
-        <HarnessCanvas />
+        <div className="absolute inset-0" inert={fullChat||undefined} aria-hidden={fullChat||undefined}><HarnessCanvas /></div>
         {jazzMode && boardRole && !presentationMode && boardId && <JazzBoardAssistant key={boardId} boardId={boardId} />}
         {!jazzMode && !chatSheetOpen && !presentationMode && boardId && (
           <FloatingAssistant

@@ -57,8 +57,9 @@ async function savePair(record:JazzBoardReplicaRecord,order:Order){
     await saveOfflineTitleBody(record,scope,note.id,title,body,[first])
   return [first,second]
 }
-function backend(rows:JazzNoteOutboxRecord[],options:{loseFirst?:boolean;conflictSecond?:boolean}={}){
-  let current=structuredClone(note),lost=false
+function backend(rows:JazzNoteOutboxRecord[],options:{loseFirst?:boolean;conflictSecond?:boolean;conflictFirst?:boolean;competingUntouched?:boolean}={}){
+  let current=structuredClone(note),lost=false,loseId:string|undefined
+  if(options.conflictFirst)current={...current,version:2,updatedBy:"other-writer",payload:{...current.payload,version:2,content:{markdown:"Competing body"}}}
   const receipts=new Map<string,JazzCanvasRecord>(),calls:string[]=[]
   const dispatch=async(requestId:string,version:number,patch:JazzNoteOutboxRecord["patch"])=>{
     const row=rows.find(item=>item.requestId===requestId)!
@@ -74,10 +75,13 @@ function backend(rows:JazzNoteOutboxRecord[],options:{loseFirst?:boolean;conflic
     const saved=structuredClone(current);receipts.set(requestId,saved)
     if(options.conflictSecond&&requestId===rows[0].requestId){
       current={...current,version:current.version+1,updatedBy:"other-writer",payload:{...current.payload,version:current.version+1,
-        ...("position" in rows[1].patch?{properties:{...current.payload.properties as object,nodePosition:{type:"position",position:{x:70,y:80}}}}:
+        ...(options.competingUntouched?("position" in rows[1].patch?{content:{markdown:"Competing body"}}:
+          {properties:{...current.payload.properties as object,nodePosition:{type:"position",position:{x:70,y:80}}}}):
+          "position" in rows[1].patch?{properties:{...current.payload.properties as object,nodePosition:{type:"position",position:{x:70,y:80}}}}:
           {label:{...current.payload.label as object,markdown:"Remote title"}})}}
     }
     if(options.loseFirst&&!lost&&requestId===rows[0].requestId){lost=true;throw Error("lost acknowledgement after commit")}
+    if(loseId===requestId){loseId=undefined;throw Error("lost replacement acknowledgement after commit")}
     return {row,saved,replayed:false}
   }
   vi.mocked(loadJazzCanvas).mockImplementation(async()=>({...snapshot,entities:[structuredClone(current)]}))
@@ -91,7 +95,7 @@ function backend(rows:JazzNoteOutboxRecord[],options:{loseFirst?:boolean;conflic
     const r=await dispatch(String(input.request_id),Number(input.expected_version),input.patch as JazzNoteOutboxRecord["patch"])
     return {receiptId:await reviewedGeometryReceiptId(r.row),replayed:r.replayed,entities:[{id:r.saved.id,version:r.saved.version,updatedBy:r.saved.updatedBy}]}
   })
-  return {calls,current:()=>structuredClone(current),receipts}
+  return {calls,current:()=>structuredClone(current),receipts,loseOnce:(id:string)=>{loseId=id}}
 }
 for(const {label,make} of engineCases)describe("Wave92 mixed journal "+label,()=>{
   let engine:StorageEngine,record:JazzBoardReplicaRecord,queue:JazzNoteOutbox
@@ -141,29 +145,89 @@ for(const {label,make} of engineCases)describe("Wave92 mixed journal "+label,()=
       expect(readOfflineNotePosition(server.current().payload)).toEqual(move)
       expect(await queue.list(scope)).toEqual([])
     })
-    it(order+" second conflict reviews only remaining suffix; stale review and Apply deny, Keep current exact",async()=>{
+    it(order+" second conflict reviews only remaining suffix; stale review denies, Keep current exact",async()=>{
       const rows=await savePair(record,order),server=backend(rows,{conflictSecond:true})
       setOnline(true);await replayOfflineMarkdown(scope);await replayOfflineMarkdown(scope)
-      const suffix=[{...rows[1],state:"conflict" as const}]
+      const suffix=[{...rows[1],state:"conflict" as const,mixedStale:true as const}]
       expect(await queue.list(scope)).toEqual(suffix)
       expect(server.calls).toEqual(rows.map(row=>row.requestId))
       expect(isMixedConflictSuffix(scope,suffix)).toBe(true)
       const current=server.current(),review=await reviewOfflineMixedConflict(scope,suffix)
-      expect(review.entries).toEqual(suffix);expect(review.current.version).toBe(3);expect(review.canApply).toBe(false)
+      expect(review.entries).toEqual(suffix);expect(review.current.version).toBe(3);expect(review.canApply).toBe(true)
       expect(review.current.position).toEqual(readOfflineNotePosition(current.payload))
       expect(review.current.title).toBe(readOfflineNoteTitle(current.payload))
       expect(review.proposed.position).toEqual(move)
       expect(review.proposed.title).toBe(title);expect(review.proposed.body).toBe(body)
-      await expect(resolveOfflineMixedConflict(scope,review,"apply-draft")).rejects.toThrow()
+      await expect(resolveOfflineMixedConflict(scope,review,"apply-draft",()=>false)).rejects.toThrow()
       await expect(reviewOfflineTextConflict(scope,suffix[0])).rejects.toThrow()
       await expect(reviewOfflineGeometryConflict(scope,suffix[0])).rejects.toThrow()
       await expect(resolveOfflineMixedConflict(scope,review,"keep-current",()=>false)).rejects.toThrow()
       vi.mocked(loadJazzCanvas).mockResolvedValueOnce({...snapshot,entities:[{...current,version:4,payload:{...current.payload,version:4}}]})
       await expect(resolveOfflineMixedConflict(scope,review,"keep-current")).rejects.toThrow()
       expect(await queue.list(scope)).toEqual(suffix)
+      vi.mocked(loadJazzCanvas).mockResolvedValueOnce({...snapshot,entities:[{...current,version:4,payload:{...current.payload,version:4}}]})
+      await expect(resolveOfflineMixedConflict(scope,review,"apply-draft")).rejects.toThrow()
+      expect(await queue.list(scope)).toEqual(suffix)
       expect(await resolveOfflineMixedConflict(scope,review,"keep-current")).toBeNull()
       expect(await queue.list(scope)).toEqual([]);expect(server.current()).toEqual(current)
       expect(server.calls).toEqual(rows.map(row=>row.requestId))
+    })
+  }
+  for(const order of ["text-first","position-first"] as const){
+    it("Wave93 "+order+" Apply replaces both known-stale operations and only one review wins",async()=>{
+      const rows=await savePair(record,order),dispatchRows=[...rows],server=backend(dispatchRows,{conflictFirst:true})
+      setOnline(true)
+      await replayOfflineMarkdown(scope)
+      const exact=await queue.list(scope)
+      expect(exact).toEqual([{...rows[0],state:"conflict",mixedStale:true},rows[1]])
+      expect(server.calls).toEqual([rows[0].requestId]);expect(server.receipts.size).toBe(0)
+      const one=await reviewOfflineMixedConflict(scope,exact),two=await reviewOfflineMixedConflict(scope,exact)
+      expect(one.canApply).toBe(true)
+      const decisions=await Promise.allSettled([resolveOfflineMixedConflict(scope,one,"apply-draft"),resolveOfflineMixedConflict(scope,two,"apply-draft")])
+      expect(decisions.filter(d=>d.status==="fulfilled")).toHaveLength(1)
+      expect(decisions.filter(d=>d.status==="rejected")).toHaveLength(1)
+      const replacement=await queue.list(scope)
+      expect(replacement.map(r=>r.patch)).toEqual(rows.map(r=>r.patch))
+      expect(replacement.map(r=>r.expectedVersion)).toEqual([2,3])
+      expect(replacement.map(r=>r.reviewedFrom)).toEqual(rows.map(r=>r.requestId))
+      expect(replacement.every(r=>r.state==="pending"&&!r.mixedStale&&!rows.some(old=>old.requestId===r.requestId))).toBe(true)
+      expect(replacement[0].mixedAfter).toBeUndefined()
+      expect(replacement[1].mixedAfter).toBe(replacement[0].requestId)
+      expect(await queue.isPendingHead(replacement[0])).toBe(true)
+      expect(await queue.isPendingHead(replacement[1])).toBe(false)
+      dispatchRows.push(...replacement);server.loseOnce(replacement[0].requestId)
+      expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+      expect(await queue.list(scope)).toEqual(replacement)
+      expect(server.current().version).toBe(3)
+      expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+      expect(await queue.list(scope)).toEqual([])
+      expect(server.calls).toEqual([rows[0].requestId,replacement[0].requestId,...replacement.map(r=>r.requestId)])
+      expect(server.current().version).toBe(4);expect(server.receipts.size).toBe(2)
+      expect(readOfflineNoteTitle(server.current().payload)).toBe(title)
+      expect(readOfflineNoteBody(server.current().payload)).toBe(body)
+      expect(readOfflineNotePosition(server.current().payload)).toEqual(move)
+    })
+    it("Wave93 "+order+" Apply replaces only the uncommitted suffix and retains untouched competing field",async()=>{
+      const rows=await savePair(record,order),dispatchRows=[...rows],server=backend(dispatchRows,{conflictSecond:true,competingUntouched:true})
+      setOnline(true);await replayOfflineMarkdown(scope)
+      const suffix=await queue.list(scope)
+      expect(suffix).toEqual([{...rows[1],state:"conflict",mixedStale:true}])
+      const review=await reviewOfflineMixedConflict(scope,suffix)
+      expect(review.canApply).toBe(true)
+      const replacement=await resolveOfflineMixedConflict(scope,review,"apply-draft")
+      expect(replacement).toHaveLength(1)
+      const fresh=replacement![0]
+      expect(fresh).toMatchObject({patch:rows[1].patch,expectedVersion:3,reviewedFrom:rows[1].requestId,mixedAfter:rows[0].requestId})
+      expect(fresh.requestId).not.toBe(rows[1].requestId)
+      expect(await queue.list(scope)).toEqual(replacement)
+      dispatchRows.push(fresh);server.loseOnce(fresh.requestId)
+      await replayOfflineMarkdown(scope);expect(await queue.list(scope)).toEqual(replacement)
+      await replayOfflineMarkdown(scope);expect(await queue.list(scope)).toEqual([])
+      expect(server.calls).toEqual([...rows.map(r=>r.requestId),fresh.requestId,fresh.requestId])
+      expect(server.receipts.size).toBe(2);expect(server.current().version).toBe(4)
+      expect(readOfflineNoteTitle(server.current().payload)).toBe(title)
+      expect(readOfflineNoteBody(server.current().payload)).toBe(order==="text-first"?"Competing body":body)
+      expect(readOfflineNotePosition(server.current().payload)).toEqual(order==="text-first"?move:{x:70,y:80})
     })
   }
   it("first conflict fences both; exact mixed review keeps current only",async()=>{
@@ -172,7 +236,7 @@ for(const {label,make} of engineCases)describe("Wave92 mixed journal "+label,()=
     setOnline(true)
     const exact=[{...rows[0],state:"conflict" as const},rows[1]]
     const review=await reviewOfflineMixedConflict(scope,exact)
-    expect(review.entries).toEqual(exact);expect(review.proposed).toEqual({title,body,position:move})
+    expect(review.entries).toEqual(exact);expect(review.proposed).toEqual({title,body,position:move});expect(review.canApply).toBe(false)
     await expect(resolveOfflineMixedConflict(scope,review,"apply-draft")).rejects.toThrow()
     expect(await queue.list(scope)).toEqual(exact)
     const changed={...rows[1],subjectId:"foreign"}
@@ -207,6 +271,35 @@ for(const order of ["text-first","position-first"] as const)it("Wave92 "+order+"
     expect(server.current().version).toBe(3)
     expect(readOfflineNoteTitle(server.current().payload)).toBe(title)
     expect(readOfflineNoteBody(server.current().payload)).toBe(body)
+    expect(readOfflineNotePosition(server.current().payload)).toEqual(move)
+  }finally{three.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
+})
+
+it("Wave93 confirmed-stale replacement survives real IndexedDB restart and exact replay",async()=>{
+  const name="wave93-apply-"+crypto.randomUUID(),one=await IndexedDbEngine.open(name)
+  vi.clearAllMocks();setup(one)
+  const record=await prepare(one),rows=await savePair(record,"text-first"),dispatchRows=[...rows]
+  const server=backend(dispatchRows,{conflictSecond:true,competingUntouched:true})
+  setOnline(true);await replayOfflineMarkdown(scope)
+  const suffix=await listOfflineMarkdown(scope),review=await reviewOfflineMixedConflict(scope,suffix)
+  const replacement=(await resolveOfflineMixedConflict(scope,review,"apply-draft"))!
+  dispatchRows.push(...replacement);server.loseOnce(replacement[0].requestId)
+  one.close()
+  const two=await IndexedDbEngine.open(name)
+  try{
+    vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(two))
+    expect(await listOfflineMarkdown(scope)).toEqual(replacement)
+    await replayOfflineMarkdown(scope);expect(await listOfflineMarkdown(scope)).toEqual(replacement)
+    expect(server.current().version).toBe(4)
+  }finally{two.close()}
+  const three=await IndexedDbEngine.open(name)
+  try{
+    vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(three))
+    expect(await listOfflineMarkdown(scope)).toEqual(replacement)
+    await replayOfflineMarkdown(scope);expect(await listOfflineMarkdown(scope)).toEqual([])
+    expect(server.calls).toEqual([...rows.map(r=>r.requestId),replacement[0].requestId,replacement[0].requestId])
+    expect(server.current().version).toBe(4);expect(server.receipts.size).toBe(2)
+    expect(readOfflineNoteBody(server.current().payload)).toBe("Competing body")
     expect(readOfflineNotePosition(server.current().payload)).toEqual(move)
   }finally{three.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
 })

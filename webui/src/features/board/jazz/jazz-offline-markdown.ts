@@ -281,7 +281,7 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
       if(!bound(scope))break
       if(error instanceof JazzCanvasApiError&&[403,404,409].includes(error.status)){
         if(!await verifiedOnline(scope))break
-        await outbox.markConflict(entry);blocked.add(entry.entityId);continue
+        await outbox.markConflict(entry,error.status===409);blocked.add(entry.entityId);continue
       }
       // A transport/identity error or unknown outcome retains the exact request.
       break

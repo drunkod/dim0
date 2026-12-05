@@ -1,0 +1,21 @@
+{
+  "task_id": "wave93-02",
+  "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-conflicts.ts",
+      "operation": "replace",
+      "baseline_sha256": "64169896c70345515d93636a8f98b96463dba715cc1669c59aa6bb71b69e6444",
+      "expected_sha256": "56021780c8d7d91125d58bc36344658cfdb47023e7053e6c2ed243fa58513599",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-markdown.ts",
+      "operation": "replace",
+      "baseline_sha256": "16737dd31f70cfa1171ee1350a74128cf619325122d6c8eb116132a3db5bc944",
+      "expected_sha256": "a31c03feb4230f7bef42d005eade197bd763044ad774832f08501f31e8a81cc9",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

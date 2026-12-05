@@ -1,0 +1,35 @@
+{
+  "task_id": "wave93-correction-01",
+  "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+  "files": [
+    {
+      "path": "webui/src/features/agent/jazz/jazz-board-chat-page.tsx",
+      "operation": "replace",
+      "baseline_sha256": "935869fa54741995e7700620c9b4775cf4c051cd914ad573be8bdde9a445ac09",
+      "expected_sha256": "61f543c3987959fd41cab1c2cfb6d19f6efbcd4383e77cac630cee19397cbc26",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/jazz/jazz-board-assistant.tsx",
+      "operation": "replace",
+      "baseline_sha256": "95f061c063f3ae8baee49098a053e26268bce3dae47693d01733c0a9acab5caf",
+      "expected_sha256": "1a981f8aacb94e164d4fa38a3a0169141b8b8e63ed791e7f8222afb88d13258c",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/components/board-view.tsx",
+      "operation": "replace",
+      "baseline_sha256": "d4652d20e5828f500e76a90489fd9fb57b3af201ca8b1da27c04e2329439433e",
+      "expected_sha256": "d9fa391f0194d2202db41162e5241783d4b16f836b3874228ad20e4c416b9aa8",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/jazz/jazz-board-chat-route.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "845791946e23f2b2de6c53d12e1e196b4c9c4f655d6cbbaadc9b04156a96d2bf",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

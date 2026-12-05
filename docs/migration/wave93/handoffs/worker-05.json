@@ -1,0 +1,14 @@
+{
+  "task_id": "wave93-05",
+  "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave93-mixed-apply-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "5ec1227c61d99dc867155952be2c94a902cb4b633b4904d58234e05e558334e9",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

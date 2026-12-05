@@ -1,0 +1,7 @@
+# Wave 93 exact implementation packet 04
+Pinned base: 58c08f4737ad243f0ecd46ed5e178efed6d2b167. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Preserve unknown-outcome Apply denial and prior Keep current assertions. Add known-stale Apply in both orders for two-entry and remaining one-entry suffix, concurrent two reviews (one winner), exact new IDs/versions/patches, untouched competing fields, lost response and actual IndexedDB reopen. Stale canonical review and inactive guard leave journal untouched.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; docs/migration/wave92/acceptance.md; current Wave92 mixed-sequence fixtures
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave93-rptt1a5r/worker-04/expected/webui/src/features/board/jazz/jazz-offline-mixed-sequence.test.ts webui/src/features/board/jazz/jazz-offline-mixed-sequence.test.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

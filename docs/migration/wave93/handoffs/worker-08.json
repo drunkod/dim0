@@ -1,0 +1,35 @@
+{
+  "task_id": "wave93-08",
+  "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+  "files": [
+    {
+      "path": "webui/src/routes/index.ts",
+      "operation": "replace",
+      "baseline_sha256": "dffe1c0c0c20a008d52c7aa46f20ab620471bc07edaf9c560bc4b5fc3701f004",
+      "expected_sha256": "f4af7811f2705bc576b44bd5473570902fd75eb2bab95f86180d60648ff9bd92",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/jazz/jazz-board-chat-page.tsx",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "935869fa54741995e7700620c9b4775cf4c051cd914ad573be8bdde9a445ac09",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/components/flow/copilot-sheet.tsx",
+      "operation": "replace",
+      "baseline_sha256": "0abe9d6e0fa4f25510b642462e0c6bc9c52e07cb9601bd8aea1e6cb90bbd8f9b",
+      "expected_sha256": "1c49746a90820724f1a0db8d746d63faaace5aa15807bff4912c14506a724d04",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/components/board-view.tsx",
+      "operation": "replace",
+      "baseline_sha256": "f57660863e5985ca91f38db9ef3b5c568bbdb485e3366ff00adce7fee9fa34dd",
+      "expected_sha256": "d4652d20e5828f500e76a90489fd9fb57b3af201ca8b1da27c04e2329439433e",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

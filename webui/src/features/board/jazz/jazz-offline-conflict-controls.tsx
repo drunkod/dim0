@@ -13,7 +13,7 @@ import { validConflictGeometryPatch,type TitleConflictChain } from "./jazz-note-
 type Review={kind:"text";value:OfflineTextConflictReview}|{kind:"geometry";value:OfflineGeometryConflictReview}|{kind:"chain";value:OfflineTextConflictChainReview}|{kind:"mixed";value:OfflineMixedConflictReview}
 
 export function OfflineConflictControls({scope,row,chain,mixed,onResolved}:{scope:ReplicaScope;row:JazzNoteOutboxRecord;chain?:TitleConflictChain;mixed?:JazzNoteOutboxRecord[];
-  onResolved:(oldId:string|string[],next:JazzNoteOutboxRecord|null)=>void}){
+  onResolved:(oldId:string|string[],next:JazzNoteOutboxRecord|JazzNoteOutboxRecord[]|null)=>void}){
   const {t}=useCopy()
   const [review,setReview]=useState<Review|null>(null)
   const [busy,setBusy]=useState(false)
@@ -38,7 +38,7 @@ export function OfflineConflictControls({scope,row,chain,mixed,onResolved}:{scop
           {kind:"text",value:await reviewOfflineTextConflict(scope,row,guard)}
         if(guard())setReview(result)
       }
-    }catch{if(guard()){setReview(null);setFailed(true)}}
+    }catch{if(guard()){if(review?.kind!=="mixed")setReview(null);setFailed(true)}}
     finally{working.current=false;if(alive.current)setBusy(false)}
   }
   const geometry=(value:OfflineGeometryConflictReview["proposed"])=>value.kind==="position"
@@ -87,9 +87,12 @@ export function OfflineConflictControls({scope,row,chain,mixed,onResolved}:{scop
           </>}
         </div>})}
       </div>}
+      {review.kind==="mixed"&&<p role="status">{t("Pending operations: {{count}}",{count:review.value.entries.length})}</p>}
+      {review.kind==="mixed"&&!review.value.canApply&&<p>{t("The outcome of this draft is uncertain. Apply is unavailable.")}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={busy||!review.value.canApply} onClick={()=>void action("apply-draft")}>{t("Apply draft")}</Button>
-        <Button variant="outline" disabled={busy} onClick={()=>void action("keep-current")}>{t("Keep current")}</Button>
+        <Button variant="outline" disabled={busy||!review.value.canApply||failed} onClick={()=>void action("apply-draft")}>{t("Apply draft")}</Button>
+        <Button variant="outline" disabled={busy||failed} onClick={()=>void action("keep-current")}>{t("Keep current")}</Button>
+        {failed&&review.kind==="mixed"&&<Button variant="outline" disabled={busy} onClick={()=>void action()}>{t("Review conflict")}</Button>}
         <Button variant="ghost" disabled={busy} onClick={()=>{setReview(null);setFailed(false)}}>{t("Cancel")}</Button>
       </div>
     </div>}

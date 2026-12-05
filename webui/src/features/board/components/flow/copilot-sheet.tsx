@@ -90,8 +90,8 @@ export function CopilotSheetFrame({ open, onOpenChange, onOpenFullChat, children
               variant="ghost"
               size="icon"
               onClick={onOpenFullChat}
-              title="Open full chat view"
-              aria-label="Open full chat view"
+              title={t("Open full chat view")}
+              aria-label={t("Open full chat view")}
             >
               <ExternalLinkIcon className="size-4" strokeWidth={2} />
             </Button>}

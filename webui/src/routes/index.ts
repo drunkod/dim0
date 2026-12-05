@@ -242,6 +242,15 @@ const boardRoute = createRoute({
   component: BoardScreen,
 })
 
+// Board-scoped full-page conversation. Keep BoardView/canvas/controller
+// mounted, so the exact board tool scope and current transcript are shared.
+export const BoardChatUrl = "/boards/$id/chats/$threadId"
+const boardChatRoute = createRoute({
+  getParentRoute: () => boardRoute,
+  path: "/chats/$threadId",
+  component: () => null,
+})
+
 // /boards/:id/sheets/:noteId — child of boardRoute. The component is
 // intentionally null: BoardScreen reads URL state via
 // `useActiveSurfaceFromUrl` and mounts the panel itself.
@@ -453,7 +462,8 @@ const routeTree = rootRoute.addChildren([
   homeRoute,
   chatsIndexRoute.addChildren([chatRoute]),
   dashboardRoute,
-  boardRoute.addChildren([sheetRoute, codeSandboxRoute, widgetRoute, miniAppRoute, appletRoute]),
+  boardRoute.addChildren([sheetRoute, codeSandboxRoute, widgetRoute, miniAppRoute, appletRoute,
+    ...(import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? [boardChatRoute] : [])]),
   subscriptionsRoute,
   newsfeedsRoute,
   newsfeedDetailRoute,

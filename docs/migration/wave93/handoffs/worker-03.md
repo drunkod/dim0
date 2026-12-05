@@ -1,0 +1,9 @@
+# Wave 93 exact implementation packet 03
+Pinned base: 58c08f4737ad243f0ecd46ed5e178efed6d2b167. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Allow Apply for eligible mixed review; show exact remaining operation count and unknown outcome notice; retain current/proposed review on refusal, disable stale decisions until explicit re-review, preserve Cancel. Reflect both replacements in reader immediately and trigger existing replay. Add RU localized labels for mixed review and board conversation page.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; docs/migration/wave92/acceptance.md; shared OfflineConflictControls and useOfflineMarkdown
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave93-rptt1a5r/worker-03/expected/webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx
+cp /Users/test/work/wave93-rptt1a5r/worker-03/expected/webui/src/features/board/jazz/jazz-offline-reader.tsx webui/src/features/board/jazz/jazz-offline-reader.tsx
+cp /Users/test/work/wave93-rptt1a5r/worker-03/expected/webui/src/i18n/locales/ru.json webui/src/i18n/locales/ru.json
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.
