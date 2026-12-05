@@ -1,0 +1,9 @@
+# Wave 102 exact implementation packet 08
+Pinned base: 9b917c99f44f1f3f13b217fc68692538a9dcc731. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Expose one compatible folder body/move in either order through existing save and reader controls. Explicit displayed sequence for eligible folder body first and exact append after move; compare original canonical/displayed parent and body; legacy unbound body caller unchanged. No body/resize or third pair admission. Existing ordered labels and pending suffix label; standalone body conflict uses existing translated parent/uncertainty explanation. Keep original root behavior.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; Wave95 root body/move; Wave102 folder pair reader
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave103-0xy04wls/worker-08/expected/webui/src/features/board/jazz/jazz-offline-markdown.ts webui/src/features/board/jazz/jazz-offline-markdown.ts
+cp /Users/test/work/wave103-0xy04wls/worker-08/expected/webui/src/features/board/jazz/jazz-offline-reader.tsx webui/src/features/board/jazz/jazz-offline-reader.tsx
+cp /Users/test/work/wave103-0xy04wls/worker-08/expected/webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.
