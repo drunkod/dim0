@@ -1,0 +1,30 @@
+{
+  "task_id": "wave92-correction-01",
+  "base_revision": "00aa36d55cd69892e35bcc19278f4bb7bc1470f4",
+  "files": [
+    {
+      "path": "webui/src/features/board/persist/local/idb.ts",
+      "baseline_sha256": "a3ce5374cc50250bc5287921afab5eb5f1bcd2a07244e6dcf16771ffdc628b44",
+      "expected_sha256": "aa8717b13f5e2a46d711d334b864b7b5055271f415b239dae4293538a457f9d8",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-note-outbox.ts",
+      "baseline_sha256": "c272ece8a3675dc486bbd03cff0801691210aa27cdc062a9eb4fc5e089892c8d",
+      "expected_sha256": "046e3535cddbe8819b09da8a68081f767be9cf3472642887b624dec13100f741",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-note-outbox-replay.ts",
+      "baseline_sha256": "acccaac7eac8111a7e240f72db05218e7c1f31c8322c966619c74efa78ba33ad",
+      "expected_sha256": "7b709eabb0005b3948a9b38ff0cd692579e85b0e7b1d55f90c6e7ff7eda0f40a",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-mixed-sequence.test.ts",
+      "baseline_sha256": "decf546806a9d3bebc965fecad9df45f13671f9bede4e227c83774db4ab4d2db",
+      "expected_sha256": "7158dedbc67604bb1d963afa2feb2523c769e5b07fec23fb4aef8c77f58c3d91",
+      "mode": "0644"
+    }
+  ]
+}

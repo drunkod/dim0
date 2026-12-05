@@ -1,0 +1,7 @@
+# Wave 92 exact implementation packet 08
+Pinned base: 00aa36d55cd69892e35bcc19278f4bb7bc1470f4. Issue: https://github.com/drunkod/dim0/issues/112
+Contract: Use existing reconcileBoardAdoptionTail serializable transaction; add real Jazz fixtures for two simultaneous parent changes, third-move rejection, second-child stale conflict with zero writes or receipts, restart and exact replay. Update only obsolete initial second-move negative examples to unknown destinations.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/112; docs/migration/wave91/adoption-acceptance.md; integrations/patchboard/apps/server/src/board-adoption-reconcile.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is a deliberately empty non-Git output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave92-dc8s8491/worker-08/expected/integrations/patchboard/apps/server/test/wave87-adoption-sibling-move.test.mjs integrations/patchboard/apps/server/test/wave87-adoption-sibling-move.test.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

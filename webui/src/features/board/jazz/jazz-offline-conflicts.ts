@@ -30,7 +30,7 @@ async function verified(scope:ReplicaScope,active:()=>boolean):Promise<void>{
 
 /** Review only the current authenticated canonical version. Never use the downloaded snapshot. */
 export async function reviewOfflineTextConflict(scope:ReplicaScope,entry:JazzNoteOutboxRecord,active:()=>boolean=()=>true):Promise<OfflineTextConflictReview>{
-  if(entry.state!=="conflict"||entry.boardId!==scope.boardId||entry.accountId!==scope.accountId||
+  if(entry.state!=="conflict"||entry.mixedAfter!==undefined||entry.boardId!==scope.boardId||entry.accountId!==scope.accountId||
     (strictTextDraft(entry)?entry.subjectId!==scope.subjectId:entry.subjectId!==undefined&&entry.subjectId!==scope.subjectId)||
     !validConflictTextPatch(entry.patch)||isReviewedTextDraft(entry)&&!validReviewedTextDraft(entry))throw unavailable()
   await verified(scope,active)
@@ -141,7 +141,7 @@ export type OfflineGeometryConflictReview={
 /** Review a single position/size conflict, under the existing offline
  * ordinary-root-note eligibility policy. Never use historical replica geometry. */
 export async function reviewOfflineGeometryConflict(scope:ReplicaScope,entry:JazzNoteOutboxRecord,active:()=>boolean=()=>true):Promise<OfflineGeometryConflictReview>{
-  if(entry.state!=="conflict"||entry.boardId!==scope.boardId||entry.accountId!==scope.accountId||
+  if(entry.state!=="conflict"||entry.mixedAfter!==undefined||entry.boardId!==scope.boardId||entry.accountId!==scope.accountId||
     (isReviewedDraft(entry)?entry.subjectId!==scope.subjectId:entry.subjectId!==undefined&&entry.subjectId!==scope.subjectId)||
     !validConflictGeometryPatch(entry.patch)||isReviewedDraft(entry)&&!validReviewedDraft(entry))throw unavailable()
   await verified(scope,active)
@@ -186,4 +186,56 @@ export async function resolveOfflineGeometryConflict(scope:ReplicaScope,review:O
   await verified(scope,active)
   return new JazzNoteOutbox(engine).resolveGeometryConflict(scope,fresh.entry,fresh.current.version,decision,
     decision==="apply-draft"?crypto.randomUUID():undefined,()=>localGuard(scope,active))
+}
+
+
+/** Review only the unacknowledged mixed pair or its remaining suffix.
+ * Current Jazz values are read after role/identity verification; a committed
+ * predecessor is never reconstructed or silently reapplied. */
+type MixedValues=TextValues&{position:{x:number;y:number}}
+export type OfflineMixedConflictReview={
+  scope:ReplicaScope
+  entries:JazzNoteOutboxRecord[]
+  current:MixedValues&{version:number;updatedBy:string}
+  proposed:MixedValues
+  canApply:false
+}
+export async function reviewOfflineMixedConflict(scope:ReplicaScope,entries:readonly JazzNoteOutboxRecord[],
+  active:()=>boolean=()=>true):Promise<OfflineMixedConflictReview>{
+  await verified(scope,active)
+  const {engine}=await getLocalStores(),outbox=new JazzNoteOutbox(engine)
+  localGuard(scope,active)
+  const saved=await outbox.readMixedConflict(scope,entries)
+  localGuard(scope,active)
+  const first=saved[0],board=await loadJazzCanvas(scope.boardId,scope.accountId)
+  await verified(scope,active)
+  if(board.board_id!==scope.boardId||board.public_read===true||!(board.role==="owner"||board.role==="member"))throw unavailable()
+  const matches=board.entities.filter(row=>row.id===first.entityId),row=matches[0]
+  if(matches.length!==1||!row||row.boardId!==scope.boardId||row.payload.id!==first.entityId||
+    row.payload.graphUid!==scope.boardId||row.payload.version!==row.version||row.version<first.expectedVersion||
+    typeof row.updatedBy!=="string"||!row.updatedBy||!eligibleOfflineTitle(row)||!eligibleOfflinePosition(row))throw unavailable()
+  const title=readOfflineNoteTitle(row.payload),body=readOfflineNoteBody(row.payload),position=readOfflineNotePosition(row.payload)
+  if(title===null||body.length>16000||!position)throw unavailable()
+  const exact=await outbox.readMixedConflict(scope,saved)
+  localGuard(scope,active)
+  const current={version:row.version,updatedBy:row.updatedBy,title,body,position}
+  let proposed:MixedValues={title,body,position:{...position}}
+  for(const entry of exact){
+    if("position" in entry.patch)proposed={...proposed,position:{...entry.patch.position}}
+    else if(validConflictTextPatch(entry.patch))proposed={...proposed,...applyTextPatch(proposed,entry.patch)}
+    else throw unavailable()
+  }
+  return {scope:{...scope},entries:structuredClone(exact),current,proposed,canApply:false}
+}
+/** Mixed Apply deliberately unavailable. Keep current clears only the exact
+ * reviewed unacknowledged suffix, in one local transaction, after fresh read. */
+export async function resolveOfflineMixedConflict(scope:ReplicaScope,review:OfflineMixedConflictReview,
+  decision:"keep-current"|"apply-draft",active:()=>boolean=()=>true):Promise<null>{
+  if(!sameScope(scope,review.scope)||decision!=="keep-current")throw unavailable()
+  const fresh=await reviewOfflineMixedConflict(scope,review.entries,active)
+  if(JSON.stringify(fresh.current)!==JSON.stringify(review.current)||
+    JSON.stringify(fresh.proposed)!==JSON.stringify(review.proposed))throw unavailable()
+  const {engine}=await getLocalStores()
+  await verified(scope,active)
+  return new JazzNoteOutbox(engine).keepMixedConflict(scope,fresh.entries,fresh.current.version,()=>localGuard(scope,active))
 }

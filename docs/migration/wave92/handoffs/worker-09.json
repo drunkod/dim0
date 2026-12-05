@@ -1,0 +1,14 @@
+{
+  "task_id": "wave92-09",
+  "base_revision": "00aa36d55cd69892e35bcc19278f4bb7bc1470f4",
+  "files": [
+    {
+      "path": "docs/migration/wave92/81-full-chat-review.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "c48bbe1794728de98bec67d2ea4a128aeb37a7001db81eebb0c5fbe0cf153fb3",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

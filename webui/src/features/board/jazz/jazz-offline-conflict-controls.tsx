@@ -6,12 +6,13 @@ import type { ReplicaScope } from "./jazz-offline-replica"
 import { readOfflineIdentity,sameOfflineIdentity } from "./jazz-offline-identity"
 import { reviewOfflineTextConflict,resolveOfflineTextConflict,type OfflineTextConflictReview,
   reviewOfflineTextConflictChain,resolveOfflineTextConflictChain,type OfflineTextConflictChainReview,
-  reviewOfflineGeometryConflict,resolveOfflineGeometryConflict,type OfflineGeometryConflictReview } from "./jazz-offline-conflicts"
+  reviewOfflineGeometryConflict,resolveOfflineGeometryConflict,type OfflineGeometryConflictReview,
+  reviewOfflineMixedConflict,resolveOfflineMixedConflict,type OfflineMixedConflictReview } from "./jazz-offline-conflicts"
 import { validConflictGeometryPatch,type TitleConflictChain } from "./jazz-note-outbox"
 
-type Review={kind:"text";value:OfflineTextConflictReview}|{kind:"geometry";value:OfflineGeometryConflictReview}|{kind:"chain";value:OfflineTextConflictChainReview}
+type Review={kind:"text";value:OfflineTextConflictReview}|{kind:"geometry";value:OfflineGeometryConflictReview}|{kind:"chain";value:OfflineTextConflictChainReview}|{kind:"mixed";value:OfflineMixedConflictReview}
 
-export function OfflineConflictControls({scope,row,chain,onResolved}:{scope:ReplicaScope;row:JazzNoteOutboxRecord;chain?:TitleConflictChain;
+export function OfflineConflictControls({scope,row,chain,mixed,onResolved}:{scope:ReplicaScope;row:JazzNoteOutboxRecord;chain?:TitleConflictChain;mixed?:JazzNoteOutboxRecord[];
   onResolved:(oldId:string|string[],next:JazzNoteOutboxRecord|null)=>void}){
   const {t}=useCopy()
   const [review,setReview]=useState<Review|null>(null)
@@ -27,10 +28,11 @@ export function OfflineConflictControls({scope,row,chain,onResolved}:{scope:Repl
       if(decision&&review){
         const replacement=review.kind==="geometry"?await resolveOfflineGeometryConflict(scope,review.value,decision,guard):
           review.kind==="chain"?await resolveOfflineTextConflictChain(scope,review.value,decision,guard):
+          review.kind==="mixed"?await resolveOfflineMixedConflict(scope,review.value,decision,guard):
           await resolveOfflineTextConflict(scope,review.value,decision,guard)
-        if(guard()){setReview(null);onResolved(review.kind==="chain"?review.value.entries.map(entry=>entry.id):row.id,replacement)}
+        if(guard()){setReview(null);onResolved(review.kind==="chain"||review.kind==="mixed"?review.value.entries.map(entry=>entry.id):row.id,replacement)}
       }else{
-        const result:Review=chain?{kind:"chain",value:await reviewOfflineTextConflictChain(scope,chain,guard)}:
+        const result:Review=mixed?{kind:"mixed",value:await reviewOfflineMixedConflict(scope,mixed,guard)}:chain?{kind:"chain",value:await reviewOfflineTextConflictChain(scope,chain,guard)}:
           validConflictGeometryPatch(row.patch)?
           {kind:"geometry",value:await reviewOfflineGeometryConflict(scope,row,guard)}:
           {kind:"text",value:await reviewOfflineTextConflict(scope,row,guard)}
@@ -50,11 +52,12 @@ export function OfflineConflictControls({scope,row,chain,onResolved}:{scope:Repl
         <div className="min-w-0 rounded border p-2" role="region" aria-label={t("Proposed draft")}>
           <h3 className="font-medium">{t("Proposed draft")}</h3>
           {review.kind!=="geometry"?<>
-            <p className="text-xs text-muted-foreground">{t(review.kind==="chain"?"Saved edits are applied in order. Unchanged fields retain preceding values.":"Unchanged fields use current Jazz values.")}</p>
+            <p className="text-xs text-muted-foreground">{t(review.kind==="chain"||review.kind==="mixed"?"Saved edits are applied in order. Unchanged fields retain preceding values.":"Unchanged fields use current Jazz values.")}</p>
             <p className="font-medium text-sm">{t("Title")}</p>
             <p className="whitespace-pre-wrap select-text break-words">{review.value.proposed.title}</p>
             <p className="font-medium text-sm">{t("Body")}</p>
             <p className="whitespace-pre-wrap select-text break-words">{review.value.proposed.body}</p>
+            {review.kind==="mixed"&&<p>{geometry({kind:"position",...review.value.proposed.position})}</p>}
           </>:<p className="whitespace-pre-wrap select-text break-words">{geometry(review.value.proposed)}</p>}
         </div>
         <div className="min-w-0 rounded border p-2" role="region" aria-label={t("Current Jazz version {{version}}",{version:review.value.current.version})}>
@@ -64,10 +67,11 @@ export function OfflineConflictControls({scope,row,chain,onResolved}:{scope:Repl
             <p className="whitespace-pre-wrap select-text break-words">{review.value.current.title}</p>
             <p className="font-medium text-sm">{t("Body")}</p>
             <p className="whitespace-pre-wrap select-text break-words">{review.value.current.body}</p>
+            {review.kind==="mixed"&&<p>{geometry({kind:"position",...review.value.current.position})}</p>}
           </>:<p className="whitespace-pre-wrap select-text break-words">{geometry(review.value.current)}</p>}
         </div>
       </div>
-      {review.kind==="chain"&&<div className="grid gap-2 sm:grid-cols-2">
+      {(review.kind==="chain"||review.kind==="mixed")&&<div className="grid gap-2 sm:grid-cols-2">
         {review.value.entries.map((entry,index)=>{
           const label=t(index===0?"First saved draft":index===1?"Second saved draft":"Saved draft {{number}}",{number:index+1})
           return <div key={entry.id} className="min-w-0 rounded border p-2" role="region" aria-label={label}>
@@ -76,9 +80,11 @@ export function OfflineConflictControls({scope,row,chain,onResolved}:{scope:Repl
             <p className="font-medium text-sm">{t("Title")}</p>
             <p className="whitespace-pre-wrap select-text break-words">{entry.patch.label_markdown}</p>
           </>}
-          <p className="font-medium text-sm">{t("Body")}</p>
-          {"content_markdown" in entry.patch?<p className="whitespace-pre-wrap select-text break-words">{entry.patch.content_markdown}</p>:
-            <p className="text-sm text-muted-foreground">{t("Body unchanged by this save.")}</p>}
+          {"position" in entry.patch?<p>{geometry({kind:"position",...entry.patch.position})}</p>:<>
+            <p className="font-medium text-sm">{t("Body")}</p>
+            {"content_markdown" in entry.patch?<p className="whitespace-pre-wrap select-text break-words">{entry.patch.content_markdown}</p>:
+              <p className="text-sm text-muted-foreground">{t("Body unchanged by this save.")}</p>}
+          </>}
         </div>})}
       </div>}
       <div className="flex flex-wrap gap-2">

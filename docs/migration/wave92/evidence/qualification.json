@@ -1,0 +1,438 @@
+{
+  "base_revision": "00aa36d55cd69892e35bcc19278f4bb7bc1470f4",
+  "executor_count": 10,
+  "corrective_executors": 2,
+  "initial_verified_files": 16,
+  "correction_verified_files": 5,
+  "runs": {
+    "frontend": {
+      "exit": 1,
+      "log_sha256": "7683555d2865a3da9d463d6048dbddca2e61dd3ba186ed93c39d51273c5c060a",
+      "summary_lines": [
+        "Test Files  1 failed | 22 passed (23)",
+        "Tests  2 failed | 289 passed | 1 skipped (292)"
+      ]
+    },
+    "frontend-rerun": {
+      "exit": 0,
+      "log_sha256": "3453f3c17646f282faf814b0bbbee1654fdea950cb7a96da6e890b9fa2e7ff0b",
+      "summary_lines": [
+        "Test Files  23 passed (23)",
+        "Tests  291 passed | 1 skipped (292)"
+      ]
+    },
+    "server": {
+      "exit": 0,
+      "log_sha256": "4a8d8200eca147361c9062831180847130ecce0293c9234d9be8ec6e9f3ed3b2",
+      "summary_lines": [
+        "WAVE92_TWO_MOVE_PASS {\"movedVersions\":[2,2],\"untouchedVersions\":[1,1,1,1],\"exactReplay\":true,\"receiptId\":\"2b368598-6bbb-562d-b2fd-b16f805d0c1c\"}",
+        "WAVE92_STALE_SECOND_MOVE_PASS {\"partialWrites\":0,\"successReceipts\":0}",
+        "\u2139 tests 9",
+        "\u2139 pass 9",
+        "\u2139 fail 0",
+        "\u2139 skipped 0"
+      ]
+    },
+    "typecheck": {
+      "exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary_lines": []
+    },
+    "typecheck-rerun": {
+      "exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary_lines": []
+    },
+    "server-typecheck": {
+      "exit": 0,
+      "log_sha256": "8366207267355d3e3d5bf3bf6e8c94c5f93f6078c34f08973fa2b38cdda6cc92",
+      "summary_lines": []
+    },
+    "lint": {
+      "exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary_lines": []
+    },
+    "browser": {
+      "exit": 0,
+      "log_sha256": "b04eea36f46b16c0541db5169dca3f232a4ff6f139a2f49a4c66b8c295039a6e",
+      "summary_lines": [
+        "WAVE92_MIXED_SEQUENCE_PASS {\"order\":\"text-first\",\"noteId\":\"f5807230-2534-42c9-b7e9-ca482001bf22\",\"version\":3,\"exactReplay\":true,\"queueEmpty\":true}",
+        "WAVE92_MIXED_SEQUENCE_PASS {\"order\":\"position-first\",\"noteId\":\"47a6194e-869c-4164-b3df-640e17f1d9d8\",\"version\":3,\"exactReplay\":true,\"queueEmpty\":true}",
+        "WAVE89_LOCAL_CONTINUITY_PASS [{\"name\":\"mixed text-first\",\"passed\":true},{\"name\":\"mixed position-first\",\"passed\":true}]"
+      ]
+    },
+    "wave90-regression": {
+      "exit": 0,
+      "log_sha256": "f4e292ce8adf067860cc2bb497b243b94185e8449b76a62c0c744bca37248d44",
+      "summary_lines": [
+        "WAVE89_LOCAL_CONTINUITY_PASS [{\"name\":\"three-save Viewer downgrade\",\"passed\":true},{\"name\":\"three-save stale geometry\",\"passed\":true}]"
+      ]
+    },
+    "document": {
+      "exit": 1,
+      "log_sha256": "4cea1f72ae8638fd8714f613a2611299e5bcaef3126025d0507821c5ae35adcb",
+      "summary_lines": [
+        "PERSISTENT_TEXT_CATALOG_FAILURE native assistant parity and migrated note readback {\"type\":\"TimeoutError\",\"message\":\"locator.fill: Timeout 30000ms exceeded.\\nCall log:\\n  - waiting for getByLabel([value])\\n    - locator resolved to [element]\\n    - fill([value])\\n  - attempting fill action\\n    2 \u00d7 waiting for element to be visible, enabled and editable\\n      - element is not enabled\",\"stack\":[\"native-assistant-proof.mjs:787:43\",\"native-persistent-text-catalog-proof.mjs:1499:5\"]}"
+      ]
+    },
+    "document-rerun": {
+      "exit": 0,
+      "log_sha256": "e413033d08bb0f9e576753441bc4193d4a66e716bc511412d46a30187928886f",
+      "summary_lines": [
+        "WAVE92_DOCUMENT_RELOAD_PASS {\"id\":\"55dacd4cc5ed4795b7e09bc8bd622a7c\",\"version\":2,\"documentVersion\":2,\"ownerReload\":true,\"independentViewerReload\":true,\"nativeMcpCitationEquality\":true,\"obsoleteNativeMcpTermAbsent\":true}",
+        "NATIVE_DOCUMENT_PARITY_PASS {\"actualMarkdownUpload\":true,\"independentViewerMcp\":true,\"exactCitations\":true,\"ownerReload\":true,\"postReplacementReload\":true,\"version\":2,\"documentVersion\":2,\"replayed\":true}"
+      ]
+    }
+  },
+  "mixed_browser": [
+    {
+      "order": "position-first",
+      "versions": [
+        1,
+        2,
+        3
+      ],
+      "original_ids_preserved": true,
+      "distinct_request_ids": 2,
+      "actual_dispatches": 3,
+      "receipts": 2,
+      "profile_restarts": 2,
+      "lost_ack_replayed_exactly": true,
+      "offline_writes": 0,
+      "unexpected_writes": 0,
+      "external_mcp": false,
+      "evidence_sha256": "7bb496fe2eafb57eabe4a31189112b53341ea509a01277ce7023e35d181582b4"
+    },
+    {
+      "order": "text-first",
+      "versions": [
+        1,
+        2,
+        3
+      ],
+      "original_ids_preserved": true,
+      "distinct_request_ids": 2,
+      "actual_dispatches": 3,
+      "receipts": 2,
+      "profile_restarts": 2,
+      "lost_ack_replayed_exactly": true,
+      "offline_writes": 0,
+      "unexpected_writes": 0,
+      "external_mcp": false,
+      "evidence_sha256": "5a01b8a43c0ee0718dd7608baeddc18ea88736f9a2436466ac847b95517dd4ee"
+    }
+  ],
+  "wave90_regressions": [
+    {
+      "name": "three-save Viewer downgrade",
+      "passed": true
+    },
+    {
+      "name": "three-save stale geometry",
+      "passed": true
+    }
+  ],
+  "document_reload_marker": {
+    "id": "55dacd4cc5ed4795b7e09bc8bd622a7c",
+    "version": 2,
+    "documentVersion": 2,
+    "ownerReload": true,
+    "independentViewerReload": true,
+    "nativeMcpCitationEquality": true,
+    "obsoleteNativeMcpTermAbsent": true
+  },
+  "pr218": {
+    "headRefOid": "af9c72837fc18abc67b3f75dc663c66aa23f55e3",
+    "isDraft": true,
+    "baseRefName": "feat/wave68-billing-events-identity",
+    "mergeStateStatus": "CLEAN",
+    "checks": [
+      {
+        "name": "Jazz build, schema, integration and browser checks",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (passive-note)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (row-editing)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (assistant-parity)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (assistant-typed-qa)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (ui-regressions)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (viewport-vision)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (canvas-generation)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (canvas-layout-geometry)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (selection-draw)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (canvas-containment)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (note-revision)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (board-deletion)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (local-board-adoption)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (offline-board-reader)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (offline-image-reader)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (offline-markdown-edit)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (offline-position)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (profile-cutover)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (shared-mini-app-state)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (mini-app-lifecycle)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (offline-note-conflict)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (asset-picker)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (scoped-canvas-discovery)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (canvas-page-transport)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (assistant-context-compaction)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (nested-sheet)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (sheet-visible-deletion)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (sheet-subtree-interfaces)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (document-adoption)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (image-adoption)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (mixed-adoption)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (mixed-adoption-tail)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (mixed-two-note-adoption)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (presentation-camera)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (offline-size)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (thread-retry)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (canvas-caption-arrival)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (canvas-overview-edges)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (canvas-caption-edit)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (native-preview)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (native-trading-attachment)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (image-assets)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (nested-folder-adoption)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (folder-lifecycle)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (compact-assistant)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (local-sheet-image)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (two-folder-adoption)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (native-memory)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (native-code)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave50-closeout)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave51-closeout)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave52-closeout)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave53-closeout)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave55-global-edit)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave56-global-search)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave58-global-document)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (two-child-adoption)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave60-folder-adoption)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave61-restoration-model-settings)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave62-topic-subscription)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave63-topic-mutation)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave64-global-services)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave64-attached-trace)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave65-newsletter)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave66-newsletter-actions)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave67-billing)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Native browser (wave68-reauth)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Private OAuth and MCP (QA typed slice = 0)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Private OAuth and MCP (QA typed slice = 1)",
+        "status": "SUCCESS"
+      },
+      {
+        "name": "Devin Review",
+        "status": "SUCCESS"
+      }
+    ]
+  },
+  "qualification_scope": "focused; no full Wave92 integration-suite claim"
+}

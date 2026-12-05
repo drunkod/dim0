@@ -4,7 +4,7 @@ import { currentJazzIdentity } from "./jazz-auth-client"
 import { JazzCanvasApiError, loadJazzCanvas, type JazzCanvasRecord } from "./jazz-canvas-api"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import { JazzOfflineReplica, type ReplicaScope } from "./jazz-offline-replica"
-import { JazzNoteOutbox, validJazzTitleBodyPatch,isReviewedDraft,canAppendTitleDrafts,titleDraftPredecessors,type TitleDraftPredecessors,strictTextDraft } from "./jazz-note-outbox"
+import { JazzNoteOutbox, validJazzTitleBodyPatch,isReviewedDraft,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendPositionDraft,isBoundPositionDraft,titleDraftPredecessors,type TitleDraftPredecessors,strictTextDraft } from "./jazz-note-outbox"
 import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
 
 // This increment deliberately excludes applets, documents, image-bearing notes,
@@ -68,7 +68,8 @@ export async function saveOfflineTitle(record:JazzBoardReplicaRecord,scope:Repli
   const entity=saved.snapshot.entities.find(candidate=>candidate.id===entityId),displayed=record.snapshot.entities.find(candidate=>candidate.id===entityId)
   if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineTitle(entity)||
       readOfflineNoteTitle(entity.payload)!==readOfflineNoteTitle(displayed.payload)||
-      appendAfter!==undefined&&!canAppendTitleDrafts(scope,entityId,entity.version,titleDraftPredecessors(appendAfter))||
+      appendAfter!==undefined&&!canAppendTitleDrafts(scope,entityId,entity.version,titleDraftPredecessors(appendAfter))&&
+      !(eligibleOfflinePosition(entity)&&eligibleOfflinePosition(displayed)&&canAppendTitleAfterPosition(scope,entityId,entity.version,titleDraftPredecessors(appendAfter)))||
       title===offlineSavedText(entity,titleDraftPredecessors(appendAfter)).title)
     throw new Error("Offline title draft is not eligible")
   return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:scope.subjectId,boardId:scope.boardId,entityId,
@@ -106,7 +107,8 @@ export async function saveOfflineTitleBody(record:JazzBoardReplicaRecord,scope:R
   if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
       readOfflineNoteTitle(entity.payload)!==readOfflineNoteTitle(displayed.payload)||
       readOfflineNoteBody(entity.payload)!==readOfflineNoteBody(displayed.payload)||
-      appendAfter!==undefined&&!canAppendTitleDrafts(scope,entityId,entity.version,titleDraftPredecessors(appendAfter)))
+      appendAfter!==undefined&&!canAppendTitleDrafts(scope,entityId,entity.version,titleDraftPredecessors(appendAfter))&&
+      !(eligibleOfflinePosition(entity)&&eligibleOfflinePosition(displayed)&&canAppendTitleAfterPosition(scope,entityId,entity.version,titleDraftPredecessors(appendAfter))))
     throw new Error("Offline title and body draft is not eligible")
   const effective=offlineSavedText(entity,titleDraftPredecessors(appendAfter))
   if(title===effective.title&&body===effective.body)throw new Error("Offline title and body draft is not eligible")
@@ -189,22 +191,25 @@ export async function saveOfflineMarkdown(record:JazzBoardReplicaRecord,scope:Re
 }
 
 /** Save one eligible ordinary note position against the downloaded revision. */
-export async function saveOfflinePosition(record:JazzBoardReplicaRecord,scope:ReplicaScope,entityId:string,position:{x:number;y:number}):Promise<JazzNoteOutboxRecord>{
+export async function saveOfflinePosition(record:JazzBoardReplicaRecord,scope:ReplicaScope,entityId:string,position:{x:number;y:number},appendAfter?:TitleDraftPredecessors):Promise<JazzNoteOutboxRecord>{
   const check=()=>{if(navigator.onLine||!bound(scope))throw new Error("Offline identity or network state changed")}
   check()
-  if(!validScope(record,scope)||!editableRole(record.snapshot.role)||!Number.isFinite(position.x)||!Number.isFinite(position.y)||
+  if(!validScope(record,scope)||record.snapshot.public_read===true||!editableRole(record.snapshot.role)||!Number.isFinite(position.x)||!Number.isFinite(position.y)||
     Math.abs(position.x)>1e6||Math.abs(position.y)>1e6)throw new Error("Offline position draft is not eligible")
   const {engine}=await getLocalStores();check()
   const saved=await new JazzOfflineReplica(engine).read(scope);check()
   if(!saved||!editableRole(saved.snapshot.role)||saved.downloadedAt!==record.downloadedAt)throw new Error("Offline copy changed; reopen the note")
   const entity=saved.snapshot.entities.find(candidate=>candidate.id===entityId),displayed=record.snapshot.entities.find(candidate=>candidate.id===entityId)
   if(!bound(scope)||navigator.onLine)throw new Error("Offline identity or network state changed")
-  const old=entity&&readOfflineNotePosition(entity.payload)
-  if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflinePosition(entity)||!old||
-    old.x===position.x&&old.y===position.y)
+  const old=entity&&readOfflineNotePosition(entity.payload),shown=displayed&&readOfflineNotePosition(displayed.payload)
+  const predecessors=titleDraftPredecessors(appendAfter)
+  if(!entity||!displayed||saved.snapshot.public_read===true||entity.version!==displayed.version||!eligibleOfflinePosition(entity)||!eligibleOfflinePosition(displayed)||!old||!shown||
+    old.x!==shown.x||old.y!==shown.y||old.x===position.x&&old.y===position.y||
+    appendAfter!==undefined&&predecessors.length>0&&(!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
+      !canAppendPositionDraft(scope,entityId,entity.version,predecessors)))
     throw new Error("Offline position draft is not eligible")
-  return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,boardId:scope.boardId,entityId,baseVersion:entity.version,
-    requestId:crypto.randomUUID(),patch:{position:{x:position.x,y:position.y}},requireEmpty:true,beforeCommit:check})
+  return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:appendAfter===undefined?undefined:scope.subjectId,boardId:scope.boardId,entityId,baseVersion:entity.version,
+    requestId:crypto.randomUUID(),patch:{position:{x:position.x,y:position.y}},requireEmpty:true,appendAfter,beforeCommit:check})
 }
 
 export async function replayOfflineMarkdown(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[];synced:boolean}>{
@@ -234,7 +239,7 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
     }
     return result()
   }
-  try{board=await (pending.some(row=>isReviewedDraft(row)||strictTextDraft(row))?loadJazzCanvas(scope.boardId,scope.accountId):loadJazzCanvas(scope.boardId))}
+  try{board=await (pending.some(row=>isReviewedDraft(row)||strictTextDraft(row)||isBoundPositionDraft(row))?loadJazzCanvas(scope.boardId,scope.accountId):loadJazzCanvas(scope.boardId))}
   catch(error){
     if(error instanceof JazzCanvasApiError&&[403,404].includes(error.status))return deny()
     return result()

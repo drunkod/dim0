@@ -130,7 +130,7 @@ export async function offlineGeometryConflictResolutionProof({owner,browser,boar
     const rows=await readJournal(page);assert.equal(rows.length,2);
     const successRow=rows.find(row=>row.entityId===successfulId),conflictRow=rows.find(row=>row.entityId===conflictId);
     for(const [row,patch] of [[successRow,move],[conflictRow,resize]]){
-      assert.equal(row.accountId,owner.identity.accountId);assert.equal(row.subjectId,undefined);
+      assert.equal(row.accountId,owner.identity.accountId);assert.equal(row.subjectId,"position" in patch?owner.identity.id:undefined);
       assert.equal(row.boardId,board);assert.equal(row.expectedVersion,1);assert.equal(row.state,"pending");assert.ok(row.requestId);
       assert.deepEqual(row.patch,patch);
     }
@@ -171,7 +171,7 @@ export async function offlineGeometryConflictResolutionProof({owner,browser,boar
     for(const row of rows){
       const sent=trace.find(item=>item.input.entity_id===row.entityId);
       assert.deepEqual(sent.input,{board_id:board,entity_id:row.entityId,expected_version:1,request_id:row.requestId,patch:row.patch});
-      assert.equal(sent.account,undefined); // unchanged historical geometry submission
+      assert.equal(sent.account,"position" in row.patch?owner.identity.accountId:undefined); // bound UI position; unchanged historical resize submission
     }
     stage="review cancel preserves exact old conflicts";
     let panel=await review(successfulId,move,remoteMove);
