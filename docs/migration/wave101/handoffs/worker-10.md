@@ -1,0 +1,7 @@
+# Wave 101 exact implementation packet 10
+Pinned base: d8b9f9da5e6d41a5554e8259b864d1c9d7dfb097. Issue: https://github.com/drunkod/dim0/issues/60
+Contract and acceptance: Record actual latest #226 d8b9f9da status and exact queued dedicated job, Wave99/100 local acceptance and closure prerequisites. Do not repeat earlier tests, no premature closure. Integrator alone verifies main and merges.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/60; Wave99 activity-checklist.md; Wave100 activity-closeout.md; https://github.com/drunkod/dim0/actions/runs/47554317577/job/145780946664
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave101-2w6wg32e/worker-10/expected/docs/migration/wave101/activity-delivery-boundary.md docs/migration/wave101/activity-delivery-boundary.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

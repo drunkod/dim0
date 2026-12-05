@@ -1,0 +1,7 @@
+# Wave 101 exact implementation packet 04
+Pinned base: d8b9f9da5e6d41a5554e8259b864d1c9d7dfb097. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Both engines test move and resize, folder ancestor validation, malformed/ambiguous/cyclic/foreign/pinned/grouped/Sheet-child denial, exact durable parent and subject, stale/reparent conflict and unchanged sibling, known same-parent Apply, uncertain access no Apply, existing root shape; actual IndexedDB close/reopen before and after dropped response, immutable exact retry. Existing regression suites unchanged.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; Wave86 reviewed geometry test; Wave97/98/99 mixed and recovery fixtures
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave101-2w6wg32e/worker-04/expected/webui/src/features/board/jazz/jazz-offline-folder-geometry.test.ts webui/src/features/board/jazz/jazz-offline-folder-geometry.test.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

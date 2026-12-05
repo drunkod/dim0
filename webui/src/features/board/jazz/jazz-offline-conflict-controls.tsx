@@ -95,6 +95,12 @@ export function OfflineConflictControls({scope,row,chain,mixed,onResolved}:{scop
       </div>}
       {review.kind==="mixed"&&<p role="status">{t("Pending operations: {{count}}",{count:review.value.entries.length})}</p>}
       {review.kind==="mixed"&&!review.value.canApply&&<p>{t("The outcome of this draft is uncertain. Apply is unavailable.")}</p>}
+      {review.kind==="geometry"&&review.value.entry.geometryParentId!==undefined&&<>
+        <p>{t("Proposed draft")}: {t("Parent folder")} {review.value.entry.geometryParentId}</p>
+        <p>{t("Current Jazz version {{version}}",{version:review.value.current.version})}: {review.value.current.parentId===null?t("Board root"):t("Parent folder")+" "+review.value.current.parentId}</p>
+        {review.value.current.parentId!==review.value.entry.geometryParentId?<p>{t("Folder changed. Apply is unavailable.")}</p>:
+          review.value.entry.geometryStale!==true&&<p>{t("The outcome of this draft is uncertain. Apply is unavailable.")}</p>}
+      </>}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" disabled={busy||!review.value.canApply||failed} onClick={()=>void action("apply-draft")}>{t("Apply draft")}</Button>
         <Button variant="outline" disabled={busy||failed} onClick={()=>void action("keep-current")}>{t("Keep current")}</Button>

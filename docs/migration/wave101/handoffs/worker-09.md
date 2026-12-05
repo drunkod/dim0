@@ -1,0 +1,7 @@
+# Wave 101 exact implementation packet 09
+Pinned base: d8b9f9da5e6d41a5554e8259b864d1c9d7dfb097. Issue: https://github.com/drunkod/dim0/issues/129
+Contract and acceptance: Record actual latest inspection exact #224 b8ffe166 main-targeted, 31/77 green, Wave63 specific job queued, no failed jobs. Do not claim a green or a new failure; prior local evidence is sufficient, conditional future diagnosis requires first divergent synthetic boundary. Only integrator handles Git/CI.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/129; Wave100 topic acceptance; https://github.com/drunkod/dim0/actions/runs/47553823919/job/145779300772
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave101-2w6wg32e/worker-09/expected/docs/migration/wave101/topic-hosted-boundary.md docs/migration/wave101/topic-hosted-boundary.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

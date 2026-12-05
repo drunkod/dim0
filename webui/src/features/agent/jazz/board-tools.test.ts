@@ -198,3 +198,20 @@ describe("two explicitly approved connectors",()=>{
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({board_id:board,...command})
   })
 })
+
+describe("native restore immutable command",()=>{
+  afterEach(()=>vi.unstubAllGlobals())
+  it("preserves exact board, entity, expected version and request id after explicit consent",async()=>{
+    const board="5a1bcf50-5978-4229-a79d-3dc475cb5c4e"
+    const command={entity_id:"00000000-0000-4000-8000-000000000001",expected_version:2,request_id:"wave101-exact-restore"}
+    const result={entity:{id:command.entity_id,boardId:board,kind:"node",version:3,updatedBy:"owner",payload:{id:command.entity_id,graphUid:board,version:3}},replayed:false}
+    const fetcher=vi.fn().mockImplementation(()=>Promise.resolve(new Response(JSON.stringify(result))))
+    vi.stubGlobal("fetch",fetcher)
+    const guard=vi.fn(),confirm=vi.fn().mockResolvedValue("allow")
+    const tool=jazzBoardTools(board,null,true,guard).find(t=>t.name==="restore_latest_note_revision")!
+    expect(await tool.run(command,{confirmTool:confirm} as unknown as ToolContext)).toEqual(result)
+    expect(guard).toHaveBeenCalledTimes(2)
+    expect(confirm).toHaveBeenCalledExactlyOnceWith({name:"restore_latest_note_revision",args:{entity_id:command.entity_id,expected_version:2}})
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith("/patchboard-private/api/canvas/restore-latest",expect.objectContaining({method:"POST",body:JSON.stringify({board_id:board,...command})}))
+  })
+})
