@@ -1,0 +1,296 @@
+{
+  "board": "01a243df-5e72-7911-93db-b9e71fb376ba",
+  "successfulId": "66348888-dc75-4a6f-b89a-987e70956010",
+  "conflictId": "94cb0535-5892-4d57-ac53-5f443888c596",
+  "oldConflicts": [
+    {
+      "id": "[\"053a920e-c449-4f29-a45d-c2a4fed7120c\",\"01a243df-5e72-7911-93db-b9e71fb376ba\",\"66348888-dc75-4a6f-b89a-987e70956010\",\"e27e9bad-dba8-4acb-8669-79a2b8baea6a\"]",
+      "accountBoard": "[\"053a920e-c449-4f29-a45d-c2a4fed7120c\",\"01a243df-5e72-7911-93db-b9e71fb376ba\"]",
+      "accountId": "053a920e-c449-4f29-a45d-c2a4fed7120c",
+      "subjectId": "2cf68b81-c6c9-45f6-a03d-49c03f29a7e0",
+      "boardId": "01a243df-5e72-7911-93db-b9e71fb376ba",
+      "entityId": "66348888-dc75-4a6f-b89a-987e70956010",
+      "expectedVersion": 1,
+      "requestId": "e27e9bad-dba8-4acb-8669-79a2b8baea6a",
+      "patch": {
+        "label_markdown": "Wave85 saved offline title",
+        "content_markdown": "Wave85 saved offline body"
+      },
+      "state": "conflict",
+      "createdAt": 1796435045384
+    },
+    {
+      "id": "[\"053a920e-c449-4f29-a45d-c2a4fed7120c\",\"01a243df-5e72-7911-93db-b9e71fb376ba\",\"94cb0535-5892-4d57-ac53-5f443888c596\",\"367310ea-f507-479f-9840-6b8c13b3b771\"]",
+      "accountBoard": "[\"053a920e-c449-4f29-a45d-c2a4fed7120c\",\"01a243df-5e72-7911-93db-b9e71fb376ba\"]",
+      "accountId": "053a920e-c449-4f29-a45d-c2a4fed7120c",
+      "subjectId": "2cf68b81-c6c9-45f6-a03d-49c03f29a7e0",
+      "boardId": "01a243df-5e72-7911-93db-b9e71fb376ba",
+      "entityId": "94cb0535-5892-4d57-ac53-5f443888c596",
+      "expectedVersion": 1,
+      "requestId": "367310ea-f507-479f-9840-6b8c13b3b771",
+      "patch": {
+        "label_markdown": "Wave85 recoverable local title",
+        "content_markdown": "Wave85 recoverable local body"
+      },
+      "state": "conflict",
+      "createdAt": 1796435045550
+    }
+  ],
+  "replacement": {
+    "id": "[\"053a920e-c449-4f29-a45d-c2a4fed7120c\",\"01a243df-5e72-7911-93db-b9e71fb376ba\",\"66348888-dc75-4a6f-b89a-987e70956010\",\"afc0fed9-ef86-44b3-bb76-46105f1cc866\"]",
+    "accountBoard": "[\"053a920e-c449-4f29-a45d-c2a4fed7120c\",\"01a243df-5e72-7911-93db-b9e71fb376ba\"]",
+    "accountId": "053a920e-c449-4f29-a45d-c2a4fed7120c",
+    "subjectId": "2cf68b81-c6c9-45f6-a03d-49c03f29a7e0",
+    "boardId": "01a243df-5e72-7911-93db-b9e71fb376ba",
+    "entityId": "66348888-dc75-4a6f-b89a-987e70956010",
+    "expectedVersion": 2,
+    "requestId": "afc0fed9-ef86-44b3-bb76-46105f1cc866",
+    "patch": {
+      "label_markdown": "Wave85 saved offline title",
+      "content_markdown": "Wave85 saved offline body"
+    },
+    "state": "pending",
+    "createdAt": 1796435049677,
+    "reviewedFrom": "e27e9bad-dba8-4acb-8669-79a2b8baea6a"
+  },
+  "beforeApply": {
+    "id": "66348888-dc75-4a6f-b89a-987e70956010",
+    "boardId": "01a243df-5e72-7911-93db-b9e71fb376ba",
+    "kind": "node",
+    "payload": {
+      "id": "66348888-dc75-4a6f-b89a-987e70956010",
+      "graphUid": "01a243df-5e72-7911-93db-b9e71fb376ba",
+      "type": "note",
+      "version": 2,
+      "label": {
+        "markdown": "Wave85 canonical apply title"
+      },
+      "content": {
+        "markdown": "Wave85 canonical apply body"
+      },
+      "style": {
+        "type": "rectangle"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 40,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 2,
+    "updatedBy": "053a920e-c449-4f29-a45d-c2a4fed7120c"
+  },
+  "committed": {
+    "id": "66348888-dc75-4a6f-b89a-987e70956010",
+    "boardId": "01a243df-5e72-7911-93db-b9e71fb376ba",
+    "kind": "node",
+    "payload": {
+      "id": "66348888-dc75-4a6f-b89a-987e70956010",
+      "graphUid": "01a243df-5e72-7911-93db-b9e71fb376ba",
+      "type": "note",
+      "version": 3,
+      "label": {
+        "markdown": "Wave85 saved offline title"
+      },
+      "content": {
+        "markdown": "Wave85 saved offline body"
+      },
+      "style": {
+        "type": "rectangle"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 40,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 3,
+    "updatedBy": "053a920e-c449-4f29-a45d-c2a4fed7120c"
+  },
+  "conflictCanonical": {
+    "id": "94cb0535-5892-4d57-ac53-5f443888c596",
+    "boardId": "01a243df-5e72-7911-93db-b9e71fb376ba",
+    "kind": "node",
+    "payload": {
+      "id": "94cb0535-5892-4d57-ac53-5f443888c596",
+      "graphUid": "01a243df-5e72-7911-93db-b9e71fb376ba",
+      "type": "note",
+      "version": 2,
+      "label": {
+        "markdown": "Wave85 newer canonical title"
+      },
+      "content": {
+        "markdown": "Wave85 newer canonical body"
+      },
+      "style": {
+        "type": "rectangle"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 400,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 2,
+    "updatedBy": "053a920e-c449-4f29-a45d-c2a4fed7120c"
+  },
+  "receipt": {
+    "id": "66348888-dc75-4a6f-b89a-987e70956010",
+    "boardId": "01a243df-5e72-7911-93db-b9e71fb376ba",
+    "kind": "node",
+    "payload": {
+      "id": "66348888-dc75-4a6f-b89a-987e70956010",
+      "graphUid": "01a243df-5e72-7911-93db-b9e71fb376ba",
+      "type": "note",
+      "version": 3,
+      "label": {
+        "markdown": "Wave85 saved offline title"
+      },
+      "content": {
+        "markdown": "Wave85 saved offline body"
+      },
+      "style": {
+        "type": "rectangle"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 40,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 3,
+    "updatedBy": "053a920e-c449-4f29-a45d-c2a4fed7120c",
+    "previousVersion": 2,
+    "receiptId": "2775c356-844a-5bf0-8ce9-ae9a6826dd44",
+    "eventId": "35369166-f604-5a7f-91ff-f3be6103614c",
+    "replayed": true
+  },
+  "firstInput": {
+    "board_id": "01a243df-5e72-7911-93db-b9e71fb376ba",
+    "entity_id": "66348888-dc75-4a6f-b89a-987e70956010",
+    "expected_version": 2,
+    "request_id": "afc0fed9-ef86-44b3-bb76-46105f1cc866",
+    "field_patch": {
+      "label_markdown": "Wave85 saved offline title",
+      "content_markdown": "Wave85 saved offline body"
+    }
+  },
+  "replayedInput": {
+    "board_id": "01a243df-5e72-7911-93db-b9e71fb376ba",
+    "entity_id": "66348888-dc75-4a6f-b89a-987e70956010",
+    "expected_version": 2,
+    "request_id": "afc0fed9-ef86-44b3-bb76-46105f1cc866",
+    "field_patch": {
+      "label_markdown": "Wave85 saved offline title",
+      "content_markdown": "Wave85 saved offline body"
+    }
+  },
+  "trace": [
+    {
+      "input": {
+        "board_id": "01a243df-5e72-7911-93db-b9e71fb376ba",
+        "entity_id": "66348888-dc75-4a6f-b89a-987e70956010",
+        "expected_version": 1,
+        "request_id": "e27e9bad-dba8-4acb-8669-79a2b8baea6a",
+        "field_patch": {
+          "label_markdown": "Wave85 saved offline title",
+          "content_markdown": "Wave85 saved offline body"
+        }
+      },
+      "account": "053a920e-c449-4f29-a45d-c2a4fed7120c"
+    },
+    {
+      "input": {
+        "board_id": "01a243df-5e72-7911-93db-b9e71fb376ba",
+        "entity_id": "94cb0535-5892-4d57-ac53-5f443888c596",
+        "expected_version": 1,
+        "request_id": "367310ea-f507-479f-9840-6b8c13b3b771",
+        "field_patch": {
+          "label_markdown": "Wave85 recoverable local title",
+          "content_markdown": "Wave85 recoverable local body"
+        }
+      },
+      "account": "053a920e-c449-4f29-a45d-c2a4fed7120c"
+    },
+    {
+      "input": {
+        "board_id": "01a243df-5e72-7911-93db-b9e71fb376ba",
+        "entity_id": "66348888-dc75-4a6f-b89a-987e70956010",
+        "expected_version": 2,
+        "request_id": "afc0fed9-ef86-44b3-bb76-46105f1cc866",
+        "field_patch": {
+          "label_markdown": "Wave85 saved offline title",
+          "content_markdown": "Wave85 saved offline body"
+        }
+      },
+      "account": "053a920e-c449-4f29-a45d-c2a4fed7120c"
+    },
+    {
+      "input": {
+        "board_id": "01a243df-5e72-7911-93db-b9e71fb376ba",
+        "entity_id": "66348888-dc75-4a6f-b89a-987e70956010",
+        "expected_version": 2,
+        "request_id": "afc0fed9-ef86-44b3-bb76-46105f1cc866",
+        "field_patch": {
+          "label_markdown": "Wave85 saved offline title",
+          "content_markdown": "Wave85 saved offline body"
+        }
+      },
+      "account": "053a920e-c449-4f29-a45d-c2a4fed7120c"
+    }
+  ],
+  "offlineWrites": [],
+  "unexpectedWrites": [],
+  "cancelPreserved": true,
+  "keepCurrentZeroMutation": true,
+  "exactReplay": true,
+  "reviewedVersion": 2,
+  "versionIncrement": 1,
+  "profileRestarts": 2,
+  "sameOwnerObserver": true,
+  "externalMcp": false
+}

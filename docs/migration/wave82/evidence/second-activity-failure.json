@@ -1,0 +1,51 @@
+{
+  "stage": "real callbacks and live canvas",
+  "error": "AssertionError [ERR_ASSERTION]: board reloaded\n\n2 !== 1\n",
+  "trace": [
+    {
+      "board_id": "7e74de75-43e9-4507-a250-3ab18ed71276",
+      "epoch": "17a5405b-9873-4f4b-b278-1af3a4535954",
+      "seq": 1,
+      "status": "unknown",
+      "active_count": 0
+    },
+    {
+      "board_id": "7e74de75-43e9-4507-a250-3ab18ed71276",
+      "epoch": "17a5405b-9873-4f4b-b278-1af3a4535954",
+      "seq": 2,
+      "status": "active",
+      "active_count": 1
+    }
+  ],
+  "requests": [
+    {
+      "method": "GET",
+      "board": "7e74de75-43e9-4507-a250-3ab18ed71276"
+    },
+    {
+      "method": "GET",
+      "board": "7e74de75-43e9-4507-a250-3ab18ed71276"
+    }
+  ],
+  "nativeWrites": [],
+  "presenceRequests": [
+    {
+      "method": "POST",
+      "board": "7e74de75-43e9-4507-a250-3ab18ed71276"
+    },
+    {
+      "method": "POST",
+      "board": "7e74de75-43e9-4507-a250-3ab18ed71276"
+    },
+    {
+      "method": "POST",
+      "board": "7e74de75-43e9-4507-a250-3ab18ed71276"
+    },
+    {
+      "method": "POST",
+      "board": "7e74de75-43e9-4507-a250-3ab18ed71276"
+    }
+  ],
+  "errors": [],
+  "rows": []
+}

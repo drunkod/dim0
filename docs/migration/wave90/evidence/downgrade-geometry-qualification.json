@@ -1,0 +1,29 @@
+{
+  "base_revision": "c5da1183349a44aff9c3e05f10d2876a7772832c",
+  "browser": "installed Helium",
+  "command": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave90-downgrade-geometry --helium",
+  "exit": 0,
+  "journeys": [
+    {
+      "name": "three-save Viewer downgrade",
+      "passed": true
+    },
+    {
+      "name": "three-save stale geometry",
+      "passed": true
+    }
+  ],
+  "workers": 2,
+  "output_files": 2,
+  "full_integration_rerun": false,
+  "external_mcp": false,
+  "screenshots": {
+    "wave90-pending-geometry-three-saves-pending.png": "73df4ee783d98cbb85cdcbb07ebd3910701407c7f42a39e1de04416f01fb32a7",
+    "wave90-pending-geometry-rejected.png": "3a16fac2538e491a940fe7375e48acc903c4476a0f1cf7049ae3e6018df3caa6",
+    "wave90-viewer-downgrade-three-saves-pending.png": "f0e29e2657b95dcaedd466b6dd91a24b2a7eaf9f06c2cfecc0ea1f6fac7e461d",
+    "wave90-pending-geometry-first-ack-lost.png": "c90b1301b5f11512dc4be5a61611665d518477440fe0e76bf0fcb0e4b384b982",
+    "wave90-viewer-downgrade-retained.png": "acb8e698a915d524e243c565cc63a198f6ebcb9177fb3d899739a254f7255856",
+    "wave90-pending-geometry-resolved.png": "2801ab7252c456ae807e528229a375f28d9ca8de11ec6879ec04d0ad78f4654a"
+  },
+  "log_sha256": "f4e292ce8adf067860cc2bb497b243b94185e8449b76a62c0c744bca37248d44"
+}

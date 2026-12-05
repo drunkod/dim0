@@ -1,0 +1,22 @@
+{
+  "flagOff404": true,
+  "unauthenticated401": true,
+  "nonmember403": true,
+  "scopeDenied": true,
+  "viewerRead": true,
+  "noStore": true,
+  "strictQuery": true,
+  "activeCount": 1,
+  "recentCommitted": true,
+  "restartUnknown": true,
+  "safeFields": [
+    "active_count",
+    "board_id",
+    "epoch",
+    "last_result",
+    "last_tool",
+    "seq",
+    "status"
+  ],
+  "newGrant": false
+}

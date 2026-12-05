@@ -1,0 +1,91 @@
+{
+  "case": {
+    "locale": "en",
+    "width": 1440,
+    "height": 900,
+    "modeDefaultEmbedded": true,
+    "keyboardFocus": true,
+    "compactBounds": [
+      {
+        "x": 431,
+        "y": 776.5,
+        "width": 578,
+        "height": 42
+      },
+      {
+        "x": 539,
+        "y": 831.5,
+        "width": 351.140625,
+        "height": 28
+      },
+      {
+        "x": 898.140625,
+        "y": 835.5,
+        "width": 24.859375,
+        "height": 20
+      },
+      {
+        "x": 443,
+        "y": 782.5,
+        "width": 126.546875,
+        "height": 30
+      }
+    ],
+    "drawerBounds": [
+      {
+        "x": 962.329345703125,
+        "y": 713.5,
+        "width": 467,
+        "height": 44
+      },
+      {
+        "x": 1035.329345703125,
+        "y": 770.5,
+        "width": 381,
+        "height": 24
+      },
+      {
+        "x": 1380.329345703125,
+        "y": 802.5,
+        "width": 36,
+        "height": 36
+      },
+      {
+        "x": 974.329345703125,
+        "y": 720.5,
+        "width": 126.546875,
+        "height": 30
+      }
+    ],
+    "historyReadable": true,
+    "draftPreserved": true,
+    "blockedModelCalls": 0,
+    "afterReturnModelCalls": 1,
+    "threadId": "00f206cd-2d72-4bc5-895f-6efff16d6402"
+  },
+  "manual": {
+    "id": "0d59e4e382f446f2a34c6852871d18cc",
+    "createdVersion": 1,
+    "editedVersion": 2,
+    "title": "Wave80 manual note",
+    "updatedBy": "819dce8d-1456-4217-8d7f-999876996526"
+  },
+  "calls": [
+    {
+      "question": "Wave80 seed history",
+      "answer": "Wave80 controlled answer 1",
+      "runId": "c6dee934-ff23-4dea-bf7b-19ce00708ac5"
+    },
+    {
+      "question": "Wave80 en 1440 preserved draft",
+      "answer": "Wave80 controlled answer 2",
+      "runId": "8d80fd34-872f-43e0-aa0a-6e8fc54ec3e2"
+    }
+  ],
+  "unavailableHonest": true,
+  "busySwitchDenied": true,
+  "activityRequests": 0,
+  "controlledModel": true,
+  "liveProvider": false,
+  "externalClient": false
+}

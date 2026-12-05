@@ -1,3 +1,6 @@
+import type {ExternalMcpActivityTracker} from "./external-mcp-activity.ts";
+import {registerPrivateCreateCanvasEntity,registerPrivateUpdateCanvasEntity} from "./private-mcp-canvas-writes.ts";
+import {JazzNodeQuotaReached} from "./jazz-document-quota.ts";
 import { deleteSheetSubtreeInput, deleteSheetSubtree, canvasSheetSubtreeIdentity } from "./canvas-sheet-subtree.ts";
 import { createSheetChildInput, createSheetChild, canvasSheetChildIdentity } from "./canvas-sheet-child.ts";
 import {boardTitleOperationIdentity,readBoardTitle,renameBoardTitle,BoardTitleConflict} from "./board-title.ts";
@@ -36,9 +39,9 @@ import {
 } from "./board-service.ts";
 import { auth } from "./private-auth/auth.ts";
 import {
-  canvasEntityIdPattern, listCanvasEntities, getCanvasEntity, createCanvasEntity, checkAccess,
-  updateCanvasEntity, deleteCanvasEntity, linkedDeletionTarget, linkedDeletionTargets,
-  CanvasPermissionDenied, CanvasConflict, CanvasInvalid, CanvasHierarchyConflict, type CanvasPayload,
+  canvasEntityIdPattern, listCanvasEntities, getCanvasEntity, checkAccess,
+  deleteCanvasEntity, linkedDeletionTarget, linkedDeletionTargets,
+  CanvasPermissionDenied, CanvasConflict, CanvasInvalid, CanvasHierarchyConflict,
 } from "./canvas-entity-service.ts";
 import { getSharedAppletState, saveSharedAppletState } from "./applet-state-service.ts";
 import { patchCanvasMarkdown, canvasFieldPatchSchema, canvasPatchOperationIdentity, CanvasPatchRequestConflict, CanvasPatchCommitUnknown } from "./canvas-versioned-patch.ts";
@@ -93,6 +96,7 @@ async function executePrivateMcp(
   grant: VerifiedBoardGrant,
   admission: GrantAdmission,
   readShutdown?: AbortSignal,
+  activity?:ExternalMcpActivityTracker,
 ) {
   // The transport can dispatch multiple/delayed callbacks for one HTTP
   // request. Guard EACH callback with the immutable server-minted SQL receipt.
@@ -297,14 +301,13 @@ async function executePrivateMcp(
       : error instanceof CanvasPatchCommitUnknown ? "COMMIT_OUTCOME_UNKNOWN: retry same request_id"
       : error instanceof CanvasPermissionDenied ? "BOARD_ACCESS_DENIED"
       : error instanceof CanvasHierarchyConflict ? error.code
+      : error instanceof JazzNodeQuotaReached ? error.message
       : error instanceof CanvasConflict ? "VERSION_CONFLICT"
       : error instanceof CanvasAppletInvalid ? "APPLET_SOURCE_INVALID: "+error.message
       : error instanceof CanvasInvalid ? "INVALID_ENTITY"
       : error instanceof PersistedWriteRejectedError ? "WRITE_REJECTED"
       : "CANVAS_OPERATION_FAILED",
   );
-  // Values reached this handler as JSON over HTTP; Zod 3 lacks z.json().
-  const canvasEntity = z.record(z.string(), z.unknown()).transform((value): CanvasPayload => value as CanvasPayload);
   const canvasId = z.string().regex(canvasEntityIdPattern);
 
   if(canRead())mcpServer.registerTool("get_board_title",{
@@ -554,20 +557,9 @@ async function executePrivateMcp(
     } catch (error) { return canvasFailure(error); }
   }, undefined, { tool: "write_note" }));
 
-  if (canWrite()) mcpServer.registerTool("create_canvas_entity", {
-    description: "Create a Dim0 note/document/applet/folder or link. JSON must include UUID id and graphUid equal to the OAuth-granted board. For multiple generated entities, bracket calls with canvas_generation begin and complete.",
-    annotations: { readOnlyHint: false, destructiveHint: false },
-    inputSchema: z.object({
-      board_id: boardId, kind: z.enum(["node", "link"]), payload: canvasEntity,
-    }).strict(),
-  }, async ({ board_id, kind, payload }) => withWriteLease(async()=>{
-    if (!admitted("board:write")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
-    if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
-    try {
-      const entity = await createCanvasEntity(db, { boardId: board_id, actorId, kind, payload });
-      return output({ id: entity.id, board_id, version: entity.version });
-    } catch (error) { return canvasFailure(error); }
-  },undefined,{tool:"create_canvas_entity"}));
+  const canvasWriteContext={db,actorId,boardId:grant.boardId,admitted:()=>admitted("board:write"),
+    withWriteLease,output,errorText,canvasFailure,activity};
+  if(canWrite())registerPrivateCreateCanvasEntity(mcpServer,canvasWriteContext);
 
   if (canWrite()) mcpServer.registerTool("canvas_generation", {
     description: "Bracket multi-entity board generation: begin with a fresh generation_id and all intended entity IDs, await every create_canvas_entity call, then complete. Cancel abandoned runs. Ordinary single writes need no bracket.",
@@ -594,24 +586,7 @@ async function executePrivateMcp(
     } catch (error) { return canvasFailure(error); }
   },undefined,{tool:"canvas_generation"}));
 
-  if (canWrite()) mcpServer.registerTool("update_canvas_entity", {
-    description: "Replace a Dim0 node/link payload with a version check; always read first. Parent changes must use move_canvas_entities; folder type cannot be converted.",
-    annotations: { readOnlyHint: false, destructiveHint: false },
-    inputSchema: z.object({
-      board_id: boardId, entity_id: canvasId,
-      expected_version: z.number().int().positive(), payload: canvasEntity,
-    }).strict(),
-  }, async ({ board_id, entity_id, expected_version, payload }) => withWriteLease(async()=>{
-    if (!admitted("board:write")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
-    if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
-    try {
-      const entity = await updateCanvasEntity(db, {
-        boardId: board_id, actorId, id: entity_id,
-        expectedVersion: expected_version, payload,
-      });
-      return output({ id: entity.id, board_id, version: entity.version });
-    } catch (error) { return canvasFailure(error); }
-  },undefined,{tool:"update_canvas_entity"}));
+  if(canWrite())registerPrivateUpdateCanvasEntity(mcpServer,canvasWriteContext);
 
   if (canWrite()) mcpServer.registerTool("patch_canvas_entity", {
     description:"Patch label_markdown (title), content_markdown (ordinary markdown body), or both title and body atomically. applet_source (validated JSX for applets only) must be the sole field. Use version CAS and a stable request_id; Jazz commits the entity, receipt and event once.",
@@ -644,7 +619,7 @@ async function executePrivateMcp(
   }));
 
   if(canWrite())mcpServer.registerTool("restore_latest_note_revision",{
-    description:"Restore the latest saved revision of one ordinary note, or an eligible deleted empty root folder, using its current version and a stable request_id. The entity must be on the board approved in this grant.",
+    description:"Restore the latest saved revision of one ordinary note, or an eligible deleted empty folder (nested only if its original root parent is unchanged), using its current version and a stable request_id. The entity must be on the board approved in this grant.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:z.object({board_id:boardId,entity_id:canvasId,
       expected_version:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER-1),
@@ -841,6 +816,7 @@ export function handlePrivateMcp(
   db: Db,
   jazzAccountFor: (subject: string) => Promise<string>,
   readShutdown?: AbortSignal,
+  activity?:ExternalMcpActivityTracker,
 ): boolean {
   const url = new URL(req.url ?? "/", privateAuthConfig().origin);
   if (url.pathname !== "/patchboard-private-mcp") return false;
@@ -953,7 +929,7 @@ export function handlePrivateMcp(
     if(await db.one(app.boardDeletionReceipts.where({id:(grant as VerifiedBoardGrant).boardId}))){
       res.writeHead(401,{"cache-control":"no-store"});res.end();return;
     }
-    await executePrivateMcp(req, res, db, actorId, row.name, grantedScopes, grant, admission, readShutdown);
+    await executePrivateMcp(req, res, db, actorId, row.name, grantedScopes, grant, admission, readShutdown, activity);
   })().catch(() => {
     if (!res.headersSent) res.writeHead(503, { "cache-control": "no-store" });
     if (!res.writableEnded) res.end();

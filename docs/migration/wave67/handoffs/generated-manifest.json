@@ -1,0 +1,8 @@
+{
+  "integrations/patchboard/packages/jazz-schema/jazz.app.json": "60ca274a57314936046f54aecba4d6bad20c1df7c1f8d84b1d1b0815a2cca8cd",
+  "integrations/patchboard/packages/jazz-schema/jazz.generated.ts": "ab9dede66c9e8e6a6d0d028e6028e0c790215257a9e5344172e2ab6fd5cafa4e",
+  "integrations/patchboard/packages/jazz-schema/jazz.permissions.json": "db73090d9722f09da891542de65a48d6d1b5ea335fb68b9739611a0e77fe5de6",
+  "integrations/patchboard/packages/jazz-schema/migrations/20261204T133712-wave67-billing-cleanup-contract-35750c5d299f-49bd1b887e6e.ts": "a34952e64e866dc652314fd0ef8cf0635fc7bd7eb5e279f98e97a9a3fc4867f9",
+  "integrations/patchboard/packages/jazz-schema/migrations/snapshots/20261204T133712-49bd1b887e6e.json": "9ada76cacfe278cad6cb3595b17a02213682dce3dbd810501f73840d608a69e0",
+  "integrations/patchboard/packages/jazz-schema/private.permissions.json": "92fb670d54d0789b2ea78488f735e08d72442f4c43f329757993232c021ea6e2"
+}

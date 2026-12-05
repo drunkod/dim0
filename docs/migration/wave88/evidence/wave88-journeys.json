@@ -1,0 +1,10 @@
+[
+  {
+    "name": "manual UI promotion move",
+    "passed": true
+  },
+  {
+    "name": "explicit two-save conflict recovery",
+    "passed": true
+  }
+]

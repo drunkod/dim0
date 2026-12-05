@@ -1,0 +1,28 @@
+{
+  "task_id": "wave92-04",
+  "base_revision": "00aa36d55cd69892e35bcc19278f4bb7bc1470f4",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-reader.tsx",
+      "operation": "replace",
+      "baseline_sha256": "4a2601e1453fe369cdc146787afc0522798e04e50654a49aa29836183655620e",
+      "expected_sha256": "be2bd0b0cffd71288ae7386ce9aeb2b551d5fea5554afd2f175a125106ca3435",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx",
+      "operation": "replace",
+      "baseline_sha256": "95e594875a5773f940abd5e85d2f56b94590a2bfbc624d86d9977f7495e19981",
+      "expected_sha256": "5a832fdcca40c5f43df2cddcff84a2ed5300f480371fd755e7197e1556aceefe",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave86-offline-geometry-conflict-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "2408cc5e169499a31e1a377f9195704b7d013d13207c14a0061c333fdb60c3ea",
+      "expected_sha256": "911e1f6e13de5de95f212b9b406b97324c0b6e4f5b5ec9b280a4dcbdeba85bd8",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

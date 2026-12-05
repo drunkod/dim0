@@ -1,0 +1,116 @@
+{
+  "commit": "622e3ac3a75361e8495c2219deffa681f1313a2b",
+  "tree": "cb1250ee41f611e08f8530f4ccf6c0e8a859c8d3",
+  "observed": {
+    "results": [
+      {
+        "surface": "board",
+        "threadId": "bf9d8c34-fc8f-4807-a583-fbbb3e7adb8a",
+        "completedRunId": "11bf70b6-80c8-4d7e-8501-0edb30ea3170",
+        "recoveredRunId": "abf86acd-eeed-479d-9ffb-ed977ebdeb51",
+        "recoveredStatus": "pending",
+        "completedStatus": "completed",
+        "usageBeforeRestart": 2,
+        "usageAfterRestart": 2,
+        "providerCallsBeforeRestart": 2,
+        "providerCallsAfterRestart": 2,
+        "newInferenceRequestsOnRecovery": 0,
+        "originalTranscriptUnchanged": true
+      },
+      {
+        "surface": "global",
+        "threadId": "8d41f72d-17e3-4e61-8e3a-8198c26bb069",
+        "completedRunId": "869fc7f3-a063-4c5e-932b-6ac43014fa97",
+        "recoveredRunId": "8704c836-8ef4-4f4e-b156-c061b89c7b9c",
+        "recoveredStatus": "pending",
+        "completedStatus": "completed",
+        "usageBeforeRestart": 4,
+        "usageAfterRestart": 4,
+        "providerCallsBeforeRestart": 4,
+        "providerCallsAfterRestart": 4,
+        "newInferenceRequestsOnRecovery": 0,
+        "originalTranscriptUnchanged": true
+      }
+    ],
+    "calls": [
+      {
+        "mode": "board",
+        "runId": "11bf70b6-80c8-4d7e-8501-0edb30ea3170",
+        "submissionId": "50b4442f-2b27-491c-869d-fde154493321",
+        "threadId": "bf9d8c34-fc8f-4807-a583-fbbb3e7adb8a",
+        "lost": false,
+        "providerCalls": 1
+      },
+      {
+        "mode": "board",
+        "runId": "abf86acd-eeed-479d-9ffb-ed977ebdeb51",
+        "submissionId": "cb56464b-d7c0-4d38-8a6b-d77e2546db7b",
+        "threadId": "bf9d8c34-fc8f-4807-a583-fbbb3e7adb8a",
+        "lost": true,
+        "providerCalls": 1
+      },
+      {
+        "mode": "global",
+        "runId": "869fc7f3-a063-4c5e-932b-6ac43014fa97",
+        "submissionId": "0e9247e0-64a1-4c3d-add3-7051b97413f0",
+        "threadId": "8d41f72d-17e3-4e61-8e3a-8198c26bb069",
+        "lost": false,
+        "providerCalls": 1
+      },
+      {
+        "mode": "global",
+        "runId": "8704c836-8ef4-4f4e-b156-c061b89c7b9c",
+        "submissionId": "43c27675-1aa7-4981-ac70-cb2105a62c5f",
+        "threadId": "8d41f72d-17e3-4e61-8e3a-8198c26bb069",
+        "lost": true,
+        "providerCalls": 1
+      }
+    ],
+    "usage": {
+      "units": 4,
+      "runs": [
+        {
+          "runId": "11bf70b6-80c8-4d7e-8501-0edb30ea3170",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        },
+        {
+          "runId": "869fc7f3-a063-4c5e-932b-6ac43014fa97",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        },
+        {
+          "runId": "8704c836-8ef4-4f4e-b156-c061b89c7b9c",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        },
+        {
+          "runId": "abf86acd-eeed-479d-9ffb-ed977ebdeb51",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        }
+      ],
+      "counters": [
+        {
+          "window": "day",
+          "bucket": "2026-12-05",
+          "count": 4
+        },
+        {
+          "window": "minute",
+          "bucket": "2026-12-05T12:00",
+          "count": 4
+        },
+        {
+          "window": "month",
+          "bucket": "2026-12",
+          "count": 4
+        }
+      ]
+    },
+    "persistentProfileRestart": true,
+    "controlledFixtureMeter": true,
+    "liveProvider": false,
+    "otherThreadNoticeAbsent": true
+  }
+}

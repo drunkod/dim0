@@ -1,0 +1,11 @@
+{
+  "realInstalledPasskeyVerification": true,
+  "userVerified": true,
+  "newSessionBound": true,
+  "priorSessionDenied": true,
+  "foreignAccountDenied": true,
+  "wrongRequestDenied": true,
+  "replayDenied": true,
+  "independentAccountUnchanged": true,
+  "destructiveRouteEnabled": false
+}

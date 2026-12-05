@@ -1,0 +1,14 @@
+{
+  "task_id": "wave93-07",
+  "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave89-multi-root-move-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "fa3a8bf5713a4c22a897355637976a8ae4aaaa0a9476400b803f90c2f1ad6b86",
+      "expected_sha256": "906de4ef325bfc6b6da07a2381a6c17cf9967ff4da7fe2ac65fb6d1e120aaca5",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

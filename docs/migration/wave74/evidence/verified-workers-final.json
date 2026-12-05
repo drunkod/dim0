@@ -1,0 +1,160 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-fixture",
+      "exit": 0,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave74-nested-fixture.mjs",
+          "sha256": "77a3453a14aa2f74c58377a9e859a245a84f29b469ebfad1399533f348d53063"
+        }
+      ]
+    },
+    {
+      "name": "02-native-composer",
+      "exit": 0,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave74-restore-turn.mjs",
+          "sha256": "985ec9016c36f0890446636fe72c43b0feaf80e5f37054967ac7019281349a7c"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave74-nested-revision-proof.mjs",
+          "sha256": "f6826f50918ce1fa4503ddc71a8266fb9f1770916ceee0a3b1a7aae098751341"
+        }
+      ]
+    },
+    {
+      "name": "03-independent-readback-boundary",
+      "exit": 0,
+      "files": [
+        {
+          "path": "docs/migration/wave74/131-independent-reader.md",
+          "sha256": "ad295babe536b5393a2a69297d2994434729973b81b4cc6a474b38b57bf0d818"
+        }
+      ]
+    },
+    {
+      "name": "04-parent-conflict",
+      "exit": 0,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave74-changed-parent-proof.mjs",
+          "sha256": "8a863cecc264f402e42c2730822c5d40291c4d4f5725d604e87f39d102103445"
+        }
+      ]
+    },
+    {
+      "name": "05-http-replay",
+      "exit": 0,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave74-restore-http-replay.mjs",
+          "sha256": "f35f70c773354d8bc1fcdfc4006592f6bc2170c932ef44b39c51969b9bf0f120"
+        }
+      ]
+    },
+    {
+      "name": "06-stream-trace",
+      "exit": 0,
+      "files": [
+        {
+          "path": "docs/migration/wave74/134-stream-evidence.md",
+          "sha256": "157cfd42cb1c3e6ad76f95e7c9ecfbac0695aa64c5c98f1fb46f6b25786e5ee8"
+        }
+      ]
+    },
+    {
+      "name": "07-stream-decision",
+      "exit": 0,
+      "files": [
+        {
+          "path": "docs/migration/wave74/134-stream-decision.md",
+          "sha256": "5fd8e8ecc720e252b346caa10236bc67740d468c97f48ae3a138f0175bc428ac"
+        }
+      ]
+    },
+    {
+      "name": "08-quota-review",
+      "exit": 0,
+      "files": [
+        {
+          "path": "docs/migration/wave74/130-quota-evidence.md",
+          "sha256": "beed7a1b35040364e0d4b8cdcb4d61a7134517d57b62f3feac95fcc3c2e78324"
+        }
+      ]
+    },
+    {
+      "name": "09-runner",
+      "exit": 0,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+          "sha256": "b3c6effd84c8f3a915f41ffd4b45444c090e17168f17dee3131bb15115e6dbda"
+        },
+        {
+          "path": "integrations/patchboard/package.json",
+          "sha256": "3a60dd3352c07b4e31c6c39ffdcfda3f472720466a60adbcbc4b2bf7430fa275"
+        }
+      ]
+    },
+    {
+      "name": "10-release",
+      "exit": 0,
+      "files": [
+        {
+          "path": "docs/migration/wave74/release-plan.md",
+          "sha256": "1da8d846158f1085f452b42528bff6405ce625812ee16073f3d58209b07b788d"
+        }
+      ]
+    },
+    {
+      "name": "11-denial-envelope",
+      "exit": 0,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave74-restore-turn.mjs",
+          "sha256": "d668d5a4b3b9a781d34289dd965a2a055780f4aa2a2bbef36beff8f06e94d412"
+        }
+      ]
+    },
+    {
+      "name": "12-breadcrumb-menu",
+      "exit": 0,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave74-nested-revision-proof.mjs",
+          "sha256": "8b08b7878a22d5af11a70aa7e1eb6b43e61a6a8c9726508e3bbe6b3f9083230a"
+        }
+      ]
+    },
+    {
+      "name": "13-reconfigure-model",
+      "exit": 0,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave74-nested-revision-proof.mjs",
+          "sha256": "bff5744d3a484882381593e30885d244df521adb12cbbfee0d1a0d668d3e2e61"
+        }
+      ]
+    }
+  ],
+  "uniqueFinalFiles": 12,
+  "verifiedOutputs": 15,
+  "finalSourceFiles": {
+    "integrations/patchboard/apps/web/test/helpers/wave74-nested-fixture.mjs": "77a3453a14aa2f74c58377a9e859a245a84f29b469ebfad1399533f348d53063",
+    "integrations/patchboard/apps/web/test/helpers/wave74-restore-turn.mjs": "d668d5a4b3b9a781d34289dd965a2a055780f4aa2a2bbef36beff8f06e94d412",
+    "integrations/patchboard/apps/web/test/helpers/wave74-nested-revision-proof.mjs": "bff5744d3a484882381593e30885d244df521adb12cbbfee0d1a0d668d3e2e61",
+    "docs/migration/wave74/131-independent-reader.md": "ad295babe536b5393a2a69297d2994434729973b81b4cc6a474b38b57bf0d818",
+    "integrations/patchboard/apps/web/test/helpers/wave74-changed-parent-proof.mjs": "8a863cecc264f402e42c2730822c5d40291c4d4f5725d604e87f39d102103445",
+    "integrations/patchboard/apps/web/test/helpers/wave74-restore-http-replay.mjs": "f35f70c773354d8bc1fcdfc4006592f6bc2170c932ef44b39c51969b9bf0f120",
+    "docs/migration/wave74/134-stream-evidence.md": "157cfd42cb1c3e6ad76f95e7c9ecfbac0695aa64c5c98f1fb46f6b25786e5ee8",
+    "docs/migration/wave74/134-stream-decision.md": "5fd8e8ecc720e252b346caa10236bc67740d468c97f48ae3a138f0175bc428ac",
+    "docs/migration/wave74/130-quota-evidence.md": "beed7a1b35040364e0d4b8cdcb4d61a7134517d57b62f3feac95fcc3c2e78324",
+    "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "b3c6effd84c8f3a915f41ffd4b45444c090e17168f17dee3131bb15115e6dbda",
+    "integrations/patchboard/package.json": "3a60dd3352c07b4e31c6c39ffdcfda3f472720466a60adbcbc4b2bf7430fa275",
+    "docs/migration/wave74/release-plan.md": "1da8d846158f1085f452b42528bff6405ce625812ee16073f3d58209b07b788d"
+  }
+}

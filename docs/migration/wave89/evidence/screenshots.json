@@ -1,0 +1,62 @@
+[
+  {
+    "path": "browser-evidence/wave89-conflict-three-saves-pending.png",
+    "sha256": "49a6aa8156f720a726d19213bbf8d60b8f102bda30640801fce419d34722709f",
+    "bytes": 134143
+  },
+  {
+    "path": "browser-evidence/wave89-manual-move-0-synced.png",
+    "sha256": "a34c0ccc95db9fbd13a9ac255087113ed1cca965918f7f4e8383210a32e3a95f",
+    "bytes": 306138
+  },
+  {
+    "path": "browser-evidence/wave89-manual-move-1-synced.png",
+    "sha256": "56c55add176b8ce54e74298dd833edcf5f1bb6906d13faf4ae7946f66a2b8f06",
+    "bytes": 307165
+  },
+  {
+    "path": "browser-evidence/wave89-manual-move-2-synced.png",
+    "sha256": "041af2d8ca9388ea4b78bf874b89df27594b58c417c157965254abf6c31815e4",
+    "bytes": 323868
+  },
+  {
+    "path": "browser-evidence/wave89-move-confirmation.png",
+    "sha256": "ac8f4750fa90bdf0bd1f9f2b285e3de3e0d9fde43da8688c5c23e962066fd91c",
+    "bytes": 366357
+  },
+  {
+    "path": "browser-evidence/wave89-replay-first-ack-lost.png",
+    "sha256": "9180372393695fa77f58e32d7e15d7980688212c088aa12bbe48fb0b87117bcb",
+    "bytes": 139039
+  },
+  {
+    "path": "browser-evidence/wave89-replay-resolved.png",
+    "sha256": "a0312e6b526fa8e4ae63b1e5a34e1f7b69f7c27b38be58430a38aa73c1039060",
+    "bytes": 302874
+  },
+  {
+    "path": "browser-evidence/wave89-replay-three-saves-pending.png",
+    "sha256": "ec6adc0c480200eb70c69f8ef30cac8ca897682529841a34de6acef3dcf2c850",
+    "bytes": 134317
+  },
+  {
+    "path": "browser-evidence/wave89-selected-c.png",
+    "sha256": "6e4fd2a5d20f80f4b27457838f502f1d9be1f7c572c3d4b42473bd78eaf38aa3",
+    "bytes": 366682
+  },
+  {
+    "path": "browser-evidence/wave89-sequence-replacement-pending.png",
+    "sha256": "31d5122c21090e5e57d49f4a8acd0ba4862ca80a4e6d08678f0715ddf93ba71e",
+    "bytes": 138892
+  },
+  {
+    "path": "browser-evidence/wave89-sequence-resolved.png",
+    "sha256": "613f6ec41e587ac45397d2a86a968ecf13ddbc40b3434e796c956945843a9389",
+    "bytes": 302667
+  },
+  {
+    "path": "browser-evidence/wave89-sequence-review.png",
+    "sha256": "5ae41e398b9d62c8f6e005411918dd22fbc7334268345016a7fc63496d57c651",
+    "bytes": 120103
+  }
+]

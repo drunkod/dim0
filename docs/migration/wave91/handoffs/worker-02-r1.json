@@ -1,0 +1,14 @@
+{
+  "task_id": "wave91-adoption-02-r1",
+  "base_revision": "acfb18ad5f572f970501ee3ff4b96aaa82536fd1",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "4219ed283fc60fd930f5f8a649bb69472c3160f58c4bebd78b5f7a0fcd905080",
+      "expected_sha256": "90ff32cd6c9f74b80e1232469403343511db693b4514126eb519db1e5e05b55d",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

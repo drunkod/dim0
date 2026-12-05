@@ -1,0 +1,37 @@
+[
+  {
+    "path": "browser-evidence/wave88-manual-move-0-synced.png",
+    "sha256": "b4545b92e150a91ccc239a5b41e7de6e3ab3d448a4c96c7f89fd712d282d4bdc",
+    "bytes": 306052
+  },
+  {
+    "path": "browser-evidence/wave88-manual-move-1-synced.png",
+    "sha256": "277daa27156bc80d71c81f032a0a2f77d225775f47d9b86a9d3621773f7c72f6",
+    "bytes": 323362
+  },
+  {
+    "path": "browser-evidence/wave88-move-confirmation.png",
+    "sha256": "725675f1399a69c4db9d1039e7116dabd223454f7bc7c19ead4c4ddbfb5d590c",
+    "bytes": 361690
+  },
+  {
+    "path": "browser-evidence/wave88-pair-replacement-pending.png",
+    "sha256": "c2b749e3d0ed04218adb45c57555d1f8ff39b8f55e75c0ae6fd62009d81e1a89",
+    "bytes": 134101
+  },
+  {
+    "path": "browser-evidence/wave88-pair-resolved.png",
+    "sha256": "b8ea1603924c0e9f111d98697d321c7ccaa45dd06946f1b7ccd7bcdefefc22c2",
+    "bytes": 302387
+  },
+  {
+    "path": "browser-evidence/wave88-pair-review.png",
+    "sha256": "5820523e59e5c4f99381cee617b8f7f67b8e6987d2e8501e6240e8ef193ecac8",
+    "bytes": 137031
+  },
+  {
+    "path": "browser-evidence/wave88-two-saves-pending.png",
+    "sha256": "a6595abfeaaedb18774ebf2b60032e7a64ca93755ad9c2f17d5f7766bccf3344",
+    "bytes": 139295
+  }
+]

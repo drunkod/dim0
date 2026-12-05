@@ -1,0 +1,93 @@
+import {describe,expect,it} from "vitest"
+import {folderNestedAdoptionTailIds} from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
+import {validateProtectedAdoptionTail,assertAdoptionSnapshotSize,type JazzAdoptionCommand} from "./jazz-board-adoption"
+
+type Rows=JazzAdoptionCommand["entities"]
+const row=(id:string,parentId:string|null,type:string)=>({kind:"node" as const,payload:{id,type:"note",version:1,parentId,style:{type},label:{markdown:id,color:"#abcdef"},content:{markdown:"body "+id},properties:{nodePosition:{type:"position",position:{x:1,y:2}}}}})
+const fixture=(count=2):Rows=>[row("A",null,"folder"),row("B",null,"folder"),row("move","A","rectangle"),...Array.from({length:count},(_,i)=>row("sibling-"+i,i%2?"B":"A","rectangle"))]
+const previous=(rows:Rows)=>rows.map(r=>({...r,version:1}))
+const change=(rows:Rows,id:string,patch:Record<string,unknown>):Rows=>rows.map(r=>r.payload.id===id?{...r,payload:{...r.payload,...patch}}:r)
+const move=(rows:Rows)=>change(rows,"move",{parentId:"B"})
+const validate=(rows:Rows,prior=previous(rows),next=move(rows),unchanged=false)=>folderNestedAdoptionTailIds(rows,prior,next,unchanged)
+describe("Wave87 two root folders with immutable siblings",()=>{
+  for(const count of [1,2,497])it("admits one move with "+count+" siblings, independent of input order",()=>{
+    const rows=fixture(count),next=move(rows),base=previous(rows)
+    expect(validate(rows)).toEqual(["move"])
+    expect(folderNestedAdoptionTailIds([...rows].reverse(),[...base].reverse(),next)).toEqual(["move"])
+    const initial:JazzAdoptionCommand={boardId:"board",actorId:"actor",title:"Two folders",requestId:"initial",capturedSeq:1,entities:rows}
+    expect(()=>validateProtectedAdoptionTail(initial,base,next)).not.toThrow()
+    expect(()=>assertAdoptionSnapshotSize(next)).not.toThrow()
+    expect(rows.filter(r=>r.payload.id!=="move")).toEqual(next.filter(r=>r.payload.id!=="move"))
+  })
+  it("rejects simultaneous title/body/geometry changes, third move, missing destination, added/nested folder, malformed/asset/link children",()=>{
+    const rows=fixture(),next=move(rows)
+    for(const bad of [
+      change(next,"move",{label:{markdown:"renamed",color:"#abcdef"}}),change(next,"sibling-0",{label:{markdown:"renamed",color:"#abcdef"}}),
+      change(next,"sibling-1",{content:{markdown:"edited"}}),change(next,"move",{properties:{}}),
+      change(change(next,"sibling-0",{parentId:"B"}),"sibling-1",{parentId:"A"}),
+      change(next,"move",{parentId:"unknown"}),change(next,"move",{parentId:null}),change(next,"B",{parentId:"A"}),
+      change(next,"A",{label:{markdown:"edited folder"}}),change(next,"sibling-0",{style:{type:"rectangle",groupIds:"bad"}}),
+      change(next,"sibling-0",{style:{type:"rectangle",groupIds:["g"]}}),change(next,"sibling-0",{sheetParentId:"A"}),
+      change(next,"sibling-0",{content:{markdown:"blob:asset"}}),next.slice(1),[...next.slice(0,-1),next[0]],
+    ])expect(()=>validate(rows,previous(rows),bad)).toThrow()
+    for(const bad of [change(rows,"B",{parentId:"A"}),[...rows,{kind:"link" as const,payload:{id:"link",parentId:"A"}}]])expect(()=>validate(bad)).toThrow()
+    expect(()=>validate(rows,previous(rows),[...next,row("C",null,"folder")])).toThrow()
+    expect(()=>validate(fixture(498))).toThrow()
+  })
+  it("admits acknowledged same-child move back, rejects a different child and unchanged server request",()=>{
+    const rows=fixture(),next=move(rows),base=next.map(r=>r.payload.id==="move"?{...r,version:2,payload:{...r.payload,version:2}}:{...r,version:1})
+    expect(validate(rows,base,next,true)).toEqual(["move"])
+    expect(()=>validate(rows,base,next)).toThrow()
+    expect(validate(rows,base,rows)).toEqual(["move"])
+    expect(()=>validate(rows,base,change(next,"sibling-0",{parentId:"B"}))).toThrow()
+    expect(()=>validate(rows,base,change(rows,"sibling-0",{parentId:"B"}))).toThrow()
+    expect(()=>validate(rows,previous(change(rows,"sibling-0",{label:{markdown:"changed"}})),next)).toThrow()
+  })
+})
+
+describe("Wave89 multi-root parent-only moves",()=>{
+  for(const count of [3,10])it("moves to an explicit third or last root; every other record immutable, roots="+count,()=>{
+    const rows=[...fixture(),...Array.from({length:count-2},(_,i)=>row("extra-"+i,null,"folder"))]
+    const destination="extra-"+(count-3),next=change(rows,"move",{parentId:destination})
+    expect(validate(rows,previous(rows),next)).toEqual(["move"])
+    expect(validate(rows)).toEqual(["move"])
+    expect(folderNestedAdoptionTailIds([...rows].reverse(),previous(rows),[...next].reverse())).toEqual(["move"])
+    const prior=next.map(r=>r.payload.id==="move"?{...r,version:2,payload:{...r.payload,version:2}}:{...r,version:1})
+    expect(validate(rows,prior,move(rows))).toEqual(["move"])
+    expect(validate(rows,prior,rows)).toEqual(["move"])
+    expect(validate(rows,prior,next,true)).toEqual(["move"])
+    expect(()=>validate(rows,prior,change(next,"sibling-0",{parentId:destination}))).toThrow()
+    expect(()=>validate(rows,previous(rows),change(next,"sibling-0",{label:{markdown:"unrelated edit"}}))).toThrow()
+    expect(()=>validate(rows,previous(rows),next.filter(r=>r.payload.id!==destination))).toThrow()
+    expect(()=>validate(rows,previous(rows),rows)).toThrow()
+    expect(()=>validate(rows,previous(rows),change(next,destination,{parentId:"B"}))).toThrow()
+    expect(()=>validate(rows,previous(rows),change(next,"move",{parentId:"unknown"}))).toThrow()
+  })
+  it("does not bypass root folder quota or admit nested forest moves",()=>{
+    const over=[...fixture(),...Array.from({length:9},(_,i)=>row("extra-"+i,null,"folder"))]
+    expect(()=>validate(over)).toThrow()
+    const nested=[...fixture(),row("C","B","folder")]
+    expect(()=>validate(nested)).toThrow()
+  })
+})
+
+describe("Wave92 two simultaneous ordinary child moves",()=>{
+  it("admits exactly two moves, preserves every other payload and returns stable IDs",()=>{
+    const rows=[...fixture(),row("C",null,"folder")]
+    const base=previous(rows),next=change(change(rows,"move",{parentId:"C"}),"sibling-1",{parentId:"A"})
+    expect(validate(rows,base,next)).toEqual(["move","sibling-1"])
+    expect(folderNestedAdoptionTailIds([...rows].reverse(),[...base].reverse(),[...next].reverse())).toEqual(["move","sibling-1"])
+    const initial:JazzAdoptionCommand={boardId:"board",actorId:"actor",title:"Three folders",requestId:"initial",capturedSeq:1,entities:rows}
+    expect(()=>validateProtectedAdoptionTail(initial,base,next)).not.toThrow()
+    expect(rows.filter(r=>!["move","sibling-1"].includes(String(r.payload.id)))).toEqual(next.filter(r=>!["move","sibling-1"].includes(String(r.payload.id))))
+    for(const bad of [
+      change(next,"sibling-0",{parentId:"B"}),change(next,"sibling-1",{parentId:"unknown"}),
+      change(next,"sibling-0",{content:{markdown:"unrelated body"}}),change(next,"move",{properties:{}}),
+      change(next,"C",{label:{markdown:"renamed folder"}}),[...next,row("extra","A","rectangle")],
+    ])expect(()=>validate(rows,base,bad)).toThrow()
+    const prior=next.map(r=>["move","sibling-1"].includes(String(r.payload.id))?{...r,version:2,payload:{...r.payload,version:2}}:{...r,version:1})
+    expect(validate(rows,prior,next,true)).toEqual(["move","sibling-1"])
+    expect(validate(rows,prior,rows)).toEqual(["move","sibling-1"])
+    expect(()=>validate(rows,prior,change(next,"sibling-0",{parentId:"B"}))).toThrow()
+  })
+})

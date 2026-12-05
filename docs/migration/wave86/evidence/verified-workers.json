@@ -1,0 +1,185 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-promotion-title-body-validator",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts",
+          "sha256": "631f8a7d20d9364a2dc428fb2ca71d437c22d9d98c767283c7d705b661588b5d"
+        },
+        {
+          "path": "docs/migration/wave86/contract.md",
+          "sha256": "af2b9b9d764037109c9e1eb86f04f705086c3d2173cbd55dc5ea55b9821d2ff8"
+        }
+      ]
+    },
+    {
+      "name": "02-caption-and-durable-title-capture",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/harness/shared-views/node-title-caption.tsx",
+          "sha256": "6d20bdc2a846dc452924b82253ec992762ee1517ffa1a75c837fb7320ab11610"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-adoption-title-body-journal.test.ts",
+          "sha256": "bd2563fb704382539a0fe6957d33e9d5030c92eea2869bbe23c733dc923e4758"
+        }
+      ]
+    },
+    {
+      "name": "03-real-jazz-title-reconciliation",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/wave86-adoption-nested-title.test.mjs",
+          "sha256": "3085f4e539d6a163eec6cfbf9dd82805586adc1d44f9e5194d3234ced03877d4"
+        }
+      ]
+    },
+    {
+      "name": "04-validator-and-regression-coverage",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-adoption-many-children.test.ts",
+          "sha256": "20396dacfde666727f33fdd22e9236d64cda655add9e3bede9540ad29b0506c3"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-adoption-multi-folder.test.ts",
+          "sha256": "81263eae7f79b096216d6b103cb20ea860da6a89388bd4c1d298e7ffd4ae7dce"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-adoption-nested-hierarchy.test.ts",
+          "sha256": "549ac8fc6ebe29d9907cb5fefaac1f0d083bc9e74a5f13fafa0f3e488e3f81e1"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-adoption-nested-title.test.ts",
+          "sha256": "3e36cd6a045c1f685a2e1d2b9ba4ad9268844ddbcaa52d66e258db218b252df4"
+        },
+        {
+          "path": "integrations/patchboard/package.json",
+          "sha256": "082d0c02216c2ab6d3af61afdc868ed459245d4ccc83157817ce9d83e0f611ed"
+        }
+      ]
+    },
+    {
+      "name": "05-nested-title-helium-journey",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave86-nested-title-adoption-proof.mjs",
+          "sha256": "4bbce643505b4b1cb582f48461bb544b13024901ad9572fa888c25e890cfe6bd"
+        }
+      ]
+    },
+    {
+      "name": "06-geometry-conflict-review",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-conflicts.ts",
+          "sha256": "d69f1dac00a5b4e85aab3c09889f4c919f05e8ff92badae52782315e89a49467"
+        }
+      ]
+    },
+    {
+      "name": "07-geometry-journal-and-receipt-replay",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-note-outbox.ts",
+          "sha256": "3462c9b3ac65a50d5bd35dfa5b53744bcaa24eb69b962ce95d94bb7f4b833242"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-canvas-api.ts",
+          "sha256": "8d9d3335d332ac7e5f12c111c92caf13a5258281599273256a73bb4da6ad9d5c"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-note-outbox-replay.ts",
+          "sha256": "c9bd6f55d4cb788769a165cfe3f2e2ff2cffcbd73175c834c1203e5dc6d91a37"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-markdown.ts",
+          "sha256": "6ce8d0cd67b4860e0472827b0026771a87c9077f23c629daf89010e2559c2df5"
+        },
+        {
+          "path": "webui/src/features/board/jazz/use-jazz-canvas-sync.ts",
+          "sha256": "df08c903db8e98fee92632f66c54804b672acb6b6f2273a0f279fdd532832bb1"
+        }
+      ]
+    },
+    {
+      "name": "08-geometry-conflict-recovery-interface",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx",
+          "sha256": "558152fddf79be6ec74c9b3a99ad39496407286ac80abd3867b9845888d95b4b"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-reader.tsx",
+          "sha256": "b984c676927e8f7667c627ba4c1c2a57bc310809fcdc7c284a2641ce932bab4e"
+        },
+        {
+          "path": "webui/src/i18n/locales/ru.json",
+          "sha256": "eea44cb06322b6caff7e6a2b772b9ac8895cc62bc4860fb8de840c99c17ed5d4"
+        }
+      ]
+    },
+    {
+      "name": "09-reviewed-geometry-regressions",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-geometry-conflicts.test.ts",
+          "sha256": "f79b234a7bedcb94e174a6980ebfff605127ab13c4292f63414681644450825e"
+        },
+        {
+          "path": "webui/src/features/board/jazz/use-jazz-canvas-sync.test.tsx",
+          "sha256": "68518231879bc392ad0346b46dfb6216f202e4883ffc02f8cadb26344118c374"
+        }
+      ]
+    },
+    {
+      "name": "10-geometry-conflict-helium-journey",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave86-offline-geometry-conflict-proof.mjs",
+          "sha256": "2408cc5e169499a31e1a377f9195704b7d013d13207c14a0061c333fdb60c3ea"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+          "sha256": "98f8855b1b3f6fd4086d4e11a219f1a7284e4b60516d8a63fe045655e72ada7a"
+        }
+      ]
+    },
+    {
+      "name": "11-scoped-title-caption-browser-correction",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave86-nested-title-adoption-proof.mjs",
+          "sha256": "9fe922b2633a621d34074b6a1cc4e9917855c4f2530fa15ec836af7263b65fe6"
+        }
+      ]
+    }
+  ],
+  "verifiedOutputs": 25,
+  "distinctFinalPaths": 24
+}

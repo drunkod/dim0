@@ -1,0 +1,7 @@
+# Wave 93 correction 03 — #81 and delivery regression
+Issue: https://github.com/drunkod/dim0/issues/81
+Hosted failure: https://github.com/drunkod/dim0/actions/runs/47539914041/job/145735625020
+The architect prepared exact final bytes and hashes. Correct missing Russian observation selector labels, supply the existing observation component test with the normal board router snapshot, and fix the browser proof's premature persisted-message assertion. The actual controller renders assistant_text before its final journaled merge, so wait for the real completed composer plus bounded authoritative readback and assert exactly one user/assistant pair; do not weaken persistence or scope assertions. The previous worker did not attempt the provided copies. These are ordinary read/copy operations from the supplied inputs; no permissions change is authorized. Execute the literal commands using the normal sandbox and stop if any operation is actually denied. Do not edit, build, test, research, git, or use other commands.
+cp /Users/test/work/wave93-rptt1a5r/correction-03/expected/webui/src/i18n/locales/ru.json webui/src/i18n/locales/ru.json
+cp /Users/test/work/wave93-rptt1a5r/correction-03/expected/webui/src/features/agent/jazz/jazz-board-observation.test.tsx webui/src/features/agent/jazz/jazz-board-observation.test.tsx
+cp /Users/test/work/wave93-rptt1a5r/correction-03/expected/integrations/patchboard/apps/web/test/helpers/wave93-board-full-chat-proof.mjs integrations/patchboard/apps/web/test/helpers/wave93-board-full-chat-proof.mjs

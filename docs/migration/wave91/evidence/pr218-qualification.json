@@ -1,0 +1,287 @@
+{
+  "wave": 91,
+  "pr": 218,
+  "base_revision": "c8223e22c01c294532201427d327a9b3e0e37089",
+  "runtime_final": "Node v24.22.3",
+  "worker_outputs": [
+    {
+      "task_id": "wave91-pr218-01",
+      "base": "c8223e22c01c294532201427d327a9b3e0e37089",
+      "exit_code": 0,
+      "runtime": [
+        "workdir: /Users/test/work/wave91-pr218-rint3ofj/worker-01/output",
+        "model: gpt-6-luna",
+        "provider: openai",
+        "approval: never",
+        "sandbox: workspace-write [workdir, /tmp, $TMPDIR]",
+        "reasoning effort: low",
+        "reasoning summaries: none"
+      ],
+      "actual_inventory": [
+        "integrations/patchboard/apps/server/test/typed-catalog-migration.test.mjs"
+      ],
+      "expected_inventory": [
+        "integrations/patchboard/apps/server/test/typed-catalog-migration.test.mjs"
+      ],
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/typed-catalog-migration.test.mjs",
+          "baseline_hash_match": true,
+          "expected_hash_match": true,
+          "output_hash_match": true,
+          "byte_match": true,
+          "mode_match": true
+        }
+      ],
+      "blockers": [],
+      "passed": true
+    },
+    {
+      "task_id": "wave91-pr218-02",
+      "base": "c8223e22c01c294532201427d327a9b3e0e37089",
+      "exit_code": 0,
+      "runtime": [
+        "workdir: /Users/test/work/wave91-pr218-rint3ofj/worker-02/output",
+        "model: gpt-6-luna",
+        "provider: openai",
+        "approval: never",
+        "sandbox: workspace-write [workdir, /tmp, $TMPDIR]",
+        "reasoning effort: low",
+        "reasoning summaries: none"
+      ],
+      "actual_inventory": [
+        "integrations/patchboard/apps/server/test/typed-record-migration.test.mjs"
+      ],
+      "expected_inventory": [
+        "integrations/patchboard/apps/server/test/typed-record-migration.test.mjs"
+      ],
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/typed-record-migration.test.mjs",
+          "baseline_hash_match": true,
+          "expected_hash_match": true,
+          "output_hash_match": true,
+          "byte_match": true,
+          "mode_match": true
+        }
+      ],
+      "blockers": [],
+      "passed": true
+    },
+    {
+      "task_id": "wave91-pr218-03",
+      "base": "c8223e22c01c294532201427d327a9b3e0e37089",
+      "exit_code": 0,
+      "runtime": [
+        "workdir: /Users/test/work/wave91-pr218-rint3ofj/worker-03/output",
+        "model: gpt-6-luna",
+        "provider: openai",
+        "approval: never",
+        "sandbox: workspace-write [workdir, /tmp, $TMPDIR]",
+        "reasoning effort: low",
+        "reasoning summaries: none"
+      ],
+      "actual_inventory": [
+        "integrations/patchboard/apps/server/test/typed-view-migration.test.mjs"
+      ],
+      "expected_inventory": [
+        "integrations/patchboard/apps/server/test/typed-view-migration.test.mjs"
+      ],
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/typed-view-migration.test.mjs",
+          "baseline_hash_match": true,
+          "expected_hash_match": true,
+          "output_hash_match": true,
+          "byte_match": true,
+          "mode_match": true
+        }
+      ],
+      "blockers": [],
+      "passed": true
+    },
+    {
+      "task_id": "wave91-pr218-04",
+      "base": "c8223e22c01c294532201427d327a9b3e0e37089",
+      "exit_code": 0,
+      "runtime": [
+        "workdir: /Users/test/work/wave91-pr218-rint3ofj/worker-04/output",
+        "model: gpt-6-luna",
+        "provider: openai",
+        "approval: never",
+        "sandbox: workspace-write [workdir, /tmp, $TMPDIR]",
+        "reasoning effort: low",
+        "reasoning summaries: none"
+      ],
+      "inventory": [
+        "integrations/patchboard/apps/server/test/grant-write-drain-workers.test.mjs"
+      ],
+      "baseline_hash_match": true,
+      "expected_hash_match": true,
+      "output_hash_match": true,
+      "byte_match": true,
+      "mode_match": true,
+      "regular_file": true,
+      "no_extra_symlinks": true,
+      "passed": true
+    }
+  ],
+  "candidate_files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/typed-catalog-migration.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "430eeb90d06689a439ce264ff7600e249612823f4658964a2af7457a38e1244e",
+      "expected_sha256": "9baf17454482994031aba064c64bc18ccab277e4311d92f71106351384450e53",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/typed-record-migration.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "216cd1126109d83b401b83858ae30d351261ce2a57da25195e65a116c410f37c",
+      "expected_sha256": "2dc34e58cefe799e5f92b97aa3bc72bf36b2f2bcaaad5f3daccda666d459c8b4",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/typed-view-migration.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "a8b14811ae7773d2bf7292428a213bcf5d3af5330e59c3cebbd44033ac418b69",
+      "expected_sha256": "6bb7a841b27ccd6c556a171cb9fa2ee052b26e747b1cf7053453681ee5435a5e",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/grant-write-drain-workers.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "7ad620be736ff0aa257444ff119c08948518b45b4a80cb92140b95487cb60bff",
+      "expected_sha256": "72c28f015e337fb22bdb62bc8c9f69e6010395315072d44f7f06c5e84f7a4113",
+      "mode": "0644"
+    }
+  ],
+  "runs": {
+    "focused-tests": {
+      "exit_code": 0,
+      "completed": true,
+      "summary": [
+        {
+          "tests": 3,
+          "pass": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0
+        }
+      ],
+      "log": "/Users/test/work/wave91-pr218-rint3ofj/focused-tests.log",
+      "sha256": "2228e58b64ec0c634a9081bbc218d99e69d1206a8cd2584582734fbacaa994a9"
+    },
+    "integration-tests": {
+      "exit_code": 1,
+      "completed": true,
+      "summary": [
+        {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0
+        },
+        {
+          "tests": 285,
+          "pass": 281,
+          "fail": 4,
+          "cancelled": 0,
+          "skipped": 0
+        }
+      ],
+      "log": "/Users/test/work/wave91-pr218-rint3ofj/integration-tests.log",
+      "sha256": "aed5f5ac9ece0786a9f85c1cbd3495757dbfb230634d9851be32758808f6e64c"
+    },
+    "worker-retry-node24": {
+      "exit_code": 0,
+      "completed": true,
+      "summary": [
+        {
+          "tests": 8,
+          "pass": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0
+        }
+      ],
+      "log": "/Users/test/work/wave91-pr218-rint3ofj/worker-retry-node24.log",
+      "sha256": "c185bfc1bf5ccd93fa4bdd891aabf2c818cc19b438c591fc56aa7e50c15dfb62"
+    },
+    "mcp-node24": {
+      "exit_code": 0,
+      "completed": true,
+      "summary": [
+        {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0
+        }
+      ],
+      "log": "/Users/test/work/wave91-pr218-rint3ofj/mcp-node24.log",
+      "sha256": "9d596b0d27b0156a849a65f2e46da226012a5b8ccc7ac6e559353a8e5638094c"
+    },
+    "integration-node24": {
+      "exit_code": 1,
+      "completed": true,
+      "summary": [
+        {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0
+        },
+        {
+          "tests": 285,
+          "pass": 283,
+          "fail": 2,
+          "cancelled": 0,
+          "skipped": 0
+        }
+      ],
+      "log": "/Users/test/work/wave91-pr218-rint3ofj/integration-node24.log",
+      "sha256": "274420d43374490538581a58021cfc94c7553787769c236da5982283b94f17aa"
+    },
+    "integration-node24-r2": {
+      "exit_code": 0,
+      "completed": true,
+      "summary": [
+        {
+          "tests": 2,
+          "pass": 2,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0
+        },
+        {
+          "tests": 285,
+          "pass": 285,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0
+        },
+        {
+          "tests": 6,
+          "pass": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0
+        }
+      ],
+      "log": "/Users/test/work/wave91-pr218-rint3ofj/integration-node24-r2.log",
+      "sha256": "89bc6b47f4664ac39ce299bd1cb3186c95aa5dd0f342027e127d0b887e3ff2fc"
+    }
+  },
+  "first_failure": "Node26 barrier timeout followed by Jazz closed cascade",
+  "second_failure": "Node24 null B lease after shared admission exceeded 60s TTL; parent suite also fails",
+  "correction": "Fresh admission per authenticated request; preserve original receipt for denial/replay; explicitly assert expired receipt cannot create lease. Production authorization unchanged.",
+  "hosted_ci_requalified": false,
+  "required_integration_passed": true,
+  "qualified_commit": "af9c72837fc18abc67b3f75dc663c66aa23f55e3",
+  "qualified_tree": "258cd35d81d76caf5f25e9f8c98a73ef61c879ec",
+  "local_branch": "feat/wave91-pr218-qualification"
+}

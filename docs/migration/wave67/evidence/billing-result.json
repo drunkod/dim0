@@ -1,0 +1,10 @@
+{
+  "enabledFreeQuota": 5,
+  "deniedSixthStatus": 402,
+  "independentAccountBoards": 1,
+  "foreignSummaryDenied": 403,
+  "readOnlyDeletionPreview": true,
+  "disabledOSSBoards": 6,
+  "paidProviderInvoked": false,
+  "destructiveAccountDeletionInvoked": false
+}

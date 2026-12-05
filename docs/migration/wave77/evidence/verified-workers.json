@@ -1,0 +1,161 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-run-identity",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/src/assistant-managed-model-route.ts",
+          "sha256": "47670f26b5d99a963d74fb1dd37324f0882e09b19ece5ac7973f5b6e09f65dae"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/assistant-managed-model-route.test.mjs",
+          "sha256": "ca30399aec58025e3dbfb8175ac643fb2ef8a15b3b61db026b0fc28584e65ca4"
+        }
+      ]
+    },
+    {
+      "name": "02-disposable-store",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave77-usage-store.ts",
+          "sha256": "0c185946a6e328127987c4738756b042feff2a269e486f84997857bc15460c00"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/assistant-usage-store.test.mjs",
+          "sha256": "ff95e9f9d2242c19654e34d57d7d029e52463de3389767ceb332d2c70826927d"
+        }
+      ]
+    },
+    {
+      "name": "03-admission-transaction",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave77-durable-meter.ts",
+          "sha256": "4c0c59e122f53e5c30c59a1b086231c2403b909f3af127f1beeb0c636b02e51e"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/assistant-usage-admission.test.mjs",
+          "sha256": "bf249d57c81b019ea6a7ec39308bf281ed9296120961f7e06f26aef093f05c0a"
+        }
+      ]
+    },
+    {
+      "name": "04-clock-expiry",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave77-usage-clock.ts",
+          "sha256": "38320ecd0ac70b021a692bac0cadd85394c63fabfb4251bd561375724353a98d"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/assistant-usage-clock.test.mjs",
+          "sha256": "fba82dbbc42a8ecc532d09abbdc03027ea71375ad7fb109f71d7185678d68b75"
+        }
+      ]
+    },
+    {
+      "name": "05-injected-metered-port",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave77-metered-port.ts",
+          "sha256": "2d54fde8493c41c6b4b2f251e3253f042749ff6f9e264461e9cf1021ca97dd64"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/assistant-usage-transport.test.mjs",
+          "sha256": "64c3bd8352436086ce0cf7d528bc525a37ddbd6d07f37325999a65f665769f5e"
+        }
+      ]
+    },
+    {
+      "name": "06-same-run-race",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave77-usage-worker.mjs",
+          "sha256": "0cd9685d4c0545dcb36f0e0f999e8d5e1e1c0964e443a87e42ec28a1347b81db"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave77-usage-race.mjs",
+          "sha256": "67f096982d2fcd877b84e7cc427f4a49621b1716d7bca21f897ecd11862044af"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/assistant-usage-same-run-race.test.mjs",
+          "sha256": "2e445330a513edb6f536bec216a62272042c83791dcca3eac99dc5e08724b64d"
+        }
+      ]
+    },
+    {
+      "name": "07-last-allowance-race",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/assistant-usage-last-allowance.test.mjs",
+          "sha256": "11f91d1ba97cb9441f6225e509484b3621a4cf959b39a350f5b0567bfdf889bc"
+        }
+      ]
+    },
+    {
+      "name": "08-client-run-lifetime",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-managed-model.ts",
+          "sha256": "c726bde0b47c2519866a946243995d46f6c23c5501bcc9e50e128fcac3ec12b7"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-managed-model.test.ts",
+          "sha256": "ee4499e67853f22b43316db1814ef60b41cac1a344f5c7b042368c6f7d49860d"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave76-managed-denial-proof.mjs",
+          "sha256": "59b1caddefe6fc5919871ea06789b419dcd3bbaa63b517f51b83b11f0089ee0f"
+        }
+      ]
+    },
+    {
+      "name": "09-interrupted-dispatch",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/account-managed-usage-interruption.test.mjs",
+          "sha256": "d12467af414fbd40fe087c8fb5cba06baf50a99fefd45685ad7f91526abc2754"
+        }
+      ]
+    },
+    {
+      "name": "10-qualification-hand-in",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/package.json",
+          "sha256": "94400bb23efbb0befccd9b0031e3a4840c6a2a39f03c39811ff9133e60ab736e"
+        },
+        {
+          "path": "docs/migration/wave77/contract.md",
+          "sha256": "3d6d3e3e4ecda5be51f803b469b7271727d3e5b7056d9d0b71b19cc9ee77f6a9"
+        },
+        {
+          "path": "docs/migration/wave77/release-comparison.md",
+          "sha256": "3ef6ed7a3c7826a65af4dfa4eec560cf806a0e74cde7d84abb426a2bc2c28ba4"
+        }
+      ]
+    }
+  ],
+  "verifiedOutputs": 21
+}

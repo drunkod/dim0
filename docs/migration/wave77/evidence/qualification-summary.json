@@ -1,0 +1,50 @@
+{
+  "baseline": "5e7ddc37b15fb5157ae3b7e2479417298f409f57",
+  "testedCommit": "cf515c51e86f915259f65d9f18111ca352ad893f",
+  "testedTree": "0143b9f2532762fe89c5b6e93914021ebc536098",
+  "exitCodes": {
+    "focused-server": 0,
+    "server-typecheck": 0,
+    "fixture-typecheck": 0,
+    "frontend-typecheck-final": 0,
+    "frontend-lint-final": 0,
+    "frontend-tests-final": 0,
+    "helium": 0,
+    "cross-process-isolated": 0,
+    "full-integration-final": 0
+  },
+  "firstIntegration": {
+    "commit": "0690e5d24ca5e55f992ace726973a932d0e32881",
+    "tree": "7168dc8bcc54ff5b4692445f9a462c0ee096e742",
+    "exit": 1,
+    "schemaPassed": 2,
+    "serverPassed": 322,
+    "serverTests": 323,
+    "mcpNotReached": true,
+    "failure": "account-cross-process.test.mjs:163:12 EOF observed before SQLite settlement; 1 !== 0",
+    "logSha256": "46868b299d842041ea32a521df93b3d9b87eec89ffb4651bee8374e3aa7f8f48"
+  },
+  "finalIntegration": {
+    "schema": 2,
+    "server": 323,
+    "mcp": 6,
+    "total": 331,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "logSha256": "503c7dbf4444bb28ae5747fe8f53e8c4022c8bda3f43f9f65390cf8b99b1115f"
+  },
+  "focusedServer": 19,
+  "focusedServerCommit": "0690e5d24ca5e55f992ace726973a932d0e32881",
+  "focusedFrontend": 37,
+  "focusedFrontendCommit": "1bdb17c03cda8b67f57edc93828d195ff92d1a6e",
+  "initialFrontendExit": 1,
+  "isolatedExistingCrossProcessExit": 0,
+  "executorLaunches": 12,
+  "verifiedExecutors": 12,
+  "verifiedWorkerOutputs": 23,
+  "distinctFinalPaths": 22,
+  "liveManagedProvider": false,
+  "productionDeletionEnabled": false,
+  "publicationApproved": false
+}

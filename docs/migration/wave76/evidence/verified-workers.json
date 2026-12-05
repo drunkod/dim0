@@ -1,0 +1,159 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-real-ingress-regression",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/account-managed-unbound-ingress.test.mjs",
+          "sha256": "ae72e7011898b8910fd7e205a13f4063d0deeed1e9e9a777c4f99212bec43962"
+        }
+      ]
+    },
+    {
+      "name": "02-unbound-proof",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/src/assistant-managed-model-route.ts",
+          "sha256": "c87faa04b3ba62e17a3a08a096434f51c267005a729abe791bb98f9482a20cb2"
+        }
+      ]
+    },
+    {
+      "name": "03-exact-settlement",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/src/account-adapters/account-native-work.ts",
+          "sha256": "0eae9d6e538bc31ef70525a6bbdc11c5ca4f68fffaa59cfc14f0cbde60ccd06e"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/private-board-routes.ts",
+          "sha256": "795ed633450dd749bef987e280dcee8e984a8064e9138b9d7d406ab522bf3e75"
+        }
+      ]
+    },
+    {
+      "name": "04-two-account-lease-proof",
+      "exit": 0,
+      "verified": false,
+      "reason": "Unlisted /usr/bin/pwd failed (127); no output. Reissued unchanged bytes in packet 11."
+    },
+    {
+      "name": "05-entitlement-trace",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "docs/migration/wave76/contract.md",
+          "sha256": "9d0404f676cc0bcfc3bec16364402e9fded2b5e833226bbed4f684d99b0f3560"
+        }
+      ]
+    },
+    {
+      "name": "06-synthetic-policy",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave76-managed-policy.ts",
+          "sha256": "889a5d5fc7f05231b8efaf9b03ebca478b298cfbe4aa1e460ba5767002eab6b1"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/assistant-managed-policy.test.mjs",
+          "sha256": "b4445b18e1d640ba48f5fe41f38233d72033ec58575048e0ec5aa3ee5956abbe"
+        }
+      ]
+    },
+    {
+      "name": "07-synthetic-meter",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave76-managed-meter.ts",
+          "sha256": "f624c9bb9339af8a296a124a37a6fd0f7932259fcca54057d0547836f28221dc"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/assistant-managed-meter.test.mjs",
+          "sha256": "7c236c5a086088bf7a85af76d39f9ed76026fe4538ab37814675ae473a5996da"
+        }
+      ]
+    },
+    {
+      "name": "08-managed-denial-journey",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-managed-model.ts",
+          "sha256": "359cb650a5ec581ec309a14d8c1652a55d7bd23afa44ded24cd237e0b3a1d5f2"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-board-assistant.tsx",
+          "sha256": "226e140c467ae0024844c9ef8ee86208626d9e3a5e7f04698eab92acc84fba10"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-global-chat-screen.tsx",
+          "sha256": "601cd28d5deee1c0bf67b286e5fd41c3d80e8ae732d13fef789746d28f7d22db"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-managed-model.test.ts",
+          "sha256": "c8a81ea9ba75aa821ce1f3c0fc22721db458bac8fc75776cf4d9989ed45541e6"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave76-managed-denial-proof.mjs",
+          "sha256": "545ecad25975326f1e1c7f89093ae253136149b738cea548c69d74e76cadb9b3"
+        }
+      ]
+    },
+    {
+      "name": "09-qualification",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+          "sha256": "695e402b9da49db2a7c466f0d346123c27fab69106ed5810dd0dd8ec8a27701f"
+        },
+        {
+          "path": "integrations/patchboard/package.json",
+          "sha256": "7abb30e5937abc44a464c265ead1a75e4cc1611984799d7a3270bd819ec5b05f"
+        },
+        {
+          "path": "webui/src/i18n/locales/ru.json",
+          "sha256": "1f887644704559e4b4fbb136edbf1c0eb42816ee5a08a277dc7c25c00ce13067"
+        }
+      ]
+    },
+    {
+      "name": "10-release-comparison",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "docs/migration/wave76/release-comparison.md",
+          "sha256": "6a87593825158459daa1b3b9b3733d903b955b6c1d1b29e172936506f7da47bc"
+        }
+      ]
+    },
+    {
+      "name": "11-reissue-lease-proof",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/account-managed-lease-settlement.test.mjs",
+          "sha256": "21e614fab126cf5eeb955256da9b68a83cfed948b7d081bac384dc867ef64623"
+        }
+      ]
+    }
+  ],
+  "verifiedOutputs": 19
+}

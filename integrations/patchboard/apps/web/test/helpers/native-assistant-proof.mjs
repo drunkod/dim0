@@ -752,7 +752,51 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   assert.equal(docRead.status,200)
   assert.equal(docRead.body.version,2)
   assert.deepEqual(docRead.body,await call("get_canvas_entity",{entity_id:doc.id}))
-  console.log("NATIVE_DOCUMENT_PARITY_PASS",JSON.stringify({actualMarkdownUpload:true,independentViewerMcp:true,exactCitations:true,ownerReload:true,version:2,documentVersion:2,replayed:true}))
+  // Wave92: reload both signed-in browser sessions after replacement,
+  // then prove native retrieval (not merely metadata) still matches MCP.
+  await viewer.page.reload({waitUntil:"load"})
+  const reloadedViewer=await api(viewer.page,"canvas/entity?board_id="+board+"&entity_id="+doc.id)
+  assert.equal(reloadedViewer.status,200)
+  assert.deepEqual(reloadedViewer.body,docRead.body)
+  await page.reload({waitUntil:"load"})
+  await ensureStyled(page)
+  await page.locator('[data-coachmark="ai-island"]').getByRole("button",{name:"Open full chat",exact:true}).click()
+  await expect(page.getByRole("log")).toContainText("Document citation parity complete.")
+  await page.getByRole("button",{name:"Model settings",exact:true}).click()
+  await expect(page.getByLabel("Provider API key")).toHaveValue("")
+  await page.getByLabel("Model ID",{exact:true}).fill("fixture-model")
+  await page.getByLabel("Provider API key").fill("synthetic-test-key")
+  await page.getByRole("button",{name:"Done",exact:true}).click()
+  let reloadTurn=0
+  await page.unroute("https://api.openai.com/v1/chat/completions")
+  await page.route("https://api.openai.com/v1/chat/completions",async route=>{
+    const model=route.request().postDataJSON()
+    if(await fulfillContextSummary(route,model))return
+    assert.deepEqual(model.tools.map(t=>t.function.name).sort(),nativeTools)
+    let delta
+    if(reloadTurn===0){
+      delta={tool_calls:[{index:0,id:"wave92-current",type:"function",function:{name:"doc_search",arguments:JSON.stringify({query:"lighthouse"})}}]}
+    }else if(reloadTurn===1){
+      const citation=await readDoc("lighthouse")
+      assert.deepEqual(JSON.parse(model.messages.at(-1).content),citation)
+      assert.deepEqual(citation.results,[{docId:doc.id,docTitle:replacement.title,chunkId:doc.id+"#0",text:replacement.markdown,documentVersion:2,entityVersion:2}])
+      delta={tool_calls:[{index:0,id:"wave92-obsolete",type:"function",function:{name:"doc_search",arguments:JSON.stringify({query:"quasar"})}}]}
+    }else if(reloadTurn===2){
+      const obsolete=await readDoc("quasar")
+      assert.deepEqual(obsolete.results,[])
+      assert.deepEqual(JSON.parse(model.messages.at(-1).content),obsolete)
+      delta={content:"Wave92 post-replacement citation verified."}
+    }else throw new Error("Unexpected post-replacement model turn")
+    reloadTurn++
+    await route.fulfill({contentType:"text/event-stream",body:"data: "+JSON.stringify({choices:[{delta}]})+"\n\ndata: [DONE]\n\n"})
+  })
+  await page.getByLabel("Ask this board").fill("Recheck both document terms after reload")
+  await page.getByRole("button",{name:"Send",exact:true}).click()
+  await expect(page.getByRole("log")).toContainText("Wave92 post-replacement citation verified.",{timeout:30000})
+  assert.equal(reloadTurn,3)
+  assert.deepEqual(await call("get_canvas_entity",{entity_id:doc.id}),docRead.body)
+  console.log("WAVE92_DOCUMENT_RELOAD_PASS",JSON.stringify({id:doc.id,version:2,documentVersion:2,ownerReload:true,independentViewerReload:true,nativeMcpCitationEquality:true,obsoleteNativeMcpTermAbsent:true}))
+  console.log("NATIVE_DOCUMENT_PARITY_PASS",JSON.stringify({actualMarkdownUpload:true,independentViewerMcp:true,exactCitations:true,ownerReload:true,postReplacementReload:true,version:2,documentVersion:2,replayed:true}))
   const formatId=randomUUID()
   const original=await call("write_note",{id:formatId,title:"Format parity",markdown:"Preserve this content",note_type:"sheet",x:300,y:400})
   const formatInput={entity_id:formatId,expected_version:1,request_id:randomUUID(),

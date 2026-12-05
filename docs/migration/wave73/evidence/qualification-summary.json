@@ -1,0 +1,39 @@
+{
+  "sourceCommit": "c89e733de186580a701da482183fc2d7c78e7c7a",
+  "sourceTree": "7ba902621d965d447e513ec60911a04834b41b7b",
+  "baselineNestedTests": {
+    "passed": 0,
+    "failed": 4
+  },
+  "revisionTests": {
+    "passed": 28,
+    "failed": 0
+  },
+  "folderNeighborTests": {
+    "passed": 6,
+    "failed": 0
+  },
+  "frontendBoardToolsTests": {
+    "passed": 13,
+    "failed": 0
+  },
+  "exitCodes": {
+    "clean-typecheck": 0,
+    "frontend-lint": 0,
+    "server-typecheck": 0,
+    "board-tools-tests": 0,
+    "folder-neighbor-tests": 0,
+    "clean-vite-build": 0
+  },
+  "productionViteBuild": true,
+  "frontendNode": "22.23.2",
+  "workers": {
+    "launched": 3,
+    "verified": 3,
+    "files": 5
+  },
+  "fullIntegrationRerun": false,
+  "freshHeliumJourney": false,
+  "freshExternalMcpJourney": false,
+  "published": false
+}

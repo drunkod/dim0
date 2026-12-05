@@ -52,6 +52,7 @@ async function post<T>(path:string,command:unknown):Promise<T>{
   const response=await fetch("/patchboard-private/api/boards/adopt"+path,{method:"POST",credentials:"same-origin",cache:"no-store",
     headers:{"content-type":"application/json"},body:JSON.stringify(command)})
   if(!response.ok){
+    if(response.status===402)throw new Error("Synced-board limit reached. Your local board and pending sync are retained.")
     if(response.status===403||response.status===409)
       throw new Error("The server rejected this pending sync (HTTP "+response.status+"). Your local board and journal are retained; do not delete or rename it. Check account access or board status before resuming.")
     throw new Error("Sync not confirmed (HTTP "+response.status+"). Your local data and pending request are retained. Resume sync with the same account.")

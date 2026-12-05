@@ -1,0 +1,21 @@
+{
+  "task_id": "wave93-10",
+  "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave93-board-full-chat-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "9c276ec9c3b691f3d693797851b954a49033b63857bba997c878f1b980cc207b",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "8e5bda5ecd3538eb550ac7c71c095d13a28b4796681ba92557f0c9357d96f59a",
+      "expected_sha256": "5934e7e6407d878ae15a2348ab086ae437d6a7e1fed5b17487c070dc2433bd9f",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

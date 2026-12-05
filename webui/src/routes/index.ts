@@ -26,6 +26,7 @@ import { DashboardScreen } from "@/features/board/screens/dashboard-screen"
 import { NotFoundPage } from "@/components/not-found"
 import { SettingsScreen } from "@/features/user-settings/screens/settings-screen"
 import { BillingScreen } from "@/features/user-settings/screens/billing-screen"
+import {JazzBillingScreen} from "@/features/user-settings/screens/jazz-billing-screen"
 import { VerifyEmailPage } from "@/features/signin/screens/verify-email"
 import { ForgotPasswordPage } from "@/features/signin/screens/forgot-password"
 import { ResetPasswordPage } from "@/features/signin/screens/reset-password"
@@ -241,6 +242,15 @@ const boardRoute = createRoute({
   component: BoardScreen,
 })
 
+// Board-scoped full-page conversation. Keep BoardView/canvas/controller
+// mounted, so the exact board tool scope and current transcript are shared.
+export const BoardChatUrl = "/boards/$id/chats/$threadId"
+const boardChatRoute = createRoute({
+  getParentRoute: () => boardRoute,
+  path: "/chats/$threadId",
+  component: () => null,
+})
+
 // /boards/:id/sheets/:noteId — child of boardRoute. The component is
 // intentionally null: BoardScreen reads URL state via
 // `useActiveSurfaceFromUrl` and mounts the panel itself.
@@ -331,8 +341,9 @@ export const SettingsBillingUrl = "/settings/billing"
 const settingsBillingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: SettingsBillingUrl,
-  beforeLoad: requireVerifiedAuth,
-  component: BillingScreen,
+  beforeLoad: requireBoardAuth,
+  errorComponent: import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? JazzSessionUnavailable : undefined,
+  component: import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? JazzBillingScreen : BillingScreen,
 })
 
 export const InstallUrl = "/install"
@@ -451,7 +462,8 @@ const routeTree = rootRoute.addChildren([
   homeRoute,
   chatsIndexRoute.addChildren([chatRoute]),
   dashboardRoute,
-  boardRoute.addChildren([sheetRoute, codeSandboxRoute, widgetRoute, miniAppRoute, appletRoute]),
+  boardRoute.addChildren([sheetRoute, codeSandboxRoute, widgetRoute, miniAppRoute, appletRoute,
+    ...(import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? [boardChatRoute] : [])]),
   subscriptionsRoute,
   newsfeedsRoute,
   newsfeedDetailRoute,

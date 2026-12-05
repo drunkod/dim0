@@ -77,7 +77,7 @@ const DocumentUploadDialogBody = ({
     }
 
     const documentCount = store.getAllNodes().filter((n) => n.type === "document").length
-    if (isNodeTypeAtLimit("document", userPlan, documentCount)) {
+    if (!jazzProfile && isNodeTypeAtLimit("document", userPlan, documentCount)) {
       toast.error(
         `You've reached this board's document limit (${nodeLimitFor("document", userPlan)}). ` +
         `Upgrade for more.`,
@@ -116,7 +116,7 @@ const DocumentUploadDialogBody = ({
       // Do not log provider credentials or document text.
       window.clearInterval(timer)
       toast.dismiss(id)
-      toast.error(jazz && err instanceof Error ? err.message : `Failed to parse document. (${formatElapsed()})`, {
+      toast.error(jazz && err instanceof Error ? (err.message.includes("DOCUMENT_LIMIT_REACHED")?t("DOCUMENT_LIMIT_REACHED"):err.message) : `Failed to parse document. (${formatElapsed()})`, {
         icon: <ErrorIcon />,
         duration: 4000,
       })

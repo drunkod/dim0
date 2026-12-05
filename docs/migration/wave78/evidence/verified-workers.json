@@ -1,0 +1,163 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-durable-turn-origin",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/use-jazz-managed-turn-recovery.ts",
+          "sha256": "f9b1b8be915482a22b15cb7dfcb99a5db26f3ca19164814823f0ce888cd0e967"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-managed-turn-origin.ts",
+          "sha256": "6f8f003fa0efc476aeffd02694bb1dec91ba611d7be49de28b971e794c64d0c6"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-managed-turn-origin.test.ts",
+          "sha256": "d345d5b60d1ac108ad1d6e71854fe76c389a5b8c67df085033be367c2ad48bf6"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/use-jazz-managed-turn-recovery.test.ts",
+          "sha256": "f27ed399a3f3b57397bc041988ec6121cbb707de9d9a36830c9b2676a0e5b1f4"
+        }
+      ]
+    },
+    {
+      "name": "02-managed-client",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-managed-model.ts",
+          "sha256": "c9945f27dac5892ebeff76c6e512c03349deb4e9eca44c6ade7a462d39673ac6"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-managed-model.test.ts",
+          "sha256": "941def9669f6275cc5e1d5a4672b74c40bb651bc8b84e1e904b2080e9390fdf6"
+        }
+      ]
+    },
+    {
+      "name": "03-board-origin-recovery",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-board-assistant.tsx",
+          "sha256": "15e2f88fb1412005877de35332de465f630368809e1491284c42a7f71a53bdee"
+        }
+      ]
+    },
+    {
+      "name": "04-global-origin-recovery",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-global-chat-screen.tsx",
+          "sha256": "bdce1050cf9a1e2a4043a90de47214670feb768f1b98fc33271a5ac19d8a2a29"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-global-turn.ts",
+          "sha256": "31f4268976f9f05b8ef4681029838cc4f3c7ce68163b85ea3a06c904bc1ba6fa"
+        }
+      ]
+    },
+    {
+      "name": "05-browser-restart",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave78-managed-restart-proof.mjs",
+          "sha256": "a5a2a92244ee19bc1b24e58c05cca7351d39047fb5e9f92e829969fa7653ffc2"
+        }
+      ]
+    },
+    {
+      "name": "06-baseline-quota-refusal",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/account-managed-quota-refusal.test.mjs",
+          "sha256": "aec1fa771fc4be1d4a40c9b6739337f8d04afe3fc34fb9a74baf464191c3b307"
+        }
+      ]
+    },
+    {
+      "name": "07-structured-admission",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave77-metered-port.ts",
+          "sha256": "51682fe7e3a40825b8707a52e6819a5fabad9cd185c6553f017e032188d53646"
+        }
+      ]
+    },
+    {
+      "name": "08-exact-quota-lease",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/src/assistant-managed-model-route.ts",
+          "sha256": "f6f3ac513b84b755b2171ff971781f8d7f3a0e6ddcee83343af25f86b98f6d92"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/account-adapters/account-native-work.ts",
+          "sha256": "2e8ef3c101f8d85abc56b06db5010ac72e261ec77fb8216525a759814bbd194e"
+        }
+      ]
+    },
+    {
+      "name": "09-two-account-regression",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/account-managed-quota-proof.test.mjs",
+          "sha256": "cc247a6f3b40e6693158b72e37948013ba743552bee6cb6d00b3eb1760c17cd1"
+        }
+      ]
+    },
+    {
+      "name": "10-qualification-hand-in",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/package.json",
+          "sha256": "caf2f14c5c3b29cc3fcb933c598bc4bf4300e6f9fd1176756030974cd664e6da"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+          "sha256": "a2190b247232f012019d6cba87a3ce240b78e2a045a35d29c98798bdd90144a9"
+        },
+        {
+          "path": "webui/src/i18n/locales/ru.json",
+          "sha256": "7cc245208f56e8c0b1d69bc550a5a0e5e81e946bbb7d14502b655c90f141ecc4"
+        },
+        {
+          "path": "docs/migration/wave78/contract.md",
+          "sha256": "6d5668de709fad254faa378884fe9ffbf036645f917c42a9ca6986355e267583"
+        },
+        {
+          "path": "docs/migration/wave78/release-comparison.md",
+          "sha256": "69229814e19b2b83615f5d4f98c1e1e5b64041f5cfc9f2de8e58a00de9943da3"
+        }
+      ]
+    }
+  ],
+  "verifiedOutputs": 20,
+  "integratorDocumentationNormalization": {
+    "path": "docs/migration/wave78/contract.md",
+    "change": "one trailing space removed to satisfy git diff --check; all runtime/test files byte-exact",
+    "workerSha256": "6d5668de709fad254faa378884fe9ffbf036645f917c42a9ca6986355e267583",
+    "integratedSha256": "e639644448d146d93c10393051994a587db41603a2230f9e31e1c6264b7ebd93"
+  }
+}

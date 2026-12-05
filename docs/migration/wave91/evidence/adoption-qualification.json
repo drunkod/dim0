@@ -1,0 +1,31 @@
+{
+  "base_revision": "acfb18ad5f572f970501ee3ff4b96aaa82536fd1",
+  "qualified_source_tree_before_docs": "7beb502d1e84d3b6bf3d35cba530ba2be025c964",
+  "browser": "installed Helium",
+  "command": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave91-independent-adoption --helium",
+  "exit": 0,
+  "journeys": [
+    {
+      "name": "three-root manual UI promotion move with independent Viewer and MCP",
+      "passed": true
+    }
+  ],
+  "original_workers": 2,
+  "corrective_workers": 2,
+  "verified_outputs": 2,
+  "rejected_outputs": 2,
+  "production_changes": false,
+  "full_integration_rerun": false,
+  "screenshots": {
+    "wave89-manual-move-0-synced.png": "a34c0ccc95db9fbd13a9ac255087113ed1cca965918f7f4e8383210a32e3a95f",
+    "wave89-manual-move-1-synced.png": "56c55add176b8ce54e74298dd833edcf5f1bb6906d13faf4ae7946f66a2b8f06",
+    "wave89-manual-move-2-synced.png": "041af2d8ca9388ea4b78bf874b89df27594b58c417c157965254abf6c31815e4",
+    "wave89-move-confirmation.png": "5e2d254e8354bf21dc3de8b81f3abed94ea9737bfe2addaed60304e15199975a",
+    "wave89-selected-c.png": "6c134c1345fa231a1d60071aa3b9192d9381bee2c5b5754c7d4df7e1e78c49a9",
+    "wave91-independent-viewer-0.png": "f8ba427ba9e4ca4d2b910f5c322f16d2969f4b6a8b9bbdda6b660b66565f29f0",
+    "wave91-independent-viewer-1.png": "77f55aa714b4d928f4cfdcba8a53577b8134314c4cd7f6da7e4776f4f2e70e84",
+    "wave91-independent-viewer-2.png": "d0bf8af5ae171995a634b044a2525a56a5af62a3dc70477cbbcce6bd30cf65d2"
+  },
+  "log_sha256": "5a02abadf8994f180de38f31b6674563dd42e391379b185949c960f8be68417f",
+  "result_sha256": "58f3680c80f97ebbf8287338b757a8c09b7a3c272bd88aa1d0363c9e6581b5ec"
+}

@@ -313,6 +313,7 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
   useJazzCanvasSync(store, boardId, jazzEnabled, rootId ?? null, {
     isCurrentScope: jazzCreation.isCurrentScope,
     onContents: items => useBoardAppStore.getState().setJazzBreadcrumbItems(items),
+    onQuotaOutside: counts => useBoardAppStore.getState().setJazzQuotaOutside(counts),
     onConnection: status => useBoardAppStore.getState().setJazzConnection(status),
     onRole: (role) => {
       if (role === null) {
@@ -383,7 +384,7 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
   useJazzPresence(store, boardId ?? null, rootId ?? null, jazzEnabled && ready)
 
   const { handleCreateDrag, beginCreateDrag, cancelCreateDrag } = useCreateHandlers(
-    store, boardId, rootId, styleMemory, jazzEnabled ? jazzCreation.canCreateNow : undefined,
+    store, boardId, rootId, styleMemory, jazzEnabled ? jazzCreation.canCreateNow : undefined, local,
   )
   // Recompute every render — NOT memoized on `styleMemory`. The memory
   // object is intentionally identity-stable for its whole lifetime, so a

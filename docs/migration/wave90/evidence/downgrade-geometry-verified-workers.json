@@ -1,0 +1,40 @@
+[
+  {
+    "task_id": "wave90-downgrade-geometry-01",
+    "base_revision": "c5da1183349a44aff9c3e05f10d2876a7772832c",
+    "exit": 0,
+    "model": "gpt-6-luna",
+    "reasoning": "low",
+    "sandbox": "workspace-write",
+    "actual_inventory": [
+      "integrations/patchboard/apps/web/test/helpers/wave89-ordered-sequence-proof.mjs"
+    ],
+    "expected_inventory": [
+      "integrations/patchboard/apps/web/test/helpers/wave89-ordered-sequence-proof.mjs"
+    ],
+    "checksums_match": true,
+    "byte_match": true,
+    "unauthorized_changes": false,
+    "ownership_conflicts": false,
+    "passed": true
+  },
+  {
+    "task_id": "wave90-downgrade-geometry-02",
+    "base_revision": "c5da1183349a44aff9c3e05f10d2876a7772832c",
+    "exit": 0,
+    "model": "gpt-6-luna",
+    "reasoning": "low",
+    "sandbox": "workspace-write",
+    "actual_inventory": [
+      "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs"
+    ],
+    "expected_inventory": [
+      "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs"
+    ],
+    "checksums_match": true,
+    "byte_match": true,
+    "unauthorized_changes": false,
+    "ownership_conflicts": false,
+    "passed": true
+  }
+]

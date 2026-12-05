@@ -1,0 +1,5 @@
+00a4942ee9a388a664921f48f8229d7f095478422c0492ecd17fdb25a8dfb22b  output/webui/src/features/agent/jazz/jazz-managed-model-settings.tsx
+8927100fa1726c9e9d0b172d1f2e4484a5126fe2033bec590b54e8455bb7af59  output/webui/src/features/agent/jazz/use-jazz-managed-models.ts
+ffa227d7895b57bf6f6daf2fc1b559a3dc3f026eee39959b40134c1c22c1b664  output/webui/src/features/agent/jazz/jazz-board-assistant.tsx
+380798a3f822662c8440d74f3dda627f4841241d36d18a1f228ada4315742c3a  output/webui/src/features/agent/jazz/jazz-global-chat-screen.tsx
+14c9d61ff4ad6d1771d3a6eb91835c835ab3fdb0c94c7f86839a3b7c78636870  output/webui/src/features/newsfeed/components/newsletter-board-actions.tsx

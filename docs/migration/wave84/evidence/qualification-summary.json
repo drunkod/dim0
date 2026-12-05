@@ -1,0 +1,188 @@
+{
+  "baseline": "2087d458ff00547d5b1f9f43941525e8b97fc844",
+  "source": "cfdd2e1bcadd1f8b3d51f3ac8bf7c961118de1fd",
+  "tree": "6997e71c7d7cfe3fd25b28d742c3c689dbe18686",
+  "focusedRevision": [
+    "cfdd2e1bcadd1f8b3d51f3ac8bf7c961118de1fd",
+    "6997e71c7d7cfe3fd25b28d742c3c689dbe18686"
+  ],
+  "requiredIntegrationRevision": [
+    "cfdd2e1bcadd1f8b3d51f3ac8bf7c961118de1fd",
+    "6997e71c7d7cfe3fd25b28d742c3c689dbe18686"
+  ],
+  "firstBrowserRevision": [
+    "cfdd2e1bcadd1f8b3d51f3ac8bf7c961118de1fd",
+    "6997e71c7d7cfe3fd25b28d742c3c689dbe18686"
+  ],
+  "workers": 10,
+  "originalWorkers": 10,
+  "correctiveWorkers": 0,
+  "verifiedOutputs": 18,
+  "distinctFinalPaths": 18,
+  "requiredIntegration": {
+    "counts": [
+      2,
+      340,
+      6
+    ],
+    "passes": [
+      2,
+      340,
+      6
+    ],
+    "fail": [
+      0,
+      0,
+      0
+    ],
+    "skipped": [
+      0,
+      0,
+      0
+    ],
+    "cancelled": [
+      0,
+      0,
+      0
+    ],
+    "exit": 0,
+    "green": true
+  },
+  "focusedFrontend": {
+    "passed": 193,
+    "skipped": 1,
+    "failed": 0
+  },
+  "frontendTypecheck": true,
+  "targetedLint": true,
+  "serverTypecheck": true,
+  "focusedServer": 14,
+  "browserAttempts": [
+    {
+      "directory": "browser-evidence",
+      "journeys": [
+        {
+          "name": "multi-folder adoption",
+          "passed": true
+        },
+        {
+          "name": "offline title and body",
+          "passed": true
+        },
+        {
+          "name": "Wave83 four-child compatibility",
+          "passed": true
+        },
+        {
+          "name": "Wave83 title-only compatibility",
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "browserOutcomes": {
+    "multi-folder adoption": true,
+    "offline title and body": true,
+    "Wave83 four-child compatibility": true,
+    "Wave83 title-only compatibility": true
+  },
+  "logs": {
+    "baseline-reproduction": {
+      "sha256": "4660e9528eb79ea676d4d7229db3338444d76e19db9ae232f4a8449a559575be",
+      "bytes": 291,
+      "exit": null
+    },
+    "browser": {
+      "sha256": "859615fa867757148a4659c2f30c7952433246900d47677598b4fb4c515712ab",
+      "bytes": 4268,
+      "exit": 0
+    },
+    "frontend-first": {
+      "sha256": "041d81c4ccfae5063d18ffadb83e7e0c1922edabe9daf09fd5e165205b6f0264",
+      "bytes": 2980,
+      "exit": 0
+    },
+    "integration-first": {
+      "sha256": "ddc49e764d3da1986d1891d77d915e9e29e66bd022ad6476110e6c677d9bd114",
+      "bytes": 130503,
+      "exit": 1
+    },
+    "integration": {
+      "sha256": "5a8bd2187a74422d1d3d1bcf98227ea6271eabaaa6c3fa0b3f2d2b93a9f450a6",
+      "bytes": 130329,
+      "exit": 0
+    },
+    "lint-first": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "exit": 0
+    },
+    "server-focused-first": {
+      "sha256": "7c2a87d8e32f654590532e729fc683a3e5465bff795e55373965ffac25a1865b",
+      "bytes": 4771,
+      "exit": 0
+    },
+    "server-tsc": {
+      "sha256": "8366207267355d3e3d5bf3bf6e8c94c5f93f6078c34f08973fa2b38cdda6cc92",
+      "bytes": 15,
+      "exit": 0
+    },
+    "tsc-first": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "exit": 0
+    }
+  },
+  "hostedReadOnly": {
+    "openIssues": 23,
+    "prs": [
+      {
+        "number": 216,
+        "head": "97cc3c6b3d1d9672b4dc8af8ad180c35d43a6fc6",
+        "mergeState": "CLEAN",
+        "draft": true,
+        "base": "main",
+        "passed": 76,
+        "total": 76
+      },
+      {
+        "number": 217,
+        "head": "e7326d46ef260717c384f8957f5775c5f9e8e614",
+        "mergeState": "CLEAN",
+        "draft": true,
+        "base": "feat/wave67-billing-deletion-contract",
+        "passed": 71,
+        "total": 71
+      },
+      {
+        "number": 218,
+        "head": "c8223e22c01c294532201427d327a9b3e0e37089",
+        "mergeState": "UNSTABLE",
+        "draft": true,
+        "base": "feat/wave68-billing-events-identity",
+        "passed": 70,
+        "total": 71
+      }
+    ]
+  },
+  "pushed": false,
+  "merged": false,
+  "issueClosed": false,
+  "newToolGrant": false,
+  "securityOrPermissionsChanged": false,
+  "realCustomerDataOrBillingAccessed": false,
+  "initialIntegration": {
+    "exit": 1,
+    "counts": [
+      2,
+      340
+    ],
+    "passes": [
+      2,
+      338
+    ],
+    "failure": "Existing grant-write-drain-workers.test.mjs:331 client B reservation returned null; parent counted as second failure. Fixture ran 84.2s, admissions minted together with unchanged 60s expiry. Consistent with admission expiry under concurrent browser workload, not proven causation. No new Wave84 test failed. Unchanged isolated rerun after browser exit."
+  },
+  "browserBuilds": 1,
+  "executionAttempts": 10
+}

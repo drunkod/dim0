@@ -1,0 +1,14 @@
+[
+  {
+    "name": "three-root manual UI promotion move",
+    "passed": true
+  },
+  {
+    "name": "three-save ordered replay",
+    "passed": true
+  },
+  {
+    "name": "three-save explicit conflict recovery",
+    "passed": true
+  }
+]

@@ -1,0 +1,10 @@
+# Wave 78 / 09-two-account-regression
+Issues: https://github.com/drunkod/dim0/issues/118, https://github.com/drunkod/dim0/issues/134
+Pinned local baseline ce797239f2b2229bf50c45948fcfe24713b605d0.
+Specification: docs/migration/wave78/contract.md. Precedent: docs/migration/wave77/contract.md, acceptance.md; docs/migration/wave76/contract.md; https://github.com/vcmf/dim0/blob/1bf00bae37bf06234271b6e16e014f2395b3d335/backend/topix/api/router/ai.py#L162. Read-only issue context: #118 managed/BYOK parity and #134 exact durable lifecycle.
+Exercise same 429 wire envelope for exact pre-dispatch quota refusal and upstream/provider 429, forged 429, thrown timeout. Verify marker rejects cloned request, cloned response, copied lease, wrong subject, identical forged 429, consumes once. Use durable synthetic account A exhausted minute and account B accepted provider 429 sentinel. A repeated refused UUID increments minute without accepted slot; B ledger/lease unchanged. Restart in separate Node process and assert exact persisted rows and counters. No deletion, grants, real provider or live data.
+All source bytes are architect-authored. Copy only the listed files exactly. Your current directory is already the packet. Do not run pwd, ls, path probes, other preliminary commands, build, test, edit, design, commit, push, access credentials or external services. Execute only these literal commands, stopping on nonzero. The integrator independently verifies every digest.
+/bin/mkdir -p output/integrations/patchboard/apps/server/test
+/bin/cp expected/integrations/patchboard/apps/server/test/account-managed-quota-proof.test.mjs output/integrations/patchboard/apps/server/test/account-managed-quota-proof.test.mjs
+/usr/bin/cmp expected/integrations/patchboard/apps/server/test/account-managed-quota-proof.test.mjs output/integrations/patchboard/apps/server/test/account-managed-quota-proof.test.mjs
+/usr/bin/shasum -a 256 output/integrations/patchboard/apps/server/test/account-managed-quota-proof.test.mjs

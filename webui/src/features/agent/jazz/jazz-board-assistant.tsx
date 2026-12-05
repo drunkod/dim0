@@ -19,16 +19,27 @@ import { useCopy } from "@/i18n"
 import { getCanvasStoreRef } from "@/features/board/harness/canvas-store-ref"
 import { useBoardAppStore } from "@/features/board/harness/store/board-app-store"
 import { toast } from "sonner"
-import { useNavigate } from "@tanstack/react-router"
+import { useNavigate, useRouterState } from "@tanstack/react-router"
+import { JazzBoardChatPageFrame } from "./jazz-board-chat-page"
+import { boardChatThreadFromPath } from "./jazz-board-chat-route"
 import { diagramPendingKey, hasPendingJazzDiagram, runJazzAnswerTransform, type JazzAnswerAction } from "./jazz-answer-transform"
 import { AgentSettingsNavigation, type AgentSettingsSection } from "../settings/settings-navigation"
 import { describeJazzBoard, getJazzCanvasEntity } from "@/features/board/jazz/jazz-canvas-api"
 import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 import { SendButton } from "../components/chat/send-button"
 import type { ByokProvider } from "../engine/byok-client"
-import { emptyJazzModelSettings, jazzModelCredential, jazzModelStorageKey, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
+import { emptyJazzModelSettings, jazzModelAvailable, jazzModelStorageKey, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
 import { createJazzWebTools, discoverJazzWebCapabilities, disabledJazzWebCapabilities, emptyJazzWebSettings, loadJazzWebSettings, saveJazzWebSettings, type JazzWebSettings } from "./jazz-web-services"
 import { JazzModelIdInput } from "./jazz-model-id-input"
+import {JazzModelRouting} from "./jazz-managed-model-settings"
+import {jazzManagedFailureNotice} from "./jazz-managed-model"
+import {useJazzManagedModels} from "./use-jazz-managed-models"
+import {beginManagedTurnOrigin,completeManagedTurnOrigin} from "./jazz-managed-turn-origin"
+import {createJazzServiceTurnContext,type JazzServiceTurnContext} from "./jazz-service-turn-context"
+import {useJazzManagedTurnRecovery} from "./use-jazz-managed-turn-recovery"
+import {isJazzObservationEnabled,jazzObservationScopeKey,useJazzObservationMode,type JazzAssistantMode} from "./jazz-observation-mode"
+import {JazzObservationModeSelector} from "./jazz-observation-mode-selector"
+import {isJazzExternalActivityEnabled,useJazzExternalActivity} from "./use-jazz-external-activity"
 import { captureJazzViewportImage } from "./jazz-viewport-vision"
 import { isVisionBoardContextEnabled } from "../local/vision-context-flag"
 import { runAgent } from "../engine/agent-loop"
@@ -54,6 +65,14 @@ import { journalJazzCommand, listPendingJazzCommands, type PendingJazzCommand } 
 export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const { t } = useCopy()
   const navigate = useNavigate()
+  const fullThread=useRouterState({select:state=>boardChatThreadFromPath(state.location.pathname,boardId)})
+  const urlThread=useRouterState({select:state=>new URLSearchParams(state.location.searchStr).get("current_chat_id")})
+  const requestedThreadRef=useRef<string|null>(null)
+  requestedThreadRef.current=fullThread??urlThread
+  const fullThreadRef=useRef(fullThread)
+  fullThreadRef.current=fullThread
+  const [fullViewThread,setFullViewThread]=useState<string|null>(null)
+  const [fullLoading,setFullLoading]=useState(false)
   const [transforming,setTransforming] = useState(false)
   const [diagramRecovery,setDiagramRecovery]=useState<{
     kind:JazzAnswerAction;answer:string;messageId:string;requestId:string;chatKey:string;rootId:string|null
@@ -105,8 +124,16 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const [selecting,setSelecting] = useState(false)
   const selectionBusy=useRef(false)
   const [historyReady, setHistoryReady] = useState(false)
+  const {controller:observation,selected:observationSelection}=useJazzObservationMode()
+  const observationScope=historyReady&&account.current?.boardId===boardId?jazzObservationScopeKey(account.current):null
+  const observing=isJazzObservationEnabled()&&observationScope!==null&&observationSelection===observationScope
+  const externalActivity=useJazzExternalActivity(observationScope&&role?account.current:null,observing&&!!role)
+  const isObserving=()=>observation.isObserving(account.current?.boardId===boardId?jazzObservationScopeKey(account.current):null)
   const modelScopeKey = historyReady && account.current?.boardId === boardId ? jazzModelStorageKey(account.current) : null
   const modelSettings = modelScopeKey && taggedModelSettings?.scopeKey === modelScopeKey ? taggedModelSettings.settings : emptyJazzModelSettings()
+  const managedCaps=useJazzManagedModels(historyReady?account.current:null,settings)
+  const managedRecoveryNotice=useJazzManagedTurnRecovery(historyReady?account.current:null,historyReady&&!pending&&!selecting)
+  const visibleNotice=notice||managedRecoveryNotice
   const [webCaps,setWebCaps]=useState(disabledJazzWebCapabilities)
   const [taggedWeb,setTaggedWeb]=useState<{scopeKey:string;settings:JazzWebSettings}|null>(null)
   const webSettings=modelScopeKey&&taggedWeb?.scopeKey===modelScopeKey?taggedWeb.settings:emptyJazzWebSettings()
@@ -147,6 +174,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   useEffect(() => {
     const run = ++generation.current
     let cancelled = false
+    observation.reset()
     account.current = null
     selectionEpoch.current++
     selectionBusy.current=false;setSelecting(false)
@@ -161,6 +189,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     setCodeCaps(disabledJazzCodeCapabilities)
     setDiagramRecovery(null)
     setHistoryReady(false)
+    setFullViewThread(null)
     setMessages([])
     setViewLink("")
     setTypedData(disabledTypedData)
@@ -206,8 +235,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         setLegacyAvailable(legacy.length > 0)
         const activeThreads = [...new Map(all.filter(thread=>!thread.deleted).map(thread=>[thread.threadId,thread])).values()]
         setThreads(activeThreads)
-        if (activeThreads.length) {
-          const chosen = activeThreads[0]
+        const requested=requestedThreadRef.current
+        const chosen=requested?activeThreads.find(thread=>thread.threadId===requested):activeThreads[0]
+        if (chosen) {
           const result = await readScopedJazzThread(scope,chosen.threadId)
           if (cancelled || !alive.current || generation.current !== run) return
           scope.conversationId = chosen.threadId
@@ -215,10 +245,12 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
           updateSelectedThread(chosen.threadId)
           threadVersions.current.set(chosen.threadId,result.thread.version)
           setMessages(jazzThreadMessagesFromWire(result.messages, scope, chosen.threadId))
+          if(fullThreadRef.current===chosen.threadId)setFullViewThread(chosen.threadId)
         } else {
           account.current=scope
           updateSelectedThread(null)
-          setMessages(legacy)
+          setMessages(requested?[]:legacy)
+          if(requested)setNotice("Conversation unavailable")
         }
         if (cancelled || !alive.current || generation.current !== run) return
         setTaggedModelSettings({ scopeKey: jazzModelStorageKey(scope), settings: loadJazzModelSettings(scope) })
@@ -256,11 +288,13 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       } catch {
         if (cancelled || generation.current !== run) return
       }
+      observation.reset()
       account.current = null
       selectionEpoch.current++;updateSelectedThread(null);setThreads([]);setLegacyAvailable(false)
       threadVersions.current.clear();pendingCommands.current.clear()
       setDiagramRecovery(null)
       setHistoryReady(false)
+      setFullViewThread(null)
       setMessages([])
       setPartial("")
       setTaggedModelSettings(null)
@@ -276,12 +310,62 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       document.removeEventListener("visibilitychange", onVisible)
       window.removeEventListener("focus", onVisible)
     }
-  }, [boardId, role, setTaggedModelSettings])
+  }, [boardId, role, setTaggedModelSettings, observation])
+
+  // A full-page URL is an explicit selection, not a request for the newest
+  // thread or a new conversation. Re-read it through the scoped API when the
+  // URL changes on the mounted board; hide other transcripts during the read.
+  useEffect(()=>{
+    if(!fullThread){setFullViewThread(null);setFullLoading(false);return}
+    if(!historyReady||pending||transforming||selecting||selectionBusy.current)return
+    if(fullViewThread===fullThread&&selectedThreadRef.current===fullThread)return
+    const base=account.current
+    if(!base||base.boardId!==boardId||!threads.some(thread=>thread.threadId===fullThread&&thread.scopeKey===boardId)){
+      setFullLoading(false);return
+    }
+    const run=generation.current,epoch=++selectionEpoch.current
+    let cancelled=false
+    selectionBusy.current=true;setFullLoading(true)
+    const ownsSelection=()=>generation.current===run&&selectionEpoch.current===epoch
+    const valid=()=>!cancelled&&alive.current&&ownsSelection()&&
+      fullThreadRef.current===fullThread&&account.current?.subjectId===base.subjectId&&account.current?.accountId===base.accountId
+    void(async()=>{
+      try{
+        const result=await readScopedJazzThread(base,fullThread)
+        if(!valid())return
+        account.current={...base,conversationId:fullThread}
+        threadVersions.current.set(fullThread,result.thread.version)
+        updateSelectedThread(fullThread)
+        setMessages(jazzThreadMessagesFromWire(result.messages,base,fullThread))
+        setPartial("");setNotice("");setFullViewThread(fullThread)
+      }catch{if(valid())setNotice("Conversation unavailable")}
+      finally{if(!cancelled&&ownsSelection()){selectionBusy.current=false;setFullLoading(false)}}
+    })()
+    return()=>{cancelled=true;if(ownsSelection()){selectionBusy.current=false;setFullLoading(false)}}
+  },[fullThread,fullViewThread,historyReady,threads,boardId,pending,transforming,selecting])
+
+  const fullReady=!fullThread||historyReady&&fullViewThread===fullThread&&selectedThread===fullThread
+  const openFullChat=()=>{
+    const threadId=selectedThreadRef.current
+    const scope=account.current
+    if(!threadId||!scope||scope.boardId!==boardId||scope.conversationId!==threadId||
+      !historyReady||pending||transforming||selecting||selectionBusy.current||active.current||pendingCommands.current.has(threadId))return
+    void navigate({to:"/boards/$id/chats/$threadId",params:{id:boardId,threadId},
+      search:(prev:Record<string,unknown>)=>({...prev,current_chat_id:threadId})})
+  }
+  const closeFullChat=()=>{
+    if(!fullThread)return
+    // Keep an explicit thread in the return URL only if it was authorized.
+    setOpen(true)
+    void navigate({to:"/boards/$id",params:{id:boardId},
+      search:(prev:Record<string,unknown>)=>({...prev,current_chat_id:fullReady?fullThread:undefined})})
+  }
 
   async function submit() {
+    if(!fullReady)return
     const question = prompt.trim()
     const store = getCanvasStoreRef()
-    if (!historyReady || recoveringCommands.current || recoveryBlocked || !role || !store || !jazzModelCredential(modelSettings) || !question || active.current || selectionBusy.current) return
+    if (isObserving() || !historyReady || recoveringCommands.current || recoveryBlocked || !role || !store || !jazzModelAvailable(modelSettings,managedCaps) || !question || active.current || selectionBusy.current) return
     const scope = useBoardAppStore.getState()
     const selection = useChatStore.getState().enableMessageBoardContextSelection ? store.getSelection().map(String) : []
     const initialConversation = account.current
@@ -297,6 +381,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
           current.boardRole !== role || (writable && !current.canEdit)) throw new Error("Board context changed")
     }
 
+    let serviceTurn:JazzServiceTurnContext|undefined
     active.current = true
     setPending(true)
     setNotice("")
@@ -307,6 +392,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         checkScope()
         const identity = await currentJazzIdentity()
         if (!identity || identity.id !== conversation.subjectId || identity.accountId !== conversation.accountId) {
+          observation.reset()
           account.current = null
           setMessages([])
           setHistoryReady(false)
@@ -333,9 +419,14 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       if (unresolvedCommand) throw new Error("A previous command needs reconciliation")
       const viewportImages = await captureJazzViewportImage(store, modelSettings.provider,
         modelSettings.models[modelSettings.provider]?.trim() ?? "",
-        modelSettings.visionEnabled && isVisionBoardContextEnabled(), verifyAccount)
+        modelSettings.managedModel===undefined && modelSettings.visionEnabled && isVisionBoardContextEnabled(), verifyAccount)
       checkScope()
-      const llm = resolveJazzModel(modelSettings)
+      // Context compaction itself can call the model; the origin must be
+      // durable before constructing its client, not just before runAgent.
+      const submissionId=crypto.randomUUID()
+      const origin=modelSettings.managedModel!==undefined?await beginManagedTurnOrigin(conversation,submissionId,verifyAccount):undefined
+      serviceTurn=createJazzServiceTurnContext(conversation,verifyAccount,origin?.runId)
+      const llm = resolveJazzModel(modelSettings,{scope:conversation,capabilities:managedCaps,verify:serviceTurn.verifyOrigin,runId:serviceTurn.runId})
       if (!llm) throw new Error("Model settings unavailable")
       let repoMessages: ChatMessage[] = conversation.conversationId ? [] : await loadJazzChat(conversation)
       let originVersion=1
@@ -369,7 +460,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       })
       checkScope()
       const context = turnContext.messageContext
-      const user = jazzMessage(conversation, "user", question, context)
+      const user = {...jazzMessage(conversation, "user", question, context),...(origin?{id:origin.submissionId}:{})}
       let assistant = jazzMessage(conversation, "assistant", "")
       const persist = async () => {
         checkScope()
@@ -399,13 +490,13 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       }
       await persist()
       if(isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current))setPrompt("")
-      const currentWebCaps=await discoverJazzWebCapabilities()
+      const currentWebCaps=await discoverJazzWebCapabilities(conversation.accountId)
       await verifyAccount()
       setWebCaps(currentWebCaps)
       const currentCodeCaps=await discoverJazzCodeCapabilities(conversation)
       await verifyAccount()
       setCodeCaps(currentCodeCaps)
-      const tools = [...createJazzCodeTools(currentCodeCaps,codeSettings,conversation,verifyAccount),...createJazzWebTools(currentWebCaps,webSettings,verifyAccount),...jazzBoardTools(boardId, scope.rootId, writable, checkScope), ...memoryTools, makeJazzTradingTool(),
+      const tools = [...createJazzCodeTools(currentCodeCaps,codeSettings,conversation,verifyAccount,serviceTurn),...createJazzWebTools(currentWebCaps,webSettings,verifyAccount,conversation.accountId,serviceTurn),...jazzBoardTools(boardId, scope.rootId, writable, checkScope), ...memoryTools, makeJazzTradingTool(),
         ...jazzTypedDataTools(boardId, capabilities, writable, checkScope, credential)].map(tool => ({
         ...tool, run: async (...args: Parameters<typeof tool.run>) => {
           await verifyAccount()
@@ -438,10 +529,12 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       assistant = { ...assistant, content: { markdown: answer } }
       await persist()
       if (isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setNotice(answer ? "" : "Turn ended without a final answer")
+      if(origin&&answer.trim())await completeManagedTurnOrigin(origin,verifyAccount)
       if(writable && answer)await maybeAutoLabelJazzBoard(boardId,[...repoMessages,user,assistant],llm,verifyAccount)
-    } catch {
-      if (alive.current && generation.current===turnGeneration && isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setNotice("Turn interrupted. Reload to reconcile a saved conversation command before retrying.")
+    } catch (error) {
+      if (alive.current && generation.current===turnGeneration && isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setNotice(jazzManagedFailureNotice(error)??"Turn interrupted. Reload to reconcile a saved conversation command before retrying.")
     } finally {
+      serviceTurn?.close()
       active.current = false
       if (alive.current && generation.current===turnGeneration) {
         if (isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setPartial("")
@@ -450,9 +543,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     }
   }
 
-  const ready = historyReady && !!role && !!jazzModelCredential(modelSettings)
+  const ready = historyReady && !!role && jazzModelAvailable(modelSettings,managedCaps)
   useEffect(() => registerJazzSelectionRunner({
-    boardId, available: ready && canEdit && role !== "viewer" && !pending && !transforming && !activeSurface,
+    boardId, available: !observing && ready && canEdit && role !== "viewer" && !pending && !transforming && !activeSurface,
     run: async input => {
       const conversation = account.current
       const store = getCanvasStoreRef()
@@ -472,10 +565,10 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         if (!identity || !conversation || identity.id!==conversation.subjectId || identity.accountId!==conversation.accountId) throw new Error("Account changed")
         check()
       }
-      if (!ready || active.current || !conversation || !store || !key) throw new Error("Assistant unavailable")
+      if (observation.isObserving(conversation?jazzObservationScopeKey(conversation):null) || !ready || active.current || !conversation || !store || !key) throw new Error("Assistant unavailable")
       check()
       const current = modelSettingsRef.current
-      const llm = current?.scopeKey === jazzModelStorageKey(conversation) ? resolveJazzModel(current.settings) : null
+      const llm = current?.scopeKey === jazzModelStorageKey(conversation) ? resolveJazzModel(current.settings,{scope:conversation,capabilities:managedCaps,verify}) : null
       if (!llm) throw new Error("Model unavailable")
       active.current = true
       setTransforming(true)
@@ -489,15 +582,24 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         if (alive.current) setTransforming(false)
       }
     },
-  }), [boardId, ready, role, canEdit, pending, transforming, activeSurface])
+  }), [boardId, ready, role, canEdit, pending, transforming, activeSurface, managedCaps, observing, observation])
 
-  const sendDisabled = pending || transforming || selecting || recoveringCommands.current || recoveryBlocked || !!(selectedThread && pendingCommands.current.has(selectedThread)) || !ready || !prompt.trim()
+  const sendDisabled = !fullReady || observing || pending || transforming || selecting || recoveringCommands.current || recoveryBlocked || !!(selectedThread && pendingCommands.current.has(selectedThread)) || !ready || !prompt.trim()
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
       event.preventDefault()
       if (!sendDisabled) void submit()
     }
   }
+  const modeBusy=pending||transforming||selecting||recoveringCommands.current||recoveryBlocked||!!diagramRecovery||!historyReady
+  const changeMode=(next:JazzAssistantMode)=>{
+    if(!alive.current||!observationScope||account.current?.boardId!==boardId||
+      jazzObservationScopeKey(account.current)!==observationScope)return
+    observation.change(observationScope,next,modeBusy||active.current||selectionBusy.current)
+  }
+  const modeControl=isJazzObservationEnabled()&&observationScope?<JazzObservationModeSelector
+    observing={observing} ready={ready} busy={modeBusy} onChange={changeMode}
+    activity={isJazzExternalActivityEnabled()?externalActivity:undefined}/>:undefined
   const lastAssistant = [...messages].reverse().find(m => m.role === "assistant")
   const precedingUser = lastAssistant && [...messages.slice(0, messages.indexOf(lastAssistant))].reverse().find(m => m.role === "user")
   const settingsButton = <button type="button" disabled={pending || transforming || selecting}
@@ -519,7 +621,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     const scope=useBoardAppStore.getState(), store=getCanvasStoreRef(), conversation=account.current
     const pendingKey=conversation ? diagramPendingKey(jazzChatKey(conversation),messageId,kind) : undefined
     const retry=kind!=="Notify"&&!!pendingKey&&hasPendingJazzDiagram(pendingKey)
-    if(active.current||!store||!conversation||!scope.canEdit||!role||role==="viewer"||(kind!=="Notify"&&!ready&&!retry))return
+    if(active.current||!store||!conversation||!scope.canEdit||!role||role==="viewer"||(kind!=="Notify"&&(isObserving()||(!ready&&!retry))))return
     if(confirmation&&(confirmation.chatKey!==jazzChatKey(conversation)||confirmation.rootId!==scope.rootId)){
       setDiagramRecovery(null)
       toast.error(t("Board context changed"))
@@ -549,7 +651,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       await verify()
       const result=await runJazzAnswerTransform({kind,answer,boardId,rootId:scope.rootId,store,verify,
         pendingKey,retargetRequestId:confirmation?.requestId,
-        llm:kind==="Notify"||retry?undefined:resolveJazzModel(modelSettings) ?? undefined,
+        llm:kind==="Notify"||retry?undefined:resolveJazzModel(modelSettings,{scope:conversation,capabilities:managedCaps,verify}) ?? undefined,
         onCreated:id=>created.push(id)})
       check()
       if(result.status==="pending_original_folder"){
@@ -572,7 +674,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const responseActions = (text: string, messageId:string, compact = false) => <div className={cn("flex items-center gap-1", compact ? "flex-col" : "flex-row")}>
     <CopyAnswer answer={text} compact={compact} />
     {([{ label: "Notify", Icon: NotebookIcon }, { label: "Mapify", Icon: TreeMapIcon }, { label: "Schemify", Icon: SchemaMapIcon }] as const).map(({ label, Icon }) =>
-      <button key={label} type="button" disabled={!canEdit || !historyReady || role==="viewer" || pending || transforming || (label!=="Notify"&&!ready&&!(account.current&&hasPendingJazzDiagram(diagramPendingKey(jazzChatKey(account.current),messageId,label))))} aria-label={t(label)} title={t(label)} onClick={()=>void transform(label,text,messageId)}
+      <button key={label} type="button" disabled={!canEdit || !historyReady || role==="viewer" || pending || transforming || (label!=="Notify"&&(observing||(!ready&&!(account.current&&hasPendingJazzDiagram(diagramPendingKey(jazzChatKey(account.current),messageId,label))))))} aria-label={t(label)} title={t(label)} onClick={()=>void transform(label,text,messageId)}
         className={cn("flex items-center justify-center gap-2 rounded-md text-muted-foreground hover:bg-accent disabled:opacity-40", compact ? "size-8" : "text-xs p-1")}>
         <Icon className="size-4 shrink-0" strokeWidth={2} />
         {!compact && t(label)}
@@ -598,30 +700,34 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     await verify()
     return {board,global}
   }}/>
+  const Frame=fullThread?JazzBoardChatPageFrame:CopilotSheetFrame
+  const showChat=open||!!fullThread
   return <>
-    {!open && <FloatingIslandView native
-      input={prompt} setInput={setPrompt} handleKeyDown={handleKeyDown}
+    {!showChat && <FloatingIslandView native
+      input={prompt} setInput={value=>{if(!isObserving())setPrompt(value)}} handleKeyDown={handleKeyDown}
       isStreaming={pending} hasModel={ready} hasMessageContext={includeSelection&&selected > 0}
+      composerReadOnly={observing} modeControl={modeControl}
       hasActiveSurface={!!activeSurface} onOpenFullSheet={() => setOpen(true)}
       progress={progress} attachment={<>{selected>0&&<MessageBoardContextChoiceMenu compact disabled={pending||transforming}/>}{attachment}</>} settingsControl={settingsButton}
-      notice={!pending && notice ? t(notice) : undefined}
+      notice={!pending && visibleNotice ? t(visibleNotice) : undefined}
       sendControl={<button type="button" aria-label={t("Send")} disabled={sendDisabled}
         title={t("Send")} onClick={() => void submit()}
         className="shrink-0 rounded-md px-1 text-sm font-mono text-muted-foreground/70 hover:text-foreground disabled:opacity-50">
         ⌘↵
       </button>}
     />}
-    {!open && !pending && lastAssistant?.content.markdown.trim() && lastAssistant.id !== dismissedMessageId &&
+    {!showChat && !pending && lastAssistant?.content.markdown.trim() && lastAssistant.id !== dismissedMessageId &&
       <AnswerCardView native key={lastAssistant.id} messageId={lastAssistant.id}
         text={lastAssistant.content.markdown} precedingUserPrompt={precedingUser?.content.markdown}
         onOpenFullSheet={() => setOpen(true)} onDismiss={() => setDismissedMessageId(lastAssistant.id)}
         actions={responseActions(lastAssistant.content.markdown,lastAssistant.id,true)} />}
-    <CopilotSheetFrame native open={open} onOpenChange={setOpen}>
-      {open && <>
+    <Frame native open={showChat} onOpenChange={fullThread?closeFullChat:setOpen}
+      onOpenFullChat={!fullThread&&selectedThread&&historyReady&&!pending&&!transforming&&!selecting&&!pendingCommands.current.has(selectedThread)?openFullChat:undefined}>
+      {showChat && fullReady ? <>
         <div className="px-4 sm:px-6 flex items-center gap-2">
           <label className="sr-only" htmlFor="jazz-thread-picker">{t("Conversation")}</label>
           <select id="jazz-thread-picker" aria-label={t("Conversation")} className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
-            value={selectedThread ?? (legacyAvailable?"legacy":"")} disabled={transforming||selecting||!historyReady||(pending&&!selectedThread)}
+            value={selectedThread ?? (legacyAvailable?"legacy":"")} disabled={!!fullThread||transforming||selecting||!historyReady||(pending&&!selectedThread)}
             onChange={async event => {
               const next = event.target.value
               const epoch = ++selectionEpoch.current
@@ -678,7 +784,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
             {threads.map(thread => <option key={thread.threadId} value={thread.threadId}>{thread.label || t("New chat")}</option>)}
             <option value="new">{t("New chat")}</option>
           </select>
-          {selectedThread && <button type="button" className="text-xs underline" disabled={pending || transforming || selecting || pendingCommands.current.has(selectedThread)} onClick={async () => {
+          {!fullThread&&selectedThread && <button type="button" className="text-xs underline" disabled={pending || transforming || selecting || pendingCommands.current.has(selectedThread)} onClick={async () => {
             const origin = selectedThread
             const thread = threads.find(item => item.threadId === origin)
             if (!thread) return
@@ -697,7 +803,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
               setThreads(current=>current.map(item=>item.threadId===origin?{...item,label,version:result.thread.version}:item))
             } catch { if(isJazzThreadOriginSelected(origin,selectedThreadRef.current))setNotice("Unable to update conversation") } finally {if(generation.current===run){selectionBusy.current=false;setSelecting(false)}}
           }}>{t("Rename")}</button>}
-          {selectedThread && <button type="button" className="text-xs underline" disabled={pending || transforming || selecting || pendingCommands.current.has(selectedThread)} onClick={async () => {
+          {!fullThread&&selectedThread && <button type="button" className="text-xs underline" disabled={pending || transforming || selecting || pendingCommands.current.has(selectedThread)} onClick={async () => {
             const origin=selectedThread
             if(selectionBusy.current||active.current||!window.confirm(t("Delete conversation?")))return
             const base=account.current
@@ -744,13 +850,14 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
           {progress}
         </div>
         <div className="mt-auto px-4 pb-4">
+          {modeControl}
           <form onSubmit={e => { e.preventDefault(); if (!sendDisabled) void submit() }}
             className="rounded-2xl relative flex flex-col text-card-foreground text-base p-3 gap-2 border bg-card backdrop-blur-md backdrop-saturate-150 supports-[backdrop-filter]:bg-card/70 shadow-md border-border focus-within:border-secondary-foreground/50 focus-within:ring-4 focus-within:ring-secondary-foreground/10">
             <div className="flex items-start gap-2">
               <span className="mt-1 shrink-0 rounded bg-secondary px-2 py-0.5 font-mono text-xs text-secondary-foreground">{activeSurface ? "@page" : "@board"}</span>
               <TextareaAutosize aria-label={t("Ask this board")} placeholder={t(ready ? "Ask about this board, or give a task…" : "Set a model key to start")}
-                minRows={1} maxRows={15} disabled={!ready || pending} value={prompt}
-                onChange={e => setPrompt(e.target.value)} onKeyDown={handleKeyDown}
+                minRows={1} maxRows={15} disabled={!ready || pending} readOnly={observing} value={prompt}
+                onChange={e => {if(!isObserving())setPrompt(e.target.value)}} onKeyDown={handleKeyDown}
                 className="flex-1 min-w-0 resize-none border-none outline-none bg-transparent text-base" />
             </div>
             <div className="flex items-center justify-between gap-3">
@@ -761,11 +868,11 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
               </div>
             </div>
           </form>
-          {notice && !pending && <p role="status" className="text-xs text-muted-foreground pt-2">{t(notice)}</p>}
+          {visibleNotice && !pending && <p role="status" className="text-xs text-muted-foreground pt-2">{t(visibleNotice)}</p>}
           <p className="p-2 text-center text-[11px] text-muted-foreground/80">{t("AI can make mistakes. Verify important details carefully.")}</p>
         </div>
-      </>}
-    </CopilotSheetFrame>
+      </>:fullThread?<p role="status" className="p-6">{t(!historyReady||fullLoading?"Loading…":"Conversation unavailable")}</p>:null}
+    </Frame>
     <Dialog open={!!diagramRecovery} onOpenChange={open=>{if(!open)setDiagramRecovery(null)}}>
       <DialogContent>
         <DialogTitle>{t("Original diagram folder was deleted")}</DialogTitle>
@@ -789,9 +896,11 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
           <div className="flex-1 min-w-0 overflow-y-auto p-5 space-y-4">
             {settingsSection==="models"&&<><h2 className="font-semibold">{t("Model providers")}</h2>
             <p className="text-sm text-muted-foreground">{t("Use a configured OpenAI or OpenRouter model.")}</p>
-            <p className="text-sm text-muted-foreground">{t("Managed models are not available for Jazz accounts yet.")}</p>
+            {!managedCaps.models.length&&<p className="text-sm text-muted-foreground">{t("Managed models are not available for Jazz accounts yet.")}</p>}
             <div className="grid gap-3 text-sm">
-              <label className="grid gap-1">{t("Provider")}
+              <JazzModelRouting caps={managedCaps} model={modelSettings.managedModel} disabled={!historyReady}
+                onChange={managedModel=>updateModelSettings(current=>({...current,managedModel}))}/>
+              {modelSettings.managedModel===undefined&&<><label className="grid gap-1">{t("Provider")}
                 <select aria-label={t("Provider")} disabled={!historyReady} className="rounded-lg border border-border bg-background px-2.5 py-2" value={modelSettings.provider}
                   onChange={e => updateModelSettings(current => ({ ...current, provider: e.target.value as ByokProvider }))}>
                   <option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option>
@@ -804,12 +913,12 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
               <label className="grid gap-1">{t("Provider API key")}
                 <input type="password" autoComplete="off" aria-label={t("Provider API key")} maxLength={4096} className="rounded-lg border border-border bg-background px-2.5 py-2"
                   disabled={!historyReady} value={modelSettings.keys[modelSettings.provider] ?? ""} onChange={e => updateModelSettings(current => ({ ...current, keys: { ...current.keys, [current.provider]: e.target.value } }))} placeholder={t("Provider API key")} />
-              </label>
+              </label></>}
               <label className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady} checked={modelSettings.rememberKey}
                 onChange={e => updateModelSettings(current => ({ ...current, rememberKey: e.target.checked }))} />
                 {t("Remember provider keys on this device")}
               </label>
-              <label className="grid gap-1"><span className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady} checked={modelSettings.visionEnabled}
+              <label className="grid gap-1"><span className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady||modelSettings.managedModel!==undefined} checked={modelSettings.managedModel===undefined&&modelSettings.visionEnabled}
                 onChange={e => updateModelSettings(current => ({ ...current, visionEnabled: e.target.checked }))} />
                 {t("Send board screenshots to the selected provider")}
               </span><span className="text-xs text-muted-foreground">{t("When enabled, screenshots are sent only for supported public models and are not saved in chat history.")}</span></label>

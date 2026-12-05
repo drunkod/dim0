@@ -1,0 +1,10 @@
+# Wave 77 / 09-interrupted-dispatch
+Issues: https://github.com/drunkod/dim0/issues/118, https://github.com/drunkod/dim0/issues/134
+Pinned local baseline 5e7ddc37b15fb5157ae3b7e2479417298f409f57.
+Specification: docs/migration/wave77/contract.md. Precedent: docs/migration/wave76/contract.md and acceptance.md; https://github.com/vcmf/dim0/blob/1bf00bae37bf06234271b6e16e014f2395b3d335/backend/topix/api/router/ai.py#L162 ; https://github.com/drunkod/dim0/blob/c8223e22/backend/topix/api/utils/rate_limit/policy.py ; original meter_run unit tests.
+Exercise actual runNativeAccountRequest and assistantManagedModelRequest with disposable SQLite containing both isolated fixture usage tables and existing lease table. Commit one admitted run before controlled provider acknowledgement loss; retain its work lease, count dispatch once. Run unbound same UUID and second account known rejection; only the new exact lease settles, no additional usage or dispatch. Close DB; new Node process independently reads both exact snapshots, no provider retry or refund. No real account deletion, grants or production DB access.
+All source bytes are architect-authored. Copy only the listed files exactly. Your current directory is already the packet. Do not run pwd, ls, path probes, other preliminary commands, build, test, edit, design, commit, push, access credentials or external services. Execute only these literal commands, stopping on nonzero. The integrator independently verifies every digest.
+/bin/mkdir -p output/integrations/patchboard/apps/server/test
+/bin/cp expected/integrations/patchboard/apps/server/test/account-managed-usage-interruption.test.mjs output/integrations/patchboard/apps/server/test/account-managed-usage-interruption.test.mjs
+/usr/bin/cmp expected/integrations/patchboard/apps/server/test/account-managed-usage-interruption.test.mjs output/integrations/patchboard/apps/server/test/account-managed-usage-interruption.test.mjs
+/usr/bin/shasum -a 256 output/integrations/patchboard/apps/server/test/account-managed-usage-interruption.test.mjs

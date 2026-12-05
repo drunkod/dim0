@@ -1,0 +1,13 @@
+{
+  "tree": "3e9c6ba6bc93fc26e71ffd7ce040f7879c14a271",
+  "uncorrectedTree": "34942807be643f40918bec17913f93905fc8d893",
+  "correction": "b591069652bea300be3241ed78fadba0a2c1c583",
+  "testsPassed": 3,
+  "testsFailed": 0,
+  "exit": 0,
+  "matchingLockfile": true,
+  "exactSourceExport": true,
+  "verifiedSchemaImport": true,
+  "logSha256": "9f9569232b4d2cda20963394a9c2378b28c23b87620feeabccfcdf8dd52b81c3",
+  "published": false
+}

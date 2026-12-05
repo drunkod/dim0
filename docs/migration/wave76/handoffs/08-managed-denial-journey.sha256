@@ -1,0 +1,5 @@
+359cb650a5ec581ec309a14d8c1652a55d7bd23afa44ded24cd237e0b3a1d5f2  output/webui/src/features/agent/jazz/jazz-managed-model.ts
+226e140c467ae0024844c9ef8ee86208626d9e3a5e7f04698eab92acc84fba10  output/webui/src/features/agent/jazz/jazz-board-assistant.tsx
+601cd28d5deee1c0bf67b286e5fd41c3d80e8ae732d13fef789746d28f7d22db  output/webui/src/features/agent/jazz/jazz-global-chat-screen.tsx
+c8a81ea9ba75aa821ce1f3c0fc22721db458bac8fc75776cf4d9989ed45541e6  output/webui/src/features/agent/jazz/jazz-managed-model.test.ts
+545ecad25975326f1e1c7f89093ae253136149b738cea548c69d74e76cadb9b3  output/integrations/patchboard/apps/web/test/helpers/wave76-managed-denial-proof.mjs

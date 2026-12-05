@@ -1,0 +1,6 @@
+305c9919bc783c9cd5fe4a5988f8fc324f62652a938124b92483a1e7c663e9d7  output/webui/src/features/board/persist/local/idb.ts
+08f262acd652172ce43665f705384b52ed0665d625211e5e95aae0d0bdc77258  output/webui/src/features/board/jazz/jazz-note-outbox.ts
+dbc9eacfcbde1fa594fcd2218f4644eee08bd2b71a77b30fa25fe900ab3a6409  output/webui/src/features/board/jazz/jazz-canvas-api.ts
+d2479750b2ce5c13984771209c02379257c6d5475860c919849d8526121dab33  output/webui/src/features/board/jazz/jazz-note-outbox-replay.ts
+247dbef1e771e153c60673c0e910e5195c98990e88bed58bf62d48c97196e8d2  output/webui/src/features/board/jazz/jazz-offline-markdown.ts
+8679e3065dd0a7ee60f1e72a54e26752cf8858dca15c1120e9a9efaa97470dac  output/webui/src/features/board/jazz/use-jazz-canvas-sync.ts

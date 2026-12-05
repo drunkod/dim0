@@ -11,6 +11,8 @@ import {qaHttpsCatalogProfile} from "../qa-https-catalog-profile.ts";
 import { passkeyOnlyIdentitySchemaPlugin } from "./passkey-only-identity.ts";
 import { resolveRegistrationIntent } from "./enrollment.ts";
 import { finalizeVerifiedPasskeyRegistration } from "./finalize-registration.ts";
+import {captureVerifiedDeletionPasskey} from "../account-adapters/account-deletion-reauth.ts";
+import {deletionFenced} from "../account-adapters/account-deletion-fence.ts";
 
 // Validate the opt-in before auth configuration creates any store or secret.
 const httpsCatalog = qaHttpsCatalogProfile();
@@ -40,6 +42,7 @@ export const auth = betterAuth({
   database: privateAuthDatabase(),
   rateLimit: { enabled: true, window: 10, max: 100 },
   emailAndPassword: { enabled: false },
+  databaseHooks:{session:{create:{before:async(session)=>deletionFenced(privateAuthDatabase(),session.userId)?false:undefined}}},
   plugins: [
     jwt(),
     mcp({
@@ -83,6 +86,9 @@ export const auth = betterAuth({
         residentKey: "required",
         requireResidentKey: true,
         userVerification: "required",
+      },
+      authentication: {
+        afterVerification: async ({verification,clientData})=>captureVerifiedDeletionPasskey(privateAuthDatabase(),clientData.id,verification.authenticationInfo.userVerified),
       },
       registration: {
         requireSession: false,

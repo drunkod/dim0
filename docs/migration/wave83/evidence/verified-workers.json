@@ -1,0 +1,195 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-shared-folder-validator",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts",
+          "sha256": "5bd5e886c76e5125c6f07cc271b9d32f0bbe863b5b4612542243bc3fd61e80ad"
+        },
+        {
+          "path": "docs/migration/wave83/contract.md",
+          "sha256": "b1bc807d80dd9f51254d0ea7832da0afbdf89052f17201c4bfd9ab6289ce5946"
+        }
+      ]
+    },
+    {
+      "name": "02-validator-boundaries",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-adoption-many-children.test.ts",
+          "sha256": "1ba41279853969f46e6f56bd7f2608816a946c0bbac201f2aee4b13464369921"
+        }
+      ]
+    },
+    {
+      "name": "03-durable-client-adoption-capture",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-adoption-many-journal.test.ts",
+          "sha256": "8384efc1833cfbff10e783c86ade08231c35d69c8c40b6b8eb8f558d499baf8b"
+        }
+      ]
+    },
+    {
+      "name": "04-real-jazz-many-child-replay",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/wave83-adoption-replay.test.mjs",
+          "sha256": "920296daae12f8638c2a6a118f7482f03a159998dffd79234a40ca84d1bcc4a0"
+        }
+      ]
+    },
+    {
+      "name": "05-stale-last-child-regression",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/package.json",
+          "sha256": "e1581ed9cf35dbf8d7029e1ec52a8c3de9e48b4f99022f00b72eedc0f729b187"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/wave83-adoption-stale.test.mjs",
+          "sha256": "0953fedbbec4bf690716e98ffe0fcf08b0d5ab8239e8cfeb3a006db865dadf01"
+        }
+      ]
+    },
+    {
+      "name": "06-four-child-helium-journey",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave83-four-child-adoption-proof.mjs",
+          "sha256": "10822a7895dcd9c5d64f15a505d8a335377aeebb8c6eb5bc899dd2703f16feaa"
+        }
+      ]
+    },
+    {
+      "name": "07-exclusive-title-journal-and-replay",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/persist/local/idb.ts",
+          "sha256": "305c9919bc783c9cd5fe4a5988f8fc324f62652a938124b92483a1e7c663e9d7"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-note-outbox.ts",
+          "sha256": "08f262acd652172ce43665f705384b52ed0665d625211e5e95aae0d0bdc77258"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-canvas-api.ts",
+          "sha256": "dbc9eacfcbde1fa594fcd2218f4644eee08bd2b71a77b30fa25fe900ab3a6409"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-note-outbox-replay.ts",
+          "sha256": "d2479750b2ce5c13984771209c02379257c6d5475860c919849d8526121dab33"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-markdown.ts",
+          "sha256": "247dbef1e771e153c60673c0e910e5195c98990e88bed58bf62d48c97196e8d2"
+        },
+        {
+          "path": "webui/src/features/board/jazz/use-jazz-canvas-sync.ts",
+          "sha256": "8679e3065dd0a7ee60f1e72a54e26752cf8858dca15c1120e9a9efaa97470dac"
+        }
+      ]
+    },
+    {
+      "name": "08-downloaded-note-rename-ui",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-reader.tsx",
+          "sha256": "f07c2fb340f6716832b2cb985c4b8a033a462b58deb8cc9ed468aa8b54dec6c5"
+        }
+      ]
+    },
+    {
+      "name": "09-title-conflict-compatibility-tests",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-markdown.test.ts",
+          "sha256": "6dcb341e3bf8dd6caf246f2473467ff4e6270c201b42829b93bc59b4da30dad2"
+        },
+        {
+          "path": "webui/src/features/board/jazz/use-jazz-canvas-sync.test.tsx",
+          "sha256": "f5424ba861502acf3a59e41a2b878816f721cc1a71520ca91d5f426b86865610"
+        }
+      ]
+    },
+    {
+      "name": "10-offline-title-helium-journey",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave83-offline-title-proof.mjs",
+          "sha256": "0e528c5a50f91854f280f4bcc2bd8b6ddcc9b7079321aa757564815a3f9983a8"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+          "sha256": "c6ae986cd1947e9c5ac290ec00b8fbaf6782ae0f145deb29157aaffb97315435"
+        }
+      ]
+    },
+    {
+      "name": "11-type-and-http-fixture-correction",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/use-jazz-canvas-sync.test.tsx",
+          "sha256": "e063299eb4c85c9512e011ed0db8406e236385ab164da3abd1b617e862c50d00"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave83-offline-title-proof.mjs",
+          "sha256": "53a9f9b7ef08ceb4f6c9b83cfc6aaa7759638f999870610af813ebe0f5d0e28a"
+        }
+      ]
+    },
+    {
+      "name": "12-browser-url-syntax",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave83-four-child-adoption-proof.mjs",
+          "sha256": "5e104a4fa5acfcb98ad9f490aaa3c583ea863dbccdbad394b385304351ed02de"
+        }
+      ]
+    },
+    {
+      "name": "13-offline-network-session-correction",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave83-offline-title-proof.mjs",
+          "sha256": "966bf66cb23fb0ac1210dfda90e09f0c7a2873696d544daa5191f324c48368bd"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+          "sha256": "638f316beb524f3421f1c34a526a456c38b93b8d732f5cd8a323571cf863a8ba"
+        }
+      ]
+    }
+  ],
+  "verifiedOutputs": 24,
+  "distinctFinalPaths": 19
+}

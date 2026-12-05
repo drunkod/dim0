@@ -1,0 +1,63 @@
+{
+  "01-delivery-qualification": {
+    "docs/migration/wave67/delivery.md": "227fb7f7c04524e29d11a8dcd8eee6c4afb11bdb101b6c39df359a121394a703"
+  },
+  "02-chat-closure": {
+    "docs/migration/wave67/117-closure-review.md": "eda91fac69903a72868928b90154b8ad7e6c1fd02d33244047b4104a66d97375"
+  },
+  "03-billing-schema-and-summary": {
+    "integrations/patchboard/packages/jazz-schema/schema.ts": "dc2b5d4a148e5a176a6bbf122c484d5c8306852c9cffbf17851973e263a530ce",
+    "integrations/patchboard/packages/jazz-schema/private-permissions.ts": "d0d28da492593d23ea2d400e0fc806872209c5bdd185d42894b0ca451d62f26b",
+    "integrations/patchboard/apps/server/src/jazz-billing.ts": "521908d97cd6e36ae444d35318ee1e10b16bc34eefcbd076fbc49b9da64eb47b"
+  },
+  "04-entitlement-and-route": {
+    "integrations/patchboard/apps/server/src/jazz-board-quota.ts": "416610c222aa586ac3721db04c4946b418e592dcc5af5d3d1b13ec1bc26dc37b",
+    "integrations/patchboard/apps/server/src/board-adoption.ts": "8c08b48814841ec048b9a8eef30f25d52be0d28d9a1b8fc4c9c07542580a6288",
+    "integrations/patchboard/apps/server/src/private-board-routes.ts": "595ac53409f2669f5a5f54b4dece24203fa5edc825f1455692e023e03a3ec76c"
+  },
+  "05-jazz-billing-presentation": {
+    "webui/src/features/user-settings/api/jazz-billing.ts": "fb255e4b009f5e09929ca7b4613b1f559e144398d7818c866f471c2135acfdf3",
+    "webui/src/features/user-settings/api/jazz-billing-context.ts": "6036a29c700c2017b50f13908daa1e5c7f32d67b4a921992d56efe5967de3db6",
+    "webui/src/features/user-settings/api/jazz-billing-scope.tsx": "2923f79f0e9e77a34eed8114c54139fcb0163cecfeb393e6b77c1544a0aa42eb",
+    "webui/src/features/user-settings/screens/jazz-billing-screen.tsx": "7b3ef8bb32ab8dcff8e5a6473b735fe43529240de45aebc782fedd388762b641",
+    "webui/src/routes/root-layout.tsx": "3250b3c0fd058dc8cdc136b082fd71ea438cb28aa1a4e484bc43f4d24dd09cd8",
+    "webui/src/routes/index.ts": "dffe1c0c0c20a008d52c7aa46f20ab620471bc07edaf9c560bc4b5fc3701f004",
+    "webui/src/features/user-settings/screens/settings-screen.tsx": "83b5a37d60c620bdc9f085283b1e8289fda1cb804ecf52773fc381193d386ded",
+    "webui/src/features/user-settings/components/tier-badge.tsx": "b55f16b938af0c84d9ae17b36df0a5e2990fedaf61520185b34ad7b35e70888f",
+    "webui/src/store.ts": "39f834bbb4a5332a61d6ed67b0fa123dfa12a299924c080bb6b0d2038a722e93",
+    "webui/src/features/board/jazz/jazz-boards-page.tsx": "be30d99fe7b29f21014ff0a05f773026cee27559ab22218843eadf0db7dc30af",
+    "webui/src/features/board/jazz/promote-local-jazz-board.ts": "795bc3c116acd57eee8c910cc8f00a73005f3e06b4c1a6911172c83585c2cc43",
+    "webui/src/features/signin/components/passkey-return.ts": "5f99186e5df242d3dcf43abbb54a204b94cef04f1e247a384585303f892cbca5",
+    "webui/src/i18n/locales/ru.json": "4f85d830eb95be5458da7f3d213014f33757be30aeae83a3f417b4b853c07d0c"
+  },
+  "06-billing-acceptance": {
+    "integrations/patchboard/apps/server/test/jazz-billing.test.mjs": "b77daad354c598f5d2235aecb2324798ce66afbc48f5c03cfb7fb3969a619a66",
+    "webui/src/features/user-settings/api/jazz-billing.test.tsx": "31b865718dcb0a9d5e1b207896c7f48bcb0a691966c846a386bd5a5af449960c",
+    "integrations/patchboard/apps/web/test/helpers/wave67-billing-proof.mjs": "a1990291774d2d2a351e853d530dc01f0540349e9a03b34ecc02d6de8183cf66",
+    "webui/src/routes/root-layout.test.tsx": "2710447ba588e655e56ada0fc8c23c474a41156c4c5a42b073a847c634aee795",
+    "webui/src/features/signin/components/passkey-return.test.ts": "4b399b378e4f6c88361ff92fd2bfec3329950d436f14505b15211184e439df8f",
+    "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "ff6a17772045cf0a5d27d244a87c828ccc362424bd66930a67db6f159a3ad4b5",
+    "integrations/patchboard/package.json": "51357493cac749612d4d17bb391ff48ba4e4005f9e690c3d021860e4f51ee77a",
+    ".github/workflows/patchboard-jazz.yml": "ed0f164877e84bf9ddd30060f934358a79ad8784aa27ae9c791ecaf129777c2f"
+  },
+  "07-deletion-disposition-and-preview": {
+    "integrations/patchboard/apps/server/src/account-adapters/account-deletion-preflight.ts": "edfb66a49e9c6aa08593b9bb3a64e9aaa5b8c95ebabd6b61117b58363458b93e",
+    "docs/migration/wave67/134-deletion-disposition.md": "241fa96b0b35bab833943d483bac7346f3a3aaa0bfbd099d4954170e4ba626a2"
+  },
+  "08-deletion-identity-port": {
+    "integrations/patchboard/apps/server/src/account-adapters/account-deletion-identity.ts": "a45a1adc2ae2d4c654420103835cb8113655fb127116eb4dd1a45a53b1856c79"
+  },
+  "09-jazz-private-cleanup": {
+    "integrations/patchboard/apps/server/src/account-adapters/account-private-cleanup.ts": "fd2d3153cc032a419dec5ce3962af7e3c3253c1ac344f8a88e52730f9f4ffc20"
+  },
+  "10-account-cleanup-fixture": {
+    "integrations/patchboard/apps/server/test/account-private-cleanup.test.mjs": "264b365f967fb83456eeb33abae50191dbed8e84f6a38dc66f109357686a109b"
+  },
+  "12-transaction-wait-and-scope": {
+    "integrations/patchboard/apps/server/src/account-adapters/account-private-cleanup.ts": "6e7214a66f43442cee280104cd8db5b3f83529e332f2ec525ce805bc7b211e7c",
+    "webui/src/routes/root-layout.tsx": "7b257934fb73796bf6423ac36dd35e6bd15ed0755b452b7debc775da089db766"
+  },
+  "11-newsletter-main-gate": {
+    "backend/topix/agents/newsfeed/jazz_service.py": "6b78c687135e2dbe08171a2ae365022eb08b80b93437993d571d3e3a6a90ebdf"
+  }
+}

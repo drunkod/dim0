@@ -8,8 +8,8 @@ import { currentJazzIdentity } from "./jazz-auth-client"
 import { JazzCanvasApiError,loadJazzCanvas,patchJazzCanvasMarkdown,formatJazzCanvasEntity,type JazzCanvasRecord,type JazzCanvasSnapshot } from "./jazz-canvas-api"
 import { rememberVerifiedOfflineIdentity,forgetOfflineIdentity } from "./jazz-offline-identity"
 import { JazzOfflineReplica } from "./jazz-offline-replica"
-import { JazzNoteOutbox } from "./jazz-note-outbox"
-import { eligibleOfflineMarkdown,eligibleOfflinePosition,eligibleOfflineSize,listOfflineMarkdown,saveOfflineMarkdown,saveOfflinePosition,saveOfflineSize,replayOfflineMarkdown } from "./jazz-offline-markdown"
+import { JazzNoteOutbox, type JazzNotePatch } from "./jazz-note-outbox"
+import { eligibleOfflineMarkdown,eligibleOfflinePosition,eligibleOfflineSize,listOfflineMarkdown,saveOfflineMarkdown,saveOfflinePosition,saveOfflineSize,replayOfflineMarkdown,eligibleOfflineTitle,saveOfflineTitle,saveOfflineTitleBody } from "./jazz-offline-markdown"
 
 vi.mock("./jazz-auth-client",()=>({currentJazzIdentity:vi.fn()}))
 vi.mock("./jazz-canvas-api",async original=>({
@@ -21,7 +21,7 @@ vi.mock("@/features/local-stores",async original=>({
 const identity={id:"subject-a",accountId:"account-a",name:"Account A"}
 const scope={subjectId:identity.id,accountId:identity.accountId,boardId:"board-a"}
 const note:JazzCanvasRecord={id:"note-a",boardId:scope.boardId,kind:"node",version:1,updatedBy:"owner",
-  payload:{id:"note-a",graphUid:scope.boardId,type:"note",style:{type:"rectangle"},content:{markdown:"Original body"},minWidth:80,minHeight:60,properties:{nodePosition:{type:"position",position:{x:40,y:40}},nodeSize:{type:"size",size:{width:320,height:180}}},version:1}}
+  payload:{id:"note-a",graphUid:scope.boardId,type:"note",style:{type:"rectangle"},label:{markdown:"Original title",color:"blue"},content:{markdown:"Original body"},minWidth:80,minHeight:60,properties:{nodePosition:{type:"position",position:{x:40,y:40}},nodeSize:{type:"size",size:{width:320,height:180}}},version:1}}
 const snapshot:JazzCanvasSnapshot={board_id:scope.boardId,role:"member",entities:[note]}
 const setOnline=(value:boolean)=>vi.spyOn(navigator,"onLine","get").mockReturnValue(value)
 const prepare=async(engine:StorageEngine,role:JazzCanvasSnapshot["role"]="member")=>{
@@ -38,7 +38,7 @@ function setup(engine:StorageEngine){
   vi.mocked(loadJazzCanvas).mockResolvedValue(snapshot)
   vi.mocked(patchJazzCanvasMarkdown).mockImplementation(async(boardId,id,version,_requestId,patch)=>({
     ...note,boardId,id,version:version+1,updatedBy:identity.accountId,receiptId:"receipt",eventId:"event",previousVersion:version,replayed:false,
-    payload:{...note.payload,version:version+1,content:{markdown:"content_markdown" in patch?patch.content_markdown:"unexpected"}},
+    payload:{...note.payload,version:version+1,...("label_markdown" in patch?{label:{...note.payload.label as object,markdown:patch.label_markdown}}:{}),...("content_markdown" in patch?{content:{markdown:patch.content_markdown}}:{})},
   }))
   vi.mocked(formatJazzCanvasEntity).mockImplementation(async(_board,input)=>({
     receiptId:"format-receipt",replayed:false,entities:[{id:String(input.entity_id),version:Number(input.expected_version)+1,updatedBy:identity.accountId}],
@@ -145,6 +145,153 @@ for(const {label,make} of engineCases)describe("offline Markdown drafts ("+label
     await replayOfflineMarkdown(scope)
     expect(await listOfflineMarkdown(scope)).toEqual([saved])
   })
+  it("saves a subject-bound title-only draft and replays the exact request after lost acknowledgement",async()=>{
+    for(const title of ["","   ","Original title","x".repeat(2001),"blob:invalid"])
+      await expect(saveOfflineTitle(record,scope,note.id,title)).rejects.toThrow()
+    const saved=await saveOfflineTitle(record,scope,note.id,"Offline rename")
+    expect(saved).toMatchObject({subjectId:scope.subjectId,accountId:scope.accountId,boardId:scope.boardId,entityId:note.id,expectedVersion:1,patch:{label_markdown:"Offline rename"},state:"pending"})
+    expect(await new JazzNoteOutbox(engine).list({...scope,subjectId:"another"})).toEqual([])
+    expect(await new JazzNoteOutbox(engine).list({accountId:scope.accountId,boardId:scope.boardId})).toEqual([])
+    await expect(saveOfflineMarkdown(record,scope,note.id,"Body cannot follow title")).rejects.toThrow("already exists")
+    await expect(saveOfflineSize(record,scope,note.id,{width:480,height:240})).rejects.toThrow("already exists")
+    expect(currentJazzIdentity).not.toHaveBeenCalled();expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+    setOnline(true)
+    vi.mocked(patchJazzCanvasMarkdown).mockRejectedValueOnce(new Error("lost acknowledgement"))
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+    expect(await listOfflineMarkdown(scope)).toEqual([saved])
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(patchJazzCanvasMarkdown).toHaveBeenCalledTimes(2)
+    for(const args of vi.mocked(patchJazzCanvasMarkdown).mock.calls)expect(args).toEqual([scope.boardId,note.id,1,saved.requestId,saved.patch,scope.accountId])
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+    expect((await new JazzOfflineReplica(engine).read(scope))?.snapshot).toEqual(snapshot)
+  })
+  it("keeps the original title draft and canonical concurrent title without rebasing",async()=>{
+    const saved=await saveOfflineTitle(record,scope,note.id,"Local rename")
+    const canonical={...note,version:2,payload:{...note.payload,version:2,label:{markdown:"Remote rename"}}}
+    setOnline(true);vi.mocked(loadJazzCanvas).mockResolvedValue({...snapshot,entities:[canonical]})
+    vi.mocked(patchJazzCanvasMarkdown).mockRejectedValueOnce(new JazzCanvasApiError(409,"patch"))
+    await replayOfflineMarkdown(scope);await replayOfflineMarkdown(scope)
+    expect(patchJazzCanvasMarkdown).toHaveBeenCalledExactlyOnceWith(scope.boardId,note.id,1,saved.requestId,saved.patch,scope.accountId)
+    expect(await listOfflineMarkdown(scope)).toEqual([{...saved,state:"conflict"}])
+    expect((await loadJazzCanvas(scope.boardId)).entities[0]).toEqual(canonical)
+  })
+  it("denies title writes after a confirmed viewer downgrade or changed subject",async()=>{
+    const saved=await saveOfflineTitle(record,scope,note.id,"Local rename")
+    setOnline(true);vi.mocked(currentJazzIdentity).mockResolvedValue({...identity,id:"other"})
+    await replayOfflineMarkdown(scope)
+    expect(await listOfflineMarkdown(scope)).toEqual([saved])
+    vi.mocked(currentJazzIdentity).mockResolvedValue(identity)
+    vi.mocked(loadJazzCanvas).mockResolvedValue({...snapshot,role:"viewer"})
+    await replayOfflineMarkdown(scope)
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled();expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
+    expect(await listOfflineMarkdown(scope)).toEqual([{...saved,state:"conflict"}])
+  })
+  it("rejects mismatched title receipt and preserves the exact pending request",async()=>{
+    const saved=await saveOfflineTitle(record,scope,note.id,"Local rename")
+    setOnline(true)
+    vi.mocked(patchJazzCanvasMarkdown).mockResolvedValueOnce({...note,version:2,updatedBy:identity.accountId,previousVersion:1,receiptId:"receipt",eventId:"event",replayed:false,payload:{...note.payload,version:2}})
+    await replayOfflineMarkdown(scope)
+    expect(await listOfflineMarkdown(scope)).toEqual([saved])
+  })
+  it("rejects title save over a prior body draft, viewer or unsupported title",async()=>{
+    await saveOfflineMarkdown(record,scope,note.id,"Body first")
+    await expect(saveOfflineTitle(record,scope,note.id,"Cannot mix")).rejects.toThrow("already exists")
+    const viewer=await prepare(engine,"viewer")
+    await expect(saveOfflineTitle(viewer,scope,note.id,"Viewer")).rejects.toThrow()
+    expect(eligibleOfflineTitle(note)).toBe(true)
+    for(const payload of [{...note.payload,label:"bad"},{...note.payload,label:{markdown:3}},{...note.payload,style:{type:"folder"}},{...note.payload,style:{type:"rectangle",groupIds:["g"]}},{...note.payload,sheetParentId:"parent"}])
+      expect(eligibleOfflineTitle({...note,payload})).toBe(false)
+  })
+
+  it("saves the atomic pair once, refuses unrelated combinations and preserves an exact lost-response retry",async()=>{
+    const queue=new JazzNoteOutbox(engine),pair={label_markdown:"New title",content_markdown:"New body"}
+    for(const patch of [
+      {...pair,size:{width:10,height:20}},{label_markdown:"Title",position:{x:1,y:2}},
+      {content_markdown:"Body",size:{width:10,height:20}},{label_markdown:1,content_markdown:"Body"},
+      {label_markdown:"Title",content_markdown:null},{label_markdown:" ",content_markdown:"Body"},
+      {label_markdown:"Title",content_markdown:"asset:invalid"},{label_markdown:"Title",content_markdown:"x".repeat(16001)},
+      {label_markdown:"x".repeat(2001),content_markdown:"Body"},
+    ])await expect(queue.enqueue({...scope,entityId:note.id,baseVersion:1,requestId:"invalid",patch:patch as JazzNotePatch})).rejects.toThrow()
+    await expect(queue.enqueue({accountId:scope.accountId,boardId:scope.boardId,entityId:note.id,baseVersion:1,requestId:"no-subject",patch:pair})).rejects.toThrow()
+    await expect(saveOfflineTitleBody(record,scope,note.id,"Original title","Original body")).rejects.toThrow()
+    await expect(saveOfflineTitleBody(record,{...scope,subjectId:"foreign"},note.id,pair.label_markdown,pair.content_markdown)).rejects.toThrow()
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+    const saved=await saveOfflineTitleBody(record,scope,note.id,pair.label_markdown,pair.content_markdown)
+    expect(saved).toMatchObject({...scope,entityId:note.id,expectedVersion:1,state:"pending",patch:pair})
+    expect(await queue.list({...scope,subjectId:"foreign"})).toEqual([])
+    await expect(saveOfflineTitle(record,scope,note.id,"Title only")).rejects.toThrow("already exists")
+    await expect(saveOfflineMarkdown(record,scope,note.id,"Body only")).rejects.toThrow("already exists")
+    await expect(saveOfflinePosition(record,scope,note.id,{x:4,y:5})).rejects.toThrow("already exists")
+    await expect(saveOfflineSize(record,scope,note.id,{width:480,height:240})).rejects.toThrow("already exists")
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled();expect(currentJazzIdentity).not.toHaveBeenCalled()
+    setOnline(true)
+    vi.mocked(patchJazzCanvasMarkdown).mockRejectedValueOnce(Error("lost acknowledgement"))
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+    expect(await listOfflineMarkdown(scope)).toEqual([saved])
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(vi.mocked(patchJazzCanvasMarkdown).mock.calls).toEqual(Array(2).fill([scope.boardId,note.id,1,saved.requestId,pair,scope.accountId]))
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+    expect((await new JazzOfflineReplica(engine).read(scope))?.snapshot).toEqual(snapshot)
+  })
+  it("keeps the complete pair until both returned fields and exact stored request match",async()=>{
+    const saved=await saveOfflineTitleBody(record,scope,note.id,"New title","New body")
+    const queue=new JazzNoteOutbox(engine),receipt={...note,version:2,updatedBy:identity.accountId,previousVersion:1,receiptId:"receipt",eventId:"event",replayed:true,
+      payload:{...note.payload,version:2,label:{markdown:"New title"},content:{markdown:"New body"}}}
+    await expect(queue.acknowledge(saved,{...receipt,payload:{...receipt.payload,content:{markdown:"wrong"}}})).rejects.toThrow()
+    await expect(queue.acknowledge({...saved,patch:{content_markdown:"New body"}},receipt)).rejects.toThrow()
+    await expect(queue.acknowledge({...saved,patch:{label_markdown:"Other title",content_markdown:"New body"}},{...receipt,payload:{...receipt.payload,label:{markdown:"Other title"}}})).rejects.toThrow()
+    expect(await listOfflineMarkdown(scope)).toEqual([saved])
+    setOnline(true)
+    for(const payload of [{...receipt.payload,label:{markdown:"wrong"}},{...receipt.payload,content:{markdown:"wrong"}},{...receipt.payload,content:undefined}]){
+      vi.mocked(patchJazzCanvasMarkdown).mockResolvedValueOnce({...receipt,payload})
+      expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+      expect(await listOfflineMarkdown(scope)).toEqual([saved])
+    }
+    vi.mocked(patchJazzCanvasMarkdown).mockResolvedValueOnce(receipt)
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+  })
+  it("keeps both values on a stale concurrent pair and never writes after viewer downgrade",async()=>{
+    const saved=await saveOfflineTitleBody(record,scope,note.id,"Local title","Local body")
+    const canonical={...note,version:2,payload:{...note.payload,version:2,label:{markdown:"Remote title"},content:{markdown:"Remote body"}}}
+    setOnline(true)
+    vi.mocked(loadJazzCanvas).mockResolvedValue({...snapshot,entities:[canonical]})
+    vi.mocked(currentJazzIdentity).mockResolvedValue({...identity,id:"foreign"})
+    await replayOfflineMarkdown(scope)
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+    expect(await listOfflineMarkdown(scope)).toEqual([saved])
+    vi.mocked(currentJazzIdentity).mockResolvedValue(identity)
+    vi.mocked(patchJazzCanvasMarkdown).mockRejectedValueOnce(new JazzCanvasApiError(409,"patch"))
+    await replayOfflineMarkdown(scope);await replayOfflineMarkdown(scope)
+    expect(patchJazzCanvasMarkdown).toHaveBeenCalledExactlyOnceWith(scope.boardId,note.id,1,saved.requestId,saved.patch,scope.accountId)
+    expect(await listOfflineMarkdown(scope)).toEqual([{...saved,state:"conflict"}])
+    expect((await loadJazzCanvas(scope.boardId)).entities[0]).toEqual(canonical)
+  })
+  it("marks an atomic pair conflicted on confirmed viewer downgrade with no mutation",async()=>{
+    const saved=await saveOfflineTitleBody(record,scope,note.id,"Local title","Local body")
+    setOnline(true);vi.mocked(loadJazzCanvas).mockResolvedValue({...snapshot,role:"viewer"})
+    await replayOfflineMarkdown(scope)
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled();expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
+    expect(await listOfflineMarkdown(scope)).toEqual([{...saved,state:"conflict"}])
+  })
+  it("cannot append a paired draft behind any established single field, and empty body is valid",async()=>{
+    const queue=new JazzNoteOutbox(engine)
+    const single=await saveOfflineMarkdown(record,scope,note.id,"Body first")
+    await expect(saveOfflineTitleBody(record,scope,note.id,"Pair title","Pair body")).rejects.toThrow("already exists")
+    expect(await queue.list(scope)).toEqual([single])
+    const empty=await queue.enqueue({...scope,entityId:"empty-note",baseVersion:1,requestId:"empty",patch:{content_markdown:"",label_markdown:"Nonempty title"}})
+    expect(empty.patch).toEqual({label_markdown:"Nonempty title",content_markdown:""})
+  })
+  it("refuses a malformed stored pair at replay without discarding it",async()=>{
+    const saved=await saveOfflineTitleBody(record,scope,note.id,"New title","New body")
+    const malformed={...saved,patch:{...saved.patch,size:{width:1,height:1}} as JazzNotePatch}
+    await engine.put("jazz_note_outbox",malformed)
+    setOnline(true)
+    await replayOfflineMarkdown(scope)
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled();expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
+    expect(await listOfflineMarkdown(scope)).toEqual([malformed])
+  })
+
   it("journals a position-only edit, submits the exact versioned format operation and preserves the replica",async()=>{
     const saved=await saveOfflinePosition(record,scope,note.id,{x:140,y:160})
     expect(saved).toMatchObject({expectedVersion:1,patch:{position:{x:140,y:160}},state:"pending"})
@@ -300,4 +447,37 @@ it("limits offline resizing to valid ordinary root note size and preserves its j
     expect(await listOfflineMarkdown(scope)).toEqual([saved])
     expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
   } finally {second.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
+})
+
+it("cold IndexedDB reopen preserves original subject, title, version and request beside legacy body row",async()=>{
+  const name="offline-title-"+crypto.randomUUID(),first=await IndexedDbEngine.open(name)
+  vi.clearAllMocks();setup(first)
+  const record=await prepare(first),saved=await saveOfflineTitle(record,scope,note.id,"Restart title")
+  const old=await new JazzNoteOutbox(first).enqueue({accountId:scope.accountId,boardId:scope.boardId,entityId:"legacy-note",baseVersion:2,requestId:"old-body",patch:{content_markdown:"Older row"}})
+  expect(old.subjectId).toBeUndefined()
+  first.close()
+  const second=await IndexedDbEngine.open(name)
+  try{
+    vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(second))
+    expect(await listOfflineMarkdown(scope)).toEqual([old,saved])
+    expect(await new JazzNoteOutbox(second).list({accountId:scope.accountId,boardId:scope.boardId})).toEqual([old])
+    expect(currentJazzIdentity).not.toHaveBeenCalled()
+  }finally{second.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
+})
+
+it("cold IndexedDB reopen preserves paired values and older single-field entries",async()=>{
+  const name="offline-title-body-"+crypto.randomUUID(),first=await IndexedDbEngine.open(name)
+  vi.clearAllMocks();setup(first)
+  const record=await prepare(first),saved=await saveOfflineTitleBody(record,scope,note.id,"Restart title","Restart body")
+  const queue=new JazzNoteOutbox(first)
+  const old=await queue.enqueue({accountId:scope.accountId,boardId:scope.boardId,entityId:"legacy-note",baseVersion:2,requestId:"old-body",patch:{content_markdown:"Older row"}})
+  const oldTitle=await queue.enqueue({...scope,entityId:"legacy-title",baseVersion:3,requestId:"old-title",patch:{label_markdown:"Old title"}})
+  first.close()
+  const second=await IndexedDbEngine.open(name)
+  try{
+    vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(second))
+    expect(await listOfflineMarkdown(scope)).toEqual([old,oldTitle,saved])
+    expect(await new JazzNoteOutbox(second).list({accountId:scope.accountId,boardId:scope.boardId})).toEqual([old])
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+  }finally{second.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
 })

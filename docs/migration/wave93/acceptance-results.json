@@ -1,0 +1,72 @@
+{
+  "mixed_apply": {
+    "versions": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "sameNote": true,
+    "independentCompetingEditor": true,
+    "competingBodyPreserved": true,
+    "originalConflict": 409,
+    "onlyRemainingOperation": true,
+    "exactReplay": true,
+    "queueEmpty": true,
+    "cancelPreserved": true,
+    "profileRestarts": 2
+  },
+  "two_child_adoption": {
+    "versions": [
+      2,
+      1,
+      2,
+      1
+    ],
+    "parentVersions": [
+      1,
+      1,
+      1
+    ],
+    "profileRestarts": 2,
+    "exactReplay": true,
+    "oneBoard": true,
+    "sameOwnerSecondTab": true,
+    "actualUiMove": true,
+    "cancelPreserved": true,
+    "externalMcp": true,
+    "independentViewer": true,
+    "independentViewerReload": true,
+    "independentMcp": true,
+    "viewerRole": "viewer",
+    "readOnlyGrant": true
+  },
+  "full_chat": {
+    "composerToDrawer": true,
+    "answerCardToDrawer": true,
+    "fullPage": true,
+    "reload": true,
+    "backPreserved": true,
+    "directRoute": true,
+    "wrongBoardDenied": true,
+    "noAdditionalThreads": true,
+    "openingWrites": 0,
+    "sameThreadContinuation": true,
+    "firstThreadUnchanged": true,
+    "scriptedProvider": true,
+    "matchedOriginalRuntime": false
+  },
+  "checks": {
+    "frontend": 0,
+    "typecheck": 0,
+    "lint": 1,
+    "lint-rerun": 0,
+    "observation-rerun": 0,
+    "typecheck-final": 0,
+    "lint-final": 0,
+    "browser": 1,
+    "browser-rerun": 1,
+    "browser-chat": 0,
+    "browser-topic": 0
+  }
+}

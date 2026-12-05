@@ -46,6 +46,8 @@ import { useJazzSelectionRunner } from "@/features/agent/jazz/jazz-selection-act
 import { useBoardAppStore } from "../store/board-app-store"
 import { nodeToNote } from "../convert/node-to-note"
 import type { NoteNode } from "@/features/board/types/flow"
+import { useCopy } from "@/i18n"
+import { LocalNoteMoveDialog,type LocalMoveSelection } from "./local-note-move-dialog"
 
 
 /**
@@ -157,7 +159,10 @@ const buildSelectedContextText = (
  * a zero-size trigger placed there.
  */
 export function CanvasContextMenu({ wrapRef, store, rendererRef }: CanvasContextMenuProps) {
+  const {t}=useCopy()
   const boardId = useBoardAppStore((s) => s.boardId)
+  const rootId = useBoardAppStore(s=>s.rootId)
+  const [moveSelection,setMoveSelection]=useState<LocalMoveSelection|null>(null)
   // AI actions need an in-browser LLM on local boards; hide the section when no
   // model key is usable (parity with the floating island) instead of offering
   // actions that can only fail. Online boards use the backend, so unaffected.
@@ -182,6 +187,7 @@ export function CanvasContextMenu({ wrapRef, store, rendererRef }: CanvasContext
   )
 
   const closeMenu = useCallback(() => setMenuPos(null), [])
+  useEffect(()=>{setMoveSelection(null)},[boardId,rootId,isLocal])
 
   // Right-click trigger — only opens when something is selected, and never over
   // an editor input (so native text editing keeps its own menu).
@@ -363,7 +369,12 @@ export function CanvasContextMenu({ wrapRef, store, rendererRef }: CanvasContext
     [boardId, store, runAction, isJazz, jazzRunner],
   )
 
+  const selected=store.getSelection()
+  const selectedNode=selected.length===1?store.getNode(selected[0] as NodeId):undefined
+  const canMoveLocal=isLocal&&canEdit&&!!boardId&&!!rootId&&!!selectedNode&&
+    ["rect","ellipse","diamond","text","sheet","sticky","note"].includes(selectedNode.type)
   return (
+    <>
     <DropdownMenu open={!!menuPos} onOpenChange={(open) => { if (!open) closeMenu() }} modal={false}>
       {/* Zero-size anchor placed at the click point; Radix positions the menu
           against it (with viewport collision) while the canvas keeps its own
@@ -410,6 +421,11 @@ export function CanvasContextMenu({ wrapRef, store, rendererRef }: CanvasContext
           Send to front
         </DropdownMenuItem>
 
+        {canMoveLocal&&<DropdownMenuItem onSelect={()=>{
+          const ids=store.getSelection()
+          if(ids.length===1&&boardId&&rootId&&String(ids[0])===String(selectedNode?.id))
+            setMoveSelection({boardId,sourceId:rootId,noteId:String(ids[0])})
+        }}>{t("Move to folder")}</DropdownMenuItem>}
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="text-muted-foreground">Export</DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => void handleExportPng()}>
@@ -503,5 +519,8 @@ export function CanvasContextMenu({ wrapRef, store, rendererRef }: CanvasContext
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+    {moveSelection&&isLocal&&canEdit&&boardId===moveSelection.boardId&&rootId===moveSelection.sourceId&&
+      <LocalNoteMoveDialog key={JSON.stringify(moveSelection)} store={store} selection={moveSelection} onClose={()=>setMoveSelection(null)}/>}
+    </>
   )
 }

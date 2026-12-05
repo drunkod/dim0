@@ -1,0 +1,7 @@
+# Wave 93 exact implementation packet 06
+Pinned base: 58c08f4737ad243f0ecd46ed5e178efed6d2b167. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: The local planner already validates the entire desired tail against the shared Wave92 validator. Update obsolete single-child denial only for newly supported two-child case; exercise real BoardPersistence transactions, sequential preview and commit, stale plan, frozen tail and third-child refusal. No production changes unless these tests demonstrate a blocker.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/112; docs/migration/wave92/acceptance.md; docs/migration/wave91/adoption-acceptance.md; local-note-move-plan.ts and BoardPersistence
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave93-rptt1a5r/worker-06/expected/webui/src/features/board/persist/local/local-note-move.test.ts webui/src/features/board/persist/local/local-note-move.test.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

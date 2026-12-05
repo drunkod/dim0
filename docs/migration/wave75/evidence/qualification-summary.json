@@ -1,0 +1,24 @@
+{
+  "baseline": "e9ad087a06cb1bf487c9503fc7130d6a3d2d8ebf",
+  "testedCommit": "e58c04102c2c5a6f900ca6633436f18ac88a5307",
+  "testedTree": "5aa267dedde07ad5ab297ddd2a9b28703575013c",
+  "exitCodes": {
+    "full-integration": 0,
+    "server-typecheck": 0,
+    "server-model-tests": 0,
+    "frontend-app-typecheck-final": 0,
+    "frontend-lint-final": 0,
+    "frontend-tests-final": 0,
+    "helium-corrected": 0
+  },
+  "focusedFrontendTests": 34,
+  "focusedServerContractTests": 4,
+  "workers": 12,
+  "verifiedWorkerOutputs": 24,
+  "firstLintExit": 1,
+  "firstHeliumExit": 1,
+  "controlledBrowserTransport": true,
+  "liveManagedProvider": false,
+  "independentExternalMcp": false,
+  "publicationApproved": false
+}

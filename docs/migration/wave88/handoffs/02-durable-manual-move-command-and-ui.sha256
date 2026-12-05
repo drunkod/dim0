@@ -1,0 +1,3 @@
+94ff4ac03122cd51fbc310dbd3559ac073708fd45c9304176ef53a97c808b59c  output/webui/src/features/board/persist/local/board-persistence.ts
+0484f6329963a018e2f67d06f50d1a8e629077d1920f655084b7115c2e0240b4  output/webui/src/features/board/harness/chrome/local-note-move-dialog.tsx
+22ef314aa82e7a4fc2ea855ba5d68d3fb54e843c024cd56a4af4bb4ae7f31aaf  output/webui/src/features/board/harness/chrome/canvas-context-menu.tsx

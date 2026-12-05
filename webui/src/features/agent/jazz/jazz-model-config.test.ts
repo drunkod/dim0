@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { JazzChatScope } from "./jazz-chat-history"
 
-const { resolveAgentLlm } = vi.hoisted(() => ({ resolveAgentLlm: vi.fn() }))
+const { resolveAgentLlm,managedClient } = vi.hoisted(() => ({ resolveAgentLlm: vi.fn(),managedClient:vi.fn() }))
 vi.mock("../engine/services/local-llm", () => ({ resolveAgentLlm: (...args: unknown[]) => resolveAgentLlm(...args) }))
+vi.mock("./jazz-managed-model",async original=>{
+  const actual=await original<typeof import("./jazz-managed-model")>()
+  return {...actual,createJazzManagedClient:managedClient}
+})
 
-import { emptyJazzModelSettings, jazzModelCredential, jazzModelStorageKey, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
+import { emptyJazzModelSettings, jazzModelAvailable, jazzModelCredential, jazzModelStorageKey, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
 
 const scope = (subjectId: string, accountId: string, boardId = "board-a"): JazzChatScope => ({ subjectId, accountId, boardId })
 const storage = () => {
@@ -17,7 +21,7 @@ const storage = () => {
 }
 
 describe("Jazz account model settings", () => {
-  beforeEach(() => resolveAgentLlm.mockReset())
+  beforeEach(() => {resolveAgentLlm.mockReset();managedClient.mockReset()})
 
   it("isolates subjects and accounts while sharing preferences across boards", () => {
     const store = storage()
@@ -76,5 +80,36 @@ describe("Jazz account model settings", () => {
     expect(resolveJazzModel(settings)).toBe(client)
     expect(resolveAgentLlm).toHaveBeenCalledWith({ provider: "openai", model: "gpt-x", apiKey: "secret" }, { signedIn: false })
     expect(resolveJazzModel({ ...settings, keys: {} })).toBeNull()
+  })
+
+  it("shares explicit managed selection across boards without storing catalog or keys by default",()=>{
+    const store=storage(),settings={...emptyJazzModelSettings(),managedModel:"auto",keys:{openai:"not-remembered"}}
+    saveJazzModelSettings(scope("s","a"),settings,store)
+    expect(loadJazzModelSettings(scope("s","a","other-board"),store)).toEqual({...settings,keys:{}})
+    expect(loadJazzModelSettings(scope("s","other"),store)).toEqual(emptyJazzModelSettings())
+    expect([...store.values.values()][0]).not.toContain("not-remembered")
+  })
+
+  it("routes admitted auto and explicit selections, denies unavailable without BYOK fallback",()=>{
+    const settings={...emptyJazzModelSettings(),models:{openai:"byok-model"},keys:{openai:"fixture-key"}}
+    const context={scope:scope("s","a"),capabilities:{auto:true,models:["fixture-a","fixture-b"]},verify:async()=>{}}
+    const client={complete:vi.fn()}
+    managedClient.mockReturnValue(client)
+    for(const managedModel of ["auto","fixture-b"]){
+      const selected={...settings,managedModel}
+      expect(jazzModelAvailable(selected,context.capabilities)).toBe(true)
+      expect(resolveJazzModel(selected,context)).toBe(client)
+      expect(managedClient).toHaveBeenLastCalledWith(managedModel,context)
+      expect(jazzModelCredential(selected)).toBeNull()
+      expect(resolveJazzModel(selected)).toBeNull()
+    }
+    const selected={...settings,managedModel:"not-admitted"}
+    expect(jazzModelAvailable(selected,context.capabilities)).toBe(false)
+    expect(resolveJazzModel(selected,context)).toBeNull()
+    expect(resolveAgentLlm).not.toHaveBeenCalled()
+    resolveAgentLlm.mockReturnValue(client)
+    expect(jazzModelAvailable(settings,context.capabilities)).toBe(true)
+    expect(resolveJazzModel(settings,context)).toBe(client)
+    expect(resolveAgentLlm).toHaveBeenCalledWith({provider:"openai",model:"byok-model",apiKey:"fixture-key"},{signedIn:false})
   })
 })

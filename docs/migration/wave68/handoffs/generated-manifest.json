@@ -1,0 +1,8 @@
+{
+  "integrations/patchboard/packages/jazz-schema/jazz.app.json": "7dbbe4d2e4dd6cbc387c137c45aedddab6885608602f55ea5a1d795fda2df5ac",
+  "integrations/patchboard/packages/jazz-schema/jazz.generated.ts": "4118ed2c909836645d064605ba27b075d6cdaa9e58f088ed86d8a6400273e392",
+  "integrations/patchboard/packages/jazz-schema/jazz.permissions.json": "9c5c200f1989016a7bcf66ab095b92965b5c3149d2ae134d48ad2e41efdf24ba",
+  "integrations/patchboard/packages/jazz-schema/private.permissions.json": "9fe38bdec908bdc0f42fc44ef2dbbc9a37824c9c9415f9e65bdb70c383838284",
+  "integrations/patchboard/packages/jazz-schema/migrations/20261204T140803-wave68-stripe-test-reconciliation-49bd1b887e6e-472f18ac7b89.ts": "a9913d2358c3d5134cd9125a58d428977f2b78a596725e9ffee0243a6c53d496",
+  "integrations/patchboard/packages/jazz-schema/migrations/snapshots/20261204T140803-472f18ac7b89.json": "978333e0c5259ec42d0fa057e7b54d5c7c19e91509a9d41ec29eb4391852a495"
+}

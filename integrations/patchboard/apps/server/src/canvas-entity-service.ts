@@ -1,3 +1,5 @@
+import {assertNewNodeWithinQuota} from "./jazz-document-quota.ts";
+import {jazzQuotaNodeType} from "../../../packages/jazz-schema/document-plan-limit.ts";
 import type { Db, JsonValue } from "jazz-tools";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -422,10 +424,16 @@ async function validateCanvasLinkEndpoints(reader: Pick<Db, "one">, boardId: str
       throw new CanvasInvalid("Link and endpoints must be in the same folder");
 }
 
+/** Optional trusted process-local observer; never part of a client payload. */
+function notifyPreparedWrite(prepared?:()=>void):void{
+  try{prepared?.()}catch{/* observational telemetry cannot change the domain result */}
+}
+
 /** Atomically create a complete node/link with its original Dim0 ID. */
 export async function createCanvasEntity(
   db: Db,
   input: { boardId: string; actorId: string; kind: CanvasEntityKind; payload: CanvasPayload; inferLinkParent?: boolean; beforeWriteSubmit?:()=>void },
+  prepared?:()=>void,
 ): Promise<CanvasEntity> {
   validateCanvasPayload(input.boardId, input.kind, input.payload);
   const payload = { ...input.payload };
@@ -440,16 +448,22 @@ export async function createCanvasEntity(
     if (input.kind === "link") await validateCanvasLinkEndpoints(tx, input.boardId, payload, input.inferLinkParent === true);
     if (Object.hasOwn(payload, "sheetParentId") || payload.parentId != null || isCanvasFolder(input.kind, payload))
       await validateCanvasCreatePlacement(tx, input.boardId, input.kind, payload);
+    const quotaType=jazzQuotaNodeType(input.kind,payload);
+    if(quotaType)await assertNewNodeWithinQuota(tx,input.boardId,input.actorId,quotaType);
     const version=await reserveRecreatedCanvasId(tx,input.boardId,input.kind,payload);
     if(version!==1)payload.version=version;
     input.beforeWriteSubmit?.();
     if(existing){
       if(!existing.deleted||version===1||existing.kind!==input.kind)throw new CanvasConflict();
+      notifyPreparedWrite(prepared);
       tx.update(app.canvasEntities,storageId,{payload,version,updatedBy:input.actorId,deleted:false});
-    }else tx.insert(app.canvasEntities, {
-      boardId: input.boardId, kind: input.kind, payload,
-      version, updatedBy: input.actorId,
-    }, { id: storageId });
+    }else{
+      notifyPreparedWrite(prepared);
+      tx.insert(app.canvasEntities, {
+        boardId: input.boardId, kind: input.kind, payload,
+        version, updatedBy: input.actorId,
+      }, { id: storageId });
+    }
     return { id: payload.id as string, boardId: input.boardId, kind: input.kind,
       payload, version, updatedBy: input.actorId };
   });
@@ -461,6 +475,7 @@ export async function createCanvasEntity(
 export async function updateCanvasEntity(
   db: Db,
   input: { boardId: string; actorId: string; id: string; expectedVersion: number; payload: CanvasPayload },
+  prepared?:()=>void,
 ): Promise<CanvasEntity> {
   const result = await db.serializableTransaction(async (tx) => {
     await checkAccess(tx, input.boardId, input.actorId, true);
@@ -488,9 +503,14 @@ export async function updateCanvasEntity(
         throw new CanvasHierarchyConflict("FOLDER_TYPE_IMMUTABLE");
     }
     const payload = { ...input.payload };
+    // Same-type updates consume no additional slot. A generic style change
+    // into a capped type is an allocation too, never a quota bypass.
+    const quotaType=jazzQuotaNodeType(entity.kind,payload);
+    if(quotaType&&quotaType!==jazzQuotaNodeType(entity.kind,previous))await assertNewNodeWithinQuota(tx,input.boardId,input.actorId,quotaType);
     await recordNoteRevision(tx, projectCanvasEntity(entity), input.actorId, false,payload);
     if (entity.kind === "link") await validateCanvasLinkEndpoints(tx, input.boardId, payload, false);
     const version = entity.version + 1;
+    notifyPreparedWrite(prepared);
     tx.update(app.canvasEntities, jazzCanvasStorageId(input.id), {
       payload, version, updatedBy: input.actorId,
     });
@@ -550,7 +570,7 @@ export async function deleteCanvasEntity(
       }else if(incident.length)throw new CanvasHierarchyConflict("ENTITY_HAS_LINKS");
     }else if(approvals.length)throw new CanvasInvalid("Incident approval requires a note");
     input.beforeWriteSubmit?.();
-    // Only the explicit single-entity deletion path opts into empty root folder
+    // Only the explicit single-entity deletion path opts into eligible empty folder
     // retention. Existing nonempty and incident-connector guards run first.
     const retained=await recordNoteRevision(tx, projectCanvasEntity(entity), input.actorId, true,undefined,linked,isCanvasFolder(entity.kind,projectCanvasEntity(entity).payload));
     input.beforeWriteSubmit?.();

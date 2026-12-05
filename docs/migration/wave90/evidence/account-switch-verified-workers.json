@@ -1,0 +1,40 @@
+[
+  {
+    "task_id": "wave90-account-switch-01",
+    "base_revision": "64519875daf8c6e81559c62f651a464581010ec8",
+    "exit": 0,
+    "model": "gpt-6-luna",
+    "reasoning": "low",
+    "sandbox": "workspace-write",
+    "actual_inventory": [
+      "integrations/patchboard/apps/web/test/helpers/wave89-ordered-sequence-proof.mjs"
+    ],
+    "expected_inventory": [
+      "integrations/patchboard/apps/web/test/helpers/wave89-ordered-sequence-proof.mjs"
+    ],
+    "checksums_match": true,
+    "byte_match": true,
+    "unauthorized_changes": false,
+    "ownership_conflicts": false,
+    "passed": true
+  },
+  {
+    "task_id": "wave90-account-switch-02",
+    "base_revision": "64519875daf8c6e81559c62f651a464581010ec8",
+    "exit": 0,
+    "model": "gpt-6-luna",
+    "reasoning": "low",
+    "sandbox": "workspace-write",
+    "actual_inventory": [
+      "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs"
+    ],
+    "expected_inventory": [
+      "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs"
+    ],
+    "checksums_match": true,
+    "byte_match": true,
+    "unauthorized_changes": false,
+    "ownership_conflicts": false,
+    "passed": true
+  }
+]

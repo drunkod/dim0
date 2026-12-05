@@ -1,0 +1,170 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-authorization-boundary",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "docs/migration/wave81/contract.md",
+          "sha256": "b7d223400ecec5616e78f840417383240150b6fd247f7bc183dd1780a47f0e0b"
+        },
+        {
+          "path": "docs/migration/wave81/authorization-trace.md",
+          "sha256": "661c6d07b55221fe50f25d03d7d888653dbba33185f7a6cad049abf78563ef5b"
+        }
+      ]
+    },
+    {
+      "name": "02-bounded-local-tracker",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/src/external-mcp-activity.ts",
+          "sha256": "f3e12bcbd09c2579662afa03ea3f8ce8ff0c2f7663322a2002608420f63ee235"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave80-activity-tracker.ts",
+          "sha256": "ce2e250f980de0fa3a189b09c804fe52241d01395d6c4b6f6389d64e6a2909b8"
+        }
+      ]
+    },
+    {
+      "name": "03-mcp-prepared-callbacks",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/src/canvas-entity-service.ts",
+          "sha256": "4395ed98c58f9d3ad2a1017622d9be1cd50dd0395deda78769884876885ef2c6"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/private-mcp.ts",
+          "sha256": "b55ab7049b1098e634eeee681798286b05f29a4b1beceba3840e6454f242d6a7"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/private-mcp-canvas-writes.ts",
+          "sha256": "a4c8d5960c7dfe4e04f31b1783e1d02185c0609bbad74d4d5fb9ceb2513d8c96"
+        }
+      ]
+    },
+    {
+      "name": "04-authorized-read-projection",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/src/private-board-routes.ts",
+          "sha256": "3f08d4b6ce67f873f886bc3fcd29bdbe939a5ff083d90bdd4c19a7f2cf7aa6d6"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/private-demo.ts",
+          "sha256": "d59dce319f12b3f7078dffc3576f53c887c39e6af6fa4a3254d9772db973c605"
+        }
+      ]
+    },
+    {
+      "name": "05-visible-activity-polling",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/use-jazz-external-activity.ts",
+          "sha256": "6983e74c1fc0426a4fb0318dc31780e94e134b70ea0ff56934a5580bd35d7f8a"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/use-jazz-external-activity.test.ts",
+          "sha256": "2f0c74cd742225b33c1c59f0f9c774fa2af9d01c2f34a9ea978f187afa01d537"
+        }
+      ]
+    },
+    {
+      "name": "06-stable-status-presentation",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-observation-mode-selector.tsx",
+          "sha256": "d5965a4abd3e9ba4c3b52b682ea9dfee04667eb4d6c8c0fa429bad08dbfe105d"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-board-assistant.tsx",
+          "sha256": "377ccf7398e282f55b9f9618d27700dabeecbc362b3c5c7b397f6c90a1b384e0"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-external-activity-status.test.tsx",
+          "sha256": "b7572f7be027d6992a0fe2d740fdb14098b28f3afc9a87fe1cfaaa7335c31ebd"
+        }
+      ]
+    },
+    {
+      "name": "07-actual-callback-fixture",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/catalog-mcp-lease.test.mjs",
+          "sha256": "3fd54933fcaf371c1ccac2471c9d8441e426b7b6a43b1e2f21d58eccbaa18f84"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave81-mcp-activity-fixture.mjs",
+          "sha256": "ca0f29b71be69dfcfadcc74071c92784d4dec23431385d08376c3b89197f1508"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave81-mcp-activity-positive.mjs",
+          "sha256": "70414dd8fef4cdb4c4696988bafd3d801470f49a7427417d78c91085fd57c212"
+        }
+      ]
+    },
+    {
+      "name": "08-negative-and-authorized-route",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave81-mcp-activity-negative.mjs",
+          "sha256": "706755aa75c9c05b4980c20987f2be2d9aeb01807d62acad0e942d3ed96e9967"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/external-mcp-activity-route.test.mjs",
+          "sha256": "5a2b6d5880d51aa4f5f47947c7c33e593c8bf0a6578915aec419f5953f9dfd7b"
+        }
+      ]
+    },
+    {
+      "name": "09-status-refresh-browser",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave81-activity-ui-proof.mjs",
+          "sha256": "d4daa147a22ca82bfc762a13525036e4706f9dda9a4a6c8c553ca22d35c9c918"
+        }
+      ]
+    },
+    {
+      "name": "10-geometry-and-qualification",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+          "sha256": "5c09172bddbfae80bb49a7327f7de8ca161dd5a05c7f8f2657400c6c3ececf51"
+        },
+        {
+          "path": "integrations/patchboard/package.json",
+          "sha256": "5b50a2e6b791b5461c38f010ef5d6f1de66c52082ce408c6bdb7d5ff9dd3cee4"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave81-activity-geometry.mjs",
+          "sha256": "7fe98856f6cfcee8d7e77f7f7049c6317082da4af6b819c541ef3d8cbc2b3731"
+        }
+      ]
+    }
+  ],
+  "verifiedOutputs": 23,
+  "distinctFinalPaths": 23
+}

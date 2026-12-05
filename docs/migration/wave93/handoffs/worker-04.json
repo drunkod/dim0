@@ -1,0 +1,14 @@
+{
+  "task_id": "wave93-04",
+  "base_revision": "58c08f4737ad243f0ecd46ed5e178efed6d2b167",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-mixed-sequence.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "7158dedbc67604bb1d963afa2feb2523c769e5b07fec23fb4aef8c77f58c3d91",
+      "expected_sha256": "b11ad3fcbe23b04202f0112abd113817966a807ee55d53502efb5fee5aa66000",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

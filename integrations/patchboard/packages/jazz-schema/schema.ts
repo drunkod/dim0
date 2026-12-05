@@ -7,7 +7,7 @@ import { schema as s } from "jazz-tools";
  */
 export const schema = s.defineSchema({
   boards: s.table(
-    { title: s.string(), ownerId: s.uuid(), titleVersion: s.int().default(1), titleOrigin: s.enum("default", "user", "auto").default("user"), visibility: s.enum("private","public").default("private"), visibilityVersion: s.int().default(1) },
+    { title: s.string(), ownerId: s.uuid(), titleVersion: s.int().default(1), titleOrigin: s.enum("default", "user", "auto").default("user"), visibility: s.enum("private","public").default("private"), visibilityVersion: s.int().default(1), documentQuotaVersion: s.int().default(1) },
     {
       membersViaBoard: s.reverse("boardMembers", "board"),
       shapesViaBoard: s.reverse("shapes", "board"),
@@ -148,6 +148,31 @@ export const schema = s.defineSchema({
   canvasNoteRestoreReceipts:s.table({
     boardId:s.uuid(),entityId:s.uuid(),actorId:s.uuid(),requestId:s.string(),fingerprint:s.string(),committedVersion:s.int(),
   }).indexOnly(["boardId","entityId","actorId","requestId"]),
+  /** Server-only account plan snapshot; test-mode provider reconciliation is staged.
+   * The same canonical account-keyed row serializes owned-board quota admission. */
+  accountBillingStates: s.table({
+    accountId:s.uuid(),plan:s.enum("free","basic","plus"),status:s.enum("active","trialing","past_due","canceled","incomplete"),
+    cancelAtPeriodEnd:s.boolean().default(false),periodStartMs:s.float().optional(),periodEndMs:s.float().optional(),
+    boardQuotaVersion:s.int().default(1),stripeRevision:s.int().default(0),
+  }).indexOnly(["accountId"]),
+  /** One canonical test Stripe customer/checkout reservation, never a secret. */
+  accountStripeBindings:s.table({
+    accountId:s.uuid(),customerId:s.string(),checkoutRequestId:s.string(),checkoutPlan:s.enum("basic","plus"),
+    checkoutPriceId:s.string(),checkoutOrigin:s.string(),startedAtMs:s.float(),checkoutSessionId:s.string(),version:s.int(),
+  }).indexOnly(["accountId","customerId"]),
+  accountStripeCheckoutRetirements:s.table({
+    accountId:s.uuid(),requestId:s.string(),customerId:s.string(),sessionId:s.string(),replacementRequestId:s.string(),replacementPlan:s.enum("basic","plus"),replacementPriceId:s.string(),replacementOrigin:s.string(),
+  }).indexOnly(["accountId","requestId"]),
+  accountStripeEvents:s.table({
+    accountId:s.uuid(),eventId:s.string(),fingerprint:s.string(),stripeRevision:s.int(),
+    plan:s.enum("free","basic","plus"),status:s.enum("active","trialing","past_due","canceled","incomplete"),
+  }).indexOnly(["accountId","eventId"]),
+  /** Server-only receipt for private-account cleanup, not identity erasure.
+   * No PII/content copied; identity finalization is deliberately separate. */
+  accountPrivateCleanupReceipts: s.table({
+    accountId:s.uuid(),requestId:s.string(),completedAtEpochMs:s.float(),
+    privateRowsRemoved:s.int(),relationshipsRemoved:s.int(),
+  }).indexOnly(["accountId","requestId"]),
   accountPreferences: s.table({
     accountId:s.uuid(), locale:s.string(), version:s.int(), updatedAtEpochMs:s.float(),
   }).indexOnly(["accountId"]),
@@ -440,6 +465,11 @@ export const permissions = definePermissions({
   canvasNoteRevisionHeads: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisions: { read: false, insert: false, update: false, delete: false },
   canvasNoteRestoreReceipts: { read: false, insert: false, update: false, delete: false },
+  accountBillingStates: { read: false, insert: false, update: false, delete: false },
+  accountStripeBindings: { read: false, insert: false, update: false, delete: false },
+  accountStripeCheckoutRetirements: { read: false, insert: false, update: false, delete: false },
+  accountStripeEvents: { read: false, insert: false, update: false, delete: false },
+  accountPrivateCleanupReceipts: { read: false, insert: false, update: false, delete: false },
   accountPreferences: { read: false, insert: false, update: false, delete: false },
   accountPreferenceReceipts: { read: false, insert: false, update: false, delete: false },
   accountPreferenceActivity: { read: false, insert: false, update: false, delete: false },

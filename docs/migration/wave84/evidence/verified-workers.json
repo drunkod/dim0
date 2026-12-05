@@ -1,0 +1,150 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-immutable-multi-folder-validator",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts",
+          "sha256": "bed91c2c797b3379f059e41d2c3d19cbf76d7fb015a6f197beb80e066f87990a"
+        },
+        {
+          "path": "docs/migration/wave84/contract.md",
+          "sha256": "8ad57ef59f1386b9c7997bc61331b95cc978fc62134b3766da5123243eb45532"
+        }
+      ]
+    },
+    {
+      "name": "02-multi-folder-validator-boundaries",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-adoption-multi-folder.test.ts",
+          "sha256": "5078babfc9a3859780357a0ebe623a095fd9c283494a7a975e3c865dc76d0e90"
+        }
+      ]
+    },
+    {
+      "name": "03-cross-folder-durable-capture",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-adoption-multi-folder-journal.test.ts",
+          "sha256": "8507f71933559c003b1d03b973859757962ee740338e75e2a11a6fd80e6609a9"
+        }
+      ]
+    },
+    {
+      "name": "04-real-jazz-multi-folder-transactions",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/wave84-adoption-multi-folder.test.mjs",
+          "sha256": "ade4c59dd6f0a056d940463c41ce72142a9af3adb75fba79de4a17357911e5d6"
+        },
+        {
+          "path": "integrations/patchboard/package.json",
+          "sha256": "bba1d40f000bcec35d44c850ca1711daff77b8ae8fb4c5498bdf342854261e15"
+        }
+      ]
+    },
+    {
+      "name": "05-multi-folder-helium-journey",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave84-multi-folder-adoption-proof.mjs",
+          "sha256": "590a19074a7191ba0dc4d8b9eb26bdcc0d0c81c4e0a6097d361b72ce63b6ff7c"
+        }
+      ]
+    },
+    {
+      "name": "06-exact-pair-journal-and-decoder",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/persist/local/idb.ts",
+          "sha256": "bea3b4913ee8c2df54d7dd9f57f9a30cf4f633533ca569f525e327b352f25de4"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-note-outbox.ts",
+          "sha256": "ae8b01e401c60fe338e288c43bf3336e121f4e997ef2c53e3283958eb0d0118c"
+        }
+      ]
+    },
+    {
+      "name": "07-atomic-save-and-replay",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-note-outbox-replay.ts",
+          "sha256": "b42b04c7f49a8d0169a1064daa85c4760e3039b179d7b321ebd9b939cf9dbe76"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-markdown.ts",
+          "sha256": "5b33372ab2e7b4645c2b460100dcc4ac35c82824d008c6cdfaa74826b3327480"
+        },
+        {
+          "path": "webui/src/features/board/jazz/use-jazz-canvas-sync.ts",
+          "sha256": "cdcf14240d9f073483f5c86780025c75a0c189baf8e4363860853bf27c3fae82"
+        }
+      ]
+    },
+    {
+      "name": "08-paired-offline-editor-and-recovery",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-reader.tsx",
+          "sha256": "128ba492510541c61120510f7799b68354a584317f1f03750259050318e5aca6"
+        },
+        {
+          "path": "webui/src/i18n/locales/ru.json",
+          "sha256": "30194ec90338c28f7ece7b6d0fb12653ddb068364c529eab0faeaadb8ff6d382"
+        }
+      ]
+    },
+    {
+      "name": "09-pair-compatibility-and-conflict-tests",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-markdown.test.ts",
+          "sha256": "00e15547d2fe02265faba48c44957064e71def90fc7171dd6efb22e06ce290e4"
+        },
+        {
+          "path": "webui/src/features/board/jazz/use-jazz-canvas-sync.test.tsx",
+          "sha256": "04ccbce35ea089271b73074fce61906db6506e1c2b3cee8d99b647627b2e89d4"
+        }
+      ]
+    },
+    {
+      "name": "10-paired-offline-helium-journey",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave84-offline-title-body-proof.mjs",
+          "sha256": "8f86dde440144abe532de21ae5e24822539cfd1ff25a7e1a6212759997c6b917"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+          "sha256": "36d40e9d1860864f6b35f4baccfbea06b735cb6bc902610ca06170628a40de66"
+        }
+      ]
+    }
+  ],
+  "verifiedOutputs": 18,
+  "distinctFinalPaths": 18
+}

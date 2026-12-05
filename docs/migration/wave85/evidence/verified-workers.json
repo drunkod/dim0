@@ -1,0 +1,158 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-immutable-nested-folder-validator",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts",
+          "sha256": "4120c1bd83b48bbaf87289bfce26cbbef24c4d471fd3d9897110bb60f39701fa"
+        },
+        {
+          "path": "docs/migration/wave85/contract.md",
+          "sha256": "d8782e338f7a4a2e9cc251806c527dd9de5f708ee195e32bd0c825c7424319c0"
+        }
+      ]
+    },
+    {
+      "name": "02-nested-validator-regressions",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-adoption-nested-hierarchy.test.ts",
+          "sha256": "55544bb653f5f265e3cc0baf4fb36d3a9b2e1196f2f21d634b79c5e4c2aa1a3f"
+        }
+      ]
+    },
+    {
+      "name": "03-nested-capture-journal",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-adoption-nested-hierarchy-journal.test.ts",
+          "sha256": "4607aca12cef043cb6216aa05a1dd5782d0b8d5c7696d9f1174d50132ba106b7"
+        }
+      ]
+    },
+    {
+      "name": "04-nested-jazz-transaction-tests",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/wave85-adoption-nested-hierarchy.test.mjs",
+          "sha256": "9316b950871f786208b065748b967fa65009e55208ec2203080789bb23a2f156"
+        },
+        {
+          "path": "integrations/patchboard/package.json",
+          "sha256": "1d0320d92826a3b66a089ef9f494e3dfc9d05c9de25c67e166fca77c875663ce"
+        }
+      ]
+    },
+    {
+      "name": "05-nested-helium-journey",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave85-nested-hierarchy-adoption-proof.mjs",
+          "sha256": "2502c1502d40a14aa6abcfd356b473d1641418d9706397b1ad696a5d73ee3469"
+        }
+      ]
+    },
+    {
+      "name": "06-atomic-conflict-journal-operation",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/persist/local/idb.ts",
+          "sha256": "226b08adb0c8c9454da7e479797b80c1d1b5c2bddc8810616c1cadfbad737af7"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-note-outbox.ts",
+          "sha256": "a1e37adccccb44470ecf9f4e9c12397f0fe4143369285cc626305017a84c9ae7"
+        }
+      ]
+    },
+    {
+      "name": "07-explicit-conflict-review-interface",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx",
+          "sha256": "b4f4e0a09c8109cc506f88ed21a99641bde1a4ee892094182b9aa959bcd858e8"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-reader.tsx",
+          "sha256": "9c6d66ccc647076c2026db43ac31a55f8267b65a170b9c56f7c49399f6c01794"
+        },
+        {
+          "path": "webui/src/i18n/locales/ru.json",
+          "sha256": "a6a72ff971f42acb51b9b662468bf58cc19602a086b2ed35e4e954960566ac11"
+        }
+      ]
+    },
+    {
+      "name": "08-reviewed-conflict-service-and-replay",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-conflicts.ts",
+          "sha256": "bada289b75024a0395d2b9715dbefe829710b6f3d7c29d9f9ded63287a65314b"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-note-outbox-replay.ts",
+          "sha256": "0e6f1a6eedb578e9ae2878c07b5e88227ffcbe1aa8c8d458b50a60bc48073434"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-markdown.ts",
+          "sha256": "5c982dc7df2d54afb106e692983e37184865ad704824e6d685d112b3a671ce97"
+        },
+        {
+          "path": "webui/src/features/board/jazz/use-jazz-canvas-sync.ts",
+          "sha256": "cc1cb276d8b70bed34b7f2486a1a44a097c9e2bf8c5b523c83c1731cdfc2c089"
+        }
+      ]
+    },
+    {
+      "name": "09-reviewed-conflict-regression-tests",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-conflicts.test.ts",
+          "sha256": "ce2c8c58ccc4c5e017f4aafb4ecb6500c02b2e6b7e2e6646736fbe2d5c7eda41"
+        },
+        {
+          "path": "webui/src/features/board/jazz/use-jazz-canvas-sync.test.tsx",
+          "sha256": "46616aa4ed2e4331491f8bd85b8bea17481615765ebc540468d34f1c321272ee"
+        }
+      ]
+    },
+    {
+      "name": "10-conflict-resolution-helium-journey",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave85-offline-conflict-proof.mjs",
+          "sha256": "6826472d611229af66a4718b3607eba86e64863ae5636aea3a5b2d6c64631bc2"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+          "sha256": "b6b90e1d4550c961525c078d70729cb4b359308028abaa9827f369d84ce7a9e4"
+        }
+      ]
+    }
+  ],
+  "verifiedOutputs": 20,
+  "distinctFinalPaths": 20
+}

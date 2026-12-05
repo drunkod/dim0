@@ -1,0 +1,21 @@
+{
+  "boardId": "01a24333-5de4-7f81-8b1d-aaacaa042607",
+  "parentId": "e227f40c-75af-4163-8eae-cc6557dbd879",
+  "childId": "3955eb45-8293-4c58-b9ac-73c1b04e5724",
+  "version": 3,
+  "declineNoWrite": true,
+  "confirmedNativeRestore": true,
+  "exactPayload": true,
+  "httpReplay": true,
+  "rootAndChildBreadcrumbAfterReload": true,
+  "emptyChild": true,
+  "unrelatedSiblingUnchanged": true,
+  "changedParent": {
+    "refused409": true,
+    "parentEditPreserved": true,
+    "childAbsent": true,
+    "inventoryUnchanged": true
+  },
+  "scriptedProvider": true,
+  "independentExternalMcp": false
+}

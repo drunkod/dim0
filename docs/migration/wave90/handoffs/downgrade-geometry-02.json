@@ -1,0 +1,14 @@
+{
+  "task_id": "wave90-downgrade-geometry-02",
+  "base_revision": "c5da1183349a44aff9c3e05f10d2876a7772832c",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "50558ebcb42b5b7f35cb2908e42d23f86f2068645f049a6490c6b5a2e2aca194",
+      "expected_sha256": "4219ed283fc60fd930f5f8a649bb69472c3160f58c4bebd78b5f7a0fcd905080",
+      "mode": "100644"
+    }
+  ],
+  "deletions": []
+}

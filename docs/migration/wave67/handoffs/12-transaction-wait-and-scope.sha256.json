@@ -1,0 +1,4 @@
+{
+  "integrations/patchboard/apps/server/src/account-adapters/account-private-cleanup.ts": "6e7214a66f43442cee280104cd8db5b3f83529e332f2ec525ce805bc7b211e7c",
+  "webui/src/routes/root-layout.tsx": "7b257934fb73796bf6423ac36dd35e6bd15ed0755b452b7debc775da089db766"
+}

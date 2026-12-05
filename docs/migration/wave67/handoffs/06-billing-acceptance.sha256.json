@@ -1,0 +1,10 @@
+{
+  "integrations/patchboard/apps/server/test/jazz-billing.test.mjs": "b77daad354c598f5d2235aecb2324798ce66afbc48f5c03cfb7fb3969a619a66",
+  "webui/src/features/user-settings/api/jazz-billing.test.tsx": "31b865718dcb0a9d5e1b207896c7f48bcb0a691966c846a386bd5a5af449960c",
+  "integrations/patchboard/apps/web/test/helpers/wave67-billing-proof.mjs": "a1990291774d2d2a351e853d530dc01f0540349e9a03b34ecc02d6de8183cf66",
+  "webui/src/routes/root-layout.test.tsx": "2710447ba588e655e56ada0fc8c23c474a41156c4c5a42b073a847c634aee795",
+  "webui/src/features/signin/components/passkey-return.test.ts": "4b399b378e4f6c88361ff92fd2bfec3329950d436f14505b15211184e439df8f",
+  "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "ff6a17772045cf0a5d27d244a87c828ccc362424bd66930a67db6f159a3ad4b5",
+  "integrations/patchboard/package.json": "51357493cac749612d4d17bb391ff48ba4e4005f9e690c3d021860e4f51ee77a",
+  ".github/workflows/patchboard-jazz.yml": "ed0f164877e84bf9ddd30060f934358a79ad8784aa27ae9c791ecaf129777c2f"
+}

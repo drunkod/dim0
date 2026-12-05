@@ -6,12 +6,13 @@ import { AwardIcon } from "@/components/icons"
 
 type TierBadgeProps = {
   plan: BillingPlan
+  active?:boolean
 }
 
 
-export function TierBadge({ plan }: TierBadgeProps) {
+export function TierBadge({ plan,active }: TierBadgeProps) {
   const billingActive = useAppStore((s) => s.billingActive)
-  if (!billingActive) return null
+  if (!(active??billingActive)) return null
 
   const isPaid = plan === "plus" || plan === "basic"
 
