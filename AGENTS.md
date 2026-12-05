@@ -21,6 +21,12 @@ Conventions live with the code they govern (loaded on demand when you work in th
 - What the product does, feature by feature → `docs/features.md`
 - In-flight work & known follow-ups → `docs/roadmap.md`
 - Durable decisions (MUST/why, one per file) → `docs/adr/` (index in `docs/adr/README.md`)
+- AI chat / external MCP parity and mandatory CodeGraph capability audit → `docs/mcp/chat-capability-parity.md` (roadmap workstream, #57).
+
+## AI chat and external MCP parity
+- Treat the supported embedded AI chat and authorized external MCP as two entry points to equivalent board capabilities. Before adding or changing a board-facing agent/UI capability, trace its implementation and external MCP equivalent using CodeGraph and pinned source; verify live profile and runtime conditions where applicable.
+- For confirmed gaps or reproducible defects, search existing GitHub issues, then create/update a focused English issue with source revision/symbols, expected behavior, current workaround, acceptance and evidence limits. Link the parity workstream (#57). Document intentionally scoped, retired, conditional and client-owned capabilities rather than bypassing policy.
+- Maintain the capability inventory and paired browser/MCP acceptance evidence described in `docs/mcp/chat-capability-parity.md`. A mock, source registration, or merged PR is not proof of runtime parity. Keep the existing browser runtime migration and authoritative Jazz storage.
 
 ## Core Features
 - `webui` has two core domains:
