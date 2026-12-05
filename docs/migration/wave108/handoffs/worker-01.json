@@ -1,0 +1,14 @@
+{
+  "task_id": "wave108-01",
+  "base_revision": "74fb080f13d829023c4c09593d858ee09bb568d0",
+  "files": [
+    {
+      "path": "webui/src/features/agent/jazz/jazz-board-assistant.tsx",
+      "operation": "replace",
+      "baseline_sha256": "1a981f8aacb94e164d4fa38a3a0169141b8b8e63ed791e7f8222afb88d13258c",
+      "expected_sha256": "e63950e5ec651021aa3eba189e1b20753e2d56bba3377cae4935533d98b30801",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

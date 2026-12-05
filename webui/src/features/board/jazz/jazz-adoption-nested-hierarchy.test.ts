@@ -92,16 +92,16 @@ describe("Wave106 one ordinary child between nested sibling folders",()=>{
     expect(folderNestedAdoptionTailIds(initial,returned,desired)).toEqual(["child"])
     expect(()=>folderNestedAdoptionTailIds(initial,returned,change(initial,"untouched",{parentId:"from"}))).toThrow()
   })
-  it("rejects cross-root, root target, missing destination, invalid ancestry, extra participant or any non-parent edit",()=>{
+  it("rejects cross-root, root target, missing destination, invalid ancestry, invalid participants or unrelated metadata edit",()=>{
     const initial=rows(),base=previous(initial),desired=change(initial,"child",{parentId:"to"})
     for(const bad of [
       change(desired,"child",{parentId:"otherInner"}),change(desired,"child",{parentId:"root"}),
       change(desired,"child",{parentId:"missing"}),change(desired,"child",{parentId:null}),
       change(desired,"to",{parentId:"from"}),change(desired,"root",{label:{markdown:"different"}}),
-      change(desired,"child",{content:{markdown:"edited"}}),change(desired,"child",{label:{markdown:"changed"}}),
+      change(desired,"child",{content:{markdown:"edited",language:"other"}}),change(desired,"child",{label:{markdown:"changed",color:"#123456"}}),
       change(desired,"child",{properties:{}}),change(desired,"child",{sheetParentId:"from"}),
       change(desired,"child",{style:{type:"rectangle",groupIds:["g"]}}),
-      change(desired,"untouched",{parentId:"from",content:{markdown:"changed"}}),change(desired,"untouched",{content:{markdown:"changed"}}),
+      change(desired,"untouched",{parentId:"from",content:{markdown:"changed",language:"other"}}),change(desired,"untouched",{content:{markdown:"changed"}}),
       desired.filter(r=>r.payload.id!=="to"),[...desired.slice(0,-1),desired[0]]
     ])expect(()=>folderNestedAdoptionTailIds(initial,base,bad)).toThrow()
     for(const bad of [change(initial,"to",{parentId:"missing"}),change(initial,"to",{parentId:"from"}),change(initial,"root",{parentId:"to"})])
@@ -135,10 +135,49 @@ describe("Wave107 two nested structural participants",()=>{
     expect(()=>folderNestedAdoptionTailIds(initial,one,desired)).toThrow()
     expect(()=>folderNestedAdoptionTailIds(initial,ack(initial,{a:3}),change(initial,"b",{parentId:"from"}))).toThrow()
   })
-  it("rejects third initial participant, separate-root participants and non-parent edits",()=>{
+  it("rejects third initial participant, separate-root participants and unrelated edits",()=>{
     for(const bad of [change(desired,"c",{parentId:"to"}),change(change(initial,"a",{parentId:"to"}),"d",{parentId:"otherTo"}),
-      change(desired,"b",{label:{markdown:"changed"}}),change(desired,"b",{content:{markdown:"changed"}}),
+      change(desired,"b",{label:{markdown:"changed",color:"#123456"}}),change(desired,"b",{content:{markdown:"changed",language:"other"}}),
       change(desired,"b",{parentId:"otherTo"}),change(desired,"c",{properties:{}}),change(desired,"to",{parentId:null})])
       expect(()=>folderNestedAdoptionTailIds(initial,base,bad)).toThrow()
+  })
+})
+
+describe("Wave108 initial nested moved-child Markdown",()=>{
+  const initial=[row("root",null,"folder"),row("from","root","folder"),row("to","root","folder"),
+    {...row("a","from","sheet"),payload:{...row("a","from","sheet").payload,label:{markdown:"Caption",color:"#abcdef"},content:{markdown:"Body",language:"plain"}}},
+    row("b","to","rectangle"),row("c","from","sheet")]
+  const base=previous(initial)
+  const moved=change(change(initial,"a",{parentId:"to"}),"b",{parentId:"from"})
+  const label={markdown:"New caption",color:"#abcdef"},content={markdown:"New body",language:"plain"}
+  const desired=change(moved,"a",{label,content})
+  const ack=(rows:Rows,version:number)=>rows.map(r=>({...r,version:["a","b"].includes(String(r.payload.id))?version:1,
+    payload:{...r.payload,version:["a","b"].includes(String(r.payload.id))?version:1}}))
+  it("allows title-only, body-only and combined text on moved participants; preserves styles",()=>{
+    for(const patch of [{label},{content},{label,content}])
+      expect(folderNestedAdoptionTailIds(initial,base,change(moved,"a",patch))).toEqual(["a","b"])
+    expect(folderNestedAdoptionTailIds(initial,base,change(desired,"b",{label:{markdown:"Second caption"}}))).toEqual(["a","b"])
+    const command:JazzAdoptionCommand={boardId:"board",actorId:"actor",title:"Nested",requestId:"initial",capturedSeq:1,entities:initial}
+    expect(()=>validateProtectedAdoptionTail(command,base,desired)).not.toThrow()
+    expect(folderNestedAdoptionTailIds(initial,base,change(change(initial,"a",{parentId:"to"}),"a",{label,content}))).toEqual(["a"])
+  })
+  it("rejects unmoved text, forged baseline, invalid styles, oversize text and assets",()=>{
+    for(const bad of [
+      change(desired,"c",{label:{markdown:"Unmoved caption"}}),change(desired,"c",{content:{markdown:"Unmoved body"}}),
+      change(desired,"a",{label:{...label,color:"#123456"}}),change(desired,"a",{label:{markdown:"Unstyled"}}),
+      change(desired,"a",{content:{...content,language:"other"}}),change(desired,"a",{label:{...label,markdown:"x".repeat(2001)}}),
+      change(desired,"a",{content:{...content,markdown:"x".repeat(16001)}}),change(desired,"a",{label:{...label,markdown:"blob:asset"}}),
+      change(desired,"a",{properties:{}}),change(desired,"c",{parentId:"to"}),change(desired,"to",{label:{markdown:"Folder edit"}})])
+      expect(()=>folderNestedAdoptionTailIds(initial,base,bad)).toThrow()
+    expect(()=>folderNestedAdoptionTailIds(initial,previous(change(initial,"a",{label})),desired)).toThrow()
+    expect(()=>folderNestedAdoptionTailIds(initial,previous(change(initial,"a",{content})),desired)).toThrow()
+  })
+  it("acknowledged text travels with original participants; structural return cannot edit new text",()=>{
+    const back=change(change(desired,"a",{parentId:"from"}),"b",{parentId:"to"})
+    expect(folderNestedAdoptionTailIds(initial,ack(desired,2),back)).toEqual(["a","b"])
+    expect(folderNestedAdoptionTailIds(initial,ack(back,3),desired)).toEqual(["a","b"])
+    expect(()=>folderNestedAdoptionTailIds(initial,ack(desired,2),change(back,"a",{label:{...label,markdown:"Later caption"}}))).toThrow()
+    expect(()=>folderNestedAdoptionTailIds(initial,ack(desired,2),change(back,"a",{content:{...content,markdown:"Later body"}}))).toThrow()
+    expect(()=>folderNestedAdoptionTailIds(initial,ack(back,3),change(back,"c",{parentId:"to"}))).toThrow()
   })
 })

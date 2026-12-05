@@ -1,0 +1,21 @@
+{
+  "task_id": "wave108-11",
+  "base_revision": "74fb080f13d829023c4c09593d858ee09bb568d0",
+  "files": [
+    {
+      "path": "webui/src/features/agent/jazz/jazz-board-assistant.tsx",
+      "operation": "replace",
+      "baseline_sha256": "e63950e5ec651021aa3eba189e1b20753e2d56bba3377cae4935533d98b30801",
+      "expected_sha256": "010fadff3414b8824d0ba06f2790b5555dca4295f9f931087e8695e3e0653775",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/jazz/jazz-board-authority.test.tsx",
+      "operation": "replace",
+      "baseline_sha256": "5a4f975a41a0c1806e54e536cb7694a2a3405bc546b80ca63872131a6b8c3511",
+      "expected_sha256": "1bf15c252d5065ad08fa1490291547e07fe198cf9842d9399fa9bded28fca248",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

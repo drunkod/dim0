@@ -9,7 +9,7 @@ import {resolveJazzModel} from "./jazz-model-config"
 
 const fixtures=vi.hoisted(()=>({
   identity:{id:"subject-a",accountId:"account-a",name:"Fixture"},
-  boardId:"board-a",model:{provider:"openai",models:{openai:"fixture-model"},keys:{openai:"fixture-key"},rememberKey:false,visionEnabled:false},
+  boardId:"board-a",threadId:"123e4567-e89b-42d3-a456-426614174000",model:{provider:"openai",models:{openai:"fixture-model"},keys:{openai:"fixture-key"},rememberKey:false,visionEnabled:false},
   history:[{id:"old-user",role:"user",chatUid:"fixture",createdAt:"2026-12-05T00:00:00Z",content:{markdown:"Earlier question"},properties:{}},
     {id:"old-answer",role:"assistant",chatUid:"fixture",createdAt:"2026-12-05T00:00:01Z",content:{markdown:"Earlier answer"},properties:{}}],
   store:{subscribe:()=>()=>{},getSelection:()=>[]},
@@ -28,8 +28,12 @@ vi.mock("@/features/board/harness/canvas-store-ref",()=>({getCanvasStoreRef:()=>
 vi.mock("@/features/board/jazz/jazz-auth-client",()=>({currentJazzIdentity:vi.fn(async()=>fixtures.identity)}))
 vi.mock("@tanstack/react-router",async orig=>({...await orig<typeof import("@tanstack/react-router")>(),useNavigate:()=>fixtures.navigate,useRouterState:({select}:{select:(state:{location:{pathname:string;searchStr:string}})=>unknown})=>select({location:{pathname:"/boards/"+fixtures.boardId,searchStr:""}})}))
 vi.mock("@/features/local-stores",()=>({getLocalStores:vi.fn()}))
-vi.mock("./jazz-chat-history",async orig=>({...await orig<typeof import("./jazz-chat-history")>(),loadJazzChat:vi.fn(async()=>fixtures.history)}))
-vi.mock("./jazz-assistant-thread-api",async orig=>({...await orig<typeof import("./jazz-assistant-thread-api")>(),listJazzAssistantThreads:vi.fn(async()=>({threads:[],nextOffset:null}))}))
+vi.mock("./jazz-assistant-thread-api",async orig=>{
+  const thread=()=>({threadId:fixtures.threadId,scopeKey:fixtures.boardId,label:"Existing conversation",version:2,nextOrder:2,createdAtEpochMs:1,updatedAtEpochMs:2,deleted:false})
+  return {...await orig<typeof import("./jazz-assistant-thread-api")>(),
+    listJazzAssistantThreads:vi.fn(async()=>({threads:[thread()],nextOffset:null})),
+    readScopedJazzThread:vi.fn(async()=>({thread:thread(),messages:fixtures.history.map(message=>({...message,chatUid:fixtures.threadId}))}))}
+})
 vi.mock("./jazz-thread-command-journal",async orig=>({...await orig<typeof import("./jazz-thread-command-journal")>(),listPendingJazzCommands:vi.fn(async()=>[])}))
 vi.mock("./jazz-model-config",async orig=>({...await orig<typeof import("./jazz-model-config")>(),loadJazzModelSettings:()=>fixtures.model,resolveJazzModel:vi.fn(()=>null)}))
 vi.mock("./use-jazz-managed-models",()=>({useJazzManagedModels:()=>fixtures.caps}))

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave108-03",
+  "base_revision": "74fb080f13d829023c4c09593d858ee09bb568d0",
+  "files": [
+    {
+      "path": "webui/src/features/agent/jazz/jazz-assistant-thread-api.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "d2e036f06a1a19694ef447779722ee8aa295408795abedaefd64db904ef2f9d2",
+      "expected_sha256": "bd60ac6c2001b7d787e1a68e89652cef31e0f76a6be5a07638bbc1ef981729c3",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

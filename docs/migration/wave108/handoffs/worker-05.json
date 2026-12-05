@@ -1,0 +1,14 @@
+{
+  "task_id": "wave108-05",
+  "base_revision": "74fb080f13d829023c4c09593d858ee09bb568d0",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave108-board-authority-reader.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "a855ec1ca50acc371601a41225b471bb40873b36c10bc19a11daf517de02fb9c",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

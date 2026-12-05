@@ -1,0 +1,14 @@
+{
+  "task_id": "wave108-10",
+  "base_revision": "74fb080f13d829023c4c09593d858ee09bb568d0",
+  "files": [
+    {
+      "path": "docs/migration/wave108/account-profile-authority.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "70b901ba013b1e1bce99721a44c26b95499790a4c8ef7c576586af893bcd544a",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

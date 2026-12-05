@@ -1,0 +1,14 @@
+{
+  "task_id": "wave108-09",
+  "base_revision": "74fb080f13d829023c4c09593d858ee09bb568d0",
+  "files": [
+    {
+      "path": "docs/migration/wave108/asset-authority.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "c0f99fccff8d3735e26dc98a59a9f6c4979b528dbf70cb7b3f43590799831f89",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

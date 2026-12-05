@@ -134,6 +134,8 @@ import {nestedMoveAdoptionProof} from "./helpers/wave106-nested-move-proof.mjs";
 import {folderAccessRecoveryProof} from "./helpers/wave106-access-recovery-proof.mjs";
 import {twoNestedMoveAdoptionProof} from "./helpers/wave107-two-nested-move-proof.mjs";
 import {rootAccessRecoveryProof} from "./helpers/wave107-root-access-recovery-proof.mjs";
+import {boardAuthorityProof} from "./helpers/wave108-board-authority-proof.mjs";
+import {nestedCaptionAdoptionProof} from "./helpers/wave108-nested-caption-proof.mjs";
 import {wave103ProviderReadiness} from "./helpers/wave103-provider-readiness.mjs";
 import {crossAdapterRestoreProof} from "./helpers/wave101-cross-adapter-restore.mjs";
 import {nativeCodeResultProof} from "./helpers/wave98-code-result-proof.mjs";
@@ -202,6 +204,10 @@ const wave98All=process.argv.includes("--wave98-closeout");
 const wave98Triple=wave98All||process.argv.includes("--wave98-triple");
 const wave98Code=wave98All||process.argv.includes("--wave98-code-result");
 const wave98=wave98Triple||wave98Code;
+const wave108All=process.argv.includes("--wave108-closeout");
+const wave108Chat=wave108All||process.argv.includes("--wave108-chat-authority");
+const wave108Nested=wave108All||process.argv.includes("--wave108-nested-caption");
+const wave108=wave108Chat||wave108Nested;
 const wave107All=process.argv.includes("--wave107-closeout");
 const wave107Nested=wave107All||process.argv.includes("--wave107-two-nested");
 const wave107Access=wave107All||process.argv.includes("--wave107-root-access");
@@ -236,7 +242,7 @@ const wave99Adoption=wave99All||process.argv.includes("--wave99-move-body");
 const wave99Recovery=wave99All||process.argv.includes("--wave99-cross-note");
 const wave99Activity=wave99All||process.argv.includes("--wave99-overlap");
 const wave99=wave99Adoption||wave99Recovery||wave99Activity;
-const wave89Continuity=wave107||wave106||wave105||wave104||wave103||wave102||wave101||wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
+const wave89Continuity=wave108||wave107||wave106||wave105||wave104||wave103||wave102||wave101||wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -416,7 +422,7 @@ async function account(role,persistent=false){
   const identity=await diagnostics.step(page,role+" signup: verify signed-in identity",null,async()=>{
     const result=(await api(page,"me")).body;assert.ok(result.signedIn);return result;
   });
-  const credential=(threadRetry&&persistent||globalChat&&role==="Owner"||wave90AccountSwitch&&persistent&&role==="Owner")?(await cdp.send("WebAuthn.getCredentials",authenticator)).credentials[0]:undefined;
+  const credential=((threadRetry||wave108Chat)&&persistent||globalChat&&role==="Owner"||wave90AccountSwitch&&persistent&&role==="Owner")?(await cdp.send("WebAuthn.getCredentials",authenticator)).credentials[0]:undefined;
   return {context,page,identity,userDataDir,credential};
 }
 async function restartOwnerProfile(owner,offline=false,credential){
@@ -1609,7 +1615,20 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave107){
+    if(wave108){
+      assert.ok(helium,"Wave108 requires installed Helium");
+      if(wave108Chat){
+        stage="Wave108 canonical board conversation authority";
+        const foreign=await account("Wave108 foreign Viewer");
+        const created=await api(owner.page,"boards",{title:"Wave108 canonical board"});
+        assert.equal(created.status,201);
+        await boardAuthorityProof({owner,browser,foreign,board:created.body.board_id,origin,api,save,evidence,restartOwner:()=>restartOwnerProfile(owner)});
+      }
+      if(wave108Nested){
+        stage="Wave108 nested moved caption adoption";
+        await nestedCaptionAdoptionProof({owner,viewer:await account("Wave108 Adoption Viewer"),origin,api,authorize,connect,success,save,evidence,restartOwner:()=>restartOwnerProfile(owner)});
+      }
+    }else if(wave107){
       assert.ok(helium,"Wave107 requires installed Helium");
       if(wave107Nested){
         stage="Wave107 two nested sibling moves";

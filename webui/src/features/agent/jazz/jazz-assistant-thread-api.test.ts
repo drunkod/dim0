@@ -130,3 +130,48 @@ describe("global thread listing boundary",()=>{
     }finally{vi.unstubAllGlobals()}
   })
 })
+
+describe("Wave108 initial board-thread creation",()=>{
+  it("persists one create identity before dispatch and replays its exact committed receipt",async()=>{
+    Object.defineProperty(globalThis,"indexedDB",{configurable:true,value:new IDBFactory()})
+    vi.mocked(currentJazzIdentity).mockResolvedValue({id:scope.subjectId,accountId:scope.accountId,name:"Subject"})
+    const command={threadId,scopeKey:scope.boardId,requestId:"initial-create",change:{kind:"create" as const,label:"New chat"}}
+    const pending=await journalJazzCommand(scope,command)
+    const canonical={...thread,scopeKey:scope.boardId}
+    let committed=0
+    const fetchMock=vi.spyOn(globalThis,"fetch").mockImplementation(async(_input,init)=>{
+      expect(init?.body).toBe(pending.body)
+      expect(new Headers(init?.headers).get("x-expected-account-id")).toBe(scope.accountId)
+      expect(await listPendingJazzCommands(scope)).toEqual([pending])
+      if(committed===0){committed++;throw new TypeError("response lost after commit")}
+      return Response.json({thread:canonical,replayed:true})
+    })
+    await expect(sendJournaledJazzCommand(scope,command,pending)).resolves.toEqual({thread:canonical,replayed:true,confirmed:true})
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(committed).toBe(1);expect(await listPendingJazzCommands(scope)).toEqual([])
+    vi.restoreAllMocks()
+  })
+  for(const status of [403,503])it("failed create "+status+" retains frozen command and prevents replacement create",async()=>{
+    Object.defineProperty(globalThis,"indexedDB",{configurable:true,value:new IDBFactory()})
+    const identity={id:scope.subjectId,accountId:scope.accountId,name:"Subject"}
+    vi.mocked(currentJazzIdentity).mockResolvedValue(identity)
+    const command={threadId,scopeKey:scope.boardId,requestId:"failed-create",change:{kind:"create" as const,label:"New chat"}}
+    const fetchMock=vi.spyOn(globalThis,"fetch").mockResolvedValue(Response.json({error:"unavailable"},{status}))
+    await expect(sendJournaledJazzCommand(scope,command)).rejects.toThrow()
+    const saved=await listPendingJazzCommands(scope)
+    expect(saved).toHaveLength(1);expect(saved[0].command).toEqual(command)
+    expect(saved[0].body).toBe(jazzCommandWireBody(command))
+    await expect(sendJournaledJazzCommand(scope,{...command,threadId:crypto.randomUUID(),requestId:"replacement"})).rejects.toThrow("pending")
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(await listPendingJazzCommands(scope)).toEqual(saved)
+    vi.mocked(currentJazzIdentity).mockResolvedValue({...identity,accountId:"foreign"})
+    await expect(sendJournaledJazzCommand(scope,command,saved[0])).rejects.toThrow("Account changed")
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    vi.mocked(currentJazzIdentity).mockResolvedValue(identity)
+    fetchMock.mockResolvedValue(Response.json({thread:{...thread,scopeKey:scope.boardId},replayed:false}))
+    await expect(sendJournaledJazzCommand(scope,command,saved[0])).resolves.toMatchObject({confirmed:true,thread:{threadId,version:1}})
+    expect(fetchMock.mock.calls.map(call=>call[1]?.body)).toEqual([saved[0].body,saved[0].body])
+    expect(await listPendingJazzCommands(scope)).toEqual([])
+    vi.restoreAllMocks()
+  })
+})
