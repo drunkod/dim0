@@ -1,0 +1,32 @@
+[
+  {
+    "path": "browser-evidence/wave86-offline-geometry-conflict-pending-replacement.png",
+    "sha256": "bc5551e6a38edf9b22429399ad73c0971c19982495842020a7be8668123453c8",
+    "bytes": 187069
+  },
+  {
+    "path": "browser-evidence/wave86-offline-geometry-conflict-resolved.png",
+    "sha256": "e59d40d11305466659ed2bc54c29a2fc1b815436a2bba680bbb03eb4a93eb6f4",
+    "bytes": 167074
+  },
+  {
+    "path": "browser-evidence/wave86-offline-geometry-conflict-pending.png",
+    "sha256": "4ea5309e565bb1d2855542375eaef76e0ad35b280fb4220a04c5ba14a48e4650",
+    "bytes": 206783
+  },
+  {
+    "path": "browser-evidence/wave86-offline-geometry-conflict-review.png",
+    "sha256": "bc5a24f52a323563d71a61867b7bdd2bdd02fc79adec330638f3076ba8681492",
+    "bytes": 186169
+  },
+  {
+    "path": "browser-evidence-r1/wave86-nested-title-0-synced.png",
+    "sha256": "3bde66b869ee37b12531ab58af6c73700bc8e032019dcb88d24a7808b61f91ce",
+    "bytes": 328000
+  },
+  {
+    "path": "browser-evidence-r1/wave86-nested-title-1-synced.png",
+    "sha256": "2d352479a0818585dd734e9f213aba32daba7432c5bdcd8286dd57b543d4d6d5",
+    "bytes": 315851
+  }
+]

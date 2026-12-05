@@ -1,0 +1,297 @@
+{
+  "board": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+  "successfulId": "7d0ffbf4-b1cb-4aff-84a3-fb1acc5eb558",
+  "conflictId": "9d565466-a14f-4899-8602-02d06282f3cb",
+  "oldConflicts": [
+    {
+      "id": "[\"5fe5122c-51fa-4563-8980-b2cbd5733855\",\"01a243ef-a7b2-7543-806f-b332d2efa6b5\",\"7d0ffbf4-b1cb-4aff-84a3-fb1acc5eb558\",\"25e7efac-4149-4a19-bd84-9494987b53f7\"]",
+      "accountBoard": "[\"5fe5122c-51fa-4563-8980-b2cbd5733855\",\"01a243ef-a7b2-7543-806f-b332d2efa6b5\"]",
+      "accountId": "5fe5122c-51fa-4563-8980-b2cbd5733855",
+      "boardId": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+      "entityId": "7d0ffbf4-b1cb-4aff-84a3-fb1acc5eb558",
+      "expectedVersion": 1,
+      "requestId": "25e7efac-4149-4a19-bd84-9494987b53f7",
+      "patch": {
+        "position": {
+          "x": 140,
+          "y": 160
+        }
+      },
+      "state": "conflict",
+      "createdAt": 1796436112796
+    },
+    {
+      "id": "[\"5fe5122c-51fa-4563-8980-b2cbd5733855\",\"01a243ef-a7b2-7543-806f-b332d2efa6b5\",\"9d565466-a14f-4899-8602-02d06282f3cb\",\"4b2e1a03-5dc5-4795-9be6-7e4629138984\"]",
+      "accountBoard": "[\"5fe5122c-51fa-4563-8980-b2cbd5733855\",\"01a243ef-a7b2-7543-806f-b332d2efa6b5\"]",
+      "accountId": "5fe5122c-51fa-4563-8980-b2cbd5733855",
+      "boardId": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+      "entityId": "9d565466-a14f-4899-8602-02d06282f3cb",
+      "expectedVersion": 1,
+      "requestId": "4b2e1a03-5dc5-4795-9be6-7e4629138984",
+      "patch": {
+        "size": {
+          "width": 520,
+          "height": 280
+        }
+      },
+      "state": "conflict",
+      "createdAt": 1796436112964
+    }
+  ],
+  "replacement": {
+    "id": "[\"5fe5122c-51fa-4563-8980-b2cbd5733855\",\"01a243ef-a7b2-7543-806f-b332d2efa6b5\",\"7d0ffbf4-b1cb-4aff-84a3-fb1acc5eb558\",\"63c28be5-00eb-436f-83f1-efc9f37ce97a\"]",
+    "accountBoard": "[\"5fe5122c-51fa-4563-8980-b2cbd5733855\",\"01a243ef-a7b2-7543-806f-b332d2efa6b5\"]",
+    "accountId": "5fe5122c-51fa-4563-8980-b2cbd5733855",
+    "subjectId": "f16a64ae-06db-4f42-a16a-0e452031998b",
+    "boardId": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+    "entityId": "7d0ffbf4-b1cb-4aff-84a3-fb1acc5eb558",
+    "expectedVersion": 2,
+    "requestId": "63c28be5-00eb-436f-83f1-efc9f37ce97a",
+    "patch": {
+      "position": {
+        "x": 140,
+        "y": 160
+      }
+    },
+    "state": "pending",
+    "createdAt": 1796436117276,
+    "reviewedFrom": "25e7efac-4149-4a19-bd84-9494987b53f7"
+  },
+  "beforeApply": {
+    "id": "7d0ffbf4-b1cb-4aff-84a3-fb1acc5eb558",
+    "boardId": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+    "kind": "node",
+    "payload": {
+      "id": "7d0ffbf4-b1cb-4aff-84a3-fb1acc5eb558",
+      "graphUid": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+      "type": "note",
+      "version": 2,
+      "label": {
+        "markdown": "Wave86 offline title original"
+      },
+      "content": {
+        "markdown": "Wave86 original body stays"
+      },
+      "style": {
+        "type": "rectangle"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 70,
+            "y": 80
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 2,
+    "updatedBy": "5fe5122c-51fa-4563-8980-b2cbd5733855"
+  },
+  "committed": {
+    "id": "7d0ffbf4-b1cb-4aff-84a3-fb1acc5eb558",
+    "boardId": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+    "kind": "node",
+    "payload": {
+      "id": "7d0ffbf4-b1cb-4aff-84a3-fb1acc5eb558",
+      "graphUid": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+      "type": "note",
+      "version": 3,
+      "label": {
+        "markdown": "Wave86 offline title original"
+      },
+      "content": {
+        "markdown": "Wave86 original body stays"
+      },
+      "style": {
+        "type": "rectangle"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 140,
+            "y": 160
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 3,
+    "updatedBy": "5fe5122c-51fa-4563-8980-b2cbd5733855"
+  },
+  "conflictCanonical": {
+    "id": "9d565466-a14f-4899-8602-02d06282f3cb",
+    "boardId": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+    "kind": "node",
+    "payload": {
+      "id": "9d565466-a14f-4899-8602-02d06282f3cb",
+      "graphUid": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+      "type": "note",
+      "version": 2,
+      "label": {
+        "markdown": "Wave86 stale title original"
+      },
+      "content": {
+        "markdown": "Wave86 concurrent body stays"
+      },
+      "style": {
+        "type": "rectangle"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 400,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 400,
+            "height": 220
+          }
+        }
+      }
+    },
+    "version": 2,
+    "updatedBy": "5fe5122c-51fa-4563-8980-b2cbd5733855"
+  },
+  "receipt": {
+    "receiptId": "98222dae-2031-5fff-a318-d662154a8e34",
+    "entities": [
+      {
+        "id": "7d0ffbf4-b1cb-4aff-84a3-fb1acc5eb558",
+        "version": 3,
+        "updatedBy": "5fe5122c-51fa-4563-8980-b2cbd5733855"
+      }
+    ],
+    "replayed": true
+  },
+  "firstInput": {
+    "board_id": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+    "entity_id": "7d0ffbf4-b1cb-4aff-84a3-fb1acc5eb558",
+    "expected_version": 2,
+    "request_id": "63c28be5-00eb-436f-83f1-efc9f37ce97a",
+    "patch": {
+      "position": {
+        "x": 140,
+        "y": 160
+      }
+    }
+  },
+  "replayedInput": {
+    "board_id": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+    "entity_id": "7d0ffbf4-b1cb-4aff-84a3-fb1acc5eb558",
+    "expected_version": 2,
+    "request_id": "63c28be5-00eb-436f-83f1-efc9f37ce97a",
+    "patch": {
+      "position": {
+        "x": 140,
+        "y": 160
+      }
+    }
+  },
+  "trace": [
+    {
+      "input": {
+        "board_id": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+        "entity_id": "7d0ffbf4-b1cb-4aff-84a3-fb1acc5eb558",
+        "expected_version": 1,
+        "request_id": "25e7efac-4149-4a19-bd84-9494987b53f7",
+        "patch": {
+          "position": {
+            "x": 140,
+            "y": 160
+          }
+        }
+      }
+    },
+    {
+      "input": {
+        "board_id": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+        "entity_id": "9d565466-a14f-4899-8602-02d06282f3cb",
+        "expected_version": 1,
+        "request_id": "4b2e1a03-5dc5-4795-9be6-7e4629138984",
+        "patch": {
+          "size": {
+            "width": 520,
+            "height": 280
+          }
+        }
+      }
+    },
+    {
+      "input": {
+        "board_id": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+        "entity_id": "7d0ffbf4-b1cb-4aff-84a3-fb1acc5eb558",
+        "expected_version": 2,
+        "request_id": "63c28be5-00eb-436f-83f1-efc9f37ce97a",
+        "patch": {
+          "position": {
+            "x": 140,
+            "y": 160
+          }
+        }
+      },
+      "account": "5fe5122c-51fa-4563-8980-b2cbd5733855"
+    },
+    {
+      "input": {
+        "board_id": "01a243ef-a7b2-7543-806f-b332d2efa6b5",
+        "entity_id": "7d0ffbf4-b1cb-4aff-84a3-fb1acc5eb558",
+        "expected_version": 2,
+        "request_id": "63c28be5-00eb-436f-83f1-efc9f37ce97a",
+        "patch": {
+          "position": {
+            "x": 140,
+            "y": 160
+          }
+        }
+      },
+      "account": "5fe5122c-51fa-4563-8980-b2cbd5733855"
+    }
+  ],
+  "offlineWrites": [],
+  "unexpectedWrites": [],
+  "cancelPreserved": true,
+  "keepCurrentZeroMutation": true,
+  "exactReplay": true,
+  "reviewedVersion": 2,
+  "versionIncrement": 1,
+  "moveApplied": true,
+  "sizeKept": true,
+  "originalGeometry": {
+    "move": {
+      "type": "position",
+      "position": {
+        "x": 40,
+        "y": 40
+      }
+    },
+    "size": {
+      "type": "size",
+      "size": {
+        "width": 320,
+        "height": 180
+      }
+    }
+  },
+  "profileRestarts": 2,
+  "sameOwnerObserver": true,
+  "externalMcp": false
+}
