@@ -1,0 +1,96 @@
+{
+  "case": {
+    "locale": "en",
+    "width": 430,
+    "height": 756,
+    "modeDefaultEmbedded": true,
+    "keyboardFocus": true,
+    "compactBounds": [
+      {
+        "x": 9,
+        "y": 520.5,
+        "width": 412,
+        "height": 44
+      },
+      {
+        "x": 117,
+        "y": 576.5,
+        "width": 185.140625,
+        "height": 48
+      },
+      {
+        "x": 310.140625,
+        "y": 590.5,
+        "width": 24.859375,
+        "height": 20
+      },
+      {
+        "x": 21,
+        "y": 527.5,
+        "width": 126.546875,
+        "height": 30
+      }
+    ],
+    "drawerBounds": [
+      {
+        "x": 22.498592376708984,
+        "y": 569.5,
+        "width": 397.00000381469727,
+        "height": 44
+      },
+      {
+        "x": 95.49858856201172,
+        "y": 626.5,
+        "width": 311.00000762939453,
+        "height": 24
+      },
+      {
+        "x": 370.49859619140625,
+        "y": 658.5,
+        "width": 36,
+        "height": 36
+      },
+      {
+        "x": 34.498592376708984,
+        "y": 576.5,
+        "width": 126.54687881469727,
+        "height": 30
+      }
+    ],
+    "historyReadable": true,
+    "draftPreserved": true,
+    "blockedModelCalls": 0,
+    "afterReturnModelCalls": 1,
+    "threadId": "00f206cd-2d72-4bc5-895f-6efff16d6402"
+  },
+  "manual": {
+    "id": "0d59e4e382f446f2a34c6852871d18cc",
+    "createdVersion": 1,
+    "editedVersion": 2,
+    "title": "Wave80 manual note",
+    "updatedBy": "819dce8d-1456-4217-8d7f-999876996526"
+  },
+  "calls": [
+    {
+      "question": "Wave80 seed history",
+      "answer": "Wave80 controlled answer 1",
+      "runId": "c6dee934-ff23-4dea-bf7b-19ce00708ac5"
+    },
+    {
+      "question": "Wave80 en 1440 preserved draft",
+      "answer": "Wave80 controlled answer 2",
+      "runId": "8d80fd34-872f-43e0-aa0a-6e8fc54ec3e2"
+    },
+    {
+      "question": "Wave80 en 430 preserved draft",
+      "answer": "Wave80 controlled answer 3",
+      "runId": "80c1eefa-5163-4f82-8ef1-b58caff9e910"
+    }
+  ],
+  "unavailableHonest": true,
+  "busySwitchDenied": true,
+  "activityRequests": 0,
+  "controlledModel": true,
+  "liveProvider": false,
+  "externalClient": false
+}

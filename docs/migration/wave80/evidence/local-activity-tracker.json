@@ -1,0 +1,16 @@
+{
+  "source": "8a4b90651278bd1858b60fa01a9dd14ab0a1abd0",
+  "observed": {
+    "overlap": true,
+    "exactHandles": true,
+    "staleUnknown": true,
+    "epochGuard": true,
+    "telemetryFailuresNonAuthoritative": true,
+    "underlyingCalls": 10,
+    "externalClient": false,
+    "productionBinding": false
+  },
+  "testsPassed": 4,
+  "testsFailed": 0,
+  "productionBinding": false
+}
