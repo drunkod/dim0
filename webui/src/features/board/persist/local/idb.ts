@@ -105,8 +105,10 @@ export type JazzNoteOutboxRecord = {
   entityId: string
   expectedVersion: number
   requestId: string
-  /** Present on title-bearing drafts; historical body/geometry rows are unchanged. */
+  /** Present on title-bearing and explicitly reviewed drafts; historical body/geometry rows are unchanged. */
   subjectId?: string
+  /** Original conflicting request ID; present only after an explicit reviewed replacement. */
+  reviewedFrom?: string
   patch: { content_markdown: string } | { label_markdown: string } | { label_markdown: string; content_markdown: string } | { position: { x: number; y: number } } | { size: { width: number; height: number } }
   state: "pending" | "conflict"
   createdAt: number

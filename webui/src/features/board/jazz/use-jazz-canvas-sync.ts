@@ -10,7 +10,7 @@ import { edgeToLink } from "../harness/convert/edge-to-link"
 import { setGenerationActive } from "../harness/canvas/generation-barrier"
 import { applyGraphToStore } from "../harness/persist/snapshot-load"
 import { currentJazzIdentity } from "./jazz-auth-client"
-import { JazzNoteOutbox } from "./jazz-note-outbox"
+import { JazzNoteOutbox,strictTextDraft } from "./jazz-note-outbox"
 import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
 import { installJazzSheetDeleteHandler } from "./jazz-sheet-subtree"
 import { deleteJazzSheetSubtree, type SheetSubtreeCommand } from "./jazz-canvas-api"
@@ -190,7 +190,7 @@ export function useJazzCanvasSync(
       const generating = snapshot.generation?.active === true
       if (generating) setGenerationActive(store, true)
       const hasConflict = drafts.some((row) => row.state === "conflict")
-      exclusiveDraftFence = drafts.some(row => "position" in row.patch || "size" in row.patch || "label_markdown" in row.patch)
+      exclusiveDraftFence = drafts.some(row => "position" in row.patch || "size" in row.patch || strictTextDraft(row))
       snapshotRole = snapshot.role ?? "viewer"
       publicRead=snapshot.public_read===true
       const visibility=snapshot.visibility==="public"?"public":"private"
@@ -212,7 +212,7 @@ export function useJazzCanvasSync(
         const note = noteById.get(draft.entityId)
         // Combined offline text drafts use the exclusive title fence. Keep
         // both live fields canonical, even when the pair is conflicted.
-        if (!note || note.type !== "note" || !("content_markdown" in draft.patch) || "label_markdown" in draft.patch) continue
+        if (!note || note.type !== "note" || !("content_markdown" in draft.patch) || strictTextDraft(draft)) continue
         const content = note.content
         note.content = {
           ...(content && typeof content === "object" && !Array.isArray(content)
@@ -250,7 +250,7 @@ export function useJazzCanvasSync(
         hydrated = true
         if (currentScope()) scopeCallbacks.onReady()
       }
-      if (hasConflict) suspendForConflict(drafts.some(row=>"position" in row.patch || "size" in row.patch), drafts.some(row=>"label_markdown" in row.patch))
+      if (hasConflict) suspendForConflict(drafts.some(row=>"position" in row.patch || "size" in row.patch), drafts.some(row=>strictTextDraft(row)))
       return true
     }
 
@@ -265,7 +265,7 @@ export function useJazzCanvasSync(
         const { outbox, scope } = await getOutbox()
         if (disposed || accessClosed || blocked) return
         const hasPosition = queued.some(entry=>"position" in entry.patch || "size" in entry.patch)
-        const hasTitle = queued.some(entry=>"label_markdown" in entry.patch)
+        const hasTitle = queued.some(entry=>strictTextDraft(entry))
         if (queued.some((entry) => entry.state === "conflict")) {
           suspendForConflict(hasPosition,hasTitle)
           return
@@ -279,7 +279,7 @@ export function useJazzCanvasSync(
             return
           }
           if (snapshotRole === "viewer") {
-            for (const entry of queued) if ("position" in entry.patch || "size" in entry.patch || "label_markdown" in entry.patch) await outbox.markConflict(entry)
+            for (const entry of queued) if ("position" in entry.patch || "size" in entry.patch || strictTextDraft(entry)) await outbox.markConflict(entry)
             suspendForConflict(hasPosition,hasTitle)
             return
           }
@@ -306,16 +306,16 @@ export function useJazzCanvasSync(
             }
             await outbox.acknowledge(entry, submitted.record)
             if (!disposed && !accessClosed) versions.set(entry.entityId, submitted.record)
-            if (submitted.kind === "title") {
+            if (submitted.kind === "strict-text") {
               // Keep the live canvas canonical. A downloaded title draft
               // never enters the generic writer or overlays a remote title.
               appliedSignature = null
               return
             }
           } catch (error) {
-            if (error instanceof JazzCanvasApiError && (error.status === 409 || ("position" in entry.patch || "size" in entry.patch || "label_markdown" in entry.patch) && [403,404].includes(error.status))) {
+            if (error instanceof JazzCanvasApiError && (error.status === 409 || ("position" in entry.patch || "size" in entry.patch || strictTextDraft(entry)) && [403,404].includes(error.status))) {
               await outbox.markConflict(entry)
-              suspendForConflict("position" in entry.patch || "size" in entry.patch,"label_markdown" in entry.patch)
+              suspendForConflict("position" in entry.patch || "size" in entry.patch,strictTextDraft(entry))
             } else {
               callbacksRef.current.onConnection?.("reconnecting")
             }

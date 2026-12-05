@@ -16,6 +16,8 @@ import { offlineAssetDataUrl, offlineAssetIdFromUrl, offlineImageUrls, type Repl
 import { eligibleOfflineMarkdown, eligibleOfflinePosition, eligibleOfflineSize, readOfflineNotePosition, readOfflineNoteSize, listOfflineMarkdown, replayOfflineMarkdown, saveOfflineMarkdown, saveOfflinePosition, saveOfflineSize, eligibleOfflineTitle, readOfflineNoteTitle, validOfflineTitle, saveOfflineTitle, validOfflineTitleBody, saveOfflineTitleBody } from "./jazz-offline-markdown"
 
 import { useDownloadedBoards } from "./use-downloaded-boards"
+import { OfflineTextConflictControls } from "./jazz-offline-conflict-controls"
+import { validConflictTextPatch } from "./jazz-note-outbox"
 
 /** Use the original shape/edge conversion and renderer in an isolated,
  * disposable store. Do not mount live custom-node code or any editing hooks. */
@@ -110,7 +112,11 @@ function useOfflineMarkdown(scope:ReplicaScope,online:boolean) {
     void run().catch(()=>{})
     return()=>{active=false}
   },[subjectId,accountId,boardId,online,revision])
-  return {entries,synced,onSaved:(row:JazzNoteOutboxRecord)=>{setEntries(rows=>[...(rows??[]).filter(item=>item.id!==row.id),row]);setRevision(value=>value+1)}}
+  const onResolved=(oldId:string,next:JazzNoteOutboxRecord|null)=>{
+    setEntries(rows=>[...(rows??[]).filter(item=>item.id!==oldId),...(next?[next]:[])])
+    setRevision(value=>value+1)
+  }
+  return {entries,synced,onResolved,onSaved:(row:JazzNoteOutboxRecord)=>{setEntries(rows=>[...(rows??[]).filter(item=>item.id!==row.id),row]);setRevision(value=>value+1)}}
 }
 
 function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entity:JazzCanvasRecord;record:JazzBoardReplicaRecord;scope:ReplicaScope;online:boolean;entries:JazzNoteOutboxRecord[]|null;onSaved:(entry:JazzNoteOutboxRecord)=>void}) {
@@ -199,6 +205,23 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   </>
 }
 
+function reviewableConflict(row:JazzNoteOutboxRecord,entries:JazzNoteOutboxRecord[]):boolean {
+  return row.state==="conflict"&&validConflictTextPatch(row.patch)&&entries.filter(candidate=>candidate.entityId===row.entityId).length===1
+}
+function OfflineConflictList({scope,entries,onResolved}:{scope:ReplicaScope;entries:JazzNoteOutboxRecord[]|null;
+  onResolved:(oldId:string,next:JazzNoteOutboxRecord|null)=>void}){
+  const {t}=useCopy()
+  const conflicts=(entries??[]).filter(row=>reviewableConflict(row,entries??[]))
+  if(!conflicts.length||!sameOfflineIdentity(scope,readOfflineIdentity()))return null
+  return <section aria-label={t("Review offline conflicts")} className="grid gap-3">
+    <h2 className="text-lg font-medium">{t("Review offline conflicts")}</h2>
+    {conflicts.map(row=><article key={JSON.stringify([scope.subjectId,row.id])} data-conflict-entity-id={row.entityId} className="grid gap-2 rounded-md border p-3 break-words">
+      <p className="break-all text-sm">{t("Note ID")}: {row.entityId}</p>
+      <OfflineTextConflictControls scope={scope} row={row} onResolved={onResolved}/>
+    </article>)}
+  </section>
+}
+
 function OfflineLayerView({record,scope,rootId}:{record:JazzBoardReplicaRecord;scope:ReplicaScope;rootId:string|null}) {
   const {t}=useCopy()
   const [opened,setOpened]=useState<string|null>(null)
@@ -206,7 +229,7 @@ function OfflineLayerView({record,scope,rootId}:{record:JazzBoardReplicaRecord;s
   const entries=journal.entries,onSaved=journal.onSaved
   const layer=offlineLayer(record,rootId)
   if(!sameOfflineIdentity(scope,readOfflineIdentity()))return null
-  if(!layer)return <p role="alert">{t("This folder is not in the downloaded copy.")}</p>
+  if(!layer)return <><p role="alert">{t("This folder is not in the downloaded copy.")}</p><OfflineConflictList scope={scope} entries={entries} onResolved={journal.onResolved}/></>
   return <>
     <nav aria-label={t("Board layers")} className="flex flex-wrap gap-3 text-sm">
       <Link to="/offline/$id" params={{id:record.boardId}} search={{root_id:undefined}} className="underline">{t("Board root")}</Link>
@@ -240,12 +263,13 @@ function OfflineLayerView({record,scope,rootId}:{record:JazzBoardReplicaRecord;s
       })}
     </div>
     {!layer.nodes.length&&<p className="text-sm text-muted-foreground">{t("This layer is empty.")}</p>}
+    <OfflineConflictList scope={scope} entries={entries} onResolved={journal.onResolved}/>
   </>
 }
 
 function OfflineDraftRecovery({scope}:{scope:ReplicaScope}) {
   const {t}=useCopy()
-  const {entries}=useOfflineMarkdown(scope,navigator.onLine)
+  const {entries,onResolved}=useOfflineMarkdown(scope,navigator.onLine)
   if(!sameOfflineIdentity(scope,readOfflineIdentity())||!entries?.length)return null
   return <section aria-label={t("Recoverable offline drafts")} className="grid gap-3">
     <h2 className="text-lg font-medium">{t("Recoverable offline drafts")}</h2>
@@ -254,6 +278,7 @@ function OfflineDraftRecovery({scope}:{scope:ReplicaScope}) {
       <p className="whitespace-pre-wrap select-text">{"content_markdown" in row.patch?row.patch.content_markdown:"label_markdown" in row.patch?row.patch.label_markdown:"size" in row.patch?t("Draft size: {{width}}, {{height}}",{width:String(row.patch.size.width),height:String(row.patch.size.height)}):t("Draft position: {{x}}, {{y}}",{x:String(row.patch.position.x),y:String(row.patch.position.y)})}</p>
       <p role="status">{t(row.state==="conflict"?"Draft needs attention":"Pending sync")}</p>
       <p>{t("Note ID")}: {row.entityId}</p>
+      {reviewableConflict(row,entries)&&<OfflineTextConflictControls key={JSON.stringify([scope.subjectId,row.id])} scope={scope} row={row} onResolved={onResolved}/>}
     </article>)}
   </section>
 }

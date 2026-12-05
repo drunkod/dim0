@@ -4,7 +4,7 @@ import { currentJazzIdentity } from "./jazz-auth-client"
 import { JazzCanvasApiError, loadJazzCanvas, type JazzCanvasRecord } from "./jazz-canvas-api"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import { JazzOfflineReplica, type ReplicaScope } from "./jazz-offline-replica"
-import { JazzNoteOutbox, validJazzTitleBodyPatch } from "./jazz-note-outbox"
+import { JazzNoteOutbox, validJazzTitleBodyPatch,isReviewedTextDraft } from "./jazz-note-outbox"
 import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
 
 // This increment deliberately excludes applets, documents, image-bearing notes,
@@ -219,7 +219,7 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
     }
     return result()
   }
-  try{board=await loadJazzCanvas(scope.boardId)}
+  try{board=await (pending.some(isReviewedTextDraft)?loadJazzCanvas(scope.boardId,scope.accountId):loadJazzCanvas(scope.boardId))}
   catch(error){
     if(error instanceof JazzCanvasApiError&&[403,404].includes(error.status))return deny()
     return result()
@@ -249,7 +249,7 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
         if(receipt.boardId!==scope.boardId||receipt.kind!=="node"||! ("content_markdown" in entry.patch)||
           (receipt.payload.content as {markdown?:unknown}|undefined)?.markdown!==entry.patch.content_markdown)throw new Error("Jazz receipt body or scope mismatch")
         await outbox.acknowledge(entry,receipt)
-      }else if(submitted.kind==="title"){
+      }else if(submitted.kind==="strict-text"){
         // submitJazzNoteOutboxEntry verified exact subject/account, the
         // immutable title-bearing receipt (both values for a pair), and the post-response identity.
         await outbox.acknowledge(entry,submitted.record)

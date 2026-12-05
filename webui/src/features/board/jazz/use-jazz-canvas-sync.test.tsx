@@ -184,6 +184,21 @@ describe("useJazzCanvasSync", () => {
     expect(node?.content).toBe("committed")
   })
 
+  it("a reviewed body-only replacement is subject-bound, strictly acknowledged and never overlaid on viewer downgrade",async()=>{
+    const queue=new JazzNoteOutbox(engine),scope={subjectId:identity.id,accountId:ACCOUNT_ID,boardId:BOARD_ID}
+    const old=await queue.enqueue({...scope,entityId:NOTE_ID,baseVersion:3,requestId:"original-body",patch:{content_markdown:"Local draft"}})
+    await queue.markConflict(old)
+    const replacement=await queue.resolveTextConflict(scope,{...old,state:"conflict"},4,"apply-draft","reviewed-body",()=>{})
+    expect(replacement).toMatchObject({subjectId:identity.id,expectedVersion:4,reviewedFrom:"original-body"})
+    vi.mocked(loadJazzCanvas).mockResolvedValue(snapshot(record(4,"Canonical newer"),"viewer"))
+    mount();await waitForReady()
+    await vi.waitFor(async()=>expect(await queue.list(scope)).toEqual([{...replacement,state:"conflict"}]))
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled();expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+    const node=store.getNode(asNodeId(NOTE_ID))
+    expect(node?.content).toBe("Canonical newer")
+    expect((node?.data as {label?:unknown}|undefined)?.label).toEqual({markdown:"Note"})
+  })
+
   it("retries a rejected identity initialization and drains only that account", async () => {
     const otherQueue = new JazzNoteOutbox(engine)
     await otherQueue.enqueue({
