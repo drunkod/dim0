@@ -2,11 +2,12 @@ import type { StorageEngine } from "@/features/board/persist/local/engine"
 import type { JazzNoteOutboxRecord } from "@/features/board/persist/local/idb"
 
 
-export type JazzNotePatch = { content_markdown: string } | { position: { x: number; y: number } } | { size: { width: number; height: number } }
+export type JazzNotePatch = { content_markdown: string } | { label_markdown: string } | { position: { x: number; y: number } } | { size: { width: number; height: number } }
 
 export type JazzNoteOutboxScope = {
   accountId: string
   boardId: string
+  subjectId?: string
 }
 
 
@@ -41,7 +42,7 @@ export class JazzNoteOutbox {
     beforeCommit?: () => void
   }): Promise<JazzNoteOutboxRecord> {
     const keys = input.patch && typeof input.patch === "object" ? Object.keys(input.patch) : []
-    if (keys.length !== 1 || (keys[0] !== "content_markdown" && keys[0] !== "position" && keys[0] !== "size")) {
+    if (keys.length !== 1 || (keys[0] !== "content_markdown" && keys[0] !== "label_markdown" && keys[0] !== "position" && keys[0] !== "size")) {
       throw new Error("Invalid Jazz note patch")
     }
     if (keys[0] === "position") {
@@ -65,6 +66,15 @@ export class JazzNoteOutbox {
     if (keys[0] === "content_markdown" && typeof (input.patch as {content_markdown:unknown}).content_markdown !== "string") {
       throw new Error("Invalid Jazz Markdown patch")
     }
+    const title = keys[0] === "label_markdown"
+    if (title) {
+      const markdown = (input.patch as {label_markdown:unknown}).label_markdown
+      if (typeof input.subjectId !== "string" || !input.subjectId || input.subjectId.length > 256 ||
+          typeof markdown !== "string" || !markdown.trim() || markdown.length > 2000 ||
+          /(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(markdown)) {
+        throw new Error("Invalid Jazz note title")
+      }
+    }
     const accountBoard = accountBoardKey(input)
     const id = JSON.stringify([input.accountId, input.boardId, input.entityId, input.requestId])
     return this.engine.tx(["jazz_note_outbox"], async (tx) => {
@@ -76,8 +86,8 @@ export class JazzNoteOutbox {
         range: { lower: accountBoard, upper: accountBoard },
       })
       const entityEntries = entries.filter((entry) => entry.entityId === input.entityId)
-      const geometry = keys[0] === "position" || keys[0] === "size"
-      if ((input.requireEmpty || geometry || entityEntries.some((entry) => "position" in entry.patch || "size" in entry.patch)) && entityEntries.length) {
+      const exclusive = title || keys[0] === "position" || keys[0] === "size"
+      if ((input.requireEmpty || exclusive || entityEntries.some((entry) => "position" in entry.patch || "size" in entry.patch || "label_markdown" in entry.patch)) && entityEntries.length) {
         throw new Error("Jazz note draft already exists")
       }
       const expectedVersion = entityEntries.length
@@ -87,6 +97,7 @@ export class JazzNoteOutbox {
         id,
         accountBoard,
         accountId: input.accountId,
+        ...(title ? {subjectId: input.subjectId!} : {}),
         boardId: input.boardId,
         entityId: input.entityId,
         expectedVersion,
@@ -109,7 +120,9 @@ export class JazzNoteOutbox {
       index: "by-account-board",
       range: { lower: key, upper: key },
     })
-    return entries.sort(compareEntries)
+    return entries.filter(entry => "label_markdown" in entry.patch
+      ? typeof entry.subjectId === "string" && entry.subjectId.length > 0 && entry.subjectId === scope.subjectId
+      : entry.subjectId === undefined || entry.subjectId === scope.subjectId).sort(compareEntries)
   }
 
 
@@ -122,6 +135,7 @@ export class JazzNoteOutbox {
     updatedBy?: string
   }): Promise<void> {
     if (receipt.id !== entry.entityId || receipt.version !== entry.expectedVersion + 1 ||
+        ("label_markdown" in entry.patch && (receipt.previousVersion !== entry.expectedVersion || receipt.updatedBy !== entry.accountId)) ||
         (receipt.requestId !== undefined && receipt.requestId !== entry.requestId) ||
         (receipt.previousVersion !== undefined && receipt.previousVersion !== entry.expectedVersion) ||
         (receipt.updatedBy !== undefined && receipt.updatedBy !== entry.accountId)) {
@@ -137,12 +151,16 @@ export class JazzNoteOutbox {
       })).filter((candidate) => candidate.entityId === saved.entityId).sort(compareEntries)
       const samePayload = "content_markdown" in saved.patch && "content_markdown" in entry.patch
         ? saved.patch.content_markdown === entry.patch.content_markdown
+        : "label_markdown" in saved.patch && "label_markdown" in entry.patch
+          ? saved.patch.label_markdown === entry.patch.label_markdown
         : "position" in saved.patch && "position" in entry.patch ?
           saved.patch.position.x === entry.patch.position.x && saved.patch.position.y === entry.patch.position.y
           : "size" in saved.patch && "size" in entry.patch &&
             saved.patch.size.width === entry.patch.size.width && saved.patch.size.height === entry.patch.size.height
       const sameEntry = saved.expectedVersion === entry.expectedVersion &&
         saved.requestId === entry.requestId &&
+        saved.accountId === entry.accountId && saved.boardId === entry.boardId && saved.entityId === entry.entityId &&
+        saved.subjectId === entry.subjectId &&
         samePayload
       if (saved.state !== "pending" || entries[0]?.id !== saved.id || !sameEntry) {
         throw new Error("Jazz note patch receipt does not match the journal entry")

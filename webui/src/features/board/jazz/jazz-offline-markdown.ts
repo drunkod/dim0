@@ -37,6 +37,41 @@ export function eligibleOfflineMarkdown(row:JazzCanvasRecord):boolean {
       (typeof (content as Record<string,unknown>).markdown==="string"||Object.keys(content).length===0))
 }
 
+/** Read only a valid existing structured label; the server patch preserves its other fields. */
+export function readOfflineNoteTitle(payload:Record<string,unknown>):string|null {
+  const label=payload.label
+  if(!label||typeof label!=="object"||Array.isArray(label))return null
+  const markdown=(label as {markdown?:unknown}).markdown
+  return typeof markdown==="string"?markdown:null
+}
+export function validOfflineTitle(title:string):boolean {
+  return typeof title==="string"&&!!title.trim()&&title.length<=2000&&!assetRef.test(title)
+}
+export function eligibleOfflineTitle(row:JazzCanvasRecord):boolean {
+  const style=row.payload.style as {groupIds?:unknown}|undefined
+  const title=readOfflineNoteTitle(row.payload)
+  return eligibleOfflineMarkdown(row)&&title!==null&&title.length<=2000&&
+    (style?.groupIds===undefined||Array.isArray(style.groupIds)&&style.groupIds.length===0)
+}
+
+/** Save a single title-only draft against the exact downloaded revision. */
+export async function saveOfflineTitle(record:JazzBoardReplicaRecord,scope:ReplicaScope,entityId:string,title:string):Promise<JazzNoteOutboxRecord>{
+  const check=()=>{if(navigator.onLine||!bound(scope))throw new Error("Offline identity or network state changed")}
+  check()
+  if(!validScope(record,scope)||record.snapshot.public_read===true||!editableRole(record.snapshot.role)||!validOfflineTitle(title))
+    throw new Error("Offline title draft is not eligible")
+  const {engine}=await getLocalStores();check()
+  const saved=await new JazzOfflineReplica(engine).read(scope);check()
+  if(!saved||saved.snapshot.public_read===true||!editableRole(saved.snapshot.role)||saved.downloadedAt!==record.downloadedAt)
+    throw new Error("Offline copy changed; reopen the note")
+  const entity=saved.snapshot.entities.find(candidate=>candidate.id===entityId),displayed=record.snapshot.entities.find(candidate=>candidate.id===entityId)
+  if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineTitle(entity)||
+      readOfflineNoteTitle(entity.payload)!==readOfflineNoteTitle(displayed.payload)||title===readOfflineNoteTitle(entity.payload))
+    throw new Error("Offline title draft is not eligible")
+  return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:scope.subjectId,boardId:scope.boardId,entityId,
+    baseVersion:entity.version,requestId:crypto.randomUUID(),patch:{label_markdown:title},requireEmpty:true,beforeCommit:check})
+}
+
 /** Positions are stored in the canonical note property envelope, not at payload.position. */
 export function readOfflineNotePosition(payload:Record<string,unknown>):{x:number;y:number}|null {
   const properties=payload.properties as {nodePosition?:{type?:unknown;position?:{x?:unknown;y?:unknown}}}|undefined
@@ -187,6 +222,10 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
         if(receipt.boardId!==scope.boardId||receipt.kind!=="node"||! ("content_markdown" in entry.patch)||
           (receipt.payload.content as {markdown?:unknown}|undefined)?.markdown!==entry.patch.content_markdown)throw new Error("Jazz receipt body or scope mismatch")
         await outbox.acknowledge(entry,receipt)
+      }else if(submitted.kind==="title"){
+        // submitJazzNoteOutboxEntry verified exact subject/account, the
+        // immutable title receipt, and the post-response identity.
+        await outbox.acknowledge(entry,submitted.record)
       }else{
         await outbox.acknowledge(entry,{id:submitted.receipt.entities[0].id,version:submitted.receipt.entities[0].version,updatedBy:submitted.receipt.entities[0].updatedBy})
       }

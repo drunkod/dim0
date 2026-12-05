@@ -105,7 +105,9 @@ export type JazzNoteOutboxRecord = {
   entityId: string
   expectedVersion: number
   requestId: string
-  patch: { content_markdown: string } | { position: { x: number; y: number } } | { size: { width: number; height: number } }
+  /** Present on new title-only drafts; historical body/geometry rows are unchanged. */
+  subjectId?: string
+  patch: { content_markdown: string } | { label_markdown: string } | { position: { x: number; y: number } } | { size: { width: number; height: number } }
   state: "pending" | "conflict"
   createdAt: number
 }

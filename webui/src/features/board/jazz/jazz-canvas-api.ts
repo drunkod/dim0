@@ -242,11 +242,11 @@ export type JazzCanvasPatchReceipt = JazzCanvasRecord & {
 
 /** Edit title, body, or both ordinary-note fields with one version and receipt. */
 export function patchJazzCanvasMarkdown(boardId: string, id: string, version: number, requestId: string,
-  patch: { label_markdown: string } | { content_markdown: string } | { label_markdown: string; content_markdown: string } | { applet_source:string }): Promise<JazzCanvasPatchReceipt> {
+  patch: { label_markdown: string } | { content_markdown: string } | { label_markdown: string; content_markdown: string } | { applet_source:string }, expectedAccountId?:string): Promise<JazzCanvasPatchReceipt> {
   return jsonRequest("patch", "/patch", { method: "POST", data: {
     board_id: boardId, entity_id: id, expected_version: version,
     request_id: requestId, field_patch: patch,
-  } })
+  } },expectedAccountId)
 }
 
 /** Restore the latest saved note revision through the shared server command. */

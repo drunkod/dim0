@@ -126,6 +126,33 @@ describe("useJazzCanvasSync", () => {
   }
 
 
+  it("drains an exact title receipt and refreshes the canonical live note without generic mutation",async()=>{
+    const queue=new JazzNoteOutbox(engine),scope={subjectId:identity.id,accountId:ACCOUNT_ID,boardId:BOARD_ID}
+    const saved=await queue.enqueue({...scope,entityId:NOTE_ID,baseVersion:3,requestId:"title-request",patch:{label_markdown:"Renamed"}})
+    const canonical=record(4)
+    canonical.updatedBy=ACCOUNT_ID;canonical.payload.label={markdown:"Renamed"}
+    vi.mocked(patchJazzCanvasMarkdown).mockImplementationOnce(async()=>{
+      vi.mocked(loadJazzCanvas).mockResolvedValue(snapshot(canonical))
+      return {...canonical,receiptId:"title-receipt",eventId:"title-event",previousVersion:3,replayed:false}
+    })
+    mount();await waitForReady()
+    await vi.waitFor(async()=>expect(await queue.list(scope)).toEqual([]))
+    await vi.waitFor(()=>expect(callbacks.roles.at(-1)).toBe("owner"))
+    expect(patchJazzCanvasMarkdown).toHaveBeenCalledExactlyOnceWith(BOARD_ID,NOTE_ID,3,saved.requestId,saved.patch,ACCOUNT_ID)
+    expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+    expect(store.getNode(asNodeId(NOTE_ID))?.data?.label).toEqual({markdown:"Renamed"})
+  })
+  it("retains a title draft on viewer downgrade without sending any patch",async()=>{
+    const queue=new JazzNoteOutbox(engine),scope={subjectId:identity.id,accountId:ACCOUNT_ID,boardId:BOARD_ID}
+    const saved=await queue.enqueue({...scope,entityId:NOTE_ID,baseVersion:3,requestId:"title-viewer",patch:{label_markdown:"Local draft"}})
+    vi.mocked(loadJazzCanvas).mockResolvedValue(snapshot(record(),"viewer"))
+    mount();await waitForReady()
+    await vi.waitFor(async()=>expect(await queue.list(scope)).toEqual([{...saved,state:"conflict"}]))
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+    expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+    expect(store.getNode(asNodeId(NOTE_ID))?.data?.label).toEqual({markdown:"Note"})
+  })
+
   it("retries a rejected identity initialization and drains only that account", async () => {
     const otherQueue = new JazzNoteOutbox(engine)
     await otherQueue.enqueue({
