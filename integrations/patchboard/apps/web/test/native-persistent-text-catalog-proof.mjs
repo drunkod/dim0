@@ -1500,7 +1500,7 @@ try{
       for(const [name,run] of [
         ["four-child adoption",()=>fourChildAdoptionProof({owner,origin,api,save,evidence,restartOwner:()=>restartOwnerProfile(owner)})],
         ["offline title",()=>offlineTitleProof({owner,browser,board,origin,api,save,evidence,restartOwner:offline=>restartOwnerProfile(owner,offline)})],
-      ]){
+      ].filter(([name])=>!process.argv.includes("--wave83-title-only")||name==="offline title")){
         stage="Wave83 "+name;
         try{await run();results.push({name,passed:true})}
         catch(error){await diagnostics.failure(stage,error).catch(()=>{});results.push({name,passed:false,error:safeException(error)});console.error("WAVE83_JOURNEY_FAILURE",name,JSON.stringify(safeException(error)))}

@@ -57,10 +57,11 @@ export async function offlineTitleProof({owner,browser,board,origin,api,save,evi
   };
   const networkSessions=new WeakMap();
   const setOffline=async(target,offline)=>{
-    let cdp=networkSessions.get(target);
+    let cdp=target===owner.page?owner.offlineCdp:networkSessions.get(target);
     if(!cdp){
       cdp=await target.context().newCDPSession(target);
       await cdp.send("Network.enable");networkSessions.set(target,cdp);
+      if(target===owner.page)owner.offlineCdp=cdp;
 
     }
     await target.context().setOffline(offline);
@@ -148,6 +149,8 @@ export async function offlineTitleProof({owner,browser,board,origin,api,save,evi
       }catch(error){routeError=String(error);await route.abort("failed").catch(()=>{})}
     });
     disconnected=false;await setOffline(page,false);
+    // Verify actual same-origin connectivity, not only the navigator flag.
+    await expect.poll(async()=>{try{return (await api(page,"me")).body.accountId===owner.identity.accountId}catch{return false}},options).toBe(true);
     await expect.poll(()=>!!lost||!!routeError,options).toBe(true);
     assert.equal(routeError,undefined);
     assert.deepEqual(firstInput,{board_id:board,entity_id:successfulId,expected_version:1,request_id:successRow.requestId,field_patch:successRow.patch});
