@@ -1,0 +1,21 @@
+{
+  "task_id": "wave106-02",
+  "base_revision": "2f56ec89dd88760c44f2b0f3697eeb4a1a54f16f",
+  "files": [
+    {
+      "path": "webui/src/features/board/persist/local/local-note-move-plan.ts",
+      "operation": "replace",
+      "baseline_sha256": "88e41b0f0fd4aec5ab01fed19139a80dca6e7455970e3fad6b3a3f22113de56f",
+      "expected_sha256": "377e397c951cbfc8f5f08ecc2e246ce57fa4bf13d06685a9462d16591e779183",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/harness/chrome/local-note-move-dialog.tsx",
+      "operation": "replace",
+      "baseline_sha256": "db9b34546db8002028e61d13bf978cd8c4e7b04978a6266f1be9947796e0bd28",
+      "expected_sha256": "f6bf6e8c69985f8d1fb4e36344dec0da8a3be921ee66184b86b08f550c8c6fc3",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

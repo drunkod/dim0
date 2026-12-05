@@ -130,6 +130,8 @@ import {folderBodyMoveProof} from "./helpers/wave103-folder-body-move-proof.mjs"
 import {folderBodyResizeProof} from "./helpers/wave104-folder-body-resize-proof.mjs";
 import {folderTripleProof} from "./helpers/wave105-folder-triple-proof.mjs";
 import {threeConnectorProof} from "./helpers/wave105-three-connector-proof.mjs";
+import {nestedMoveAdoptionProof} from "./helpers/wave106-nested-move-proof.mjs";
+import {folderAccessRecoveryProof} from "./helpers/wave106-access-recovery-proof.mjs";
 import {wave103ProviderReadiness} from "./helpers/wave103-provider-readiness.mjs";
 import {crossAdapterRestoreProof} from "./helpers/wave101-cross-adapter-restore.mjs";
 import {nativeCodeResultProof} from "./helpers/wave98-code-result-proof.mjs";
@@ -198,6 +200,10 @@ const wave98All=process.argv.includes("--wave98-closeout");
 const wave98Triple=wave98All||process.argv.includes("--wave98-triple");
 const wave98Code=wave98All||process.argv.includes("--wave98-code-result");
 const wave98=wave98Triple||wave98Code;
+const wave106All=process.argv.includes("--wave106-closeout");
+const wave106Nested=wave106All||process.argv.includes("--wave106-nested-move");
+const wave106Access=wave106All||process.argv.includes("--wave106-access-recovery");
+const wave106=wave106Nested||wave106Access;
 const wave105All=process.argv.includes("--wave105-closeout");
 const wave105Triple=wave105All||process.argv.includes("--wave105-folder-triple");
 const wave105Links=wave105All||process.argv.includes("--wave105-three-connectors");
@@ -224,7 +230,7 @@ const wave99Adoption=wave99All||process.argv.includes("--wave99-move-body");
 const wave99Recovery=wave99All||process.argv.includes("--wave99-cross-note");
 const wave99Activity=wave99All||process.argv.includes("--wave99-overlap");
 const wave99=wave99Adoption||wave99Recovery||wave99Activity;
-const wave89Continuity=wave105||wave104||wave103||wave102||wave101||wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
+const wave89Continuity=wave106||wave105||wave104||wave103||wave102||wave101||wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -1597,7 +1603,20 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave105){
+    if(wave106){
+      assert.ok(helium,"Wave106 requires installed Helium");
+      if(wave106Nested){
+        stage="Wave106 nested sibling promotion";
+        await nestedMoveAdoptionProof({owner,viewer:await account("Wave106 Adoption Viewer"),origin,api,authorize,connect,success,save,evidence,restartOwner:()=>restartOwnerProfile(owner)});
+      }
+      if(wave106Access){
+        stage="Wave106 folder access removal and re-invitation";
+        const grantor=await account("Wave106 Board Owner"),boardTitle="Wave106 revoked folder board";
+        const created=await api(grantor.page,"boards",{title:boardTitle});assert.equal(created.status,201);
+        owner.offlineCdp=undefined;
+        await folderAccessRecoveryProof({owner,grantor,viewer:await account("Wave106 Recovery Viewer"),board:created.body.board_id,boardTitle,origin,api,authorize,connect,success,save,evidence,restartOwner:offline=>restartOwnerProfile(owner,offline)});
+      }
+    }else if(wave105){
       assert.ok(helium,"Wave105 requires installed Helium");
       if(wave105Triple){
         stage="Wave105 installed folder triple";

@@ -73,3 +73,41 @@ describe("Wave85 immutable nested folder promotion",()=>{
     expect(()=>assertAdoptionSnapshotSize(rows)).toThrow()
   })
 })
+
+describe("Wave106 one ordinary child between nested sibling folders",()=>{
+  const rows=()=>[row("root",null,"folder"),row("from","root","folder"),row("to","root","folder"),
+    row("child","from","rectangle"),row("untouched","to","sheet"),row("otherRoot",null,"folder"),row("otherInner","otherRoot","folder")]
+  it("admits only the parent change with immutable folders and siblings; allows the same participant to return",()=>{
+    const initial=rows(),base=previous(initial),desired=change(initial,"child",{parentId:"to"})
+    expect(folderNestedAdoptionTailIds(initial,base,desired)).toEqual(["child"])
+    expect(folderNestedAdoptionTailIds([...initial].reverse(),[...base].reverse(),desired)).toEqual(["child"])
+    const command:JazzAdoptionCommand={boardId:"board",actorId:"actor",title:"Nested",requestId:"initial",capturedSeq:1,entities:initial}
+    expect(()=>validateProtectedAdoptionTail(command,base,desired)).not.toThrow()
+    const ack=desired.map(r=>r.payload.id==="child"?{...r,version:2,payload:{...r.payload,version:2}}:{...r,version:1})
+    expect(folderNestedAdoptionTailIds(initial,ack,desired,true)).toEqual(["child"])
+    expect(folderNestedAdoptionTailIds(initial,ack,initial)).toEqual(["child"])
+    expect(()=>folderNestedAdoptionTailIds(initial,ack,desired)).toThrow()
+    expect(()=>folderNestedAdoptionTailIds(initial,ack,change(desired,"untouched",{parentId:"from"}))).toThrow()
+    const returned=initial.map(r=>r.payload.id==="child"?{...r,version:3,payload:{...r.payload,version:3}}:{...r,version:1})
+    expect(folderNestedAdoptionTailIds(initial,returned,desired)).toEqual(["child"])
+    expect(()=>folderNestedAdoptionTailIds(initial,returned,change(initial,"untouched",{parentId:"from"}))).toThrow()
+  })
+  it("rejects cross-root, root target, missing destination, invalid ancestry, extra participant or any non-parent edit",()=>{
+    const initial=rows(),base=previous(initial),desired=change(initial,"child",{parentId:"to"})
+    for(const bad of [
+      change(desired,"child",{parentId:"otherInner"}),change(desired,"child",{parentId:"root"}),
+      change(desired,"child",{parentId:"missing"}),change(desired,"child",{parentId:null}),
+      change(desired,"to",{parentId:"from"}),change(desired,"root",{label:{markdown:"different"}}),
+      change(desired,"child",{content:{markdown:"edited"}}),change(desired,"child",{label:{markdown:"changed"}}),
+      change(desired,"child",{properties:{}}),change(desired,"child",{sheetParentId:"from"}),
+      change(desired,"child",{style:{type:"rectangle",groupIds:["g"]}}),
+      change(desired,"untouched",{parentId:"from"}),change(desired,"untouched",{content:{markdown:"changed"}}),
+      desired.filter(r=>r.payload.id!=="to"),[...desired.slice(0,-1),desired[0]]
+    ])expect(()=>folderNestedAdoptionTailIds(initial,base,bad)).toThrow()
+    for(const bad of [change(initial,"to",{parentId:"missing"}),change(initial,"to",{parentId:"from"}),change(initial,"root",{parentId:"to"})])
+      expect(()=>folderNestedAdoptionTailIds(bad,previous(bad),desired)).toThrow()
+    const forged=previous(change(initial,"child",{parentId:"to"}))
+    expect(()=>folderNestedAdoptionTailIds(initial,forged,initial)).toThrow()
+    expect(()=>folderNestedAdoptionTailIds(initial,base.map(r=>r.payload.id==="to"?{...r,version:2,payload:{...r.payload,version:2}}:r),desired)).toThrow()
+  })
+})

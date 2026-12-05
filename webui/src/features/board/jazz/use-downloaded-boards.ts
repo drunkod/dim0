@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import type { JazzBoardReplicaRecord } from "../persist/local/idb"
 import { offlineAccessDeps, listOfflineBoards, openOfflineBoard } from "./jazz-offline-access"
 import { offlineIdentityEvent, offlineIdentityKey, readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
-import type { ReplicaIdentity } from "./jazz-offline-replica"
+import { offlineReplicaAccessLostEvent, type ReplicaIdentity, type ReplicaScope } from "./jazz-offline-replica"
 
 type ReaderState = {
   boardId: string | null
@@ -45,6 +45,11 @@ export function useDownloadedBoards(boardId: string | null) {
       void load(0)
     }
     const storage=(event:StorageEvent)=>{if(event.key===offlineIdentityKey||event.key===null)refresh()}
+    const accessLost=(event:Event)=>{
+      const scope=(event as CustomEvent<ReplicaScope>).detail
+      if(scope&&sameOfflineIdentity(scope,readOfflineIdentity())&&(boardId===null||boardId===scope.boardId))refresh()
+    }
+    window.addEventListener(offlineReplicaAccessLostEvent,accessLost)
     window.addEventListener("storage",storage)
     window.addEventListener(offlineIdentityEvent,refresh)
     window.addEventListener("online",refresh)
@@ -53,6 +58,7 @@ export function useDownloadedBoards(boardId: string | null) {
     refresh()
     return ()=>{
       active=false;generation++;clearRetry()
+      window.removeEventListener(offlineReplicaAccessLostEvent,accessLost)
       window.removeEventListener("storage",storage)
       window.removeEventListener(offlineIdentityEvent,refresh)
       window.removeEventListener("online",refresh)

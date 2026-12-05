@@ -8,7 +8,7 @@ import type { JazzBoardReplicaRecord,JazzNoteOutboxRecord } from "../persist/loc
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { JazzCanvasApiError,loadJazzCanvas,patchJazzCanvasMarkdown,formatJazzCanvasEntity,type JazzCanvasRecord,type JazzCanvasSnapshot,type JazzCanvasPatchReceipt } from "./jazz-canvas-api"
 import { rememberVerifiedOfflineIdentity,forgetOfflineIdentity } from "./jazz-offline-identity"
-import { JazzOfflineReplica } from "./jazz-offline-replica"
+import { JazzOfflineReplica, offlineReplicaAccessLostEvent } from "./jazz-offline-replica"
 import { JazzNoteOutbox,validFolderGeometryDraft,validBoundBodyDraft } from "./jazz-note-outbox"
 import { reviewOfflineGeometryConflict,resolveOfflineGeometryConflict,reviewOfflineMixedConflict,resolveOfflineMixedConflict,reviewOfflineTextConflict,resolveOfflineTextConflict } from "./jazz-offline-conflicts"
 import { listOfflineMarkdown,saveOfflinePosition,saveOfflineSize,saveOfflineMarkdown,replayOfflineMarkdown,eligibleOfflinePosition,eligibleOfflineSize,offlineGeometryParent } from "./jazz-offline-markdown"
@@ -828,4 +828,105 @@ for(const order of tripleOrders)it("Wave105 "+order.join("/")+" IndexedDB reopen
     expect(backend.current()).toMatchObject(finalFolderTriple(4));expect(backend.receipts.size).toBe(3)
     expect(await listOfflineMarkdown(scope)).toEqual([])
   }finally{db.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
+})
+
+for(const code of [403,404])it("Wave106 denied board access preserves exact folder triple through cold restart and re-invitation: "+code,async()=>{
+  const name="wave106-access-"+crypto.randomUUID()
+  let db=await IndexedDbEngine.open(name)
+  vi.clearAllMocks();setup(db)
+  const lost=vi.fn()
+  window.addEventListener(offlineReplicaAccessLostEvent,lost)
+  const reopen=async()=>{db.close();db=await IndexedDbEngine.open(name);vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(db))}
+  try{
+    const rows=await saveTriple(await prepare(db),["body","position","size"])
+    const backend=bodyMoveBackend(rows)
+    backend.lose(rows[0].requestId);setOnline(true)
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+    expect(backend.current().version).toBe(2)
+    expect(await listOfflineMarkdown(scope)).toEqual(rows)
+    vi.mocked(loadJazzCanvas).mockRejectedValue(new JazzCanvasApiError(code,"load"))
+    const initialCalls=backend.calls.slice()
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+    expect(backend.calls).toEqual(initialCalls)
+    expect(await listOfflineMarkdown(scope)).toEqual(rows)
+    expect(await new JazzOfflineReplica(db).read(scope)).toBeNull()
+    expect(lost).toHaveBeenCalledTimes(1)
+    expect((lost.mock.calls[0][0] as CustomEvent).detail).toEqual(scope)
+    await reopen()
+    expect(await new JazzOfflineReplica(db).read(scope)).toBeNull()
+    expect(await listOfflineMarkdown(scope)).toEqual(rows)
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+    expect(backend.calls).toEqual(initialCalls)
+    expect(await listOfflineMarkdown(scope)).toEqual(rows)
+    expect(lost).toHaveBeenCalledTimes(1)
+    rememberVerifiedOfflineIdentity({subjectId:"foreign",accountId:"foreign"})
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+    expect((await replayOfflineMarkdown(scope)).entries).toEqual([])
+    expect(backend.calls).toEqual(initialCalls)
+    rememberVerifiedOfflineIdentity(scope)
+    live(backend.current())
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(backend.calls).toEqual([rows[0].requestId,...rows.map(r=>r.requestId)])
+    expect(backend.receipts.size).toBe(3)
+    expect(backend.current()).toMatchObject(finalFolderTriple(4))
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+    expect(await new JazzOfflineReplica(db).read(scope)).toBeNull()
+  }finally{window.removeEventListener(offlineReplicaAccessLostEvent,lost);db.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
+})
+for(const {label,make} of engineCases)describe("Wave106 access removal during dispatch "+label,()=>{
+  let engine:StorageEngine,record:JazzBoardReplicaRecord
+  beforeEach(async()=>{vi.clearAllMocks();engine=await make();setup(engine);record=await prepare(engine)})
+  afterEach(()=>{forgetOfflineIdentity();engine.close();vi.restoreAllMocks();vi.unstubAllGlobals()})
+  it("stops a suffix when authorization vanishes after the first commit",async()=>{
+    const rows=await saveTriple(record,["position","body","size"])
+    const backend=bodyMoveBackend(rows)
+    backend.afterFirst(()=>vi.mocked(loadJazzCanvas).mockRejectedValue(new JazzCanvasApiError(403,"load")))
+    setOnline(true)
+    const result=await replayOfflineMarkdown(scope)
+    expect(result.synced).toBe(true)
+    expect(await listOfflineMarkdown(scope)).toEqual(rows.slice(1))
+    expect(backend.calls).toEqual([rows[0].requestId])
+    expect(backend.current().version).toBe(2)
+    expect(await new JazzOfflineReplica(engine).read(scope)).toBeNull()
+    live(backend.current())
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(backend.calls).toEqual(rows.map(r=>r.requestId))
+    expect(backend.current()).toMatchObject(finalFolderTriple(4))
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+  })
+  it("retains a pending sequence without writes during unavailable authorization recheck",async()=>{
+    const rows=await saveTriple(record,["body","position","size"])
+    const backend=bodyMoveBackend(rows)
+    vi.mocked(patchJazzCanvasMarkdown).mockImplementationOnce(async()=>{
+      vi.mocked(loadJazzCanvas).mockRejectedValue(Error("access recheck unavailable"))
+      throw new JazzCanvasApiError(403,"patch")
+    })
+    setOnline(true)
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+    expect(await listOfflineMarkdown(scope)).toEqual(rows)
+    expect(backend.calls).toEqual([])
+    expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
+    live(backend.current())
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(backend.calls).toEqual(rows.map(r=>r.requestId))
+    expect(backend.current()).toMatchObject(finalFolderTriple(4))
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+  })
+  it("after re-invitation still rejects stale reparent and preserves the exact suffix",async()=>{
+    const rows=await saveTriple(record,["body","position","size"])
+    const backend=bodyMoveBackend(rows)
+    backend.lose(rows[0].requestId);setOnline(true);await replayOfflineMarkdown(scope)
+    vi.mocked(loadJazzCanvas).mockRejectedValue(new JazzCanvasApiError(403,"load"))
+    await replayOfflineMarkdown(scope)
+    expect(await listOfflineMarkdown(scope)).toEqual(rows)
+    backend.compete(other.id)
+    await replayOfflineMarkdown(scope)
+    expect(backend.calls).toEqual([rows[0].requestId,rows[0].requestId,rows[1].requestId])
+    const pending=[{...rows[1],state:"conflict" as const,mixedStale:true as const,geometryStale:true as const},rows[2]]
+    expect(await listOfflineMarkdown(scope)).toEqual(pending)
+    expect(backend.current().payload.parentId).toBe(other.id)
+    expect(backend.current().version).toBe(3)
+    expect(backend.receipts.size).toBe(1)
+    expect((await reviewOfflineMixedConflict(scope,pending)).canApply).toBe(false)
+  })
 })

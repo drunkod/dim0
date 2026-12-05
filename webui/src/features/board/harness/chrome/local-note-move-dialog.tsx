@@ -16,6 +16,8 @@ export function LocalNoteMoveDialog({store,selection,onClose}:{store:CanvasStore
   const [plans,setPlans]=useState<LocalNoteMovePlan[]>([])
   const [destination,setDestination]=useState("")
   const plan=plans.find(candidate=>candidate.destinationId===destination)
+  const destinationLabel=(candidate:LocalNoteMovePlan)=>
+    (candidate.destinationPath??[candidate.destinationTitle]).map(segment=>segment||t("Untitled")).join(" / ")
   const [failed,setFailed]=useState(false),[busy,setBusy]=useState(false)
   const working=useRef(false),alive=useRef(false)
   const [writer]=useState(()=>getBoardPersistenceRef())
@@ -67,11 +69,11 @@ export function LocalNoteMoveDialog({store,selection,onClose}:{store:CanvasStore
             value={destination} onChange={event=>setDestination(event.target.value)}>
             <option value="" disabled>{t("Choose a folder")}</option>
             {plans.map(candidate=><option key={candidate.destinationId} value={candidate.destinationId}>
-              {candidate.destinationTitle||t("Untitled")} ({candidate.destinationId})
+              {destinationLabel(candidate)} ({candidate.destinationId})
             </option>)}
           </select>
         </label>
-        {plan&&<p className="text-xs text-muted-foreground break-all">{plan.destinationTitle||t("Untitled")} ({plan.destinationId})</p>}
+        {plan&&<p className="text-xs text-muted-foreground break-all">{destinationLabel(plan)} ({plan.destinationId})</p>}
       </div>:failed?<p role="alert">{t("Local move unavailable or changed. Reopen the note and try again.")}</p>:<p role="status">{t("Loading…")}</p>}
       <DialogFooter>
         <Button variant="outline" disabled={busy} onClick={onClose}>{t("Cancel")}</Button>

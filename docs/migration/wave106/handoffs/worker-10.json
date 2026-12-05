@@ -1,0 +1,21 @@
+{
+  "task_id": "wave106-10",
+  "base_revision": "2f56ec89dd88760c44f2b0f3697eeb4a1a54f16f",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave106-access-recovery-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "c1bd27763588805da2fd3a35761bab8590ff52c1b4a970a65bbdb2eb9d263913",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "11ed8624b05b963ed1e7f7b4aad09cf72ecc6f7647dd124e7bd140bca9fa53d2",
+      "expected_sha256": "4c1684c1520f7bde5aad4aed4eb132272d2df3acc002d2b548f1ef72ca2de9a5",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

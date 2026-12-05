@@ -58,7 +58,7 @@ const ordinary = (row: Entry) => row.kind==="node" && row.payload.type==="note" 
   !Object.hasOwn(row.payload,"sheetParentId") &&
   !(Array.isArray(style(row.payload).groupIds) && (style(row.payload).groupIds as unknown[]).length) &&
   !hasAsset(row.payload)
-const invalid = (): never => { throw new Error("Only one existing folder-nested note Markdown edit or a move among existing root folders with initial moved-child Markdown edits or an immutable empty root folder or existing ordinary child title/body edits across immutable folders within the snapshot limits is supported by this reconciliation slice") }
+const invalid = (): never => { throw new Error("Only one existing folder-nested note Markdown edit or a move among existing root folders with initial moved-child Markdown edits or one parent-only move between existing nested sibling folders or an immutable empty root folder or existing ordinary child title/body edits across immutable folders within the snapshot limits is supported by this reconciliation slice") }
 
 /** Strict parent moves, with title/body edits only on initially moved children. The immutable initial snapshot and acknowledged
  * baseline are independently fenced by the caller's receipt digests. All
@@ -164,8 +164,7 @@ export function folderNestedAdoptionTailIds(
     (style(row.payload).groupIds===undefined||(Array.isArray(style(row.payload).groupIds)&&(style(row.payload).groupIds as unknown[]).length===0))
   const folders=initial.filter(folderRow)
   if([initial,previous,desired].some(rows=>rows.length>500))return invalid()
-  // Keep the old exact single-root-folder/single-child case. The nested
-  // forest path below never admits a new structural command.
+  // Keep the old exact single-root-folder/single-child case.
   if(folders.length===1&&folders[0]!.payload.parentId==null&&initial.length===2)
     return [folderNestedAdoptionTailId(initial,previous,desired,allowUnchanged)]
   if(!folders.length)return invalid()
@@ -203,7 +202,8 @@ export function folderNestedAdoptionTailIds(
   const desiredById=new Map(desired.map(row=>[row.payload.id,row]))
   // The only structural command is existing ordinary children moving
   // among existing root folders. All other records are immutable.
-  // Any initially moved child may edit only its Markdown title and/or body within the snapshot limits; never admit nested-folder moves.
+  // Any initially moved root-folder child may edit only its Markdown title and/or body.
+  // Nested folders have a separate, deliberately parent-only contract below.
   if(!nested&&folders.length>=2&&children.length>0&&children.some(child=>
     previousById.get(child.payload.id)?.payload.parentId!==child.payload.parentId||
     desiredById.get(child.payload.id)?.payload.parentId!==previousById.get(child.payload.id)?.payload.parentId))
@@ -215,6 +215,37 @@ export function folderNestedAdoptionTailIds(
       stable(normalize(next.payload))!==stable(normalize(folder.payload)))return invalid()
   }
   // Every folder is checked byte-for-byte modulo version; canonical versions stay 1.
+  // The new structural slice permits one ordinary child moving between two
+  // existing nested folders under the same root. maxDepth is currently 2, so
+  // both direct parents must be siblings. No text/geometry/metadata changes,
+  // additions, folder changes or new acknowledged participants.
+  if(nested&&children.some(child=>
+    previousById.get(child.payload.id)?.payload.parentId!==child.payload.parentId||
+    desiredById.get(child.payload.id)?.payload.parentId!==previousById.get(child.payload.id)?.payload.parentId)){
+    const withoutParent=(payload:Payload)=>{const copy:Payload=normalize(payload);delete copy.parentId;return copy}
+    const participantIds=new Set<string>()
+    let changed=false
+    for(const child of children){
+      const base=previousById.get(child.payload.id),next=desiredById.get(child.payload.id)
+      if(!base||!next||![child,base,next].every(row=>ordinary(row)&&folderIds.has(row.payload.parentId)&&
+        (style(row.payload).groupIds===undefined||Array.isArray(style(row.payload).groupIds)&&(style(row.payload).groupIds as unknown[]).length===0)&&
+        typeof object(row.payload.content).markdown==="string"&&String(object(row.payload.content).markdown).length<=16000&&validLabel(row.payload))||
+        !Number.isSafeInteger(base.version)||base.version<1||base.version>=Number.MAX_SAFE_INTEGER||base.payload.version!==base.version||
+        stable(withoutParent(child.payload))!==stable(withoutParent(base.payload))||
+        stable(withoutParent(base.payload))!==stable(withoutParent(next.payload)))return invalid()
+      if(base.version===1&&child.payload.parentId!==base.payload.parentId)return invalid()
+      if(base.version>1||child.payload.parentId!==base.payload.parentId||base.payload.parentId!==next.payload.parentId){
+        const parents=[child,base,next].map(row=>byFolder.get(row.payload.parentId))
+        const root=parents[0]?.payload.parentId
+        if(typeof root!=="string"||!byFolder.has(root)||byFolder.get(root)?.payload.parentId!=null||
+          parents.some(parent=>!parent||parent.payload.parentId!==root))return invalid()
+        participantIds.add(String(child.payload.id))
+      }
+      if(base.payload.parentId!==next.payload.parentId)changed=true
+    }
+    if(participantIds.size!==1||!allowUnchanged&&!changed)return invalid()
+    return [...participantIds]
+  }
   if(children.length===0)return []
   let changed=false
   for(const child of children){

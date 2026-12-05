@@ -1,0 +1,14 @@
+{
+  "task_id": "wave106-07",
+  "base_revision": "2f56ec89dd88760c44f2b0f3697eeb4a1a54f16f",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-markdown.ts",
+      "operation": "replace",
+      "baseline_sha256": "a82f635ea99e0a8b49319845d68730db1582e0caea888c279e16117d5ec2aea0",
+      "expected_sha256": "6a869f5c10aa1ce61db8c2ba31cab3f7044bf5c4c42670cb84c1c123e7c21967",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

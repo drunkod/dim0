@@ -14,6 +14,7 @@ export type LocalNoteMovePlan = {
   noteId:string
   noteTitle:string
   destinationTitle:string
+  destinationPath?:string[]
   seq:number
   fingerprint:string
 }
@@ -25,16 +26,24 @@ const label=(row:JazzAdoptionCommand["entities"][number])=>{
   const value=(row.payload.label as {markdown?:unknown}|undefined)?.markdown
   return typeof value==="string"&&value.trim()?value:""
 }
-/** Deliberately bounded by the existing Wave87 structural reconciliation.
+type AdoptionRow=JazzAdoptionCommand["entities"][number]
+const folder=(row:AdoptionRow)=>row.kind==="node"&&row.payload.type==="note"&&
+  (row.payload.style as {type?:unknown}|undefined)?.type==="folder"
+function moveDestinations(rows:AdoptionRow[],sourceId:string):AdoptionRow[]{
+  const folders=rows.filter(folder),source=folders.find(row=>row.payload.id===sourceId)
+  if(!source)throw fail()
+  // maxDepth=2: root folders retain the existing selection, while a
+  // nested source can select only siblings under its existing root.
+  return folders.filter(row=>row.payload.id!==sourceId&&
+    (row.payload.parentId??null)===(source.payload.parentId??null))
+}
+/** Deliberately bounded by the shared structural reconciliation.
  * A local move must not make an already frozen promotion unrecoverable. */
 export function planLocalNoteMove(content:BoardContent,boardId:string,sourceId:string,noteId:string,seq:number,journal?:LocalMoveJournal,destinationId?:string):LocalNoteMovePlan {
   if(!boardId||!sourceId||!noteId||!Number.isSafeInteger(seq)||seq<0||seq>=Number.MAX_SAFE_INTEGER||
     content.edges.length||content.groups.length||content.frameOrder?.length||content.nodes.length<3||content.nodes.length>500)throw fail()
   const original=jazzAdoptionPayload(content,boardId)
-  const folders=original.filter(row=>row.kind==="node"&&row.payload.type==="note"&&
-    (row.payload.style as {type?:unknown}|undefined)?.type==="folder"&&row.payload.parentId==null)
-  if(folders.length<2||!folders.some(row=>row.payload.id===sourceId))throw fail()
-  const alternatives=folders.filter(row=>row.payload.id!==sourceId)
+  const alternatives=moveDestinations(original,sourceId)
   const destination=destinationId===undefined?(alternatives.length===1?alternatives[0]:undefined):
     alternatives.find(row=>row.payload.id===destinationId)
   if(!destination)throw fail()
@@ -53,17 +62,18 @@ export function planLocalNoteMove(content:BoardContent,boardId:string,sourceId:s
       journal.acknowledgedSeq<journal.initial.capturedSeq||journal.acknowledgedSeq>seq)throw fail()
     validateProtectedAdoptionTail(journal.initial,journal.baseline,desired)
   }
+  const parent=destination.payload.parentId==null?undefined:original.find(row=>folder(row)&&row.payload.id===destination.payload.parentId)
   return {boardId,sourceId,destinationId:targetId,noteId,seq,noteTitle:label(note),destinationTitle:label(destination),
+    ...(parent?{destinationPath:[label(parent),label(destination)]}:{}),
     fingerprint:fingerprint({original,journal:journal??null})}
 }
 
 /** All choices are derived from the same immutable snapshot and journal.
  * The caller must commit the selected plan, not recalculate a new preview. */
 export function planLocalNoteMoves(content:BoardContent,boardId:string,sourceId:string,noteId:string,seq:number,journal?:LocalMoveJournal):LocalNoteMovePlan[]{
-  const roots=jazzAdoptionPayload(content,boardId).filter(row=>row.kind==="node"&&row.payload.type==="note"&&
-    (row.payload.style as {type?:unknown}|undefined)?.type==="folder"&&row.payload.parentId==null&&row.payload.id!==sourceId)
+  const destinations=moveDestinations(jazzAdoptionPayload(content,boardId),sourceId)
   const plans:LocalNoteMovePlan[]=[]
-  for(const root of roots){
+  for(const root of destinations){
     try{plans.push(planLocalNoteMove(content,boardId,sourceId,noteId,seq,journal,String(root.payload.id)))}catch{/* ineligible destination */}
   }
   if(!plans.length)throw fail()

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave106-05",
+  "base_revision": "2f56ec89dd88760c44f2b0f3697eeb4a1a54f16f",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave106-nested-move-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "1ae3c22f48380d47f7b2c7cdaca08f2dfd93a2278a842ad3dfee45bb9dac4b9e",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

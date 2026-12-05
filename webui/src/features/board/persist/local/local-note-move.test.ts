@@ -272,3 +272,76 @@ for(const {label,make} of engineCases)describe("Wave104 caption and parent plan 
     }finally{writer.close();engine.close()}
   })
 })
+
+const nestedMoveContent:BoardContent={...content,nodes:[
+  node("root",null,"folder",""),node("from","root","folder",""),node("to","root","folder",""),
+  node("another","root","folder",""),node("child","from","sheet","Move exact body"),
+  node("untouched","to","rectangle","Untouched body")
+].map(n=>["root","to","another"].includes(String(n.id))?{...n,data:{...n.data,label:{markdown:String(n.id)==="root"?"Root":"Same title"}}}:n)} as BoardContent
+const nestedInitial:JazzAdoptionCommand={...initial,entities:jazzAdoptionPayload(nestedMoveContent,boardId)}
+const nestedJournal={...journal,initial:nestedInitial,baseline:nestedInitial.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))}
+const seedNested=async(engine:StorageEngine)=>{
+  await seed(engine)
+  await engine.put("snapshots",{content:nestedMoveContent,seq:4},boardId)
+  await engine.put("sync_meta",{boardId,syncedSeq:0,jazzAdoption:nestedJournal})
+}
+const nestedExpected=nestedInitial.entities.map(row=>row.payload.id==="child"?{...row,payload:{...row.payload,parentId:"to"}}:row)
+for(const {label,make} of engineCases)describe("Wave106 nested sibling moves "+label,()=>{
+  it("duplicate titles retain exact IDs, stale choice cannot write, and one selected move produces one durable update",async()=>{
+    const engine=await make(),writer=new BoardPersistence(boardId,{engine})
+    try{
+      await seedNested(engine)
+      const choices=await writer.previewLocalNoteMoves("from","child")
+      expect(choices.map(c=>c.destinationId)).toEqual(["another","to"])
+      expect(choices.map(c=>c.destinationPath)).toEqual([["Root","Same title"],["Root","Same title"]])
+      expect(choices[0].fingerprint).toBe(choices[1].fingerprint)
+      expect(await oplog(engine)).toEqual([])
+      await expect(writer.previewLocalNoteMove("from","child")).rejects.toThrow()
+      await expect(writer.previewLocalNoteMove("from","child","root")).rejects.toThrow()
+      await expect(writer.commitLocalNoteMove({...choices[1],destinationPath:["forged"]},asClientId("client"),()=>{})).rejects.toThrow()
+      expect(await oplog(engine)).toEqual([])
+      await writer.commitLocalNoteMove(choices[1],asClientId("client"),()=>{})
+      const operations=await oplog(engine)
+      expect(operations).toHaveLength(1)
+      expect(operations[0].seq).toBe(5)
+      const child=nestedMoveContent.nodes.find(n=>String(n.id)==="child")!
+      expect(operations[0].batch.ops).toEqual([{type:"node.update",id:asNodeId("child"),patch:{data:{...child.data,parentId:"to"}},prev:{data:child.data}}])
+      expect(jazzAdoptionPayload((await writer.capture()).content,boardId)).toEqual(nestedExpected)
+      await expect(writer.commitLocalNoteMove(choices[1],asClientId("client"),()=>{})).rejects.toThrow()
+      expect(await oplog(engine)).toEqual(operations)
+    }finally{writer.close();engine.close()}
+  })
+})
+it("Wave106 exact nested move survives IndexedDB restart and frozen tail replay",async()=>{
+  const name="wave106-nested-move-"+crypto.randomUUID()
+  let engine=await IndexedDbEngine.open(name),writer=new BoardPersistence(boardId,{engine})
+  const sent:JazzAdoptionReconcileJournal["command"][]=[]
+  type Meta={boardId:string;syncedSeq:number;jazzAdoption:typeof nestedJournal&{pending?:JazzAdoptionReconcileJournal}}
+  const deps=():JazzBoardReconcileDependencies=>({boardId,actorId,initial:nestedInitial,previous:nestedJournal.baseline,previousCapturedSeq:4,
+    hasExclusiveWriterFence:()=>true,withWriterFence:async run=>run(),flushPersistence:()=>writer.flush(),capture:()=>writer.capture(),
+    requestId:()=>"wave106-nested-tail",
+    loadReconcileJournal:async()=> (await engine.get<Meta>("sync_meta",boardId))?.jazzAdoption.pending,
+    saveReconcileJournal:async pending=>{await engine.put("sync_meta",{boardId,syncedSeq:0,jazzAdoption:{...nestedJournal,pending}})},
+    sendReconcile:async command=>{sent.push(structuredClone(command));if(sent.length===1)throw Error("lost acknowledgement");
+      return {receiptId:"nested-tail-receipt",capturedSeq:5,replayed:true,snapshotHash:"a".repeat(64)}}})
+  const reopen=async()=>{writer.close();engine.close();engine=await IndexedDbEngine.open(name);writer=new BoardPersistence(boardId,{engine})}
+  try{
+    await seedNested(engine)
+    const plan=await writer.previewLocalNoteMove("from","child","to")
+    await writer.commitLocalNoteMove(plan,asClientId("client"),()=>{})
+    const captured=await writer.capture(),operations=await oplog(engine)
+    await reopen()
+    expect(await writer.capture()).toEqual(captured)
+    expect(await oplog(engine)).toEqual(operations)
+    expect((await reconcileCapturedJazzBoardTail(deps())).status).toBe("failed")
+    const frozen=await deps().loadReconcileJournal?.()
+    expect(frozen?.command).toMatchObject({initial:nestedInitial,entities:nestedExpected,requestId:"wave106-nested-tail",capturedSeq:5})
+    await reopen()
+    expect(await deps().loadReconcileJournal?.()).toEqual(frozen)
+    await expect(writer.previewLocalNoteMove("to","child","from")).rejects.toThrow()
+    expect(await oplog(engine)).toEqual(operations)
+    expect((await reconcileCapturedJazzBoardTail({...deps(),capture:async()=>{throw Error("must replay frozen tail")}})).status).toBe("reconciled")
+    expect(sent).toEqual([frozen!.command,frozen!.command])
+    expect(jazzAdoptionPayload((await writer.capture()).content,boardId)).toEqual(nestedExpected)
+  }finally{writer.close();engine.close()}
+})
