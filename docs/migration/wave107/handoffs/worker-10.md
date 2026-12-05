@@ -1,0 +1,7 @@
+# Wave 107 exact implementation packet 10
+Pinned base: 5466a5bd255508105ecd60c92632fd710b1ac147. Issue: https://github.com/drunkod/dim0/issues/110
+Contract and acceptance: Reproduce architect-authored source-to-authority audit of subscription/newsletter CRUD, tracker, generation and article actions. Distinguish stateless original pipeline external model/search from persisted Jazz records. Cite exact previously successful hosted topic-mutation job and controlled Wave66 runtime evidence, identify remaining live stateless provider with legacy stores disabled acceptance. Documentation only.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/110; https://github.com/drunkod/dim0/issues/129; Wave66, Wave72, Wave100 topic regression
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave107-m5l_jict/worker-10/expected/docs/migration/wave107/newsfeed-authority.md docs/migration/wave107/newsfeed-authority.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

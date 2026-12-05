@@ -1,0 +1,14 @@
+{
+  "task_id": "wave107-09",
+  "base_revision": "5466a5bd255508105ecd60c92632fd710b1ac147",
+  "files": [
+    {
+      "path": "docs/migration/wave107/chat-authority.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "86c099e263f8cac54b139be79272d9bcb0f5cf401b8ad64c20f6959a8183780b",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

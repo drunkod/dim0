@@ -1,0 +1,14 @@
+{
+  "task_id": "wave107-04",
+  "base_revision": "5466a5bd255508105ecd60c92632fd710b1ac147",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave107-two-nested-move-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "0a0318c8859b0acec42799d47ca0b6fc869deefe73632e86451518390dbeaca7",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

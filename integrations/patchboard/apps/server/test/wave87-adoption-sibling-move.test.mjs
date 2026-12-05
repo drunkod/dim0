@@ -452,7 +452,7 @@ for(const stale of [false,true])test("Wave106 nested sibling parent-only adoptio
     for(const bad of [
       mutate(desired,child,{parentId:root}),mutate(desired,child,{parentId:other}),mutate(desired,child,{parentId:uid()}),
       mutate(desired,child,{content:{markdown:"Mixed body change"}}),mutate(desired,child,{label:{markdown:"Mixed title",color:"#abcdef"}}),
-      mutate(desired,sibling,{parentId:from}),mutate(desired,to,{label:{markdown:"Changed destination"}}),
+      mutate(desired,sibling,{parentId:from,content:{markdown:"Mixed body"}}),mutate(desired,to,{label:{markdown:"Changed destination"}}),
       mutate(desired,to,{parentId:otherRoot}),desired.filter(r=>r.payload.id!==to)
     ]){
       const before=await snapshot();
@@ -488,5 +488,70 @@ for(const stale of [false,true])test("Wave106 nested sibling parent-only adoptio
     await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...back,previousCapturedSeq:6,previous:final.map(({kind,version,payload})=>({kind,version,payload})),capturedSeq:7,requestId:"new_participant",entities:mutate(entities,sibling,{parentId:from})}),CanvasInvalid);
     assert.deepEqual(await snapshot(),beforeNew);
     console.log("WAVE106_NESTED_MOVE_TRANSACTION_PASS",JSON.stringify({version:2,backVersion:3,immutableRows:6,exactReplay:true}));
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
+});
+
+for(const stale of [false,true])test("Wave107 two nested sibling adoption transaction: stale second child="+stale,async()=>{
+  const path=await mkdtemp(join(tmpdir(),"wave107-two-nested-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();let server=await open();
+  const boardId=uid(),actorId=uid(),root=uid(),from=uid(),to=uid(),child=uid(),sibling=uid(),untouched=uid(),otherRoot=uid(),other=uid();
+  const entities=[note(boardId,root,{version:1,style:{type:"folder"}}),
+    note(boardId,from,{version:1,parentId:root,style:{type:"folder"}}),
+    note(boardId,to,{version:1,parentId:root,style:{type:"folder"}}),
+    note(boardId,child,{version:1,parentId:from,label:{markdown:"Move me",color:"#abcdef"},content:{markdown:"Preserved body"},style:{type:"sheet"}}),
+    note(boardId,sibling,{version:1,parentId:to,style:{type:"sheet"}}),
+    note(boardId,untouched,{version:1,parentId:from,style:{type:"sheet"},content:{markdown:"Do not move"}}),
+    note(boardId,otherRoot,{version:1,style:{type:"folder"}}),
+    note(boardId,other,{version:1,parentId:otherRoot,style:{type:"folder"}})].map(payload=>({kind:"node",payload}));
+  const initial={boardId,actorId,title:"Nested sibling move",requestId:"initial",capturedSeq:4,entities};
+  const previous=entities.map(row=>({...row,version:1}));
+  const mutate=(rows,id,patch)=>rows.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...patch}}:row);
+  const desired=mutate(mutate(entities,child,{parentId:to}),sibling,{parentId:from});
+  const input={initial,previousCapturedSeq:4,previous,capturedSeq:5,requestId:"nested_move",entities:desired};
+  const snapshot=async()=>Promise.all([app.canvasEntities,app.canvasBatchReceipts,app.boardAdoptionReceipts,
+    app.canvasNoteRevisionHeads,app.canvasNoteRevisions,app.canvasPatchReceipts].map(async table=>(await server.db.all(table.where({boardId}))).sort((a,b)=>a.id.localeCompare(b.id))));
+  try{
+    await adoptCapturedBoard(server.db,initial);
+    const original=await listCanvasEntities(server.db,boardId,actorId);
+    assert.equal(original.length,8);
+    for(const bad of [
+      mutate(desired,child,{parentId:root}),mutate(desired,child,{parentId:other}),mutate(desired,child,{parentId:uid()}),
+      mutate(desired,child,{content:{markdown:"Mixed body change"}}),mutate(desired,child,{label:{markdown:"Mixed title",color:"#abcdef"}}),
+      mutate(desired,untouched,{parentId:to}),mutate(desired,sibling,{parentId:from,content:{markdown:"Mixed body"}}),mutate(desired,to,{label:{markdown:"Changed destination"}}),
+      mutate(desired,to,{parentId:otherRoot}),desired.filter(r=>r.payload.id!==to)
+    ]){
+      const before=await snapshot();
+      await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...input,entities:bad}),CanvasInvalid);
+      assert.deepEqual(await snapshot(),before);
+    }
+    if(stale){
+      const target=original.find(row=>row.id===sibling);
+      await updateCanvasEntity(server.db,{boardId,actorId,id:sibling,expectedVersion:1,payload:{...target.payload,label:{markdown:"Independent second child caption"}}});
+      const before=await snapshot();
+      await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,input),CanvasConflict);
+      assert.deepEqual(await snapshot(),before);assert.equal(before[1].length,0);
+      console.log("WAVE107_STALE_SECOND_CHILD_PASS",JSON.stringify({partialWrites:0,tailReceipts:before[1].length}));
+      return;
+    }
+    const result=await reconcileBoardAdoptionTail(server.db,input);
+    assert.equal(result.replayed,false);
+    const rows=await listCanvasEntities(server.db,boardId,actorId);
+    const expected=original.map(row=>[child,sibling].includes(row.id)?{...row,version:2,updatedBy:actorId,payload:{...row.payload,version:2,parentId:row.id===child?to:from}}:row);
+    assert.deepEqual(rows,expected);
+    const committed=await snapshot();assert.equal(committed[1].length,1);
+    await server.close();server=await open();
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,input),{...result,replayed:true});
+    assert.deepEqual(await snapshot(),committed);
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...input,requestId:"stale_new_request"}),CanvasConflict);
+    assert.deepEqual(await snapshot(),committed);
+    const back={...input,previousCapturedSeq:5,previous:rows.map(({kind,version,payload})=>({kind,version,payload})),capturedSeq:6,requestId:"nested_back",entities};
+    const backReceipt=await reconcileBoardAdoptionTail(server.db,back);
+    const final=await listCanvasEntities(server.db,boardId,actorId);
+    assert.deepEqual(final,original.map(row=>[child,sibling].includes(row.id)?{...row,version:3,updatedBy:actorId,payload:{...row.payload,version:3}}:row));
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,back),{...backReceipt,replayed:true});
+    const beforeNew=await snapshot();
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...back,previousCapturedSeq:6,previous:final.map(({kind,version,payload})=>({kind,version,payload})),capturedSeq:7,requestId:"new_participant",entities:mutate(entities,untouched,{parentId:to})}),CanvasInvalid);
+    assert.deepEqual(await snapshot(),beforeNew);
+    console.log("WAVE107_TWO_NESTED_TRANSACTION_PASS",JSON.stringify({versions:[2,2],backVersions:[3,3],immutableRows:6,exactReplay:true}));
   }finally{await server.close();await rm(path,{recursive:true,force:true})}
 });

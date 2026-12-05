@@ -1,0 +1,7 @@
+# Wave 107 exact implementation packet 09
+Pinned base: 5466a5bd255508105ecd60c92632fd710b1ac147. Issue: https://github.com/drunkod/dim0/issues/110
+Contract and acceptance: Reproduce architect-authored pinned source-to-authority audit for global and board chats. Identify residual explicit device-local legacy transcript authority, distinguish caches/receipt journal from authority and non-Jazz route source from active call. Record prior runtime evidence and exact focused next acceptance. Documentation only; no provider call, data deletion, or production behavior changes.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/110; Wave50 global chat; Wave53 attachments; Wave96 full-page board chat; source baseline 5466a5bd
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave107-m5l_jict/worker-09/expected/docs/migration/wave107/chat-authority.md docs/migration/wave107/chat-authority.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

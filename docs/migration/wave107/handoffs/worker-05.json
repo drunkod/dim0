@@ -1,0 +1,14 @@
+{
+  "task_id": "wave107-05",
+  "base_revision": "5466a5bd255508105ecd60c92632fd710b1ac147",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave107-two-nested-move-reader.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "688f4d54ba478d55627aebe5af139fcae8211bca78930a12ff8ec329de5e9971",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

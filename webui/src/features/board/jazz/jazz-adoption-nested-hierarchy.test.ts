@@ -101,7 +101,7 @@ describe("Wave106 one ordinary child between nested sibling folders",()=>{
       change(desired,"child",{content:{markdown:"edited"}}),change(desired,"child",{label:{markdown:"changed"}}),
       change(desired,"child",{properties:{}}),change(desired,"child",{sheetParentId:"from"}),
       change(desired,"child",{style:{type:"rectangle",groupIds:["g"]}}),
-      change(desired,"untouched",{parentId:"from"}),change(desired,"untouched",{content:{markdown:"changed"}}),
+      change(desired,"untouched",{parentId:"from",content:{markdown:"changed"}}),change(desired,"untouched",{content:{markdown:"changed"}}),
       desired.filter(r=>r.payload.id!=="to"),[...desired.slice(0,-1),desired[0]]
     ])expect(()=>folderNestedAdoptionTailIds(initial,base,bad)).toThrow()
     for(const bad of [change(initial,"to",{parentId:"missing"}),change(initial,"to",{parentId:"from"}),change(initial,"root",{parentId:"to"})])
@@ -109,5 +109,36 @@ describe("Wave106 one ordinary child between nested sibling folders",()=>{
     const forged=previous(change(initial,"child",{parentId:"to"}))
     expect(()=>folderNestedAdoptionTailIds(initial,forged,initial)).toThrow()
     expect(()=>folderNestedAdoptionTailIds(initial,base.map(r=>r.payload.id==="to"?{...r,version:2,payload:{...r.payload,version:2}}:r),desired)).toThrow()
+  })
+})
+
+describe("Wave107 two nested structural participants",()=>{
+  const initial=[row("root",null,"folder"),row("from","root","folder"),row("to","root","folder"),
+    row("a","from","sheet"),row("b","to","rectangle"),row("c","from","sheet"),
+    row("otherRoot",null,"folder"),row("otherFrom","otherRoot","folder"),row("otherTo","otherRoot","folder"),row("d","otherFrom","sheet")]
+  const base=previous(initial)
+  const desired=change(change(initial,"a",{parentId:"to"}),"b",{parentId:"from"})
+  const ack=(rows:Rows,versions:Record<string,number>)=>rows.map(r=>({...r,version:versions[String(r.payload.id)]??1,payload:{...r.payload,version:versions[String(r.payload.id)]??1}}))
+  it("two parent-only changes under one root, both return then existing participants only",()=>{
+    expect(folderNestedAdoptionTailIds(initial,base,desired)).toEqual(["a","b"])
+    expect(folderNestedAdoptionTailIds([...initial].reverse(),[...base].reverse(),desired)).toEqual(["a","b"])
+    const moved=ack(desired,{a:2,b:2})
+    const returnedA=change(desired,"a",{parentId:"from"})
+    expect(folderNestedAdoptionTailIds(initial,moved,returnedA)).toEqual(["a","b"])
+    expect(folderNestedAdoptionTailIds(initial,ack(returnedA,{a:3,b:2}),initial)).toEqual(["a","b"])
+    const returned=ack(initial,{a:3,b:3})
+    expect(folderNestedAdoptionTailIds(initial,returned,desired)).toEqual(["a","b"])
+    expect(folderNestedAdoptionTailIds(initial,returned,change(initial,"a",{parentId:"to"}))).toEqual(["a","b"])
+    for(const bad of [change(initial,"c",{parentId:"to"}),change(desired,"c",{parentId:"to"}),change(initial,"d",{parentId:"otherTo"})])
+      expect(()=>folderNestedAdoptionTailIds(initial,returned,bad)).toThrow()
+    const one=ack(change(initial,"a",{parentId:"to"}),{a:2})
+    expect(()=>folderNestedAdoptionTailIds(initial,one,desired)).toThrow()
+    expect(()=>folderNestedAdoptionTailIds(initial,ack(initial,{a:3}),change(initial,"b",{parentId:"from"}))).toThrow()
+  })
+  it("rejects third initial participant, separate-root participants and non-parent edits",()=>{
+    for(const bad of [change(desired,"c",{parentId:"to"}),change(change(initial,"a",{parentId:"to"}),"d",{parentId:"otherTo"}),
+      change(desired,"b",{label:{markdown:"changed"}}),change(desired,"b",{content:{markdown:"changed"}}),
+      change(desired,"b",{parentId:"otherTo"}),change(desired,"c",{properties:{}}),change(desired,"to",{parentId:null})])
+      expect(()=>folderNestedAdoptionTailIds(initial,base,bad)).toThrow()
   })
 })
