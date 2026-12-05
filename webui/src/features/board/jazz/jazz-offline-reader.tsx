@@ -17,7 +17,7 @@ import { eligibleOfflineMarkdown, eligibleOfflinePosition, eligibleOfflineSize, 
 
 import { useDownloadedBoards } from "./use-downloaded-boards"
 import { OfflineConflictControls } from "./jazz-offline-conflict-controls"
-import { validConflictTextPatch,validConflictGeometryPatch,canAppendTitleDraft } from "./jazz-note-outbox"
+import { validConflictTextPatch,validConflictGeometryPatch,canAppendTitleDraft,isTitleConflictChain,type TitleConflictChain } from "./jazz-note-outbox"
 
 /** Use the original shape/edge conversion and renderer in an isolated,
  * disposable store. Do not mount live custom-node code or any editing hooks. */
@@ -112,8 +112,9 @@ function useOfflineMarkdown(scope:ReplicaScope,online:boolean) {
     void run().catch(()=>{})
     return()=>{active=false}
   },[subjectId,accountId,boardId,online,revision])
-  const onResolved=(oldId:string,next:JazzNoteOutboxRecord|null)=>{
-    setEntries(rows=>[...(rows??[]).filter(item=>item.id!==oldId),...(next?[next]:[])])
+  const onResolved=(oldId:string|string[],next:JazzNoteOutboxRecord|null)=>{
+    const removed=new Set(Array.isArray(oldId)?oldId:[oldId])
+    setEntries(rows=>[...(rows??[]).filter(item=>!removed.has(item.id)&&item.id!==next?.id),...(next?[next]:[])])
     setRevision(value=>value+1)
   }
   return {entries,synced,onResolved,onSaved:(row:JazzNoteOutboxRecord)=>{setEntries(rows=>[...(rows??[]).filter(item=>item.id!==row.id),row]);setRevision(value=>value+1)}}
@@ -212,8 +213,12 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
 function reviewableConflict(row:JazzNoteOutboxRecord,entries:JazzNoteOutboxRecord[]):boolean {
   return row.state==="conflict"&&(validConflictTextPatch(row.patch)||validConflictGeometryPatch(row.patch))&&entries.filter(candidate=>candidate.entityId===row.entityId).length===1
 }
+function reviewableChain(scope:ReplicaScope,row:JazzNoteOutboxRecord,entries:JazzNoteOutboxRecord[]):TitleConflictChain|null{
+  const pair=entries.filter(candidate=>candidate.entityId===row.entityId).sort((a,b)=>a.expectedVersion-b.expectedVersion)
+  return isTitleConflictChain(scope,pair)&&pair[0].id===row.id?pair:null
+}
 function OfflineConflictList({scope,entries,onResolved}:{scope:ReplicaScope;entries:JazzNoteOutboxRecord[]|null;
-  onResolved:(oldId:string,next:JazzNoteOutboxRecord|null)=>void}){
+  onResolved:(oldId:string|string[],next:JazzNoteOutboxRecord|null)=>void}){
   const {t}=useCopy()
   const rows=entries??[]
   const conflicts=rows.filter(row=>reviewableConflict(row,rows))
@@ -231,6 +236,13 @@ function OfflineConflictList({scope,entries,onResolved}:{scope:ReplicaScope;entr
         {"size" in row.patch&&<p>{t("Draft size: {{width}}, {{height}}",{width:String(row.patch.size.width),height:String(row.patch.size.height)})}</p>}
         <p role="status">{t(row.state==="conflict"?"Draft needs attention":"Pending sync")}</p>
       </article>)}
+      {chained.map(row=>{
+        const pair=reviewableChain(scope,row,rows)
+        return pair?<article key={JSON.stringify(pair.map(entry=>[entry.id,entry.state]))} data-conflict-entity-id={row.entityId} className="grid gap-2 rounded-md border p-3 break-words">
+          <p>{t("Note ID")}: {row.entityId}</p>
+          <OfflineConflictControls scope={scope} row={row} chain={pair} onResolved={onResolved}/>
+        </article>:null
+      })}
     </div>}
     {conflicts.map(row=><article key={JSON.stringify([scope.subjectId,row.id])} data-conflict-entity-id={row.entityId} className="grid gap-2 rounded-md border p-3 break-words">
       <p className="break-all text-sm">{t("Note ID")}: {row.entityId}</p>
@@ -298,6 +310,8 @@ function OfflineDraftRecovery({scope}:{scope:ReplicaScope}) {
       <p role="status">{t(row.state==="conflict"?"Draft needs attention":"Pending sync")}</p>
       <p>{t("Note ID")}: {row.entityId}</p>
       {reviewableConflict(row,entries)&&<OfflineConflictControls key={JSON.stringify([scope.subjectId,row.id])} scope={scope} row={row} onResolved={onResolved}/>}
+      {(()=>{const pair=reviewableChain(scope,row,entries);return pair?
+        <OfflineConflictControls key={JSON.stringify(pair.map(entry=>[entry.id,entry.state]))} scope={scope} row={row} chain={pair} onResolved={onResolved}/>:null})()}
     </article>)}
   </section>
 }

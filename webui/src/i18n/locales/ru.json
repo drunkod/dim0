@@ -1,4 +1,13 @@
 {
+  "Move to folder": "Переместить в папку",
+  "Move this note to the other folder without changing its contents.": "Переместить заметку в другую папку, не меняя её содержимое.",
+  "Destination folder": "Папка назначения",
+  "Local move unavailable or changed. Reopen the note and try again.": "Перемещение недоступно или доска изменилась. Откройте заметку снова.",
+  "Move note": "Переместить заметку",
+  "Saved edits are applied in order. Unchanged fields retain preceding values.": "Сохранённые правки применяются по порядку. Неизменённые поля сохраняют предыдущие значения.",
+  "First saved draft": "Первый сохранённый черновик",
+  "Second saved draft": "Второй сохранённый черновик",
+  "Body unchanged by this save.": "Содержимое не менялось при этом сохранении.",
   "Agent memory": "Память ассистента",
   "Memory": "Память",
   "This board": "Эта доска",

@@ -118,6 +118,38 @@ function samePendingEntry(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean
     JSON.stringify(a.patch)===JSON.stringify(b.patch)
 }
 
+export type TitleConflictChain=[JazzNoteOutboxRecord,JazzNoteOutboxRecord]
+/** Admit only the exact Wave87 two-save format, not a legacy body/geometry
+ * queue or a prior reviewed replacement. First request must be conflicted;
+ * confirmed role denial may also have marked its unsent successor conflict. */
+export function isTitleConflictChain(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):rows is TitleConflictChain{
+  if(rows.length!==2)return false
+  const [first,second]=rows
+  return first.state==="conflict"&&(second.state==="pending"||second.state==="conflict")&&
+    first.id!==second.id&&first.requestId!==second.requestId&&second.expectedVersion===first.expectedVersion+1&&
+    canAppendTitleDraft(scope,first.entityId,first.expectedVersion,{...first,state:"pending"})&&
+    canAppendTitleDraft(scope,first.entityId,first.expectedVersion,{...second,state:"pending",expectedVersion:first.expectedVersion})
+}
+export function composeTitleConflictChain(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):JazzConflictTextPatch{
+  if(!isTitleConflictChain(scope,rows))throw new Error("Offline text conflict chain is not eligible")
+  const [first,second]=rows
+  if(!("label_markdown" in second.patch))throw new Error("Invalid successor")
+  const title=second.patch.label_markdown
+  const body="content_markdown" in second.patch?second.patch.content_markdown:
+    "content_markdown" in first.patch?first.patch.content_markdown:undefined
+  const patch=body===undefined?{label_markdown:title}:{label_markdown:title,content_markdown:body}
+  if(!validConflictTextPatch(patch))throw new Error("Invalid composed text patch")
+  return patch
+}
+function sameChainEntry(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
+  return a.state===b.state&&sameTextConflict({...a,state:"conflict"},{...b,state:"conflict"})
+}
+function exactTitleChain(scope:JazzNoteOutboxScope,rows:JazzNoteOutboxRecord[],reviewed:readonly JazzNoteOutboxRecord[]):TitleConflictChain{
+  if(!isTitleConflictChain(scope,rows)||!isTitleConflictChain(scope,reviewed)||
+    !rows.every((row,i)=>sameChainEntry(row,reviewed[i])))throw new Error("Offline conflict chain changed; review again")
+  return rows
+}
+
 /** Persist immutable, account-scoped Markdown patches until Jazz confirms or conflicts. */
 export class JazzNoteOutbox {
   private readonly engine: StorageEngine
@@ -240,6 +272,52 @@ export class JazzNoteOutbox {
       index:"by-account-board",range:{lower:accountBoard,upper:accountBoard},
     })).filter(row=>row.entityId===entry.entityId).sort(compareEntries)
     return !!rows[0]&&samePendingEntry(rows[0],entry)
+  }
+
+  /** Never filter by subject before validating a conflict chain. A hidden
+   * predecessor or extra row must fence both review and resolution. */
+  async readTextConflictChain(scope:JazzNoteOutboxScope,reviewed:readonly JazzNoteOutboxRecord[]):Promise<TitleConflictChain>{
+    if(!isTitleConflictChain(scope,reviewed))throw new Error("Offline conflict chain is not eligible")
+    const key=accountBoardKey(scope)
+    const rows=(await this.engine.list<JazzNoteOutboxRecord>("jazz_note_outbox",{
+      index:"by-account-board",range:{lower:key,upper:key},
+    })).filter(row=>row.entityId===reviewed[0].entityId).sort(compareEntries)
+    return exactTitleChain(scope,rows,reviewed)
+  }
+
+  /** Explicit pair resolution, in one transaction. Neither original
+   * request is rebased or overwritten. A replacement keeps the existing
+   * reviewedFrom provenance pointing to the conflicted head. */
+  async resolveTextConflictChain(scope:JazzNoteOutboxScope,reviewed:readonly JazzNoteOutboxRecord[],version:number,
+    decision:"keep-current"|"apply-draft",requestId:string|undefined,beforeCommit:()=>void):Promise<JazzNoteOutboxRecord|null>{
+    if(!isTitleConflictChain(scope,reviewed)||!Number.isSafeInteger(version)||version<reviewed[0].expectedVersion||version>=Number.MAX_SAFE_INTEGER||
+      decision!=="keep-current"&&decision!=="apply-draft"||
+      decision==="keep-current"&&requestId!==undefined||
+      decision==="apply-draft"&&(typeof requestId!=="string"||! /^[A-Za-z0-9_-]{1,128}$/.test(requestId)||reviewed.some(row=>row.requestId===requestId)))
+      throw new Error("Offline conflict chain is not eligible")
+    const accountBoard=accountBoardKey(scope)
+    return this.engine.tx(["jazz_note_outbox"],async tx=>{
+      const rows=(await tx.list<JazzNoteOutboxRecord>("jazz_note_outbox",{
+        index:"by-account-board",range:{lower:accountBoard,upper:accountBoard},
+      })).filter(row=>row.entityId===reviewed[0].entityId).sort(compareEntries)
+      const exact=exactTitleChain(scope,rows,reviewed)
+      if(decision==="keep-current"){
+        beforeCommit()
+        for(const row of exact)await tx.delete("jazz_note_outbox",row.id)
+        return null
+      }
+      const id=JSON.stringify([scope.accountId,scope.boardId,exact[0].entityId,requestId])
+      if(await tx.get<JazzNoteOutboxRecord>("jazz_note_outbox",id))throw new Error("Offline resolution request already exists")
+      const replacement:JazzNoteOutboxRecord={
+        id,accountBoard,accountId:scope.accountId,subjectId:scope.subjectId!,boardId:scope.boardId,entityId:exact[0].entityId,
+        expectedVersion:version,requestId:requestId!,patch:composeTitleConflictChain(scope,exact),state:"pending",createdAt:Date.now(),
+        reviewedFrom:exact[0].requestId,
+      }
+      beforeCommit()
+      await tx.put("jazz_note_outbox",replacement)
+      for(const row of exact)await tx.delete("jazz_note_outbox",row.id)
+      return replacement
+    })
   }
 
   /**

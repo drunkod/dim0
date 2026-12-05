@@ -2,7 +2,7 @@ import { getLocalStores } from "@/features/local-stores"
 import type { JazzNoteOutboxRecord } from "../persist/local/idb"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { loadJazzCanvas } from "./jazz-canvas-api"
-import { JazzNoteOutbox,sameTextConflict,strictTextDraft,validConflictTextPatch,isReviewedTextDraft,validReviewedTextDraft,validConflictGeometryPatch,isReviewedDraft,validReviewedDraft,sameGeometryConflict } from "./jazz-note-outbox"
+import { JazzNoteOutbox,sameTextConflict,strictTextDraft,validConflictTextPatch,isReviewedTextDraft,validReviewedTextDraft,validConflictGeometryPatch,isReviewedDraft,validReviewedDraft,sameGeometryConflict,composeTitleConflictChain,type TitleConflictChain,type JazzConflictTextPatch } from "./jazz-note-outbox"
 import { readOfflineIdentity,sameOfflineIdentity } from "./jazz-offline-identity"
 import { eligibleOfflineTitle,readOfflineNoteTitle,readOfflineNoteBody,eligibleOfflinePosition,eligibleOfflineSize,readOfflineNotePosition,readOfflineNoteSize } from "./jazz-offline-markdown"
 import type { ReplicaScope } from "./jazz-offline-replica"
@@ -68,6 +68,64 @@ export async function resolveOfflineTextConflict(scope:ReplicaScope,review:Offli
   const {engine}=await getLocalStores()
   await verified(scope,active)
   return new JazzNoteOutbox(engine).resolveTextConflict(scope,fresh.entry,fresh.current.version,decision,
+    decision==="apply-draft"?crypto.randomUUID():undefined,()=>localGuard(scope,active))
+}
+
+/** Separate review for exactly the two ordinary title-bearing saves
+ * admitted by Wave87. The original single-entry path stays fail-closed. */
+export type OfflineTextConflictChainReview={
+  scope:ReplicaScope
+  entries:TitleConflictChain
+  current:ReviewedVersion
+  firstProposed:TextValues
+  proposed:TextValues
+  patch:JazzConflictTextPatch
+  canApply:boolean
+}
+function applyTextPatch(current:TextValues,patch:JazzConflictTextPatch):TextValues{
+  return {title:"label_markdown" in patch?patch.label_markdown:current.title,
+    body:"content_markdown" in patch?patch.content_markdown:current.body}
+}
+export async function reviewOfflineTextConflictChain(scope:ReplicaScope,entries:readonly JazzNoteOutboxRecord[],
+  active:()=>boolean=()=>true):Promise<OfflineTextConflictChainReview>{
+  await verified(scope,active)
+  const {engine}=await getLocalStores(),outbox=new JazzNoteOutbox(engine)
+  localGuard(scope,active)
+  const saved=await outbox.readTextConflictChain(scope,entries)
+  localGuard(scope,active)
+  const first=saved[0],board=await loadJazzCanvas(scope.boardId,scope.accountId)
+  await verified(scope,active)
+  if(board.board_id!==scope.boardId||board.public_read===true||!(board.role==="owner"||board.role==="member"))throw unavailable()
+  const matches=board.entities.filter(row=>row.id===first.entityId),row=matches[0]
+  if(matches.length!==1||!row||row.boardId!==scope.boardId||row.payload.id!==first.entityId||
+    row.payload.graphUid!==scope.boardId||row.payload.version!==row.version||row.version<first.expectedVersion||
+    typeof row.updatedBy!=="string"||!row.updatedBy||!eligibleOfflineTitle(row))throw unavailable()
+  const title=readOfflineNoteTitle(row.payload),body=readOfflineNoteBody(row.payload)
+  if(title===null||body.length>16000)throw unavailable()
+  const exact=await outbox.readTextConflictChain(scope,saved)
+  localGuard(scope,active)
+  const current={version:row.version,updatedBy:row.updatedBy,title,body}
+  // Shape was checked atomically by readTextConflictChain. Only fields that
+  // a saved edit explicitly contained are included in the replacement.
+  if(!validConflictTextPatch(exact[0].patch)||!validConflictTextPatch(exact[1].patch))throw unavailable()
+  const firstProposed=applyTextPatch(current,exact[0].patch)
+  const proposed=applyTextPatch(firstProposed,exact[1].patch)
+  const patch=composeTitleConflictChain(scope,exact)
+  return {scope:{...scope},entries:structuredClone(exact),current,firstProposed,proposed,patch,
+    canApply:proposed.title!==title||proposed.body!==body}
+}
+export async function resolveOfflineTextConflictChain(scope:ReplicaScope,review:OfflineTextConflictChainReview,
+  decision:"keep-current"|"apply-draft",active:()=>boolean=()=>true):Promise<JazzNoteOutboxRecord|null>{
+  if(!sameScope(scope,review.scope)||decision!=="keep-current"&&decision!=="apply-draft")throw unavailable()
+  const fresh=await reviewOfflineTextConflictChain(scope,review.entries,active)
+  if(JSON.stringify(fresh.current)!==JSON.stringify(review.current)||
+    JSON.stringify(fresh.firstProposed)!==JSON.stringify(review.firstProposed)||
+    JSON.stringify(fresh.proposed)!==JSON.stringify(review.proposed)||
+    JSON.stringify(fresh.patch)!==JSON.stringify(review.patch)||
+    decision==="apply-draft"&&!fresh.canApply)throw unavailable()
+  const {engine}=await getLocalStores()
+  await verified(scope,active)
+  return new JazzNoteOutbox(engine).resolveTextConflictChain(scope,fresh.entries,fresh.current.version,decision,
     decision==="apply-draft"?crypto.randomUUID():undefined,()=>localGuard(scope,active))
 }
 

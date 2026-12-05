@@ -5,13 +5,14 @@ import type { JazzNoteOutboxRecord } from "../persist/local/idb"
 import type { ReplicaScope } from "./jazz-offline-replica"
 import { readOfflineIdentity,sameOfflineIdentity } from "./jazz-offline-identity"
 import { reviewOfflineTextConflict,resolveOfflineTextConflict,type OfflineTextConflictReview,
+  reviewOfflineTextConflictChain,resolveOfflineTextConflictChain,type OfflineTextConflictChainReview,
   reviewOfflineGeometryConflict,resolveOfflineGeometryConflict,type OfflineGeometryConflictReview } from "./jazz-offline-conflicts"
-import { validConflictGeometryPatch } from "./jazz-note-outbox"
+import { validConflictGeometryPatch,type TitleConflictChain } from "./jazz-note-outbox"
 
-type Review={kind:"text";value:OfflineTextConflictReview}|{kind:"geometry";value:OfflineGeometryConflictReview}
+type Review={kind:"text";value:OfflineTextConflictReview}|{kind:"geometry";value:OfflineGeometryConflictReview}|{kind:"chain";value:OfflineTextConflictChainReview}
 
-export function OfflineConflictControls({scope,row,onResolved}:{scope:ReplicaScope;row:JazzNoteOutboxRecord;
-  onResolved:(oldId:string,next:JazzNoteOutboxRecord|null)=>void}){
+export function OfflineConflictControls({scope,row,chain,onResolved}:{scope:ReplicaScope;row:JazzNoteOutboxRecord;chain?:TitleConflictChain;
+  onResolved:(oldId:string|string[],next:JazzNoteOutboxRecord|null)=>void}){
   const {t}=useCopy()
   const [review,setReview]=useState<Review|null>(null)
   const [busy,setBusy]=useState(false)
@@ -25,10 +26,12 @@ export function OfflineConflictControls({scope,row,onResolved}:{scope:ReplicaSco
     try{
       if(decision&&review){
         const replacement=review.kind==="geometry"?await resolveOfflineGeometryConflict(scope,review.value,decision,guard):
+          review.kind==="chain"?await resolveOfflineTextConflictChain(scope,review.value,decision,guard):
           await resolveOfflineTextConflict(scope,review.value,decision,guard)
-        if(guard()){setReview(null);onResolved(row.id,replacement)}
+        if(guard()){setReview(null);onResolved(review.kind==="chain"?review.value.entries.map(entry=>entry.id):row.id,replacement)}
       }else{
-        const result:Review=validConflictGeometryPatch(row.patch)?
+        const result:Review=chain?{kind:"chain",value:await reviewOfflineTextConflictChain(scope,chain,guard)}:
+          validConflictGeometryPatch(row.patch)?
           {kind:"geometry",value:await reviewOfflineGeometryConflict(scope,row,guard)}:
           {kind:"text",value:await reviewOfflineTextConflict(scope,row,guard)}
         if(guard())setReview(result)
@@ -44,19 +47,19 @@ export function OfflineConflictControls({scope,row,onResolved}:{scope:ReplicaSco
     {!review&&<Button variant="outline" disabled={busy||!navigator.onLine} onClick={()=>void action()}>{t("Review conflict")}</Button>}
     {review&&navigator.onLine&&<div role="region" aria-label={t("Review conflict")} className="grid gap-3">
       <div className="grid gap-2 sm:grid-cols-2">
-        <div className="min-w-0 rounded border p-2">
+        <div className="min-w-0 rounded border p-2" role="region" aria-label={t("Proposed draft")}>
           <h3 className="font-medium">{t("Proposed draft")}</h3>
-          {review.kind==="text"?<>
-            <p className="text-xs text-muted-foreground">{t("Unchanged fields use current Jazz values.")}</p>
+          {review.kind!=="geometry"?<>
+            <p className="text-xs text-muted-foreground">{t(review.kind==="chain"?"Saved edits are applied in order. Unchanged fields retain preceding values.":"Unchanged fields use current Jazz values.")}</p>
             <p className="font-medium text-sm">{t("Title")}</p>
             <p className="whitespace-pre-wrap select-text break-words">{review.value.proposed.title}</p>
             <p className="font-medium text-sm">{t("Body")}</p>
             <p className="whitespace-pre-wrap select-text break-words">{review.value.proposed.body}</p>
           </>:<p className="whitespace-pre-wrap select-text break-words">{geometry(review.value.proposed)}</p>}
         </div>
-        <div className="min-w-0 rounded border p-2">
+        <div className="min-w-0 rounded border p-2" role="region" aria-label={t("Current Jazz version {{version}}",{version:review.value.current.version})}>
           <h3 className="font-medium">{t("Current Jazz version {{version}}",{version:review.value.current.version})}</h3>
-          {review.kind==="text"?<>
+          {review.kind!=="geometry"?<>
             <p className="font-medium text-sm">{t("Title")}</p>
             <p className="whitespace-pre-wrap select-text break-words">{review.value.current.title}</p>
             <p className="font-medium text-sm">{t("Body")}</p>
@@ -64,6 +67,19 @@ export function OfflineConflictControls({scope,row,onResolved}:{scope:ReplicaSco
           </>:<p className="whitespace-pre-wrap select-text break-words">{geometry(review.value.current)}</p>}
         </div>
       </div>
+      {review.kind==="chain"&&<div className="grid gap-2 sm:grid-cols-2">
+        {review.value.entries.map((entry,index)=><div key={entry.id} className="min-w-0 rounded border p-2" role="region"
+          aria-label={t(index===0?"First saved draft":"Second saved draft")}>
+          <h3 className="font-medium">{t(index===0?"First saved draft":"Second saved draft")}</h3>
+          {"label_markdown" in entry.patch&&<>
+            <p className="font-medium text-sm">{t("Title")}</p>
+            <p className="whitespace-pre-wrap select-text break-words">{entry.patch.label_markdown}</p>
+          </>}
+          <p className="font-medium text-sm">{t("Body")}</p>
+          {"content_markdown" in entry.patch?<p className="whitespace-pre-wrap select-text break-words">{entry.patch.content_markdown}</p>:
+            <p className="text-sm text-muted-foreground">{t("Body unchanged by this save.")}</p>}
+        </div>)}
+      </div>}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" disabled={busy||!review.value.canApply} onClick={()=>void action("apply-draft")}>{t("Apply draft")}</Button>
         <Button variant="outline" disabled={busy} onClick={()=>void action("keep-current")}>{t("Keep current")}</Button>
