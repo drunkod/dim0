@@ -1,0 +1,9 @@
+# Wave 102 exact implementation packet 03
+Pinned base: bd7aff63fe1e939ad29f0b6f4763d9bbc6704079. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Save eligibility checks original durable/display parent and both existing geometry restrictions. Allow only other kind after exact original pending predecessor; pass immutable snapshot of displayed rows into journal, no third/duplicate/partial-drain append. Reader exposes only other control after first; existing ordered draft and mixed recovery UI shows pending suffix; parent mismatch reason in EN/RU existing translation. Cancel untouched, Keep exact rows, root sequences unchanged.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; Wave101 folder reader; Wave97 mixed review
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave102-e_irh0pw/worker-03/expected/webui/src/features/board/jazz/jazz-offline-markdown.ts webui/src/features/board/jazz/jazz-offline-markdown.ts
+cp /Users/test/work/wave102-e_irh0pw/worker-03/expected/webui/src/features/board/jazz/jazz-offline-reader.tsx webui/src/features/board/jazz/jazz-offline-reader.tsx
+cp /Users/test/work/wave102-e_irh0pw/worker-03/expected/webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

@@ -1,0 +1,7 @@
+# Wave 102 exact implementation packet 07
+Pinned base: bd7aff63fe1e939ad29f0b6f4763d9bbc6704079. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: Preserve old one-body transaction/restart coverage; replace only obsolete denial of second body with real metadata denial. Add actual Jazz SQLite cases for two distinct edited moving children (first and last), stale last child denial with exact unchanged five-table inventory, one atomic receipt/version increments, restart exact replay, return preserving both bodies, no new participant or subsequent body edit.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/112; Wave98 real Jazz transaction fixture and receipt fence
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave102-e_irh0pw/worker-07/expected/integrations/patchboard/apps/server/test/wave87-adoption-sibling-move.test.mjs integrations/patchboard/apps/server/test/wave87-adoption-sibling-move.test.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

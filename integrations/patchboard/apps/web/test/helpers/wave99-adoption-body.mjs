@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
 
-export async function saveMovedBody({page,url,noteId,previous,edit,readOps}){
-  const before=await readOps(),body="Wave99 moved and edited note body";
+export async function saveMovedBody({page,url,noteId,previous,edit,readOps,body="Wave99 moved and edited note body"}){
+  const before=await readOps();
   await navigateStyled(page,url);
   await expect(page.getByText(previous,{exact:true})).toBeVisible({timeout:30000});
   await edit(page,body,noteId,previous);

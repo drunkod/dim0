@@ -200,7 +200,7 @@ type MixedValues=TextValues&{position?:{x:number;y:number};size?:{width:number;h
 export type OfflineMixedConflictReview={
   scope:ReplicaScope
   entries:JazzNoteOutboxRecord[]
-  current:MixedValues&{version:number;updatedBy:string}
+  current:MixedValues&{version:number;updatedBy:string;parentId?:string|null}
   proposed:MixedValues
   canApply:boolean
 }
@@ -212,12 +212,15 @@ export async function reviewOfflineMixedConflict(scope:ReplicaScope,entries:read
   const saved=await outbox.readMixedConflict(scope,entries)
   localGuard(scope,active)
   const first=saved[0],board=await loadJazzCanvas(scope.boardId,scope.accountId)
+  const folder=isFolderGeometryDraft(first)
   await verified(scope,active)
   if(board.board_id!==scope.boardId||board.public_read===true||!(board.role==="owner"||board.role==="member"))throw unavailable()
   const matches=board.entities.filter(row=>row.id===first.entityId),row=matches[0]
   if(matches.length!==1||!row||row.boardId!==scope.boardId||row.payload.id!==first.entityId||
     row.payload.graphUid!==scope.boardId||row.payload.version!==row.version||row.version<first.expectedVersion||
-    typeof row.updatedBy!=="string"||!row.updatedBy||!eligibleOfflineTitle(row)||!eligibleOfflinePosition(row))throw unavailable()
+    typeof row.updatedBy!=="string"||!row.updatedBy||!folder&&!eligibleOfflineTitle(row)||!eligibleOfflinePosition(row,folder?board:undefined))throw unavailable()
+  const currentParent=folder?offlineGeometryParent(row,board):undefined
+  if(folder&&currentParent===undefined)throw unavailable()
   const title=readOfflineNoteTitle(row.payload),body=readOfflineNoteBody(row.payload),position=readOfflineNotePosition(row.payload),size=readOfflineNoteSize(row.payload)
   const hasMove=saved.some(entry=>"position" in entry.patch)
   // When geometry is pending, show exactly those pending fields. For a
@@ -225,11 +228,11 @@ export async function reviewOfflineMixedConflict(scope:ReplicaScope,entries:read
   const triple=saved.some(entry=>entry.mixedThird===true)
   const resize=saved.some(entry=>"size" in entry.patch)||!triple&&!hasMove&&saved.some(entry=>entry.mixedSize===true)
   const move=hasMove||!triple&&!resize
-  if(title===null||body.length>16000||!position||resize&&(!size||!eligibleOfflineSize(row)))throw unavailable()
+  if(!folder&&(title===null||body.length>16000)||!position||resize&&(!size||!eligibleOfflineSize(row,folder?board:undefined)))throw unavailable()
   const exact=await outbox.readMixedConflict(scope,saved)
   localGuard(scope,active)
-  const values:MixedValues={title,body,...(move?{position}:{}),...(resize?{size:size!}:{})}
-  const current={version:row.version,updatedBy:row.updatedBy,...values}
+  const values:MixedValues={title:title??"",body,...(move?{position}:{}),...(resize?{size:size!}:{})}
+  const current={version:row.version,updatedBy:row.updatedBy,...values,...(folder?{parentId:currentParent}:{})}
   let proposed:MixedValues=structuredClone(values)
   for(const entry of exact){
     if("position" in entry.patch&&move)proposed={...proposed,position:{...entry.patch.position}}
@@ -241,7 +244,7 @@ export async function reviewOfflineMixedConflict(scope:ReplicaScope,entries:read
     else throw unavailable()
   }
   return {scope:{...scope},entries:structuredClone(exact),current,proposed,
-    canApply:canReplaceMixedConflict(scope,exact,row.version)}
+    canApply:canReplaceMixedConflict(scope,exact,row.version)&&(!folder||currentParent===first.geometryParentId)}
 }
 /** Re-read canonical values and the exact durable suffix before either
  * decision. Apply creates only known-uncommitted immutable replacements;

@@ -123,7 +123,6 @@ describe("Wave98 one moved-child body edit in initial batch",()=>{
     expect(validate(rows,base,edited)).toEqual(ids)
     for(const bad of [
       change(edited,"unmoved",{content:{markdown:"Unrelated body"}}),
-      change(edited,"sibling-1",{content:{markdown:"Second changed body"}}),
       change(edited,"move",{content:{markdown:"Saved moved body",other:"metadata"}}),
       change(edited,"move",{label:{markdown:"Changed title",color:"#abcdef"}}),
       change(edited,"move",{content:{markdown:"blob:asset"}}),
@@ -135,5 +134,42 @@ describe("Wave98 one moved-child body edit in initial batch",()=>{
     expect(()=>validate(rows,prior,rows)).toThrow()
     expect(()=>validate(rows,prior,change(returned,"move",{content:{markdown:"Another body"}}))).toThrow()
     expect(()=>validate(rows,prior,change(edited,"unmoved",{parentId:"B"}))).toThrow()
+  })
+})
+
+describe("Wave102 initial moved-child body batch",()=>{
+  for(const count of [2,3,20,498])it("admits "+count+" moved body edits within the existing snapshot bounds",()=>{
+    const rows=[row("A",null,"folder"),row("B",null,"folder"),...Array.from({length:count},(_,i)=>row("moved-"+i,"A","rectangle"))]
+    const base=previous(rows),ids=rows.slice(2).map(r=>String(r.payload.id)).sort()
+    const edited=rows.map((r,i)=>i<2?r:{...r,payload:{...r.payload,parentId:"B",content:{markdown:"new body "+i}}})
+    expect(validate(rows,base,edited)).toEqual(ids)
+    expect(validate(rows,[...base].reverse(),[...edited].reverse())).toEqual(ids)
+    const initial:JazzAdoptionCommand={boardId:"board",actorId:"actor",title:"Moved body batch",requestId:"initial",capturedSeq:1,entities:rows}
+    expect(()=>validateProtectedAdoptionTail(initial,base,edited)).not.toThrow()
+    expect(()=>assertAdoptionSnapshotSize(edited)).not.toThrow()
+    const prior=edited.map((r,i)=>i<2?{...r,version:1}:{...r,version:2,payload:{...r.payload,version:2}})
+    const returned=edited.map((r,i)=>i<2?r:{...r,payload:{...r.payload,parentId:"A"}})
+    expect(validate(rows,prior,edited,true)).toEqual(ids)
+    expect(validate(rows,prior,returned)).toEqual(ids)
+    expect(()=>validate(rows,prior,rows)).toThrow()
+    expect(()=>validate(rows,prior,change(returned,"moved-0",{content:{markdown:"new subsequent body"}}))).toThrow()
+  })
+  it("every edited child must move; no metadata, new participant, asset or oversized body",()=>{
+    const rows=[...fixture(),row("C",null,"folder"),row("unmoved","C","sheet")]
+    const base=previous(rows)
+    const desired=change(change(rows,"move",{parentId:"C",content:{markdown:"first edit"}}),"sibling-1",{parentId:"A",content:{markdown:"second edit"}})
+    expect(validate(rows,base,desired)).toEqual(["move","sibling-1"])
+    for(const bad of [
+      change(desired,"unmoved",{content:{markdown:"unrelated"}}),
+      change(desired,"sibling-1",{parentId:"B"}),
+      change(desired,"sibling-1",{content:{markdown:"second edit",other:"metadata"}}),
+      change(desired,"sibling-1",{content:{markdown:"blob:asset"}}),
+      change(desired,"sibling-1",{content:{markdown:"x".repeat(16001)}}),
+      change(desired,"sibling-1",{label:{markdown:"new title",color:"#abcdef"}}),
+      change(desired,"B",{properties:{}})
+    ])expect(()=>validate(rows,base,bad)).toThrow()
+    const prior=desired.map(r=>["move","sibling-1"].includes(String(r.payload.id))?{...r,version:2,payload:{...r.payload,version:2}}:{...r,version:1})
+    expect(()=>validate(rows,prior,change(desired,"unmoved",{parentId:"B"}))).toThrow()
+    expect(()=>validate(rows,prior,change(desired,"move",{parentId:"A",content:{markdown:"third edit"}}))).toThrow()
   })
 })

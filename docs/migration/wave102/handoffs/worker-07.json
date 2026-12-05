@@ -1,0 +1,14 @@
+{
+  "task_id": "wave102-07",
+  "base_revision": "bd7aff63fe1e939ad29f0b6f4763d9bbc6704079",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave87-adoption-sibling-move.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "eaa4cdff8f43b5fc0a49b5203da8e24c20949e442e0214691f2ab04d471bca1f",
+      "expected_sha256": "427beb0d2902036dd96d52cbe795135bc72d82e42fe333caed0f7554e75ef93b",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

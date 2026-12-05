@@ -4,7 +4,7 @@ import { currentJazzIdentity } from "./jazz-auth-client"
 import { JazzCanvasApiError, loadJazzCanvas, type JazzCanvasRecord, type JazzCanvasSnapshot } from "./jazz-canvas-api"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import { JazzOfflineReplica, type ReplicaScope } from "./jazz-offline-replica"
-import { JazzNoteOutbox, validJazzTitleBodyPatch,isReviewedDraft,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendBodyAfterPosition,canAppendBodyAfterSize,canAppendTitleAfterSize,canAppendPositionDraft,canAppendSizeDraft,isBoundGeometryDraft,titleDraftPredecessors,type TitleDraftPredecessors,strictTextDraft } from "./jazz-note-outbox"
+import { JazzNoteOutbox, validJazzTitleBodyPatch,isReviewedDraft,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendBodyAfterPosition,canAppendBodyAfterSize,canAppendTitleAfterSize,canAppendPositionDraft,canAppendSizeDraft,canAppendFolderGeometry,isBoundGeometryDraft,titleDraftPredecessors,type TitleDraftPredecessors,strictTextDraft } from "./jazz-note-outbox"
 import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
 
 // This increment deliberately excludes applets, documents, image-bearing notes,
@@ -189,15 +189,16 @@ export async function saveOfflineSize(record:JazzBoardReplicaRecord,scope:Replic
   const predecessors=titleDraftPredecessors(appendAfter)
   const parent=entity&&offlineGeometryParent(entity,saved.snapshot),displayParent=displayed&&offlineGeometryParent(displayed,record.snapshot)
   if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineSize(entity,saved.snapshot)||!eligibleOfflineSize(displayed,record.snapshot)||!old||!shown||
-    parent===undefined||parent!==displayParent||parent!==null&&predecessors.length>0||
+    parent===undefined||parent!==displayParent||
+    parent!==null&&predecessors.length>0&&!canAppendFolderGeometry(scope,entityId,entity.version,parent,predecessors,"size")||
     old.width!==shown.width||old.height!==shown.height||
-    predecessors.some(row=>"position" in row.patch)&&(!eligibleOfflinePosition(entity)||!eligibleOfflinePosition(displayed))||
+    predecessors.some(row=>"position" in row.patch)&&(!eligibleOfflinePosition(entity,saved.snapshot)||!eligibleOfflinePosition(displayed,record.snapshot))||
     size.width<Math.max(1,Number(entity.payload.minWidth??1))||size.height<Math.max(1,Number(entity.payload.minHeight??1))||
     old.width===size.width&&old.height===size.height||
-    appendAfter!==undefined&&predecessors.length>0&&(!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
+    parent===null&&appendAfter!==undefined&&predecessors.length>0&&(!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
       !canAppendSizeDraft(scope,entityId,entity.version,predecessors)))throw new Error("Offline size draft is not eligible")
   return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:parent!==null||appendAfter!==undefined?scope.subjectId:undefined,boardId:scope.boardId,entityId,baseVersion:entity.version,
-    requestId:crypto.randomUUID(),patch:{size:{width:size.width,height:size.height}},requireEmpty:true,...(parent===null?{appendAfter}:{geometryParentId:parent}),beforeCommit:check})
+    requestId:crypto.randomUUID(),patch:{size:{width:size.width,height:size.height}},requireEmpty:true,appendAfter,...(parent===null?{}:{geometryParentId:parent}),beforeCommit:check})
 }
 
 export async function listOfflineMarkdown(scope:ReplicaScope):Promise<JazzNoteOutboxRecord[]> {
@@ -254,14 +255,15 @@ export async function saveOfflinePosition(record:JazzBoardReplicaRecord,scope:Re
   const predecessors=titleDraftPredecessors(appendAfter)
   const parent=entity&&offlineGeometryParent(entity,saved.snapshot),displayParent=displayed&&offlineGeometryParent(displayed,record.snapshot)
   if(!entity||!displayed||saved.snapshot.public_read===true||entity.version!==displayed.version||!eligibleOfflinePosition(entity,saved.snapshot)||!eligibleOfflinePosition(displayed,record.snapshot)||!old||!shown||
-    parent===undefined||parent!==displayParent||parent!==null&&predecessors.length>0||
+    parent===undefined||parent!==displayParent||
+    parent!==null&&predecessors.length>0&&!canAppendFolderGeometry(scope,entityId,entity.version,parent,predecessors,"position")||
     old.x!==shown.x||old.y!==shown.y||old.x===position.x&&old.y===position.y||
-    predecessors.some(row=>"size" in row.patch)&&(!eligibleOfflineSize(entity)||!eligibleOfflineSize(displayed))||
-    appendAfter!==undefined&&predecessors.length>0&&(!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
+    predecessors.some(row=>"size" in row.patch)&&(!eligibleOfflineSize(entity,saved.snapshot)||!eligibleOfflineSize(displayed,record.snapshot))||
+    parent===null&&appendAfter!==undefined&&predecessors.length>0&&(!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
       !canAppendPositionDraft(scope,entityId,entity.version,predecessors)))
     throw new Error("Offline position draft is not eligible")
   return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:parent!==null||appendAfter!==undefined?scope.subjectId:undefined,boardId:scope.boardId,entityId,baseVersion:entity.version,
-    requestId:crypto.randomUUID(),patch:{position:{x:position.x,y:position.y}},requireEmpty:true,...(parent===null?{appendAfter}:{geometryParentId:parent}),beforeCommit:check})
+    requestId:crypto.randomUUID(),patch:{position:{x:position.x,y:position.y}},requireEmpty:true,appendAfter,...(parent===null?{}:{geometryParentId:parent}),beforeCommit:check})
 }
 
 export async function replayOfflineMarkdown(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[];synced:boolean}>{
