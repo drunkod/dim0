@@ -1,0 +1,14 @@
+{
+  "task_id": "wave90-account-switch-02",
+  "base_revision": "64519875daf8c6e81559c62f651a464581010ec8",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "435027716ce2d30bdb80218432ccf7f6114562f8b48381004835f3e19f7ad0fd",
+      "expected_sha256": "50558ebcb42b5b7f35cb2908e42d23f86f2068645f049a6490c6b5a2e2aca194",
+      "mode": "100644"
+    }
+  ],
+  "deletions": []
+}

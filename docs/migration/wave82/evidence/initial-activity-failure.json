@@ -1,0 +1,37 @@
+{
+  "stage": "real callbacks and live canvas",
+  "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   '/patchboard-private/api/canvas/presence',\n+   '/patchboard-private/api/canvas/presence',\n+   '/patchboard-private/api/canvas/presence'\n+ ]\n- []\n",
+  "trace": [
+    {
+      "board_id": "64f4bfb8-b348-439d-a5e5-c89c4707af4e",
+      "epoch": "a9fe8b0a-7221-493a-a075-ee023749ccd2",
+      "seq": 1,
+      "status": "unknown",
+      "active_count": 0
+    },
+    {
+      "board_id": "64f4bfb8-b348-439d-a5e5-c89c4707af4e",
+      "epoch": "a9fe8b0a-7221-493a-a075-ee023749ccd2",
+      "seq": 2,
+      "status": "active",
+      "active_count": 1
+    }
+  ],
+  "requests": [
+    {
+      "method": "GET",
+      "board": "64f4bfb8-b348-439d-a5e5-c89c4707af4e"
+    },
+    {
+      "method": "GET",
+      "board": "64f4bfb8-b348-439d-a5e5-c89c4707af4e"
+    }
+  ],
+  "nativeWrites": [
+    "/patchboard-private/api/canvas/presence",
+    "/patchboard-private/api/canvas/presence",
+    "/patchboard-private/api/canvas/presence"
+  ],
+  "errors": [],
+  "rows": []
+}

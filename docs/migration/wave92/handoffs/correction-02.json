@@ -1,0 +1,12 @@
+{
+  "task_id": "wave92-correction-02",
+  "base_revision": "00aa36d55cd69892e35bcc19278f4bb7bc1470f4",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/native-assistant-proof.mjs",
+      "baseline_sha256": "5fc6be7226b81071f74466730f4b75b4275e0d63cbd170aed6b6e15ad526cff0",
+      "expected_sha256": "6395416564da46a614135838439371d2ecf4b969876c44e85d5f1eb70c429b4a",
+      "mode": "0644"
+    }
+  ]
+}

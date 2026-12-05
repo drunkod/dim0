@@ -1,0 +1,153 @@
+{
+  "board": "bbede182-0ea5-47ad-a29a-3f3c52bda280",
+  "actor": "562c6fdc-a3de-4dc6-a932-bc4772102b9e",
+  "rows": [
+    {
+      "tool": "create_canvas_entity",
+      "active": {
+        "board_id": "bbede182-0ea5-47ad-a29a-3f3c52bda280",
+        "epoch": "357fcea2-eab3-4012-a5e2-a52aaa473cbb",
+        "seq": 2,
+        "status": "active",
+        "active_count": 1
+      },
+      "recent": {
+        "board_id": "bbede182-0ea5-47ad-a29a-3f3c52bda280",
+        "epoch": "357fcea2-eab3-4012-a5e2-a52aaa473cbb",
+        "seq": 3,
+        "status": "recent",
+        "active_count": 0,
+        "last_tool": "create_canvas_entity",
+        "last_result": "committed"
+      },
+      "reply": {
+        "id": "c74298d4-a108-4bf8-820a-761363d39f3b",
+        "board_id": "bbede182-0ea5-47ad-a29a-3f3c52bda280",
+        "version": 1
+      },
+      "canonical": {
+        "id": "c74298d4-a108-4bf8-820a-761363d39f3b",
+        "version": 1,
+        "updatedBy": "562c6fdc-a3de-4dc6-a932-bc4772102b9e",
+        "title": "Wave82 live create",
+        "body": "Wave82 callback created body"
+      },
+      "browserExact": true
+    },
+    {
+      "tool": "update_canvas_entity",
+      "active": {
+        "board_id": "bbede182-0ea5-47ad-a29a-3f3c52bda280",
+        "epoch": "357fcea2-eab3-4012-a5e2-a52aaa473cbb",
+        "seq": 4,
+        "status": "active",
+        "active_count": 1,
+        "last_tool": "create_canvas_entity",
+        "last_result": "committed"
+      },
+      "recent": {
+        "board_id": "bbede182-0ea5-47ad-a29a-3f3c52bda280",
+        "epoch": "357fcea2-eab3-4012-a5e2-a52aaa473cbb",
+        "seq": 5,
+        "status": "recent",
+        "active_count": 0,
+        "last_tool": "update_canvas_entity",
+        "last_result": "committed"
+      },
+      "reply": {
+        "id": "c74298d4-a108-4bf8-820a-761363d39f3b",
+        "board_id": "bbede182-0ea5-47ad-a29a-3f3c52bda280",
+        "version": 2
+      },
+      "canonical": {
+        "id": "c74298d4-a108-4bf8-820a-761363d39f3b",
+        "version": 2,
+        "updatedBy": "562c6fdc-a3de-4dc6-a932-bc4772102b9e",
+        "title": "Wave82 live update",
+        "body": "Wave82 callback updated body"
+      },
+      "browserExact": true
+    }
+  ],
+  "oldEpoch": "357fcea2-eab3-4012-a5e2-a52aaa473cbb",
+  "newEpoch": "6928314d-f07d-4893-ba04-bc72846be78b",
+  "statuses": [
+    {
+      "board_id": "bbede182-0ea5-47ad-a29a-3f3c52bda280",
+      "epoch": "357fcea2-eab3-4012-a5e2-a52aaa473cbb",
+      "seq": 1,
+      "status": "unknown",
+      "active_count": 0
+    },
+    {
+      "board_id": "bbede182-0ea5-47ad-a29a-3f3c52bda280",
+      "epoch": "357fcea2-eab3-4012-a5e2-a52aaa473cbb",
+      "seq": 2,
+      "status": "active",
+      "active_count": 1
+    },
+    {
+      "board_id": "bbede182-0ea5-47ad-a29a-3f3c52bda280",
+      "epoch": "357fcea2-eab3-4012-a5e2-a52aaa473cbb",
+      "seq": 3,
+      "status": "recent",
+      "active_count": 0,
+      "last_tool": "create_canvas_entity",
+      "last_result": "committed"
+    },
+    {
+      "board_id": "bbede182-0ea5-47ad-a29a-3f3c52bda280",
+      "epoch": "357fcea2-eab3-4012-a5e2-a52aaa473cbb",
+      "seq": 4,
+      "status": "active",
+      "active_count": 1,
+      "last_tool": "create_canvas_entity",
+      "last_result": "committed"
+    },
+    {
+      "board_id": "bbede182-0ea5-47ad-a29a-3f3c52bda280",
+      "epoch": "357fcea2-eab3-4012-a5e2-a52aaa473cbb",
+      "seq": 5,
+      "status": "recent",
+      "active_count": 0,
+      "last_tool": "update_canvas_entity",
+      "last_result": "committed"
+    },
+    {
+      "http": 500
+    },
+    {
+      "board_id": "bbede182-0ea5-47ad-a29a-3f3c52bda280",
+      "epoch": "6928314d-f07d-4893-ba04-bc72846be78b",
+      "seq": 1,
+      "status": "unknown",
+      "active_count": 0
+    },
+    {
+      "board_id": "bbede182-0ea5-47ad-a29a-3f3c52bda280",
+      "epoch": "6928314d-f07d-4893-ba04-bc72846be78b",
+      "seq": 2,
+      "status": "unknown",
+      "active_count": 0
+    }
+  ],
+  "requests": 8,
+  "streamRequests": 2,
+  "presenceRequests": 25,
+  "nativeEntityOrModelWrites": 0,
+  "mainFrameDocumentRequestsAfterReady": 0,
+  "initialDocumentRequests": 1,
+  "pollAfterExit": 0,
+  "pollAfterRestartExit": 0,
+  "canonicalAfterRestart": true,
+  "noBrowserReload": true,
+  "actualStatusRoute": true,
+  "actualCallbacks": true,
+  "realJazz": true,
+  "serverInstanceRestart": true,
+  "independentProcessRestart": false,
+  "externalOAuthClient": false,
+  "newGrant": false,
+  "liveProvider": false,
+  "russianQualified": false
+}

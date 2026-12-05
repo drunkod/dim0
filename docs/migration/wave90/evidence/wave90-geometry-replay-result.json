@@ -1,0 +1,481 @@
+{
+  "board": "01a246c3-500d-7e42-9389-74ea3d17765f",
+  "noteId": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+  "first": {
+    "id": "[\"d7b473f0-134e-4d98-bd64-51ecad21df17\",\"01a246c3-500d-7e42-9389-74ea3d17765f\",\"a4aa7a9c-ba69-4237-9d64-0e684b81b39d\",\"5e6e99e7-0a5e-48ae-b771-f5cd75c1c0aa\"]",
+    "accountBoard": "[\"d7b473f0-134e-4d98-bd64-51ecad21df17\",\"01a246c3-500d-7e42-9389-74ea3d17765f\"]",
+    "accountId": "d7b473f0-134e-4d98-bd64-51ecad21df17",
+    "subjectId": "7696a76f-9188-4bfc-9927-a2490d6daf62",
+    "boardId": "01a246c3-500d-7e42-9389-74ea3d17765f",
+    "entityId": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+    "expectedVersion": 1,
+    "requestId": "5e6e99e7-0a5e-48ae-b771-f5cd75c1c0aa",
+    "patch": {
+      "label_markdown": "Wave89 first saved title",
+      "content_markdown": "Wave89 first saved body"
+    },
+    "state": "pending",
+    "createdAt": 1796483539531
+  },
+  "second": {
+    "id": "[\"d7b473f0-134e-4d98-bd64-51ecad21df17\",\"01a246c3-500d-7e42-9389-74ea3d17765f\",\"a4aa7a9c-ba69-4237-9d64-0e684b81b39d\",\"190307d5-38b7-4b09-bd19-3826bdf14699\"]",
+    "accountBoard": "[\"d7b473f0-134e-4d98-bd64-51ecad21df17\",\"01a246c3-500d-7e42-9389-74ea3d17765f\"]",
+    "accountId": "d7b473f0-134e-4d98-bd64-51ecad21df17",
+    "subjectId": "7696a76f-9188-4bfc-9927-a2490d6daf62",
+    "boardId": "01a246c3-500d-7e42-9389-74ea3d17765f",
+    "entityId": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+    "expectedVersion": 2,
+    "requestId": "190307d5-38b7-4b09-bd19-3826bdf14699",
+    "patch": {
+      "label_markdown": "Wave89 second saved title",
+      "content_markdown": "Wave89 second saved body"
+    },
+    "state": "pending",
+    "createdAt": 1796483539778
+  },
+  "third": {
+    "id": "[\"d7b473f0-134e-4d98-bd64-51ecad21df17\",\"01a246c3-500d-7e42-9389-74ea3d17765f\",\"a4aa7a9c-ba69-4237-9d64-0e684b81b39d\",\"bd3a7d61-99d4-430e-b9d3-e070bc6c55c9\"]",
+    "accountBoard": "[\"d7b473f0-134e-4d98-bd64-51ecad21df17\",\"01a246c3-500d-7e42-9389-74ea3d17765f\"]",
+    "accountId": "d7b473f0-134e-4d98-bd64-51ecad21df17",
+    "subjectId": "7696a76f-9188-4bfc-9927-a2490d6daf62",
+    "boardId": "01a246c3-500d-7e42-9389-74ea3d17765f",
+    "entityId": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+    "expectedVersion": 3,
+    "requestId": "bd3a7d61-99d4-430e-b9d3-e070bc6c55c9",
+    "patch": {
+      "label_markdown": "Wave89 final saved title"
+    },
+    "state": "pending",
+    "createdAt": 1796483539879
+  },
+  "original": {
+    "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+    "boardId": "01a246c3-500d-7e42-9389-74ea3d17765f",
+    "kind": "node",
+    "payload": {
+      "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+      "graphUid": "01a246c3-500d-7e42-9389-74ea3d17765f",
+      "type": "note",
+      "version": 1,
+      "label": {
+        "markdown": "Wave89 original title",
+        "color": "#abcdef"
+      },
+      "content": {
+        "markdown": "Wave89 original body"
+      },
+      "style": {
+        "type": "sheet"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 40,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 1,
+    "updatedBy": "d7b473f0-134e-4d98-bd64-51ecad21df17"
+  },
+  "committedFirst": {
+    "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+    "boardId": "01a246c3-500d-7e42-9389-74ea3d17765f",
+    "kind": "node",
+    "payload": {
+      "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+      "graphUid": "01a246c3-500d-7e42-9389-74ea3d17765f",
+      "type": "note",
+      "version": 2,
+      "label": {
+        "markdown": "Wave89 first saved title",
+        "color": "#abcdef"
+      },
+      "content": {
+        "markdown": "Wave89 first saved body"
+      },
+      "style": {
+        "type": "sheet"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 40,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 2,
+    "updatedBy": "d7b473f0-134e-4d98-bd64-51ecad21df17"
+  },
+  "final": {
+    "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+    "boardId": "01a246c3-500d-7e42-9389-74ea3d17765f",
+    "kind": "node",
+    "payload": {
+      "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+      "graphUid": "01a246c3-500d-7e42-9389-74ea3d17765f",
+      "type": "note",
+      "version": 4,
+      "label": {
+        "markdown": "Wave89 final saved title",
+        "color": "#abcdef"
+      },
+      "content": {
+        "markdown": "Wave89 second saved body"
+      },
+      "style": {
+        "type": "sheet"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 40,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 4,
+    "updatedBy": "d7b473f0-134e-4d98-bd64-51ecad21df17"
+  },
+  "lostReceipt": {
+    "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+    "boardId": "01a246c3-500d-7e42-9389-74ea3d17765f",
+    "kind": "node",
+    "payload": {
+      "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+      "graphUid": "01a246c3-500d-7e42-9389-74ea3d17765f",
+      "type": "note",
+      "version": 2,
+      "label": {
+        "markdown": "Wave89 first saved title",
+        "color": "#abcdef"
+      },
+      "content": {
+        "markdown": "Wave89 first saved body"
+      },
+      "style": {
+        "type": "sheet"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 40,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 2,
+    "updatedBy": "d7b473f0-134e-4d98-bd64-51ecad21df17",
+    "previousVersion": 1,
+    "receiptId": "8b7f1fd6-8fc0-5c25-ad1d-a9c7e1056f62",
+    "eventId": "2f96fc22-9e80-542c-815e-c2267c14a399",
+    "replayed": false
+  },
+  "replayedReceipt": {
+    "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+    "boardId": "01a246c3-500d-7e42-9389-74ea3d17765f",
+    "kind": "node",
+    "payload": {
+      "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+      "graphUid": "01a246c3-500d-7e42-9389-74ea3d17765f",
+      "type": "note",
+      "version": 2,
+      "label": {
+        "markdown": "Wave89 first saved title",
+        "color": "#abcdef"
+      },
+      "content": {
+        "markdown": "Wave89 first saved body"
+      },
+      "style": {
+        "type": "sheet"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 40,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 2,
+    "updatedBy": "d7b473f0-134e-4d98-bd64-51ecad21df17",
+    "previousVersion": 1,
+    "receiptId": "8b7f1fd6-8fc0-5c25-ad1d-a9c7e1056f62",
+    "eventId": "2f96fc22-9e80-542c-815e-c2267c14a399",
+    "replayed": true
+  },
+  "receipts": [
+    {
+      "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+      "boardId": "01a246c3-500d-7e42-9389-74ea3d17765f",
+      "kind": "node",
+      "payload": {
+        "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+        "graphUid": "01a246c3-500d-7e42-9389-74ea3d17765f",
+        "type": "note",
+        "version": 2,
+        "label": {
+          "markdown": "Wave89 first saved title",
+          "color": "#abcdef"
+        },
+        "content": {
+          "markdown": "Wave89 first saved body"
+        },
+        "style": {
+          "type": "sheet"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 40,
+              "y": 40
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 320,
+              "height": 180
+            }
+          }
+        }
+      },
+      "version": 2,
+      "updatedBy": "d7b473f0-134e-4d98-bd64-51ecad21df17",
+      "previousVersion": 1,
+      "receiptId": "8b7f1fd6-8fc0-5c25-ad1d-a9c7e1056f62",
+      "eventId": "2f96fc22-9e80-542c-815e-c2267c14a399",
+      "replayed": true
+    },
+    {
+      "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+      "boardId": "01a246c3-500d-7e42-9389-74ea3d17765f",
+      "kind": "node",
+      "payload": {
+        "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+        "graphUid": "01a246c3-500d-7e42-9389-74ea3d17765f",
+        "type": "note",
+        "version": 3,
+        "label": {
+          "markdown": "Wave89 second saved title",
+          "color": "#abcdef"
+        },
+        "content": {
+          "markdown": "Wave89 second saved body"
+        },
+        "style": {
+          "type": "sheet"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 40,
+              "y": 40
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 320,
+              "height": 180
+            }
+          }
+        }
+      },
+      "version": 3,
+      "updatedBy": "d7b473f0-134e-4d98-bd64-51ecad21df17",
+      "previousVersion": 2,
+      "receiptId": "1f423ce5-0687-58de-b156-805979317270",
+      "eventId": "9f9bfbf4-2f05-5b39-a962-93166a770b80",
+      "replayed": false
+    },
+    {
+      "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+      "boardId": "01a246c3-500d-7e42-9389-74ea3d17765f",
+      "kind": "node",
+      "payload": {
+        "id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+        "graphUid": "01a246c3-500d-7e42-9389-74ea3d17765f",
+        "type": "note",
+        "version": 4,
+        "label": {
+          "markdown": "Wave89 final saved title",
+          "color": "#abcdef"
+        },
+        "content": {
+          "markdown": "Wave89 second saved body"
+        },
+        "style": {
+          "type": "sheet"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 40,
+              "y": 40
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 320,
+              "height": 180
+            }
+          }
+        }
+      },
+      "version": 4,
+      "updatedBy": "d7b473f0-134e-4d98-bd64-51ecad21df17",
+      "previousVersion": 3,
+      "receiptId": "d8d1a041-9e2c-505b-9b65-62d8edb9aa8c",
+      "eventId": "d86919aa-4015-5ebf-829f-2ca6a0a2e9c1",
+      "replayed": false
+    }
+  ],
+  "trace": [
+    {
+      "input": {
+        "board_id": "01a246c3-500d-7e42-9389-74ea3d17765f",
+        "entity_id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+        "expected_version": 1,
+        "request_id": "5e6e99e7-0a5e-48ae-b771-f5cd75c1c0aa",
+        "field_patch": {
+          "label_markdown": "Wave89 first saved title",
+          "content_markdown": "Wave89 first saved body"
+        }
+      },
+      "account": "d7b473f0-134e-4d98-bd64-51ecad21df17"
+    },
+    {
+      "input": {
+        "board_id": "01a246c3-500d-7e42-9389-74ea3d17765f",
+        "entity_id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+        "expected_version": 1,
+        "request_id": "5e6e99e7-0a5e-48ae-b771-f5cd75c1c0aa",
+        "field_patch": {
+          "label_markdown": "Wave89 first saved title",
+          "content_markdown": "Wave89 first saved body"
+        }
+      },
+      "account": "d7b473f0-134e-4d98-bd64-51ecad21df17"
+    },
+    {
+      "input": {
+        "board_id": "01a246c3-500d-7e42-9389-74ea3d17765f",
+        "entity_id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+        "expected_version": 2,
+        "request_id": "190307d5-38b7-4b09-bd19-3826bdf14699",
+        "field_patch": {
+          "label_markdown": "Wave89 second saved title",
+          "content_markdown": "Wave89 second saved body"
+        }
+      },
+      "account": "d7b473f0-134e-4d98-bd64-51ecad21df17"
+    },
+    {
+      "input": {
+        "board_id": "01a246c3-500d-7e42-9389-74ea3d17765f",
+        "entity_id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+        "expected_version": 3,
+        "request_id": "bd3a7d61-99d4-430e-b9d3-e070bc6c55c9",
+        "field_patch": {
+          "label_markdown": "Wave89 final saved title"
+        }
+      },
+      "account": "d7b473f0-134e-4d98-bd64-51ecad21df17"
+    }
+  ],
+  "replayTrace": [
+    {
+      "board_id": "01a246c3-500d-7e42-9389-74ea3d17765f",
+      "entity_id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+      "expected_version": 1,
+      "request_id": "5e6e99e7-0a5e-48ae-b771-f5cd75c1c0aa",
+      "field_patch": {
+        "label_markdown": "Wave89 first saved title",
+        "content_markdown": "Wave89 first saved body"
+      }
+    },
+    {
+      "board_id": "01a246c3-500d-7e42-9389-74ea3d17765f",
+      "entity_id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+      "expected_version": 2,
+      "request_id": "190307d5-38b7-4b09-bd19-3826bdf14699",
+      "field_patch": {
+        "label_markdown": "Wave89 second saved title",
+        "content_markdown": "Wave89 second saved body"
+      }
+    },
+    {
+      "board_id": "01a246c3-500d-7e42-9389-74ea3d17765f",
+      "entity_id": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+      "expected_version": 3,
+      "request_id": "bd3a7d61-99d4-430e-b9d3-e070bc6c55c9",
+      "field_patch": {
+        "label_markdown": "Wave89 final saved title"
+      }
+    }
+  ],
+  "offlineWrites": [],
+  "unexpectedWrites": [],
+  "profileRestarts": 2,
+  "cancelPreserved": true,
+  "exactReplay": true,
+  "versions": [
+    2,
+    3,
+    4
+  ],
+  "sameOwnerObserver": true,
+  "externalMcp": false
+}

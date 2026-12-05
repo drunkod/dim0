@@ -1,0 +1,5 @@
+caf2f14c5c3b29cc3fcb933c598bc4bf4300e6f9fd1176756030974cd664e6da  output/integrations/patchboard/package.json
+a2190b247232f012019d6cba87a3ce240b78e2a045a35d29c98798bdd90144a9  output/integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs
+7cc245208f56e8c0b1d69bc550a5a0e5e81e946bbb7d14502b655c90f141ecc4  output/webui/src/i18n/locales/ru.json
+6d5668de709fad254faa378884fe9ffbf036645f917c42a9ca6986355e267583  output/docs/migration/wave78/contract.md
+69229814e19b2b83615f5d4f98c1e1e5b64041f5cfc9f2de8e58a00de9943da3  output/docs/migration/wave78/release-comparison.md

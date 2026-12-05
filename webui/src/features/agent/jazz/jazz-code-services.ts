@@ -2,8 +2,9 @@ import {z} from "zod"
 import {makeCodeInterpreterTool,managedCodeClient,type CodePost} from "../engine/code-interpreter"
 import type {Tool,ToolContext} from "../engine/types"
 import type {JazzChatScope} from "./jazz-chat-history"
+import {jazzServiceRunHeaders,type JazzServiceTurnContext} from "./jazz-service-turn-context"
 
-type Scope=Pick<JazzChatScope,"boardId"|"accountId">&{threadId?:string;expectedVersion?:()=>number}
+type Scope=Pick<JazzChatScope,"boardId"|"accountId">&{subjectId?:string;conversationId?:string;threadId?:string;expectedVersion?:()=>number}
 export type JazzCodeCapabilities={managed:boolean;byok:boolean}
 export const disabledJazzCodeCapabilities:JazzCodeCapabilities={managed:false,byok:false}
 const capabilitySchema=z.object({managed:z.boolean(),byok:z.boolean()}).strict()
@@ -49,15 +50,22 @@ const responseSchema=z.object({status:z.enum(["success","error","timeout"]),stdo
 
 /** Reuses the original tool and response renderer. The native runAgent consent
  * gate is mandatory; managed -> BYOK fallback only for authoritative pre-run 429. */
-export function createJazzCodeTools(caps:JazzCodeCapabilities,settings:JazzCodeSettings,scope:Scope,verify:()=>Promise<void>):Tool[]{
+export function createJazzCodeTools(caps:JazzCodeCapabilities,settings:JazzCodeSettings,scope:Scope,verify:()=>Promise<void>,turn?:JazzServiceTurnContext):Tool[]{
   if(!jazzCodeAvailable(caps,settings)||(typeof navigator!=="undefined"&&!navigator.onLine))return []
   const key=caps.byok?settings.key.trim():""
   const post:CodePost=async body=>{
     const send=async(withKey:boolean)=>{
       await verify()
+      if(turn){
+        if(!scope.subjectId)throw Error("Service turn origin mismatch")
+        turn.assertScope({subjectId:scope.subjectId,accountId:scope.accountId,
+          boardId:scope.boardId,conversationId:scope.boardId==="global"?scope.threadId:scope.conversationId})
+        await turn.verifyOrigin()
+      }
       const response=await fetch(codePath(scope,"run"),{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-        headers:{"Content-Type":"application/json",...(withKey?{"X-Provider-Key":key}:{})},body:JSON.stringify(body)})
+        headers:{"Content-Type":"application/json",...jazzServiceRunHeaders(turn,scope.accountId),...(withKey?{"X-Provider-Key":key}:{})},body:JSON.stringify(body)})
       await verify()
+      if(turn)await turn.verifyOrigin()
       return response
     }
     let response=await send(!caps.managed)
@@ -65,6 +73,7 @@ export function createJazzCodeTools(caps:JazzCodeCapabilities,settings:JazzCodeS
     if(!response.ok)throw new Error("Code service request failed ("+response.status+")")
     const parsed=responseSchema.parse(await response.json())
     await verify()
+    if(turn)await turn.verifyOrigin()
     return parsed
   }
   const tool=makeCodeInterpreterTool(managedCodeClient({post}))

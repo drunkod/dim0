@@ -4,6 +4,8 @@ import { app } from "@patchboard/jazz-schema";
 import { auth } from "./private-auth/auth.ts";
 import {privateAuthDatabase} from "./private-auth/db.ts";
 import {deletionFenced} from "./account-adapters/account-deletion-fence.ts";
+import {registerAccountReadStream} from "./account-adapters/account-read-streams.ts";
+import {runNativeAccountRequest} from "./account-adapters/account-native-work.ts";
 import { canvasBoardRole, projectCanvasEntity, CanvasPermissionDenied } from "./canvas-entity-service.ts";
 
 const BOARD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,15 +42,17 @@ export function handlePrivateCanvasStream(
       res.writeHead(401, { "Cache-Control": "no-store" }).end();
       return;
     }
-    const actorId = await jazzAccountFor(session.user.id);
+    const sql=privateAuthDatabase();
+    let actorId:string|undefined;
     let role: "owner" | "member" | "viewer";
-    try {
-      role = await canvasBoardRole(db, boardId, actorId);
-    } catch (error) {
-      if (!(error instanceof CanvasPermissionDenied)) throw error;
-      res.writeHead(403, { "Cache-Control": "no-store" }).end();
-      return;
-    }
+    const ready=await runNativeAccountRequest(sql,session.user.id,new Request(url,{headers}),async()=>{
+      actorId=await jazzAccountFor(session.user.id);
+      try{role=await canvasBoardRole(db,boardId,actorId)}
+      catch(error){if(!(error instanceof CanvasPermissionDenied))throw error;return Response.json({error:"BOARD_ACCESS_DENIED"},{status:403})}
+      return Response.json({ready:true});
+    },undefined,{trackRead:true});
+    if(!ready.ok||!actorId){res.writeHead(ready.status,{"Cache-Control":"no-store"}).end();return;}
+    const verifiedActorId=actorId;
 
     if (res.destroyed || res.writableEnded) return;
     if(deletionFenced(privateAuthDatabase(),session.user.id)){res.writeHead(401,{"Cache-Control":"no-store"}).end();return;}
@@ -56,13 +60,8 @@ export function handlePrivateCanvasStream(
       res.writeHead(503, { "Cache-Control": "no-store", Connection: "close" }).end();
       return;
     }
-    res.writeHead(200, {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
-      "X-Accel-Buffering": "no",
-      Connection: "keep-alive",
-    });
     let closed = false;
+    let unregister=()=>{};
     let unsubscribe = () => {};
     let serial = Promise.resolve();
     let heartbeat: ReturnType<typeof setInterval> | undefined;
@@ -71,9 +70,20 @@ export function handlePrivateCanvasStream(
       closed = true;
       readShutdown?.removeEventListener("abort", close);
       if (heartbeat) clearInterval(heartbeat);
-      unsubscribe();
-      if (!res.writableEnded) res.end();
+      // Mark closed first; queued callbacks cannot emit. Only acknowledge
+      // the durable reservation after unsubscribe and response termination.
+      try{unsubscribe()}finally{if(!res.writableEnded)res.end()}
+      unregister();
     };
+    const registered=registerAccountReadStream(sql,session.user.id,close);
+    if(!registered){res.writeHead(401,{"Cache-Control":"no-store"}).end();return;}
+    unregister=registered;
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no",
+      Connection: "keep-alive",
+    });
     res.once("close", close);
     readShutdown?.addEventListener("abort", close, { once: true });
 
@@ -89,7 +99,7 @@ export function handlePrivateCanvasStream(
           close();
           return false;
         }
-        role = await canvasBoardRole(db, boardId, actorId);
+        role = await canvasBoardRole(db, boardId, verifiedActorId);
         if(deletionFenced(privateAuthDatabase(),session.user.id)){close();return false;}
         return !closed;
       } catch {
@@ -98,6 +108,7 @@ export function handlePrivateCanvasStream(
       }
     };
 
+    try {
     unsubscribe = db.subscribe(app.canvasEntities.where({ boardId,deleted:false }), {
       onUpdate: (rows) => {
         serial = serial.then(async () => {
@@ -121,6 +132,7 @@ export function handlePrivateCanvasStream(
     }, 15_000);
     heartbeat.unref();
     if (closed) unsubscribe();
+    } catch (error) { close(); throw error; }
   })().catch(() => {
     if (!res.headersSent) res.writeHead(503, { "Cache-Control": "no-store" });
     if (!res.writableEnded) res.end();

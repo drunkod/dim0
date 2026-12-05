@@ -105,7 +105,15 @@ export type JazzNoteOutboxRecord = {
   entityId: string
   expectedVersion: number
   requestId: string
-  patch: { content_markdown: string } | { position: { x: number; y: number } } | { size: { width: number; height: number } }
+  /** Present on title-bearing, mixed-capable position and explicitly reviewed drafts; historical body/geometry rows are unchanged. */
+  subjectId?: string
+  /** Original conflicting request ID; present only after an explicit reviewed replacement. */
+  reviewedFrom?: string
+  /** Immutable request ID of the preceding operation in an admitted mixed pair. */
+  mixedAfter?: string
+  /** Explicit provenance for a position saved through the mixed-capable editor. */
+  boundPosition?: true
+  patch: { content_markdown: string } | { label_markdown: string } | { label_markdown: string; content_markdown: string } | { position: { x: number; y: number } } | { size: { width: number; height: number } }
   state: "pending" | "conflict"
   createdAt: number
 }

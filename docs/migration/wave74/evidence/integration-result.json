@@ -1,0 +1,52 @@
+{
+  "integrationCommit": "47e6c363c4a53ea067e571ec4b0887be7cab22d0",
+  "integrationTree": "8da7187947b54aa54cfa9c8d8354782d4ce6b60d",
+  "suiteOrder": [
+    "schema",
+    "server",
+    "mcp"
+  ],
+  "counts": {
+    "tests": [
+      2,
+      298,
+      6
+    ],
+    "pass": [
+      2,
+      298,
+      6
+    ],
+    "fail": [
+      0,
+      0,
+      0
+    ],
+    "cancelled": [
+      0,
+      0,
+      0
+    ],
+    "skipped": [
+      0,
+      0,
+      0
+    ]
+  },
+  "exit": 0,
+  "frontendTypecheck": {
+    "exit": 0,
+    "node": "22.23.2",
+    "tiptapReact": "3.22.4"
+  },
+  "integrationInputsIdenticalToBrowserCommit": true,
+  "browserCommit": "f01fec80500de4cddb8a036a4098f386fd5f1bbe",
+  "nestedFolderServiceCases": [
+    "restart",
+    "parent-edited",
+    "parent-recreated",
+    "full-layer"
+  ],
+  "crashedStreamRegression": "passed",
+  "browserTree": "d4a7a57baa94bf41f762dbc95c6885ee165adecc"
+}

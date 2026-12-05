@@ -1,0 +1,21 @@
+{
+  "task_id": "wave92-06",
+  "base_revision": "00aa36d55cd69892e35bcc19278f4bb7bc1470f4",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave92-mixed-sequence-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "ab63191078578b954d0885f5decf4ca9b72a43bf58866f31323bb52837a2c3ca",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "90ff32cd6c9f74b80e1232469403343511db693b4514126eb519db1e5e05b55d",
+      "expected_sha256": "8e5bda5ecd3538eb550ac7c71c095d13a28b4796681ba92557f0c9357d96f59a",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

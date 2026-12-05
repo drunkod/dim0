@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 import { getLocalStores } from "@/features/local-stores"
 import { jazzBreadcrumbItems, type JazzBreadcrumbItem } from "./jazz-breadcrumb-model"
+import {outsideJazzQuotaCounts,type JazzQuotaCounts} from "@/features/board/lib/jazz-quota-count"
 import type { CanvasStore, Op } from "@canvas-harness/core"
 import type { BoardRole } from "@/features/board/api/get-board"
 import type { Graph } from "@/features/board/types/board"
@@ -9,7 +10,7 @@ import { edgeToLink } from "../harness/convert/edge-to-link"
 import { setGenerationActive } from "../harness/canvas/generation-barrier"
 import { applyGraphToStore } from "../harness/persist/snapshot-load"
 import { currentJazzIdentity } from "./jazz-auth-client"
-import { JazzNoteOutbox } from "./jazz-note-outbox"
+import { JazzNoteOutbox,strictTextDraft,isReviewedDraft } from "./jazz-note-outbox"
 import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
 import { installJazzSheetDeleteHandler } from "./jazz-sheet-subtree"
 import { deleteJazzSheetSubtree, type SheetSubtreeCommand } from "./jazz-canvas-api"
@@ -57,6 +58,7 @@ type SyncCallbacks = {
   onReady: () => void
   onMetadata?: (metadata:{visibility:"private"|"public";title?:string;publicRead:boolean})=>void
   onContents?: (items: JazzBreadcrumbItem[]) => void
+  onQuotaOutside?: (counts: JazzQuotaCounts | null) => void
   onConnection?: (status: "connecting" | "live" | "reconnecting") => void
   onError: (message: string) => void
   onAccessRemoved: (status: 401 | 403) => void
@@ -89,7 +91,7 @@ export function useJazzCanvasSync(
     let blocked = false
     let accessClosed = false
     let busy = false
-    let positionFence = false
+    let exclusiveDraftFence = false
     let snapshotRole: BoardRole = null
     let publicRead=false
     let debounce: ReturnType<typeof setTimeout> | null = null
@@ -109,7 +111,7 @@ export function useJazzCanvasSync(
         outboxReady = Promise.all([currentJazzIdentity(), getLocalStores()])
           .then(([identity, stores]) => {
             if (!identity) throw new Error("Sign in is required to journal Jazz board edits")
-            const scope: JazzNoteOutboxScope = { accountId: identity.accountId, boardId }
+            const scope: JazzNoteOutboxScope = { accountId: identity.accountId, subjectId: identity.id, boardId }
             return { outbox: new JazzNoteOutbox(stores.engine), scope }
           })
           .catch((error: unknown) => {
@@ -141,14 +143,15 @@ export function useJazzCanvasSync(
     }
 
     const conflictMessage = "Editing suspended. Another editor changed this note first. Your Markdown draft is saved on this device. Copy local draft before refreshing. No changes were automatically overwritten."
-    const suspendForConflict = (position = false): void => {
+    const suspendForConflict = (position = false, title = false): void => {
       if (disposed || accessClosed || blocked) return
       blocked = true
       notifyRole("viewer")
-      callbacksRef.current.onError(position ? "Geometry draft needs attention. Recover it in the downloaded board. No changes were automatically overwritten." : conflictMessage)
+      callbacksRef.current.onError(title ? "Title draft needs attention. Recover it in the downloaded board. No changes were automatically overwritten." : position ? "Geometry draft needs attention. Recover it in the downloaded board. No changes were automatically overwritten." : conflictMessage)
     }
 
     notifyRole(null)
+    if(currentScope())scopeCallbacks.onQuotaOutside?.(null)
     setGenerationActive(store, false)
     callbacksRef.current.onContents?.([])
     callbacksRef.current.onConnection?.("connecting")
@@ -170,6 +173,7 @@ export function useJazzCanvasSync(
       }
       applyGraphToStore(store, empty, { mode: "replace" })
       notifyRole(null)
+      if(currentScope())scopeCallbacks.onQuotaOutside?.(null)
       callbacksRef.current.onContents?.([])
       callbacksRef.current.onConnection?.("reconnecting")
       if (currentScope()) scopeCallbacks.onAccessRemoved(error.status)
@@ -186,7 +190,7 @@ export function useJazzCanvasSync(
       const generating = snapshot.generation?.active === true
       if (generating) setGenerationActive(store, true)
       const hasConflict = drafts.some((row) => row.state === "conflict")
-      positionFence = drafts.some(row => "position" in row.patch || "size" in row.patch)
+      exclusiveDraftFence = drafts.some(row => "position" in row.patch || "size" in row.patch || strictTextDraft(row))
       snapshotRole = snapshot.role ?? "viewer"
       publicRead=snapshot.public_read===true
       const visibility=snapshot.visibility==="public"?"public":"private"
@@ -206,7 +210,9 @@ export function useJazzCanvasSync(
       const noteById = new Map(scopedNotes.map((note) => [String(note.id), note]))
       for (const draft of drafts) {
         const note = noteById.get(draft.entityId)
-        if (!note || note.type !== "note" || !("content_markdown" in draft.patch)) continue
+        // Combined offline text drafts use the exclusive title fence. Keep
+        // both live fields canonical, even when the pair is conflicted.
+        if (!note || note.type !== "note" || !("content_markdown" in draft.patch) || strictTextDraft(draft)) continue
         const content = note.content
         note.content = {
           ...(content && typeof content === "object" && !Array.isArray(content)
@@ -219,7 +225,7 @@ export function useJazzCanvasSync(
         type: "graph",
         nodes: scopedNotes as unknown as NonNullable<Graph["nodes"]>,
         edges: scopedLinks as unknown as NonNullable<Graph["edges"]>,
-        readonly: snapshot.role === "viewer" || hasConflict || positionFence,
+        readonly: snapshot.role === "viewer" || hasConflict || exclusiveDraftFence,
         visibility,
         createdAt: new Date(0).toISOString(),
       }
@@ -234,16 +240,17 @@ export function useJazzCanvasSync(
         .some((item) => !incoming.has(String(item.id)))
       const mode = !hydrated || removed || incoming.size === 0 ? "replace" : "merge"
       applyGraphToStore(store, graph, { mode })
+      if(currentScope())scopeCallbacks.onQuotaOutside?.(outsideJazzQuotaCounts(snapshot.entities,rootId))
       appliedSignature = signature
       if (!generating) setGenerationActive(store, false)
       versions.clear()
       for (const record of snapshot.entities) versions.set(record.id, record)
-      if (!hasConflict) notifyRole(positionFence ? "viewer" : snapshotRole)
+      if (!hasConflict) notifyRole(exclusiveDraftFence ? "viewer" : snapshotRole)
       if (!hydrated) {
         hydrated = true
         if (currentScope()) scopeCallbacks.onReady()
       }
-      if (hasConflict) suspendForConflict(drafts.some(row=>"position" in row.patch || "size" in row.patch))
+      if (hasConflict) suspendForConflict(drafts.some(row=>"position" in row.patch || "size" in row.patch), drafts.some(row=>strictTextDraft(row)))
       return true
     }
 
@@ -258,28 +265,29 @@ export function useJazzCanvasSync(
         const { outbox, scope } = await getOutbox()
         if (disposed || accessClosed || blocked) return
         const hasPosition = queued.some(entry=>"position" in entry.patch || "size" in entry.patch)
+        const hasTitle = queued.some(entry=>strictTextDraft(entry))
         if (queued.some((entry) => entry.state === "conflict")) {
-          suspendForConflict(hasPosition)
+          suspendForConflict(hasPosition,hasTitle)
           return
         }
-        if (hasPosition) {
-          positionFence = true
+        if (hasPosition || hasTitle) {
+          exclusiveDraftFence = true
           notifyRole("viewer")
           if (dirty.size > 0) {
             blocked = true
-            callbacksRef.current.onError("Geometry draft pending sync. Recover it in the downloaded board before editing. Copy unsaved local changes before leaving.")
+            callbacksRef.current.onError(hasTitle ? "Title draft pending sync. Recover it in the downloaded board before editing. Copy unsaved local changes before leaving." : "Geometry draft pending sync. Recover it in the downloaded board before editing. Copy unsaved local changes before leaving.")
             return
           }
           if (snapshotRole === "viewer") {
-            for (const entry of queued) if ("position" in entry.patch || "size" in entry.patch) await outbox.markConflict(entry)
-            suspendForConflict(true)
+            for (const entry of queued) if ("position" in entry.patch || "size" in entry.patch || strictTextDraft(entry)) await outbox.markConflict(entry)
+            suspendForConflict(hasPosition,hasTitle)
             return
           }
         }
         if (queued.length === 0 && dirty.size === 0) return
         if (queued.length > 0) {
           const identity = await currentJazzIdentity()
-          if (!identity || identity.accountId !== scope.accountId) {
+          if (!identity || identity.accountId !== scope.accountId || ((hasTitle||queued.some(isReviewedDraft)) && identity.id !== scope.subjectId)) {
             closeRevokedBoard(new JazzCanvasApiError(401, "identity"))
             return
           }
@@ -287,10 +295,14 @@ export function useJazzCanvasSync(
         }
         for (const entry of queued) {
           if (disposed || accessClosed || blocked) return
+          // Do not dispatch a stale or hidden-head entry. The first
+          // strict text receipt must be durably acknowledged before the
+          // next entry can become the all-subject queue head.
+          if (!await outbox.isPendingHead(entry) || disposed || accessClosed || blocked || !currentScope()) return
           try {
             const submitted = await submitJazzNoteOutboxEntry(entry)
             if (submitted.kind === "position" || submitted.kind === "size") {
-              await outbox.acknowledge(entry, submitted.receipt.entities[0])
+              await outbox.acknowledge(entry, {...submitted.receipt.entities[0],receiptId:submitted.receipt.receiptId,replayed:submitted.receipt.replayed})
               // A formatting receipt contains metadata only. Refresh canonical
               // geometry and version before allowing any generic canvas write.
               appliedSignature = null
@@ -298,10 +310,16 @@ export function useJazzCanvasSync(
             }
             await outbox.acknowledge(entry, submitted.record)
             if (!disposed && !accessClosed) versions.set(entry.entityId, submitted.record)
+            if (submitted.kind === "strict-text") {
+              // Keep the live canvas canonical. A downloaded title draft
+              // never enters the generic writer or overlays a remote title.
+              appliedSignature = null
+              return
+            }
           } catch (error) {
-            if (error instanceof JazzCanvasApiError && (error.status === 409 || ("position" in entry.patch || "size" in entry.patch) && [403,404].includes(error.status))) {
+            if (error instanceof JazzCanvasApiError && (error.status === 409 || ("position" in entry.patch || "size" in entry.patch || strictTextDraft(entry)) && [403,404].includes(error.status))) {
               await outbox.markConflict(entry)
-              suspendForConflict("position" in entry.patch || "size" in entry.patch)
+              suspendForConflict("position" in entry.patch || "size" in entry.patch,strictTextDraft(entry))
             } else {
               callbacksRef.current.onConnection?.("reconnecting")
             }
@@ -408,7 +426,7 @@ export function useJazzCanvasSync(
     const onLocalChange = store.subscribe("change", (batch) => {
       // Undo/redo and durable subtree operations use "history" origin.
       // Only remote hydration is excluded from persistence.
-      if (!hydrated || blocked || positionFence || !currentScope() || batch.origin === "remote") return
+      if (!hydrated || blocked || exclusiveDraftFence || !currentScope() || batch.origin === "remote") return
       let hasGenericChanges = false
       for (const op of batch.ops) {
         if (op.type === "node.add" || op.type === "node.remove") {
@@ -494,7 +512,7 @@ export function useJazzCanvasSync(
 
     const uncertainSheetDeletes = new Map<string, SheetSubtreeCommand>()
     let sheetConfirmPending: ReturnType<typeof useToolConfirm.getState>["pending"] = null
-    const canDeleteSheet = () => !disposed && !accessClosed && !blocked && !positionFence &&
+    const canDeleteSheet = () => !disposed && !accessClosed && !blocked && !exclusiveDraftFence &&
       dirty.size === 0 && !busy && hydrated && navigator.onLine &&
       (snapshotRole === "owner" || snapshotRole === "member")
     const unregisterSheetDelete = installJazzSheetDeleteHandler(store, async (roots) => {

@@ -17,6 +17,7 @@ vi.mock('@/features/signin/hooks/auth', () => ({
 vi.mock('@/components/theme-provider', () => ({ ThemeProvider: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/features/board/style-provider', () => ({ StyleDefaultsProvider: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/components/ui/sonner', () => ({ Toaster: () => null }))
+vi.mock('@/features/user-settings/api/jazz-billing-scope',()=>({JazzBillingScopeProvider:({active,children}:{active:boolean;children:ReactNode})=><div data-billing-active={String(active)}>{children}</div>}))
 vi.mock('@/components/sidebar/app-sidebar', () => ({ AppSidebar: () => null }))
 vi.mock('@/components/sidebar/sidebar-label', () => ({ SidebarLabel: () => null }))
 vi.mock('@/platform', () => ({ isTauri: () => fixture.desktop }))
@@ -75,3 +76,9 @@ it.each(['/boards','/boards/example','/settings','/local/example','/chats'])(
     expect(web).not.toContain('window controls')
   },
 )
+
+it.each([["/boards/example",true],["/boards/example/sheets/1",true],["/boards",true],["/settings/billing",true],["/local/example",false],["/chats",false]] as const)("sets the verified entitlement scope on %s",(pathname,active)=>{
+  vi.stubEnv("VITE_DIM0_JAZZ_CANVAS","1")
+  fixture.pathname=pathname
+  expect(renderToStaticMarkup(<RootLayout/>)).toContain('data-billing-active="'+String(active)+'"')
+})

@@ -1,0 +1,138 @@
+{
+  "baseline": "e0195c6b924cccccbfbd2c63cec64e24f2d2984a",
+  "testedSource": "6a426f2be0de67b4d61682127ab97b0a4af5773f",
+  "testedTree": "da6f337db8393f0868cb3d877a1e9d70ed5c6db9",
+  "workers": 14,
+  "originalWorkers": 10,
+  "correctiveWorkers": 4,
+  "verifiedOutputInstances": 23,
+  "distinctFinalPaths": 16,
+  "nativeBuild": true,
+  "nativeUiQualified": false,
+  "continuousActivityPassed": true,
+  "continuousActivityTests": 4,
+  "fullIntegration": [
+    {
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "tests": 334,
+      "pass": 334,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    }
+  ],
+  "frontendFocused": {
+    "passed": 115,
+    "failed": 1,
+    "total": 116,
+    "failure": "Existing RU selector assertion; prior refused localization unchanged"
+  },
+  "logs": {
+    "cargo-preflight": {
+      "exit": 101,
+      "sha256": "1f8825fc6fe552d278d8498701084af607b377993fb8a177d5abf3e2f9c9fec0",
+      "bytes": 366
+    },
+    "cargo-fetch": {
+      "exit": 101,
+      "sha256": "638422a9196146694583296088f90b62862fb8c6aa16e32d4d77adcf008ad95a",
+      "bytes": 298
+    },
+    "cargo-corrected-fetch": {
+      "exit": 0,
+      "sha256": "993c163efdd3016e49b3cf46b6a57d193c575139b4b13f5ea88048af04d7b02a",
+      "bytes": 11331
+    },
+    "native-build-precompile-failure": {
+      "exit": 1,
+      "sha256": "df30600e0a92d6d4ef42697c72641bebeedf96055c9b2300bbac351741572bb4",
+      "bytes": 349
+    },
+    "native-build": {
+      "exit": 0,
+      "sha256": "1fe643918aa46e32b1dd1e651b320159d6bae9afed5a2732ff51b85e95621623",
+      "bytes": 116441
+    },
+    "native-probe-build": {
+      "exit": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "native-qa": {
+      "exit": null,
+      "sha256": "5f256636623eecb98cab9ec5ba1026fdbfbfa572cf45949a47a672dd6f67262e",
+      "bytes": 331
+    },
+    "activity-ui": {
+      "exit": 1,
+      "sha256": "508bb12116ba2745aaa74458ec64cc33ca1895f51b7bd972a60f2388c0f0f3d3",
+      "bytes": 119655
+    },
+    "activity-ui-r2": {
+      "exit": 1,
+      "sha256": "487bd463931f237bb3f38ee8e51b411ebc2222ca49923b2437448205722e6e0a",
+      "bytes": 3210
+    },
+    "activity-ui-r3": {
+      "exit": 0,
+      "sha256": "fd8acbc3dca297fd5678b052b53340eb41f027ab0c006d3ab15dc33205d20c39",
+      "bytes": 2275
+    },
+    "final-server-typecheck": {
+      "exit": 0,
+      "sha256": "8366207267355d3e3d5bf3bf6e8c94c5f93f6078c34f08973fa2b38cdda6cc92",
+      "bytes": 15
+    },
+    "final-integration": {
+      "exit": 0,
+      "sha256": "fc24bad02526a7c07d4b9010444656ef67ea6193d055b45baa85bb3cd524dc14",
+      "bytes": 127937
+    },
+    "frontend-focused": {
+      "exit": 1,
+      "sha256": "3bd5ab2f930c9a0d704bcf770fc51716f4c2fbbe94999a0b343f1e8ba7a91ed5",
+      "bytes": 10128
+    }
+  },
+  "hostedReadOnly": {
+    "openIssues": 23,
+    "216": {
+      "head": "97cc3c6b3d1d9672b4dc8af8ad180c35d43a6fc6",
+      "passed": 76,
+      "total": 76,
+      "state": "CLEAN"
+    },
+    "217": {
+      "head": "e7326d46ef260717c384f8957f5775c5f9e8e614",
+      "passed": 71,
+      "total": 71,
+      "state": "CLEAN"
+    },
+    "218": {
+      "head": "c8223e22c01c294532201427d327a9b3e0e37089",
+      "passed": 70,
+      "total": 71,
+      "state": "UNSTABLE"
+    }
+  },
+  "push": false,
+  "merge": false,
+  "issueClosed": false,
+  "newGrant": false,
+  "permissionsChanged": false,
+  "productionProfileAccessed": false,
+  "realBillingOrDeletion": false
+}

@@ -1,0 +1,44 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-revision-service",
+      "exit": 0,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/src/canvas-note-revisions.ts",
+          "sha256": "ec52029339ea62366f4fbafa1e8b1b4556cd7b2c707b9b35772f78bd970c7a8e"
+        }
+      ]
+    },
+    {
+      "name": "02-contract-copy",
+      "exit": 0,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/src/canvas-entity-service.ts",
+          "sha256": "dabeb3a324714933600b3adad6c56748df83af2a651f67919de1d4ffd96dea9f"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/private-mcp.ts",
+          "sha256": "d48044084d702d85464fe6fa4bb2c39c389525bb7f35bdea8d2c170b52124ce8"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/board-tools.ts",
+          "sha256": "c46dba1e9ee0507c428d707ed33939411b3872c32aad2e04eb97b7938147984e"
+        }
+      ]
+    },
+    {
+      "name": "03-nested-folder-regression",
+      "exit": 0,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/canvas-note-revisions.test.mjs",
+          "sha256": "173d42fc46cbbd411a2eec9e0d1df4cf05e158a7ef59aeb81ac5fb1705761c67"
+        }
+      ]
+    }
+  ]
+}

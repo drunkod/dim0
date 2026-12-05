@@ -1,0 +1,14 @@
+{
+  "task_id": "wave91-pr218-03",
+  "base_revision": "c8223e22c01c294532201427d327a9b3e0e37089",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/typed-view-migration.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "a8b14811ae7773d2bf7292428a213bcf5d3af5330e59c3cebbd44033ac418b69",
+      "expected_sha256": "6bb7a841b27ccd6c556a171cb9fa2ee052b26e747b1cf7053453681ee5435a5e",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

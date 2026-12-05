@@ -1,0 +1,75 @@
+{
+  "baseline": "3afaf5b626452ef53d8d3a28e15399e1bff285cc",
+  "initialSource": "8a4b90651278bd1858b60fa01a9dd14ab0a1abd0",
+  "initialTree": "19d6fdce4b61f38f54c860cabba66fd7e2588693",
+  "frontendPin": "eea21c4aec77a0cf1572b60ca3702ebb9abd780b",
+  "frontendTree": "e6ae59f38604f35b4ff58072f343d10fde113e1a",
+  "integrationPin": "69d0335444f5714507170d1dccd849f72f47a946",
+  "integrationTree": "758fe544ea29cfb111bd2787a7240cde33e8d11b",
+  "finalBrowserSource": "1b2624728f8ae1f8c6efa51b956fadcbc8f9e83c",
+  "finalBrowserTree": "e7bc964dd2b446216338ab8163d17564f3476e58",
+  "integrationInputsUnchangedAtFinal": true,
+  "changesAfterIntegrationPin": [
+    "docs/migration/wave80/evidence/verified-workers.json",
+    "docs/migration/wave80/handoffs/13-manual-title-readback.md",
+    "docs/migration/wave80/handoffs/13-manual-title-readback.sha256",
+    "integrations/patchboard/apps/web/test/helpers/wave80-observation-mode-proof.mjs"
+  ],
+  "exitCodes": {
+    "reconciled-migrations": 0,
+    "focused-server": 0,
+    "server-typecheck": 0,
+    "fixture-typecheck": 0,
+    "frontend-typecheck-final": 0,
+    "frontend-lint-final": 0,
+    "frontend-tests-final": 1,
+    "helium": 1,
+    "helium-final": 1,
+    "full-integration": 1,
+    "full-integration-final": 0
+  },
+  "firstIntegration": {
+    "passed": [
+      2,
+      329
+    ],
+    "failed": [
+      0,
+      2
+    ],
+    "error": "WORKER_BARRIER_TIMEOUT in preexisting grant-write-drain-workers fixture, parent suite also counted failed, MCP stage not reached",
+    "logSha256": "2a97fd49144a53d1dea268d6f91868bb1e14f33aeff1edb9afb3c7b46341b7c0"
+  },
+  "repeatedIntegration": {
+    "passed": [
+      2,
+      331,
+      6
+    ],
+    "failed": [
+      0,
+      0,
+      0
+    ],
+    "totalPassed": 339,
+    "exit": 0,
+    "logSha256": "e8acade985c095944a0933b50cb99378d1171bcbbd2cadef2a3479d67e7749da"
+  },
+  "focusedFrontend": {
+    "passed": 111,
+    "failed": 1,
+    "failure": "missing Russian localization retained as failing assertion",
+    "typescriptExit": 0,
+    "eslintExit": 0
+  },
+  "executorLaunches": 14,
+  "verifiedExecutors": 12,
+  "blockedPacket": "04-english-russian-copy",
+  "verifiedOutputInstances": 17,
+  "distinctFinalPaths": 14,
+  "blockedPacketAttempts": 2,
+  "productionServerChanged": false,
+  "flagDefaultOff": true,
+  "localizationComplete": false,
+  "publicationApproved": false
+}

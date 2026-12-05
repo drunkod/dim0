@@ -345,3 +345,58 @@ test("empty root folder restore refuses dangling references and a full folder la
     assert.equal((await server.db.all(app.canvasEntities.where({boardId,deleted:false}))).length,10);
   }finally{await server.close();await rm(path,{recursive:true,force:true})}
 });
+
+// Wave 73: same service and real disposable store; no external client or account.
+for(const scenario of ["restart","parent-edited","parent-recreated","full-layer"])test("empty nested folder restore: "+scenario,async()=>{
+  const path=await mkdtemp(join(tmpdir(),"dim0-nested-folder-revision-"));
+  const open=()=>createJazz({app,permissions:privatePermissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  let server=await open();
+  const boardId=uid(),actorId=uid(),viewer=uid(),parentId=uid(),id=uid(),childId=uid(),peerId=uid();
+  const folder=(key,extra={})=>({id:key,graphUid:boardId,type:"note",version:1,label:{markdown:"Saved folder"},style:{type:"folder",groupIds:[]},properties:{nodePosition:{type:"position",position:{x:12,y:34}},nodeSize:{type:"size",size:{width:170,height:180}}},...extra});
+  const create=payload=>createCanvasEntity(server.db,{boardId,actorId,kind:"node",payload});
+  const get=key=>getCanvasEntity(server.db,boardId,viewer,key);
+  const remove=(key,expectedVersion)=>deleteCanvasEntity(server.db,{boardId,actorId,id:key,expectedVersion});
+  const restore=(expectedVersion=2,requestId=uid(),actor=actorId)=>restoreLatestNoteRevision(server.db,{boardId,actorId:actor,id,expectedVersion,requestId});
+  const snap=async()=>Promise.all([app.canvasEntities,app.canvasNoteRevisionHeads,app.canvasNoteRevisions,app.canvasNoteRestoreReceipts].map(async table=>(await server.db.all(table.where({boardId}))).sort((a,b)=>a.id.localeCompare(b.id))));
+  try{
+    await server.db.insert(app.boards,{title:"Nested folder revisions",ownerId:actorId},{id:boardId}).wait({tier:"global"});
+    await server.db.insert(app.boardMembers,{boardId,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    const parent=await create(folder(parentId)),peer=await create(folder(peerId));
+    const original=await create(folder(id,{parentId}));
+    await create({...folder(childId,{parentId:id}),style:{type:"rectangle"}});
+    const beforeDelete=await snap();
+    await assert.rejects(()=>remove(id,1),/FOLDER_NOT_EMPTY/);assert.deepEqual(await snap(),beforeDelete);
+    await remove(childId,1);
+    await remove(id,1);assert.equal(await get(id),null);assert.deepEqual(await get(parentId),parent);
+    const anchor=await server.db.one(app.canvasNoteRevisionHeads.where({id:parentId}));
+    assert.equal(anchor?.lastVersion,1);assert.equal(anchor.deleted,false);
+    const tomb=await server.db.one(app.canvasEntities.where({id}));assert.equal(tomb?.deleted,true);assert.equal(tomb.version,2);
+    assert.deepEqual(tomb.payload,original.payload);
+    const revisions=await server.db.all(app.canvasNoteRevisions.where({boardId,entityId:id}));
+    assert.equal(revisions.length,1);assert.equal(revisions[0].snapshot.kind,"empty-nested-folder-deletion-v1");
+    assert.equal(revisions[0].snapshot.parent.id,parentId);
+    if(scenario==="parent-edited"){
+      await updateCanvasEntity(server.db,{boardId,actorId,id:parentId,expectedVersion:1,payload:{...parent.payload,label:{markdown:"Changed parent"}}});
+      const before=await snap();await assert.rejects(()=>restore(),CanvasConflict);assert.deepEqual(await snap(),before);
+    }else if(scenario==="parent-recreated"){
+      await remove(parentId,1);
+      const recreated=await create(folder(parentId));assert.equal(recreated.version,3);
+      const before=await snap();await assert.rejects(()=>restore(),CanvasConflict);assert.deepEqual(await snap(),before);
+    }else if(scenario==="full-layer"){
+      for(let i=0;i<10;i++)await create(folder(uid(),{parentId}));
+      const before=await snap();await assert.rejects(()=>restore(),/Maximum folders per layer reached/);assert.deepEqual(await snap(),before);
+    }else{
+      const before=await snap();await assert.rejects(()=>restore(1),CanvasConflict);
+      await assert.rejects(()=>restore(2,uid(),viewer),CanvasPermissionDenied);assert.deepEqual(await snap(),before);
+      await server.close();server=await open();
+      const requestId=uid(),result=await restore(2,requestId);
+      assert.equal(result.replayed,false);assert.equal(result.entity.id,id);assert.equal(result.entity.version,3);
+      assert.equal(result.entity.updatedBy,actorId);assert.deepEqual(result.entity.payload,{...original.payload,version:3});
+      assert.deepEqual(await get(id),result.entity);assert.deepEqual(await get(parentId),parent);
+      const restored=await snap();
+      assert.deepEqual(await restore(2,requestId),{...result,replayed:true});
+      await assert.rejects(()=>restore(),CanvasConflict);assert.deepEqual(await snap(),restored);
+    }
+    assert.deepEqual(await get(peerId),peer);
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
+});

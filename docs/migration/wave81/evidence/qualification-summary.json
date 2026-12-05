@@ -1,0 +1,120 @@
+{
+  "baseline": "7bf8237b35faec72e8136a383c3dea86a9d6d6e4",
+  "source": "1084f6c21eaa59255472e22606d07d3efb396221",
+  "tree": "725e47bcff59712859ca854e5e3b671e474cf904",
+  "workerLaunches": 10,
+  "verifiedExecutors": 10,
+  "verifiedDistinctFiles": 23,
+  "runs": {
+    "focused-server": {
+      "exit": 0,
+      "logSha256": "ae03346bf9d28597d2ae24046547c6160c59ee5b40cdee1cdd7000c88030ebe1"
+    },
+    "server-typecheck": {
+      "exit": 0,
+      "logSha256": "8366207267355d3e3d5bf3bf6e8c94c5f93f6078c34f08973fa2b38cdda6cc92"
+    },
+    "frontend-typecheck": {
+      "exit": 0,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "frontend-lint": {
+      "exit": 0,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "frontend-tests": {
+      "exit": 1,
+      "logSha256": "5fed0c1d94a083ffb4cb6367dcace31cbb21f75d28937a442694fba6f71d9b10"
+    },
+    "helium": {
+      "exit": 0,
+      "logSha256": "7eda934045af72530c57cbd39182d178cde136d047246c3b6cb3b6d962b2eb15"
+    },
+    "full-integration": {
+      "exit": 0,
+      "logSha256": "12135385741eddea3f7def55fb96ec1ed5c86e24d4354dd4c24b474c9e3da24e"
+    }
+  },
+  "focusedServer": {
+    "passed": 8,
+    "total": 8
+  },
+  "frontend": {
+    "passed": 115,
+    "total": 116,
+    "newTestsPassed": 4,
+    "knownFailure": "Wave80 Russian selector localization, unchanged"
+  },
+  "requiredIntegration": {
+    "groups": {
+      "schema": {
+        "tests": 2,
+        "passed": 2,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "server": {
+        "tests": 334,
+        "passed": 334,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "mcp": {
+        "tests": 6,
+        "passed": 6,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    "passed": 342,
+    "total": 342
+  },
+  "browser": {
+    "viewportCases": 2,
+    "language": "en",
+    "builds": 1,
+    "screenshots": 6,
+    "actualInitialRoute": true,
+    "controlledActivity": true,
+    "externalOAuthClient": false,
+    "liveModelProvider": false,
+    "russianQualified": false
+  },
+  "flags": {
+    "PATCHBOARD_MCP_OBSERVE": "1",
+    "VITE_SASHAI_MCP_OBSERVE": "1",
+    "VITE_SASHAI_MCP_ACTIVITY": "1",
+    "defaultOff": true,
+    "loopbackOnly": true
+  },
+  "limitations": [
+    "Only prepared create_canvas_entity/update_canvas_entity",
+    "Single-process bounded in-memory tracker",
+    "Independent external OAuth client acceptance pending",
+    "Russian localization packet remains refused; no retry or alternate write",
+    "No full #81/#49 closure"
+  ],
+  "queue": {
+    "openIssues": 23,
+    "pr216": "76/76",
+    "pr217": "71/71",
+    "pr218": "70/71",
+    "correction": "b591069652bea300be3241ed78fadba0a2c1c583",
+    "priorWave80MigrationProof": "3/3; not rerun this wave"
+  },
+  "guardrails": {
+    "push": false,
+    "merge": false,
+    "issueClose": false,
+    "newGrant": false,
+    "realBilling": false,
+    "realCustomerData": false,
+    "realDeletion": false,
+    "securityOrPermissionSettingsChanged": false,
+    "productionConfigChanged": false,
+    "restrictedDiffEmpty": true
+  }
+}

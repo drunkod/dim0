@@ -1,0 +1,212 @@
+{
+  "boardId": "01a24396-6bd3-7ec0-82ff-d2e659d165f0",
+  "actualInitialRoute": {
+    "board_id": "01a24396-6bd3-7ec0-82ff-d2e659d165f0",
+    "epoch": "ec6985ee-53b4-4e2b-8073-d5ae9771f131",
+    "seq": 1,
+    "status": "unknown",
+    "active_count": 0
+  },
+  "results": [
+    {
+      "width": 1440,
+      "height": 900,
+      "geometry": {
+        "boxes": {
+          "mode": {
+            "x": 431,
+            "y": 776.5,
+            "width": 578,
+            "height": 42
+          },
+          "status": {
+            "x": 577.546875,
+            "y": 789,
+            "width": 209.5390625,
+            "height": 16.5
+          },
+          "ask": {
+            "x": 539,
+            "y": 831.5,
+            "width": 351.140625,
+            "height": 28
+          },
+          "send": {
+            "x": 898.140625,
+            "y": 835.5,
+            "width": 24.859375,
+            "height": 20
+          },
+          "summary": {
+            "x": 12,
+            "y": 828,
+            "width": 112.4140625,
+            "height": 20
+          },
+          "disclaimer": {
+            "x": 430,
+            "y": 879.5,
+            "width": 580,
+            "height": 16.5
+          }
+        },
+        "pointerOpened": true,
+        "insideViewport": true,
+        "noOverlap": true
+      },
+      "drawerGeometry": {
+        "boxes": {
+          "mode": {
+            "x": 962.1992797851562,
+            "y": 715.5,
+            "width": 466.99993896484375,
+            "height": 42
+          },
+          "status": {
+            "x": 1108.74609375,
+            "y": 728,
+            "width": 209.5390625,
+            "height": 16.5
+          },
+          "ask": {
+            "x": 1035.19921875,
+            "y": 770.5,
+            "width": 381,
+            "height": 24
+          },
+          "send": {
+            "x": 1380.19921875,
+            "y": 802.5,
+            "width": 36,
+            "height": 36
+          },
+          "summary": null,
+          "disclaimer": null
+        },
+        "pointerOpened": null,
+        "insideViewport": true,
+        "noOverlap": true
+      },
+      "keyboardFocus": true,
+      "draftPreserved": true,
+      "historyPreserved": true,
+      "staleUnknown": true,
+      "restartFresh": true,
+      "blockedModelCalls": 0,
+      "afterReturnModelCalls": 1,
+      "pollAfterReturn": 0
+    },
+    {
+      "width": 430,
+      "height": 756,
+      "geometry": {
+        "boxes": {
+          "mode": {
+            "x": 9,
+            "y": 540.5,
+            "width": 412,
+            "height": 42
+          },
+          "status": {
+            "x": 155.546875,
+            "y": 553,
+            "width": 209.5390625,
+            "height": 16.5
+          },
+          "ask": {
+            "x": 117,
+            "y": 595.5,
+            "width": 185.140625,
+            "height": 28
+          },
+          "send": {
+            "x": 310.140625,
+            "y": 599.5,
+            "width": 24.859375,
+            "height": 20
+          },
+          "summary": {
+            "x": 12,
+            "y": 684,
+            "width": 112.4140625,
+            "height": 20
+          },
+          "disclaimer": {
+            "x": 8,
+            "y": 643.5,
+            "width": 414,
+            "height": 16.5
+          }
+        },
+        "pointerOpened": true,
+        "insideViewport": true,
+        "noOverlap": true
+      },
+      "drawerGeometry": {
+        "boxes": {
+          "mode": {
+            "x": 22.408512115478516,
+            "y": 571.5,
+            "width": 396.99999618530273,
+            "height": 42
+          },
+          "status": {
+            "x": 168.95538330078125,
+            "y": 584,
+            "width": 209.5390625,
+            "height": 16.5
+          },
+          "ask": {
+            "x": 95.40851593017578,
+            "y": 626.5,
+            "width": 310.99999237060547,
+            "height": 24
+          },
+          "send": {
+            "x": 370.40850830078125,
+            "y": 658.5,
+            "width": 36,
+            "height": 36
+          },
+          "summary": null,
+          "disclaimer": null
+        },
+        "pointerOpened": null,
+        "insideViewport": true,
+        "noOverlap": true
+      },
+      "keyboardFocus": true,
+      "draftPreserved": true,
+      "historyPreserved": true,
+      "staleUnknown": true,
+      "restartFresh": true,
+      "blockedModelCalls": 0,
+      "afterReturnModelCalls": 1,
+      "pollAfterReturn": 0
+    }
+  ],
+  "modelCalls": [
+    {
+      "question": "Wave81 seed history",
+      "answer": "Wave81 controlled answer 1",
+      "runId": "f7c2e54f-65e6-4a90-a42d-fb37ba31337b"
+    },
+    {
+      "question": "Wave81 1440 preserved draft",
+      "answer": "Wave81 controlled answer 2",
+      "runId": "2af10eda-5fb4-443b-9da7-624e593cb709"
+    },
+    {
+      "question": "Wave81 430 preserved draft",
+      "answer": "Wave81 controlled answer 3",
+      "runId": "d8dbaa6a-221b-499c-a6be-4e173d357899"
+    }
+  ],
+  "statusRequests": 20,
+  "pollAfterNavigation": 0,
+  "controlledActivity": true,
+  "liveProvider": false,
+  "externalClient": false,
+  "newGrant": false,
+  "russianQualified": false
+}

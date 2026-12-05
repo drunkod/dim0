@@ -7,7 +7,8 @@ import type {JazzIdentity} from "@/features/board/jazz/jazz-auth-client"
 import type {JazzNewsletter} from "../api/jazz-newsletters"
 import {newsletterDestinations,type NewsletterExportContext} from "../api/jazz-newsletter-export-scope"
 import {newsletterNoteLimit,saveNewsletterNote} from "../api/jazz-newsletter-note"
-import {mapifyNewsletter,newsletterMapifyAvailable} from "../api/jazz-newsletter-mapify"
+import {mapifyNewsletter,newsletterMapifyAvailable,newsletterMapifyUnavailableMessage} from "../api/jazz-newsletter-mapify"
+import {useJazzManagedModels} from "@/features/agent/jazz/use-jazz-managed-models"
 
 type Kind="Notify"|"Mapify"
 export function NewsletterBoardActions({identity,issue,disabled=false}:{identity:JazzIdentity;issue:JazzNewsletter;disabled?:boolean}){
@@ -31,7 +32,8 @@ function DestinationDialog({identity,issue,kind,onClose,onDone}:{identity:JazzId
     return()=>{alive.current=false}
   },[identity])
   const context:NewsletterExportContext={identity,issue,boardId:board,active:()=>alive.current}
-  const unavailable=kind==="Mapify"&&!!board&&!newsletterMapifyAvailable(context)
+  const managedCaps=useJazzManagedModels(kind==="Mapify"?{subjectId:identity.id,accountId:identity.accountId}:null)
+  const unavailable=kind==="Mapify"&&!!board&&!newsletterMapifyAvailable(context,managedCaps)
   const tooLarge=kind==="Notify"&&(issue.content?.markdown?.length??0)>newsletterNoteLimit
   const close=()=>{if(!working.current)onClose()}
   const submit=async()=>{
@@ -59,7 +61,7 @@ function DestinationDialog({identity,issue,kind,onClose,onDone}:{identity:JazzId
         </label>
         {!boards.length&&<p role="status">{t("No writable boards available")}</p>}
       </>}
-      {unavailable&&<p role="status" className="text-sm text-muted-foreground">{t("Mapify requires a configured model with a remembered provider key on this device.")}</p>}
+      {unavailable&&<p role="status" className="text-sm text-muted-foreground">{t(newsletterMapifyUnavailableMessage(context))}</p>}
       {tooLarge&&<p role="alert" className="text-sm text-destructive">{t("Newsletter exceeds the supported note size")}</p>}
       {error&&<p role="alert" className="text-sm text-destructive">{t(error)}</p>}
       <DialogFooter>

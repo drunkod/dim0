@@ -1,0 +1,3 @@
+# Configured provider readiness
+
+Presence-only inspection: PATCHBOARD_NEWSFEED_PIPELINE_TOKEN, PATCHBOARD_NEWSFEED_PIPELINE_URL, OPENAI_API_KEY and OPENROUTER_API_KEY absent in the inspected process environment. Mapify's device-specific model settings not inspected; no authorized test provider was supplied. No live newsletter or map generated, no real provider call. Reuse [Wave 69 provider evidence](https://github.com/drunkod/dim0/blob/c8223e22/docs/migration/wave69/129-provider-qualification.md) and [Wave 68 Python adapter evidence](https://github.com/drunkod/dim0/blob/e7326d46/docs/migration/wave68/acceptance.md); do not count controlled evidence as live inference.

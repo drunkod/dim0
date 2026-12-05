@@ -1,0 +1,24 @@
+{
+  "subscriptionId": "bb254941dcd24a94b313880a42f33d6b",
+  "issueId": "c86ce2181609626680a2fb97881ba6ba",
+  "boardId": "01a24341-74f2-7ee0-916c-b28b17065814",
+  "createdIds": [
+    "1733e0a0-a51e-4a9e-9449-ab507e7fc637",
+    "783e2869-8e1b-4f88-9823-d5d982682a3d",
+    "bf2e7884-f12e-4eb1-ab32-ab4723501a5f"
+  ],
+  "exactArticle": true,
+  "selectedWritableBoard": true,
+  "canceledNoWrite": true,
+  "unconfiguredNoWrite": true,
+  "onePlanningCall": true,
+  "lostResponseReplay": true,
+  "replayWithoutManagedAvailability": true,
+  "identicalRequest": true,
+  "noDuplicates": true,
+  "unrelatedBoardUnchanged": true,
+  "controlledNewsletterPipeline": true,
+  "controlledModelTransport": true,
+  "liveProvider": false,
+  "independentExternalMcp": false
+}

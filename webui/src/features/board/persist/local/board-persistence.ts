@@ -21,11 +21,12 @@ import type { BoardContent } from "@/features/board/model"
 import { contentToScene, emptyContent, readContent } from "./codec"
 import { pruneDanglingEdges } from "./integrity"
 import { IndexedDbEngine } from "./indexeddb-engine"
-import type { StorageEngine, Collection } from "./engine"
+import type { StorageEngine, Collection, Txn } from "./engine"
 import { readAdoptionDocuments, type AdoptionDocument } from "./adoption-documents"
 import type { SnapshotRecord, OplogRecord } from "./idb"
 import type { ChunkRecord, DocumentRecord } from "./idb"
-import { asNodeId } from "@canvas-harness/core"
+import { asNodeId, asBatchId } from "@canvas-harness/core"
+import { planLocalNoteMove,planLocalNoteMoves, type LocalNoteMovePlan, type LocalMoveJournal } from "./local-note-move-plan"
 
 
 export type BoardPersistenceOptions = { engine?: StorageEngine; dbName?: string; debounceMs?: number }
@@ -45,6 +46,65 @@ export class BoardPersistence {
 
   /** Report whether this persistence instance owns the requested board. */
   belongsToBoard(boardId: string): boolean { return this.boardId === boardId }
+
+  /** Materialize the exact writable local snapshot inside the caller's
+   * transaction. Never accept relay ops or adopted/tombstoned metadata. */
+  private async localMoveSnapshot(tx:Txn){
+    const meta=await tx.get<{kind?:string;jazzAdoptedAccountId?:string;deletedAt?:number}>("boards",this.boardId)
+    if(!meta||meta.kind!=="local-only"||meta.deletedAt!==undefined||meta.jazzAdoptedAccountId)throw new Error("Local board is no longer writable")
+    const snap=await tx.get<SnapshotRecord>("snapshots",this.boardId)
+    const baseSeq=snap?.seq??0
+    const tail=await tx.list<OplogRecord>("oplog",{range:{lower:[this.boardId,baseSeq],upper:[this.boardId,Number.MAX_SAFE_INTEGER],lowerOpen:true}})
+    const ordered=tail.slice().sort((a,b)=>a.seq-b.seq)
+    if(ordered.some(row=>row.serverSeq!==undefined||row.boardId!==this.boardId))throw new Error("Local board has relay operations")
+    const scene=createCanvasStore({initial:contentToScene(snap?.content??emptyContent())})
+    for(const row of ordered)scene.applyBatch({...row.batch,origin:"remote"})
+    const content=ordered.length?readContent(scene):snap?.content??emptyContent()
+    const seq=ordered.at(-1)?.seq??baseSeq
+    const metaSync=await tx.get<{jazzAdoption?:LocalMoveJournal}>("sync_meta",this.boardId)
+    return {content,seq,journal:metaSync?.jazzAdoption}
+  }
+
+  async previewLocalNoteMove(sourceId:string,noteId:string,destinationId?:string):Promise<LocalNoteMovePlan>{
+    await this.flush()
+    return this.requireEngine().tx(["boards","snapshots","oplog","sync_meta"],async tx=>{
+      const {content,seq,journal}=await this.localMoveSnapshot(tx)
+      return planLocalNoteMove(content,this.boardId,sourceId,noteId,seq,journal,destinationId)
+    })
+  }
+
+  async previewLocalNoteMoves(sourceId:string,noteId:string):Promise<LocalNoteMovePlan[]>{
+    await this.flush()
+    return this.requireEngine().tx(["boards","snapshots","oplog","sync_meta"],async tx=>{
+      const {content,seq,journal}=await this.localMoveSnapshot(tx)
+      return planLocalNoteMoves(content,this.boardId,sourceId,noteId,seq,journal)
+    })
+  }
+
+  /** Queue before any await, so the existing HarnessCanvas writer fence
+   * cannot release until this exact local operation has finished. */
+  commitLocalNoteMove(plan:LocalNoteMovePlan,clientId:OpBatch["clientId"],beforeCommit:()=>void):Promise<void>{
+    if(plan.boardId!==this.boardId) return Promise.reject(new Error("Local move board mismatch"))
+    const engine=this.requireEngine()
+    const run=this.flush().then(async()=>{
+      const result=await engine.tx(["boards","snapshots","oplog","sync_meta"],async tx=>{
+        const current=await this.localMoveSnapshot(tx)
+        const exact=planLocalNoteMove(current.content,this.boardId,plan.sourceId,plan.noteId,current.seq,current.journal,plan.destinationId)
+        if(JSON.stringify(exact)!==JSON.stringify(plan)||this.pending.length)throw new Error("Local board changed; review the move again")
+        const node=current.content.nodes.find(row=>String(row.id)===plan.noteId)
+        if(!node||!node.data)throw new Error("Local note unavailable")
+        const batch:OpBatch={id:asBatchId(crypto.randomUUID()),clientId,ts:Date.now(),origin:"history",
+          ops:[{type:"node.update",id:asNodeId(plan.noteId),patch:{data:{...node.data,parentId:plan.destinationId}},prev:{data:node.data}}]}
+        const seq=plan.seq+1
+        beforeCommit()
+        await tx.put<OplogRecord>("oplog",{boardId:this.boardId,seq,batch})
+        return {seq,batch}
+      })
+      this.seq=Math.max(this.seq,result.seq);this.seen.add(result.batch.id)
+    })
+    this.queue=run
+    return run
+  }
 
   /** Atomically commit imported document data and its validated canvas op. */
   async commitDocumentImport(doc: DocumentRecord, chunks: ChunkRecord[], expectedExistingId: string | null, batch: OpBatch | null): Promise<void> {

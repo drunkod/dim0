@@ -1,0 +1,14 @@
+{
+  "task_id": "wave90-downgrade-geometry-01",
+  "base_revision": "c5da1183349a44aff9c3e05f10d2876a7772832c",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave89-ordered-sequence-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "35778db6d08d794a9b44eb06a271bc7831c008543edd6912ea38394abf7ff2ad",
+      "expected_sha256": "7237d3d55282f00038e3434473ce1c039a785224a44b2a3d793e7381040e33f9",
+      "mode": "100644"
+    }
+  ],
+  "deletions": []
+}

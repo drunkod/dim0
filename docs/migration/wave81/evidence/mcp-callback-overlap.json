@@ -1,0 +1,30 @@
+{
+  "active": [
+    1,
+    2,
+    1,
+    0
+  ],
+  "leaseCounts": [
+    1,
+    2,
+    1,
+    0
+  ],
+  "created": {
+    "id": "cbce3f39-c327-40dd-9d00-528e9379f76e",
+    "board_id": "a964223b-a408-44ce-a745-616e0df3dc16",
+    "version": 1
+  },
+  "updated": {
+    "id": "0b94ba4c-1ed7-4745-8d6f-f4e07c2c1f06",
+    "board_id": "a964223b-a408-44ce-a745-616e0df3dc16",
+    "version": 2
+  },
+  "actorVerified": true,
+  "otherBoardUnknown": true,
+  "actualRegisteredCallbacks": true,
+  "realJazz": true,
+  "externalOAuth": false,
+  "newGrant": false
+}

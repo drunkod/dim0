@@ -1,0 +1,5 @@
+# Local qualification plan
+
+Use only the verified candidate tree and the existing disposable test harness. No external billing/provider calls or production account deletion. First compare the four exact delivery source blobs and record the full candidate tree. Run the existing Jazz integration suite with the three corrected migration fixtures and the new crash regression; use the existing Vite production browser build once for the nested quota toolbar journey in installed Helium. Check full frontend typecheck separately and preserve exact diagnostics. Run focused frontend quota, account-switch context, and canvas readiness tests. Do not remove any existing test gate. Record exact results rather than infer a successful release.
+
+The combined external OAuth/MCP, mixed-client and real passkey account-switch packet was stopped before the device. Do not execute it through another route. The existing account-switch scope regression can still run unchanged as part of focused validation. Browser quota toolbar uses only the existing disposable account harness, nested seed and native gesture, not a new account-switch or OAuth operation.

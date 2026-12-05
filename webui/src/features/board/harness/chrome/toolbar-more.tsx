@@ -22,6 +22,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { nodeLimitFor } from "@/features/board/lib/board-limit"
+import {useJazzBilling} from "@/features/user-settings/api/jazz-billing-context"
+import {jazzNodeLimitForScope} from "@/features/board/lib/jazz-node-limit"
+import type {JazzQuotaNodeType} from "../../../../../../integrations/patchboard/packages/jazz-schema/document-plan-limit"
 import { cn } from "@/lib/utils"
 import { useAppStore } from "@/store"
 import { useCopy } from "@/i18n"
@@ -59,22 +62,29 @@ const NodeLimitBadge = ({ count, limit }: { count: number; limit: number | null 
  * and the always-mounted toolbar never re-renders on canvas changes.
  */
 const MoreMenuItems = ({
+  local,
   localUpload,
   upload,
 }: {
+  local: boolean
   localUpload: boolean
   upload: LocalDocUpload
 }) => {
   const { t } = useCopy()
   const store = useCanvasStore()
   const userPlan = useAppStore((s) => s.userPlan)
+  const billing=useJazzBilling()
+  const paidLimit=(type:JazzQuotaNodeType)=>import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"
+    ? jazzNodeLimitForScope(type,billing,local) : nodeLimitFor(type,userPlan)
   const setTool = useBoardAppStore((s) => s.setTool)
   const setChromeDialog = useBoardAppStore((s) => s.setChromeDialog)
 
   const folderCount = useNodeTypeCount(store, "folder")
-  const documentCount = useNodeTypeCount(store, "document")
-  const codeSandboxCount = useNodeTypeCount(store, "code-sandbox")
-  const appletCount = useNodeTypeCount(store, "applet")
+  const outside=useBoardAppStore(s=>s.jazzQuotaOutside)
+  const extra=(type:JazzQuotaNodeType)=>import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"&&!local?(outside?.[type]??0):0
+  const documentCount = useNodeTypeCount(store, "document")+extra("document")
+  const codeSandboxCount = useNodeTypeCount(store, "code-sandbox")+extra("code-sandbox")
+  const appletCount = useNodeTypeCount(store, "applet")+extra("applet")
 
   return (
     <>
@@ -104,17 +114,17 @@ const MoreMenuItems = ({
       >
         <DocumentFileIcon className="size-4 shrink-0" />
         <span>{t("Document")}</span>
-        <NodeLimitBadge count={documentCount} limit={nodeLimitFor("document", userPlan)} />
+        <NodeLimitBadge count={documentCount} limit={paidLimit("document")} />
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => setTool("code-sandbox")} className="gap-2 text-sm">
         <CodeFileIcon className="size-4 shrink-0" />
         <span>{t("Code sandbox")}</span>
-        <NodeLimitBadge count={codeSandboxCount} limit={nodeLimitFor("code-sandbox", userPlan)} />
+        <NodeLimitBadge count={codeSandboxCount} limit={paidLimit("code-sandbox")} />
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => setTool("applet")} className="gap-2 text-sm">
         <ChartLineIcon className="size-4 shrink-0" />
         <span>{t("Applet")}</span>
-        <NodeLimitBadge count={appletCount} limit={nodeLimitFor("applet", userPlan)} />
+        <NodeLimitBadge count={appletCount} limit={paidLimit("applet")} />
       </DropdownMenuItem>
     </>
   )
@@ -168,7 +178,7 @@ export function HarnessToolbarMore({ local = false }: { local?: boolean } = {}) 
           sideOffset={8}
           className="min-w-[190px]"
         >
-          <MoreMenuItems localUpload={localUpload} upload={upload} />
+          <MoreMenuItems local={local} localUpload={localUpload} upload={upload} />
         </DropdownMenuContent>
       </DropdownMenu>
 

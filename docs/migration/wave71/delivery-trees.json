@@ -1,0 +1,30 @@
+{
+  "heads": {
+    "main": "18fadff17b55796a1e0dfd17c837162170fccdd8",
+    "216": "97cc3c6b3d1d9672b4dc8af8ad180c35d43a6fc6",
+    "217": "e7326d46ef260717c384f8957f5775c5f9e8e614",
+    "218": "c8223e22c01c294532201427d327a9b3e0e37089",
+    "migrationCorrection": "b591069652bea300be3241ed78fadba0a2c1c583",
+    "wave70": "8f166fcf7def8a54b53fd064f7f3dc15d6155ea8"
+  },
+  "trees": {
+    "18fadff17b55796a1e0dfd17c837162170fccdd8": "9579532a5205759b37284a3d09e0d7873e45e41f",
+    "97cc3c6b3d1d9672b4dc8af8ad180c35d43a6fc6": "5f2c5446fb20b5b25ac135c13cc562b7e513a51a",
+    "e7326d46ef260717c384f8957f5775c5f9e8e614": "a061d61e28ed95d05edb17650dc80bfff3768289",
+    "c8223e22c01c294532201427d327a9b3e0e37089": "c1bd36f46e59a0fff8616571b2cf8b517bd05d73",
+    "b591069652bea300be3241ed78fadba0a2c1c583": "6ecac08e7d3c25b88f9bd4139a6ab01fb600ac80",
+    "8f166fcf7def8a54b53fd064f7f3dc15d6155ea8": "6c3b0acd8101f2d9fe7d51cace9b680c0cb5cbda"
+  },
+  "expectedReconciledTrees": {
+    "217": "626764ee64ee5c93eab56a9d1791a72426b55491",
+    "218_with_fix": "3e9c6ba6bc93fc26e71ffd7ce040f7879c14a271",
+    "wave70_with_delivery": "6ff4e5316f3ddeaa582312b839fe5f8f05b8b9e1"
+  },
+  "adapter": "backend/topix/agents/newsfeed/jazz_service.py",
+  "correctionPaths": [
+    "integrations/patchboard/apps/server/test/typed-catalog-migration.test.mjs",
+    "integrations/patchboard/apps/server/test/typed-record-migration.test.mjs",
+    "integrations/patchboard/apps/server/test/typed-view-migration.test.mjs"
+  ],
+  "remoteMutations": false
+}

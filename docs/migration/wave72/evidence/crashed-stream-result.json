@@ -1,0 +1,12 @@
+{
+  "exactLease": "c9dc5709-865a-4662-a61f-b6bce27b977a",
+  "workerId": "00bf08bf-6aaf-46aa-89f1-99d107450d90",
+  "observedExit": true,
+  "restartNewWorker": true,
+  "independentStreamContinued": true,
+  "negativeRecovery": true,
+  "cleanupBlocked": true,
+  "productionSettlementAvailable": false,
+  "sharedAuthSqlite": true,
+  "isolatedIndependentJazzStores": true
+}

@@ -1,0 +1,322 @@
+{
+  "first": {
+    "id": "[\"7284f01c-28fa-4502-8a77-2b6df986eb0c\",\"01a24420-9ed6-7da1-ab08-df2a2ad886d2\",\"02e0ed49-7b83-494e-a62e-0706bafcffba\",\"e360ee71-c8d9-418e-95f0-e643c488a131\"]",
+    "accountBoard": "[\"7284f01c-28fa-4502-8a77-2b6df986eb0c\",\"01a24420-9ed6-7da1-ab08-df2a2ad886d2\"]",
+    "accountId": "7284f01c-28fa-4502-8a77-2b6df986eb0c",
+    "subjectId": "ac770fc1-a704-40d9-9ff0-ca6feb3b2b05",
+    "boardId": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+    "entityId": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+    "expectedVersion": 1,
+    "requestId": "e360ee71-c8d9-418e-95f0-e643c488a131",
+    "patch": {
+      "label_markdown": "Wave89 first saved title",
+      "content_markdown": "Wave89 first saved body"
+    },
+    "state": "pending",
+    "createdAt": 1796439321218
+  },
+  "second": {
+    "id": "[\"7284f01c-28fa-4502-8a77-2b6df986eb0c\",\"01a24420-9ed6-7da1-ab08-df2a2ad886d2\",\"02e0ed49-7b83-494e-a62e-0706bafcffba\",\"ee1325d5-6f93-4b8c-9580-d65e1cfa2780\"]",
+    "accountBoard": "[\"7284f01c-28fa-4502-8a77-2b6df986eb0c\",\"01a24420-9ed6-7da1-ab08-df2a2ad886d2\"]",
+    "accountId": "7284f01c-28fa-4502-8a77-2b6df986eb0c",
+    "subjectId": "ac770fc1-a704-40d9-9ff0-ca6feb3b2b05",
+    "boardId": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+    "entityId": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+    "expectedVersion": 2,
+    "requestId": "ee1325d5-6f93-4b8c-9580-d65e1cfa2780",
+    "patch": {
+      "label_markdown": "Wave89 second saved title",
+      "content_markdown": "Wave89 second saved body"
+    },
+    "state": "pending",
+    "createdAt": 1796439321434
+  },
+  "third": {
+    "id": "[\"7284f01c-28fa-4502-8a77-2b6df986eb0c\",\"01a24420-9ed6-7da1-ab08-df2a2ad886d2\",\"02e0ed49-7b83-494e-a62e-0706bafcffba\",\"e1cbf579-1f31-4bdc-b054-7ac53a9d0b63\"]",
+    "accountBoard": "[\"7284f01c-28fa-4502-8a77-2b6df986eb0c\",\"01a24420-9ed6-7da1-ab08-df2a2ad886d2\"]",
+    "accountId": "7284f01c-28fa-4502-8a77-2b6df986eb0c",
+    "subjectId": "ac770fc1-a704-40d9-9ff0-ca6feb3b2b05",
+    "boardId": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+    "entityId": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+    "expectedVersion": 3,
+    "requestId": "e1cbf579-1f31-4bdc-b054-7ac53a9d0b63",
+    "patch": {
+      "label_markdown": "Wave89 final saved title"
+    },
+    "state": "pending",
+    "createdAt": 1796439321534
+  },
+  "originalConflicts": [
+    {
+      "id": "[\"7284f01c-28fa-4502-8a77-2b6df986eb0c\",\"01a24420-9ed6-7da1-ab08-df2a2ad886d2\",\"02e0ed49-7b83-494e-a62e-0706bafcffba\",\"e360ee71-c8d9-418e-95f0-e643c488a131\"]",
+      "accountBoard": "[\"7284f01c-28fa-4502-8a77-2b6df986eb0c\",\"01a24420-9ed6-7da1-ab08-df2a2ad886d2\"]",
+      "accountId": "7284f01c-28fa-4502-8a77-2b6df986eb0c",
+      "subjectId": "ac770fc1-a704-40d9-9ff0-ca6feb3b2b05",
+      "boardId": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+      "entityId": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+      "expectedVersion": 1,
+      "requestId": "e360ee71-c8d9-418e-95f0-e643c488a131",
+      "patch": {
+        "label_markdown": "Wave89 first saved title",
+        "content_markdown": "Wave89 first saved body"
+      },
+      "state": "conflict",
+      "createdAt": 1796439321218
+    },
+    {
+      "id": "[\"7284f01c-28fa-4502-8a77-2b6df986eb0c\",\"01a24420-9ed6-7da1-ab08-df2a2ad886d2\",\"02e0ed49-7b83-494e-a62e-0706bafcffba\",\"ee1325d5-6f93-4b8c-9580-d65e1cfa2780\"]",
+      "accountBoard": "[\"7284f01c-28fa-4502-8a77-2b6df986eb0c\",\"01a24420-9ed6-7da1-ab08-df2a2ad886d2\"]",
+      "accountId": "7284f01c-28fa-4502-8a77-2b6df986eb0c",
+      "subjectId": "ac770fc1-a704-40d9-9ff0-ca6feb3b2b05",
+      "boardId": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+      "entityId": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+      "expectedVersion": 2,
+      "requestId": "ee1325d5-6f93-4b8c-9580-d65e1cfa2780",
+      "patch": {
+        "label_markdown": "Wave89 second saved title",
+        "content_markdown": "Wave89 second saved body"
+      },
+      "state": "pending",
+      "createdAt": 1796439321434
+    },
+    {
+      "id": "[\"7284f01c-28fa-4502-8a77-2b6df986eb0c\",\"01a24420-9ed6-7da1-ab08-df2a2ad886d2\",\"02e0ed49-7b83-494e-a62e-0706bafcffba\",\"e1cbf579-1f31-4bdc-b054-7ac53a9d0b63\"]",
+      "accountBoard": "[\"7284f01c-28fa-4502-8a77-2b6df986eb0c\",\"01a24420-9ed6-7da1-ab08-df2a2ad886d2\"]",
+      "accountId": "7284f01c-28fa-4502-8a77-2b6df986eb0c",
+      "subjectId": "ac770fc1-a704-40d9-9ff0-ca6feb3b2b05",
+      "boardId": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+      "entityId": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+      "expectedVersion": 3,
+      "requestId": "e1cbf579-1f31-4bdc-b054-7ac53a9d0b63",
+      "patch": {
+        "label_markdown": "Wave89 final saved title"
+      },
+      "state": "pending",
+      "createdAt": 1796439321534
+    }
+  ],
+  "canonical": {
+    "id": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+    "boardId": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+    "kind": "node",
+    "payload": {
+      "id": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+      "graphUid": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+      "type": "note",
+      "version": 2,
+      "label": {
+        "markdown": "Wave89 competing Jazz title",
+        "color": "#abcdef"
+      },
+      "content": {
+        "markdown": "Wave89 competing Jazz body"
+      },
+      "style": {
+        "type": "sheet"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 40,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 2,
+    "updatedBy": "7284f01c-28fa-4502-8a77-2b6df986eb0c"
+  },
+  "replacement": {
+    "id": "[\"7284f01c-28fa-4502-8a77-2b6df986eb0c\",\"01a24420-9ed6-7da1-ab08-df2a2ad886d2\",\"02e0ed49-7b83-494e-a62e-0706bafcffba\",\"7dd229fb-ad46-44e3-b7ed-fc33bcb97aa8\"]",
+    "accountBoard": "[\"7284f01c-28fa-4502-8a77-2b6df986eb0c\",\"01a24420-9ed6-7da1-ab08-df2a2ad886d2\"]",
+    "accountId": "7284f01c-28fa-4502-8a77-2b6df986eb0c",
+    "subjectId": "ac770fc1-a704-40d9-9ff0-ca6feb3b2b05",
+    "boardId": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+    "entityId": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+    "expectedVersion": 2,
+    "requestId": "7dd229fb-ad46-44e3-b7ed-fc33bcb97aa8",
+    "patch": {
+      "label_markdown": "Wave89 final saved title",
+      "content_markdown": "Wave89 second saved body"
+    },
+    "state": "pending",
+    "createdAt": 1796439327781,
+    "reviewedFrom": "e360ee71-c8d9-418e-95f0-e643c488a131"
+  },
+  "committed": {
+    "id": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+    "boardId": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+    "kind": "node",
+    "payload": {
+      "id": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+      "graphUid": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+      "type": "note",
+      "version": 3,
+      "label": {
+        "markdown": "Wave89 final saved title",
+        "color": "#abcdef"
+      },
+      "content": {
+        "markdown": "Wave89 second saved body"
+      },
+      "style": {
+        "type": "sheet"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 40,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 3,
+    "updatedBy": "7284f01c-28fa-4502-8a77-2b6df986eb0c"
+  },
+  "lost": {
+    "id": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+    "boardId": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+    "kind": "node",
+    "payload": {
+      "id": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+      "graphUid": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+      "type": "note",
+      "version": 3,
+      "label": {
+        "markdown": "Wave89 final saved title",
+        "color": "#abcdef"
+      },
+      "content": {
+        "markdown": "Wave89 second saved body"
+      },
+      "style": {
+        "type": "sheet"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 40,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 3,
+    "updatedBy": "7284f01c-28fa-4502-8a77-2b6df986eb0c",
+    "previousVersion": 2,
+    "receiptId": "a72544e6-d4c6-5dc4-9104-e34c328131d6",
+    "eventId": "4bb3d570-925b-50ba-b9bf-7c0f463f7e88",
+    "replayed": false
+  },
+  "replay": {
+    "id": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+    "boardId": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+    "kind": "node",
+    "payload": {
+      "id": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+      "graphUid": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+      "type": "note",
+      "version": 3,
+      "label": {
+        "markdown": "Wave89 final saved title",
+        "color": "#abcdef"
+      },
+      "content": {
+        "markdown": "Wave89 second saved body"
+      },
+      "style": {
+        "type": "sheet"
+      },
+      "properties": {
+        "nodePosition": {
+          "type": "position",
+          "position": {
+            "x": 40,
+            "y": 40
+          }
+        },
+        "nodeSize": {
+          "type": "size",
+          "size": {
+            "width": 320,
+            "height": 180
+          }
+        }
+      }
+    },
+    "version": 3,
+    "updatedBy": "7284f01c-28fa-4502-8a77-2b6df986eb0c",
+    "previousVersion": 2,
+    "receiptId": "a72544e6-d4c6-5dc4-9104-e34c328131d6",
+    "eventId": "4bb3d570-925b-50ba-b9bf-7c0f463f7e88",
+    "replayed": true
+  },
+  "trace": [
+    {
+      "input": {
+        "board_id": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+        "entity_id": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+        "expected_version": 1,
+        "request_id": "e360ee71-c8d9-418e-95f0-e643c488a131",
+        "field_patch": {
+          "label_markdown": "Wave89 first saved title",
+          "content_markdown": "Wave89 first saved body"
+        }
+      },
+      "account": "7284f01c-28fa-4502-8a77-2b6df986eb0c"
+    },
+    {
+      "input": {
+        "board_id": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+        "entity_id": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+        "expected_version": 2,
+        "request_id": "7dd229fb-ad46-44e3-b7ed-fc33bcb97aa8",
+        "field_patch": {
+          "label_markdown": "Wave89 final saved title",
+          "content_markdown": "Wave89 second saved body"
+        }
+      },
+      "account": "7284f01c-28fa-4502-8a77-2b6df986eb0c"
+    },
+    {
+      "input": {
+        "board_id": "01a24420-9ed6-7da1-ab08-df2a2ad886d2",
+        "entity_id": "02e0ed49-7b83-494e-a62e-0706bafcffba",
+        "expected_version": 2,
+        "request_id": "7dd229fb-ad46-44e3-b7ed-fc33bcb97aa8",
+        "field_patch": {
+          "label_markdown": "Wave89 final saved title",
+          "content_markdown": "Wave89 second saved body"
+        }
+      },
+      "account": "7284f01c-28fa-4502-8a77-2b6df986eb0c"
+    }
+  ],
+  "offlineWrites": [],
+  "unexpectedWrites": []
+}

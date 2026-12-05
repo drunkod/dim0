@@ -1,0 +1,35 @@
+{
+  "baseline": "b3cc5e5f1ac0f1be532f4446679dfa625695613d",
+  "testedCommit": "3db9c9aa2371f850daf26d35d117c33a36316e78",
+  "testedTree": "ece3247b9e6273d7954e84d83d0f293631337b2a",
+  "exitCodes": {
+    "full-integration": 0,
+    "focused-server-final": 0,
+    "server-typecheck-final": 0,
+    "frontend-typecheck-final": 0,
+    "frontend-lint-final": 0,
+    "frontend-tests-final": 0,
+    "helium-final": 0
+  },
+  "integration": {
+    "schema": 2,
+    "server": 311,
+    "mcp": 6,
+    "total": 319,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "focusedServer": 13,
+  "focusedFrontend": 36,
+  "executorLaunches": 13,
+  "verifiedExecutors": 12,
+  "verifiedWorkerOutputs": 21,
+  "distinctFinalPaths": 19,
+  "initialFocusedServerExit": 1,
+  "initialFrontendTypecheckExit": 2,
+  "initialHeliumExit": 0,
+  "liveManagedProvider": false,
+  "productionDeletionEnabled": false,
+  "publicationApproved": false
+}

@@ -1,0 +1,19 @@
+{
+  "noteId": "a4aa7a9c-ba69-4237-9d64-0e684b81b39d",
+  "requestIds": [
+    "5e6e99e7-0a5e-48ae-b771-f5cd75c1c0aa",
+    "190307d5-38b7-4b09-bd19-3826bdf14699",
+    "bd3a7d61-99d4-430e-b9d3-e070bc6c55c9"
+  ],
+  "pendingCount": 3,
+  "staleMoveRejected": true,
+  "attemptedX": 95,
+  "originalPosition": {
+    "x": 40,
+    "y": 40
+  },
+  "version": 1,
+  "geometryWrites": 0,
+  "queuePreserved": true,
+  "unsavedErrorVisible": true
+}

@@ -1,0 +1,74 @@
+import { describe,expect,it } from "vitest"
+import { folderNestedAdoptionTailIds } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
+import { assertAdoptionSnapshotSize,validateProtectedAdoptionTail,type JazzAdoptionCommand } from "./jazz-board-adoption"
+
+type Rows=JazzAdoptionCommand["entities"]
+const row=(id:string,parentId:string|null,type:string,body="before")=>({kind:"node" as const,payload:{id,type:"note",version:1,parentId,style:{type},label:{markdown:id},content:{markdown:body}}})
+const previous=(rows:Rows)=>rows.map(r=>({...r,version:1}))
+const change=(rows:Rows,id:string,patch:Record<string,unknown>):Rows=>rows.map(r=>r.payload.id===id?{...r,payload:{...r.payload,...patch}}:r)
+const edit=(rows:Rows)=>change(rows,"child",{content:{markdown:"after"}})
+const fixture=()=>[row("outer",null,"folder"),row("inner","outer","folder"),row("child","inner","rectangle")]
+const validate=(rows:Rows,prior=previous(rows),next=edit(rows))=>folderNestedAdoptionTailIds(rows,prior,next)
+describe("Wave85 immutable nested folder promotion",()=>{
+  it("admits the exact three-record reproduction, including child-before-parent order",()=>{
+    const rows=fixture(),desired=edit(rows)
+    expect(validate(rows)).toEqual(["child"])
+    expect(validate([...rows].reverse(),previous(rows),desired)).toEqual(["child"])
+    const initial:JazzAdoptionCommand={boardId:"board",actorId:"actor",title:"Nested",requestId:"initial",capturedSeq:1,entities:rows}
+    expect(()=>validateProtectedAdoptionTail(initial,previous(rows),desired)).not.toThrow()
+    expect(folderNestedAdoptionTailIds(rows,previous(rows),rows,true)).toEqual(["child"])
+    expect(()=>validate(rows,previous(rows),rows)).toThrow()
+    const base=desired.map(r=>r.payload.id==="child"?{...r,version:2,payload:{...r.payload,version:2}}:{...r,version:1})
+    expect(validate(rows,base,change(desired,"child",{content:{markdown:"second"}}))).toEqual(["child"])
+  })
+  it("refuses missing parents, nonfolder parents, self/cycles, excess depth/layer quota in the initial graph",()=>{
+    const rows=fixture()
+    for(const bad of [
+      change(rows,"inner",{parentId:"missing"}),change(rows,"inner",{parentId:"child"}),change(rows,"inner",{parentId:"inner"}),
+      change(rows,"outer",{parentId:"inner"}),change(rows,"inner",{parentId:3}),
+      [...change(rows,"child",{parentId:"third"}),row("third","inner","folder")],
+      [...rows,...Array.from({length:10},(_,i)=>row("sibling-"+i,"outer","folder"))],
+      [...rows,...Array.from({length:10},(_,i)=>row("root-"+i,null,"folder"))],
+    ])expect(()=>validate(bad)).toThrow()
+  })
+  it("refuses altered parent or folder or note metadata in either baseline or desired",()=>{
+    const rows=fixture(),desired=edit(rows)
+    for(const bad of [
+      change(desired,"inner",{parentId:null}),change(desired,"outer",{parentId:"inner"}),change(desired,"child",{parentId:"outer"}),
+      change(desired,"inner",{label:{markdown:"other"}}),change(desired,"inner",{style:{type:"folder",groupIds:["g"]}}),
+      change(desired,"child",{label:{markdown:"other",color:"#123456"}}),change(desired,"child",{sheetParentId:"outer"}),
+      change(desired,"child",{content:{markdown:"blob:asset"}}),change(desired,"child",{content:{markdown:"x".repeat(16001)}}),
+      [desired[0],desired[0],desired[2]],desired.slice(1),
+    ])expect(()=>validate(rows,previous(rows),bad)).toThrow()
+    for(const bad of [change(rows,"inner",{parentId:null}),change(rows,"child",{parentId:"outer"}),change(rows,"inner",{version:2})])
+      expect(()=>validate(rows,previous(bad),desired)).toThrow()
+  })
+  it("allows unchanged empty nested folders and retains root-only parent move semantics",()=>{
+    const folders=fixture().slice(0,2)
+    expect(validate(folders,previous(folders),folders)).toEqual([])
+    const roots=change(fixture(),"inner",{parentId:null})
+    const moved=change(roots,"child",{parentId:"outer"})
+    expect(validate(roots,previous(roots),moved)).toEqual(["child"])
+    expect(()=>validate(roots,previous(roots),edit(moved))).toThrow()
+  })
+  it("retains 500 rows and exact 2 MiB client wire boundary with nested children",()=>{
+    const rows:Rows=[...fixture(),...Array.from({length:497},(_,i)=>row("extra-"+i,"inner","rectangle"))]
+    expect(validate(rows)).toHaveLength(498)
+    expect(()=>assertAdoptionSnapshotSize(rows)).not.toThrow()
+    const overflow=[...rows,row("overflow","inner","rectangle")]
+    expect(()=>validate(overflow)).toThrow()
+    expect(()=>assertAdoptionSnapshotSize(overflow)).toThrow()
+    const bytes=()=>new TextEncoder().encode(JSON.stringify(rows)).byteLength
+    let remaining=2*1024*1024-bytes()
+    for(const r of rows.slice(2)){
+      const content=r.payload.content as {markdown:string}
+      const count=Math.min(16000-content.markdown.length,remaining)
+      content.markdown+="x".repeat(count);remaining-=count;if(!remaining)break
+    }
+    expect(remaining).toBe(0);expect(bytes()).toBe(2*1024*1024)
+    expect(()=>assertAdoptionSnapshotSize(rows)).not.toThrow()
+    expect(folderNestedAdoptionTailIds(rows,previous(rows),rows,true)).toHaveLength(498)
+    ;(rows.at(-1)!.payload.content as {markdown:string}).markdown+="x"
+    expect(()=>assertAdoptionSnapshotSize(rows)).toThrow()
+  })
+})

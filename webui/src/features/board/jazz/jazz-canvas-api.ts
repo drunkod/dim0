@@ -96,7 +96,7 @@ async function jsonRequest<T>(
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { error?: string; detail?:string } | null
     const code = body?.error
-    if (code === "NOTE_REVISION_NOT_FOUND" || code === "DOCUMENT_LIMIT_REACHED") throw new JazzCanvasApiError(response.status, operation, code)
+    if (code === "NOTE_REVISION_NOT_FOUND" || code === "DOCUMENT_LIMIT_REACHED" || code === "APPLET_LIMIT_REACHED" || code === "MINI_APP_LIMIT_REACHED" || code === "CODE_SANDBOX_LIMIT_REACHED") throw new JazzCanvasApiError(response.status, operation, code)
     if(code==="APPLET_SOURCE_INVALID")throw new JazzCanvasApiError(response.status,operation,code,typeof body?.detail==="string"?body.detail.slice(0,600):undefined)
     // Surface only documented domain errors, never arbitrary server content.
     throw new JazzCanvasApiError(response.status, operation,
@@ -242,11 +242,11 @@ export type JazzCanvasPatchReceipt = JazzCanvasRecord & {
 
 /** Edit title, body, or both ordinary-note fields with one version and receipt. */
 export function patchJazzCanvasMarkdown(boardId: string, id: string, version: number, requestId: string,
-  patch: { label_markdown: string } | { content_markdown: string } | { label_markdown: string; content_markdown: string } | { applet_source:string }): Promise<JazzCanvasPatchReceipt> {
+  patch: { label_markdown: string } | { content_markdown: string } | { label_markdown: string; content_markdown: string } | { applet_source:string }, expectedAccountId?:string): Promise<JazzCanvasPatchReceipt> {
   return jsonRequest("patch", "/patch", { method: "POST", data: {
     board_id: boardId, entity_id: id, expected_version: version,
     request_id: requestId, field_patch: patch,
-  } })
+  } },expectedAccountId)
 }
 
 /** Restore the latest saved note revision through the shared server command. */
@@ -430,8 +430,8 @@ export function searchJazzDocuments(boardId: string, query: string): Promise<{re
 
 /** Typed formatting preserves unrelated committed entity fields. */
 export type JazzFormatReceipt = { receiptId: string; entities: { id: string; version: number; updatedBy: string }[]; replayed: boolean }
-export function formatJazzCanvasEntity(boardId:string,input:Record<string,unknown>):Promise<JazzFormatReceipt>{
-  return jsonRequest<JazzFormatReceipt>("format entity","/format",{method:"POST",data:{board_id:boardId,...input}})
+export function formatJazzCanvasEntity(boardId:string,input:Record<string,unknown>,expectedAccountId?:string):Promise<JazzFormatReceipt>{
+  return jsonRequest<JazzFormatReceipt>("format entity","/format",{method:"POST",data:{board_id:boardId,...input}},expectedAccountId)
 }
 
 

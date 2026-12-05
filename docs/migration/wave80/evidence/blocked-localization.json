@@ -1,0 +1,16 @@
+{
+  "packet": "04-english-russian-copy",
+  "attempts": 2,
+  "exits": [
+    0,
+    0
+  ],
+  "logSha256": [
+    "30f0ebe90de2a63ed892395e0364cab4ae9b368f98418491ed10b9c3163e8fd0",
+    "753b13409eaf2653771b9ec325436554b7e9c781a25ac262c01397c3260eb66b"
+  ],
+  "expectedSha256": "480181334e166fa9b4272f200e4dd5fb9e29188da6e9fa9c0d5e249625ab3244",
+  "outputPresent": false,
+  "result": "Both attempts refused workspace file operations in their responses; no verified output. Stopped. No alternate executor, permission change, or replacement localization applied.",
+  "ruUnchanged": true
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "name": "nested title adoption",
+    "passed": false,
+    "error": {
+      "type": "Error",
+      "message": "expect(locator).toHaveCount(expected) failed\n\nLocator:  getByRole([value], { name: [value], exact: true })\nExpected: 1\nReceived: 2\nTimeout:  30000ms\n\nCall log:",
+      "stack": [
+        "coreBundle.js:8588:17",
+        "expect.js:13310:57",
+        "expect.js:13302:23",
+        "wave86-nested-title-adoption-proof.mjs:81:27",
+        "wave86-nested-title-adoption-proof.mjs:113:5",
+        "native-persistent-text-catalog-proof.mjs:1521:13"
+      ]
+    }
+  },
+  {
+    "name": "explicit offline geometry conflict resolution",
+    "passed": true
+  }
+]

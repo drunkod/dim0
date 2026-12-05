@@ -1,0 +1,26 @@
+[
+  {
+    "task_id": "wave91-adoption-01",
+    "base": "acfb18ad5f572f970501ee3ff4b96aaa82536fd1",
+    "exit_code": 0,
+    "expected_inventory": [
+      "integrations/patchboard/apps/web/test/helpers/wave89-multi-root-move-proof.mjs"
+    ],
+    "actual_inventory": [
+      "integrations/patchboard/apps/web/test/helpers/wave89-multi-root-move-proof.mjs/wave89-multi-root-move-proof.mjs"
+    ],
+    "passed": false,
+    "blocker": "file path created as directory"
+  },
+  {
+    "task_id": "wave91-adoption-02",
+    "base": "acfb18ad5f572f970501ee3ff4b96aaa82536fd1",
+    "exit_code": 0,
+    "expected_inventory": [
+      "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs"
+    ],
+    "actual_inventory": [],
+    "passed": false,
+    "blocker": "missing output; worker incorrectly attempted to verify baseline in empty workspace"
+  }
+]

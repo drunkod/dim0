@@ -1,0 +1,14 @@
+{
+  "task_id": "wave91-pr218-04",
+  "base_revision": "c8223e22c01c294532201427d327a9b3e0e37089",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/grant-write-drain-workers.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "7ad620be736ff0aa257444ff119c08948518b45b4a80cb92140b95487cb60bff",
+      "expected_sha256": "72c28f015e337fb22bdb62bc8c9f69e6010395315072d44f7f06c5e84f7a4113",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

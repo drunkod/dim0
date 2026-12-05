@@ -1,0 +1,3 @@
+# Independent reader boundary
+
+[Issue #131](https://github.com/drunkod/dim0/issues/131). The existing root-folder browser helper empty-folder-revision-proof.mjs calls authorize twice, creates an invitation and joins a new Viewer. The fresh Wave74 fixture has no already-authorized external MCP reader. The relay does not authorize creation of new grants for this assignment. No new OAuth grant, invitation, or external MCP session is requested. Owner browser HTTP readback and native assistant confirmation are distinct from an independently authorized Viewer. Preserve the existing disposable service tests and prior root-folder MCP evidence, but do not claim independent nested-folder MCP acceptance.

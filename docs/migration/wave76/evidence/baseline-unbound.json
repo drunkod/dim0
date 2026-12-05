@@ -1,0 +1,38 @@
+{
+  "commit": "b3cc5e5f1ac0f1be532f4446679dfa625695613d",
+  "exit": 1,
+  "observed": {
+    "status": 503,
+    "bodyUsed": false,
+    "outboundCalls": 0,
+    "admitted": {
+      "id": "d6968e87-ad18-44c9-81b1-c3872d25c951",
+      "subject_id": "b35b0c1d-8f06-45be-93e7-1430aa7c0a9a",
+      "operation": "POST /patchboard-private/api/assistant-model/complete",
+      "worker_id": "210a14e1-e5de-4127-87bf-ff06cf71671a",
+      "opened_at_ms": 1796425289801,
+      "operation_identity": null
+    },
+    "after": [
+      {
+        "id": "d6968e87-ad18-44c9-81b1-c3872d25c951",
+        "subject_id": "b35b0c1d-8f06-45be-93e7-1430aa7c0a9a",
+        "operation": "POST /patchboard-private/api/assistant-model/complete",
+        "worker_id": "210a14e1-e5de-4127-87bf-ff06cf71671a",
+        "opened_at_ms": 1796425289801,
+        "operation_identity": null
+      }
+    ],
+    "reopened": [
+      {
+        "id": "d6968e87-ad18-44c9-81b1-c3872d25c951",
+        "subject_id": "b35b0c1d-8f06-45be-93e7-1430aa7c0a9a",
+        "operation": "POST /patchboard-private/api/assistant-model/complete",
+        "worker_id": "210a14e1-e5de-4127-87bf-ff06cf71671a",
+        "opened_at_ms": 1796425289801,
+        "operation_identity": null
+      }
+    ]
+  },
+  "expectedFailure": "Known unbound rejection must settle the exact admitted lease"
+}

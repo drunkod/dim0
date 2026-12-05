@@ -1,0 +1,3 @@
+# Stripe test-mode readiness
+
+Presence-only inspection of the authorized MacBook process environment: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_BASIC_MONTHLY, STRIPE_PRICE_PLUS_MONTHLY, PATCHBOARD_JAZZ_STRIPE_TEST_ENABLED, VITE_BILLING_ENABLED and PATCHBOARD_JAZZ_BILLING_SUMMARY_ENABLED were absent. No values were displayed and no real billing/customer data accessed. No provider request, payment or webhook. The existing [Wave 69 fixture](https://github.com/drunkod/dim0/blob/c8223e22/integrations/patchboard/apps/server/test/stripe-checkout-recovery.test.mjs) remains the basis for local testing. Live test-mode acceptance requires separately authorized disposable test credentials and explicit approval.

@@ -1,0 +1,154 @@
+{
+  "baseline": "444fec222eae0f39049f3e088f558d09d8be4c61",
+  "source": "d702b5bd6a59f54d238dfeb8a439c1e24c7cfdcd",
+  "tree": "52c2333c32715f5179d13fee28428a1eeaabfd90",
+  "focusedRevision": [
+    "d702b5bd6a59f54d238dfeb8a439c1e24c7cfdcd",
+    "52c2333c32715f5179d13fee28428a1eeaabfd90"
+  ],
+  "browserRevision": [
+    "d702b5bd6a59f54d238dfeb8a439c1e24c7cfdcd",
+    "52c2333c32715f5179d13fee28428a1eeaabfd90"
+  ],
+  "requiredIntegrationRevision": [
+    "d702b5bd6a59f54d238dfeb8a439c1e24c7cfdcd",
+    "52c2333c32715f5179d13fee28428a1eeaabfd90"
+  ],
+  "workers": 11,
+  "originalWorkers": 10,
+  "correctiveWorkers": 1,
+  "verifiedOutputs": 18,
+  "distinctFinalPaths": 16,
+  "requiredIntegration": {
+    "counts": [
+      2,
+      352,
+      6
+    ],
+    "passes": [
+      2,
+      352,
+      6
+    ],
+    "fail": [
+      0,
+      0,
+      0
+    ],
+    "skipped": [
+      0,
+      0,
+      0
+    ],
+    "cancelled": [
+      0,
+      0,
+      0
+    ],
+    "exit": 0,
+    "green": true
+  },
+  "focusedFrontend": {
+    "files": 24,
+    "passed": 317,
+    "skipped": 1,
+    "failed": 0
+  },
+  "initialTypecheckExit": 2,
+  "frontendTypecheck": true,
+  "targetedLint": true,
+  "browserBuilds": 1,
+  "browserOutcomes": [
+    {
+      "name": "manual UI promotion move",
+      "passed": true
+    },
+    {
+      "name": "explicit two-save conflict recovery",
+      "passed": true
+    }
+  ],
+  "logs": {
+    "baseline-chain": {
+      "sha256": "0641bcc8701ac1f165f3eb7eb0ea63b6a26faff2f43665237b3bd6b5a7232e69",
+      "bytes": 689,
+      "exit": 0
+    },
+    "browser": {
+      "sha256": "c497e8743df402306edefa5dc94bb6da5152b8568f21aa2604e98deca90923fc",
+      "bytes": 1698,
+      "exit": 0
+    },
+    "eslint": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "exit": 0
+    },
+    "integration": {
+      "sha256": "58bd1f8a928121a8343d6d4540b1bd374e1bfc773a372dbbe6e5db4053b19e0e",
+      "bytes": 134981,
+      "exit": 0
+    },
+    "tsc.initial": {
+      "sha256": "9212862e3727cd041f3f713e7c79926963e680ed9380efd42b818de3d444f19e",
+      "bytes": 1571,
+      "exit": 2
+    },
+    "tsc": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "exit": 0
+    },
+    "vitest": {
+      "sha256": "6c9a351ffaa42d96e4571d2d9b1e8dbf67d16a9609b492bcd4e0fe30006e453f",
+      "bytes": 5802,
+      "exit": 0
+    }
+  },
+  "hostedReadOnly": {
+    "openIssues": 23,
+    "prs": [
+      {
+        "number": 216,
+        "head": "97cc3c6b3d1d9672b4dc8af8ad180c35d43a6fc6",
+        "mergeState": "CLEAN",
+        "draft": true,
+        "base": "main",
+        "passed": 76,
+        "total": 76,
+        "nonpassing": []
+      },
+      {
+        "number": 217,
+        "head": "e7326d46ef260717c384f8957f5775c5f9e8e614",
+        "mergeState": "CLEAN",
+        "draft": true,
+        "base": "feat/wave67-billing-deletion-contract",
+        "passed": 71,
+        "total": 71,
+        "nonpassing": []
+      },
+      {
+        "number": 218,
+        "head": "c8223e22c01c294532201427d327a9b3e0e37089",
+        "mergeState": "UNSTABLE",
+        "draft": true,
+        "base": "feat/wave68-billing-events-identity",
+        "passed": 70,
+        "total": 71,
+        "nonpassing": [
+          {
+            "name": "Jazz build, schema, integration and browser checks",
+            "result": "FAILURE"
+          }
+        ]
+      }
+    ]
+  },
+  "pushed": false,
+  "merged": false,
+  "issueClosed": false,
+  "newToolGrant": false,
+  "securityOrPermissionsChanged": false,
+  "realCustomerDataOrBillingAccessed": false
+}

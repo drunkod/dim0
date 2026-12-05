@@ -1,0 +1,5 @@
+# Stream recovery evidence boundary
+
+[Issue #134](https://github.com/drunkod/dim0/issues/134). Local Wave 71 account-read-streams.ts reserves a durable lease before publishing SSE. The ledger contains exact lease ID, subject, operation, worker UUID and opening time; it does not contain a trusted durable supervisor attestation that the exact worker incarnation and stream have terminated. An observed process exit in a disposable test is not a production attestation.
+
+A future recovery port must bind the exact lease, subject/account/deletion intent, stream identity, worker incarnation and authoritative supervisor evidence, reject reuse or mismatches, and conditionally settle only that exact durable reservation. No TTL/absence-based clearing. Until these facts are available, leave crashed-stream leases unresolved and keep cleanup blocked. Existing title and patch reconciliation are operation-specific, not alternate stream settlement mechanisms. No production recovery implementation or permission changes in this wave.

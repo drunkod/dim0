@@ -5,11 +5,12 @@ import type { CanvasCreateDragEvent } from "@canvas-harness/react"
 import {
   MAX_BOARD_DEPTH,
   canCreateSubBoard,
-  isNodeTypeAtLimit,
   nodeLimitFor,
 } from "@/features/board/lib/board-limit"
 import { createDefaultNote } from "@/features/board/types/note"
 import { useAppStore } from "@/store"
+import {useJazzBilling} from "@/features/user-settings/api/jazz-billing-context"
+import {isJazzQuotaType,jazzNodeLimitForScope} from "@/features/board/lib/jazz-node-limit"
 import { canvasTypeToDim0 } from "../convert/node-type"
 import { useBoardAppStore } from "../store/board-app-store"
 import { noteToNode, type NoteNodeData } from "../convert/note-to-node"
@@ -124,12 +125,14 @@ export const useCreateHandlers = (
   rootId: string | null,
   styleMemory: StyleMemoryApi,
   canCreateNow?: () => boolean,
+  local = false,
 ): {
   handleCreateDrag: (e: CanvasCreateDragEvent) => void
   beginCreateDrag: (e: PointerEvent) => void
   cancelCreateDrag: () => void
 } => {
   const userPlan = useAppStore((s) => s.userPlan)
+  const billing=useJazzBilling()
   const currentFolderDepth = useBoardAppStore((s) => s.currentFolderDepth)
   const ticket = useRef<{ pointerId: number; tool: string } | null>(null)
 
@@ -170,18 +173,22 @@ export const useCreateHandlers = (
         toast.error(`Maximum nesting depth reached (${MAX_BOARD_DEPTH + 1} levels).`)
         return false
       }
-      const count = store.getAllNodes().filter((n) => n.type === type).length
-      if (isNodeTypeAtLimit(type, userPlan, count)) {
+      const sceneCount = store.getAllNodes().filter((n) => n.type === type).length
+      const jazzPaid=import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"&&isJazzQuotaType(type)
+      const outside=useBoardAppStore.getState().jazzQuotaOutside
+      const count=sceneCount+(jazzPaid&&!local&&outside?outside[type]:0)
+      const limit=jazzPaid ? jazzNodeLimitForScope(type,billing,local) : nodeLimitFor(type,userPlan)
+      if (limit!==null&&count>=limit) {
         const label = CREATE_LABELS[type] ?? type
         toast.error(
-          `You've reached this board's ${label} limit (${nodeLimitFor(type, userPlan)}). ` +
+          `You've reached this board's ${label} limit (${limit}). ` +
           `Upgrade for more.`,
         )
         return false
       }
       return true
     },
-    [store, userPlan, currentFolderDepth],
+    [store, userPlan, billing, currentFolderDepth, local],
   )
 
   const handleCreateDrag = useCallback(

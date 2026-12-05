@@ -9,6 +9,7 @@ import {createHash} from "node:crypto";
 import {readBoundSession} from "../private-auth/session-timestamps.ts";
 import {GrantDrainPending,revokeGrantWithReceipt} from "./grant-admission.ts";
 import {installAccountDeletionFence,deletionFenced,hasOutstandingAccountWork} from "./account-deletion-fence.ts";
+import {closeFencedAccountReadStreams} from "./account-read-streams.ts";
 
 export type DeletionIdentity=Readonly<{subjectId:string;accountId:string;requestId:string}>;
 export type TrustedFreshPasskey=Readonly<{subjectId:string;accountId:string;sessionId:string;verifiedAtMs:number}>;
@@ -36,7 +37,7 @@ export function beginAccountDeletionAdmission(db:DatabaseSync,proof:TrustedFresh
   if(command.confirmation!=="DELETE_ACCOUNT"||command.expectedAccountId!==proof.accountId||!validAccount(proof.accountId)||!validRequest(command.requestId)||
     !proof.subjectId||!proof.sessionId||!Number.isSafeInteger(proof.verifiedAtMs)||proof.verifiedAtMs>now||now-proof.verifiedAtMs>300_000)throw Error("DELETION_REAUTH_REQUIRED");
   const identity={subjectId:proof.subjectId,accountId:proof.accountId,requestId:command.requestId};
-  return serialized(db,()=>{
+  const admitted=serialized(db,()=>{
     const mapping=db.prepare("SELECT jazz_account_id FROM patchboard_jazz_identity WHERE auth_user_id=?").get(proof.subjectId) as {jazz_account_id:string}|undefined;
     const session=readBoundSession(db,proof.sessionId,proof.subjectId,now);
     if(mapping?.jazz_account_id!==proof.accountId||!session||session.createdAt>proof.verifiedAtMs)throw Error("DELETION_REAUTH_REQUIRED");
@@ -45,6 +46,8 @@ export function beginAccountDeletionAdmission(db:DatabaseSync,proof:TrustedFresh
     db.prepare("INSERT INTO patchboard_account_deletion_intent(subject_id,account_id,request_id,phase,created_at_ms) VALUES(?,?,?,'fenced',?)").run(identity.subjectId,identity.accountId,identity.requestId,now);
     return identity;
   });
+  closeFencedAccountReadStreams(db,identity.subjectId);
+  return admitted;
 }
 export function isAccountDeletionFenced(db:DatabaseSync,subjectId:string):boolean{
   return deletionFenced(db,subjectId);

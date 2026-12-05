@@ -1,4 +1,5 @@
 import { create } from "zustand"
+import type {JazzQuotaCounts} from "@/features/board/lib/jazz-quota-count"
 import type { JazzBreadcrumbItem } from "@/features/board/jazz/jazz-breadcrumb-model"
 import {
   type BoardBackgroundTexture,
@@ -85,6 +86,7 @@ export type BoardAppState = {
    */
   boardRole: "owner" | "member" | "viewer" | null
   jazzBreadcrumbItems: JazzBreadcrumbItem[]
+  jazzQuotaOutside: JazzQuotaCounts | null
   jazzConnection: "connecting" | "live" | "reconnecting"
   isLoading: boolean
 
@@ -157,6 +159,7 @@ export type BoardAppActions = {
   setCanEdit: (canEdit: boolean) => void
   setBoardRole: (role: BoardAppState["boardRole"]) => void
   setJazzBreadcrumbItems: (items: JazzBreadcrumbItem[]) => void
+  setJazzQuotaOutside: (counts: JazzQuotaCounts | null) => void
   setJazzConnection: (status: BoardAppState["jazzConnection"]) => void
   setIsLoading: (loading: boolean) => void
 
@@ -194,6 +197,7 @@ const initialState: BoardAppState = {
   canEdit: true,
   boardRole: null,
   jazzBreadcrumbItems: [],
+  jazzQuotaOutside: null,
   jazzConnection: "connecting",
   isLoading: false,
   tool: "select",
@@ -228,6 +232,7 @@ export const useBoardAppStore = create<BoardAppState & BoardAppActions>((set, ge
       canEdit: true,
       boardRole: null,
       jazzBreadcrumbItems: [],
+      jazzQuotaOutside: null,
       jazzConnection: "connecting",
       isLoading: false,
       tool: "select",
@@ -251,6 +256,7 @@ export const useBoardAppStore = create<BoardAppState & BoardAppActions>((set, ge
   setCanEdit: (canEdit) => set({ canEdit }),
   setBoardRole: (role) => set({ boardRole: role }),
   setJazzBreadcrumbItems: (jazzBreadcrumbItems) => set({ jazzBreadcrumbItems }),
+  setJazzQuotaOutside: (jazzQuotaOutside) => set({ jazzQuotaOutside }),
   setJazzConnection: (jazzConnection) => set({ jazzConnection }),
   setIsLoading: (loading) => set({ isLoading: loading }),
 

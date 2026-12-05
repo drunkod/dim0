@@ -1,0 +1,199 @@
+{
+  "commit": "ea6b0e2a0d57a63c533c2667667ee6e140fa01b1",
+  "tree": "bef80f3d1d671050948f1c7a20097b039256134b",
+  "observed": {
+    "results": [
+      {
+        "phase": "board",
+        "runId": "27e33260-22a5-4559-8e60-970fcccc273e",
+        "threadId": "810a6fc4-62fd-40f6-a3ef-6b5ca7bc64bd",
+        "providerCalls": 5,
+        "acceptedUnits": 1,
+        "orderedServices": [
+          "model",
+          "search",
+          "model",
+          "fetch",
+          "model"
+        ]
+      },
+      {
+        "phase": "denied",
+        "runId": "cae92a8e-74f5-4be2-8147-911f142eeb3c",
+        "threadId": "810a6fc4-62fd-40f6-a3ef-6b5ca7bc64bd",
+        "providerCalls": 2,
+        "acceptedUnits": 1,
+        "orderedServices": [
+          "model",
+          "model"
+        ]
+      },
+      {
+        "phase": "global",
+        "runId": "1ba251f7-a901-45eb-a2ca-698c4a16bf5b",
+        "threadId": "5d4d44a4-3198-417f-99c1-c8e8969c3b6c",
+        "providerCalls": 3,
+        "acceptedUnits": 1,
+        "orderedServices": [
+          "model",
+          "code",
+          "model"
+        ]
+      }
+    ],
+    "calls": [
+      {
+        "phase": "board",
+        "service": "model",
+        "runId": "27e33260-22a5-4559-8e60-970fcccc273e",
+        "threadId": "810a6fc4-62fd-40f6-a3ef-6b5ca7bc64bd",
+        "submissionId": "2b18e8d7-c271-4f8a-b0ee-d9adb8d2ec60",
+        "charged": true,
+        "providerCalls": 1
+      },
+      {
+        "phase": "board",
+        "service": "search",
+        "runId": "27e33260-22a5-4559-8e60-970fcccc273e",
+        "threadId": "810a6fc4-62fd-40f6-a3ef-6b5ca7bc64bd",
+        "submissionId": "2b18e8d7-c271-4f8a-b0ee-d9adb8d2ec60",
+        "charged": false,
+        "providerCalls": 1
+      },
+      {
+        "phase": "board",
+        "service": "model",
+        "runId": "27e33260-22a5-4559-8e60-970fcccc273e",
+        "threadId": "810a6fc4-62fd-40f6-a3ef-6b5ca7bc64bd",
+        "submissionId": "2b18e8d7-c271-4f8a-b0ee-d9adb8d2ec60",
+        "charged": false,
+        "providerCalls": 1
+      },
+      {
+        "phase": "board",
+        "service": "fetch",
+        "runId": "27e33260-22a5-4559-8e60-970fcccc273e",
+        "threadId": "810a6fc4-62fd-40f6-a3ef-6b5ca7bc64bd",
+        "submissionId": "2b18e8d7-c271-4f8a-b0ee-d9adb8d2ec60",
+        "charged": false,
+        "providerCalls": 1
+      },
+      {
+        "phase": "board",
+        "service": "model",
+        "runId": "27e33260-22a5-4559-8e60-970fcccc273e",
+        "threadId": "810a6fc4-62fd-40f6-a3ef-6b5ca7bc64bd",
+        "submissionId": "2b18e8d7-c271-4f8a-b0ee-d9adb8d2ec60",
+        "charged": false,
+        "providerCalls": 1
+      },
+      {
+        "phase": "denied",
+        "service": "model",
+        "runId": "cae92a8e-74f5-4be2-8147-911f142eeb3c",
+        "threadId": "810a6fc4-62fd-40f6-a3ef-6b5ca7bc64bd",
+        "submissionId": "6890e5ba-53dc-4774-979d-c95d52ba8005",
+        "charged": true,
+        "providerCalls": 1
+      },
+      {
+        "phase": "denied",
+        "service": "model",
+        "runId": "cae92a8e-74f5-4be2-8147-911f142eeb3c",
+        "threadId": "810a6fc4-62fd-40f6-a3ef-6b5ca7bc64bd",
+        "submissionId": "6890e5ba-53dc-4774-979d-c95d52ba8005",
+        "charged": false,
+        "providerCalls": 1
+      },
+      {
+        "phase": "global",
+        "service": "model",
+        "runId": "1ba251f7-a901-45eb-a2ca-698c4a16bf5b",
+        "threadId": "5d4d44a4-3198-417f-99c1-c8e8969c3b6c",
+        "submissionId": "d51da98f-f965-44af-896b-62925834c450",
+        "charged": true,
+        "providerCalls": 1
+      },
+      {
+        "phase": "global",
+        "service": "code",
+        "runId": "1ba251f7-a901-45eb-a2ca-698c4a16bf5b",
+        "threadId": "5d4d44a4-3198-417f-99c1-c8e8969c3b6c",
+        "submissionId": "d51da98f-f965-44af-896b-62925834c450",
+        "charged": false,
+        "providerCalls": 1
+      },
+      {
+        "phase": "global",
+        "service": "model",
+        "runId": "1ba251f7-a901-45eb-a2ca-698c4a16bf5b",
+        "threadId": "5d4d44a4-3198-417f-99c1-c8e8969c3b6c",
+        "submissionId": "d51da98f-f965-44af-896b-62925834c450",
+        "charged": false,
+        "providerCalls": 1
+      }
+    ],
+    "usage": {
+      "units": 3,
+      "runs": [
+        {
+          "runId": "1ba251f7-a901-45eb-a2ca-698c4a16bf5b",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        },
+        {
+          "runId": "27e33260-22a5-4559-8e60-970fcccc273e",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        },
+        {
+          "runId": "cae92a8e-74f5-4be2-8147-911f142eeb3c",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        }
+      ],
+      "counters": [
+        {
+          "window": "day",
+          "bucket": "2026-12-05",
+          "count": 3
+        },
+        {
+          "window": "minute",
+          "bucket": "2026-12-05T12:00",
+          "count": 3
+        },
+        {
+          "window": "month",
+          "bucket": "2026-12",
+          "count": 3
+        }
+      ]
+    },
+    "boardRestart": {
+      "usageBefore": 2,
+      "usageAfter": 2,
+      "providerCallsBefore": 7,
+      "providerCallsAfter": 7,
+      "newDispatches": 0
+    },
+    "globalRestart": {
+      "usageBefore": 3,
+      "usageAfter": 3,
+      "providerCallsBefore": 10,
+      "providerCallsAfter": 10,
+      "newDispatches": 0
+    },
+    "deniedServiceRequests": 0,
+    "capabilitiesHeaderFree": true,
+    "wrongAccountRealHttp": [
+      403,
+      403,
+      403
+    ],
+    "wrongOriginRealHttp": 403,
+    "persistentProfileRestart": true,
+    "controlledFixtureMeter": true,
+    "liveProvider": false
+  }
+}

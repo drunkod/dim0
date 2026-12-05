@@ -1,0 +1,157 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-local-move-trace-and-plan",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "docs/migration/wave88/contract.md",
+          "sha256": "855f1b2424f07ab08d64f1e2c1bf0f30ca1e02d8f6a3c58e4b17470754256124"
+        },
+        {
+          "path": "webui/src/features/board/persist/local/local-note-move-plan.ts",
+          "sha256": "d71fcf7053d25a6cad10de269309b3b96187787545a04d82905d52e87177318b"
+        }
+      ]
+    },
+    {
+      "name": "02-durable-manual-move-command-and-ui",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/persist/local/board-persistence.ts",
+          "sha256": "94ff4ac03122cd51fbc310dbd3559ac073708fd45c9304176ef53a97c808b59c"
+        },
+        {
+          "path": "webui/src/features/board/harness/chrome/local-note-move-dialog.tsx",
+          "sha256": "0484f6329963a018e2f67d06f50d1a8e629077d1920f655084b7115c2e0240b4"
+        },
+        {
+          "path": "webui/src/features/board/harness/chrome/canvas-context-menu.tsx",
+          "sha256": "22ef314aa82e7a4fc2ea855ba5d68d3fb54e843c024cd56a4af4bb4ae7f31aaf"
+        }
+      ]
+    },
+    {
+      "name": "03-local-move-persistence-regressions",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/persist/local/local-note-move.test.ts",
+          "sha256": "2ef5acb5934a5e312a0462e9261803ff773cbf4367ab2c37782796b24ed24bab"
+        }
+      ]
+    },
+    {
+      "name": "04-manual-move-helium-journey",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave88-manual-move-adoption-proof.mjs",
+          "sha256": "52fc7592af1bf5e8afcfc86805554fc121d2dca4a7a9d9d26a649272e1221353"
+        }
+      ]
+    },
+    {
+      "name": "05-first-conflict-admission-regression",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-chain-conflict-admission.test.ts",
+          "sha256": "e9a9799c616b28a9826ad351b7ec45aaca6c785763b676c2506ecf88730897fe"
+        }
+      ]
+    },
+    {
+      "name": "06-canonical-two-draft-review",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-conflicts.ts",
+          "sha256": "d6fd259e9160b6af3738d942ed9e0465c1af1f3c11a504eae4ecaec17786d880"
+        }
+      ]
+    },
+    {
+      "name": "07-atomic-two-draft-decision",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-note-outbox.ts",
+          "sha256": "c4946e0b31fb3d2b27bf9d55ae1349b1acda0c9411631adad7a3134021211cfd"
+        }
+      ]
+    },
+    {
+      "name": "08-explicit-pair-recovery-interface",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx",
+          "sha256": "f32d1186f0aae64cee105981d46d754fec7fb9259a4e7a3c5d520d8ce6cf223b"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-reader.tsx",
+          "sha256": "168f91a298e6f10521ea82f3ace6234b630ac83f0e9698bf7599bac2b9be7d21"
+        }
+      ]
+    },
+    {
+      "name": "09-two-draft-race-and-identity-regressions",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-chain-conflict.test.ts",
+          "sha256": "0321010aa239e2f711b5d4f6139ae716479c444ff8423a846a5016f652656ea6"
+        },
+        {
+          "path": "webui/src/i18n/locales/ru.json",
+          "sha256": "8703cb17dd7714f3e2d4ee40ffb5f29bd3f5756d85f096bf1f385230e51b9016"
+        }
+      ]
+    },
+    {
+      "name": "10-two-save-conflict-helium-journey",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave88-offline-chain-conflict-proof.mjs",
+          "sha256": "df1371c21fc1bd6b14a919028651bd507387492a3bf09b2c2079829375d64b02"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+          "sha256": "95f4b12fef3a344bb2d84296264f3a93ab7d3faf25c136b8f622d341abbac1da"
+        }
+      ]
+    },
+    {
+      "name": "11-type-and-post-commit-guard",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/persist/local/local-note-move.test.ts",
+          "sha256": "a4ef8635bd61ca98f3ab67c89defcd8816bd3989abed3560872bead8c5933118"
+        },
+        {
+          "path": "webui/src/features/board/harness/chrome/local-note-move-dialog.tsx",
+          "sha256": "cba8a5aa219172e1cb59efad42268e06ab22f4f7ca84996985dd5d41bde83fc7"
+        }
+      ]
+    }
+  ],
+  "verifiedOutputs": 18,
+  "distinctFinalPaths": 16
+}

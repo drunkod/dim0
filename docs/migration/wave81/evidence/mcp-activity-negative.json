@@ -1,0 +1,11 @@
+{
+  "idleUnknown": true,
+  "toolsListNoEvents": true,
+  "manualEditNoEvents": true,
+  "scopeDeniedNoEvents": true,
+  "viewerDeniedNoEvents": true,
+  "conflictNoEvents": true,
+  "telemetryFaultPreservedResult": true,
+  "unknownAfterPreparedThrow": true,
+  "newGrant": false
+}

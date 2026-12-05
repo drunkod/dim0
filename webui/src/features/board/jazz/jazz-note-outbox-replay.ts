@@ -1,22 +1,94 @@
 import type { JazzNoteOutboxRecord } from "../persist/local/idb"
-import { formatJazzCanvasEntity, patchJazzCanvasMarkdown, type JazzCanvasPatchReceipt } from "./jazz-canvas-api"
+import { currentJazzIdentity } from "./jazz-auth-client"
+import { supportedJazzNotePatchShape,strictTextDraft,isReviewedDraft,isReviewedGeometryDraft,isBoundPositionDraft,validBoundPositionDraft,validReviewedDraft,reviewedGeometryReceiptId } from "./jazz-note-outbox"
+import { readOfflineIdentity,sameOfflineIdentity } from "./jazz-offline-identity"
+import { eligibleOfflinePosition,eligibleOfflineSize } from "./jazz-offline-markdown"
+import { JazzCanvasApiError,loadJazzCanvas,formatJazzCanvasEntity, patchJazzCanvasMarkdown, type JazzCanvasPatchReceipt } from "./jazz-canvas-api"
 
 /** Submit one immutable outbox entry through its matching Jazz operation. */
 export async function submitJazzNoteOutboxEntry(entry: JazzNoteOutboxRecord): Promise<
   | { kind: "markdown"; record: JazzCanvasPatchReceipt; receipt: JazzCanvasPatchReceipt }
+  | { kind: "strict-text"; record: JazzCanvasPatchReceipt; receipt: JazzCanvasPatchReceipt }
   | { kind: "position"; receipt: { receiptId: string; entities: { id: string; version: number; updatedBy: string }[]; replayed: boolean } }
   | { kind: "size"; receipt: { receiptId: string; entities: { id: string; version: number; updatedBy: string }[]; replayed: boolean } }
 > {
-  if ("content_markdown" in entry.patch) {
+  if (!supportedJazzNotePatchShape(entry.patch)||isReviewedDraft(entry)&&!validReviewedDraft(entry)||isBoundPositionDraft(entry)&&!validBoundPositionDraft(entry)) throw new Error("Invalid Jazz note patch")
+  // The title-bearing branch also owns the atomic pair. Never dispatch it as
+  // a legacy body-only draft, which has different identity/receipt semantics.
+  if ("content_markdown" in entry.patch && !strictTextDraft(entry)) {
     const record = await patchJazzCanvasMarkdown(entry.boardId, entry.entityId, entry.expectedVersion,
       entry.requestId, entry.patch)
     return { kind: "markdown", record, receipt: record }
   }
-  const receipt = await formatJazzCanvasEntity(entry.boardId, { entity_id: entry.entityId, expected_version: entry.expectedVersion,
-    request_id: entry.requestId, patch: entry.patch })
+  if (("label_markdown" in entry.patch || "content_markdown" in entry.patch) && strictTextDraft(entry)) {
+    const verify = async () => {
+      const identity = await currentJazzIdentity()
+      if (!entry.subjectId || identity?.id !== entry.subjectId || identity.accountId !== entry.accountId)
+        throw new Error("Jazz title draft identity changed")
+    }
+    await verify()
+    // Every strict text request, including the second ordered save, must
+    // independently recheck the current role and identity. Do not compare
+    // canonical version to expectedVersion here: lost-ack receipt replay
+    // must use the exact original request even if the row has advanced.
+    if(!navigator.onLine)throw new Error("Title draft is offline")
+    const board=await loadJazzCanvas(entry.boardId,entry.accountId)
+    await verify()
+    if(!navigator.onLine)throw new Error("Title draft is offline")
+    if(board.board_id!==entry.boardId||board.public_read===true||!(board.role==="owner"||board.role==="member"))
+      throw new JazzCanvasApiError(403,"title draft replay")
+    const record = await patchJazzCanvasMarkdown(entry.boardId, entry.entityId, entry.expectedVersion,
+      entry.requestId, entry.patch, entry.accountId)
+    await verify()
+    if (record.boardId !== entry.boardId || record.kind !== "node" || record.id !== entry.entityId ||
+        record.version !== entry.expectedVersion + 1 || record.previousVersion !== entry.expectedVersion ||
+        record.updatedBy !== entry.accountId || record.payload.id !== entry.entityId ||
+        record.payload.graphUid !== entry.boardId || record.payload.version !== record.version ||
+        ("label_markdown" in entry.patch && (record.payload.label as {markdown?:unknown}|undefined)?.markdown !== entry.patch.label_markdown) ||
+        ("content_markdown" in entry.patch && (record.payload.content as {markdown?:unknown}|undefined)?.markdown !== entry.patch.content_markdown) ||
+        typeof record.receiptId !== "string" || !record.receiptId || typeof record.eventId !== "string" || !record.eventId ||
+        typeof record.replayed !== "boolean") throw new Error("Jazz title receipt does not match the journal entry")
+    return { kind: "strict-text", record, receipt: record }
+  }
+  const input={entity_id:entry.entityId,expected_version:entry.expectedVersion,request_id:entry.requestId,patch:entry.patch}
+  const reviewed=isReviewedGeometryDraft(entry)||isBoundPositionDraft(entry)
+  const verifyGeometry=async()=>{
+    const scope={subjectId:entry.subjectId??"",accountId:entry.accountId}
+    const bound=()=>navigator.onLine&&sameOfflineIdentity(scope,readOfflineIdentity())
+    if(!bound())throw new Error("Reviewed geometry identity or network changed")
+    const identity=await currentJazzIdentity()
+    if(!bound()||!identity||identity.id!==entry.subjectId||identity.accountId!==entry.accountId)
+      throw new Error("Reviewed geometry identity or network changed")
+  }
+  let expectedReceipt:string|undefined
+  if(reviewed){
+    await verifyGeometry()
+    const board=await loadJazzCanvas(entry.boardId,entry.accountId)
+    await verifyGeometry()
+    if(board.board_id!==entry.boardId||board.public_read===true||!(board.role==="owner"||board.role==="member"))
+      throw new JazzCanvasApiError(403,"reviewed geometry replay")
+    const matches=board.entities.filter(row=>row.id===entry.entityId),row=matches[0]
+    if(matches.length>1)throw new Error("Reviewed geometry scope mismatch")
+    // Only revalidate eligibility if this is still the exact reviewed
+    // canonical version. A later version (or missing row) may have a durable
+    // matching receipt; never change the request or require current geometry
+    // to equal a lost acknowledgement.
+    if(row&&row.version===entry.expectedVersion){
+      if(row.boardId!==entry.boardId||row.payload.id!==entry.entityId||row.payload.graphUid!==entry.boardId||
+        row.payload.version!==row.version||("position" in entry.patch?!eligibleOfflinePosition(row):
+          !("size" in entry.patch)||!eligibleOfflineSize(row)||
+          entry.patch.size.width<Math.max(1,Number(row.payload.minWidth??1))||
+          entry.patch.size.height<Math.max(1,Number(row.payload.minHeight??1))))
+        throw new JazzCanvasApiError(409,"reviewed geometry changed")
+    }
+    expectedReceipt=await reviewedGeometryReceiptId(entry)
+    await verifyGeometry()
+  }
+  const receipt=reviewed?await formatJazzCanvasEntity(entry.boardId,input,entry.accountId):await formatJazzCanvasEntity(entry.boardId,input)
+  if(reviewed)await verifyGeometry()
   const entity = Array.isArray(receipt.entities) && receipt.entities.length === 1 ? receipt.entities[0] : undefined
   if (typeof receipt.receiptId !== "string" || !receipt.receiptId || typeof receipt.replayed !== "boolean" || !entity ||
       entity.id !== entry.entityId || entity.version !== entry.expectedVersion + 1 ||
-      entity.updatedBy !== entry.accountId) throw new Error("Jazz geometry receipt does not match the journal entry")
+      entity.updatedBy !== entry.accountId || (reviewed&&receipt.receiptId!==expectedReceipt)) throw new Error("Jazz geometry receipt does not match the journal entry")
   return "position" in entry.patch ? { kind: "position", receipt } : { kind: "size", receipt }
 }

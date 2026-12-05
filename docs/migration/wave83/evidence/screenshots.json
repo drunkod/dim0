@@ -1,0 +1,22 @@
+[
+  {
+    "path": "browser-evidence-r2/wave83-offline-title-pending.png",
+    "sha256": "4bf592b188447b89e43b66d74db6e580c1b2c2b50a9a7c103d2f2770231d2a4e",
+    "bytes": 182122
+  },
+  {
+    "path": "browser-evidence-r2/wave83-four-child-synced.png",
+    "sha256": "f1f43dd454810a6b2238ab4bee24dea452292e8ab16ff24dd8822a4b0522ff1c",
+    "bytes": 382043
+  },
+  {
+    "path": "browser-evidence-r3/wave83-offline-title-conflict.png",
+    "sha256": "2be2db3a5242483bbaf764109e91901338b516a8f30eebc0cc494c9e20ce71f5",
+    "bytes": 164548
+  },
+  {
+    "path": "browser-evidence-r3/wave83-offline-title-pending.png",
+    "sha256": "e7e287be99d3602e61c72f4aa514715f35817fc213d6600904df6c56aa16ac95",
+    "bytes": 177640
+  }
+]

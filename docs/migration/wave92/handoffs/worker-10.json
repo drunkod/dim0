@@ -1,0 +1,14 @@
+{
+  "task_id": "wave92-10",
+  "base_revision": "00aa36d55cd69892e35bcc19278f4bb7bc1470f4",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/native-assistant-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "36c11652ea9ae7b4a56e7801b9caf7005ae20ebd1646267bbebc216fdbc6c767",
+      "expected_sha256": "5fc6be7226b81071f74466730f4b75b4275e0d63cbd170aed6b6e15ad526cff0",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "name": "three-save ordered replay",
+    "passed": true
+  },
+  {
+    "name": "three-save explicit conflict recovery",
+    "passed": true
+  },
+  {
+    "name": "three-save Keep current",
+    "passed": true
+  }
+]

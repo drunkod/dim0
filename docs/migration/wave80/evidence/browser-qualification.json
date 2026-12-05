@@ -1,0 +1,50 @@
+{
+  "source": "1b2624728f8ae1f8c6efa51b956fadcbc8f9e83c",
+  "tree": "e7bc964dd2b446216338ab8163d17564f3476e58",
+  "exit": 1,
+  "englishCasesPassed": 2,
+  "russianCasesPassed": 0,
+  "russianDesktop": "failed at missing localized selector",
+  "russianMobile": "not reached",
+  "controlledCalls": 3,
+  "observationModelCalls": 0,
+  "activityRequests": 0,
+  "manualNoteVersion": [
+    1,
+    2
+  ],
+  "reloadResetsEmbedded": true,
+  "historyPreserved": true,
+  "liveProvider": false,
+  "externalClient": false,
+  "screenshotsDirectory": "/tmp/sashai-wave80.mSXrVy/browser-third",
+  "screenshots": [
+    {
+      "path": "wave80-en-1440-compact.png",
+      "sha256": "2878069380b5bd15e4f611573a40780f7e9e17df0eeb5c28413580e012b52b1c",
+      "bytes": 340193
+    },
+    {
+      "path": "wave80-en-1440-drawer.png",
+      "sha256": "fbe0472017ef488d92ab7458b2ebc22632cff94489b93e566ba727de98fd2833",
+      "bytes": 310783
+    },
+    {
+      "path": "wave80-en-430-compact.png",
+      "sha256": "40a6712d554c7186de6cac8d09b187994234feee50122ba98b425eb6a9e68c2c",
+      "bytes": 153838
+    },
+    {
+      "path": "wave80-en-430-drawer.png",
+      "sha256": "d931a73bb24f9bd46d167dfdadf661cd1a6b16b0c51d7abcd55ac70463448089",
+      "bytes": 47481
+    },
+    {
+      "path": "wave80-manual-edit-observing.png",
+      "sha256": "a16edc65c2d1bea6623d78c84df25396f1d5eb0ffb555cc1c54c97e25f980ad1",
+      "bytes": 366639
+    }
+  ],
+  "logSha256": "b19f7653ba9726327fd1c7255f9f9bbe621269aab81fdfded2a9507775c0ab4a",
+  "fullMilestoneQualified": false
+}

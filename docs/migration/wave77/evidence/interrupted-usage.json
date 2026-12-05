@@ -1,0 +1,59 @@
+{
+  "commit": "cf515c51e86f915259f65d9f18111ca352ad893f",
+  "tree": "0143b9f2532762fe89c5b6e93914021ebc536098",
+  "observed": {
+    "providerCalls": 1,
+    "accepted": {
+      "units": 1,
+      "runs": [
+        {
+          "runId": "00000000-0000-4000-8000-000000000001",
+          "acceptedAt": 1796472000000,
+          "expiresAt": 1796475600000
+        }
+      ],
+      "counters": [
+        {
+          "window": "day",
+          "bucket": "2026-12-05",
+          "count": 1
+        },
+        {
+          "window": "minute",
+          "bucket": "2026-12-05T12:00",
+          "count": 1
+        },
+        {
+          "window": "month",
+          "bucket": "2026-12",
+          "count": 1
+        }
+      ]
+    },
+    "uncertainLeaseId": "fcb2d261-ad26-40f4-b715-83db96ff1932",
+    "unboundLeaseIds": [
+      "733a11c3-c777-4462-9025-52bbe3efe8c7",
+      "22334934-aa09-4404-8897-cbd869d41659"
+    ],
+    "outstanding": [
+      {
+        "id": "36e7cd97-b4fe-456d-9a9a-f3f5e2455179",
+        "subject_id": "subject-b",
+        "operation": "POST /patchboard-private/api/assistant-model/complete",
+        "worker_id": "b28c306e-ea54-4024-87a7-b34d1779dd41",
+        "opened_at_ms": 1796426420320,
+        "operation_identity": null
+      },
+      {
+        "id": "fcb2d261-ad26-40f4-b715-83db96ff1932",
+        "subject_id": "subject-a",
+        "operation": "POST /patchboard-private/api/assistant-model/complete",
+        "worker_id": "b28c306e-ea54-4024-87a7-b34d1779dd41",
+        "opened_at_ms": 1796426420321,
+        "operation_identity": null
+      }
+    ],
+    "unchangedSecondAccount": true,
+    "newProcess": true
+  }
+}

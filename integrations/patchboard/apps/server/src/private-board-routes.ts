@@ -1,10 +1,15 @@
+import type {ExternalMcpActivityTracker} from "./external-mcp-activity.ts";
 import {runNativeAccountRequest} from "./account-adapters/account-native-work.ts";
-import {JazzDocumentQuotaReached} from "./jazz-document-quota.ts";
+import type {AccountWorkLease} from "./account-adapters/account-deletion-fence.ts";
+import {bindNativePatchLease} from "./account-adapters/account-native-patch-recovery.ts";
+import {bindNativeTitleLease} from "./account-adapters/account-native-title-recovery.ts";
+import {JazzNodeQuotaReached} from "./jazz-document-quota.ts";
 import { deleteSheetSubtreeInput, deleteSheetSubtree } from "./canvas-sheet-subtree.ts";
 import { createSheetChildInput, createSheetChild } from "./canvas-sheet-child.ts";
 import {createAssistantThread,listAssistantThreads,readAssistantThread,mutateAssistantThread,AssistantThreadConflict,AssistantThreadInvalid} from "./assistant-chat-threads.ts";
 import {listAssistantMemory,mutateAssistantMemory,memoryCommandSchema,AssistantMemoryConflict} from "./assistant-memory.ts";
 import {assistantCodeRequest} from "./assistant-code-route.ts";
+import {assistantManagedModelRequest} from "./assistant-managed-model-route.ts";
 import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoptionImagesSchema,BoardAdoptionConflict} from "./board-adoption.ts";
 import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
 import {folderNestedAdoptionTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
@@ -113,6 +118,7 @@ export async function privateBoardRequest(
   request: Request,
   db: Db,
   jazzAccountFor: (subject: string) => Promise<string>,
+  activity?:ExternalMcpActivityTracker,
 ): Promise<Response> {
   const url = new URL(request.url);
   const pathname = url.pathname;
@@ -121,9 +127,12 @@ export async function privateBoardRequest(
   if(session&&deletionFenced(privateAuthDatabase(),session.user.id))return pathname==="/patchboard-private/api/me"?json({signedIn:false}):json({error:"ACCOUNT_UNAVAILABLE"},401);
   if (pathname === "/patchboard-private/api/me" && request.method === "GET") {
     if (!session) return json({ signedIn: false });
-    const accountId = await jazzAccountFor(session.user.id);
-    tryRememberJazzMemberIdentity(privateAuthDatabase, accountId, session.user.id);
-    return json({ signedIn: true, id: session.user.id, accountId, name: session.user.name });
+    const response=await runNativeAccountRequest(privateAuthDatabase(),session.user.id,request,async()=>{
+      const accountId = await jazzAccountFor(session.user.id);
+      tryRememberJazzMemberIdentity(privateAuthDatabase, accountId, session.user.id);
+      return json({ signedIn: true, id: session.user.id, accountId, name: session.user.name });
+    },undefined,{trackRead:true});
+    return response.status===401?json({signedIn:false}):response;
   }
   // Match Dim0's original share-link contract: a holder of the
   // fragment-borne secret may preview the invite BEFORE registering.
@@ -151,10 +160,10 @@ export async function privateBoardRequest(
     }
   }
   if (!session) return json({ error: "Sign in required" }, 401);
-  return runNativeAccountRequest(privateAuthDatabase(),session.user.id,request,()=>authorizedPrivateBoardRequest(request,db,jazzAccountFor,session,url,pathname));
+  return runNativeAccountRequest(privateAuthDatabase(),session.user.id,request,lease=>authorizedPrivateBoardRequest(request,db,jazzAccountFor,session,url,pathname,lease,activity),undefined,{trackRead:true});
 }
 
-async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFor:(subject:string)=>Promise<string>,session:NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,url:URL,pathname:string):Promise<Response>{
+async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFor:(subject:string)=>Promise<string>,session:NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,url:URL,pathname:string,lease:AccountWorkLease|null,activity?:ExternalMcpActivityTracker):Promise<Response>{
   // Global web clients fence the initiating account in addition to the session.
   // Existing board clients that do not send this optional header are unchanged.
   if(pathname.startsWith("/patchboard-private/api/assistant-web/")){
@@ -246,6 +255,19 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
   if(expectedAccount!==null&&expectedAccount!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
 
   try {
+    if(activity&&pathname==="/patchboard-private/api/agent-activity"){
+      if(request.method!=="GET")return json({error:"METHOD_NOT_ALLOWED"},405);
+      const origin=request.headers.get("origin");
+      if(origin!==null&&origin!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+      if(expectedAccount!==accountId||request.headers.get("x-expected-subject-id")!==session.user.id)
+        return json({error:"ACCOUNT_CHANGED"},403);
+      if(url.searchParams.getAll("board_id").length!==1||[...url.searchParams.keys()].some(key=>key!=="board_id"))
+        return json({error:"Invalid input"},400);
+      const id=boardIdSchema.parse(url.searchParams.get("board_id"));
+      await canvasBoardRole(db,id,accountId);
+      try{return json(activity.snapshot(id))}
+      catch{return json({error:"ACTIVITY_UNAVAILABLE"},503)}
+    }
     if(pathname==="/patchboard-private/api/billing/summary")return await jazzBillingRequest(request,db,accountId);
     if(pathname==="/patchboard-private/api/billing/checkout-session"||pathname==="/patchboard-private/api/billing/portal-session")return await stripeTestSessionRequest(request,db,accountId);
     if(pathname==="/patchboard-private/api/canvas"||pathname.startsWith("/patchboard-private/api/canvas/")){
@@ -268,6 +290,9 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
       const result=await createTopicSubscription(db,accountId,await safeJson(request,32768));
       return json(result,result.replayed?200:201);
     }
+    // No production inference port is bound until Jazz entitlement and metering are approved.
+    if(pathname==="/patchboard-private/api/assistant-model/capabilities"||pathname==="/patchboard-private/api/assistant-model/complete")
+      return await assistantManagedModelRequest(request,{subjectId:session.user.id,accountId},undefined,lease);
     if(pathname==="/patchboard-private/api/assistant-code/capabilities"||pathname==="/patchboard-private/api/assistant-code/run")
       return await assistantCodeRequest(request,db,accountId);
     if(pathname==="/patchboard-private/api/assistant/memory"){
@@ -370,7 +395,9 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
           expected_version:z.number().int().positive(),request_id:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
           origin:z.enum(["user","auto"])}).strict().parse(await safeJson(request));
         if(parsed.board_id!==boardId)return json({error:"Invalid board title request"},400);
-        return json(await renameBoardTitle(db,accountId,{boardId,title:parsed.title,expectedVersion:parsed.expected_version,requestId:parsed.request_id,origin:parsed.origin}));
+        const input={boardId,title:parsed.title,expectedVersion:parsed.expected_version,requestId:parsed.request_id,origin:parsed.origin};
+        if(lease)bindNativeTitleLease(privateAuthDatabase(),lease,accountId,input);
+        return json(await renameBoardTitle(db,accountId,input));
       }catch(error){
         if(error instanceof BoardTitleConflict)return json({error:error.code},409);
         throw error;
@@ -1047,11 +1074,10 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
         expected_version:z.number().int().positive(),request_id:requestSchema,
         field_patch:canvasFieldPatchSchema
       }).strict().parse(await safeJson(request, 128_000));
-      return json(await patchCanvasMarkdown(db,{
-        boardId:parsed.board_id,actorId:accountId,id:parsed.entity_id,
-        expectedVersion:parsed.expected_version,requestId:parsed.request_id,
-        patch:parsed.field_patch
-      }));
+      const input={boardId:parsed.board_id,actorId:accountId,id:parsed.entity_id,
+        expectedVersion:parsed.expected_version,requestId:parsed.request_id,patch:parsed.field_patch};
+      if(lease)bindNativePatchLease(privateAuthDatabase(),lease,input);
+      return json(await patchCanvasMarkdown(db,input));
     }
     if (pathname === "/patchboard-private/api/canvas/update" && request.method === "POST") {
       const parsed = z.object({
@@ -1090,7 +1116,7 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     }
     return json({ error: "Not found" }, 404);
   } catch (error) {
-    if(error instanceof JazzBoardQuotaReached||error instanceof JazzDocumentQuotaReached)return json({error:error.message},402);
+    if(error instanceof JazzBoardQuotaReached||error instanceof JazzNodeQuotaReached)return json({error:error.message},402);
     if (error instanceof z.ZodError || error instanceof SyntaxError) return json({ error: "Invalid input" }, 400);
     if (error instanceof PrivatePermissionDenied) return json({ error: "Not authorized" }, 403);
     if (error instanceof DemoBoardMissing) return json({ error: "Board unavailable" }, 404);

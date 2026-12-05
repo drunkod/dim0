@@ -1,0 +1,138 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-server-contract",
+      "exit": 0,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/src/private-board-routes.ts",
+          "sha256": "be54f45634445727ae9993eeaec161baef6844750fad2477616961a231ece4af"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/assistant-managed-model-route.ts",
+          "sha256": "6d924e35bd73c71093cfdd1207d04c845a8ec40dca353d76591ecf19d93f0887"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/assistant-managed-model-route.test.mjs",
+          "sha256": "fa7c04b92ac7b6249b331fd304fe8a39ca6642255c87f59d734ed59e25904f47"
+        }
+      ]
+    },
+    {
+      "name": "02-managed-transport",
+      "exit": 0,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-managed-model.ts",
+          "sha256": "5d4321c804c409accac89c6e4d9c3faee09267e542c37667c985d7b1197f00ee"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-managed-model.test.ts",
+          "sha256": "393f55581fca73524ebb769c1b9e322156582cf262cd510b8288cdc59a58e139"
+        }
+      ]
+    },
+    {
+      "name": "03-model-resolver",
+      "exit": 0,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-model-config.ts",
+          "sha256": "351c7200a360047cd84e0b8e2426c1e3614cfe8980bc0f45f7fad4ce31cae7b5"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-model-config.test.ts",
+          "sha256": "7481cccdd8270eb8efacfe8149db5d4f8d2f3b089e0ef83b9eccff61bd82b60e"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/jazz-managed-model-settings.tsx",
+          "sha256": "d01c4ddf17b63806302ff6db14d1d9d1a1f29c503f255c8809eebdb4c8f0856e"
+        }
+      ]
+    },
+    {
+      "name": "04-board-chat",
+      "exit": 0,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-board-assistant.tsx",
+          "sha256": "30f6d08a2d8d199f64a8a47d53f619ea9b0a312bee266084bc44df6508acbda3"
+        }
+      ]
+    },
+    {
+      "name": "05-global-chat",
+      "exit": 0,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-global-chat-screen.tsx",
+          "sha256": "545316f3d93c5a44acba64fc97f00f14a7d389f036a1e31f1383745a9cd4581b"
+        }
+      ]
+    },
+    {
+      "name": "06-paired-helium",
+      "exit": 0,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave75-managed-model-proof.mjs",
+          "sha256": "30af4c187ce96d3128a143fa5bc85953b3597e5208d72d3e3e3859ff6b5897ab"
+        }
+      ]
+    },
+    {
+      "name": "07-newsletter-resolver",
+      "exit": 0,
+      "files": [
+        {
+          "path": "webui/src/features/newsfeed/api/jazz-newsletter-mapify.ts",
+          "sha256": "df7aa31418e0d40eb8f58c1f76d8bcfe119fb9c4fe90de36e729f9cdcfb69948"
+        },
+        {
+          "path": "webui/src/features/newsfeed/components/newsletter-board-actions.tsx",
+          "sha256": "f98b9117cf54fff002da87cc480a5b70a3355c51743975fc9a2ca52f2209e975"
+        }
+      ]
+    },
+    {
+      "name": "08-newsletter-replay-proof",
+      "exit": 0,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave75-newsletter-mapify-proof.mjs",
+          "sha256": "7068bdf60ab5814dce3fa04d75b6f6c2d57b2b04d1638ab1d03c988e521884b0"
+        }
+      ]
+    },
+    {
+      "name": "09-qualification",
+      "exit": 0,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+          "sha256": "100f3d00f84d8c5628635e9d7f54f7a195579af1ca5bc52a0aa2311f78d0995b"
+        },
+        {
+          "path": "integrations/patchboard/package.json",
+          "sha256": "546ca21399a3675e02e617373b09cffd6d4a96d48160a26ee88b28bb7e7b5d6a"
+        },
+        {
+          "path": "webui/src/i18n/locales/ru.json",
+          "sha256": "a128290419b89a762d54371b7fca3b5a8cf37b611edf8b0ee625d30d510853ca"
+        }
+      ]
+    },
+    {
+      "name": "10-release-boundary",
+      "exit": 0,
+      "files": [
+        {
+          "path": "docs/migration/wave75/transport-contract.md",
+          "sha256": "851e0bd4012c4d0ac7ed252cf8ebdb56d5d6812dac5b1e6ba3a6ea475ebaf588"
+        }
+      ]
+    }
+  ]
+}

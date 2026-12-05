@@ -1,0 +1,31 @@
+{
+  "commit": "3db9c9aa2371f850daf26d35d117c33a36316e78",
+  "tree": "ece3247b9e6273d7954e84d83d0f293631337b2a",
+  "exit": 0,
+  "fixture": {
+    "boardTierDenied": true,
+    "globalQuotaDenied": true,
+    "explicitManagedSelection": true,
+    "rememberedSyntheticByokRetained": true,
+    "byokFallbackCalls": 0,
+    "controlledPreDispatchDenial": true,
+    "liveProvider": false,
+    "unchangedBoard": true,
+    "globalThreadId": "fee88e8b-185a-4d1d-8952-522db218c740",
+    "globalUserPersisted": true,
+    "globalAssistantNotFabricated": true,
+    "reconciliationPreserved": true,
+    "calls": [
+      {
+        "mode": "board",
+        "model": "fixture-pro",
+        "status": 403
+      },
+      {
+        "mode": "global",
+        "model": "auto",
+        "status": 429
+      }
+    ]
+  }
+}

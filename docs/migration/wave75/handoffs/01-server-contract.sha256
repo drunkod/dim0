@@ -1,0 +1,3 @@
+be54f45634445727ae9993eeaec161baef6844750fad2477616961a231ece4af  output/integrations/patchboard/apps/server/src/private-board-routes.ts
+6d924e35bd73c71093cfdd1207d04c845a8ec40dca353d76591ecf19d93f0887  output/integrations/patchboard/apps/server/src/assistant-managed-model-route.ts
+fa7c04b92ac7b6249b331fd304fe8a39ca6642255c87f59d734ed59e25904f47  output/integrations/patchboard/apps/server/test/assistant-managed-model-route.test.mjs

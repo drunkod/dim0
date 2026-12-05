@@ -1,0 +1,37 @@
+[
+  {
+    "path": "browser-evidence/wave83-offline-title-conflict.png",
+    "sha256": "5b7b271c74beed042a6272f105495c46b64003b4510345fd138d03df863cacdc",
+    "bytes": 169117
+  },
+  {
+    "path": "browser-evidence/wave84-multi-folder-0-synced.png",
+    "sha256": "a19aee3384496820eb9bd19ac36dafc34b3a6c1e5a4c3049a5e055cfae4edf3e",
+    "bytes": 311309
+  },
+  {
+    "path": "browser-evidence/wave84-offline-title-body-pending.png",
+    "sha256": "b3db2b382f98ad2f45a5a5f804363b5f09a18cf84ab06efede572094e5260143",
+    "bytes": 187414
+  },
+  {
+    "path": "browser-evidence/wave84-offline-title-body-conflict.png",
+    "sha256": "85bf4cb524ce7f64537972cb5b9fa5c686e01aa9c50361e274ed751b0418d510",
+    "bytes": 177695
+  },
+  {
+    "path": "browser-evidence/wave83-offline-title-pending.png",
+    "sha256": "9fafe7adafc1816bd6f2a0d2790524636ad6bc34318f881df1ea916b99501210",
+    "bytes": 177066
+  },
+  {
+    "path": "browser-evidence/wave83-four-child-synced.png",
+    "sha256": "f1f43dd454810a6b2238ab4bee24dea452292e8ab16ff24dd8822a4b0522ff1c",
+    "bytes": 382043
+  },
+  {
+    "path": "browser-evidence/wave84-multi-folder-1-synced.png",
+    "sha256": "7924fba2796d8d692b4578d00b198280e41dedcd9c438e53c6dbea92bb4b2970",
+    "bytes": 311393
+  }
+]

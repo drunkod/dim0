@@ -6,6 +6,7 @@ import {consentLanguage, consentMessages} from "./oauth-consent-locale.ts";
 import { privateAuthDatabase } from "./db.ts";
 import { createProductionProfilePreferences } from "../account-adapters/production-profile-preferences.ts";
 import {qaHttpsCatalogProfile} from "../qa-https-catalog-profile.ts";
+import {runNativeAccountRequest} from "../account-adapters/account-native-work.ts";
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? "");
@@ -25,6 +26,10 @@ export async function oauthConsentPage(
     login.search = url.search; // signed authorization continuation, not an arbitrary redirect
     return Response.redirect(login, 302);
   }
+  return runNativeAccountRequest(privateAuthDatabase(),session.user.id,request,()=>renderVerifiedConsentPage(db,jazzAccountFor,session,url),undefined,{trackRead:true,completedHtmlRead:true});
+}
+
+async function renderVerifiedConsentPage(db:Db,jazzAccountFor:(subject:string)=>Promise<string>,session:NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,url:URL):Promise<Response>{
   let jazzAccountPromise: Promise<string>|undefined;
   const canonicalAccount = () => jazzAccountPromise ??= jazzAccountFor(session.user.id);
   const preferences = createProductionProfilePreferences(db, privateAuthDatabase(), session.user.id,

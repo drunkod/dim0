@@ -1,0 +1,18 @@
+[
+  {
+    "name": "multi-folder adoption",
+    "passed": true
+  },
+  {
+    "name": "offline title and body",
+    "passed": true
+  },
+  {
+    "name": "Wave83 four-child compatibility",
+    "passed": true
+  },
+  {
+    "name": "Wave83 title-only compatibility",
+    "passed": true
+  }
+]

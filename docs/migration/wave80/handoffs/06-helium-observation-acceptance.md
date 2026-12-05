@@ -1,0 +1,14 @@
+# Wave 80 / 06-helium-observation-acceptance
+Issues: https://github.com/drunkod/dim0/issues/60
+Pinned local baseline 3afaf5b626452ef53d8d3a28e15399e1bff285cc.
+Specification: docs/migration/wave80/contract.md. Precedent: https://github.com/drunkod/dim0/issues/60 ; docs/mcp/jazz-assistant-parity-audit.md ; docs/migration/wave79/contract.md ; docs/migration/wave79/acceptance.md.
+Register one existing isolated native harness branch; set VITE_SASHAI_MCP_OBSERVE=1 only in this test build, otherwise no new flag override. Installed Helium with existing disposable owner, no authorize/connect/grant calls or live model. Scripted first-party managed model with no provider key, seed transcript and hold completion to prove switch disabled during native pending. EN/RU 1440x900 and 430x756 same board; default embedded each navigation, explicit keyboard mode toggle with retained focus and unknown/not monitored copy, readOnly compact and drawer, blocked Enter/Send/direct form event and zero model or transcript mutations, historical answer readable, same draft across return, then authorized controlled answer once. Real manual native canvas Note create and title edit while observing on desktop, verify exact authoritative record. Screenshot each compact/drawer case, bounds, no overlap among composer controls, no new activity polling. At final reload, mode resets embedded and history preserved. Do not mark active, do not implement external MCP path.
+All source bytes are architect-authored. Copy only the listed files exactly. Your current directory is already the packet. Do not run pwd, ls, path probes, other preliminary commands, build, test, edit, design, commit, push, access credentials or external services. Execute only these literal commands, stopping on nonzero. The integrator independently verifies every digest.
+/bin/mkdir -p output/integrations/patchboard/apps/web/test
+/bin/cp expected/integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs output/integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs
+/usr/bin/cmp expected/integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs output/integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs
+/usr/bin/shasum -a 256 output/integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs
+/bin/mkdir -p output/integrations/patchboard/apps/web/test/helpers
+/bin/cp expected/integrations/patchboard/apps/web/test/helpers/wave80-observation-mode-proof.mjs output/integrations/patchboard/apps/web/test/helpers/wave80-observation-mode-proof.mjs
+/usr/bin/cmp expected/integrations/patchboard/apps/web/test/helpers/wave80-observation-mode-proof.mjs output/integrations/patchboard/apps/web/test/helpers/wave80-observation-mode-proof.mjs
+/usr/bin/shasum -a 256 output/integrations/patchboard/apps/web/test/helpers/wave80-observation-mode-proof.mjs

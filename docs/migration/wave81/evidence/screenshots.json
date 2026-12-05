@@ -1,0 +1,35 @@
+{
+  "directory": "/private/tmp/sashai-wave81.DIHSuw/browser-initial",
+  "files": [
+    {
+      "file": "wave81-en-1440-compact.png",
+      "sha256": "bb28042977fafe1be720ced5f55c496e51343081b88726a60483180e9c935951",
+      "bytes": 289067
+    },
+    {
+      "file": "wave81-en-1440-contents.png",
+      "sha256": "911198a25cd539610c61e3c794a6b66c966ad7569e5a61fd4791c3b34cc27aac",
+      "bytes": 295052
+    },
+    {
+      "file": "wave81-en-1440-drawer.png",
+      "sha256": "e0de35e00a9093e74c32cb2044626d0913013c9eb80586d826a8f344bf91ba7d",
+      "bytes": 272758
+    },
+    {
+      "file": "wave81-en-430-compact.png",
+      "sha256": "5b88870858a8b43eef8ca93299214992f2ac7c1f55b5c219d0f0c6d3cd9ef8f7",
+      "bytes": 159408
+    },
+    {
+      "file": "wave81-en-430-contents.png",
+      "sha256": "4d3bd42fe0c622329ebb31a7cf4f22d21f3147b0cee365611244a9a3290fedb7",
+      "bytes": 154521
+    },
+    {
+      "file": "wave81-en-430-drawer.png",
+      "sha256": "c6961726011e295799b7959bf80f08f46aa6c108b241fb3e2e60ea93e5357226",
+      "bytes": 44709
+    }
+  ]
+}
