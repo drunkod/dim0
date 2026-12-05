@@ -1,0 +1,35 @@
+{
+  "task_id": "wave95-10",
+  "base_revision": "147784ed94a4f3375900e173bfe4d2bc8dd9f8a7",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-mixed-body.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "ef1abdcee7107572dfe190b1e870b39c0fc2b7be7e423c5badad4deda0ddd1d1",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave95-body-position-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "c9bd83b8aa42e942d0ac4daf46de748b8afae743beadb129163624edd7adbeb1",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "ec7f2ff400d79284aaa8203c7ddc740411b915bb7adbb461e076660cb2ecb741",
+      "expected_sha256": "bb117518b5f7046c5ceaffebc92899a7e88c6750e0d4cd75c401dd1d825a175f",
+      "mode": "0644"
+    },
+    {
+      "path": "docs/migration/wave95/live-provider-boundary.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "9a3413c99c0f5394db4bc35789ba6b8abbfb8c2b64930965b4fb0c61bbcb29d4",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

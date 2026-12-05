@@ -47,7 +47,7 @@ export function validConflictGeometryPatch(patch:unknown):patch is JazzConflictG
 export const isReviewedDraft=(entry:JazzNoteOutboxRecord):boolean=>entry.reviewedFrom!==undefined
 export const isReviewedTextDraft=(entry:JazzNoteOutboxRecord):boolean=>isReviewedDraft(entry)&&validConflictTextPatch(entry.patch)
 export const isReviewedGeometryDraft=(entry:JazzNoteOutboxRecord):boolean=>isReviewedDraft(entry)&&validConflictGeometryPatch(entry.patch)
-export const strictTextDraft=(entry:JazzNoteOutboxRecord):boolean=>"label_markdown" in entry.patch||isReviewedDraft(entry)&&"content_markdown" in entry.patch
+export const strictTextDraft=(entry:JazzNoteOutboxRecord):boolean=>"label_markdown" in entry.patch||entry.boundBody!==undefined||isReviewedDraft(entry)&&"content_markdown" in entry.patch
 export const validReviewedDraft=(entry:JazzNoteOutboxRecord):boolean=>
   typeof entry.reviewedFrom==="string"&&!!entry.reviewedFrom&&entry.reviewedFrom!==entry.requestId&&
   typeof entry.subjectId==="string"&&!!entry.subjectId&&entry.subjectId.length<=256&&
@@ -69,7 +69,7 @@ export async function reviewedGeometryReceiptId(entry:JazzNoteOutboxRecord):Prom
 function sameConflictIdentity(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
   return a.state==="conflict"&&b.state==="conflict"&&a.id===b.id&&a.accountBoard===b.accountBoard&&
     a.accountId===b.accountId&&a.subjectId===b.subjectId&&a.boardId===b.boardId&&a.entityId===b.entityId&&
-    a.requestId===b.requestId&&a.expectedVersion===b.expectedVersion&&a.createdAt===b.createdAt&&a.reviewedFrom===b.reviewedFrom&&a.mixedAfter===b.mixedAfter&&a.boundPosition===b.boundPosition&&a.boundSize===b.boundSize&&a.mixedSize===b.mixedSize&&a.mixedStale===b.mixedStale
+    a.requestId===b.requestId&&a.expectedVersion===b.expectedVersion&&a.createdAt===b.createdAt&&a.reviewedFrom===b.reviewedFrom&&a.mixedAfter===b.mixedAfter&&a.boundPosition===b.boundPosition&&a.boundBody===b.boundBody&&a.boundSize===b.boundSize&&a.mixedSize===b.mixedSize&&a.mixedStale===b.mixedStale
 }
 export function sameTextConflict(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
   return sameConflictIdentity(a,b)&&validConflictTextPatch(a.patch)&&validConflictTextPatch(b.patch)&&patchKeys(a.patch).join(",")===patchKeys(b.patch).join(",")&&
@@ -126,7 +126,7 @@ function mixedDraftIdentity(scope:JazzNoteOutboxScope,entityId:string,version:nu
   return boundDraftIdentity(scope,entityId,version,entry)&&(!isReviewedDraft(entry)||validReviewedDraft(entry)&&/^[A-Za-z0-9_-]{1,128}$/.test(entry.reviewedFrom!))
 }
 function titlePatch(entry:JazzNoteOutboxRecord):boolean{
-  return entry.boundPosition===undefined&&entry.boundSize===undefined&&validConflictTextPatch(entry.patch)&&"label_markdown" in entry.patch
+  return entry.boundPosition===undefined&&entry.boundBody===undefined&&entry.boundSize===undefined&&validConflictTextPatch(entry.patch)&&"label_markdown" in entry.patch
 }
 function positionPatch(entry:JazzNoteOutboxRecord):boolean{
   return validConflictGeometryPatch(entry.patch)&&"position" in entry.patch
@@ -134,17 +134,24 @@ function positionPatch(entry:JazzNoteOutboxRecord):boolean{
 function ordinaryTitleDraft(scope:JazzNoteOutboxScope,entityId:string,version:number,entry:JazzNoteOutboxRecord):boolean{
   return ordinaryBoundDraft(scope,entityId,version,entry)&&entry.mixedAfter===undefined&&titlePatch(entry)
 }
+export function validBoundBodyDraft(entry:JazzNoteOutboxRecord):boolean{
+  return entry.boundBody===true&&entry.boundPosition===undefined&&entry.boundSize===undefined&&entry.mixedSize===undefined&&
+    validConflictTextPatch(entry.patch)&&patchKeys(entry.patch).join(",")==="content_markdown"&&mixedDraftIdentity(entry,entry.entityId,entry.expectedVersion,entry)
+}
+function ordinaryBodyDraft(scope:JazzNoteOutboxScope,entityId:string,version:number,entry:JazzNoteOutboxRecord):boolean{
+  return ordinaryBoundDraft(scope,entityId,version,entry)&&entry.mixedAfter===undefined&&validBoundBodyDraft(entry)
+}
 export function isBoundPositionDraft(entry:JazzNoteOutboxRecord):boolean{
   return entry.boundPosition!==undefined
 }
 export function validBoundPositionDraft(entry:JazzNoteOutboxRecord):boolean{
-  return entry.boundPosition===true&&entry.boundSize===undefined&&entry.mixedSize===undefined&&positionPatch(entry)&&mixedDraftIdentity(entry,entry.entityId,entry.expectedVersion,entry)
+  return entry.boundPosition===true&&entry.boundBody===undefined&&entry.boundSize===undefined&&entry.mixedSize===undefined&&positionPatch(entry)&&mixedDraftIdentity(entry,entry.entityId,entry.expectedVersion,entry)
 }
 export function isBoundGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
   return isBoundPositionDraft(entry)||entry.boundSize!==undefined
 }
 export function validBoundSizeDraft(entry:JazzNoteOutboxRecord):boolean{
-  return entry.boundSize===true&&entry.boundPosition===undefined&&validConflictGeometryPatch(entry.patch)&&"size" in entry.patch&&
+  return entry.boundSize===true&&entry.boundBody===undefined&&entry.boundPosition===undefined&&validConflictGeometryPatch(entry.patch)&&"size" in entry.patch&&
     mixedDraftIdentity(entry,entry.entityId,entry.expectedVersion,entry)
 }
 export function validBoundGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
@@ -159,22 +166,26 @@ function validMixedPair(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRe
     (b.mixedSize===true)===(validBoundSizeDraft(a)||validBoundSizeDraft(b))&&
     isReviewedDraft(a)===isReviewedDraft(b)&&(!isReviewedDraft(a)||a.reviewedFrom!==b.reviewedFrom)&&
     mixedDraftIdentity(scope,a.entityId,a.expectedVersion,a)&&mixedDraftIdentity(scope,a.entityId,a.expectedVersion+1,b)&&
-    (titlePatch(a)&&validBoundGeometryDraft(b)||validBoundGeometryDraft(a)&&titlePatch(b))
+    (titlePatch(a)&&validBoundGeometryDraft(b)||validBoundGeometryDraft(a)&&titlePatch(b)||
+      validBoundBodyDraft(a)&&validBoundPositionDraft(b)||validBoundPositionDraft(a)&&validBoundBodyDraft(b))
 }
 function validMixedSuffix(scope:JazzNoteOutboxScope,row:JazzNoteOutboxRecord):boolean{
   return typeof row.mixedAfter==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(row.mixedAfter)&&row.mixedAfter!==row.requestId&&
-    mixedDraftIdentity(scope,row.entityId,row.expectedVersion,row)&&(titlePatch(row)||
+    mixedDraftIdentity(scope,row.entityId,row.expectedVersion,row)&&(titlePatch(row)||validBoundBodyDraft(row)||
       row.mixedSize===true&&validBoundSizeDraft(row)||row.mixedSize===undefined&&validBoundPositionDraft(row))
 }
 export function canAppendPositionDraft(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
-  return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&ordinaryTitleDraft(scope,entityId,baseVersion,rows[0])
+  return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&(ordinaryTitleDraft(scope,entityId,baseVersion,rows[0])||ordinaryBodyDraft(scope,entityId,baseVersion,rows[0]))
 }
 export function canAppendTitleAfterPosition(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
   return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&rows[0].mixedAfter===undefined&&
     ordinaryBoundDraft(scope,entityId,baseVersion,rows[0])&&validBoundPositionDraft(rows[0])
 }
+export function canAppendBodyAfterPosition(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
+  return canAppendTitleAfterPosition(scope,entityId,baseVersion,rows)
+}
 export function canAppendSizeDraft(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
-  return canAppendPositionDraft(scope,entityId,baseVersion,rows)
+  return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&ordinaryTitleDraft(scope,entityId,baseVersion,rows[0])
 }
 export function canAppendTitleAfterSize(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
   return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&rows[0].mixedAfter===undefined&&
@@ -293,6 +304,7 @@ export class JazzNoteOutbox {
       throw new Error("Invalid Jazz Markdown patch")
     }
     const title = keys.includes("label_markdown")
+    const boundBody = keys[0]==="content_markdown"&&!title&&input.appendAfter!==undefined
     if (title) {
       const markdown = (input.patch as {label_markdown:unknown}).label_markdown
       if (typeof input.subjectId !== "string" || !input.subjectId || input.subjectId.length > 256 ||
@@ -312,17 +324,19 @@ export class JazzNoteOutbox {
         range: { lower: accountBoard, upper: accountBoard },
       })
       const entityEntries = entries.filter((entry) => entry.entityId === input.entityId).sort(compareEntries)
-      const exclusive = title || keys[0] === "position" || keys[0] === "size"
+      const exclusive = title || boundBody || keys[0] === "position" || keys[0] === "size"
       let mixedAfter:string|undefined,mixedSize=false
       if(input.appendAfter!==undefined){
         const reviewed=titleDraftPredecessors(input.appendAfter)
         const validGeometry=(keys[0]==="position"||keys[0]==="size")&&validConflictGeometryPatch(input.patch)&&
           typeof input.subjectId==="string"&&!!input.subjectId&&input.subjectId.length<=256
         const titleSequence=title&&validConflictTextPatch(input.patch)&&canAppendTitleDrafts(input,input.entityId,input.baseVersion,entityEntries)
-        const mixed=validGeometry&&canAppendPositionDraft(input,input.entityId,input.baseVersion,entityEntries)||
+        const validBody=boundBody&&validConflictTextPatch(input.patch)&&typeof input.subjectId==="string"&&!!input.subjectId&&input.subjectId.length<=256
+        const mixed=validGeometry&&(keys[0]==="size"?canAppendSizeDraft(input,input.entityId,input.baseVersion,entityEntries):canAppendPositionDraft(input,input.entityId,input.baseVersion,entityEntries))||
+          validBody&&canAppendBodyAfterPosition(input,input.entityId,input.baseVersion,entityEntries)||
           title&&validConflictTextPatch(input.patch)&&(canAppendTitleAfterPosition(input,input.entityId,input.baseVersion,entityEntries)||
             canAppendTitleAfterSize(input,input.entityId,input.baseVersion,entityEntries))
-        const firstBoundGeometry=validGeometry&&entityEntries.length===0&&Number.isSafeInteger(input.baseVersion)&&input.baseVersion>=1&&
+        const firstBoundGeometry=(validGeometry||validBody)&&entityEntries.length===0&&Number.isSafeInteger(input.baseVersion)&&input.baseVersion>=1&&
           Number.isSafeInteger(input.baseVersion+1)
         if(!(titleSequence||mixed||firstBoundGeometry)||
           entityEntries.length!==reviewed.length||!entityEntries.every((row,index)=>samePendingEntry(row,reviewed[index]))||
@@ -340,10 +354,11 @@ export class JazzNoteOutbox {
         id,
         accountBoard,
         accountId: input.accountId,
-        ...(title || (keys[0]==="position"||keys[0]==="size")&&input.appendAfter!==undefined ? {subjectId: input.subjectId!} : {}),
+        ...(title || boundBody || (keys[0]==="position"||keys[0]==="size")&&input.appendAfter!==undefined ? {subjectId: input.subjectId!} : {}),
         ...(mixedAfter===undefined?{}:{mixedAfter}),
         ...(mixedSize?{mixedSize:true as const}:{}),
         ...(keys[0]==="position"&&input.appendAfter!==undefined?{boundPosition:true as const}:{}),
+        ...(boundBody?{boundBody:true as const}:{}),
         ...(keys[0]==="size"&&input.appendAfter!==undefined?{boundSize:true as const}:{}),
         boardId: input.boardId,
         entityId: input.entityId,
@@ -388,6 +403,7 @@ export class JazzNoteOutbox {
       return (validTitleSequence(entry,entry.entityId,entry.expectedVersion,rows)||validMixedPair(entry,rows))&&rows.every(row=>row.state==="pending")
     if(entry.mixedAfter!==undefined)return validMixedSuffix(entry,entry)
     if(isBoundGeometryDraft(entry))return validBoundGeometryDraft(entry)
+    if(entry.boundBody!==undefined)return validBoundBodyDraft(entry)
     if(entry.mixedSize!==undefined)return false
     return true
   }
@@ -432,7 +448,7 @@ export class JazzNoteOutbox {
           accountId:scope.accountId,subjectId:scope.subjectId!,boardId:scope.boardId,entityId:row.entityId,
           requestId,expectedVersion:version+index,patch:structuredClone(row.patch),state:"pending",createdAt:Date.now(),
           reviewedFrom:row.requestId,...(after===undefined?{}:{mixedAfter:after}),
-          ...(row.boundPosition===true?{boundPosition:true as const}:{}),
+          ...(row.boundPosition===true?{boundPosition:true as const}:{}),...(row.boundBody===true?{boundBody:true as const}:{}),
           ...(row.boundSize===true?{boundSize:true as const}:{}),...(row.mixedSize===true?{mixedSize:true as const}:{})}
       })
       if(!(replacements.length===1?validMixedSuffix(scope,replacements[0]):validMixedPair(scope,replacements)))
@@ -569,7 +585,7 @@ export class JazzNoteOutbox {
     if((isReviewedGeometryDraft(entry)||isBoundGeometryDraft(entry))&&(receipt.receiptId!==await reviewedGeometryReceiptId(entry)||
       typeof receipt.replayed!=="boolean"||receipt.updatedBy!==entry.accountId))
       throw new Error("Jazz geometry receipt does not match the reviewed journal entry")
-    if(isReviewedTextDraft(entry)&&(!validReviewedTextDraft(entry)||receipt.boardId!==entry.boardId||receipt.kind!=="node"||
+    if((isReviewedTextDraft(entry)||entry.boundBody!==undefined)&&(!(isReviewedTextDraft(entry)?validReviewedTextDraft(entry):validBoundBodyDraft(entry))||receipt.boardId!==entry.boardId||receipt.kind!=="node"||
       receipt.payload?.id!==entry.entityId||receipt.payload.graphUid!==entry.boardId||receipt.payload.version!==receipt.version||
       ("label_markdown" in entry.patch&&(receipt.payload.label as {markdown?:unknown}|undefined)?.markdown!==entry.patch.label_markdown)||
       ("content_markdown" in entry.patch&&(receipt.payload.content as {markdown?:unknown}|undefined)?.markdown!==entry.patch.content_markdown)||
@@ -613,7 +629,7 @@ export class JazzNoteOutbox {
       const sameEntry = saved.expectedVersion === entry.expectedVersion &&
         saved.requestId === entry.requestId &&
         saved.accountId === entry.accountId && saved.boardId === entry.boardId && saved.entityId === entry.entityId &&
-        saved.subjectId === entry.subjectId && saved.reviewedFrom === entry.reviewedFrom && saved.mixedAfter===entry.mixedAfter && saved.boundPosition===entry.boundPosition && saved.boundSize===entry.boundSize && saved.mixedSize===entry.mixedSize && saved.mixedStale===entry.mixedStale &&
+        saved.subjectId === entry.subjectId && saved.reviewedFrom === entry.reviewedFrom && saved.mixedAfter===entry.mixedAfter && saved.boundPosition===entry.boundPosition && saved.boundBody===entry.boundBody && saved.boundSize===entry.boundSize && saved.mixedSize===entry.mixedSize && saved.mixedStale===entry.mixedStale &&
         (!isReviewedDraft(saved)||validReviewedDraft(saved)) &&
         samePayload
       if (saved.state !== "pending" || entries[0]?.id !== saved.id || !sameEntry) {

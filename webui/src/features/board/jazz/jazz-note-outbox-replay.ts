@@ -1,6 +1,6 @@
 import type { JazzNoteOutboxRecord } from "../persist/local/idb"
 import { currentJazzIdentity } from "./jazz-auth-client"
-import { supportedJazzNotePatchShape,strictTextDraft,isReviewedDraft,isReviewedGeometryDraft,isBoundGeometryDraft,validBoundGeometryDraft,validReviewedDraft,reviewedGeometryReceiptId } from "./jazz-note-outbox"
+import { supportedJazzNotePatchShape,strictTextDraft,isReviewedDraft,isReviewedGeometryDraft,isBoundGeometryDraft,validBoundGeometryDraft,validBoundBodyDraft,validReviewedDraft,reviewedGeometryReceiptId } from "./jazz-note-outbox"
 import { readOfflineIdentity,sameOfflineIdentity } from "./jazz-offline-identity"
 import { eligibleOfflinePosition,eligibleOfflineSize } from "./jazz-offline-markdown"
 import { JazzCanvasApiError,loadJazzCanvas,formatJazzCanvasEntity, patchJazzCanvasMarkdown, type JazzCanvasPatchReceipt } from "./jazz-canvas-api"
@@ -12,7 +12,7 @@ export async function submitJazzNoteOutboxEntry(entry: JazzNoteOutboxRecord): Pr
   | { kind: "position"; receipt: { receiptId: string; entities: { id: string; version: number; updatedBy: string }[]; replayed: boolean } }
   | { kind: "size"; receipt: { receiptId: string; entities: { id: string; version: number; updatedBy: string }[]; replayed: boolean } }
 > {
-  if (!supportedJazzNotePatchShape(entry.patch)||isReviewedDraft(entry)&&!validReviewedDraft(entry)||isBoundGeometryDraft(entry)&&!validBoundGeometryDraft(entry)) throw new Error("Invalid Jazz note patch")
+  if (!supportedJazzNotePatchShape(entry.patch)||isReviewedDraft(entry)&&!validReviewedDraft(entry)||isBoundGeometryDraft(entry)&&!validBoundGeometryDraft(entry)||entry.boundBody!==undefined&&!validBoundBodyDraft(entry)) throw new Error("Invalid Jazz note patch")
   // The title-bearing branch also owns the atomic pair. Never dispatch it as
   // a legacy body-only draft, which has different identity/receipt semantics.
   if ("content_markdown" in entry.patch && !strictTextDraft(entry)) {

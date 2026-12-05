@@ -1,0 +1,10 @@
+# Wave 95 exact implementation packet 10
+Pinned base: 147784ed94a4f3375900e173bfe4d2bc8dd9f8a7. Issue: https://github.com/drunkod/dim0/issues/57
+Contract and acceptance: No authorized live provider in disposable environment; document actual bounded fallback #81 original runtime availability. Also author independent targeted body/position regression suite, real browser conflict/lost-ack proof, and single runner wiring for two Wave95 journeys. No live claim; no model substitution.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/57; https://github.com/drunkod/dim0/issues/59; https://github.com/drunkod/dim0/issues/81; issues #113 and #119; docs/migration/wave93/acceptance.md; wave94 independent reader
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave95-e04ud96c/worker-10/expected/webui/src/features/board/jazz/jazz-offline-mixed-body.test.ts webui/src/features/board/jazz/jazz-offline-mixed-body.test.ts
+cp /Users/test/work/wave95-e04ud96c/worker-10/expected/integrations/patchboard/apps/web/test/helpers/wave95-body-position-proof.mjs integrations/patchboard/apps/web/test/helpers/wave95-body-position-proof.mjs
+cp /Users/test/work/wave95-e04ud96c/worker-10/expected/integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs
+cp /Users/test/work/wave95-e04ud96c/worker-10/expected/docs/migration/wave95/live-provider-boundary.md docs/migration/wave95/live-provider-boundary.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

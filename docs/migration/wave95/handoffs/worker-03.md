@@ -1,0 +1,7 @@
+# Wave 95 exact implementation packet 03
+Pinned base: 147784ed94a4f3375900e173bfe4d2bc8dd9f8a7. Issue: https://github.com/drunkod/dim0/issues/115
+Contract and acceptance: Disposable Rust/WebView/SQLite instrumentation: page load and content termination, database-opened, first JS invocation/import, actual Rust handler entry/success/error. Keep existing bridge behavior, never change permissions, schema or SQL parameters. Diagnostic command only in staged app.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/115; docs/migration/wave94/acceptance.md; SqliteEngine.open and storage::sql_execute; local Tauri Builder on_page_load API
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave95-e04ud96c/worker-03/expected/docs/migration/wave95/native/03-bridge.patch docs/migration/wave95/native/03-bridge.patch
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

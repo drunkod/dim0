@@ -1,0 +1,14 @@
+{
+  "task_id": "wave95-06",
+  "base_revision": "147784ed94a4f3375900e173bfe4d2bc8dd9f8a7",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave95-web-result-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "3880fb44ea0b81b56653a61f5df77361f10179d63a8bf6b976157e9c239e4bb6",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

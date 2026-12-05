@@ -1,0 +1,21 @@
+{
+  "task_id": "wave95-11",
+  "base_revision": "147784ed94a4f3375900e173bfe4d2bc8dd9f8a7",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-auth-client.ts",
+      "operation": "replace",
+      "baseline_sha256": "928782330c9bde0c88a1fca11e22385a770ea85bc6a961bbafc4ece88cd8edd0",
+      "expected_sha256": "dc2c67528095bece1bc073ac492a908b6dd485d39d74fb1165053508ebbadddc",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-auth-origin.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "31e960b3b0b1d9847a82da99b22038d9ae12123acf803bfa15de0ae548a7a64f",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

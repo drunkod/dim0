@@ -1,0 +1,101 @@
+--- a/webui/src/features/board/persist/local/sqlite-engine.ts
++++ b/webui/src/features/board/persist/local/sqlite-engine.ts
+@@ -12,6 +12,7 @@
+  * on an in-process SQLite in tests — both exercised by `runEngineContract`.
+  */
+ import { isKeyRange } from "./engine"
++import { startupMark } from "@/wave95-startup-marker"
+ import type { Collection, Key, KeyRange, Query, StorageEngine, Txn } from "./engine"
+ import { ALL_DDL, tablePlan } from "./sqlite-schema"
+ import type { TablePlan } from "./sqlite-schema"
+@@ -90,10 +91,21 @@
+    * run migrations. Drives the `sql_execute` / `sql_select` / `sql_tx` commands.
+    */
+   static async open(): Promise<SqliteEngine> {
++    startupMark("sqlite-open")
+     const { invoke } = await import("@tauri-apps/api/core")
++    startupMark("sqlite-bridge-imported")
++    let statementIndex = 0
+     const db: SqlDb = {
+       execute: async (sql, params = []) => {
+-        await invoke("sql_execute", { sql, params })
++        const index = ++statementIndex
++        if (index === 1) startupMark("sqlite-first-invoke")
++        try {
++          await invoke("sql_execute", { sql, params })
++          if (index === 1) startupMark("sqlite-first-complete")
++        } catch (error) {
++          startupMark("sqlite-invoke-error", String(error))
++          throw error
++        }
+       },
+       select: <T>(sql: string, params: SqlValue[] = []) =>
+         invoke<T[]>("sql_select", { sql, params }),
+--- a/webui/src-tauri/src/lib.rs
++++ b/webui/src-tauri/src/lib.rs
+@@ -5,6 +5,20 @@
+ mod oauth;
+ mod shell;
+ mod storage;
++
++// Diagnostic-only command in the staged disposable build. Never log application
++// content, SQL parameters, URLs or credentials; only bounded startup markers.
++#[tauri::command]
++fn wave95_startup_marker(stage: String, detail: String) {
++    if matches!(stage.as_str(), "html-start" | "resource-error" | "javascript-error" |
++        "unhandled-rejection" | "dom-content-loaded" | "main-imports-ready" |
++        "react-render-requested" | "dashboard-mounted" | "dashboard-local-ready" |
++        "get-local-stores" | "local-engine-opened" | "local-engine-error" |
++        "sqlite-open" | "sqlite-bridge-imported" | "sqlite-first-invoke" |
++        "sqlite-first-complete" | "sqlite-invoke-error") {
++        eprintln!("WAVE95_JS {} {}", stage, detail.chars().take(250).collect::<String>().replace(['\n', '\r'], " "));
++    }
++}
+ 
+ #[cfg_attr(mobile, tauri::mobile_entry_point)]
+ pub fn run() {
+@@ -16,6 +30,11 @@
+   let builder = builder.plugin(tauri_plugin_macos_fps::init());
+ 
+   builder
++    .on_page_load(|_, payload| {
++      let url = payload.url();
++      eprintln!("WAVE95_PAGE {:?} {}://{}{}", payload.event(), url.scheme(), url.host_str().unwrap_or(""), url.path());
++    })
++    .on_web_content_process_terminate(|_| eprintln!("WAVE95_WEB_CONTENT_TERMINATED"))
+     .setup(|app| {
+       // Open the local SQLite database in the app-data dir and hold the single
+       // connection in state. The webui drives the schema via `sql_execute`.
+@@ -23,6 +42,7 @@
+       std::fs::create_dir_all(&dir).expect("create app data dir");
+       let conn = storage::open(&dir.join("dim0.db")).expect("open dim0.db");
+       app.manage(storage::Db(Mutex::new(conn)));
++      eprintln!("WAVE95_RUST database-opened");
+ 
+       if cfg!(debug_assertions) {
+         app.handle().plugin(
+@@ -34,6 +54,7 @@
+       Ok(())
+     })
+     .invoke_handler(tauri::generate_handler![
++      wave95_startup_marker,
+       storage::sql_execute,
+       storage::sql_select,
+       storage::sql_tx,
+--- a/webui/src-tauri/src/storage.rs
++++ b/webui/src-tauri/src/storage.rs
+@@ -105,8 +105,13 @@
+ 
+ #[tauri::command]
+ pub fn sql_execute(db: State<'_, Db>, sql: String, params: Vec<Json>) -> Result<(), String> {
++    // Diagnostic-only: never log SQL text or bind values.
++    eprintln!("WAVE95_RUST sql_execute entered");
+     let conn = db.0.lock().map_err(|e| e.to_string())?;
+-    exec(&conn, &sql, &params).map(|_| ()).map_err(|e| e.to_string())
++    match exec(&conn, &sql, &params) {
++        Ok(_) => { eprintln!("WAVE95_RUST sql_execute complete"); Ok(()) },
++        Err(e) => { eprintln!("WAVE95_RUST sql_execute error: {}", e); Err(e.to_string()) },
++    }
+ }
+ 
+ 

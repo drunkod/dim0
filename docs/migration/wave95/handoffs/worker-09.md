@@ -1,0 +1,8 @@
+# Wave 95 exact implementation packet 09
+Pinned base: 147784ed94a4f3375900e173bfe4d2bc8dd9f8a7. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Root ordinary note body-only edit captures exact predecessor list. Both orders via existing editor, stale input retained, current body derived from saved ordered text even with geometry successor. Legacy direct and nonroot body saves remain compatible. Existing mixed review applies text fields over canonical title/body/position; body suffix preserves competing title.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; docs/migration/wave93/acceptance.md; jazz-offline-markdown.ts and jazz-offline-conflicts.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave95-e04ud96c/worker-09/expected/webui/src/features/board/jazz/jazz-offline-markdown.ts webui/src/features/board/jazz/jazz-offline-markdown.ts
+cp /Users/test/work/wave95-e04ud96c/worker-09/expected/webui/src/features/board/jazz/jazz-offline-reader.tsx webui/src/features/board/jazz/jazz-offline-reader.tsx
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

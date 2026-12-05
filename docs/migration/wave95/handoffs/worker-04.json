@@ -1,0 +1,14 @@
+{
+  "task_id": "wave95-04",
+  "base_revision": "147784ed94a4f3375900e173bfe4d2bc8dd9f8a7",
+  "files": [
+    {
+      "path": "docs/migration/wave95/native-startup-probe.py",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "915f152b1caa06f30042481a608883143900b12e9c94bc84c5599f86bd5d0aa6",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

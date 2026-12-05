@@ -1,0 +1,14 @@
+{
+  "task_id": "wave95-01",
+  "base_revision": "147784ed94a4f3375900e173bfe4d2bc8dd9f8a7",
+  "files": [
+    {
+      "path": "docs/migration/wave95/native/01-entry.patch",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "dbddf9bc981c9c91d58635a50e4c4e039b1efe55126e291c2b811953f949eba3",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

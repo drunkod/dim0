@@ -1,0 +1,14 @@
+{
+  "task_id": "wave95-03",
+  "base_revision": "147784ed94a4f3375900e173bfe4d2bc8dd9f8a7",
+  "files": [
+    {
+      "path": "docs/migration/wave95/native/03-bridge.patch",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "2a00e8071ce2dd57ee1712a0f846462fdcd3bebf2978b69668cd593fb10a899d",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
