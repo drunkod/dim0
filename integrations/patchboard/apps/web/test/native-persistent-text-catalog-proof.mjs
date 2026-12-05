@@ -1515,17 +1515,18 @@ try{
     if(wave89Continuity){
       assert.ok(helium,"Wave89 proof requires installed Helium");
       const results=[];
-      const sequence=async(conflict)=>{
+      const sequence=async(conflict,keepCurrent=false)=>{
         await navigateStyled(owner.page,origin+"/boards");
-        const title=conflict?"Wave89 three-save conflict rehearsal":"Wave89 three-save replay rehearsal";
+        const title=keepCurrent?"Wave90 three-save Keep current":conflict?"Wave89 three-save conflict rehearsal":"Wave89 three-save replay rehearsal";
         const created=await api(owner.page,"boards",{title});assert.equal(created.status,201);
         owner.offlineCdp=undefined;
-        await offlineOrderedSequenceProof({owner,browser,board:created.body.board_id,origin,api,save,evidence,conflict,restartOwner:offline=>restartOwnerProfile(owner,offline)});
+        await offlineOrderedSequenceProof({owner,browser,board:created.body.board_id,origin,api,save,evidence,conflict,keepCurrent,restartOwner:offline=>restartOwnerProfile(owner,offline)});
       };
       const journeys=[
         ["three-root manual UI promotion move",()=>multiRootManualMoveAdoptionProof({owner,origin,api,save,evidence,restartOwner:()=>restartOwnerProfile(owner)})],
         ["three-save ordered replay",()=>sequence(false)],
         ["three-save explicit conflict recovery",()=>sequence(true)],
+        ["three-save Keep current",()=>sequence(true,true)],
       ];
       for(const [name,run] of journeys.filter(([name])=>!process.argv.includes("--wave89-chain-only")||name.startsWith("three-save"))
         .filter(([name])=>!process.argv.includes("--wave89-move-only")||name==="three-root manual UI promotion move")){

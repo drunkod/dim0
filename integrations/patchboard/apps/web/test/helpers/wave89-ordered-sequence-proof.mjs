@@ -6,15 +6,15 @@ import {navigateStyled} from "./styled-navigation.mjs";
 
 // Real offline download, IndexedDB, receipt API and fresh persistent Helium
 // profiles. A same-account observer reads only this disposable board.
-export async function offlineOrderedSequenceProof({owner,browser,board,origin,api,save,evidence,restartOwner,conflict}){
+export async function offlineOrderedSequenceProof({owner,browser,board,origin,api,save,evidence,restartOwner,conflict,keepCurrent=false}){
   const options={timeout:30000},boardUrl=origin+"/boards/"+board;
   const noteId=randomUUID(),originalTitle="Wave89 original title",originalBody="Wave89 original body";
   const firstPatch={label_markdown:"Wave89 first saved title",content_markdown:"Wave89 first saved body"};
   const secondPatch={label_markdown:"Wave89 second saved title",content_markdown:"Wave89 second saved body"};
   const thirdPatch={label_markdown:"Wave89 final saved title"};
   const finalPatch={...secondPatch,...thirdPatch};
-  const boardTitle=conflict?"Wave89 three-save conflict rehearsal":"Wave89 three-save replay rehearsal";
-  const evidencePrefix=conflict?"wave89-conflict":"wave89-replay";
+  const boardTitle=keepCurrent?"Wave90 three-save Keep current":conflict?"Wave89 three-save conflict rehearsal":"Wave89 three-save replay rehearsal";
+  const evidencePrefix=keepCurrent?"wave90-keep":conflict?"wave89-conflict":"wave89-replay";
   const competingPatch={label_markdown:"Wave89 competing Jazz title",content_markdown:"Wave89 competing Jazz body"};
   const path="/patchboard-private/api/canvas/patch",endpoint="**"+path;
   let page=owner.page,observer,disconnected=false,measuring=false,stage="seed disposable notes",routeError;
@@ -263,7 +263,7 @@ export async function offlineOrderedSequenceProof({owner,browser,board,origin,ap
     };
     stage="explicit review cancel leaves both originals unchanged";
     let panel=await review();
-    await page.screenshot({path:join(evidence,"wave89-sequence-review.png")});
+    await page.screenshot({path:join(evidence,keepCurrent?"wave90-keep-review.png":"wave89-sequence-review.png")});
     await panel.getByRole("button",{name:"Cancel",exact:true}).click();
     await expect(panel).toHaveCount(0,options);
     assert.deepEqual(await journal(page),originalConflicts);
@@ -275,6 +275,21 @@ export async function offlineOrderedSequenceProof({owner,browser,board,origin,ap
     assert.deepEqual(await journal(page),originalConflicts);
     panel=await review();
     assert.deepEqual(trace.map(row=>row.input),[inputs(first)]);
+    if (keepCurrent) {
+      stage="keep canonical values after reviewing three saved drafts";
+      await panel.getByRole("button",{name:"Keep current",exact:true}).click();
+      await expect.poll(()=>journal(page),options).toEqual([]);
+      page=await restartOwner(false);
+      attach(page);
+      await navigateStyled(page,origin+"/offline/"+board);
+      assert.deepEqual(await journal(page),[]);
+      assert.deepEqual(await read(online,noteId),canonical);
+      assert.deepEqual(trace.map(row=>row.input),[inputs(first)]);
+      assert.deepEqual(offlineWrites,[]);
+      assert.deepEqual(unexpectedWrites,[]);
+      await save("wave90-keep-current",{noteId,version:canonical.version,discarded:originalConflicts.map(row=>row.requestId),writesAfterReview:0});
+      return;
+    }
     stage="explicit apply pair composition, lose actual replacement receipt";
     let lost,firstInput;
     await page.route(endpoint,async route=>{
