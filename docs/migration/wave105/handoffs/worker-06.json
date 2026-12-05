@@ -1,0 +1,14 @@
+{
+  "task_id": "wave105-06",
+  "base_revision": "9ccb9a048da2760779465cf68e7ca8d5abdb7867",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/src/canvas-entity-service.ts",
+      "operation": "replace",
+      "baseline_sha256": "4395ed98c58f9d3ad2a1017622d9be1cd50dd0395deda78769884876885ef2c6",
+      "expected_sha256": "20826847f712ccc2bda496f6d30c39c1f1843ab3c262876a997aef431bd852a8",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

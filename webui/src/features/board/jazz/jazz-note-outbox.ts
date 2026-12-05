@@ -61,7 +61,8 @@ export function validFolderGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
     entry.geometryParentId!==entry.entityId&&boundDraftIdentity(entry,entry.entityId,entry.expectedVersion,entry)&&
     (entry.geometryStale===undefined||entry.geometryStale===true&&entry.state==="conflict")&&
     entry.boundPosition===undefined&&entry.boundSize===undefined&&(kind==="body"?entry.boundBody===true:entry.boundBody===undefined)&&
-    entry.mixedThird===undefined&&(entry.mixedAfter===undefined?entry.mixedSize===undefined:
+    (entry.mixedThird===undefined||entry.mixedThird===true&&entry.mixedSize===true&&typeof entry.mixedAfter==="string")&&
+    (entry.mixedAfter===undefined?entry.mixedSize===undefined:
       typeof entry.mixedAfter==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(entry.mixedAfter)&&entry.mixedAfter!==entry.requestId&&
       (kind==="size"?entry.mixedSize===true:entry.mixedSize===undefined||entry.mixedSize===true))&&
     (entry.mixedStale===undefined||entry.mixedStale===true&&entry.geometryStale===true)&&
@@ -200,20 +201,44 @@ export function validBoundGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
 export function canAppendFolderGeometry(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,parentId:string,
   rows:readonly JazzNoteOutboxRecord[],kind:FolderDraftKind):boolean{
   const row=rows[0]
-  return rows.length===1&&row.state==="pending"&&!isReviewedDraft(row)&&row.mixedAfter===undefined&&
-    row.geometryParentId===parentId&&validFolderGeometryDraft(row)&&boundDraftIdentity(scope,entityId,baseVersion,row)&&
-    Number.isSafeInteger(baseVersion+2)&&compatibleFolderKinds(folderPatchKind(row.patch),kind)
+  if(!row||!Number.isSafeInteger(baseVersion+rows.length+1)||row.expectedVersion!==baseVersion||
+    rows.some(entry=>entry.state!=="pending"||isReviewedDraft(entry)||entry.geometryParentId!==parentId||
+      !boundDraftIdentity(scope,entityId,entry.expectedVersion,entry)))return false
+  if(rows.length===1)return row.mixedAfter===undefined&&validFolderGeometryDraft(row)&&
+    compatibleFolderKinds(folderPatchKind(row.patch),kind)
+  return rows.length===2&&validFolderGeometryPair(scope,rows)&&rows.every(entry=>folderPatchKind(entry.patch)!==kind)
 }
 function validFolderGeometryPair(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):boolean{
   if(rows.length!==2)return false
   const [a,b]=rows
   return validFolderGeometryDraft(a)&&validFolderGeometryDraft(b)&&a.geometryParentId===b.geometryParentId&&
+    a.mixedThird===undefined&&b.mixedThird===undefined&&
     a.mixedAfter===undefined&&b.mixedAfter===a.requestId&&a.requestId!==b.requestId&&
     boundDraftIdentity(scope,a.entityId,a.expectedVersion,a)&&boundDraftIdentity(scope,a.entityId,a.expectedVersion+1,b)&&
     compatibleFolderKinds(folderPatchKind(a.patch),folderPatchKind(b.patch))&&
     (b.mixedSize===true)===("size" in a.patch||"size" in b.patch)&&isReviewedDraft(a)===isReviewedDraft(b)&&
     (!isReviewedDraft(a)||a.reviewedFrom!==b.reviewedFrom)&&
     rows.every(row=>row.reviewedFrom===undefined||rows.every(other=>other.requestId!==row.reviewedFrom))
+}
+/** A folder sequence is either a valid original pair, a full three-kind
+ * sequence, or the two-entry suffix of an acknowledged triple. The remaining
+ * records retain their immutable parent, scope, request and predecessor IDs. */
+function validFolderGeometrySequence(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):boolean{
+  if(validFolderGeometryPair(scope,rows))return true
+  if(rows.length!==2&&rows.length!==3)return false
+  const head=rows[0],last=rows[rows.length-1],prev=rows[rows.length-2]
+  if(last.mixedThird!==true||last.mixedSize!==true||last.mixedAfter!==prev.requestId||
+    !rows.every((row,i)=>validFolderGeometryDraft(row)&&row.geometryParentId===head.geometryParentId&&
+      boundDraftIdentity(scope,head.entityId,head.expectedVersion+i,row)&&isReviewedDraft(row)===isReviewedDraft(head))||
+    new Set(rows.map(row=>row.requestId)).size!==rows.length||
+    isReviewedDraft(head)&&new Set(rows.map(row=>row.reviewedFrom)).size!==rows.length||
+    rows.some(row=>row.reviewedFrom!==undefined&&rows.some(other=>other.requestId===row.reviewedFrom))||
+    new Set(rows.map(row=>folderPatchKind(row.patch))).size!==rows.length)return false
+  if(rows.length===3)return validFolderGeometryPair(scope,rows.slice(0,2))
+  // For a two-entry suffix the preceding (acknowledged) operation had the
+  // unique missing kind. mixedSize on the head records that prefix exactly.
+  return head.mixedThird===undefined&&head.mixedAfter!==undefined&&head.mixedAfter!==last.requestId&&
+    (head.mixedSize===true)===("size" in head.patch||!("size" in last.patch))
 }
 /** Exactly one text/geometry pair or one move and one resize. Only the successor
  * carries pair provenance; an acknowledged predecessor is never rewritten. */
@@ -244,7 +269,7 @@ function mixedKind(row:JazzNoteOutboxRecord):MixedKind|null{
  * never rewritten and old two-entry journals remain readable. */
 function validMixedSequence(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):boolean{
   if(validMixedPair(scope,rows))return true
-  if(rows.some(isFolderGeometryDraft))return false
+  if(rows.some(isFolderGeometryDraft))return validFolderGeometrySequence(scope,rows)
   if(rows.length!==2&&rows.length!==3)return false
   const head=rows[0],last=rows[rows.length-1],prev=rows[rows.length-2]
   if(last.mixedThird!==true||last.mixedSize!==true||last.mixedAfter!==prev.requestId||
@@ -436,7 +461,11 @@ export class JazzNoteOutbox {
           entityEntries.some(row=>row.requestId===input.requestId)||
           entityEntries.length>0&&!canAppendFolderGeometry(input,input.entityId,input.baseVersion,input.geometryParentId!,entityEntries,folderKind!))
           throw new Error("Jazz folder geometry draft already exists or changed; reopen the note")
-        if(entityEntries.length){mixedAfter=entityEntries[0].requestId;mixedSize=folderKind==="size"||"size" in entityEntries[0].patch}
+        if(entityEntries.length){
+          mixedAfter=entityEntries[entityEntries.length-1].requestId
+          mixedSize=folderKind==="size"||entityEntries.some(row=>"size" in row.patch)
+          mixedThird=entityEntries.length===2
+        }
       }else if(input.appendAfter!==undefined){
         const reviewed=titleDraftPredecessors(input.appendAfter)
         const validGeometry=(keys[0]==="position"||keys[0]==="size")&&validConflictGeometryPatch(input.patch)&&
@@ -516,7 +545,7 @@ export class JazzNoteOutbox {
     })).filter(row=>row.entityId===entry.entityId).sort(compareEntries)
     if(!rows[0]||!samePendingEntry(rows[0],entry))return false
     if(rows.some(isFolderGeometryDraft))return rows.every(row=>row.state==="pending")&&
-      (rows.length===1?validFolderGeometryDraft(entry):validFolderGeometryPair(entry,rows))
+      (rows.length===1?validFolderGeometryDraft(entry):validFolderGeometrySequence(entry,rows))
     // A strict text suffix may begin after an acknowledged predecessor.
     // Never dispatch through a malformed, mixed, hidden or conflicted chain.
     if(rows.length>1&&rows.some(row=>strictTextDraft(row)||isBoundGeometryDraft(row)||row.mixedAfter!==undefined||row.mixedSize!==undefined||row.mixedThird!==undefined))
@@ -764,7 +793,7 @@ export class JazzNoteOutbox {
         samePayload
       if (saved.state !== "pending" || entries[0]?.id !== saved.id || !sameEntry||
           entries.some(isFolderGeometryDraft)&&!(entries.every(row=>row.state==="pending")&&
-            (entries.length===1?validFolderGeometryDraft(saved):validFolderGeometryPair(saved,entries)))) {
+            (entries.length===1?validFolderGeometryDraft(saved):validFolderGeometrySequence(saved,entries)))) {
         throw new Error("Jazz note patch receipt does not match the journal entry")
       }
       await tx.delete("jazz_note_outbox", saved.id)

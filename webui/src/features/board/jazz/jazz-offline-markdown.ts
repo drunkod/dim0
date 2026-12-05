@@ -194,7 +194,8 @@ export async function saveOfflineSize(record:JazzBoardReplicaRecord,scope:Replic
     old.width!==shown.width||old.height!==shown.height||
     parent!==null&&predecessors.some(row=>"content_markdown" in row.patch)&&
       (!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||readOfflineNoteBody(entity.payload)!==readOfflineNoteBody(displayed.payload))||
-    predecessors.some(row=>"position" in row.patch)&&(!eligibleOfflinePosition(entity,saved.snapshot)||!eligibleOfflinePosition(displayed,record.snapshot))||
+    predecessors.some(row=>"position" in row.patch)&&(!eligibleOfflinePosition(entity,saved.snapshot)||!eligibleOfflinePosition(displayed,record.snapshot)||
+      parent!==null&&JSON.stringify(readOfflineNotePosition(entity.payload))!==JSON.stringify(readOfflineNotePosition(displayed.payload)))||
     size.width<Math.max(1,Number(entity.payload.minWidth??1))||size.height<Math.max(1,Number(entity.payload.minHeight??1))||
     old.width===size.width&&old.height===size.height||
     parent===null&&appendAfter!==undefined&&predecessors.length>0&&(!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
@@ -236,7 +237,8 @@ export async function saveOfflineMarkdown(record:JazzBoardReplicaRecord,scope:Re
       !eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||parent===undefined||parent!==displayParent||
       !eligibleOfflinePosition(entity,saved.snapshot)||!eligibleOfflinePosition(displayed,record.snapshot)||
       readOfflineNoteBody(entity.payload)!==readOfflineNoteBody(displayed.payload)||
-      predecessors.some(row=>"size" in row.patch)&&(!eligibleOfflineSize(entity,saved.snapshot)||!eligibleOfflineSize(displayed,record.snapshot))||
+      predecessors.some(row=>"size" in row.patch)&&(!eligibleOfflineSize(entity,saved.snapshot)||!eligibleOfflineSize(displayed,record.snapshot)||
+        folderBody&&JSON.stringify(readOfflineNoteSize(entity.payload))!==JSON.stringify(readOfflineNoteSize(displayed.payload)))||
       predecessors.length>0&&!(folderBody?canAppendFolderGeometry(scope,entityId,entity.version,parent,predecessors,"body"):
         canAppendBodyAfterPosition(scope,entityId,entity.version,predecessors)||
         eligibleOfflineSize(entity)&&eligibleOfflineSize(displayed)&&canAppendBodyAfterSize(scope,entityId,entity.version,predecessors)))||
@@ -266,7 +268,8 @@ export async function saveOfflinePosition(record:JazzBoardReplicaRecord,scope:Re
     old.x!==shown.x||old.y!==shown.y||old.x===position.x&&old.y===position.y||
     parent!==null&&predecessors.some(row=>"content_markdown" in row.patch)&&
       (!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||readOfflineNoteBody(entity.payload)!==readOfflineNoteBody(displayed.payload))||
-    predecessors.some(row=>"size" in row.patch)&&(!eligibleOfflineSize(entity,saved.snapshot)||!eligibleOfflineSize(displayed,record.snapshot))||
+    predecessors.some(row=>"size" in row.patch)&&(!eligibleOfflineSize(entity,saved.snapshot)||!eligibleOfflineSize(displayed,record.snapshot)||
+      parent!==null&&JSON.stringify(readOfflineNoteSize(entity.payload))!==JSON.stringify(readOfflineNoteSize(displayed.payload)))||
     parent===null&&appendAfter!==undefined&&predecessors.length>0&&(!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
       !canAppendPositionDraft(scope,entityId,entity.version,predecessors)))
     throw new Error("Offline position draft is not eligible")

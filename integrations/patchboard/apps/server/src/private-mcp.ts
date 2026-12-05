@@ -713,7 +713,7 @@ async function executePrivateMcp(
     });
 
   if (canWrite()) mcpServer.registerTool("delete_canvas_entity", {
-    description: "Delete a node/link by UUID with a current version check. Destructive action. FOLDER_NOT_EMPTY means move or delete children first. For an ordinary root note with one fully attached root connector, incident_link approves its exact ID/version. For exactly two connectors to distinct ordinary root peers, incident_links approves both IDs/versions. Approved complete sets are retained atomically for revision restore. Without approval, ENTITY_HAS_LINKS means delete incident links first.",
+    description: "Delete a node/link by UUID with a current version check. Destructive action. FOLDER_NOT_EMPTY means move or delete children first. For an ordinary root note with one fully attached root connector, incident_link approves its exact ID/version. For two or three connectors to distinct ordinary root peers, incident_links approves every ID/version. Approved complete sets are retained atomically for revision restore. Without approval, ENTITY_HAS_LINKS means delete incident links first.",
     annotations: { readOnlyHint: false, destructiveHint: true },
     inputSchema: z.object({
       board_id: boardId, entity_id: canvasId,

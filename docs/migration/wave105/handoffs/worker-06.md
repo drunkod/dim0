@@ -1,0 +1,7 @@
+# Wave 105 exact implementation packet 06
+Pinned base: 9ccb9a048da2760779465cf68e7ca8d5abdb7867. Issue: https://github.com/drunkod/dim0/issues/131
+Contract and acceptance: Accept explicit incident_links array of 2 or 3 (single incident_link unchanged); complete incident set exact canonical IDs/versions, reject duplicate approvals and repeated peers, unchanged ordinary root capture and transaction. Existing HTTP and MCP adapters share this schema. No partial tombstones.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/131; https://github.com/drunkod/dim0/blob/9ccb9a04/docs/migration/wave59/acceptance.md
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave105-7oskhp6w/worker-06/expected/integrations/patchboard/apps/server/src/canvas-entity-service.ts integrations/patchboard/apps/server/src/canvas-entity-service.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

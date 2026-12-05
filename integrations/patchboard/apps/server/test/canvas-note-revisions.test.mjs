@@ -8,7 +8,7 @@ import {createJazz,sqlite} from "jazz-tools/backend";
 import {app} from "@patchboard/jazz-schema";
 import privatePermissions from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
 import guestPermissions from "@patchboard/jazz-schema/jazz.permissions.json" with {type:"json"};
-import {createCanvasEntity,updateCanvasEntity,deleteCanvasEntity,getCanvasEntity,CanvasConflict,CanvasPermissionDenied} from "../src/canvas-entity-service.ts";
+import {createCanvasEntity,updateCanvasEntity,deleteCanvasEntity,getCanvasEntity,CanvasConflict,CanvasInvalid,CanvasPermissionDenied} from "../src/canvas-entity-service.ts";
 import {groupCanvasEntities} from "../src/canvas-group.ts";
 import {patchCanvasMarkdown} from "../src/canvas-versioned-patch.ts";
 import {restoreLatestNoteRevision,CanvasRevisionNotFound} from "../src/canvas-note-revisions.ts";
@@ -409,5 +409,84 @@ for(const scenario of ["restart","parent-edited","parent-recreated","full-layer"
       await assert.rejects(()=>restore(),CanvasConflict);assert.deepEqual(await snap(),restored);
     }
     assert.deepEqual(await get(peerId),peer);
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
+});
+
+for(const scenario of ["success","missing","duplicate","stale-third","wrong-third","shared-peer","fourth-link","third-peer-edit","third-peer-delete","third-tombstone-change"])test("Wave105 three-connector linked revision: "+scenario,async()=>{
+  const path=await mkdtemp(join(tmpdir(),"wave105-three-link-revision-"));
+  const open=()=>createJazz({app,permissions:privatePermissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  let server=await open();
+  const boardId=uid(),actorId=uid(),viewer=uid(),id=uid();
+  const peerIds=[uid(),uid(),uid()],linkIds=[uid(),uid(),uid()];
+  const db=()=>server.db;
+  const note=(id,body)=>({id,graphUid:boardId,type:"note",version:1,label:{markdown:body,color:"#abcdef"},content:{markdown:body},style:{type:"rectangle"},properties:{nodePosition:{type:"position",position:{x:12,y:34}},nodeSize:{type:"size",size:{width:320,height:180}}}});
+  const link=(id,source,target)=>({id,graphUid:boardId,type:"link",version:1,source,target,style:{pathStyle:"straight"},label:{markdown:id},properties:{}});
+  const get=entityId=>getCanvasEntity(db(),boardId,viewer,entityId);
+  const snap=async()=>Promise.all([app.canvasEntities,app.canvasNoteRevisions,app.canvasNoteRevisionHeads,app.canvasNoteRestoreReceipts,app.canvasBatchReceipts,app.canvasPatchReceipts].map(async table=>(await db().all(table.where({boardId}))).sort((a,b)=>a.id.localeCompare(b.id))));
+  const approvals=[2,0,1].map(i=>({entity_id:linkIds[i],expected_version:1}));
+  const remove=(incidentLinks,actor=actorId)=>deleteCanvasEntity(db(),{boardId,actorId:actor,id,expectedVersion:1,incidentLinks});
+  const restore=(requestId,actor=actorId)=>restoreLatestNoteRevision(db(),{boardId,actorId:actor,id,expectedVersion:2,requestId});
+  try{
+    await db().insert(app.boards,{title:"Three connectors",ownerId:actorId},{id:boardId}).wait({tier:"global"});
+    await db().insert(app.boardMembers,{boardId,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    const original=await createCanvasEntity(db(),{boardId,actorId,kind:"node",payload:note(id,"Original")});
+    const peers=[],links=[];
+    for(const [i,pid] of peerIds.entries())peers.push(await createCanvasEntity(db(),{boardId,actorId,kind:"node",payload:note(pid,"Peer "+i)}));
+    for(const [i,lid] of linkIds.entries()){
+      const peer=scenario==="shared-peer"&&i===2?peerIds[0]:peerIds[i];
+      links.push(await createCanvasEntity(db(),{boardId,actorId,kind:"link",payload:i===1?link(lid,peer,id):link(lid,id,peer)}));
+    }
+    const initial=await snap();
+    await assert.rejects(()=>deleteCanvasEntity(db(),{boardId,actorId,id,expectedVersion:1}),/ENTITY_HAS_LINKS/);
+    await assert.rejects(()=>remove(approvals,viewer),CanvasPermissionDenied);
+    await assert.rejects(()=>deleteCanvasEntity(db(),{boardId,actorId,id,expectedVersion:1,incidentLink:approvals[0],incidentLinks:approvals}),/Invalid incident connector approval/);
+    assert.deepEqual(await snap(),initial);
+    if(scenario==="fourth-link")await createCanvasEntity(db(),{boardId,actorId,kind:"link",payload:link(uid(),id,peerIds[0])});
+    if(["missing","duplicate","stale-third","wrong-third","shared-peer","fourth-link"].includes(scenario)){
+      const before=await snap(),bad=scenario==="missing"?approvals.slice(1):scenario==="duplicate"?[approvals[0],approvals[0],approvals[1]]:
+        scenario==="stale-third"?[{...approvals[0],expected_version:2},...approvals.slice(1)]:
+        scenario==="wrong-third"?[{entity_id:uid(),expected_version:1},...approvals.slice(1)]:approvals;
+      await assert.rejects(()=>remove(bad),scenario==="duplicate"?/Invalid incident connector approval/:scenario==="shared-peer"?CanvasInvalid:CanvasConflict);
+      assert.deepEqual(await snap(),before);assert.equal(before[3].length,0);return;
+    }
+    assert.deepEqual(await remove(approvals),{id,deleted:true});
+    for(const entityId of [id,...linkIds])assert.equal(await get(entityId),null);
+    for(const peer of peers)assert.deepEqual(await get(peer.id),peer);
+    const hidden=await snap();assert.equal(hidden[0].filter(row=>row.deleted).length,4);
+    const envelope=hidden[1].find(row=>row.snapshot.kind==="linked-deletion-v2")?.snapshot;
+    assert.ok(envelope);assert.equal(envelope.links.length,3);
+    assert.deepEqual(envelope.links.map(entry=>entry.link.id),[...linkIds].sort((a,b)=>a.localeCompare(b)));
+    assert.deepEqual(envelope.links.map(entry=>entry.peer.id).sort(),[...peerIds].sort());
+    if(scenario==="third-peer-edit")await patchCanvasMarkdown(db(),{boardId,actorId,id:peerIds[2],expectedVersion:1,requestId:uid(),patch:{content_markdown:"Competing third endpoint edit"}});
+    if(scenario==="third-peer-delete")await deleteCanvasEntity(db(),{boardId,actorId,id:peerIds[2],expectedVersion:1});
+    if(scenario==="third-tombstone-change"){
+      // Disposable direct storage fixture: normal APIs cannot mutate a hidden
+      // connector. Change only its retained row version to exercise the guard.
+      const last=envelope.links.at(-1).link.id;
+      const tombstone=hidden[0].find(row=>row.id===last);
+      assert.ok(tombstone?.deleted);
+      await db().update(app.canvasEntities,last,{version:tombstone.version+1}).wait({tier:"global"});
+    }
+    await server.close();server=await open();
+    const before=await snap(),requestId=uid();
+    await assert.rejects(()=>restore(requestId,viewer),CanvasPermissionDenied);assert.deepEqual(await snap(),before);
+    if(scenario!=="success"){
+      await assert.rejects(()=>restore(requestId),CanvasConflict);
+      await assert.rejects(()=>restore(requestId),CanvasConflict);
+      assert.deepEqual(await snap(),before);assert.equal(before[3].length,0);
+      for(const entityId of [id,...linkIds])assert.equal(await get(entityId),null);
+      console.log("WAVE105_THREE_LINK_STALE_PASS",scenario,JSON.stringify({partialWrites:0,restoreReceipts:before[3].length}));return;
+    }
+    const restored=await restore(requestId);
+    assert.deepEqual(restored.entity,{...original,payload:{...original.payload,version:3},version:3});
+    assert.deepEqual(await get(id),restored.entity);
+    for(const value of links)assert.deepEqual(await get(value.id),{...value,payload:{...value.payload,version:3},version:3});
+    for(const peer of peers)assert.deepEqual(await get(peer.id),peer);
+    const committed=await snap();assert.equal(committed[3].length,1);
+    await server.close();server=await open();
+    assert.deepEqual(await restore(requestId),{...restored,replayed:true});
+    assert.deepEqual(await snap(),committed);
+    await assert.rejects(()=>restore(uid()),CanvasConflict);assert.deepEqual(await snap(),committed);
+    console.log("WAVE105_THREE_LINK_RESTORE_PASS",JSON.stringify({noteVersion:3,linkVersions:[3,3,3],peerVersions:[1,1,1],restoreReceipts:1,exactReplay:true}));
   }finally{await server.close();await rm(path,{recursive:true,force:true})}
 });

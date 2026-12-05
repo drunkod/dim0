@@ -1,0 +1,7 @@
+# Wave 105 exact implementation packet 07
+Pinned base: 9ccb9a048da2760779465cf68e7ca8d5abdb7867. Issue: https://github.com/drunkod/dim0/issues/131
+Contract and acceptance: Retain linked-deletion-v1 and linked-deletion-v2 envelope; v2 accepts 2 or 3 references, verifies each exact tombstone, saved peer version/writer/payload digest, distinct canonical link and peer IDs. All validations before any restore writes. Same original IDs, one transaction and receipt replay. No schema migration.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/131; Wave59 linked revision; Wave99 reverted peer proof
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave105-7oskhp6w/worker-07/expected/integrations/patchboard/apps/server/src/canvas-note-revisions.ts integrations/patchboard/apps/server/src/canvas-note-revisions.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

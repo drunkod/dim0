@@ -228,7 +228,7 @@ export async function reviewOfflineMixedConflict(scope:ReplicaScope,entries:read
   const hasMove=saved.some(entry=>"position" in entry.patch),hasBody=saved.some(entry=>"content_markdown" in entry.patch)
   // mixedSize on a surviving folder body records its committed predecessor,
   // not a pending resize. Parent fencing still applies to that body suffix.
-  // Show exactly the pending fields of a folder pair/suffix. In particular,
+  // Show exactly the pending fields of a folder pair/triple/suffix. In particular,
   // a body-only suffix must not suggest reapplying its acknowledged move.
   // Keep the older root pair/triple review context unchanged.
   const triple=saved.some(entry=>entry.mixedThird===true)

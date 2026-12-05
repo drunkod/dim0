@@ -1,0 +1,8 @@
+# Wave 105 exact implementation packet 02
+Pinned base: 9ccb9a048da2760779465cf68e7ca8d5abdb7867. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Existing receipt dispatch checks original parent at exact base and replays immutable command when canonical version has advanced. Existing mixed review operates only on pending fields and revalidates original parent before Apply. No new transport; retain known-stale/unknown and transactional exact review gates. Document that triple suffix shares these invariants.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; Wave103/104 parent fencing; Wave98 root triple conflict
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave105-7oskhp6w/worker-02/expected/webui/src/features/board/jazz/jazz-note-outbox-replay.ts webui/src/features/board/jazz/jazz-note-outbox-replay.ts
+cp /Users/test/work/wave105-7oskhp6w/worker-02/expected/webui/src/features/board/jazz/jazz-offline-conflicts.ts webui/src/features/board/jazz/jazz-offline-conflicts.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

@@ -33,3 +33,15 @@ it("shows every exact Sheet target and numeric version and only allows this dest
   expect(await decision).toBe("once")
   expect(useToolConfirm.getState().pending).toBeNull()
 })
+
+it("shows the entire three-connector approval with versions and only allows once", async()=>{
+  const decision=useToolConfirm.getState().request({name:"delete_canvas_entity",args:{entity_id:"note",expected_version:4,
+    incident_links:[{entity_id:"first",expected_version:1},{entity_id:"second",expected_version:6},{entity_id:"third",expected_version:9}]}})
+  render(<ToolConfirmDialog />)
+  const modal=within(screen.getByRole("alertdialog"))
+  expect(modal.getByText("Delete this note and its connectors?")).toBeTruthy()
+  expect(modal.getByText(/Note: note/).textContent).toBe("Note: note @ version 4\nConnector: first @ version 1\nConnector: second @ version 6\nConnector: third @ version 9")
+  expect(modal.queryByRole("button",{name:"Allow for this request"})).toBeNull()
+  fireEvent.click(modal.getByRole("button",{name:"Allow once"}))
+  expect(await decision).toBe("once")
+})
