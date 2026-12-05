@@ -71,8 +71,7 @@ export async function resolveOfflineTextConflict(scope:ReplicaScope,review:Offli
     decision==="apply-draft"?crypto.randomUUID():undefined,()=>localGuard(scope,active))
 }
 
-/** Separate review for exactly the two ordinary title-bearing saves
- * admitted by Wave87. The original single-entry path stays fail-closed. */
+/** Review the bounded sequence of ordinary title-bearing saves. The original single-entry path stays fail-closed. */
 export type OfflineTextConflictChainReview={
   scope:ReplicaScope
   entries:TitleConflictChain
@@ -109,8 +108,9 @@ export async function reviewOfflineTextConflictChain(scope:ReplicaScope,entries:
   // a saved edit explicitly contained are included in the replacement.
   if(!validConflictTextPatch(exact[0].patch)||!validConflictTextPatch(exact[1].patch))throw unavailable()
   const firstProposed=applyTextPatch(current,exact[0].patch)
-  const proposed=applyTextPatch(firstProposed,exact[1].patch)
   const patch=composeTitleConflictChain(scope,exact)
+  // The composed union represents the ordered last value of each saved field.
+  const proposed=applyTextPatch(current,patch)
   return {scope:{...scope},entries:structuredClone(exact),current,firstProposed,proposed,patch,
     canApply:proposed.title!==title||proposed.body!==body}
 }

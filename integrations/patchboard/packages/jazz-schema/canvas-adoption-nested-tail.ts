@@ -2,7 +2,7 @@ import folderLimits from "./canvas-folder-limits.json" with {type:"json"}
 
 /** Shared client/server admission for a bounded folder-nested promotion tail.
  * One root folder and one ordinary child may change title/body Markdown. A second
- * bounded slice admits exactly two root folders and ordinary children, and
+ * bounded slice admits multiple root folders and ordinary children, and
  * allows only one child parent to change between those existing folders. One root
  * or multiple immutable folders (including existing nested folders) with ordinary children admit
  * title and/or body Markdown edits up to the existing 500-entity snapshot limit.
@@ -58,14 +58,14 @@ const ordinary = (row: Entry) => row.kind==="node" && row.payload.type==="note" 
   !Object.hasOwn(row.payload,"sheetParentId") &&
   !(Array.isArray(style(row.payload).groupIds) && (style(row.payload).groupIds as unknown[]).length) &&
   !hasAsset(row.payload)
-const invalid = (): never => { throw new Error("Only one existing folder-nested note Markdown edit or a parent-only move between two existing root folders or an immutable empty root folder or existing ordinary child title/body edits across immutable folders within the snapshot limits is supported by this reconciliation slice") }
+const invalid = (): never => { throw new Error("Only one existing folder-nested note Markdown edit or a parent-only move among existing root folders or an immutable empty root folder or existing ordinary child title/body edits across immutable folders within the snapshot limits is supported by this reconciliation slice") }
 
 /** Strict parent-only tail. The immutable initial snapshot and acknowledged
- * baseline are independently fenced by the caller's receipt digests. Both
+ * baseline are independently fenced by the caller's receipt digests. All
  * root folder records must stay at version 1; the child's canonical version
  * may advance through acknowledged moves. Never admit additions, links,
  * grouped/runtime notes, nested pages, assets, body or geometry edits here. */
-function twoFolderMoveTailId(initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],allowUnchanged:boolean):string {
+function rootFolderMoveTailId(initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],allowUnchanged:boolean):string {
   const count=initial.length
   if(count<3||count>500||previous.length!==count||desired.length!==count)return invalid()
   const validIds=(rows:readonly Entry[])=>rows.every(row=>typeof row.payload.id==="string"&&row.payload.id.length>0)&&new Set(rows.map(row=>row.payload.id)).size===count
@@ -73,7 +73,7 @@ function twoFolderMoveTailId(initial:readonly Entry[],previous:readonly Previous
   const folders=initial.filter(row=>row.kind==="node"&&row.payload.type==="note"&&style(row.payload).type==="folder"&&
     row.payload.parentId==null&&!Object.hasOwn(row.payload,"sheetParentId")&&!hasAsset(row.payload)&&
     (style(row.payload).groupIds===undefined||(Array.isArray(style(row.payload).groupIds)&&(style(row.payload).groupIds as unknown[]).length===0)))
-  if(folders.length!==2)return invalid()
+  if(folders.length<2||folders.length>folderLimits.maxFoldersPerLayer)return invalid()
   const folderIds=new Set(folders.map(row=>row.payload.id))
   const children=initial.filter(row=>!folderIds.has(row.payload.id))
   const baseById=new Map(previous.map(row=>[row.payload.id,row])),nextById=new Map(desired.map(row=>[row.payload.id,row]))
@@ -111,7 +111,7 @@ function twoFolderMoveTailId(initial:readonly Entry[],previous:readonly Previous
 export function folderNestedAdoptionTailId(
   initial: readonly Entry[], previous: readonly Previous[], desired: readonly Entry[], allowUnchanged=false,
 ): string {
-  if(initial.length===3)return twoFolderMoveTailId(initial,previous,desired,allowUnchanged)
+  if(initial.length===3)return rootFolderMoveTailId(initial,previous,desired,allowUnchanged)
   if(initial.length!==2||previous.length!==2||desired.length!==2)return invalid()
   const folder=initial.find(row=>row.kind==="node"&&row.payload.type==="note"&&style(row.payload).type==="folder"&&
     row.payload.parentId==null&&!Object.hasOwn(row.payload,"sheetParentId")&&!hasAsset(row.payload)&&
@@ -188,12 +188,12 @@ export function folderNestedAdoptionTailIds(
   const previousById=new Map(previous.map(row=>[row.payload.id,row]))
   const desiredById=new Map(desired.map(row=>[row.payload.id,row]))
   // The only structural command is one existing ordinary child moving
-  // between exactly two root folders. All other children are immutable.
-  // Never combine a move with a text edit, or allow moves in larger forests.
-  if(!nested&&folders.length===2&&children.length>0&&children.some(child=>
+  // among existing root folders. All other records are immutable.
+  // Never combine a move with text edits or admit nested-folder moves.
+  if(!nested&&folders.length>=2&&children.length>0&&children.some(child=>
     previousById.get(child.payload.id)?.payload.parentId!==child.payload.parentId||
     desiredById.get(child.payload.id)?.payload.parentId!==previousById.get(child.payload.id)?.payload.parentId))
-    return [twoFolderMoveTailId(initial,previous,desired,allowUnchanged)]
+    return [rootFolderMoveTailId(initial,previous,desired,allowUnchanged)]
   for(const folder of folders){
     const base=previousById.get(folder.payload.id),next=desiredById.get(folder.payload.id)
     if(!base||!next||!folderRow(base)||!folderRow(next)||base.version!==1||base.payload.version!==1||

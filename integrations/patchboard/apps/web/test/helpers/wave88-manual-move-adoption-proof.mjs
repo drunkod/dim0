@@ -156,7 +156,7 @@ export async function manualFolderMoveAdoptionProof({owner,origin,api,save,evide
       await b.getByRole("menuitem",{name:"Move to folder",exact:true}).click();
       const dialog=b.getByRole("dialog",{name:"Move to folder",exact:true});
       await expect(dialog).toBeVisible(opt);
-      await expect(dialog.getByText(folderIds[1],{exact:false})).toBeVisible(opt);
+      await expect(dialog.getByRole("combobox",{name:"Destination folder",exact:true})).toHaveValue(folderIds[1]);
       await expect(dialog.getByRole("button",{name:"Move note",exact:true})).toBeEnabled(opt);
       return dialog;
     };

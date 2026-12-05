@@ -107,6 +107,8 @@ import {siblingFolderMoveAdoptionProof} from "./helpers/wave87-sibling-move-adop
 import {offlineTitleChainProof} from "./helpers/wave87-offline-title-chain-proof.mjs";
 import {manualFolderMoveAdoptionProof} from "./helpers/wave88-manual-move-adoption-proof.mjs";
 import {offlineTitleChainConflictProof} from "./helpers/wave88-offline-chain-conflict-proof.mjs";
+import {multiRootManualMoveAdoptionProof} from "./helpers/wave89-multi-root-move-proof.mjs";
+import {offlineOrderedSequenceProof} from "./helpers/wave89-ordered-sequence-proof.mjs";
 import {offlinePositionProof} from "./helpers/offline-position-proof.mjs";
 import {offlineMarkdownEditProof} from "./helpers/offline-markdown-edit-proof.mjs";
 import {offlineImageReaderProof} from "./helpers/offline-image-reader-proof.mjs";
@@ -144,6 +146,7 @@ const wave85Continuity=process.argv.includes("--wave85-local-continuity");
 const wave86Continuity=process.argv.includes("--wave86-local-continuity");
 const wave87Continuity=process.argv.includes("--wave87-local-continuity");
 const wave88Continuity=process.argv.includes("--wave88-local-continuity");
+const wave89Continuity=process.argv.includes("--wave89-local-continuity");
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -272,9 +275,9 @@ const api=(page,path,data)=>page.evaluate(async({path,data})=>{
     ...(data===undefined?{}:{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)})});
   return {status:r.status,body:await r.json()};
 },{path,data});
-const pwaEnabled=wave88Continuity||wave87Continuity||wave86Continuity||wave85Continuity||wave84Continuity||wave83Continuity||process.argv.includes("--pwa-proof")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")||process.argv.includes("--offline-markdown-edit")||process.argv.includes("--offline-position")||process.argv.includes("--offline-size");
+const pwaEnabled=wave89Continuity||wave88Continuity||wave87Continuity||wave86Continuity||wave85Continuity||wave84Continuity||wave83Continuity||process.argv.includes("--pwa-proof")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")||process.argv.includes("--offline-markdown-edit")||process.argv.includes("--offline-position")||process.argv.includes("--offline-size");
 const pwaLaunchArgs=()=>pwaEnabled?["--ignore-certificate-errors-spki-list="+createHash("sha256").update(execFileSync("openssl",["pkey","-pubin","-outform","DER"],{input:execFileSync("openssl",["x509","-in",cert,"-pubkey","-noout"])})).digest("base64")]:[];
-const persistentBrowserOptions=()=>(wave78Restart||wave79ServiceRun||wave83Continuity||wave84Continuity||wave85Continuity||wave86Continuity||wave87Continuity||wave88Continuity)&&helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",
+const persistentBrowserOptions=()=>(wave78Restart||wave79ServiceRun||wave83Continuity||wave84Continuity||wave85Continuity||wave86Continuity||wave87Continuity||wave88Continuity||wave89Continuity)&&helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",
   args:["--no-first-run","--no-default-browser-check","--disable-background-networking",...pwaLaunchArgs()]}:{headless:true,args:pwaLaunchArgs()};
 async function account(role,persistent=false){
   const userDataDir=persistent?join(root,"offline-note-browser-profile"):undefined;
@@ -1406,7 +1409,7 @@ try{
   await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
   const pwaArgs=pwaLaunchArgs();
   browser=await chromium.launch(helium?{headless:false,executablePath:"/Applications/Helium.app/Contents/MacOS/Helium",args:["--no-first-run","--no-default-browser-check","--disable-background-networking",...pwaArgs]}:{headless:true,args:pwaArgs});
-  const owner=await account("Owner",wave88Continuity||wave87Continuity||wave86Continuity||wave85Continuity||wave84Continuity||wave83Continuity||wave79ServiceRun||wave78Restart||offlineNote||threadRetry||process.argv.includes("--two-child-adoption")||process.argv.includes("--two-folder-adoption")||process.argv.includes("--nested-folder-adoption")||process.argv.includes("--local-board-adoption")||process.argv.includes("--document-adoption")||process.argv.includes("--image-adoption")||process.argv.includes("--mixed-adoption")||process.argv.includes("--mixed-adoption-tail")||process.argv.includes("--mixed-two-note-adoption")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
+  const owner=await account("Owner",wave89Continuity||wave88Continuity||wave87Continuity||wave86Continuity||wave85Continuity||wave84Continuity||wave83Continuity||wave79ServiceRun||wave78Restart||offlineNote||threadRetry||process.argv.includes("--two-child-adoption")||process.argv.includes("--two-folder-adoption")||process.argv.includes("--nested-folder-adoption")||process.argv.includes("--local-board-adoption")||process.argv.includes("--document-adoption")||process.argv.includes("--image-adoption")||process.argv.includes("--mixed-adoption")||process.argv.includes("--mixed-adoption-tail")||process.argv.includes("--mixed-two-note-adoption")||process.argv.includes("--offline-board-reader")||process.argv.includes("--offline-image-reader")),other=(assistant||typedAssistant||narrowChrome)?null:await account(passiveNote||rowEditing||offlineNote||sharedMiniAppState?"Editor":"Second account"),op=owner.page,np=other?.page;
   if(other)assert.notEqual(owner.identity.id,other.identity.id);
   stage="create native board: submit and verify POST 201";
   const createdBoard=op.waitForResponse(r=>r.url().endsWith("/api/boards")&&r.request().method()==="POST");
@@ -1509,7 +1512,31 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave88Continuity){
+    if(wave89Continuity){
+      assert.ok(helium,"Wave89 proof requires installed Helium");
+      const results=[];
+      const sequence=async(conflict)=>{
+        await navigateStyled(owner.page,origin+"/boards");
+        const title=conflict?"Wave89 three-save conflict rehearsal":"Wave89 three-save replay rehearsal";
+        const created=await api(owner.page,"boards",{title});assert.equal(created.status,201);
+        owner.offlineCdp=undefined;
+        await offlineOrderedSequenceProof({owner,browser,board:created.body.board_id,origin,api,save,evidence,conflict,restartOwner:offline=>restartOwnerProfile(owner,offline)});
+      };
+      const journeys=[
+        ["three-root manual UI promotion move",()=>multiRootManualMoveAdoptionProof({owner,origin,api,save,evidence,restartOwner:()=>restartOwnerProfile(owner)})],
+        ["three-save ordered replay",()=>sequence(false)],
+        ["three-save explicit conflict recovery",()=>sequence(true)],
+      ];
+      for(const [name,run] of journeys.filter(([name])=>!process.argv.includes("--wave89-chain-only")||name.startsWith("three-save"))
+        .filter(([name])=>!process.argv.includes("--wave89-move-only")||name==="three-root manual UI promotion move")){
+        stage="Wave89 "+name;
+        try{await run();results.push({name,passed:true})}
+        catch(error){await diagnostics.failure(stage,error).catch(()=>{});results.push({name,passed:false,error:safeException(error)});console.error("WAVE89_JOURNEY_FAILURE",name,JSON.stringify(safeException(error)))}
+      }
+      await save("wave89-journeys",results);
+      assert.ok(results.every(row=>row.passed),"Wave89 browser journey failed");
+      console.log("WAVE89_LOCAL_CONTINUITY_PASS",JSON.stringify(results));
+    }else if(wave88Continuity){
       assert.ok(helium,"Wave88 proof requires installed Helium");
       const results=[];
       const journeys=[

@@ -19,7 +19,7 @@ describe("Wave87 two root folders with immutable siblings",()=>{
     expect(()=>assertAdoptionSnapshotSize(next)).not.toThrow()
     expect(rows.filter(r=>r.payload.id!=="move")).toEqual(next.filter(r=>r.payload.id!=="move"))
   })
-  it("rejects simultaneous title/body/geometry changes, second move, missing destination, third/nested folder, malformed/asset/link children",()=>{
+  it("rejects simultaneous title/body/geometry changes, second move, missing destination, added/nested folder, malformed/asset/link children",()=>{
     const rows=fixture(),next=move(rows)
     for(const bad of [
       change(next,"move",{label:{markdown:"renamed",color:"#abcdef"}}),change(next,"sibling-0",{label:{markdown:"renamed",color:"#abcdef"}}),
@@ -30,7 +30,8 @@ describe("Wave87 two root folders with immutable siblings",()=>{
       change(next,"sibling-0",{style:{type:"rectangle",groupIds:["g"]}}),change(next,"sibling-0",{sheetParentId:"A"}),
       change(next,"sibling-0",{content:{markdown:"blob:asset"}}),next.slice(1),[...next.slice(0,-1),next[0]],
     ])expect(()=>validate(rows,previous(rows),bad)).toThrow()
-    for(const bad of [[...rows,row("C",null,"folder")],change(rows,"B",{parentId:"A"}),[...rows,{kind:"link" as const,payload:{id:"link",parentId:"A"}}]])expect(()=>validate(bad)).toThrow()
+    for(const bad of [change(rows,"B",{parentId:"A"}),[...rows,{kind:"link" as const,payload:{id:"link",parentId:"A"}}]])expect(()=>validate(bad)).toThrow()
+    expect(()=>validate(rows,previous(rows),[...next,row("C",null,"folder")])).toThrow()
     expect(()=>validate(fixture(498))).toThrow()
   })
   it("admits acknowledged same-child move back, rejects a different child and unchanged server request",()=>{
@@ -41,5 +42,31 @@ describe("Wave87 two root folders with immutable siblings",()=>{
     expect(()=>validate(rows,base,change(next,"sibling-0",{parentId:"B"}))).toThrow()
     expect(()=>validate(rows,base,change(rows,"sibling-0",{parentId:"B"}))).toThrow()
     expect(()=>validate(rows,previous(change(rows,"sibling-0",{label:{markdown:"changed"}})),next)).toThrow()
+  })
+})
+
+describe("Wave89 multi-root parent-only moves",()=>{
+  for(const count of [3,10])it("moves to an explicit third or last root; every other record immutable, roots="+count,()=>{
+    const rows=[...fixture(),...Array.from({length:count-2},(_,i)=>row("extra-"+i,null,"folder"))]
+    const destination="extra-"+(count-3),next=change(rows,"move",{parentId:destination})
+    expect(validate(rows,previous(rows),next)).toEqual(["move"])
+    expect(validate(rows)).toEqual(["move"])
+    expect(folderNestedAdoptionTailIds([...rows].reverse(),previous(rows),[...next].reverse())).toEqual(["move"])
+    const prior=next.map(r=>r.payload.id==="move"?{...r,version:2,payload:{...r.payload,version:2}}:{...r,version:1})
+    expect(validate(rows,prior,move(rows))).toEqual(["move"])
+    expect(validate(rows,prior,rows)).toEqual(["move"])
+    expect(validate(rows,prior,next,true)).toEqual(["move"])
+    expect(()=>validate(rows,prior,change(next,"sibling-0",{parentId:destination}))).toThrow()
+    expect(()=>validate(rows,previous(rows),change(next,"sibling-0",{label:{markdown:"unrelated edit"}}))).toThrow()
+    expect(()=>validate(rows,previous(rows),next.filter(r=>r.payload.id!==destination))).toThrow()
+    expect(()=>validate(rows,previous(rows),rows)).toThrow()
+    expect(()=>validate(rows,previous(rows),change(next,destination,{parentId:"B"}))).toThrow()
+    expect(()=>validate(rows,previous(rows),change(next,"move",{parentId:"unknown"}))).toThrow()
+  })
+  it("does not bypass root folder quota or admit nested forest moves",()=>{
+    const over=[...fixture(),...Array.from({length:9},(_,i)=>row("extra-"+i,null,"folder"))]
+    expect(()=>validate(over)).toThrow()
+    const nested=[...fixture(),row("C","B","folder")]
+    expect(()=>validate(nested)).toThrow()
   })
 })

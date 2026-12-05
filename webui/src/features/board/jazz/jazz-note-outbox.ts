@@ -100,17 +100,40 @@ const compareEntries = (a: JazzNoteOutboxRecord, b: JazzNoteOutboxRecord): numbe
   a.requestId.localeCompare(b.requestId)
 
 
-/** Only a sole, ordinary pending title-bearing draft at the downloaded
- * base revision may be followed by one explicit second save. */
-export function canAppendTitleDraft(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,entry:JazzNoteOutboxRecord):boolean {
+/** Bound the per-note offline text history without fixing its length to
+ * a particular number of saves. Each request remains independently durable. */
+export const MAX_PENDING_TITLE_DRAFTS=32
+export type TitleDraftPredecessors=JazzNoteOutboxRecord|readonly JazzNoteOutboxRecord[]
+export function titleDraftPredecessors(value:TitleDraftPredecessors|undefined):readonly JazzNoteOutboxRecord[]{
+  return value===undefined?[]:Array.isArray(value)?value:[value as JazzNoteOutboxRecord]
+}
+function ordinaryTitleDraft(scope:JazzNoteOutboxScope,entityId:string,version:number,entry:JazzNoteOutboxRecord):boolean {
   return typeof scope.subjectId==="string"&&!!scope.subjectId&&scope.subjectId.length<=256&&
-    Number.isSafeInteger(baseVersion)&&baseVersion>=1&&baseVersion<Number.MAX_SAFE_INTEGER-1&&
-    entry.state==="pending"&&!isReviewedDraft(entry)&&entry.subjectId===scope.subjectId&&
+    Number.isSafeInteger(version)&&version>=1&&version<Number.MAX_SAFE_INTEGER&&
+    !isReviewedDraft(entry)&&entry.subjectId===scope.subjectId&&
     entry.accountId===scope.accountId&&entry.boardId===scope.boardId&&entry.entityId===entityId&&
     entry.accountBoard===accountBoardKey(scope)&&
     entry.id===JSON.stringify([scope.accountId,scope.boardId,entityId,entry.requestId])&&
-    /^[A-Za-z0-9_-]{1,128}$/.test(entry.requestId)&&entry.expectedVersion===baseVersion&&
+    typeof entry.requestId==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(entry.requestId)&&entry.expectedVersion===version&&
+    Number.isSafeInteger(entry.createdAt)&&entry.createdAt>=0&&
     validConflictTextPatch(entry.patch)&&"label_markdown" in entry.patch
+}
+function validTitleSequence(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
+  return rows.length>0&&rows.length<=MAX_PENDING_TITLE_DRAFTS&&
+    Number.isSafeInteger(baseVersion+rows.length)&&
+    new Set(rows.map(row=>row.id)).size===rows.length&&
+    new Set(rows.map(row=>row.requestId)).size===rows.length&&
+    rows.every((row,index)=>ordinaryTitleDraft(scope,entityId,baseVersion+index,row))
+}
+/** Append only to the whole, exact pending sequence starting at the
+ * downloaded base. A partially drained queue requires a refreshed copy. */
+export function canAppendTitleDrafts(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
+  return rows.length<MAX_PENDING_TITLE_DRAFTS&&Number.isSafeInteger(baseVersion+rows.length+1)&&
+    validTitleSequence(scope,entityId,baseVersion,rows)&&rows.every(row=>row.state==="pending")
+}
+/** Compatibility for the original one-predecessor caller. */
+export function canAppendTitleDraft(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,entry:JazzNoteOutboxRecord):boolean{
+  return canAppendTitleDrafts(scope,entityId,baseVersion,[entry])
 }
 function samePendingEntry(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
   return a.state==="pending"&&b.state==="pending"&&
@@ -118,25 +141,22 @@ function samePendingEntry(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean
     JSON.stringify(a.patch)===JSON.stringify(b.patch)
 }
 
-export type TitleConflictChain=[JazzNoteOutboxRecord,JazzNoteOutboxRecord]
-/** Admit only the exact Wave87 two-save format, not a legacy body/geometry
- * queue or a prior reviewed replacement. First request must be conflicted;
- * confirmed role denial may also have marked its unsent successor conflict. */
+export type TitleConflictChain=[JazzNoteOutboxRecord,JazzNoteOutboxRecord,...JazzNoteOutboxRecord[]]
+/** A conflicted head fences every successor. Only an ordinary, consecutive,
+ * same-subject text sequence may be explicitly reviewed and replaced. */
 export function isTitleConflictChain(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):rows is TitleConflictChain{
-  if(rows.length!==2)return false
-  const [first,second]=rows
-  return first.state==="conflict"&&(second.state==="pending"||second.state==="conflict")&&
-    first.id!==second.id&&first.requestId!==second.requestId&&second.expectedVersion===first.expectedVersion+1&&
-    canAppendTitleDraft(scope,first.entityId,first.expectedVersion,{...first,state:"pending"})&&
-    canAppendTitleDraft(scope,first.entityId,first.expectedVersion,{...second,state:"pending",expectedVersion:first.expectedVersion})
+  return rows.length>=2&&rows[0].state==="conflict"&&
+    validTitleSequence(scope,rows[0].entityId,rows[0].expectedVersion,rows)&&
+    rows.slice(1).every(row=>row.state==="pending"||row.state==="conflict")
 }
 export function composeTitleConflictChain(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):JazzConflictTextPatch{
   if(!isTitleConflictChain(scope,rows))throw new Error("Offline text conflict chain is not eligible")
-  const [first,second]=rows
-  if(!("label_markdown" in second.patch))throw new Error("Invalid successor")
-  const title=second.patch.label_markdown
-  const body="content_markdown" in second.patch?second.patch.content_markdown:
-    "content_markdown" in first.patch?first.patch.content_markdown:undefined
+  let title="",body:string|undefined
+  for(const entry of rows){
+    if(!("label_markdown" in entry.patch))throw new Error("Invalid successor")
+    title=entry.patch.label_markdown
+    if("content_markdown" in entry.patch)body=entry.patch.content_markdown
+  }
   const patch=body===undefined?{label_markdown:title}:{label_markdown:title,content_markdown:body}
   if(!validConflictTextPatch(patch))throw new Error("Invalid composed text patch")
   return patch
@@ -146,7 +166,7 @@ function sameChainEntry(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
 }
 function exactTitleChain(scope:JazzNoteOutboxScope,rows:JazzNoteOutboxRecord[],reviewed:readonly JazzNoteOutboxRecord[]):TitleConflictChain{
   if(!isTitleConflictChain(scope,rows)||!isTitleConflictChain(scope,reviewed)||
-    !rows.every((row,i)=>sameChainEntry(row,reviewed[i])))throw new Error("Offline conflict chain changed; review again")
+    rows.length!==reviewed.length||!rows.every((row,i)=>sameChainEntry(row,reviewed[i])))throw new Error("Offline conflict chain changed; review again")
   return rows
 }
 
@@ -167,8 +187,8 @@ export class JazzNoteOutbox {
     requestId: string
     patch: JazzNotePatch
     requireEmpty?: boolean
-    /** Exact displayed first draft, captured before opening a second editor. */
-    appendAfter?: JazzNoteOutboxRecord
+    /** Exact displayed sequence captured before opening the editor. */
+    appendAfter?: TitleDraftPredecessors
     beforeCommit?: () => void
   }): Promise<JazzNoteOutboxRecord> {
     const keys = patchKeys(input.patch)
@@ -215,13 +235,15 @@ export class JazzNoteOutbox {
         index: "by-account-board",
         range: { lower: accountBoard, upper: accountBoard },
       })
-      const entityEntries = entries.filter((entry) => entry.entityId === input.entityId)
+      const entityEntries = entries.filter((entry) => entry.entityId === input.entityId).sort(compareEntries)
       const exclusive = title || keys[0] === "position" || keys[0] === "size"
       if(input.appendAfter!==undefined){
-        const predecessor=entityEntries[0]
-        if(!title||!validConflictTextPatch(input.patch)||entityEntries.length!==1||!predecessor||
-          !canAppendTitleDraft(input,input.entityId,input.baseVersion,predecessor)||
-          !samePendingEntry(predecessor,input.appendAfter)||input.requestId===predecessor.requestId||
+        const reviewed=titleDraftPredecessors(input.appendAfter)
+        if(!title||!validConflictTextPatch(input.patch)||
+          !canAppendTitleDrafts(input,input.entityId,input.baseVersion,entityEntries)||
+          !canAppendTitleDrafts(input,input.entityId,input.baseVersion,reviewed)||
+          entityEntries.length!==reviewed.length||!entityEntries.every((row,index)=>samePendingEntry(row,reviewed[index]))||
+          entityEntries.some(row=>row.requestId===input.requestId)||
           !/^[A-Za-z0-9_-]{1,128}$/.test(input.requestId))
           throw new Error("Jazz note draft already exists or changed; reopen the note")
       }else if ((input.requireEmpty || exclusive || entityEntries.some((entry) => "position" in entry.patch || "size" in entry.patch || strictTextDraft(entry))) && entityEntries.length) {
@@ -271,7 +293,12 @@ export class JazzNoteOutbox {
     const rows=(await this.engine.list<JazzNoteOutboxRecord>("jazz_note_outbox",{
       index:"by-account-board",range:{lower:accountBoard,upper:accountBoard},
     })).filter(row=>row.entityId===entry.entityId).sort(compareEntries)
-    return !!rows[0]&&samePendingEntry(rows[0],entry)
+    if(!rows[0]||!samePendingEntry(rows[0],entry))return false
+    // A strict text suffix may begin after an acknowledged predecessor.
+    // Never dispatch through a malformed, mixed, hidden or conflicted chain.
+    if(rows.length>1&&rows.some(row=>strictTextDraft(row)))
+      return validTitleSequence(entry,entry.entityId,entry.expectedVersion,rows)&&rows.every(row=>row.state==="pending")
+    return true
   }
 
   /** Never filter by subject before validating a conflict chain. A hidden
@@ -285,7 +312,7 @@ export class JazzNoteOutbox {
     return exactTitleChain(scope,rows,reviewed)
   }
 
-  /** Explicit pair resolution, in one transaction. Neither original
+  /** Explicit sequence resolution, in one transaction. No original
    * request is rebased or overwritten. A replacement keeps the existing
    * reviewedFrom provenance pointing to the conflicted head. */
   async resolveTextConflictChain(scope:JazzNoteOutboxScope,reviewed:readonly JazzNoteOutboxRecord[],version:number,

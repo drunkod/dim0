@@ -17,7 +17,7 @@ import { eligibleOfflineMarkdown, eligibleOfflinePosition, eligibleOfflineSize, 
 
 import { useDownloadedBoards } from "./use-downloaded-boards"
 import { OfflineConflictControls } from "./jazz-offline-conflict-controls"
-import { validConflictTextPatch,validConflictGeometryPatch,canAppendTitleDraft,isTitleConflictChain,type TitleConflictChain } from "./jazz-note-outbox"
+import { validConflictTextPatch,validConflictGeometryPatch,canAppendTitleDrafts,MAX_PENDING_TITLE_DRAFTS,isTitleConflictChain,type TitleConflictChain } from "./jazz-note-outbox"
 
 /** Use the original shape/edge conversion and renderer in an isolated,
  * disposable store. Do not mount live custom-node code or any editing hooks. */
@@ -125,14 +125,14 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const [editing,setEditing]=useState<"markdown"|"position"|"size"|"title"|"title-body"|null>(null)
   const [draft,setDraft]=useState("")
   const [bodyDraft,setBodyDraft]=useState("")
-  const [predecessor,setPredecessor]=useState<JazzNoteOutboxRecord|undefined>(undefined)
+  const [predecessor,setPredecessor]=useState<readonly JazzNoteOutboxRecord[]|undefined>(undefined)
   const [x,setX]=useState("")
   const [y,setY]=useState("")
   const [width,setWidth]=useState("")
   const [height,setHeight]=useState("")
   const [saving,setSaving]=useState(false)
   const [error,setError]=useState(false)
-  const noteEntries=entries?.filter(candidate=>candidate.entityId===entity.id)??[]
+  const noteEntries=(entries??[]).filter(candidate=>candidate.entityId===entity.id).sort((a,b)=>a.expectedVersion-b.expectedVersion)
   const entry=noteEntries.at(-1),hasConflict=noteEntries.some(row=>row.state==="conflict")
   const content=entity.payload.content as {markdown?:unknown}|undefined
   const position=readOfflineNotePosition(entity.payload)
@@ -144,7 +144,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const effective=offlineSavedText(entity,noteEntries)
   const title=effective.title
   const canRename=offlineWritable&&eligibleOfflineTitle(entity)&&title!==null&&
-    (!entry||noteEntries.length===1&&canAppendTitleDraft(scope,entity.id,entity.version,entry))
+    (!entry||canAppendTitleDrafts(scope,entity.id,entity.version,noteEntries))
   const validRename=validOfflineTitle(draft)&&draft!==title
   const validPair=validOfflineTitleBody(draft,bodyDraft)&&(draft!==title||bodyDraft!==effective.body)
   const canMove=canEdit&&eligibleOfflinePosition(entity)&&!!position
@@ -169,11 +169,12 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
     {position&&<p>{t("Downloaded position:")} <span>{position.x}, {position.y}</span></p>}
     {size&&<p>{t("Downloaded size:")} <span>{size.width}, {size.height}</span></p>}
     {entry&&<p role="status">{t(hasConflict?"Draft needs attention":"Pending sync")}</p>}
+    {offlineWritable&&noteEntries.length>=MAX_PENDING_TITLE_DRAFTS&&!hasConflict&&<p role="status">{t("Offline draft limit reached ({{count}}). Reconnect before saving another edit.",{count:MAX_PENDING_TITLE_DRAFTS})}</p>}
     {entry&&"position" in entry.patch&&<p className="select-text">{t("Draft position: {{x}}, {{y}}",{x:String(entry.patch.position.x),y:String(entry.patch.position.y)})}</p>}
     {entry&&"size" in entry.patch&&<p className="select-text">{t("Draft size: {{width}}, {{height}}",{width:String(entry.patch.size.width),height:String(entry.patch.size.height)})}</p>}
     {!editing&&<div className="flex flex-wrap gap-2">
-      {canRename&&title!==null&&<Button variant="outline" onClick={()=>{setPredecessor(entry?structuredClone(entry):undefined);setDraft(title);setEditing("title");setError(false)}}>{t("Rename")}</Button>}
-      {canRename&&title!==null&&<Button variant="outline" onClick={()=>{setPredecessor(entry?structuredClone(entry):undefined);setDraft(title);setBodyDraft(effective.body);setEditing("title-body");setError(false)}}>{t("Edit title and body")}</Button>}
+      {canRename&&title!==null&&<Button variant="outline" onClick={()=>{setPredecessor(entry?structuredClone(noteEntries):undefined);setDraft(title);setEditing("title");setError(false)}}>{t("Rename")}</Button>}
+      {canRename&&title!==null&&<Button variant="outline" onClick={()=>{setPredecessor(entry?structuredClone(noteEntries):undefined);setDraft(title);setBodyDraft(effective.body);setEditing("title-body");setError(false)}}>{t("Edit title and body")}</Button>}
       {canMarkdown&&<Button variant="outline" onClick={()=>{setDraft(body);setEditing("markdown");setError(false)}}>{t("Edit offline Markdown")}</Button>}
       {canMove&&position&&<Button variant="outline" onClick={()=>{setX(String(position.x));setY(String(position.y));setEditing("position");setError(false)}}>{t("Move offline note")}</Button>}
       {canResize&&size&&<Button variant="outline" onClick={()=>{setWidth(String(size.width));setHeight(String(size.height));setEditing("size");setError(false)}}>{t("Resize offline note")}</Button>}

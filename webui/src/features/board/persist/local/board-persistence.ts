@@ -26,7 +26,7 @@ import { readAdoptionDocuments, type AdoptionDocument } from "./adoption-documen
 import type { SnapshotRecord, OplogRecord } from "./idb"
 import type { ChunkRecord, DocumentRecord } from "./idb"
 import { asNodeId, asBatchId } from "@canvas-harness/core"
-import { planLocalNoteMove, type LocalNoteMovePlan, type LocalMoveJournal } from "./local-note-move-plan"
+import { planLocalNoteMove,planLocalNoteMoves, type LocalNoteMovePlan, type LocalMoveJournal } from "./local-note-move-plan"
 
 
 export type BoardPersistenceOptions = { engine?: StorageEngine; dbName?: string; debounceMs?: number }
@@ -49,7 +49,7 @@ export class BoardPersistence {
 
   /** Materialize the exact writable local snapshot inside the caller's
    * transaction. Never accept relay ops or adopted/tombstoned metadata. */
-  private async localMoveSnapshot(tx:Txn,sourceId:string,noteId:string){
+  private async localMoveSnapshot(tx:Txn){
     const meta=await tx.get<{kind?:string;jazzAdoptedAccountId?:string;deletedAt?:number}>("boards",this.boardId)
     if(!meta||meta.kind!=="local-only"||meta.deletedAt!==undefined||meta.jazzAdoptedAccountId)throw new Error("Local board is no longer writable")
     const snap=await tx.get<SnapshotRecord>("snapshots",this.boardId)
@@ -62,14 +62,23 @@ export class BoardPersistence {
     const content=ordered.length?readContent(scene):snap?.content??emptyContent()
     const seq=ordered.at(-1)?.seq??baseSeq
     const metaSync=await tx.get<{jazzAdoption?:LocalMoveJournal}>("sync_meta",this.boardId)
-    const plan=planLocalNoteMove(content,this.boardId,sourceId,noteId,seq,metaSync?.jazzAdoption)
-    return {content,plan}
+    return {content,seq,journal:metaSync?.jazzAdoption}
   }
 
-  async previewLocalNoteMove(sourceId:string,noteId:string):Promise<LocalNoteMovePlan>{
+  async previewLocalNoteMove(sourceId:string,noteId:string,destinationId?:string):Promise<LocalNoteMovePlan>{
     await this.flush()
-    const result=await this.requireEngine().tx(["boards","snapshots","oplog","sync_meta"],tx=>this.localMoveSnapshot(tx,sourceId,noteId))
-    return result.plan
+    return this.requireEngine().tx(["boards","snapshots","oplog","sync_meta"],async tx=>{
+      const {content,seq,journal}=await this.localMoveSnapshot(tx)
+      return planLocalNoteMove(content,this.boardId,sourceId,noteId,seq,journal,destinationId)
+    })
+  }
+
+  async previewLocalNoteMoves(sourceId:string,noteId:string):Promise<LocalNoteMovePlan[]>{
+    await this.flush()
+    return this.requireEngine().tx(["boards","snapshots","oplog","sync_meta"],async tx=>{
+      const {content,seq,journal}=await this.localMoveSnapshot(tx)
+      return planLocalNoteMoves(content,this.boardId,sourceId,noteId,seq,journal)
+    })
   }
 
   /** Queue before any await, so the existing HarnessCanvas writer fence
@@ -79,8 +88,9 @@ export class BoardPersistence {
     const engine=this.requireEngine()
     const run=this.flush().then(async()=>{
       const result=await engine.tx(["boards","snapshots","oplog","sync_meta"],async tx=>{
-        const current=await this.localMoveSnapshot(tx,plan.sourceId,plan.noteId)
-        if(JSON.stringify(current.plan)!==JSON.stringify(plan)||this.pending.length)throw new Error("Local board changed; review the move again")
+        const current=await this.localMoveSnapshot(tx)
+        const exact=planLocalNoteMove(current.content,this.boardId,plan.sourceId,plan.noteId,current.seq,current.journal,plan.destinationId)
+        if(JSON.stringify(exact)!==JSON.stringify(plan)||this.pending.length)throw new Error("Local board changed; review the move again")
         const node=current.content.nodes.find(row=>String(row.id)===plan.noteId)
         if(!node||!node.data)throw new Error("Local note unavailable")
         const batch:OpBatch={id:asBatchId(crypto.randomUUID()),clientId,ts:Date.now(),origin:"history",

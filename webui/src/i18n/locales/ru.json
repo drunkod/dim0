@@ -1,4 +1,8 @@
 {
+  "Choose a destination folder without changing the note contents.": "Выберите папку назначения, не изменяя содержимое заметки.",
+  "Choose a folder": "Выберите папку",
+  "Offline draft limit reached ({{count}}). Reconnect before saving another edit.": "Достигнут лимит черновиков ({{count}}). Подключитесь к сети, чтобы сохранить следующую правку.",
+  "Saved draft {{number}}": "Сохранённый черновик {{number}}",
   "Move to folder": "Переместить в папку",
   "Move this note to the other folder without changing its contents.": "Переместить заметку в другую папку, не меняя её содержимое.",
   "Destination folder": "Папка назначения",

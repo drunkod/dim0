@@ -131,8 +131,10 @@ export async function offlineTitleChainProof({owner,browser,board,origin,api,sav
     const second=rows[1];assert.equal(second.expectedVersion,2);assert.deepEqual(second.patch,secondPatch);
     assert.notEqual(second.id,first.id);assert.notEqual(second.requestId,first.requestId);
     for(const row of rows){assert.equal(row.state,"pending");assert.equal(row.subjectId,owner.identity.id);assert.equal(row.accountId,owner.identity.accountId);assert.equal(row.boardId,board);assert.equal(row.entityId,noteId)}
-    await expect(article.getByRole("button",{name:"Edit title and body",exact:true})).toHaveCount(0);
-    await expect(article.getByRole("button",{name:"Rename",exact:true})).toHaveCount(0);
+    // Wave89 extends the limit; the original two saved requests remain exact,
+    // and a third explicit save is now available.
+    await expect(article.getByRole("button",{name:"Edit title and body",exact:true})).toBeEnabled(options);
+    await expect(article.getByRole("button",{name:"Rename",exact:true})).toBeEnabled(options);
     assert.deepEqual(await read(online,noteId),original);
     await page.screenshot({path:join(evidence,"wave87-two-saves-pending.png")});
     stage="cold offline restart preserves both immutable rows";

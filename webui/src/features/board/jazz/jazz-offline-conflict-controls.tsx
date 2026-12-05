@@ -68,9 +68,10 @@ export function OfflineConflictControls({scope,row,chain,onResolved}:{scope:Repl
         </div>
       </div>
       {review.kind==="chain"&&<div className="grid gap-2 sm:grid-cols-2">
-        {review.value.entries.map((entry,index)=><div key={entry.id} className="min-w-0 rounded border p-2" role="region"
-          aria-label={t(index===0?"First saved draft":"Second saved draft")}>
-          <h3 className="font-medium">{t(index===0?"First saved draft":"Second saved draft")}</h3>
+        {review.value.entries.map((entry,index)=>{
+          const label=t(index===0?"First saved draft":index===1?"Second saved draft":"Saved draft {{number}}",{number:index+1})
+          return <div key={entry.id} className="min-w-0 rounded border p-2" role="region" aria-label={label}>
+          <h3 className="font-medium">{label}</h3>
           {"label_markdown" in entry.patch&&<>
             <p className="font-medium text-sm">{t("Title")}</p>
             <p className="whitespace-pre-wrap select-text break-words">{entry.patch.label_markdown}</p>
@@ -78,7 +79,7 @@ export function OfflineConflictControls({scope,row,chain,onResolved}:{scope:Repl
           <p className="font-medium text-sm">{t("Body")}</p>
           {"content_markdown" in entry.patch?<p className="whitespace-pre-wrap select-text break-words">{entry.patch.content_markdown}</p>:
             <p className="text-sm text-muted-foreground">{t("Body unchanged by this save.")}</p>}
-        </div>)}
+        </div>})}
       </div>}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" disabled={busy||!review.value.canApply} onClick={()=>void action("apply-draft")}>{t("Apply draft")}</Button>

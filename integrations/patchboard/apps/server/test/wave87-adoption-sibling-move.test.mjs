@@ -74,3 +74,62 @@ for(const stale of ["none","source-sibling","destination-sibling"])test("Wave87 
     console.log("WAVE87_SIBLING_MOVE_PASS",JSON.stringify({version:2,backVersion:3,siblingVersions:[1,1],folderVersions:[1,1],exactReplay:true}));
   }finally{await server.close();await rm(path,{recursive:true,force:true})}
 });
+
+for(const stale of ["none","untouched-folder","destination-folder","untouched-sibling"])test("Wave89 three-root parent-only promotion: "+stale,async()=>{
+  const path=await mkdtemp(join(tmpdir(),"wave89-multi-root-move-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();let server=await open();
+  const boardId=uid(),actorId=uid(),from=uid(),to=uid(),childId=uid(),siblingA=uid(),siblingB=uid(),other=uid(),siblingC=uid();
+  const source=note(boardId,from,{version:1,style:{type:"folder"}}),destination=note(boardId,to,{version:1,style:{type:"folder"}}),untouched=note(boardId,other,{version:1,style:{type:"folder"}});
+  const child=note(boardId,childId,{version:1,parentId:from,style:{type:"rectangle"},content:{markdown:"Keep exact content"}});
+  const siblings=[note(boardId,siblingA,{version:1,parentId:from,label:{markdown:"Source sibling"},content:{markdown:"Keep source sibling"},style:{type:"sheet"}}),
+    note(boardId,siblingB,{version:1,parentId:to,label:{markdown:"Destination sibling"},content:{markdown:"Keep destination sibling"},style:{type:"sheet"}})];
+  const entities=[source,destination,untouched,child,...siblings,note(boardId,siblingC,{version:1,parentId:other,style:{type:"sheet"},content:{markdown:"Untouched folder sibling"}})].map(payload=>({kind:"node",payload}));
+  const initial={boardId,actorId,title:"Three folders",requestId:"initial",capturedSeq:4,entities};
+  const previous=entities.map(row=>({...row,version:1}));
+  const desired=entities.map(row=>row.payload.id===childId?{...row,payload:{...row.payload,parentId:to}}:row);
+  const input={initial,previousCapturedSeq:4,previous,capturedSeq:5,requestId:"move_tail",entities:desired};
+  const snapshot=async()=>{const db=server.db;return (await Promise.all([
+    db.all(app.canvasEntities.where({boardId})),db.all(app.canvasBatchReceipts.where({boardId})),db.all(app.boardAdoptionReceipts.where({boardId})),
+    db.all(app.canvasNoteRevisionHeads.where({boardId})),db.all(app.canvasNoteRevisions.where({boardId}))
+  ])).map(rows=>rows.sort((a,b)=>a.id.localeCompare(b.id)))};
+  try{
+    await adoptCapturedBoard(server.db,initial);
+    const original=await listCanvasEntities(server.db,boardId,actorId);
+    assert.equal(original.length,7);
+    const mutate=(id,patch)=>desired.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...patch}}:row);
+    for(const bad of [
+      mutate(childId,{parentId:null}),mutate(childId,{parentId:uid()}),mutate(childId,{content:{markdown:"Changed body"}}),mutate(siblingA,{parentId:to}),mutate(siblingB,{label:{markdown:"Changed sibling"}}),mutate(childId,{label:{markdown:"Changed title"}}),
+      mutate(from,{label:{markdown:"Changed folder"}}),mutate(childId,{properties:{}}),desired.slice(0,2),
+      [...desired.slice(0,2),desired[0]],mutate(childId,{style:{type:"rectangle",groupIds:["group"]}})
+    ]){const before=await snapshot();await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...input,entities:bad}),CanvasInvalid);assert.deepEqual(await snapshot(),before)}
+    if(stale!=="none"){
+      const id=stale==="untouched-folder"?other:stale==="destination-folder"?to:siblingC,row=original.find(row=>row.id===id);
+      await updateCanvasEntity(server.db,{boardId,actorId,id,expectedVersion:row.version,payload:{...row.payload,label:{markdown:"Independent change"}}});
+      const before=await snapshot();await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,input),CanvasConflict);
+      assert.deepEqual(await snapshot(),before);console.log("WAVE89_STALE_OTHER_RECORD_PASS",JSON.stringify({stale,partialWrites:0,tailReceipts:before[1].length}));return;
+    }
+    const result=await reconcileBoardAdoptionTail(server.db,input);assert.equal(result.replayed,false);
+    const rows=await listCanvasEntities(server.db,boardId,actorId),moved=rows.find(row=>row.id===childId);
+    assert.equal(rows.length,7);assert.equal(moved.version,2);assert.equal(moved.updatedBy,actorId);
+    assert.deepEqual(moved.payload,{...child,parentId:to,version:2});
+    for(const id of [from,to,other,siblingA,siblingB,siblingC])assert.deepEqual(rows.find(row=>row.id===id),original.find(row=>row.id===id));
+    const after=await snapshot();await server.close();server=await open();
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,input),{...result,replayed:true});
+    assert.deepEqual(await snapshot(),after);assert.deepEqual(await listCanvasEntities(server.db,boardId,actorId),rows);
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...input,requestId:"stale_again"}),CanvasConflict);
+    assert.deepEqual(await snapshot(),after);
+    const onward={...input,previousCapturedSeq:5,previous:rows.map(({kind,version,payload})=>({kind,version,payload})),capturedSeq:6,requestId:"move_onward",entities:entities.map(row=>row.payload.id===childId?{...row,payload:{...row.payload,parentId:other}}:row)};
+    const onwardReceipt=await reconcileBoardAdoptionTail(server.db,onward);
+    const onwardRows=await listCanvasEntities(server.db,boardId,actorId);
+    assert.deepEqual(onwardRows.find(row=>row.id===childId).payload,{...child,parentId:other,version:3});
+    for(const id of [from,to,other,siblingA,siblingB,siblingC])assert.deepEqual(onwardRows.find(row=>row.id===id),original.find(row=>row.id===id));
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,onward),{...onwardReceipt,replayed:true});
+    const back={...input,previousCapturedSeq:6,previous:onwardRows.map(({kind,version,payload})=>({kind,version,payload})),capturedSeq:7,requestId:"move_back",entities};
+    const backReceipt=await reconcileBoardAdoptionTail(server.db,back);
+    const final=await listCanvasEntities(server.db,boardId,actorId);
+    assert.deepEqual(final.find(row=>row.id===childId).payload,{...child,version:4});
+    for(const id of [from,to,other,siblingA,siblingB,siblingC])assert.deepEqual(final.find(row=>row.id===id),original.find(row=>row.id===id));
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,back),{...backReceipt,replayed:true});
+    console.log("WAVE89_MULTI_ROOT_MOVE_PASS",JSON.stringify({version:2,onwardVersion:3,backVersion:4,siblingVersions:[1,1,1],folderVersions:[1,1,1],exactReplay:true}));
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
+});

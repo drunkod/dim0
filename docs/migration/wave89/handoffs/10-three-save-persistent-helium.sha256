@@ -1,0 +1,4 @@
+ec88e624920b18a502550d1620b89b37aeac35f1fd7fd8bf48e357d942aa160d  output/integrations/patchboard/apps/web/test/helpers/wave89-ordered-sequence-proof.mjs
+d57bc63b9f9ed19892128729ea219b4789918e3c29e484cfcafe2a273d94285d  output/integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs
+61dd2a4ba5cc4d3c231779ce807d6e477f4c69c3e57b4bd38bf947be4a9f2486  output/integrations/patchboard/apps/web/test/helpers/wave88-offline-chain-conflict-proof.mjs
+6f0fc754d89f071d89720519812da6f2dde403e779d13bd9c968a7dc1b1c2359  output/integrations/patchboard/apps/web/test/helpers/wave87-offline-title-chain-proof.mjs

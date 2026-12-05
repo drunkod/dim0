@@ -5,7 +5,7 @@ import type { BoardContent } from "../../model"
 import { IndexedDbEngine } from "./indexeddb-engine"
 import { BoardPersistence } from "./board-persistence"
 import { jazzAdoptionPayload,type JazzAdoptionCommand } from "../../jazz/jazz-board-adoption"
-import { planLocalNoteMove } from "./local-note-move-plan"
+import { planLocalNoteMove,planLocalNoteMoves } from "./local-note-move-plan"
 import type {StorageEngine} from "./engine"
 import type {OplogRecord} from "./idb"
 
@@ -87,4 +87,65 @@ it("Wave88 pure move rejects invalid source, unsupported layout and another affe
   expect(()=>planLocalNoteMove(content,boardId,"folder-a","folder-b",4,journal)).toThrow()
   expect(()=>planLocalNoteMove({...content,nodes:[...content.nodes,node("third",null,"folder","")]},boardId,"folder-a","child-a",4)).toThrow()
   expect(()=>planLocalNoteMove({...content,nodes:content.nodes.map(n=>String(n.id)==="sibling-a"&&n.data?{...n,data:{...n.data,parentId:"folder-b"}}:n)},boardId,"folder-a","child-a",5,journal)).toThrow()
+})
+
+const multi:BoardContent={...content,nodes:[...content.nodes,node("folder-c",null,"folder",""),node("sibling-c","folder-c","rectangle","body C")]}
+const multiInitial={...initial,entities:jazzAdoptionPayload(multi,boardId)}
+const multiJournal={...journal,initial:multiInitial,baseline:multiInitial.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))}
+it("Wave89 lists exact alternatives including duplicate/empty titles, and requires explicit ID when ambiguous",()=>{
+  const plans=planLocalNoteMoves(multi,boardId,"folder-a","child-a",4,multiJournal)
+  expect(plans.map(p=>p.destinationId)).toEqual(["folder-b","folder-c"])
+  expect(plans[0].destinationTitle).toBe(plans[1].destinationTitle)
+  expect(plans[0].fingerprint).toBe(plans[1].fingerprint)
+  expect(planLocalNoteMove(multi,boardId,"folder-a","child-a",4,multiJournal,"folder-c")).toEqual(plans[1])
+  for(const target of [undefined,"folder-a","child-a","unknown"])
+    expect(()=>planLocalNoteMove(multi,boardId,"folder-a","child-a",4,multiJournal,target)).toThrow()
+  expect(()=>planLocalNoteMoves({...multi,nodes:multi.nodes.filter(n=>String(n.id)!=="folder-c")},boardId,"folder-a","child-a",4,multiJournal)).toThrow()
+})
+for(const {label,make} of engineCases)describe("Wave89 explicit destination "+label,()=>{
+  const seedMulti=async(engine:StorageEngine)=>{
+    await seed(engine)
+    await engine.put("snapshots",{content:multi,seq:4},boardId)
+    await engine.put("sync_meta",{boardId,syncedSeq:0,jazzAdoption:multiJournal})
+  }
+  it("all choices share one frozen plan, cancellation is read-only and selected C alone commits",async()=>{
+    const engine=await make(),writer=new BoardPersistence(boardId,{engine})
+    try{
+      await seedMulti(engine)
+      const choices=await writer.previewLocalNoteMoves("folder-a","child-a")
+      expect(choices.map(row=>row.destinationId)).toEqual(["folder-b","folder-c"])
+      expect(await oplog(engine)).toEqual([])
+      await expect(writer.commitLocalNoteMove(choices[0],asClientId("client"),()=>{throw Error("cancelled")})).rejects.toThrow("cancelled")
+      expect(await oplog(engine)).toEqual([])
+      await writer.commitLocalNoteMove(choices[1],asClientId("client"),()=>{})
+      const rows=await oplog(engine);expect(rows).toHaveLength(1)
+      expect(rows[0].batch.ops).toEqual([{type:"node.update",id:asNodeId("child-a"),patch:{data:{...multi.nodes[2].data,parentId:"folder-c"}},prev:{data:multi.nodes[2].data}}])
+      const fresh=new BoardPersistence(boardId,{engine})
+      try{
+        expect(jazzAdoptionPayload((await fresh.capture()).content,boardId)).toEqual(multiInitial.entities.map(row=>row.payload.id==="child-a"?{...row,payload:{...row.payload,parentId:"folder-c"}}:row))
+      }finally{fresh.close()}
+      expect(await engine.get("sync_meta",boardId)).toEqual({boardId,syncedSeq:0,jazzAdoption:multiJournal})
+    }finally{writer.close();engine.close()}
+  })
+  for(const change of ["remove","unrelated"] as const)it("stale "+change+" cannot commit the chosen plan",async()=>{
+    const engine=await make(),writer=new BoardPersistence(boardId,{engine})
+    try{
+      await seedMulti(engine)
+      const plan=await writer.previewLocalNoteMove("folder-a","child-a","folder-c")
+      const peer=new BoardPersistence(boardId,{engine})
+      if(change==="remove"){
+        // Removing the actual folder from the durable snapshot invalidates both
+        // the plan and the pending promotion's immutable identity set.
+        await engine.put("snapshots",{content:{...multi,nodes:multi.nodes.filter(n=>String(n.id)!=="folder-c")},seq:4},boardId)
+      }else{
+        peer.record({id:asBatchId("independent"),clientId:asClientId("peer"),ts:1,origin:"history",ops:[
+          {type:"node.update",id:asNodeId("sibling-b"),patch:{content:"changed sibling"},prev:{content:"body B"}}]})
+        await peer.flush()
+      }
+      peer.close()
+      const before=await oplog(engine)
+      await expect(writer.commitLocalNoteMove(plan,asClientId("client"),()=>{})).rejects.toThrow()
+      expect(await oplog(engine)).toEqual(before)
+    }finally{writer.close();engine.close()}
+  })
 })

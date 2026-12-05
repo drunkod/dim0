@@ -1,0 +1,162 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-root-folder-move-admission",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "docs/migration/wave89/contract.md",
+          "sha256": "02d3206afa3796e7b7975e1c1bd1406046df12d3814a4c309f11808c2c6e156b"
+        },
+        {
+          "path": "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts",
+          "sha256": "0245f781b8374697bafc64e0e5c5d0b7ac6631c964d68727b46862f77b7263aa"
+        }
+      ]
+    },
+    {
+      "name": "02-explicit-destination-persistence",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/persist/local/local-note-move-plan.ts",
+          "sha256": "88e41b0f0fd4aec5ab01fed19139a80dca6e7455970e3fad6b3a3f22113de56f"
+        },
+        {
+          "path": "webui/src/features/board/persist/local/board-persistence.ts",
+          "sha256": "db5ed5ceca76082c8451ebf8059c63a1b7420e951f1d11db3554aec39c59013d"
+        }
+      ]
+    },
+    {
+      "name": "03-visible-folder-choice",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/harness/chrome/local-note-move-dialog.tsx",
+          "sha256": "db9b34546db8002028e61d13bf978cd8c4e7b04978a6266f1be9947796e0bd28"
+        }
+      ]
+    },
+    {
+      "name": "04-validator-and-planner-regressions",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-adoption-sibling-move.test.ts",
+          "sha256": "b78a49c5c4d744c47ce51534706092e85b3478a52f5c6fcdbdf85e7d5f2646a5"
+        },
+        {
+          "path": "webui/src/features/board/persist/local/local-note-move.test.ts",
+          "sha256": "8b964b62fe0b20206e2181bcd514145b6297c93821d16df7a64791f792f050c2"
+        }
+      ]
+    },
+    {
+      "name": "05-jazz-three-root-receipts",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/wave87-adoption-sibling-move.test.mjs",
+          "sha256": "835392231878d3b0dfa2978a18349f022d26b256fd6cc99dfbc6848f3ff80d43"
+        }
+      ]
+    },
+    {
+      "name": "06-three-folder-helium-journey",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave89-multi-root-move-proof.mjs",
+          "sha256": "5f69f7fa29383f7e8a6506cc9c51ce3013098586b5d70146409b721c8a5097c4"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave88-manual-move-adoption-proof.mjs",
+          "sha256": "9fc10a5511143b15eb8c051b8179a4b92d05850497109ecdac0c152db41b2b42"
+        }
+      ]
+    },
+    {
+      "name": "07-ordered-draft-admission-and-replay",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-note-outbox.ts",
+          "sha256": "605950b17b35fb626d5e2196ac025b3b3deea20b06b6460d3dffe461ce8db00a"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-markdown.ts",
+          "sha256": "07a9c438ba4e8195176b8fbcb641056de7c8e5ed3eeec000e77c31091472ecfc"
+        }
+      ]
+    },
+    {
+      "name": "08-sequence-conflict-review-and-regressions",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-conflicts.ts",
+          "sha256": "7a0efb89068486da0bdb70ea354e24b70093c8fd76a87d53612e016f61bf2c0b"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-ordered-sequence.test.ts",
+          "sha256": "87e32b8bdec15073542a3db9f027a8048c236061b6fc2886eedd4f50b3e48f83"
+        }
+      ]
+    },
+    {
+      "name": "09-sequence-editor-and-recovery-controls",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-reader.tsx",
+          "sha256": "4a2601e1453fe369cdc146787afc0522798e04e50654a49aa29836183655620e"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx",
+          "sha256": "95e594875a5773f940abd5e85d2f56b94590a2bfbc624d86d9977f7495e19981"
+        },
+        {
+          "path": "webui/src/i18n/locales/ru.json",
+          "sha256": "2c29c66e764e78c26c455b4e876b400f25aa220e1fdda196cfbbbb5052fc2da8"
+        }
+      ]
+    },
+    {
+      "name": "10-three-save-persistent-helium",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave89-ordered-sequence-proof.mjs",
+          "sha256": "ec88e624920b18a502550d1620b89b37aeac35f1fd7fd8bf48e357d942aa160d"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+          "sha256": "d57bc63b9f9ed19892128729ea219b4789918e3c29e484cfcafe2a273d94285d"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave88-offline-chain-conflict-proof.mjs",
+          "sha256": "61dd2a4ba5cc4d3c231779ce807d6e477f4c69c3e57b4bd38bf947be4a9f2486"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave87-offline-title-chain-proof.mjs",
+          "sha256": "6f0fc754d89f071d89720519812da6f2dde403e779d13bd9c968a7dc1b1c2359"
+        }
+      ]
+    }
+  ],
+  "verifiedOutputs": 21,
+  "distinctFinalPaths": 21
+}
