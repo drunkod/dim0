@@ -129,7 +129,19 @@
           "sha256": "1f28f73f72e5c768cc875d1465c042aafee9c709543b4f24f34a6840e3f4cb8a"
         }
       ]
+    },
+    {
+      "name": "11-component-test-types",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/agent/jazz/jazz-board-observation.test.tsx",
+          "sha256": "40cd13de559680c2ee37851a7c498496f042a56cb73b3e0156406ae85aa12ea8"
+        }
+      ]
     }
   ],
-  "verifiedOutputs": 14
+  "verifiedOutputs": 15,
+  "distinctFinalPaths": 14
 }

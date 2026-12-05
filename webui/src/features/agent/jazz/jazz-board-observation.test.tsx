@@ -47,8 +47,8 @@ vi.mock("../components/chat/actions/copy-answer",()=>({CopyAnswer:()=>null}))
 vi.mock("./jazz-trading-attachment",()=>({JazzTradingAttachment:()=>null}))
 vi.mock("@/features/board/jazz/jazz-board-title",()=>({maybeAutoLabelJazzBoard:vi.fn()}))
 
-const ask=()=>screen.getByRole("textbox",{name:"Ask this board"}) as HTMLTextAreaElement
-const send=()=>screen.getByRole("button",{name:"Send",exact:true}) as HTMLButtonElement
+const ask=()=>screen.getByRole<HTMLTextAreaElement>("textbox",{name:"Ask this board"})
+const send=()=>screen.getByRole<HTMLButtonElement>("button",{name:/^Send$/})
 const openDrawer=()=>act(()=>useBoardAppStore.getState().setChatSheetOpen(true))
 const ready=()=>waitFor(()=>expect(ask().disabled).toBe(false))
 describe("board assistant M0 observation experiment",()=>{
@@ -97,11 +97,11 @@ describe("board assistant M0 observation experiment",()=>{
     expect(document.activeElement).toBe(button)
     expect(screen.getByRole("status").textContent).toContain("External activity unknown.")
     expect(screen.getByRole("status").textContent).toContain("Native chat unavailable.")
-    act(()=>applyAccountLocale("ru-RU",1,localeSessionEpoch()))
-    expect(screen.getByRole("button",{name:"Вернуться к ассистенту"})).toBe(button)
-    expect(screen.getByRole("status").textContent).toContain("активность не отслеживается")
     rerender(<JazzObservationModeSelector observing ready={false} busy onChange={change}/>)
     expect((button as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(button);expect(change).toHaveBeenCalledTimes(1)
+    act(()=>applyAccountLocale("ru-RU",1,localeSessionEpoch()))
+    expect(screen.getByRole("button",{name:"Вернуться к ассистенту"})).toBe(button)
+    expect(screen.getByRole("status").textContent).toContain("активность не отслеживается")
   })
 })
