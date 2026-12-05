@@ -139,11 +139,18 @@ export async function observationModeProof({owner,board,origin,api,save,evidence
         const response=await created;assert.equal(response.status(),201);const entity=await response.json();
         await expect(button("Untitled")).toBeVisible(opt);await button("Untitled").click();
         const title=page.getByPlaceholder("Untitled",{exact:true});await title.fill("Wave80 manual note");await title.press("Enter");
-        const read=async()=>{const r=await api(page,"canvas/entity?board_id="+board+"&entity_id="+entity.id);assert.equal(r.status,200);return r.body};
-        await expect.poll(async()=>(await read()).payload.label.markdown,opt).toBe("Wave80 manual note");
-        const committed=await read();assert.equal(committed.updatedBy,scope.accountId);assert.ok(committed.version>entity.version);
+        // Same canonical snapshot/readback as offline-note-proof. An empty
+        // initial Note has no optional label until the manual patch commits.
+        const read=async()=>{
+          const r=await api(page,"canvas?board_id="+board);assert.equal(r.status,200);
+          return r.body.entities.find(item=>item.id===entity.id);
+        };
+        await expect.poll(async()=>(await read())?.payload.label?.markdown,opt).toBe("Wave80 manual note");
+        const committed=await read();assert.ok(committed);assert.equal(committed.id,entity.id);
+        assert.equal(committed.updatedBy,scope.accountId);assert.ok(committed.version>entity.version);
         await readonly(draft);await assertZero(before,id,transcript);
         manual={id:entity.id,createdVersion:entity.version,editedVersion:committed.version,title:committed.payload.label.markdown,updatedBy:committed.updatedBy};
+        await save("wave80-manual-edit-result",{manual,observing:true,modelCallsBefore:before,modelCallsAfter:calls.length,transcriptUnchanged:true});
         await page.screenshot({path:join(evidence,"wave80-manual-edit-observing.png"),animations:"disabled"});
       }
       await toggle(c.back);await enabled();await expect(ask()).toHaveValue(draft,opt);

@@ -151,8 +151,19 @@
           "sha256": "c97a943230469a851703934dbe715f626627575c4a592133b12b54fe9ab8a0bb"
         }
       ]
+    },
+    {
+      "name": "13-manual-title-readback",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave80-observation-mode-proof.mjs",
+          "sha256": "fb3d45348c2fbe077c9af24ed019e0f20a15912c9f8e6eb37d5090e03020c8cc"
+        }
+      ]
     }
   ],
-  "verifiedOutputs": 16,
+  "verifiedOutputs": 17,
   "distinctFinalPaths": 14
 }
