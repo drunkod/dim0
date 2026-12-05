@@ -1,0 +1,297 @@
+{
+  "base": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+  "workers": [
+    {
+      "worker": "worker-01",
+      "exit": 0,
+      "files": 2,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave97-01",
+        "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+        "files": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-note-outbox.ts",
+            "operation": "replace",
+            "baseline_sha256": "2afa0bbe6a42a17c14c62cdb0d05aac102413cbeb068cd10b060b402b5ea0126",
+            "expected_sha256": "1a754347939fc7c8440c1dc2b5c4520bd28976c34a0278628bf96f796be00de7",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/board/persist/local/idb.ts",
+            "operation": "replace",
+            "baseline_sha256": "5cd6380fe996df5f040c7b1e7b6a69e5b31f3ba6cdb0c406e6b78bd33384afe5",
+            "expected_sha256": "da68e707adef893d2ed72c8b5ad4607d3a3fecf383b17a0001df1e0230dbb6f0",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-02",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave97-02",
+        "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+        "files": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-offline-conflicts.ts",
+            "operation": "replace",
+            "baseline_sha256": "6d469d7e6c25a577a634b309a750d177439468f01d3bdd8bd12b2a49036ce323",
+            "expected_sha256": "c0ca10ef07c1032d06bf38df3a74db020165f41dbac9696703a3f23acc3ee4a9",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-03",
+      "exit": 0,
+      "files": 3,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave97-03",
+        "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+        "files": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-offline-markdown.ts",
+            "operation": "replace",
+            "baseline_sha256": "f0f81853746c3269b7f842c42ae9b1cac8a263f1deb11d5d5e3a5895ba1acf90",
+            "expected_sha256": "7d3ae99824e8ae05251637ad42a3066876a67e86514f5473c2edf71e267165c4",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/board/jazz/jazz-offline-reader.tsx",
+            "operation": "replace",
+            "baseline_sha256": "c3766fd4409c9cc6519845ace8386182b8280029bbf05ab9b0404322a7a8f0a0",
+            "expected_sha256": "c2b21a842ffb8f46fc294cf64ea23040288121b8ea31a72ab0519d567c92fcb6",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx",
+            "operation": "replace",
+            "baseline_sha256": "a7c65e6f872e90764ef26961eb9573c3e7b49a0a2fd330709e51de4968fccff6",
+            "expected_sha256": "088403357b6d66e53bd57172b45bc2e2399b63792ce3e9eaa5a3ea0039e2248f",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-04",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave97-04",
+        "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+        "files": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-offline-mixed-geometry.test.ts",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "e092a165c826fa04ffb24fb5db5a451c304272803184537f176a187b4904a935",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-05",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave97-05",
+        "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave97-move-resize-proof.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "00bcfd7e879826c4d3b96b69aaae53d01eb64923b8317bb6709b8f95e60e8c48",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-06",
+      "exit": 0,
+      "files": 2,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave97-06",
+        "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+        "files": [
+          {
+            "path": "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts",
+            "operation": "replace",
+            "baseline_sha256": "f141a964fdf31411f1c04d1345a92734fead25f8baa858bb0dbd6500cc2c5bc6",
+            "expected_sha256": "f72933ff1ff801b0b5db2a92fd475414d4c902be5965f8aa15eaea9566cb6795",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/board/jazz/jazz-adoption-sibling-move.test.ts",
+            "operation": "replace",
+            "baseline_sha256": "dc110ea8b0e0ccacc56af591e14cc34c3a3bfb6cc05008dc43f722c6f0da6ea9",
+            "expected_sha256": "b0f492b66f2c6cf7503631edfdef0c9fd5127db9b20c7db6d13b1f195a65b6e4",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-07",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave97-07",
+        "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+        "files": [
+          {
+            "path": "webui/src/features/board/persist/local/local-note-move.test.ts",
+            "operation": "replace",
+            "baseline_sha256": "d265fc9b4e069fe274f2384338c30fb66d23ce2bb0d7a55fe98b010fbd71f769",
+            "expected_sha256": "d9564dd583f04753dbae0672111c1e034aed1d084e6f2cc6efcd7154e1c28172",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-08",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave97-08",
+        "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/server/test/wave87-adoption-sibling-move.test.mjs",
+            "operation": "replace",
+            "baseline_sha256": "e90fe23d4d871dfde726a284a4022ac835a1c6d43bf1bf74f3fcca9ee235c84f",
+            "expected_sha256": "51ddd31bd17ead90918c97a8dc1bcd6a100624347b840d4b95f359b112c71a13",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-09",
+      "exit": 0,
+      "files": 2,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave97-09",
+        "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave89-multi-root-move-proof.mjs",
+            "operation": "replace",
+            "baseline_sha256": "906de4ef325bfc6b6da07a2381a6c17cf9967ff4da7fe2ac65fb6d1e120aaca5",
+            "expected_sha256": "8b7bc461e3bd7d80d58e3ba5a3f5e69dbf006fdb62c47145558887aba74938e9",
+            "mode": "0644"
+          },
+          {
+            "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+            "operation": "replace",
+            "baseline_sha256": "edc57e843261c2b1dbe8fe84c63767efb87edcf02bb041564153f4e671ec095c",
+            "expected_sha256": "a14ccc7a26ef9972080bab7d013fb5ea0dd329be7d00773eb38a0968178cf36a",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-10",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave97-10",
+        "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+        "files": [
+          {
+            "path": "docs/migration/wave97/original-runtime-boundary.md",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "0485fa369b4cc5e10a7b2320f0e8c178b87e99d259abfe79650968812ffd3feb",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "task_id": "wave97-11",
+      "byte_exact": true,
+      "exit": 0,
+      "files": 1,
+      "manifest": {
+        "task_id": "wave97-11",
+        "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+        "files": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-adoption-sibling-move.test.ts",
+            "operation": "replace",
+            "baseline_sha256": "b0f492b66f2c6cf7503631edfdef0c9fd5127db9b20c7db6d13b1f195a65b6e4",
+            "expected_sha256": "b58c870cc5ca5af668341e5e70e15bc864269525bc72b0579d3b2a7130b8b87b",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      },
+      "worker": "worker-11",
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "supersedes": "worker-06"
+    }
+  ],
+  "uniqueFiles": 15,
+  "architectIntegrated": true
+}

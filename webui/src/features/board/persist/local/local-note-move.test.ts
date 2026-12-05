@@ -4,7 +4,7 @@ import { engineCases } from "@/test/engines"
 import type { BoardContent } from "../../model"
 import { IndexedDbEngine } from "./indexeddb-engine"
 import { BoardPersistence } from "./board-persistence"
-import { jazzAdoptionPayload,type JazzAdoptionCommand } from "../../jazz/jazz-board-adoption"
+import { jazzAdoptionPayload,reconcileCapturedJazzBoardTail,type JazzAdoptionCommand,type JazzAdoptionReconcileJournal,type JazzBoardReconcileDependencies } from "../../jazz/jazz-board-adoption"
 import { planLocalNoteMove,planLocalNoteMoves } from "./local-note-move-plan"
 import type {StorageEngine} from "./engine"
 import type {OplogRecord} from "./idb"
@@ -150,8 +150,8 @@ for(const {label,make} of engineCases)describe("Wave89 explicit destination "+la
   })
 })
 
-for(const {label,make} of engineCases)describe("Wave93 two local moves before frozen promotion tail "+label,()=>{
-  it("commits two exclusive parent-only oplog operations; stale second and frozen/third plans are read-only",async()=>{
+for(const {label,make} of engineCases)describe("Wave97 three local moves before frozen promotion tail "+label,()=>{
+  it("commits three parent-only operations into one frozen reconciliation; stale and frozen plans are read-only",async()=>{
     const engine=await make(),writer=new BoardPersistence(boardId,{engine})
     try{
       await seed(engine)
@@ -172,21 +172,49 @@ for(const {label,make} of engineCases)describe("Wave93 two local moves before fr
       expect(await engine.get("sync_meta",boardId)).toEqual(frozen)
       await engine.put("sync_meta",{boardId,syncedSeq:0,jazzAdoption:multiJournal})
       await writer.commitLocalNoteMove(second,asClientId("client"),()=>{})
+      const third=await writer.previewLocalNoteMove("folder-a","sibling-a","folder-b")
+      expect(third.seq).toBe(6)
+      const beforeThird=await oplog(engine)
+      await engine.put("sync_meta",frozen)
+      await expect(writer.commitLocalNoteMove(third,asClientId("client"),()=>{})).rejects.toThrow()
+      expect(await oplog(engine)).toEqual(beforeThird)
+      await engine.put("sync_meta",{boardId,syncedSeq:0,jazzAdoption:multiJournal})
+      await writer.commitLocalNoteMove(third,asClientId("client"),()=>{})
       const rows=await oplog(engine)
-      expect(rows.map(r=>r.seq)).toEqual([5,6])
-      expect(rows.map(r=>r.batch.ops.length)).toEqual([1,1])
+      expect(rows.map(r=>r.seq)).toEqual([5,6,7])
+      expect(rows.map(r=>r.batch.ops.length)).toEqual([1,1,1])
       expect(rows.map(r=>r.batch.ops[0])).toEqual([
         {type:"node.update",id:asNodeId("child-a"),patch:{data:{...multi.nodes[2].data,parentId:"folder-c"}},prev:{data:multi.nodes[2].data}},
         {type:"node.update",id:asNodeId("sibling-b"),patch:{data:{...multi.nodes[4].data,parentId:"folder-a"}},prev:{data:multi.nodes[4].data}},
+        {type:"node.update",id:asNodeId("sibling-a"),patch:{data:{...multi.nodes[3].data,parentId:"folder-b"}},prev:{data:multi.nodes[3].data}},
       ])
       const captured=await writer.capture()
-      expect(captured.seq).toBe(6)
-      const parents:Record<string,string>={"child-a":"folder-c","sibling-b":"folder-a"}
+      expect(captured.seq).toBe(7)
+      const parents:Record<string,string>={"child-a":"folder-c","sibling-b":"folder-a","sibling-a":"folder-b"}
       expect(jazzAdoptionPayload(captured.content,boardId)).toEqual(multiInitial.entities.map(row=>
         parents[String(row.payload.id)]?{...row,payload:{...row.payload,parentId:parents[String(row.payload.id)]}}:row))
       await expect(writer.previewLocalNoteMove("folder-a","sibling-a","folder-b")).rejects.toThrow()
       expect(await oplog(engine)).toEqual(rows)
       expect(await engine.get("sync_meta",boardId)).toEqual({boardId,syncedSeq:0,jazzAdoption:multiJournal})
+      // Freeze the exact captured three-move tail before dispatch, using the
+      // existing real local storage engine and reconciliation journal.
+      const sent:JazzAdoptionReconcileJournal["command"][]=[]
+      type Meta={boardId:string;syncedSeq:number;jazzAdoption:typeof multiJournal&{pending?:JazzAdoptionReconcileJournal}}
+      const deps:JazzBoardReconcileDependencies={boardId,actorId,initial:multiInitial,previous:multiJournal.baseline,previousCapturedSeq:4,
+        hasExclusiveWriterFence:()=>true,withWriterFence:async run=>run(),flushPersistence:async()=>{},
+        capture:async()=>captured,requestId:()=>"wave97-three-moves",
+        loadReconcileJournal:async()=> (await engine.get<Meta>("sync_meta",boardId))?.jazzAdoption.pending,
+        saveReconcileJournal:async pending=>{await engine.put("sync_meta",{boardId,syncedSeq:0,jazzAdoption:{...multiJournal,pending}})},
+        sendReconcile:async command=>{sent.push(structuredClone(command));if(sent.length===1)throw Error("lost acknowledgement");return {receiptId:"three-move-receipt",capturedSeq:7,replayed:true,snapshotHash:"a".repeat(64)}}}
+      expect((await reconcileCapturedJazzBoardTail(deps)).status).toBe("failed")
+      const pending=(await engine.get<Meta>("sync_meta",boardId))?.jazzAdoption.pending
+      expect(pending?.state).toBe("pending");expect(pending?.command.entities).toEqual(jazzAdoptionPayload(captured.content,boardId))
+      expect(pending?.command.capturedSeq).toBe(7)
+      await expect(writer.previewLocalNoteMove("folder-c","sibling-c","folder-a")).rejects.toThrow()
+      expect(await oplog(engine)).toEqual(rows)
+      expect((await reconcileCapturedJazzBoardTail({...deps,capture:async()=>{throw Error("must replay frozen tail")}})).status).toBe("reconciled")
+      expect(sent).toHaveLength(2);expect(sent[0]).toEqual(sent[1])
+      expect((await engine.get<Meta>("sync_meta",boardId))?.jazzAdoption.pending?.state).toBe("confirmed")
     }finally{writer.close();engine.close()}
   })
 })

@@ -57,7 +57,10 @@ export function OfflineConflictControls({scope,row,chain,mixed,onResolved}:{scop
             <p className="whitespace-pre-wrap select-text break-words">{review.value.proposed.title}</p>
             <p className="font-medium text-sm">{t("Body")}</p>
             <p className="whitespace-pre-wrap select-text break-words">{review.value.proposed.body}</p>
-            {review.kind==="mixed"&&<p>{review.value.proposed.size?geometry({kind:"size",...review.value.proposed.size}):geometry({kind:"position",...review.value.proposed.position!})}</p>}
+            {review.kind==="mixed"&&<>
+            {review.value.proposed.position&&<p>{geometry({kind:"position",...review.value.proposed.position})}</p>}
+            {review.value.proposed.size&&<p>{geometry({kind:"size",...review.value.proposed.size})}</p>}
+            </>}
           </>:<p className="whitespace-pre-wrap select-text break-words">{geometry(review.value.proposed)}</p>}
         </div>
         <div className="min-w-0 rounded border p-2" role="region" aria-label={t("Current Jazz version {{version}}",{version:review.value.current.version})}>
@@ -67,7 +70,10 @@ export function OfflineConflictControls({scope,row,chain,mixed,onResolved}:{scop
             <p className="whitespace-pre-wrap select-text break-words">{review.value.current.title}</p>
             <p className="font-medium text-sm">{t("Body")}</p>
             <p className="whitespace-pre-wrap select-text break-words">{review.value.current.body}</p>
-            {review.kind==="mixed"&&<p>{review.value.current.size?geometry({kind:"size",...review.value.current.size}):geometry({kind:"position",...review.value.current.position!})}</p>}
+            {review.kind==="mixed"&&<>
+            {review.value.current.position&&<p>{geometry({kind:"position",...review.value.current.position})}</p>}
+            {review.value.current.size&&<p>{geometry({kind:"size",...review.value.current.size})}</p>}
+            </>}
           </>:<p className="whitespace-pre-wrap select-text break-words">{geometry(review.value.current)}</p>}
         </div>
       </div>

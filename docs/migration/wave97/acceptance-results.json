@@ -1,0 +1,98 @@
+{
+  "base": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+  "verifiedWorkers": 11,
+  "uniqueFiles": 15,
+  "frontendTestsPassed": 408,
+  "frontendTestFiles": 29,
+  "testsSkipped": 1,
+  "geometryTestsPassed": 326,
+  "newGeometryTestsPassed": 22,
+  "adoptionClientTestsPassed": 82,
+  "jazzServerTestsPassed": 11,
+  "exits": {
+    "geometry-regression": 0,
+    "typecheck-geometry": 0,
+    "lint-geometry": 0,
+    "adoption-client": 0,
+    "typecheck": 2,
+    "lint-adoption": 0,
+    "adoption-server": 1,
+    "adoption-server-rerun": 1,
+    "adoption-correction": 0,
+    "typecheck-final": 0,
+    "adoption-server-current": 0,
+    "helium": 1,
+    "helium-current": 0
+  },
+  "offline": {
+    "versions": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "sameNote": true,
+    "competingTitlePreserved": true,
+    "onlyRemainingOperation": true,
+    "exactReplay": true,
+    "queueEmpty": true,
+    "cancelPreserved": true,
+    "profileRestarts": 2,
+    "dimensions": {
+      "width": 480,
+      "height": 240
+    },
+    "position": {
+      "x": 140,
+      "y": 160
+    }
+  },
+  "adoption": {
+    "versions": [
+      2,
+      1,
+      2,
+      2
+    ],
+    "folderVersions": [
+      1,
+      1,
+      1
+    ],
+    "threeParentOnlyOplogOperations": true,
+    "oneTail": true,
+    "oneBoard": true,
+    "profileRestarts": 2,
+    "exactReplay": true,
+    "independentViewer": true,
+    "independentMcp": true,
+    "verifiedEntityCount": 7,
+    "staleLastPartialWrites": 0,
+    "staleLastSuccessReceipts": 0,
+    "returnedParticipantsFenced": true
+  },
+  "environment": {
+    "workspacePackagesResolvedToCandidate": true,
+    "previousMixedSourceRunNotQualified": true,
+    "originalRuntimeEstablished": false,
+    "originalFirstBlocker": "docker-daemon-socket-unavailable",
+    "originalUvAvailable": false,
+    "nativeBuildRepeated": false
+  },
+  "evidenceSha256": {
+    "geometry-regression.log": "8f75a29a55e710c27ef8393e5a83eb797ed69b227516704a824371925d2e778e",
+    "adoption-client.log": "b3a85036380ea9f0e570df035441743da91597198dff097d7f603e606b28a74b",
+    "adoption-correction.log": "ed24f579f9f0e721ed0120813415af395271ec237a86dd7e02b258a546bfc586",
+    "adoption-server.log": "8a82bf3462869c3122499b0d9d14ac244937ce40468be8a786b82f2a8adfbed6",
+    "adoption-server-rerun.log": "258d3b45bfae3305bca6b45e1c60c888d218f3994c460fe578d5dfe32c738799",
+    "adoption-server-current.log": "42fc5af81434760136a9b245d3cb849eb40143e27cd0d3278d9ea7b6b11e7a33",
+    "typecheck.log": "46fa715f8c3dfe174729a045f9ec16441f861469a0e0fdd7d0976f212db3460e",
+    "typecheck-final.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "helium.log": "6686902c4efa49fca0d0149d984e2e3fec3c034845a4d16e298ab2d86f3ee6f0",
+    "helium-current.log": "2c9995cb8eafe36bbfb1fadba299bfaabc1f88556143a640a4295538be15fcec",
+    "workspace-links.json": "fe470bbaba19f953d1e85e8efba38c67f3be6f4129c6691123fe7b8b929a5c97",
+    "helium-current-evidence/wave97-move-resize-apply-result.json": "1ff814f54ebf0c0c45b95c29d3d8d05a4726f9363eaac1007985ef2f87ff164e",
+    "helium-current-evidence/wave97-three-child-adoption-result.json": "648cddee5c4bbe1bbbd0a95f10975658e6b41ee96e1c171c23ce2952e00069bf",
+    "helium-current-evidence/wave97-local-parent-operations.json": "8cc21deb90d07cbe232ae511bae2ca28a56cca34c329d5f786f4fd2e49e1f5d6"
+  }
+}

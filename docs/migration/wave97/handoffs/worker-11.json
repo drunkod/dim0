@@ -1,0 +1,14 @@
+{
+  "task_id": "wave97-11",
+  "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-sibling-move.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "b0f492b66f2c6cf7503631edfdef0c9fd5127db9b20c7db6d13b1f195a65b6e4",
+      "expected_sha256": "b58c870cc5ca5af668341e5e70e15bc864269525bc72b0579d3b2a7130b8b87b",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

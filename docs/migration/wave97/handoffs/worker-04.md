@@ -1,0 +1,7 @@
+# Wave 97 exact implementation packet 04
+Pinned base: 0fd8883c99418c3bcc38638fe4fefe2695732e12. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Regression suite both memory/IDB engines and actual IDB close/reopen before and after first commit: two request IDs, reject stale/foreign/third/provenance, full review both fields, unknown Keep current, confirmed stale full pair Apply, stale suffix single consumption from two reviews, lost acknowledgement exact replay, no duplicate version advance or unrelated field overwrite.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; Wave96 mixed-body-size test and Wave93 explicit conflict acceptance
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave97-_c9b54o2/worker-04/expected/webui/src/features/board/jazz/jazz-offline-mixed-geometry.test.ts webui/src/features/board/jazz/jazz-offline-mixed-geometry.test.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

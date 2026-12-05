@@ -19,12 +19,11 @@ describe("Wave87 two root folders with immutable siblings",()=>{
     expect(()=>assertAdoptionSnapshotSize(next)).not.toThrow()
     expect(rows.filter(r=>r.payload.id!=="move")).toEqual(next.filter(r=>r.payload.id!=="move"))
   })
-  it("rejects simultaneous title/body/geometry changes, third move, missing destination, added/nested folder, malformed/asset/link children",()=>{
+  it("rejects simultaneous title/body/geometry changes, missing destination, added/nested folder, malformed/asset/link children",()=>{
     const rows=fixture(),next=move(rows)
     for(const bad of [
       change(next,"move",{label:{markdown:"renamed",color:"#abcdef"}}),change(next,"sibling-0",{label:{markdown:"renamed",color:"#abcdef"}}),
       change(next,"sibling-1",{content:{markdown:"edited"}}),change(next,"move",{properties:{}}),
-      change(change(next,"sibling-0",{parentId:"B"}),"sibling-1",{parentId:"A"}),
       change(next,"move",{parentId:"unknown"}),change(next,"move",{parentId:null}),change(next,"B",{parentId:"A"}),
       change(next,"A",{label:{markdown:"edited folder"}}),change(next,"sibling-0",{style:{type:"rectangle",groupIds:"bad"}}),
       change(next,"sibling-0",{style:{type:"rectangle",groupIds:["g"]}}),change(next,"sibling-0",{sheetParentId:"A"}),
@@ -72,7 +71,7 @@ describe("Wave89 multi-root parent-only moves",()=>{
 })
 
 describe("Wave92 two simultaneous ordinary child moves",()=>{
-  it("admits exactly two moves, preserves every other payload and returns stable IDs",()=>{
+  it("admits two moves, preserves every other payload and returns stable IDs",()=>{
     const rows=[...fixture(),row("C",null,"folder")]
     const base=previous(rows),next=change(change(rows,"move",{parentId:"C"}),"sibling-1",{parentId:"A"})
     expect(validate(rows,base,next)).toEqual(["move","sibling-1"])
@@ -81,7 +80,7 @@ describe("Wave92 two simultaneous ordinary child moves",()=>{
     expect(()=>validateProtectedAdoptionTail(initial,base,next)).not.toThrow()
     expect(rows.filter(r=>!["move","sibling-1"].includes(String(r.payload.id)))).toEqual(next.filter(r=>!["move","sibling-1"].includes(String(r.payload.id))))
     for(const bad of [
-      change(next,"sibling-0",{parentId:"B"}),change(next,"sibling-1",{parentId:"unknown"}),
+      change(next,"sibling-1",{parentId:"unknown"}),
       change(next,"sibling-0",{content:{markdown:"unrelated body"}}),change(next,"move",{properties:{}}),
       change(next,"C",{label:{markdown:"renamed folder"}}),[...next,row("extra","A","rectangle")],
     ])expect(()=>validate(rows,base,bad)).toThrow()
@@ -89,5 +88,29 @@ describe("Wave92 two simultaneous ordinary child moves",()=>{
     expect(validate(rows,prior,next,true)).toEqual(["move","sibling-1"])
     expect(validate(rows,prior,rows)).toEqual(["move","sibling-1"])
     expect(()=>validate(rows,prior,change(next,"sibling-0",{parentId:"B"}))).toThrow()
+  })
+})
+
+describe("Wave97 multi-child initial parent-only batch",()=>{
+  for(const count of [3,20,498])it("admits "+count+" ordinary children within the snapshot limit",()=>{
+    const rows=[row("A",null,"folder"),row("B",null,"folder"),...Array.from({length:count},(_,i)=>row("move-"+String(i).padStart(3,"0"),"A","rectangle"))]
+    const desired=rows.map(r=>r.payload.parentId==="A"?{...r,payload:{...r.payload,parentId:"B"}}:r)
+    const ids=rows.slice(2).map(r=>r.payload.id).sort()
+    expect(folderNestedAdoptionTailIds(rows,previous(rows),desired)).toEqual(ids)
+    expect(folderNestedAdoptionTailIds([...rows].reverse(),previous(rows),[...desired].reverse())).toEqual(ids)
+    expect(()=>assertAdoptionSnapshotSize(desired)).not.toThrow()
+  })
+  it("fences acknowledged participants even after moving back to original parents",()=>{
+    const rows=[...fixture(),row("C",null,"folder"),row("unmoved","C","sheet")]
+    const ids=["move","sibling-0","sibling-1"]
+    const first=change(change(change(rows,"move",{parentId:"C"}),"sibling-0",{parentId:"B"}),"sibling-1",{parentId:"A"})
+    expect(validate(rows,previous(rows),first)).toEqual(ids)
+    const ack=first.map(r=>ids.includes(String(r.payload.id))?{...r,version:2,payload:{...r.payload,version:2}}:{...r,version:1})
+    expect(validate(rows,ack,rows)).toEqual(ids)
+    expect(()=>validate(rows,ack,change(first,"unmoved",{parentId:"B"}))).toThrow()
+    const returned=rows.map(r=>ids.includes(String(r.payload.id))?{...r,version:3,payload:{...r.payload,version:3}}:{...r,version:1})
+    expect(validate(rows,returned,first)).toEqual(ids)
+    expect(()=>validate(rows,returned,change(rows,"unmoved",{parentId:"B"}))).toThrow()
+    expect(()=>validate(rows,returned,change(first,"unmoved",{parentId:"B"}))).toThrow()
   })
 })

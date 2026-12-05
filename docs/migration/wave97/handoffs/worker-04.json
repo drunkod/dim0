@@ -1,0 +1,14 @@
+{
+  "task_id": "wave97-04",
+  "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-mixed-geometry.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "e092a165c826fa04ffb24fb5db5a451c304272803184537f176a187b4904a935",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

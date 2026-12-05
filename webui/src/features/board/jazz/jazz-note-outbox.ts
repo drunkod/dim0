@@ -147,7 +147,9 @@ export function isBoundPositionDraft(entry:JazzNoteOutboxRecord):boolean{
   return entry.boundPosition!==undefined
 }
 export function validBoundPositionDraft(entry:JazzNoteOutboxRecord):boolean{
-  return entry.boundPosition===true&&entry.boundBody===undefined&&entry.boundSize===undefined&&entry.mixedSize===undefined&&positionPatch(entry)&&mixedDraftIdentity(entry,entry.entityId,entry.expectedVersion,entry)
+  return entry.boundPosition===true&&entry.boundBody===undefined&&entry.boundSize===undefined&&
+    (entry.mixedSize===undefined||entry.mixedSize===true&&typeof entry.mixedAfter==="string"&&
+      /^[A-Za-z0-9_-]{1,128}$/.test(entry.mixedAfter)&&entry.mixedAfter!==entry.requestId)&&positionPatch(entry)&&mixedDraftIdentity(entry,entry.entityId,entry.expectedVersion,entry)
 }
 export function isBoundGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
   return isBoundPositionDraft(entry)||entry.boundSize!==undefined
@@ -159,7 +161,7 @@ export function validBoundSizeDraft(entry:JazzNoteOutboxRecord):boolean{
 export function validBoundGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
   return validBoundPositionDraft(entry)||validBoundSizeDraft(entry)
 }
-/** Exactly one title-bearing or bound body-only save and one move OR resize. Only the successor
+/** Exactly one text/geometry pair or one move and one resize. Only the successor
  * carries pair provenance; an acknowledged predecessor is never rewritten. */
 function validMixedPair(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):boolean{
   if(rows.length!==2)return false
@@ -169,15 +171,16 @@ function validMixedPair(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRe
     isReviewedDraft(a)===isReviewedDraft(b)&&(!isReviewedDraft(a)||a.reviewedFrom!==b.reviewedFrom)&&
     mixedDraftIdentity(scope,a.entityId,a.expectedVersion,a)&&mixedDraftIdentity(scope,a.entityId,a.expectedVersion+1,b)&&
     (titlePatch(a)&&validBoundGeometryDraft(b)||validBoundGeometryDraft(a)&&titlePatch(b)||
-      validBoundBodyDraft(a)&&validBoundGeometryDraft(b)||validBoundGeometryDraft(a)&&validBoundBodyDraft(b))
+      validBoundBodyDraft(a)&&validBoundGeometryDraft(b)||validBoundGeometryDraft(a)&&validBoundBodyDraft(b)||
+      validBoundPositionDraft(a)&&validBoundSizeDraft(b)||validBoundSizeDraft(a)&&validBoundPositionDraft(b))
 }
 function validMixedSuffix(scope:JazzNoteOutboxScope,row:JazzNoteOutboxRecord):boolean{
   return typeof row.mixedAfter==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(row.mixedAfter)&&row.mixedAfter!==row.requestId&&
     mixedDraftIdentity(scope,row.entityId,row.expectedVersion,row)&&(titlePatch(row)||validBoundBodyDraft(row)||
-      row.mixedSize===true&&validBoundSizeDraft(row)||row.mixedSize===undefined&&validBoundPositionDraft(row))
+      row.mixedSize===true&&validBoundSizeDraft(row)||validBoundPositionDraft(row))
 }
 export function canAppendPositionDraft(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
-  return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&(ordinaryTitleDraft(scope,entityId,baseVersion,rows[0])||ordinaryBodyDraft(scope,entityId,baseVersion,rows[0]))
+  return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&(ordinaryTitleDraft(scope,entityId,baseVersion,rows[0])||ordinaryBodyDraft(scope,entityId,baseVersion,rows[0]))||canAppendTitleAfterSize(scope,entityId,baseVersion,rows)
 }
 export function canAppendTitleAfterPosition(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
   return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&rows[0].mixedAfter===undefined&&
@@ -187,7 +190,7 @@ export function canAppendBodyAfterPosition(scope:JazzNoteOutboxScope,entityId:st
   return canAppendTitleAfterPosition(scope,entityId,baseVersion,rows)
 }
 export function canAppendSizeDraft(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
-  return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&(ordinaryTitleDraft(scope,entityId,baseVersion,rows[0])||ordinaryBodyDraft(scope,entityId,baseVersion,rows[0]))
+  return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&(ordinaryTitleDraft(scope,entityId,baseVersion,rows[0])||ordinaryBodyDraft(scope,entityId,baseVersion,rows[0]))||canAppendTitleAfterPosition(scope,entityId,baseVersion,rows)
 }
 export function canAppendTitleAfterSize(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,rows:readonly JazzNoteOutboxRecord[]):boolean{
   return rows.length===1&&Number.isSafeInteger(baseVersion+2)&&rows[0].state==="pending"&&rows[0].mixedAfter===undefined&&

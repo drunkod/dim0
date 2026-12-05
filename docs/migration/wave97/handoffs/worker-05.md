@@ -1,0 +1,7 @@
+# Wave 97 exact implementation packet 05
+Pinned base: 0fd8883c99418c3bcc38638fe4fefe2695732e12. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Real installed Helium move then resize on same downloaded note, restart offline, verify labeled position/size and exact durable pair, independent Editor competing title after first move v2; stale size v3 -> Cancel retains -> Apply only resize -> lost acknowledgement -> cold restart exact replay v4. Same note/position/size/title/body, empty journal, independent canonical readback. Runner wiring owned separately by worker 9.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; wave96-body-resize-proof.mjs
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave97-_c9b54o2/worker-05/expected/integrations/patchboard/apps/web/test/helpers/wave97-move-resize-proof.mjs integrations/patchboard/apps/web/test/helpers/wave97-move-resize-proof.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

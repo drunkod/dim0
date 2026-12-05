@@ -1,0 +1,14 @@
+{
+  "task_id": "wave97-05",
+  "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave97-move-resize-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "00bcfd7e879826c4d3b96b69aaae53d01eb64923b8317bb6709b8f95e60e8c48",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

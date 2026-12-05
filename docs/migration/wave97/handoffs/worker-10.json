@@ -1,0 +1,14 @@
+{
+  "task_id": "wave97-10",
+  "base_revision": "0fd8883c99418c3bcc38638fe4fefe2695732e12",
+  "files": [
+    {
+      "path": "docs/migration/wave97/original-runtime-boundary.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "0485fa369b4cc5e10a7b2320f0e8c178b87e99d259abfe79650968812ffd3feb",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

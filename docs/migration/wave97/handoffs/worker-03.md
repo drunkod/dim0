@@ -1,0 +1,9 @@
+# Wave 97 exact implementation packet 03
+Pinned base: 0fd8883c99418c3bcc38638fe4fefe2695732e12. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Expose geometry pair saves through existing controls and validate resize eligibility when move follows size; retained stale-entry checks and frozen predecessor inventory. Render each pending review coordinate/dimension label independently, preserving existing localized labels and separate draft cards. Cancel/Keep/Apply behavior remains shared and exact. No layout redesign.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; existing offline reader, Wave94 resize and Wave96 body/resize acceptance
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave97-_c9b54o2/worker-03/expected/webui/src/features/board/jazz/jazz-offline-markdown.ts webui/src/features/board/jazz/jazz-offline-markdown.ts
+cp /Users/test/work/wave97-_c9b54o2/worker-03/expected/webui/src/features/board/jazz/jazz-offline-reader.tsx webui/src/features/board/jazz/jazz-offline-reader.tsx
+cp /Users/test/work/wave97-_c9b54o2/worker-03/expected/webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

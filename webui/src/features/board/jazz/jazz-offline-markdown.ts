@@ -222,6 +222,7 @@ export async function saveOfflinePosition(record:JazzBoardReplicaRecord,scope:Re
   const predecessors=titleDraftPredecessors(appendAfter)
   if(!entity||!displayed||saved.snapshot.public_read===true||entity.version!==displayed.version||!eligibleOfflinePosition(entity)||!eligibleOfflinePosition(displayed)||!old||!shown||
     old.x!==shown.x||old.y!==shown.y||old.x===position.x&&old.y===position.y||
+    predecessors.some(row=>"size" in row.patch)&&(!eligibleOfflineSize(entity)||!eligibleOfflineSize(displayed))||
     appendAfter!==undefined&&predecessors.length>0&&(!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
       !canAppendPositionDraft(scope,entityId,entity.version,predecessors)))
     throw new Error("Offline position draft is not eligible")
