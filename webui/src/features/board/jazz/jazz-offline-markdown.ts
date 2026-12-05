@@ -3,8 +3,8 @@ import type { JazzBoardReplicaRecord, JazzNoteOutboxRecord } from "../persist/lo
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { JazzCanvasApiError, loadJazzCanvas, type JazzCanvasRecord, type JazzCanvasSnapshot } from "./jazz-canvas-api"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
-import { JazzOfflineReplica, type ReplicaScope } from "./jazz-offline-replica"
-import { JazzNoteOutbox, validJazzTitleBodyPatch,isReviewedDraft,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendBodyAfterPosition,canAppendBodyAfterSize,canAppendTitleAfterSize,canAppendPositionDraft,canAppendSizeDraft,canAppendFolderGeometry,isBoundGeometryDraft,titleDraftPredecessors,type TitleDraftPredecessors,strictTextDraft } from "./jazz-note-outbox"
+import { JazzOfflineReplica, offlineReplicaAccessLostEvent, type ReplicaScope } from "./jazz-offline-replica"
+import { JazzNoteOutbox, validJazzTitleBodyPatch,isReviewedDraft,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendBodyAfterPosition,canAppendBodyAfterSize,canAppendTitleAfterSize,canAppendPositionDraft,canAppendSizeDraft,canAppendFolderGeometry,isBoundGeometryDraft,isFolderGeometryDraft,titleDraftPredecessors,type TitleDraftPredecessors,strictTextDraft } from "./jazz-note-outbox"
 import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
 
 // This increment deliberately excludes applets, documents, image-bearing notes,
@@ -296,20 +296,31 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
   const pending=entries.filter(entry=>entry.state==="pending")
   if(!pending.length)return result()
   let board
-  const deny=async()=>{
+  const deny=async(accessLost=false,synced=false)=>{
     if(!await verifiedOnline(scope))return empty()
-    for(const entry of pending){
-      if(!bound(scope)||!navigator.onLine)return empty()
-      await outbox.markConflict(entry)
+    if(accessLost){
+      // A confirmed board-level denial invalidates the historical replica,
+      // but does not decide the outcome of an immutable folder request.
+      // Keep that sequence retryable if the same account is invited again.
+      const replica=new JazzOfflineReplica(engine)
+      const cached=await replica.read(scope)
+      if(!await verifiedOnline(scope))return empty()
+      await replica.remove(scope)
+      if(cached&&bound(scope))window.dispatchEvent(new CustomEvent(offlineReplicaAccessLostEvent,{detail:scope}))
     }
-    return result()
+    for(const entry of await outbox.list(scope)){
+      if(!bound(scope)||!navigator.onLine)return empty()
+      if(entry.state==="pending"&&!(accessLost&&isFolderGeometryDraft(entry)))await outbox.markConflict(entry)
+    }
+    return result(synced)
   }
   try{board=await (pending.some(row=>isReviewedDraft(row)||strictTextDraft(row)||isBoundGeometryDraft(row))?loadJazzCanvas(scope.boardId,scope.accountId):loadJazzCanvas(scope.boardId))}
   catch(error){
-    if(error instanceof JazzCanvasApiError&&[403,404].includes(error.status))return deny()
+    if(error instanceof JazzCanvasApiError&&[403,404].includes(error.status))return deny(true)
     return result()
   }
   if(!await verifiedOnline(scope)||board.board_id!==scope.boardId)return empty()
+  if(board.public_read===true)return deny(true)
   if(board.role==="viewer")return deny()
   if(!editableRole(board.role))return result()
   const blocked=new Set<string>()
@@ -346,6 +357,21 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
       if(!bound(scope))break
       if(error instanceof JazzCanvasApiError&&[403,404,409].includes(error.status)){
         if(!await verifiedOnline(scope))break
+        if(error.status!==409&&pending.some(isFolderGeometryDraft)){
+          // Access can disappear between the board check and a later
+          // operation. Distinguish loss of the board from entity-level
+          // refusal; an unavailable recheck must not dispatch the suffix.
+          let current:JazzCanvasSnapshot
+          try{current=await loadJazzCanvas(scope.boardId,scope.accountId)}
+          catch(accessError){
+            if(accessError instanceof JazzCanvasApiError&&[403,404].includes(accessError.status))return deny(true,synced)
+            break
+          }
+          if(!await verifiedOnline(scope)||current.board_id!==scope.boardId)break
+          if(current.public_read===true)return deny(true,synced)
+          if(current.role==="viewer")return deny(false,synced)
+          if(!editableRole(current.role))break
+        }
         await outbox.markConflict(entry,error.status===409);blocked.add(entry.entityId);continue
       }
       // A transport/identity error or unknown outcome retains the exact request.

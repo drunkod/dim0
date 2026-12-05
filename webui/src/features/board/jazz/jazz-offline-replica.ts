@@ -4,6 +4,8 @@ import { splitJazzCanvasEntities, type JazzCanvasSnapshot } from "./jazz-canvas-
 
 export type ReplicaIdentity = { subjectId: string; accountId: string }
 export type ReplicaScope = ReplicaIdentity & { boardId: string }
+// Scoped notification when an authenticated replay discovers board access loss.
+export const offlineReplicaAccessLostEvent="dim0:offline-replica-access-lost"
 const store = "jazz_board_replicas" as const
 const key = (scope: ReplicaScope) => JSON.stringify([scope.subjectId,scope.accountId,scope.boardId])
 const eq = (accountId: string) => ({ lower: accountId, upper: accountId })

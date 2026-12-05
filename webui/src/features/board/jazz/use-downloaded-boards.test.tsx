@@ -2,7 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useDownloadedBoards } from "./use-downloaded-boards"
 import { offlineAccessDeps, listOfflineBoards, openOfflineBoard } from "./jazz-offline-access"
-import type { ReplicaIdentity } from "./jazz-offline-replica"
+import { offlineReplicaAccessLostEvent, type ReplicaIdentity } from "./jazz-offline-replica"
 import type { JazzBoardReplicaRecord } from "../persist/local/idb"
 import { readOfflineIdentity } from "./jazz-offline-identity"
 
@@ -99,4 +99,32 @@ describe("useDownloadedBoards",()=>{
     expect(openOfflineBoard).toHaveBeenCalledTimes(1)
     expect(hook.result.current?.error).toBe(true)
   })
+})
+
+it("Wave106 mounted board reader drops cached rows on exact scoped replay denial",async()=>{
+  const hook=render()
+  await advance()
+  expect(hook.result.current?.rows).toEqual([row])
+  vi.mocked(openOfflineBoard).mockResolvedValue(null)
+  const notify=async(detail:object)=>{await act(async()=>window.dispatchEvent(new CustomEvent(offlineReplicaAccessLostEvent,{detail})));await advance()}
+  await notify({...binding,boardId:"other-board"})
+  await notify({...binding,accountId:"other-account",boardId:row.boardId})
+  expect(openOfflineBoard).toHaveBeenCalledTimes(1)
+  expect(hook.result.current?.rows).toEqual([row])
+  await notify({...binding,boardId:row.boardId})
+  expect(openOfflineBoard).toHaveBeenCalledTimes(2)
+  expect(hook.result.current?.rows).toEqual([])
+  await advance(5000)
+  expect(openOfflineBoard).toHaveBeenCalledTimes(2)
+})
+it("Wave106 access-loss refresh fences an older in-flight snapshot",async()=>{
+  let resolve:(row:JazzBoardReplicaRecord)=>void=()=>{}
+  vi.mocked(openOfflineBoard).mockImplementationOnce(()=>new Promise(r=>{resolve=r})).mockResolvedValue(null)
+  const hook=render()
+  await advance()
+  await act(async()=>window.dispatchEvent(new CustomEvent(offlineReplicaAccessLostEvent,{detail:{...binding,boardId:row.boardId}})))
+  await advance()
+  expect(hook.result.current?.rows).toEqual([])
+  await act(async()=>resolve(row))
+  expect(hook.result.current?.rows).toEqual([])
 })

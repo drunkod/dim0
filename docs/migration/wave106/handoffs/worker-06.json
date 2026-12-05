@@ -1,0 +1,14 @@
+{
+  "task_id": "wave106-06",
+  "base_revision": "2f56ec89dd88760c44f2b0f3697eeb4a1a54f16f",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave106-nested-move-reader.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "4dad79b2974ed52c0f5eec98cfdae06c1fb7757f60d6e8ee87b166dd949e2212",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
