@@ -1,7 +1,7 @@
 import { getLocalStores } from "@/features/local-stores"
 import type { JazzBoardReplicaRecord, JazzNoteOutboxRecord } from "../persist/local/idb"
 import { currentJazzIdentity } from "./jazz-auth-client"
-import { JazzCanvasApiError, loadJazzCanvas, type JazzCanvasRecord } from "./jazz-canvas-api"
+import { JazzCanvasApiError, loadJazzCanvas, type JazzCanvasRecord, type JazzCanvasSnapshot } from "./jazz-canvas-api"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import { JazzOfflineReplica, type ReplicaScope } from "./jazz-offline-replica"
 import { JazzNoteOutbox, validJazzTitleBodyPatch,isReviewedDraft,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendBodyAfterPosition,canAppendBodyAfterSize,canAppendTitleAfterSize,canAppendPositionDraft,canAppendSizeDraft,isBoundGeometryDraft,titleDraftPredecessors,type TitleDraftPredecessors,strictTextDraft } from "./jazz-note-outbox"
@@ -129,10 +129,34 @@ export function readOfflineNotePosition(payload:Record<string,unknown>):{x:numbe
   const x=p?.position?.x,y=p?.position?.y
   return p?.type==="position"&&typeof x==="number"&&typeof y==="number"&&Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null
 }
-export function eligibleOfflinePosition(row:JazzCanvasRecord):boolean {
+/** Return the actual folder coordinate space, null for the existing root
+ * contract, or undefined for missing/ambiguous/invalid folder ancestry.
+ * Root-only callers retain their established behavior. */
+export function offlineGeometryParent(row:JazzCanvasRecord,snapshot?:JazzCanvasSnapshot):string|null|undefined {
+  const parent=row.payload.parentId??null
+  if(parent===null)return null
+  if(!snapshot||typeof parent!=="string"||!parent||parent.length>256||snapshot.board_id!==row.boardId)return undefined
+  const exact=(candidate:JazzCanvasRecord)=>candidate.boardId===snapshot.board_id&&candidate.kind==="node"&&
+    candidate.payload.id===candidate.id&&candidate.payload.graphUid===snapshot.board_id&&
+    Number.isSafeInteger(candidate.version)&&candidate.version>0&&candidate.payload.version===candidate.version&&
+    candidate.payload.type==="note"&&!Object.hasOwn(candidate.payload,"sheetParentId")
+  const matches=snapshot.entities.filter(candidate=>candidate.id===row.id)
+  if(matches.length!==1||!exact(row)||matches[0].version!==row.version||matches[0].payload.parentId!==parent)return undefined
+  const visited=new Set([row.id])
+  let cursor:unknown=parent
+  while(cursor!==null){
+    if(typeof cursor!=="string"||!cursor||visited.has(cursor))return undefined
+    visited.add(cursor)
+    const parents=snapshot.entities.filter(candidate=>candidate.id===cursor)
+    if(parents.length!==1||!exact(parents[0])||(parents[0].payload.style as {type?:unknown}|undefined)?.type!=="folder")return undefined
+    cursor=parents[0].payload.parentId??null
+  }
+  return parent
+}
+export function eligibleOfflinePosition(row:JazzCanvasRecord,snapshot?:JazzCanvasSnapshot):boolean {
   const p=row.payload,style=p.style as {groupIds?:unknown}|undefined
   const properties=p.properties as {pinned?:{boolean?:unknown}}|undefined
-  return eligibleOfflineMarkdown(row)&&(p.parentId??null)===null&&
+  return eligibleOfflineMarkdown(row)&&offlineGeometryParent(row,snapshot)!==undefined&&
     (style?.groupIds===undefined||Array.isArray(style.groupIds)&&style.groupIds.length===0)&&
     properties?.pinned?.boolean!==true&&!!readOfflineNotePosition(p)
 }
@@ -143,8 +167,8 @@ export function readOfflineNoteSize(payload:Record<string,unknown>):{width:numbe
   const p=properties?.nodeSize,width=p?.size?.width,height=p?.size?.height
   return p?.type==="size"&&typeof width==="number"&&typeof height==="number"&&Number.isFinite(width)&&Number.isFinite(height)?{width,height}:null
 }
-export function eligibleOfflineSize(row:JazzCanvasRecord):boolean {
-  if(!eligibleOfflinePosition(row))return false
+export function eligibleOfflineSize(row:JazzCanvasRecord,snapshot?:JazzCanvasSnapshot):boolean {
+  if(!eligibleOfflinePosition(row,snapshot))return false
   const size=readOfflineNoteSize(row.payload)
   if(!size)return false
   const min=(value:unknown)=>value===undefined?1:typeof value==="number"&&Number.isFinite(value)&&value>=1?value:null
@@ -163,15 +187,17 @@ export async function saveOfflineSize(record:JazzBoardReplicaRecord,scope:Replic
   const entity=saved.snapshot.entities.find(candidate=>candidate.id===entityId),displayed=record.snapshot.entities.find(candidate=>candidate.id===entityId)
   const old=entity&&readOfflineNoteSize(entity.payload),shown=displayed&&readOfflineNoteSize(displayed.payload)
   const predecessors=titleDraftPredecessors(appendAfter)
-  if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineSize(entity)||!eligibleOfflineSize(displayed)||!old||!shown||
+  const parent=entity&&offlineGeometryParent(entity,saved.snapshot),displayParent=displayed&&offlineGeometryParent(displayed,record.snapshot)
+  if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineSize(entity,saved.snapshot)||!eligibleOfflineSize(displayed,record.snapshot)||!old||!shown||
+    parent===undefined||parent!==displayParent||parent!==null&&predecessors.length>0||
     old.width!==shown.width||old.height!==shown.height||
     predecessors.some(row=>"position" in row.patch)&&(!eligibleOfflinePosition(entity)||!eligibleOfflinePosition(displayed))||
     size.width<Math.max(1,Number(entity.payload.minWidth??1))||size.height<Math.max(1,Number(entity.payload.minHeight??1))||
     old.width===size.width&&old.height===size.height||
     appendAfter!==undefined&&predecessors.length>0&&(!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
       !canAppendSizeDraft(scope,entityId,entity.version,predecessors)))throw new Error("Offline size draft is not eligible")
-  return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:appendAfter===undefined?undefined:scope.subjectId,boardId:scope.boardId,entityId,baseVersion:entity.version,
-    requestId:crypto.randomUUID(),patch:{size:{width:size.width,height:size.height}},requireEmpty:true,appendAfter,beforeCommit:check})
+  return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:parent!==null||appendAfter!==undefined?scope.subjectId:undefined,boardId:scope.boardId,entityId,baseVersion:entity.version,
+    requestId:crypto.randomUUID(),patch:{size:{width:size.width,height:size.height}},requireEmpty:true,...(parent===null?{appendAfter}:{geometryParentId:parent}),beforeCommit:check})
 }
 
 export async function listOfflineMarkdown(scope:ReplicaScope):Promise<JazzNoteOutboxRecord[]> {
@@ -226,14 +252,16 @@ export async function saveOfflinePosition(record:JazzBoardReplicaRecord,scope:Re
   if(!bound(scope)||navigator.onLine)throw new Error("Offline identity or network state changed")
   const old=entity&&readOfflineNotePosition(entity.payload),shown=displayed&&readOfflineNotePosition(displayed.payload)
   const predecessors=titleDraftPredecessors(appendAfter)
-  if(!entity||!displayed||saved.snapshot.public_read===true||entity.version!==displayed.version||!eligibleOfflinePosition(entity)||!eligibleOfflinePosition(displayed)||!old||!shown||
+  const parent=entity&&offlineGeometryParent(entity,saved.snapshot),displayParent=displayed&&offlineGeometryParent(displayed,record.snapshot)
+  if(!entity||!displayed||saved.snapshot.public_read===true||entity.version!==displayed.version||!eligibleOfflinePosition(entity,saved.snapshot)||!eligibleOfflinePosition(displayed,record.snapshot)||!old||!shown||
+    parent===undefined||parent!==displayParent||parent!==null&&predecessors.length>0||
     old.x!==shown.x||old.y!==shown.y||old.x===position.x&&old.y===position.y||
     predecessors.some(row=>"size" in row.patch)&&(!eligibleOfflineSize(entity)||!eligibleOfflineSize(displayed))||
     appendAfter!==undefined&&predecessors.length>0&&(!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
       !canAppendPositionDraft(scope,entityId,entity.version,predecessors)))
     throw new Error("Offline position draft is not eligible")
-  return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:appendAfter===undefined?undefined:scope.subjectId,boardId:scope.boardId,entityId,baseVersion:entity.version,
-    requestId:crypto.randomUUID(),patch:{position:{x:position.x,y:position.y}},requireEmpty:true,appendAfter,beforeCommit:check})
+  return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:parent!==null||appendAfter!==undefined?scope.subjectId:undefined,boardId:scope.boardId,entityId,baseVersion:entity.version,
+    requestId:crypto.randomUUID(),patch:{position:{x:position.x,y:position.y}},requireEmpty:true,...(parent===null?{appendAfter}:{geometryParentId:parent}),beforeCommit:check})
 }
 
 export async function replayOfflineMarkdown(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[];synced:boolean}>{

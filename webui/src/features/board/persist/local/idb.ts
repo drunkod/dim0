@@ -121,6 +121,10 @@ export type JazzNoteOutboxRecord = {
   mixedSize?: true
   /** Third operation of an admitted text/move/resize sequence; retained in its suffix. */
   mixedThird?: true
+  /** Original direct folder coordinate space for a standalone folder geometry save. Absent on existing root drafts. */
+  geometryParentId?: string
+  /** Only a confirmed 409 on a folder geometry request permits explicit replacement. */
+  geometryStale?: true
   /** Confirmed stale-write rejection of this mixed queue head; absent for ambiguous access/transport outcomes. */
   mixedStale?: true
   patch: { content_markdown: string } | { label_markdown: string } | { label_markdown: string; content_markdown: string } | { position: { x: number; y: number } } | { size: { width: number; height: number } }

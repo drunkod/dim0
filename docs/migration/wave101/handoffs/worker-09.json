@@ -1,0 +1,14 @@
+{
+  "task_id": "wave101-09",
+  "base_revision": "d8b9f9da5e6d41a5554e8259b864d1c9d7dfb097",
+  "files": [
+    {
+      "path": "docs/migration/wave101/topic-hosted-boundary.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "360e5f7c42943cd0b5846050fb0fc8e95d25ef2b953abd8a8e1dd556e5cbe4d3",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

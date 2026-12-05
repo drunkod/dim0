@@ -1,0 +1,28 @@
+{
+  "task_id": "wave101-08",
+  "base_revision": "d8b9f9da5e6d41a5554e8259b864d1c9d7dfb097",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave101-revision-private-demo.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "5d2a3970cc4925f969cb78069f0de4e3f292edb036ce1e50dc12fa1ca1edac4a",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/jazz/board-tools.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "a49fcd3d965d507019c1854771f50eaf81a968ec201f6816df028812ffce2895",
+      "expected_sha256": "8fb3ffeab415d2fa0035b1acce16d35aa865e2a46e4f7d74ff34ccd4ba8de4a8",
+      "mode": "0644"
+    },
+    {
+      "path": "docs/migration/wave101/restore-adapter-contract.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "69c3a5d923dce1606c6d0d4aec60376cf93414c872b1258ae56a22e1b30e8cc8",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -13,7 +13,7 @@ import type { JazzCanvasRecord } from "./jazz-canvas-api"
 import { offlineLayer, offlineNodeKind, offlineNodeTitle } from "./jazz-offline-access"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import { offlineAssetDataUrl, offlineAssetIdFromUrl, offlineImageUrls, type ReplicaScope } from "./jazz-offline-replica"
-import { eligibleOfflineMarkdown, eligibleOfflinePosition, eligibleOfflineSize, readOfflineNotePosition, readOfflineNoteSize, listOfflineMarkdown, replayOfflineMarkdown, saveOfflineMarkdown, saveOfflinePosition, saveOfflineSize, eligibleOfflineTitle, offlineSavedText, validOfflineTitle, saveOfflineTitle, validOfflineTitleBody, saveOfflineTitleBody } from "./jazz-offline-markdown"
+import { eligibleOfflineMarkdown, offlineGeometryParent, eligibleOfflinePosition, eligibleOfflineSize, readOfflineNotePosition, readOfflineNoteSize, listOfflineMarkdown, replayOfflineMarkdown, saveOfflineMarkdown, saveOfflinePosition, saveOfflineSize, eligibleOfflineTitle, offlineSavedText, validOfflineTitle, saveOfflineTitle, validOfflineTitleBody, saveOfflineTitleBody } from "./jazz-offline-markdown"
 
 import { useDownloadedBoards } from "./use-downloaded-boards"
 import { OfflineConflictControls } from "./jazz-offline-conflict-controls"
@@ -32,8 +32,8 @@ function OfflineCanvasPreview({graph,record,scope,entries}:{graph:Graph;record:J
       const localGraph=structuredClone(graph)
       for(const row of entries??[])if(row.state==="pending"){
         const node=localGraph.nodes?.find(candidate=>String(candidate.id)===row.entityId)
-        if(node&&"position" in row.patch){node.properties={...node.properties,nodePosition:{type:"position",position:{...row.patch.position}}}}
-        if(node&&"size" in row.patch){node.properties={...node.properties,nodeSize:{type:"size",size:{...row.patch.size}}}}
+        if(node&&(node.parentId??null)===(row.geometryParentId??null)&&"position" in row.patch){node.properties={...node.properties,nodePosition:{type:"position",position:{...row.patch.position}}}}
+        if(node&&(node.parentId??null)===(row.geometryParentId??null)&&"size" in row.patch){node.properties={...node.properties,nodeSize:{type:"size",size:{...row.patch.size}}}}
       }
       const cache=new Map<string,HTMLImageElement>()
       for(const node of localGraph.nodes??[]) {
@@ -136,8 +136,9 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const [error,setError]=useState(false)
   const noteEntries=(entries??[]).filter(candidate=>candidate.entityId===entity.id).sort((a,b)=>a.expectedVersion-b.expectedVersion)
   const entry=noteEntries.at(-1),hasConflict=noteEntries.some(row=>row.state==="conflict")
-  const positionEntry=noteEntries.find(row=>"position" in row.patch)
-  const sizeEntry=noteEntries.find(row=>"size" in row.patch)
+  const geometryParent=offlineGeometryParent(entity,record.snapshot)
+  const positionEntry=noteEntries.find(row=>"position" in row.patch&&(row.geometryParentId??null)===geometryParent)
+  const sizeEntry=noteEntries.find(row=>"size" in row.patch&&(row.geometryParentId??null)===geometryParent)
   const position=readOfflineNotePosition(entity.payload)
   const size=readOfflineNoteSize(entity.payload)
   const offlineWritable=!online&&entries!==null&&record.snapshot.public_read!==true&&["owner","member"].includes(record.snapshot.role??"")
@@ -153,10 +154,10 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
       eligibleOfflineSize(entity)&&(!positionEntry||eligibleOfflinePosition(entity))&&canAppendTitleAfterSize(scope,entity.id,entity.version,noteEntries))
   const validRename=validOfflineTitle(draft)&&draft!==title
   const validPair=validOfflineTitleBody(draft,bodyDraft)&&(draft!==title||bodyDraft!==effective.body)
-  const canMove=offlineWritable&&eligibleOfflinePosition(entity)&&!!position&&
-    (!entry||eligibleOfflineTitle(entity)&&(!sizeEntry||eligibleOfflineSize(entity))&&canAppendPositionDraft(scope,entity.id,entity.version,noteEntries))
-  const canResize=offlineWritable&&eligibleOfflineSize(entity)&&!!size&&
-    (!entry||eligibleOfflineTitle(entity)&&(!positionEntry||eligibleOfflinePosition(entity))&&canAppendSizeDraft(scope,entity.id,entity.version,noteEntries))
+  const canMove=offlineWritable&&eligibleOfflinePosition(entity,record.snapshot)&&!!position&&
+    (!entry||geometryParent===null&&eligibleOfflineTitle(entity)&&(!sizeEntry||eligibleOfflineSize(entity))&&canAppendPositionDraft(scope,entity.id,entity.version,noteEntries))
+  const canResize=offlineWritable&&eligibleOfflineSize(entity,record.snapshot)&&!!size&&
+    (!entry||geometryParent===null&&eligibleOfflineTitle(entity)&&(!positionEntry||eligibleOfflinePosition(entity))&&canAppendSizeDraft(scope,entity.id,entity.version,noteEntries))
   const nextSize={width:Number(width),height:Number(height)}
   const validResize=!!size&&width.trim()!==""&&height.trim()!==""&&Number.isFinite(nextSize.width)&&Number.isFinite(nextSize.height)&&
     nextSize.width>=Math.max(1,Number(entity.payload.minWidth??1))&&nextSize.height>=Math.max(1,Number(entity.payload.minHeight??1))&&nextSize.width<=10000&&nextSize.height<=10000&&(nextSize.width!==size.width||nextSize.height!==size.height)
@@ -164,7 +165,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const validMove=!!position&&x.trim()!==""&&y.trim()!==""&&Number.isFinite(next.x)&&Number.isFinite(next.y)&&
     Math.abs(next.x)<=1e6&&Math.abs(next.y)<=1e6&&(next.x!==position.x||next.y!==position.y)
   const save=async()=>{
-    if(saving||editing==="markdown"&&(!offlineWritable||!eligibleOfflineMarkdown(entity))||editing==="title"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validRename)||editing==="title-body"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validPair)||editing==="position"&&(!offlineWritable||!eligibleOfflinePosition(entity)||!validMove)||editing==="size"&&(!offlineWritable||!eligibleOfflineSize(entity)||!validResize)||!editing)return
+    if(saving||editing==="markdown"&&(!offlineWritable||!eligibleOfflineMarkdown(entity))||editing==="title"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validRename)||editing==="title-body"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validPair)||editing==="position"&&(!offlineWritable||!eligibleOfflinePosition(entity,record.snapshot)||!validMove)||editing==="size"&&(!offlineWritable||!eligibleOfflineSize(entity,record.snapshot)||!validResize)||!editing)return
     setSaving(true);setError(false)
     try{
       const saved=editing==="markdown"?await saveOfflineMarkdown(record,scope,entity.id,draft,predecessor):editing==="title"?await saveOfflineTitle(record,scope,entity.id,draft,predecessor):editing==="title-body"?await saveOfflineTitleBody(record,scope,entity.id,draft,bodyDraft,predecessor):editing==="position"?await saveOfflinePosition(record,scope,entity.id,next,predecessor):await saveOfflineSize(record,scope,entity.id,nextSize,predecessor)
@@ -206,13 +207,13 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
       <Button variant="outline" disabled={saving||draft===body} onClick={()=>void save()}>{t("Save offline draft")}</Button>
       {error&&<p role="alert">{t("Could not save offline draft. Your text is retained in the editor.")}</p>}
     </div>}
-    {editing==="position"&&offlineWritable&&eligibleOfflinePosition(entity)&&<div className="grid gap-2">
+    {editing==="position"&&offlineWritable&&eligibleOfflinePosition(entity,record.snapshot)&&<div className="grid gap-2">
       <label>{t("Offline X")}<input aria-label={t("Offline X")} type="number" step="any" value={x} onChange={event=>setX(event.target.value)} className="ml-2 rounded border px-2"/></label>
       <label>{t("Offline Y")}<input aria-label={t("Offline Y")} type="number" step="any" value={y} onChange={event=>setY(event.target.value)} className="ml-2 rounded border px-2"/></label>
       <Button variant="outline" disabled={saving||!validMove} onClick={()=>void save()}>{t("Save offline position")}</Button>
       {error&&<p role="alert">{t("Could not save offline position. The original position is unchanged.")}</p>}
     </div>}
-    {editing==="size"&&offlineWritable&&eligibleOfflineSize(entity)&&<div className="grid gap-2">
+    {editing==="size"&&offlineWritable&&eligibleOfflineSize(entity,record.snapshot)&&<div className="grid gap-2">
       <label>{t("Offline width")}<input aria-label={t("Offline width")} type="number" step="any" value={width} onChange={event=>setWidth(event.target.value)} className="ml-2 rounded border px-2"/></label>
       <label>{t("Offline height")}<input aria-label={t("Offline height")} type="number" step="any" value={height} onChange={event=>setHeight(event.target.value)} className="ml-2 rounded border px-2"/></label>
       <Button variant="outline" disabled={saving||!validResize} onClick={()=>void save()}>{t("Save offline size")}</Button>

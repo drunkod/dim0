@@ -14,6 +14,7 @@
   "Native chat unavailable. Open Model settings.": "Встроенный чат недоступен. Откройте настройки модели.",
   "Pending operations: {{count}}": "Ожидающие операции: {{count}}",
   "The outcome of this draft is uncertain. Apply is unavailable.": "Результат сохранения черновика неизвестен. Применение недоступно.",
+  "Folder changed. Apply is unavailable.": "Папка изменилась. Применение недоступно.",
   "Back to board": "Вернуться на доску",
   "Open full chat view": "Открыть разговор на всю страницу",
   "Board conversation": "Разговор на доске",

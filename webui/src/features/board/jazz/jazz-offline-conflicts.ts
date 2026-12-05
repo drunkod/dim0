@@ -2,9 +2,9 @@ import { getLocalStores } from "@/features/local-stores"
 import type { JazzNoteOutboxRecord } from "../persist/local/idb"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { loadJazzCanvas } from "./jazz-canvas-api"
-import { JazzNoteOutbox,sameTextConflict,strictTextDraft,validConflictTextPatch,isReviewedTextDraft,validReviewedTextDraft,validConflictGeometryPatch,isReviewedDraft,validReviewedDraft,sameGeometryConflict,canReplaceMixedConflict,composeTitleConflictChain,type TitleConflictChain,type JazzConflictTextPatch } from "./jazz-note-outbox"
+import { JazzNoteOutbox,sameTextConflict,strictTextDraft,validConflictTextPatch,isReviewedTextDraft,validReviewedTextDraft,validConflictGeometryPatch,isReviewedDraft,validReviewedDraft,sameGeometryConflict,canReplaceMixedConflict,composeTitleConflictChain,isFolderGeometryDraft,validFolderGeometryDraft,type TitleConflictChain,type JazzConflictTextPatch } from "./jazz-note-outbox"
 import { readOfflineIdentity,sameOfflineIdentity } from "./jazz-offline-identity"
-import { eligibleOfflineTitle,readOfflineNoteTitle,readOfflineNoteBody,eligibleOfflinePosition,eligibleOfflineSize,readOfflineNotePosition,readOfflineNoteSize } from "./jazz-offline-markdown"
+import { eligibleOfflineTitle,readOfflineNoteTitle,readOfflineNoteBody,eligibleOfflinePosition,eligibleOfflineSize,offlineGeometryParent,readOfflineNotePosition,readOfflineNoteSize } from "./jazz-offline-markdown"
 import type { ReplicaScope } from "./jazz-offline-replica"
 
 type TextValues={title:string;body:string}
@@ -133,16 +133,17 @@ type GeometryValues={kind:"position";x:number;y:number}|{kind:"size";width:numbe
 export type OfflineGeometryConflictReview={
   scope:ReplicaScope
   entry:JazzNoteOutboxRecord
-  current:GeometryValues&{version:number;updatedBy:string}
+  current:GeometryValues&{version:number;updatedBy:string;parentId?:string|null}
   proposed:GeometryValues
   canApply:boolean
 }
 
-/** Review a single position/size conflict, under the existing offline
- * ordinary-root-note eligibility policy. Never use historical replica geometry. */
+/** Review standalone geometry only against the authenticated current board.
+ * Folder-relative drafts may be discarded, but not applied in a different coordinate space. */
 export async function reviewOfflineGeometryConflict(scope:ReplicaScope,entry:JazzNoteOutboxRecord,active:()=>boolean=()=>true):Promise<OfflineGeometryConflictReview>{
-  if(entry.state!=="conflict"||entry.mixedAfter!==undefined||entry.boardId!==scope.boardId||entry.accountId!==scope.accountId||
-    (isReviewedDraft(entry)?entry.subjectId!==scope.subjectId:entry.subjectId!==undefined&&entry.subjectId!==scope.subjectId)||
+  const folder=isFolderGeometryDraft(entry)
+  if(folder&&!validFolderGeometryDraft(entry)||entry.state!=="conflict"||entry.mixedAfter!==undefined||entry.boardId!==scope.boardId||entry.accountId!==scope.accountId||
+    (folder||isReviewedDraft(entry)?entry.subjectId!==scope.subjectId:entry.subjectId!==undefined&&entry.subjectId!==scope.subjectId)||
     !validConflictGeometryPatch(entry.patch)||isReviewedDraft(entry)&&!validReviewedDraft(entry))throw unavailable()
   await verified(scope,active)
   const {engine}=await getLocalStores()
@@ -157,14 +158,16 @@ export async function reviewOfflineGeometryConflict(scope:ReplicaScope,entry:Jaz
   if(matches.length!==1||!row||row.boardId!==scope.boardId||row.payload.id!==entry.entityId||
     row.payload.graphUid!==scope.boardId||row.payload.version!==row.version||row.version<entry.expectedVersion||
     typeof row.updatedBy!=="string"||!row.updatedBy)throw unavailable()
+  const currentParent=offlineGeometryParent(row,folder?board:undefined)
+  if(currentParent===undefined)throw unavailable()
   let current:GeometryValues,proposed:GeometryValues
   if("position" in entry.patch){
     const value=readOfflineNotePosition(row.payload)
-    if(!eligibleOfflinePosition(row)||!value)throw unavailable()
+    if(!eligibleOfflinePosition(row,folder?board:undefined)||!value)throw unavailable()
     current={kind:"position",...value};proposed={kind:"position",...entry.patch.position}
   }else{
     const value=readOfflineNoteSize(row.payload)
-    if(!eligibleOfflineSize(row)||!value||
+    if(!eligibleOfflineSize(row,folder?board:undefined)||!value||
       entry.patch.size.width<Math.max(1,Number(row.payload.minWidth??1))||
       entry.patch.size.height<Math.max(1,Number(row.payload.minHeight??1)))throw unavailable()
     current={kind:"size",...value};proposed={kind:"size",...entry.patch.size}
@@ -172,7 +175,8 @@ export async function reviewOfflineGeometryConflict(scope:ReplicaScope,entry:Jaz
   const canApply=current.kind==="position"&&proposed.kind==="position"
     ?current.x!==proposed.x||current.y!==proposed.y
     :current.kind==="size"&&proposed.kind==="size"&&(current.width!==proposed.width||current.height!==proposed.height)
-  return {scope:{...scope},entry:structuredClone(entry),current:{...current,version:row.version,updatedBy:row.updatedBy},proposed,canApply}
+  return {scope:{...scope},entry:structuredClone(entry),current:{...current,version:row.version,updatedBy:row.updatedBy,...(folder?{parentId:currentParent}:{})},proposed,
+    canApply:canApply&&(!folder||currentParent===entry.geometryParentId&&entry.geometryStale===true)}
 }
 
 export async function resolveOfflineGeometryConflict(scope:ReplicaScope,review:OfflineGeometryConflictReview,decision:"keep-current"|"apply-draft",
@@ -181,7 +185,7 @@ export async function resolveOfflineGeometryConflict(scope:ReplicaScope,review:O
   const fresh=await reviewOfflineGeometryConflict(scope,review.entry,active)
   if(JSON.stringify(fresh.current)!==JSON.stringify(review.current)||
     JSON.stringify(fresh.proposed)!==JSON.stringify(review.proposed)||
-    decision==="apply-draft"&&!fresh.canApply)throw unavailable()
+    decision==="apply-draft"&&(!review.canApply||!fresh.canApply))throw unavailable()
   const {engine}=await getLocalStores()
   await verified(scope,active)
   return new JazzNoteOutbox(engine).resolveGeometryConflict(scope,fresh.entry,fresh.current.version,decision,

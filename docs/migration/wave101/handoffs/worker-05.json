@@ -1,0 +1,21 @@
+{
+  "task_id": "wave101-05",
+  "base_revision": "d8b9f9da5e6d41a5554e8259b864d1c9d7dfb097",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave101-folder-geometry-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "9cea60f44cae23fa96a2ae18bbbfb7966870f9e2f59a3cc2ee35a12dcd27ac1a",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "755320d5455d613fb52b0179c9e247f519adaa0bdf1a9962a5d2669aa9d949a4",
+      "expected_sha256": "4cbf74f48522ecda21d1c7f185beef147e38d51a8cd8edd86b7a194b6847ed84",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
