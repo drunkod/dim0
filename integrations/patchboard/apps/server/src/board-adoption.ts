@@ -9,6 +9,7 @@ import {
   type CanvasEntity, type CanvasPayload,
 } from "./canvas-entity-service.ts";
 import { CanvasPatchCommitUnknown } from "./canvas-versioned-patch.ts";
+import {assertNewOwnedBoardWithinQuota} from "./jazz-board-quota.ts";
 import { assertAppletSource } from "./canvas-applet-source.ts";
 import { canvasAssetId, decodeCanvasAssetBase64, stageCanvasAsset } from "./canvas-assets.ts";
 
@@ -141,7 +142,7 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
 }
 
 /** Commit the final local snapshot and its immutable receipt atomically. */
-export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput): Promise<{
+export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput, billingEnv:Record<string,string|undefined>=process.env): Promise<{
   boardId: string; adopted: boolean; replayed: boolean; capturedSeq: number; entityCount: number;
 }> {
   const prepared = prepareBoardAdoptionSnapshot(input);
@@ -266,6 +267,7 @@ export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput): Pro
     for(const doc of prepared.documents){
       if(await tx.one(app.canvasDocumentTexts.where({id:jazzCanvasStorageId(doc.id)})))throw new CanvasConflict();
     }
+    await assertNewOwnedBoardWithinQuota(tx,input.actorId,billingEnv);
     tx.insert(app.boards, { title: prepared.title, ownerId: input.actorId, titleOrigin: "user" }, { id: input.boardId });
     for(const asset of uniqueAssets.values())stageCanvasAsset(tx,input.boardId,input.actorId,asset.bytes,asset.mime);
     for (const entry of orderedNodes) {

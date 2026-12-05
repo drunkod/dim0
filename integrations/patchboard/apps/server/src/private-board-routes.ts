@@ -7,6 +7,9 @@ import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoption
 import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
 import {folderNestedAdoptionTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {deletePrivateBoard} from "./board-deletion.ts";
+import {jazzBillingRequest} from "./jazz-billing.ts";
+import {createPrivateBoardWithEntitlement,JazzBoardQuotaReached} from "./jazz-board-quota.ts";
+import {accountDeletionPreflightRequest} from "./account-adapters/account-deletion-preflight.ts";
 import {createTopicSubscription,listTopicSubscriptions,mutateTopicSubscription,TopicSubscriptionConflict} from "./topic-subscriptions.ts";
 import {newsletterRequest} from "./newsletter-routes.ts";
 import {revokeGrantWithReceipt,GrantDrainPending} from "./account-adapters/grant-admission.ts";
@@ -204,6 +207,9 @@ export async function privateBoardRequest(
       return json({error:"Trading data unavailable"},502);
     }
   }
+  if(pathname==="/patchboard-private/api/account/deletion/preflight"){
+    return await accountDeletionPreflightRequest(request,db,await jazzAccountFor(session.user.id));
+  }
   // Account business preferences use canonical Jazz. Identity/grant routes
   // retain Better Auth SQL and do not require Jazz availability for revocation.
   if(pathname.startsWith("/patchboard-private/api/account/")){
@@ -223,6 +229,7 @@ export async function privateBoardRequest(
   const accountId = await jazzAccountFor(session.user.id);
 
   try {
+    if(pathname==="/patchboard-private/api/billing/summary")return await jazzBillingRequest(request,db,accountId);
     if(pathname==="/patchboard-private/api/canvas"||pathname.startsWith("/patchboard-private/api/canvas/")){
       const expected=request.headers.get("x-expected-account-id");
       if(expected!==null&&expected!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
@@ -418,9 +425,7 @@ export async function privateBoardRequest(
     if (pathname === "/patchboard-private/api/boards" && request.method === "POST") {
       const parsed = z.object({ title: z.string().trim().min(1).max(80), title_origin:z.enum(["default","user"]).optional() }).strict().parse(await safeJson(request));
       const titleOrigin=parsed.title_origin==="default"&&parsed.title==="Untitled board"?"default":"user";
-      const result = db.insert(app.boards, { title: parsed.title, ownerId: accountId, titleOrigin });
-      await result.wait({ tier: "global", timeoutMs: 10000 });
-      return json({ board_id: result.value.id, title: parsed.title }, 201);
+      return json(await createPrivateBoardWithEntitlement(db,accountId,parsed.title,titleOrigin),201);
     }
     if (pathname === "/patchboard-private/api/invite" && request.method === "POST") {
       const parsed = z.object({
@@ -1067,6 +1072,7 @@ export async function privateBoardRequest(
     }
     return json({ error: "Not found" }, 404);
   } catch (error) {
+    if(error instanceof JazzBoardQuotaReached)return json({error:error.message},402);
     if (error instanceof z.ZodError || error instanceof SyntaxError) return json({ error: "Invalid input" }, 400);
     if (error instanceof PrivatePermissionDenied) return json({ error: "Not authorized" }, 403);
     if (error instanceof DemoBoardMissing) return json({ error: "Board unavailable" }, 404);

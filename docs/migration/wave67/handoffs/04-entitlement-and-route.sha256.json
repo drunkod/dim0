@@ -1,0 +1,5 @@
+{
+  "integrations/patchboard/apps/server/src/jazz-board-quota.ts": "416610c222aa586ac3721db04c4946b418e592dcc5af5d3d1b13ec1bc26dc37b",
+  "integrations/patchboard/apps/server/src/board-adoption.ts": "8c08b48814841ec048b9a8eef30f25d52be0d28d9a1b8fc4c9c07542580a6288",
+  "integrations/patchboard/apps/server/src/private-board-routes.ts": "595ac53409f2669f5a5f54b4dece24203fa5edc825f1455692e023e03a3ec76c"
+}

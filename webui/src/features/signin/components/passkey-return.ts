@@ -8,7 +8,7 @@ export function jazzPasskeyReturn(destination:string|null,origin:string):URL|nul
   try{
     const target=new URL(destination,origin),path=target.pathname
     if(target.origin!==origin)return null
-    if(path.startsWith("/boards/")||path==="/chats"||path.startsWith("/chats/")||newsletterPath.test(path))return target
+    if(path.startsWith("/boards/")||path==="/chats"||path.startsWith("/chats/")||newsletterPath.test(path)||path==="/settings/billing"||path==="/settings/billing/")return target
   }catch{/* malformed input */}
   return null
 }

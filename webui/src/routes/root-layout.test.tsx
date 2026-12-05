@@ -31,7 +31,7 @@ afterEach(() => {
   fixture.desktop = false
 })
 
-it.each(['/signin', '/signup', '/share/join/example', '/boards', '/boards/', '/boards/example', '/boards/example/sheets/1', '/jazz-signin', '/jazz-signin/', '/jazz-invite/example', '/settings', '/settings/', '/subscriptions', '/subscriptions/example', '/subscriptions/example/newsfeeds/issue', '/', '/local', '/local/', '/local/example', '/local/example/sheets/1'])(
+it.each(['/signin', '/signup', '/share/join/example', '/boards', '/boards/', '/boards/example', '/boards/example/sheets/1', '/jazz-signin', '/jazz-signin/', '/jazz-invite/example', '/settings', '/settings/', '/settings/billing', '/settings/billing/', '/subscriptions', '/subscriptions/example', '/subscriptions/example/newsfeeds/issue', '/', '/local', '/local/', '/local/example', '/local/example/sheets/1'])(
   'renders %s without initializing legacy auth in Jazz mode', (pathname) => {
     vi.stubEnv('VITE_DIM0_JAZZ_CANVAS', '1')
     fixture.pathname = pathname

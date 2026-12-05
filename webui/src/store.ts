@@ -39,7 +39,9 @@ export const useAppStore = create<AppStore>((set) => ({
 
   userPlan: "free",
 
-  billingActive: BILLING_ENABLED,
+  // Jazz consumes its verified account summary separately; the old build
+  // flag must never paywall device-local or not-yet-migrated node tools.
+  billingActive: import.meta.env.VITE_DIM0_JAZZ_CANVAS !== "1" && BILLING_ENABLED,
 
   emailVerificationEnabled: false,
 

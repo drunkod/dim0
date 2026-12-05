@@ -9,19 +9,24 @@ import { getBillingSummary, type BillingSummary } from "@/features/user-settings
 import { TierBadge } from "@/features/user-settings/components/tier-badge"
 import { JazzAccountProfile } from "@/features/user-settings/components/jazz-account-profile"
 import { useAppStore } from "@/store"
+import {useJazzBilling} from "../api/jazz-billing-context"
 
 
 export function SettingsScreen() {
   const { t } = useCopy()
   const navigate = useNavigate()
   const userEmail = useAppStore(s => s.userEmail)
-  const userPlan = useAppStore(s => s.userPlan)
-  const billingActive = useAppStore(s => s.billingActive)
+  const legacyPlan = useAppStore(s => s.userPlan)
+  const legacyBillingActive = useAppStore(s => s.billingActive)
   const passkeyJazz = import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1"
-  const [billingSummary, setBillingSummary] = useState<BillingSummary | null>(null)
+  const jazz = useJazzBilling()
+  const [legacySummary, setBillingSummary] = useState<BillingSummary | null>(null)
+  const billingSummary=passkeyJazz?jazz.summary:legacySummary
+  const userPlan=passkeyJazz?jazz.summary?.plan??"free":legacyPlan
+  const billingActive=passkeyJazz?jazz.summary?.billing_enabled===true:legacyBillingActive
 
   useEffect(() => {
-    if (!billingActive || passkeyJazz) return
+    if (!legacyBillingActive || passkeyJazz) return
 
     void (async () => {
       try {
@@ -31,13 +36,13 @@ export function SettingsScreen() {
         setBillingSummary(null)
       }
     })()
-  }, [billingActive, passkeyJazz])
+  }, [legacyBillingActive, passkeyJazz])
 
   const expiresAtLabel = useMemo(() => {
     if (!billingSummary?.cancel_at_period_end) return null
-    if (!billingSummary.current_period_end) return "Expires at period end"
-    return `Expires on ${new Date(billingSummary.current_period_end).toLocaleDateString()}`
-  }, [billingSummary])
+    if (!billingSummary.current_period_end) return t("Expires at period end")
+    return t(billingSummary.status==="canceled"?"Expired on {{date}}":"Expires on {{date}}",{date:new Date(billingSummary.current_period_end).toLocaleDateString()})
+  }, [billingSummary,t])
 
   return (
     <div className="absolute inset-0 overflow-y-auto scrollbar-thin">
@@ -54,11 +59,11 @@ export function SettingsScreen() {
                 <span className="text-sm font-medium">{userEmail}</span>
               </div>
             )}
-            {billingActive && !passkeyJazz ? (
+            {billingActive ? (
               <div className="flex items-center justify-between gap-4">
-                <span className="text-sm text-muted-foreground">Current plan</span>
+                <span className="text-sm text-muted-foreground">{t("Current plan")}</span>
                 <div className="flex items-center gap-2">
-                  <TierBadge plan={userPlan} />
+                  <TierBadge plan={userPlan} active={billingActive} />
                   {expiresAtLabel ? (
                     <Badge variant="outline" className="font-mono font-medium tracking-wide">
                       {expiresAtLabel}
@@ -70,15 +75,15 @@ export function SettingsScreen() {
           </CardContent>
         </Card>
 
-        {billingActive && !passkeyJazz ? (
+        {billingActive ? (
           <Card className="border-secondary-foreground/60 bg-gradient-to-br from-secondary-foreground/20 via-secondary-foreground/10 to-card">
             <CardHeader>
-              <CardTitle>Billing</CardTitle>
-              <CardDescription>Manage subscription and usage limits</CardDescription>
+              <CardTitle>{t("Billing")}</CardTitle>
+              <CardDescription>{t("Manage subscription and usage limits")}</CardDescription>
             </CardHeader>
             <CardContent>
               <Button onClick={() => navigate({ to: "/settings/billing" })}>
-                Open billing
+                {t("Open billing")}
               </Button>
             </CardContent>
           </Card>

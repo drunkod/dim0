@@ -9,6 +9,7 @@ import {topicSubscriptionProof} from "./helpers/topic-subscription-proof.mjs";
 import {topicMutationProof} from "./helpers/topic-mutation-proof.mjs";
 import {newsletterProof,startNewsletterFixture} from "./helpers/wave65-newsletter-proof.mjs";
 import {newsletterActionsProof} from "./helpers/wave66-newsletter-actions-proof.mjs";
+import {wave67BillingProof} from "./helpers/wave67-billing-proof.mjs";
 import {globalServicesProof} from "./helpers/wave64-global-services-proof.mjs";
 import {attachedTraceProof} from "./helpers/wave64-attached-trace-proof.mjs";
 import {wave52InvitationProof} from "./helpers/wave52-invitation-proof.mjs";
@@ -110,6 +111,7 @@ const wave51Closeout=process.argv.includes("--wave51-closeout");
 const wave51GlobalOnly=process.argv.includes("--wave51-global-only");
 const wave64Attached=process.argv.includes("--wave64-attached-trace")||process.argv.includes("--wave64-combined");
 const wave66Newsletter=process.argv.includes("--wave66-newsletter-actions");
+const wave67Billing=process.argv.includes("--wave67-billing");
 const globalChat=wave66Newsletter||wave64Attached||wave51GlobalOnly||wave51Closeout||wave50Closeout||process.argv.includes("--wave50-global")||process.argv.includes("--wave53-closeout");
 const rowEditing=process.argv.includes("--row-editing");
 const assistant=process.argv.includes("--assistant");
@@ -156,7 +158,7 @@ const proxy=(req,res)=>{
 };
 const tls=typedAssistant?createHttpServer(proxy):createHttpsServer({key:await readFile(key),cert:await readFile(cert)},proxy);
 await new Promise((yes,no)=>tls.once("error",no).listen(tlsPort,"127.0.0.1",yes));
-const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^(PATCHBOARD_|DIM0_|BETTER_AUTH_|VITE_|JAZZ_|DATABASE_URL$|APP_PORT$|PORT$)/.test(k)));
+const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^(PATCHBOARD_|DIM0_|BETTER_AUTH_|VITE_|JAZZ_|DATABASE_URL$|APP_PORT$|PORT$|STRIPE_|APP_BASE_URL$)/.test(k)));
 Object.assign(env,{CI:"1",PATCHBOARD_PRIVATE_ROOT:storeRoot,PATCHBOARD_PRIVATE_DEV:typedAssistant?"1":"0",PATCHBOARD_PRIVATE_ORIGIN:origin,
   PATCHBOARD_PRIVATE_PORT:String(backendPort),PATCHBOARD_OAUTH_CI_RESTART:typedAssistant?"1":"0",PATCHBOARD_QA_TYPED_RECORD:typedAssistant?"1":"0",PATCHBOARD_QA_HTTPS_TEXT_TABLE:"0",PATCHBOARD_PERSISTENT_TEXT_CATALOG:"0",PATCHBOARD_PERSISTENT_FILTERED_SHARING:"0",PATCHBOARD_PERSISTENT_MCP_TABLE_CREATE:"0",PATCHBOARD_PERSISTENT_NATIVE_ROW_EDITING:"0",PATCHBOARD_ACC051_INFLIGHT_QA:"0",
   PATCHBOARD_PRIVATE_DIM0_ONLY:"1",VITE_DIM0_JAZZ_CANVAS:"1",VITE_DIM0_QA_NATIVE_SAVED_VIEW:"0",VITE_DIM0_QA_NATIVE_CATALOG_READONLY:"0",VITE_DIM0_PERSISTENT_TEXT_CATALOG:"1",VITE_DIM0_PERSISTENT_FILTERED_SHARING:"0",VITE_DIM0_PERSISTENT_NATIVE_ROW_EDITING:rowEditing?"1":"0",DIM0_JAZZ_PUBLIC_HOST:hostname,APP_PORT:String(uiPort),NODE_EXTRA_CA_CERTS:cert});
@@ -1360,6 +1362,7 @@ async function runPaginationFixture(paginationOwner,paginationBoard,closePages=[
 
 let stage="startup",newsletterFixture;
 try{
+  if(wave67Billing)Object.assign(env,{VITE_BILLING_ENABLED:"1",PATCHBOARD_JAZZ_BILLING_SUMMARY_ENABLED:"1",STRIPE_SECRET_KEY:"sk_test_fixture",STRIPE_WEBHOOK_SECRET:"whsec_fixture",STRIPE_PRICE_BASIC_MONTHLY:"price_fixture_basic",STRIPE_PRICE_PLUS_MONTHLY:"price_fixture_plus",APP_BASE_URL:origin});
   if(wave66Newsletter||process.argv.includes("--wave65-newsletter")){newsletterFixture=await startNewsletterFixture();Object.assign(env,newsletterFixture.env)}
   await execute("pnpm",["auth:migrate:private"],patchboard);
   await startBackend(presentation||restoreRehearsal||narrowChrome||passiveNote||rowEditing||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0",presentation||restoreRehearsal||narrowChrome||passiveNote?"1":"0");await startFrontend();
@@ -1512,6 +1515,9 @@ try{
     }else if(process.argv.includes("--wave64-global-services")){
       stage="Wave64 global configured services";
       await globalServicesProof({owner,other:await account("Wave64 second account"),board,origin,api,save});
+    }else if(wave67Billing){
+      stage="Wave67 billing summary, quota and OSS";
+      await wave67BillingProof({owner,other:await account("Wave67 independent account"),origin,api,save,disableBilling:async()=>{await stop(backend);env.PATCHBOARD_JAZZ_BILLING_SUMMARY_ENABLED="0";await startBackend();}});
     }else if(wave66Newsletter){
       stage="Wave66 newsletter tracker and board actions";
       await newsletterActionsProof({owner,viewer:await account("Wave66 Viewer"),browser,board,origin,api,authorize,connect,success,save,fixture:newsletterFixture});

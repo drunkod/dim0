@@ -1,4 +1,6 @@
 import { useCopy } from "@/i18n"
+import {useJazzBilling} from "@/features/user-settings/api/jazz-billing-context"
+import {syncedBoardQuotaReached} from "@/features/user-settings/api/jazz-billing"
 import { JazzLogoutButton } from "@/features/signin/components/jazz-logout-button"
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useNavigate } from "@tanstack/react-router"
@@ -29,6 +31,9 @@ export function JazzBoardsPage() {
   const navigate = useNavigate()
   const [session, setSession] = useState<JazzIdentity | null | undefined>(undefined)
   const [boards, setBoards] = useState<JazzDirectoryBoard[]>([])
+  const billing=useJazzBilling()
+  const summary=session&&billing.identity?.id===session.id&&billing.identity.accountId===session.accountId?billing.summary:null
+  const quotaReached=syncedBoardQuotaReached(summary)
   const local = useLocalBoards()
   const onDevice = local.boards.filter(board => board.kind === "local-only")
   const visibleBoards=boards.filter(board=>!onDevice.some(row=>row.id===board.board_id))
@@ -114,7 +119,7 @@ export function JazzBoardsPage() {
 
   const createBoard = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!title.trim() || busy) return
+    if (!title.trim() || busy || quotaReached) return
     setBusy(true)
     setError("")
     try {
@@ -123,6 +128,7 @@ export function JazzBoardsPage() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ title: title.trim(),title_origin:!titleEdited.current&&title.trim()==="Untitled board"?"default":"user" }),
       })
+      if(response.status===402){window.dispatchEvent(new Event("sashai:jazz-board-title-changed"));throw new Error(t("Synced-board limit reached. Delete a synced board to continue."))}
       if (!response.ok) throw new Error("Could not create board (HTTP " + response.status + ")")
       const created = await response.json() as { board_id?: string }
       if (!created.board_id || !UUID.test(created.board_id)) throw new Error("Invalid new board ID")
@@ -222,7 +228,9 @@ export function JazzBoardsPage() {
             <label htmlFor="jazz-board-title" className="font-medium">{t("Create a board")}</label>
             <input id="jazz-board-title" className="rounded-lg border bg-background px-3 py-3"
               value={title} maxLength={80} onChange={(event) => {titleEdited.current=true;setTitle(event.target.value)}} />
-            <button type="submit" disabled={busy || !title.trim()}
+            {summary?.billing_enabled&&summary.owned_board_limit!==null&&<p className="text-sm text-muted-foreground">{t("Synced boards")}: {summary.owned_boards} / {summary.owned_board_limit}</p>}
+            {quotaReached&&<p role="status" className="text-sm">{t("Synced-board limit reached. Delete a synced board to continue.")}</p>}
+            <button type="submit" disabled={busy || !title.trim() || quotaReached}
               className="rounded-lg bg-primary px-4 py-3 font-medium text-primary-foreground disabled:opacity-50">
               {busy ? t("Creating…") : t("Create board")}
             </button>

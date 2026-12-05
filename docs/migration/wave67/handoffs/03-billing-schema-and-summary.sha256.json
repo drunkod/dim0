@@ -1,0 +1,5 @@
+{
+  "integrations/patchboard/packages/jazz-schema/schema.ts": "dc2b5d4a148e5a176a6bbf122c484d5c8306852c9cffbf17851973e263a530ce",
+  "integrations/patchboard/packages/jazz-schema/private-permissions.ts": "d0d28da492593d23ea2d400e0fc806872209c5bdd185d42894b0ca451d62f26b",
+  "integrations/patchboard/apps/server/src/jazz-billing.ts": "521908d97cd6e36ae444d35318ee1e10b16bc34eefcbd076fbc49b9da64eb47b"
+}

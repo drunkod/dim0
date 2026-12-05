@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import {expect} from "@playwright/test";
+import {navigateStyled} from "./styled-navigation.mjs";
+const path="/patchboard-private/api/";
+const scoped=(page,resource,accountId,method="GET")=>page.evaluate(async({path,resource,accountId,method})=>{
+  const r=await fetch(path+resource,{method,credentials:"same-origin",cache:"no-store",headers:{"x-expected-account-id":accountId}});
+  return {status:r.status,body:await r.json()};
+},{path,resource,accountId,method});
+
+export async function wave67BillingProof({owner,other,origin,api,save,disableBilling}){
+  const op=owner.page,bp=other.page,a=owner.identity.accountId,b=other.identity.accountId;
+  assert.notEqual(a,b);assert.ok(a&&b);
+  const summary=(page,id)=>scoped(page,"billing/summary",id);
+  await navigateStyled(op,origin+"/settings");
+  const open=op.getByRole("button",{name:"Open billing",exact:true});
+  await expect(open).toBeVisible();
+  await open.click();
+  await expect(op).toHaveURL(origin+"/settings/billing");
+  await expect(op.getByText("Current subscription",{exact:true})).toBeVisible();
+  await expect(op.getByText("Synced boards: 1 / 5",{exact:true})).toBeVisible();
+  await expect(op.getByText(/Checkout and billing portal are not available/)).toBeVisible();
+  assert.equal((await summary(op,a)).body.plan,"free");
+  for(let i=0;i<4;i++)assert.equal((await api(op,"boards",{title:"Billing fixture "+i})).status,201);
+  const denied=await api(op,"boards",{title:"Must not create"});
+  assert.equal(denied.status,402);assert.equal(denied.body.error,"SYNCED_BOARD_LIMIT_REACHED");
+  assert.equal((await api(bp,"boards",{title:"Independent fixture"})).status,201);
+  assert.equal((await summary(bp,b)).body.owned_boards,1);
+  assert.equal((await summary(op,b)).status,403);
+  const preflight=await scoped(op,"account/deletion/preflight",a);
+  assert.equal(preflight.status,200);assert.equal(preflight.body.mutation_available,false);
+  assert.equal(preflight.body.owned_boards,5);
+  assert.ok(preflight.body.blockers.includes("OWNED_BOARDS_REQUIRE_EXPLICIT_DISPOSITION"));
+  assert.equal((await scoped(op,"account/deletion/preflight",b)).status,403);
+  assert.equal((await scoped(op,"account/deletion/preflight",a,"POST")).status,405);
+  await navigateStyled(op,origin+"/boards");
+  await expect(op.getByText("Synced boards: 5 / 5",{exact:true})).toBeVisible();
+  await expect(op.getByRole("button",{name:"Create board",exact:true})).toBeDisabled();
+  await disableBilling();
+  await navigateStyled(op,origin+"/settings/billing");
+  await expect(op.getByText("Billing disabled",{exact:true})).toBeVisible();
+  await expect(op.getByText(/Self-hosted OSS mode/)).toBeVisible();
+  await navigateStyled(op,origin+"/settings");
+  await expect(op.getByRole("button",{name:"Open billing",exact:true})).toHaveCount(0);
+  const off=(await summary(op,a)).body;
+  assert.equal(off.billing_enabled,false);assert.equal(off.owned_board_limit,null);
+  await navigateStyled(op,origin+"/boards");
+  await expect(op.getByRole("button",{name:"Create board",exact:true})).toBeEnabled();
+  assert.equal((await api(op,"boards",{title:"OSS sixth board"})).status,201);
+  assert.equal((await summary(op,a)).body.owned_boards,6);
+  assert.equal((await summary(bp,b)).body.owned_boards,1);
+  await save("wave67-billing-result",{enabledFreeQuota:5,deniedSixthStatus:402,independentAccountBoards:1,foreignSummaryDenied:403,readOnlyDeletionPreview:true,disabledOSSBoards:6,paidProviderInvoked:false,destructiveAccountDeletionInvoked:false});
+  console.log("WAVE67_BILLING_PASS");
+}

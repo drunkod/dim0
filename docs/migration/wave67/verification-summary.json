@@ -1,0 +1,27 @@
+{
+  "baseline": "b25962ca07477ec85bdadc88b0577cbc012ab2dc",
+  "packets_verified": 12,
+  "output_copies": 37,
+  "unique_wave67_packet_paths": 34,
+  "queue_correction_paths": 1,
+  "generated_schema_files": 6,
+  "server_tests_passed": 27,
+  "frontend_tests_passed": 42,
+  "server_typecheck_exit": 0,
+  "frontend_targeted_lint_exit": 0,
+  "local_full_frontend_typecheck_exit": 2,
+  "helium_exit": 0,
+  "helm_fixture": {
+    "enabledFreeQuota": 5,
+    "deniedSixthStatus": 402,
+    "independentAccountBoards": 1,
+    "foreignSummaryDenied": 403,
+    "readOnlyDeletionPreview": true,
+    "disabledOSSBoards": 6,
+    "paidProviderInvoked": false,
+    "destructiveAccountDeletionInvoked": false
+  },
+  "newsletter_queue_correction": "821624bc3df7fff1380f46ca80fda9454b6a4e6b",
+  "live_payment_provider": false,
+  "real_account_deletion": false
+}

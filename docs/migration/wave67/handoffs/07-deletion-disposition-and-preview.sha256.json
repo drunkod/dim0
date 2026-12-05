@@ -1,0 +1,4 @@
+{
+  "integrations/patchboard/apps/server/src/account-adapters/account-deletion-preflight.ts": "edfb66a49e9c6aa08593b9bb3a64e9aaa5b8c95ebabd6b61117b58363458b93e",
+  "docs/migration/wave67/134-deletion-disposition.md": "241fa96b0b35bab833943d483bac7346f3a3aaa0bfbd099d4954170e4ba626a2"
+}
