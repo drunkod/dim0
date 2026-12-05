@@ -148,7 +148,8 @@ const wave87Continuity=process.argv.includes("--wave87-local-continuity");
 const wave88Continuity=process.argv.includes("--wave88-local-continuity");
 const wave90AccountSwitch=process.argv.includes("--wave90-account-switch-only");
 const wave90DowngradeGeometry=process.argv.includes("--wave90-downgrade-geometry");
-const wave89Continuity=process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry;
+const wave91IndependentAdoption=process.argv.includes("--wave91-independent-adoption");
+const wave89Continuity=process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption;
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -1537,7 +1538,7 @@ try{
         await offlineOrderedSequenceProof({owner,browser,board,origin,api,save,evidence,conflict,keepCurrent,accountSwitch,downgradeOwner,geometryPending,restartOwner:(offline,credential)=>restartOwnerProfile(owner,offline,credential)});
       };
       const journeys=[
-        ["three-root manual UI promotion move",()=>multiRootManualMoveAdoptionProof({owner,origin,api,save,evidence,restartOwner:()=>restartOwnerProfile(owner)})],
+        ["three-root manual UI promotion move",async()=>multiRootManualMoveAdoptionProof({owner,viewer:wave91IndependentAdoption?await account("Wave91 Adoption Viewer"):undefined,origin,api,authorize,connect,success,save,evidence,restartOwner:()=>restartOwnerProfile(owner)})],
         ["three-save ordered replay",()=>sequence(false)],
         ["three-save explicit conflict recovery",()=>sequence(true)],
         ["three-save Keep current",()=>sequence(true,true)],
@@ -1548,7 +1549,7 @@ try{
         ["three-save stale geometry",()=>sequence(false,false,false,null,true)],
       );
       for(const [name,run] of journeys.filter(([name])=>!wave90AccountSwitch||name==="three-save account switch").filter(([name])=>!wave90DowngradeGeometry||name==="three-save Viewer downgrade"||name==="three-save stale geometry").filter(([name])=>!process.argv.includes("--wave89-chain-only")||name.startsWith("three-save"))
-        .filter(([name])=>!process.argv.includes("--wave89-move-only")||name==="three-root manual UI promotion move")){
+        .filter(([name])=>!(process.argv.includes("--wave89-move-only")||wave91IndependentAdoption)||name==="three-root manual UI promotion move")){
         stage="Wave89 "+name;
         try{await run();results.push({name,passed:true})}
         catch(error){await diagnostics.failure(stage,error).catch(()=>{});results.push({name,passed:false,error:safeException(error)});console.error("WAVE89_JOURNEY_FAILURE",name,JSON.stringify(safeException(error)))}

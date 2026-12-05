@@ -3,11 +3,11 @@ import {expect} from "@playwright/test";
 import {join} from "node:path";
 import {navigateStyled} from "./styled-navigation.mjs";
 
-// A disposable owner and its local tabs only. No invitations or MCP grants.
-export async function multiRootManualMoveAdoptionProof({owner,origin,api,save,evidence,restartOwner}){
+// The original owner-only journey remains available; optional independent Viewer uses a disposable read-only grant.
+export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,authorize,connect,success,save,evidence,restartOwner}){
   const opt={timeout:30000},title="Wave89 manual-move adoption";
   const bodies=["Wave89 moving note body","Wave89 source sibling body","Wave89 untouched B sibling body","Wave89 destination C sibling body"];
-  let a=owner.page,b,observer,releaseCommit;
+  let a=owner.page,b,observer,releaseCommit,mcp;
   const dir=origin+"/boards";
   const list=page=>page.getByRole("list",{name:"On this device"});
   const readLocal=(page,id,store)=>page.evaluate(async({id,store})=>{
@@ -71,6 +71,23 @@ export async function multiRootManualMoveAdoptionProof({owner,origin,api,save,ev
   await list(a).getByText("New Board",{exact:true}).click();
   await expect(a).toHaveURL(/\/local\/.+/,opt);
   const localUrl=a.url(),id=new URL(localUrl).pathname.split("/")[2];
+  const privacy=[];
+  const deniedBeforeJoin=async stage=>{
+    if(!viewer)return;
+    const directory=await api(viewer.page,"boards");
+    assert.equal(directory.status,200);
+    assert.ok(!directory.body.boards.some(row=>row.board_id===id));
+    const canvas=await api(viewer.page,"canvas?board_id="+id);
+    assert.equal(canvas.status,403);
+    privacy.push({stage,directoryAbsent:true,canvasStatus:canvas.status});
+  };
+  if(viewer){
+    assert.notEqual(owner.identity.id,viewer.identity.id);
+    assert.notEqual(owner.identity.accountId,viewer.identity.accountId);
+    assert.notEqual(owner.context,viewer.context);
+    assert.ok(authorize&&connect&&success);
+    await deniedBeforeJoin("device-local");
+  }
   const ops=async page=>((await readLocal(page,id,"oplog"))??[]).flatMap(row=>row.batch.ops??[]);
   const folderIds=[],ids=[];
   for(const [x,y,x2,y2] of [[580,310,850,580],[270,310,520,580],[930,310,1190,580]]){
@@ -139,6 +156,7 @@ export async function multiRootManualMoveAdoptionProof({owner,origin,api,save,ev
     assert.equal((await readLocal(a,id,"boards")).kind,"local-only");
     assert.deepEqual((await readLocal(a,id,"sync_meta")).jazzAdoption.initial,first);
     const initialCanonical=await canonical(a);checkRows(initialCanonical,[1,1,1,1],originalParents);
+    await deniedBeforeJoin("initial-commit-ack-held");
     b=await owner.context.newPage();
     // Actual visible selection, right-click menu and explicit dialog.
     // The test may read durable IDB rows but must not write them.
@@ -247,9 +265,56 @@ export async function multiRootManualMoveAdoptionProof({owner,origin,api,save,ev
       await checkLayer(observer,origin+"/boards/"+id,folderIds[i],finalParents);
     }
     assert.deepEqual(await canonical(observer),rows);
+    let independent;
+    if(viewer){
+      await deniedBeforeJoin("final-replayed");
+      const issued=await api(a,"invite",{board_id:id,role:"viewer"});
+      assert.equal(issued.status,201);
+      const token=new URL(issued.body.invite_url).searchParams.get("invite");
+      assert.ok(token);
+      const joined=await api(viewer.page,"join",{board_id:id,token});
+      assert.equal(joined.status,200);
+      const sortRows=items=>[...items].sort((x,y)=>x.id.localeCompare(y.id));
+      const readViewer=async()=>{
+        const response=await api(viewer.page,"canvas?board_id="+id);
+        assert.equal(response.status,200);
+        assert.equal(response.body.role,"viewer");
+        assert.deepEqual(sortRows(response.body.entities),sortRows(rows));
+      };
+      await readViewer();
+      mcp=await connect(await authorize(viewer,id,"board:read","Wave91 independent adoption Viewer"));
+      const tools=(await mcp.listTools()).tools.map(tool=>tool.name);
+      assert.ok(tools.includes("list_canvas_entities")&&tools.includes("get_canvas_entity"));
+      assert.ok(!tools.includes("move_canvas_entities")&&!tools.includes("call-api-write"));
+      const readMcp=async()=>{
+        const inventory=success(await mcp.callTool({name:"list_canvas_entities",arguments:{board_id:id,limit:500}}));
+        assert.equal(inventory.board_id,id);
+        assert.equal(inventory.next_offset,null);
+        assert.deepEqual(sortRows(inventory.entities),sortRows(rows));
+        for(const row of rows){
+          const entity=success(await mcp.callTool({name:"get_canvas_entity",arguments:{board_id:id,entity_id:row.id}}));
+          assert.deepEqual(entity,row);
+        }
+      };
+      await readMcp();
+      for(let i=0;i<folderIds.length;i++){
+        await checkLayer(viewer.page,origin+"/boards/"+id,folderIds[i],finalParents);
+        await viewer.page.screenshot({path:join(evidence,"wave91-independent-viewer-"+i+".png"),animations:"disabled"});
+        await viewer.page.reload({waitUntil:"load"});
+        for(let j=0;j<bodies.length;j++){
+          const locator=viewer.page.getByText(bodies[j],{exact:true});
+          if(finalParents[j]===folderIds[i])await expect(locator).toBeVisible(opt);
+          else await expect(locator).toHaveCount(0,opt);
+        }
+      }
+      await readViewer();
+      await readMcp();
+      assert.deepEqual(sortRows(await canonical(a)),sortRows(rows));
+      independent={independentViewer:true,independentViewerReload:true,independentMcp:true,viewerRole:"viewer",readOnlyGrant:true,privacy,verifiedEntityIds:sortRows(rows).map(row=>row.id),ownerAccountId:owner.identity.accountId,viewerAccountId:viewer.identity.accountId};
+    }
     await navigateStyled(a,dir);
     await expect(list(a).getByText(title,{exact:true})).toHaveCount(0,opt);
     await expect(a.getByText(title,{exact:true})).toHaveCount(1,opt);
-    await save("wave89-manual-move-adoption-result",{boardId:id,folderIds,noteIds:ids,versions:ids.map(noteId=>rows.find(r=>r.id===noteId).version),parentVersions:folderIds.map(folderId=>rows.find(r=>r.id===folderId).version),folderParents:[null,null,null],originalParents,parents:finalParents,bodies,initial:first,tail:lostTail,receipt:replayedReceipt,profileRestarts:2,exactReplay:true,oneBoard:true,sameOwnerSecondTab:true,actualUiMove:true,cancelPreserved:true,externalMcp:false});
-  }finally{releaseCommit?.();await b?.close().catch(()=>{});await observer?.close().catch(()=>{})}
+    await save(viewer?"wave91-independent-adoption-result":"wave89-manual-move-adoption-result",{boardId:id,folderIds,noteIds:ids,versions:ids.map(noteId=>rows.find(r=>r.id===noteId).version),parentVersions:folderIds.map(folderId=>rows.find(r=>r.id===folderId).version),folderParents:[null,null,null],originalParents,parents:finalParents,bodies,initial:first,tail:lostTail,receipt:replayedReceipt,profileRestarts:2,exactReplay:true,oneBoard:true,sameOwnerSecondTab:true,actualUiMove:true,cancelPreserved:true,externalMcp:!!viewer,...(independent??{})});
+  }finally{releaseCommit?.();await b?.close().catch(()=>{});await observer?.close().catch(()=>{});await mcp?.close().catch(()=>{})}
 }

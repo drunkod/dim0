@@ -1,0 +1,66 @@
+[
+  {
+    "task_id": "wave91-adoption-01-r1",
+    "base": "acfb18ad5f572f970501ee3ff4b96aaa82536fd1",
+    "exit_code": 0,
+    "runtime": [
+      "workdir: /Users/test/work/wave91-adoption-f16t_6el/worker-01-r1/output",
+      "model: gpt-6-luna",
+      "provider: openai",
+      "approval: never",
+      "sandbox: workspace-write [workdir, /tmp, $TMPDIR]",
+      "reasoning effort: low",
+      "reasoning summaries: none"
+    ],
+    "actual_inventory": [
+      "integrations/patchboard/apps/web/test/helpers/wave89-multi-root-move-proof.mjs"
+    ],
+    "expected_inventory": [
+      "integrations/patchboard/apps/web/test/helpers/wave89-multi-root-move-proof.mjs"
+    ],
+    "files": [
+      {
+        "path": "integrations/patchboard/apps/web/test/helpers/wave89-multi-root-move-proof.mjs",
+        "baseline_hash_match": true,
+        "expected_hash_match": true,
+        "output_hash_match": true,
+        "byte_match": true,
+        "mode_match": true
+      }
+    ],
+    "blockers": [],
+    "passed": true
+  },
+  {
+    "task_id": "wave91-adoption-02-r1",
+    "base": "acfb18ad5f572f970501ee3ff4b96aaa82536fd1",
+    "exit_code": 0,
+    "runtime": [
+      "workdir: /Users/test/work/wave91-adoption-f16t_6el/worker-02-r1/output",
+      "model: gpt-6-luna",
+      "provider: openai",
+      "approval: never",
+      "sandbox: workspace-write [workdir, /tmp, $TMPDIR]",
+      "reasoning effort: low",
+      "reasoning summaries: none"
+    ],
+    "actual_inventory": [
+      "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs"
+    ],
+    "expected_inventory": [
+      "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs"
+    ],
+    "files": [
+      {
+        "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+        "baseline_hash_match": true,
+        "expected_hash_match": true,
+        "output_hash_match": true,
+        "byte_match": true,
+        "mode_match": true
+      }
+    ],
+    "blockers": [],
+    "passed": true
+  }
+]
