@@ -1,0 +1,9 @@
+{
+  "integrations/patchboard/apps/server/src/private-auth/session-timestamps.ts": "228795838735db2c00f4c4113ef42eecddde61df0ca636648784adee0f687ad4",
+  "integrations/patchboard/apps/server/src/account-adapters/account-deletion-identity.ts": "32ca143962239b2f71e45adb7c4607c3994948aadc742d6ba6d676cdabd3cdd6",
+  "integrations/patchboard/apps/server/src/account-adapters/account-deletion-reauth.ts": "2aa78208c841888b0941a618b55e47c4b412a999dada054555041ef29a6a9736",
+  "backend/test/unit/api/router/test_jazz_newsletter_service.py": "5177b8b3ab1f3d5169c8f22888a467b0749de4f475f0b626f38c7bbbbe0af06a",
+  "integrations/patchboard/apps/server/src/stripe-test-webhook.ts": "4c197275999b61a2a1de862724525c1059ecc18eec0f2cfded1de6bca19bb562",
+  "integrations/patchboard/apps/server/src/stripe-test-sessions.ts": "119685db44fd06ff707534e300230d73cdead91b2300cf327f610cc156831f31",
+  "integrations/patchboard/apps/server/src/stripe-test-client.ts": "ad1617af28dc56e32e69c7007630a137db70b2afb74922b30b741316dad6f1a3"
+}

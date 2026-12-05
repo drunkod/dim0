@@ -8,6 +8,9 @@ import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
 import {folderNestedAdoptionTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {deletePrivateBoard} from "./board-deletion.ts";
 import {jazzBillingRequest} from "./jazz-billing.ts";
+import {stripeTestSessionRequest} from "./stripe-test-sessions.ts";
+import {deletionReauthRequest} from "./account-adapters/account-deletion-reauth.ts";
+import {deletionFenced} from "./account-adapters/account-deletion-fence.ts";
 import {createPrivateBoardWithEntitlement,JazzBoardQuotaReached} from "./jazz-board-quota.ts";
 import {accountDeletionPreflightRequest} from "./account-adapters/account-deletion-preflight.ts";
 import {createTopicSubscription,listTopicSubscriptions,mutateTopicSubscription,TopicSubscriptionConflict} from "./topic-subscriptions.ts";
@@ -113,6 +116,7 @@ export async function privateBoardRequest(
   const pathname = url.pathname;
   if (!pathname.startsWith("/patchboard-private/api/")) return json({ error: "Not found" }, 404);
   const session = await auth.api.getSession({ headers: request.headers });
+  if(session&&deletionFenced(privateAuthDatabase(),session.user.id))return pathname==="/patchboard-private/api/me"?json({signedIn:false}):json({error:"ACCOUNT_UNAVAILABLE"},401);
   if (pathname === "/patchboard-private/api/me" && request.method === "GET") {
     if (!session) return json({ signedIn: false });
     const accountId = await jazzAccountFor(session.user.id);
@@ -207,6 +211,11 @@ export async function privateBoardRequest(
       return json({error:"Trading data unavailable"},502);
     }
   }
+  if(pathname==="/patchboard-private/api/account/deletion/reauth"){
+    const accountId=await jazzAccountFor(session.user.id);
+    tryRememberJazzMemberIdentity(privateAuthDatabase,accountId,session.user.id);
+    return await deletionReauthRequest(request,privateAuthDatabase(),session.user.id,accountId,session.session.id);
+  }
   if(pathname==="/patchboard-private/api/account/deletion/preflight"){
     return await accountDeletionPreflightRequest(request,db,await jazzAccountFor(session.user.id));
   }
@@ -230,6 +239,7 @@ export async function privateBoardRequest(
 
   try {
     if(pathname==="/patchboard-private/api/billing/summary")return await jazzBillingRequest(request,db,accountId);
+    if(pathname==="/patchboard-private/api/billing/checkout-session"||pathname==="/patchboard-private/api/billing/portal-session")return await stripeTestSessionRequest(request,db,accountId);
     if(pathname==="/patchboard-private/api/canvas"||pathname.startsWith("/patchboard-private/api/canvas/")){
       const expected=request.headers.get("x-expected-account-id");
       if(expected!==null&&expected!==accountId)return json({error:"ACCOUNT_CHANGED"},403);

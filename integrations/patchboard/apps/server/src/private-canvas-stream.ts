@@ -2,6 +2,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { auth } from "./private-auth/auth.ts";
+import {privateAuthDatabase} from "./private-auth/db.ts";
+import {deletionFenced} from "./account-adapters/account-deletion-fence.ts";
 import { canvasBoardRole, projectCanvasEntity, CanvasPermissionDenied } from "./canvas-entity-service.ts";
 
 const BOARD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,7 +36,7 @@ export function handlePrivateCanvasStream(
       if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(", ") : value);
     }
     const session = await auth.api.getSession({ headers });
-    if (!session) {
+    if (!session||deletionFenced(privateAuthDatabase(),session.user.id)) {
       res.writeHead(401, { "Cache-Control": "no-store" }).end();
       return;
     }
@@ -82,7 +84,7 @@ export function handlePrivateCanvasStream(
         // Better Auth session, even when board membership is unchanged.
         const currentSession = await auth.api.getSession({ headers });
         if (closed) return false;
-        if (!currentSession || currentSession.user.id !== session.user.id) {
+        if (!currentSession || currentSession.user.id !== session.user.id || deletionFenced(privateAuthDatabase(),session.user.id)) {
           close();
           return false;
         }

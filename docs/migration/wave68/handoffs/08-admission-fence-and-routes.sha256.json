@@ -1,0 +1,12 @@
+{
+  "integrations/patchboard/apps/server/src/account-adapters/account-deletion-fence.ts": "e50bdc12dd41e8db214f016de72c2f32f2eed8f8f7b10fda65f0044c759e71d9",
+  "integrations/patchboard/apps/server/src/account-adapters/account-deletion-identity.ts": "2ff3bdddeba68f33c9ae2d223f95207f044854edb6bad14f3cab271b2ac04039",
+  "integrations/patchboard/apps/server/src/account-adapters/grant-admission.ts": "cb0395db2a999528dc5d5ceb08e4118309b386123444dff4ade197eb72881f4d",
+  "integrations/patchboard/apps/server/src/private-auth/db.ts": "3a45cc57e71e84765b7ba97ce582f5c40f7300db4d799a967422af47c9b56d29",
+  "integrations/patchboard/apps/server/src/private-auth/grants.ts": "7de9d7b4016cdbccbcff0232d6acb937e3ffe4aef9ae8524b0d31259a972cf37",
+  "integrations/patchboard/apps/server/src/private-demo.ts": "22c0a4651f172a615c8637edde4ff303f16e2b7bd4a48ebf7429c3a4bb6137c2",
+  "integrations/patchboard/apps/server/src/private-canvas-stream.ts": "cddfe10143e3cf0a63fa52be796f532173f369aa182b913821d0ee4daf98172e",
+  "integrations/patchboard/apps/server/src/private-auth/http.ts": "f087664d0ca4c5b9be7cf9a2772611a372a61a041cf9bcb60634d8f528c1c447",
+  "integrations/patchboard/apps/server/src/private-board-routes.ts": "81a7f7966799e7c596ca18c36524f881a21cf1fa5678f283716d00127c00cf78",
+  "integrations/patchboard/apps/server/src/account-adapters/account-deletion-preflight.ts": "22db900763f8bf29cca80b958d1a152141dd8382c41b5f1814af06122c41780e"
+}

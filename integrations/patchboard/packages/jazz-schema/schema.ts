@@ -148,13 +148,22 @@ export const schema = s.defineSchema({
   canvasNoteRestoreReceipts:s.table({
     boardId:s.uuid(),entityId:s.uuid(),actorId:s.uuid(),requestId:s.string(),fingerprint:s.string(),committedVersion:s.int(),
   }).indexOnly(["boardId","entityId","actorId","requestId"]),
-  /** Server-only account plan snapshot; provider event writer not exposed yet.
+  /** Server-only account plan snapshot; test-mode provider reconciliation is staged.
    * The same canonical account-keyed row serializes owned-board quota admission. */
   accountBillingStates: s.table({
     accountId:s.uuid(),plan:s.enum("free","basic","plus"),status:s.enum("active","trialing","past_due","canceled","incomplete"),
     cancelAtPeriodEnd:s.boolean().default(false),periodStartMs:s.float().optional(),periodEndMs:s.float().optional(),
-    boardQuotaVersion:s.int().default(1),
+    boardQuotaVersion:s.int().default(1),stripeRevision:s.int().default(0),
   }).indexOnly(["accountId"]),
+  /** One canonical test Stripe customer/checkout reservation, never a secret. */
+  accountStripeBindings:s.table({
+    accountId:s.uuid(),customerId:s.string(),checkoutRequestId:s.string(),checkoutPlan:s.enum("basic","plus"),
+    checkoutPriceId:s.string(),checkoutOrigin:s.string(),startedAtMs:s.float(),checkoutSessionId:s.string(),version:s.int(),
+  }).indexOnly(["accountId","customerId"]),
+  accountStripeEvents:s.table({
+    accountId:s.uuid(),eventId:s.string(),fingerprint:s.string(),stripeRevision:s.int(),
+    plan:s.enum("free","basic","plus"),status:s.enum("active","trialing","past_due","canceled","incomplete"),
+  }).indexOnly(["accountId","eventId"]),
   /** Server-only receipt for private-account cleanup, not identity erasure.
    * No PII/content copied; identity finalization is deliberately separate. */
   accountPrivateCleanupReceipts: s.table({
@@ -454,6 +463,8 @@ export const permissions = definePermissions({
   canvasNoteRevisions: { read: false, insert: false, update: false, delete: false },
   canvasNoteRestoreReceipts: { read: false, insert: false, update: false, delete: false },
   accountBillingStates: { read: false, insert: false, update: false, delete: false },
+  accountStripeBindings: { read: false, insert: false, update: false, delete: false },
+  accountStripeEvents: { read: false, insert: false, update: false, delete: false },
   accountPrivateCleanupReceipts: { read: false, insert: false, update: false, delete: false },
   accountPreferences: { read: false, insert: false, update: false, delete: false },
   accountPreferenceReceipts: { read: false, insert: false, update: false, delete: false },

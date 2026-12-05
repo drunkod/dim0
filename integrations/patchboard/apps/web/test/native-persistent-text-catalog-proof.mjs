@@ -10,6 +10,7 @@ import {topicMutationProof} from "./helpers/topic-mutation-proof.mjs";
 import {newsletterProof,startNewsletterFixture} from "./helpers/wave65-newsletter-proof.mjs";
 import {newsletterActionsProof} from "./helpers/wave66-newsletter-actions-proof.mjs";
 import {wave67BillingProof} from "./helpers/wave67-billing-proof.mjs";
+import {wave68ReauthProof} from "./helpers/wave68-reauth-proof.mjs";
 import {globalServicesProof} from "./helpers/wave64-global-services-proof.mjs";
 import {attachedTraceProof} from "./helpers/wave64-attached-trace-proof.mjs";
 import {wave52InvitationProof} from "./helpers/wave52-invitation-proof.mjs";
@@ -112,7 +113,8 @@ const wave51GlobalOnly=process.argv.includes("--wave51-global-only");
 const wave64Attached=process.argv.includes("--wave64-attached-trace")||process.argv.includes("--wave64-combined");
 const wave66Newsletter=process.argv.includes("--wave66-newsletter-actions");
 const wave67Billing=process.argv.includes("--wave67-billing");
-const globalChat=wave66Newsletter||wave64Attached||wave51GlobalOnly||wave51Closeout||wave50Closeout||process.argv.includes("--wave50-global")||process.argv.includes("--wave53-closeout");
+const wave68Reauth=process.argv.includes("--wave68-reauth");
+const globalChat=wave68Reauth||wave66Newsletter||wave64Attached||wave51GlobalOnly||wave51Closeout||wave50Closeout||process.argv.includes("--wave50-global")||process.argv.includes("--wave53-closeout");
 const rowEditing=process.argv.includes("--row-editing");
 const assistant=process.argv.includes("--assistant");
 const uiRegressions=process.argv.includes("--ui-regressions");
@@ -1362,6 +1364,7 @@ async function runPaginationFixture(paginationOwner,paginationBoard,closePages=[
 
 let stage="startup",newsletterFixture;
 try{
+  if(wave68Reauth)env.PATCHBOARD_ACCOUNT_DELETION_REAUTH_ENABLED="1";
   if(wave67Billing)Object.assign(env,{VITE_BILLING_ENABLED:"1",PATCHBOARD_JAZZ_BILLING_SUMMARY_ENABLED:"1",STRIPE_SECRET_KEY:"sk_test_fixture",STRIPE_WEBHOOK_SECRET:"whsec_fixture",STRIPE_PRICE_BASIC_MONTHLY:"price_fixture_basic",STRIPE_PRICE_PLUS_MONTHLY:"price_fixture_plus",APP_BASE_URL:origin});
   if(wave66Newsletter||process.argv.includes("--wave65-newsletter")){newsletterFixture=await startNewsletterFixture();Object.assign(env,newsletterFixture.env)}
   await execute("pnpm",["auth:migrate:private"],patchboard);
@@ -1515,6 +1518,9 @@ try{
     }else if(process.argv.includes("--wave64-global-services")){
       stage="Wave64 global configured services";
       await globalServicesProof({owner,other:await account("Wave64 second account"),board,origin,api,save});
+    }else if(wave68Reauth){
+      stage="Wave68 installed passkey deletion reauthentication";
+      await wave68ReauthProof({owner,other:await account("Wave68 independent account"),browser,origin,api,save});
     }else if(wave67Billing){
       stage="Wave67 billing summary, quota and OSS";
       await wave67BillingProof({owner,other:await account("Wave67 independent account"),origin,api,save,disableBilling:async()=>{await stop(backend);env.PATCHBOARD_JAZZ_BILLING_SUMMARY_ENABLED="0";await startBackend();}});

@@ -31,6 +31,18 @@
       "update": "false",
       "delete": "false"
     },
+    "accountStripeBindings": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "accountStripeEvents": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "agentRuns": {
       "read": "false",
       "insert": "false",

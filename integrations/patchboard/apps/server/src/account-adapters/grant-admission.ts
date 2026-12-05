@@ -6,6 +6,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import {installAccountDeletionFence,deletionFenced} from "./account-deletion-fence.ts";
 
 export type VerifiedGrantReference = Readonly<{
   id: string; userId: string; clientId: string; boardId: string;
@@ -76,6 +77,7 @@ type Row = {id:string;user_id:string;client_id:string;board_id:string;
   revoked_at_ms:number|null;grant_version:number};
 type ReceiptRow = {fingerprint:string;committed_version:number;revoked_at_ms:number};
 export function installGrantAdmissionLedger(db:DatabaseSync):void {
+  installAccountDeletionFence(db);
   const cols=db.prepare("PRAGMA table_info(patchboard_oauth_grant)").all() as
     {name:string}[];
   if (!cols.some(column=>column.name==="grant_version"))
@@ -163,7 +165,7 @@ export function admitVerifiedMcpGrant(
   if (scopes.length===0) return null;
   return serialized(db,()=>{
     const row=grantRow(db,verified.id);
-    if (!row || row.revoked_at_ms!==null ||
+    if (!row || deletionFenced(db,verified.userId) || row.revoked_at_ms!==null ||
         db.prepare("SELECT 1 FROM patchboard_grant_disconnect_pending WHERE grant_id=?").get(row.id) ||
         row.user_id!==verified.userId ||
         row.client_id!==verified.clientId ||
@@ -232,6 +234,7 @@ export function authorizeProtectedMcpInvocation(
   const pending=Boolean(db.prepare("SELECT 1 FROM patchboard_grant_disconnect_pending WHERE grant_id=?").get(admission.grantId));
   return Boolean(row && liveGrant && liveGrant.revoked_at_ms === null &&
     (!pending || activeLease) &&
+    (!deletionFenced(db,verified.userId)||activeLease) &&
     liveGrant.grant_version === admission.grantVersion &&
     liveGrant.id === verified.id &&
     liveGrant.user_id === verified.userId &&

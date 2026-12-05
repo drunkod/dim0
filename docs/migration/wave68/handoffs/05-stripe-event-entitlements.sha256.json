@@ -1,0 +1,4 @@
+{
+  "integrations/patchboard/apps/server/src/jazz-billing.ts": "2ad1b53294060f2d311ad82359108440c9f615c09c03bfd7e44f1e90a33361b3",
+  "integrations/patchboard/apps/server/src/stripe-test-events.ts": "1db51b98746355af9abfaffb56bcee39e468fbd6c1ff3ebd5bc1d54bf9f2f208"
+}

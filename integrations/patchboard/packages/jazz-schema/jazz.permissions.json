@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "46f6089b7c4eb150122176c3b11d1254abd3627ce3796cf92fc5c7bc19f1a8d2"
+    "sha256": "1b4658c8621ab61a6b270d42c4c78e42f0208ad40126379bac1d6e62dd4fa279"
   },
   "tables": {
     "accountBillingStates": {
@@ -30,6 +30,18 @@
       "delete": "false"
     },
     "accountPrivateCleanupReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "accountStripeBindings": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "accountStripeEvents": {
       "read": "false",
       "insert": "false",
       "update": "false",

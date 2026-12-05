@@ -8,7 +8,8 @@ import { privateBoardRequest } from "./private-board-routes.ts";
 import { handlePrivateCanvasStream } from "./private-canvas-stream.ts";
 import {qaHttpsCatalogProfile} from "./qa-https-catalog-profile.ts";
 import { privateAuthConfig } from "./private-auth/config.ts";
-import { closePrivateAuthDatabase } from "./private-auth/db.ts";
+import { closePrivateAuthDatabase,privateAuthDatabase } from "./private-auth/db.ts";
+import {deletionFenced} from "./account-adapters/account-deletion-fence.ts";
 import { handlePrivateAuth } from "./private-auth/http.ts";
 import { handlePrivateMcp } from "./private-mcp.ts";
 import privatePermissions from "@patchboard/jazz-schema/private.permissions.json" with { type: "json" };
@@ -32,7 +33,7 @@ const server = await startBoardServer({
   privatePermissions,
   authenticate: async (request) => {
     const session = await auth.api.getSession({ headers: request.headers });
-    if (!session) return null; // CRITICAL: no acceptDeviceAccounts
+    if (!session||deletionFenced(privateAuthDatabase(),session.user.id)) return null; // CRITICAL: no acceptDeviceAccounts
     return {
       userId: session.user.id,
       expiresAt: Math.floor(session.session.expiresAt.getTime() / 1000),

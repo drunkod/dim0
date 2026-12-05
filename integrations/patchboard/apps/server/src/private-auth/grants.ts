@@ -5,6 +5,7 @@ import { app } from "@patchboard/jazz-schema";
 import { requirePrivateBoardAccess } from "../board-service.ts";
 import { privateAuthDatabase } from "./db.ts";
 import { revokeGrantWithReceipt } from "../account-adapters/grant-admission.ts";
+import {deletionFenced} from "../account-adapters/account-deletion-fence.ts";
 
 /** One consent transaction per AsyncLocalStorage context, never per cookie, tab or client. */
 const pending = new AsyncLocalStorage<{ id: string }>();
@@ -26,9 +27,10 @@ const rowFor = (id: string) => privateAuthDatabase().prepare(
 /** The OAuth protocol's authorization transaction is the sole way to create a grant. */
 export function createPendingGrant(userId: string, clientId: string, boardId: string) {
   const id = randomUUID();
-  privateAuthDatabase().prepare(
-    "INSERT INTO patchboard_oauth_grant(id,user_id,client_id,board_id,created_at_ms) VALUES (?,?,?,?,?)",
-  ).run(id, userId, clientId, boardId, Date.now());
+  const result=privateAuthDatabase().prepare(
+    "INSERT INTO patchboard_oauth_grant(id,user_id,client_id,board_id,created_at_ms) SELECT ?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM patchboard_account_deletion_intent WHERE subject_id=?)",
+  ).run(id,userId,clientId,boardId,Date.now(),userId);
+  if(result.changes!==1)throw Error("ACCOUNT_UNAVAILABLE");
   return id;
 }
 export function discardGrant(id: string) {
@@ -36,6 +38,7 @@ export function discardGrant(id: string) {
 }
 export function requireBoardGrant(id: unknown, userId: unknown, clientId: unknown): VerifiedBoardGrant | null {
   if (typeof id !== "string" || typeof userId !== "string" || typeof clientId !== "string") return null;
+  if(deletionFenced(privateAuthDatabase(),userId))return null;
   const row = rowFor(id);
   if (!row || row.revoked_at_ms !== null || row.user_id !== userId || row.client_id !== clientId) return null;
   return { id: row.id, userId: row.user_id, clientId: row.client_id, boardId: row.board_id };
