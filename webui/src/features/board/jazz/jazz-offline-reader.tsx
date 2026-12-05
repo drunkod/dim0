@@ -13,11 +13,11 @@ import type { JazzCanvasRecord } from "./jazz-canvas-api"
 import { offlineLayer, offlineNodeKind, offlineNodeTitle } from "./jazz-offline-access"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import { offlineAssetDataUrl, offlineAssetIdFromUrl, offlineImageUrls, type ReplicaScope } from "./jazz-offline-replica"
-import { eligibleOfflineMarkdown, eligibleOfflinePosition, eligibleOfflineSize, readOfflineNotePosition, readOfflineNoteSize, listOfflineMarkdown, replayOfflineMarkdown, saveOfflineMarkdown, saveOfflinePosition, saveOfflineSize, eligibleOfflineTitle, readOfflineNoteTitle, validOfflineTitle, saveOfflineTitle, validOfflineTitleBody, saveOfflineTitleBody } from "./jazz-offline-markdown"
+import { eligibleOfflineMarkdown, eligibleOfflinePosition, eligibleOfflineSize, readOfflineNotePosition, readOfflineNoteSize, listOfflineMarkdown, replayOfflineMarkdown, saveOfflineMarkdown, saveOfflinePosition, saveOfflineSize, eligibleOfflineTitle, offlineSavedText, validOfflineTitle, saveOfflineTitle, validOfflineTitleBody, saveOfflineTitleBody } from "./jazz-offline-markdown"
 
 import { useDownloadedBoards } from "./use-downloaded-boards"
 import { OfflineConflictControls } from "./jazz-offline-conflict-controls"
-import { validConflictTextPatch,validConflictGeometryPatch } from "./jazz-note-outbox"
+import { validConflictTextPatch,validConflictGeometryPatch,canAppendTitleDraft } from "./jazz-note-outbox"
 
 /** Use the original shape/edge conversion and renderer in an isolated,
  * disposable store. Do not mount live custom-node code or any editing hooks. */
@@ -124,6 +124,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const [editing,setEditing]=useState<"markdown"|"position"|"size"|"title"|"title-body"|null>(null)
   const [draft,setDraft]=useState("")
   const [bodyDraft,setBodyDraft]=useState("")
+  const [predecessor,setPredecessor]=useState<JazzNoteOutboxRecord|undefined>(undefined)
   const [x,setX]=useState("")
   const [y,setY]=useState("")
   const [width,setWidth]=useState("")
@@ -136,12 +137,15 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const position=readOfflineNotePosition(entity.payload)
   const size=readOfflineNoteSize(entity.payload)
   const body=entry&&"content_markdown" in entry.patch&&!("label_markdown" in entry.patch)?entry.patch.content_markdown:(typeof content?.markdown==="string"?content.markdown:"")
-  const canEdit=!online&&entries!==null&&["owner","member"].includes(record.snapshot.role??"")&&!entry
+  const offlineWritable=!online&&entries!==null&&record.snapshot.public_read!==true&&["owner","member"].includes(record.snapshot.role??"")
+  const canEdit=offlineWritable&&!entry
   const canMarkdown=canEdit&&eligibleOfflineMarkdown(entity)
-  const title=readOfflineNoteTitle(entity.payload)
-  const canRename=canEdit&&eligibleOfflineTitle(entity)&&title!==null
+  const effective=offlineSavedText(entity,noteEntries)
+  const title=effective.title
+  const canRename=offlineWritable&&eligibleOfflineTitle(entity)&&title!==null&&
+    (!entry||noteEntries.length===1&&canAppendTitleDraft(scope,entity.id,entity.version,entry))
   const validRename=validOfflineTitle(draft)&&draft!==title
-  const validPair=validOfflineTitleBody(draft,bodyDraft)&&(draft!==title||bodyDraft!==body)
+  const validPair=validOfflineTitleBody(draft,bodyDraft)&&(draft!==title||bodyDraft!==effective.body)
   const canMove=canEdit&&eligibleOfflinePosition(entity)&&!!position
   const canResize=canEdit&&eligibleOfflineSize(entity)&&!!size
   const nextSize={width:Number(width),height:Number(height)}
@@ -154,8 +158,8 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
     if(saving||editing==="markdown"&&!canMarkdown||editing==="title"&&(!canRename||!validRename)||editing==="title-body"&&(!canRename||!validPair)||editing==="position"&&(!canMove||!validMove)||editing==="size"&&(!canResize||!validResize)||!editing)return
     setSaving(true);setError(false)
     try{
-      const saved=editing==="markdown"?await saveOfflineMarkdown(record,scope,entity.id,draft):editing==="title"?await saveOfflineTitle(record,scope,entity.id,draft):editing==="title-body"?await saveOfflineTitleBody(record,scope,entity.id,draft,bodyDraft):editing==="position"?await saveOfflinePosition(record,scope,entity.id,next):await saveOfflineSize(record,scope,entity.id,nextSize)
-      if(sameOfflineIdentity(scope,readOfflineIdentity())){onSaved(saved);setEditing(null)}
+      const saved=editing==="markdown"?await saveOfflineMarkdown(record,scope,entity.id,draft):editing==="title"?await saveOfflineTitle(record,scope,entity.id,draft,predecessor):editing==="title-body"?await saveOfflineTitleBody(record,scope,entity.id,draft,bodyDraft,predecessor):editing==="position"?await saveOfflinePosition(record,scope,entity.id,next):await saveOfflineSize(record,scope,entity.id,nextSize)
+      if(sameOfflineIdentity(scope,readOfflineIdentity())){onSaved(saved);setEditing(null);setPredecessor(undefined)}
     }catch{setError(true)}
     finally{setSaving(false)}
   }
@@ -167,8 +171,8 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
     {entry&&"position" in entry.patch&&<p className="select-text">{t("Draft position: {{x}}, {{y}}",{x:String(entry.patch.position.x),y:String(entry.patch.position.y)})}</p>}
     {entry&&"size" in entry.patch&&<p className="select-text">{t("Draft size: {{width}}, {{height}}",{width:String(entry.patch.size.width),height:String(entry.patch.size.height)})}</p>}
     {!editing&&<div className="flex flex-wrap gap-2">
-      {canRename&&title!==null&&<Button variant="outline" onClick={()=>{setDraft(title);setEditing("title");setError(false)}}>{t("Rename")}</Button>}
-      {canRename&&title!==null&&<Button variant="outline" onClick={()=>{setDraft(title);setBodyDraft(body);setEditing("title-body");setError(false)}}>{t("Edit title and body")}</Button>}
+      {canRename&&title!==null&&<Button variant="outline" onClick={()=>{setPredecessor(entry?structuredClone(entry):undefined);setDraft(title);setEditing("title");setError(false)}}>{t("Rename")}</Button>}
+      {canRename&&title!==null&&<Button variant="outline" onClick={()=>{setPredecessor(entry?structuredClone(entry):undefined);setDraft(title);setBodyDraft(effective.body);setEditing("title-body");setError(false)}}>{t("Edit title and body")}</Button>}
       {canMarkdown&&<Button variant="outline" onClick={()=>{setDraft(body);setEditing("markdown");setError(false)}}>{t("Edit offline Markdown")}</Button>}
       {canMove&&position&&<Button variant="outline" onClick={()=>{setX(String(position.x));setY(String(position.y));setEditing("position");setError(false)}}>{t("Move offline note")}</Button>}
       {canResize&&size&&<Button variant="outline" onClick={()=>{setWidth(String(size.width));setHeight(String(size.height));setEditing("size");setError(false)}}>{t("Resize offline note")}</Button>}
@@ -201,7 +205,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
       <Button variant="outline" disabled={saving||!validResize} onClick={()=>void save()}>{t("Save offline size")}</Button>
       {error&&<p role="alert">{t("Could not save offline size. The original size is unchanged.")}</p>}
     </div>}
-    {editing&&<Button variant="ghost" disabled={saving} onClick={()=>{setEditing(null);setError(false)}}>{t("Cancel")}</Button>}
+    {editing&&<Button variant="ghost" disabled={saving} onClick={()=>{setEditing(null);setPredecessor(undefined);setError(false)}}>{t("Cancel")}</Button>}
   </>
 }
 
@@ -211,10 +215,23 @@ function reviewableConflict(row:JazzNoteOutboxRecord,entries:JazzNoteOutboxRecor
 function OfflineConflictList({scope,entries,onResolved}:{scope:ReplicaScope;entries:JazzNoteOutboxRecord[]|null;
   onResolved:(oldId:string,next:JazzNoteOutboxRecord|null)=>void}){
   const {t}=useCopy()
-  const conflicts=(entries??[]).filter(row=>reviewableConflict(row,entries??[]))
-  if(!conflicts.length||!sameOfflineIdentity(scope,readOfflineIdentity()))return null
+  const rows=entries??[]
+  const conflicts=rows.filter(row=>reviewableConflict(row,rows))
+  const chained=rows.filter(row=>rows.filter(other=>other.entityId===row.entityId).length>1&&
+    rows.some(other=>other.entityId===row.entityId&&other.state==="conflict"))
+  if((!conflicts.length&&!chained.length)||!sameOfflineIdentity(scope,readOfflineIdentity()))return null
   return <section aria-label={t("Review offline conflicts")} className="grid gap-3">
     <h2 className="text-lg font-medium">{t("Review offline conflicts")}</h2>
+    {chained.length>0&&<div aria-label={t("Recoverable offline drafts")} className="grid gap-2">
+      {chained.map(row=><article key={row.id} className="grid gap-1 rounded-md border p-3 break-words">
+        <p>{t("Note ID")}: {row.entityId}</p>
+        {"label_markdown" in row.patch&&<p className="whitespace-pre-wrap select-text">{t("Rename")}: <span>{row.patch.label_markdown}</span></p>}
+        {"content_markdown" in row.patch&&<p className="whitespace-pre-wrap select-text">{row.patch.content_markdown}</p>}
+        {"position" in row.patch&&<p>{t("Draft position: {{x}}, {{y}}",{x:String(row.patch.position.x),y:String(row.patch.position.y)})}</p>}
+        {"size" in row.patch&&<p>{t("Draft size: {{width}}, {{height}}",{width:String(row.patch.size.width),height:String(row.patch.size.height)})}</p>}
+        <p role="status">{t(row.state==="conflict"?"Draft needs attention":"Pending sync")}</p>
+      </article>)}
+    </div>}
     {conflicts.map(row=><article key={JSON.stringify([scope.subjectId,row.id])} data-conflict-entity-id={row.entityId} className="grid gap-2 rounded-md border p-3 break-words">
       <p className="break-all text-sm">{t("Note ID")}: {row.entityId}</p>
       <OfflineConflictControls scope={scope} row={row} onResolved={onResolved}/>
@@ -241,7 +258,9 @@ function OfflineLayerView({record,scope,rootId}:{record:JazzBoardReplicaRecord;s
     <div aria-label={t("Downloaded board contents")} className="grid gap-3 sm:grid-cols-2">
       {layer.nodes.map(node=>{
         const id=String(node.id),title=offlineNodeTitle(node)
-        const titleEntry=entries?.find(row=>row.entityId===id&&"label_markdown" in row.patch)
+        const textEntries=(entries??[]).filter(row=>row.entityId===id).sort((a,b)=>a.expectedVersion-b.expectedVersion)
+        const titleEntry=[...textEntries].reverse().find(row=>"label_markdown" in row.patch)
+        const bodyEntry=[...textEntries].reverse().find(row=>"content_markdown" in row.patch&&"label_markdown" in row.patch)
         return <article key={id} data-entity-id={id} className="rounded-lg border bg-card p-3 break-words">
           {offlineNodeKind(node)==="folder"?
             <Link to="/offline/$id" params={{id:record.boardId}} search={{root_id:id}} className="font-medium underline" aria-label={t("Open folder")+" "+title}>{title}</Link>:
@@ -250,8 +269,8 @@ function OfflineLayerView({record,scope,rootId}:{record:JazzBoardReplicaRecord;s
                 aria-expanded={opened===id} onClick={()=>setOpened(opened===id?null:id)}>{title}</Button>
               {titleEntry&&"label_markdown" in titleEntry.patch&&<div className="mt-1 text-sm">
                 <p className="whitespace-pre-wrap select-text">{t("Rename")}: <span>{titleEntry.patch.label_markdown}</span></p>
-                {"content_markdown" in titleEntry.patch&&<div><p>{t("Offline Markdown draft")}</p><p className="whitespace-pre-wrap select-text break-words">{titleEntry.patch.content_markdown}</p></div>}
-                {opened!==id&&<p role="status">{t(titleEntry.state==="conflict"?"Draft needs attention":"Pending sync")}</p>}
+                {bodyEntry&&"content_markdown" in bodyEntry.patch&&<div><p>{t("Offline Markdown draft")}</p><p className="whitespace-pre-wrap select-text break-words">{bodyEntry.patch.content_markdown}</p></div>}
+                {opened!==id&&<p role="status">{t(textEntries.some(row=>row.state==="conflict")?"Draft needs attention":"Pending sync")}</p>}
               </div>}
               {opened===id&&<div className="mt-2 whitespace-pre-wrap text-sm" role="region" aria-label={title}>
                 <OfflineImages node={node} record={record} scope={scope} title={title}/>

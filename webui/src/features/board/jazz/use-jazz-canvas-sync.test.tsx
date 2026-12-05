@@ -142,6 +142,35 @@ describe("useJazzCanvasSync", () => {
     expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
     expect((store.getNode(asNodeId(NOTE_ID))?.data as {label?:unknown}|undefined)?.label).toEqual({markdown:"Renamed"})
   })
+  it("drains two strict text drafts in order after the first exact receipt, keeping live canvas canonical",async()=>{
+    const queue=new JazzNoteOutbox(engine),scope={subjectId:identity.id,accountId:ACCOUNT_ID,boardId:BOARD_ID}
+    const first=await queue.enqueue({...scope,entityId:NOTE_ID,baseVersion:3,requestId:"first",patch:{label_markdown:"First",content_markdown:"First body"}})
+    const second=await queue.enqueue({...scope,entityId:NOTE_ID,baseVersion:3,requestId:"second",patch:{label_markdown:"Second",content_markdown:"Second body"},appendAfter:first})
+    const afterFirst=record(4,"First body"),afterSecond=record(5,"Second body")
+    afterFirst.updatedBy=ACCOUNT_ID;afterFirst.payload.label={markdown:"First"}
+    afterSecond.updatedBy=ACCOUNT_ID;afterSecond.payload.label={markdown:"Second"}
+    vi.mocked(patchJazzCanvasMarkdown).mockImplementationOnce(async()=>{
+      expect(await queue.list(scope)).toEqual([first,second])
+      vi.mocked(loadJazzCanvas).mockResolvedValue(snapshot(afterFirst))
+      return {...afterFirst,receiptId:"first-receipt",eventId:"first-event",previousVersion:3,replayed:false}
+    }).mockImplementationOnce(async()=>{
+      expect(await queue.list(scope)).toEqual([second])
+      vi.mocked(loadJazzCanvas).mockResolvedValue(snapshot(afterSecond))
+      return {...afterSecond,receiptId:"second-receipt",eventId:"second-event",previousVersion:4,replayed:false}
+    })
+    mount();await waitForReady()
+    await vi.waitFor(async()=>expect(await queue.list(scope)).toEqual([]))
+    await vi.waitFor(()=>expect(callbacks.roles.at(-1)).toBe("owner"))
+    expect(vi.mocked(patchJazzCanvasMarkdown).mock.calls).toEqual([
+      [BOARD_ID,NOTE_ID,3,first.requestId,first.patch,ACCOUNT_ID],
+      [BOARD_ID,NOTE_ID,4,second.requestId,second.patch,ACCOUNT_ID],
+    ])
+    expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+    const node=store.getNode(asNodeId(NOTE_ID))
+    expect(node?.content).toBe("Second body")
+    expect((node?.data as {label?:unknown}|undefined)?.label).toEqual({markdown:"Second"})
+  })
+
   it("retains a title draft on viewer downgrade without sending any patch",async()=>{
     const queue=new JazzNoteOutbox(engine),scope={subjectId:identity.id,accountId:ACCOUNT_ID,boardId:BOARD_ID}
     const saved=await queue.enqueue({...scope,entityId:NOTE_ID,baseVersion:3,requestId:"title-viewer",patch:{label_markdown:"Local draft"}})

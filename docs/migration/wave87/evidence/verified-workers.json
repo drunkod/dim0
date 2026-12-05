@@ -1,0 +1,142 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning": "low",
+  "workers": [
+    {
+      "name": "01-sibling-safe-parent-validator",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts",
+          "sha256": "ebfb13f0591952707f8e0ac84324b073a97b7c9c179b43c65f9ac0c24e48a5a4"
+        },
+        {
+          "path": "docs/migration/wave87/contract.md",
+          "sha256": "7adeb9de35bb6375bfc14c12f19d2daa36e412ce7d6e765ffe27b94d0f2b3e06"
+        }
+      ]
+    },
+    {
+      "name": "02-parent-move-validator-regressions",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-adoption-sibling-move.test.ts",
+          "sha256": "caaf85222f55774c055ee6ab7de6e8fa2246c42048fabcaa5224e0f4e0dc90b4"
+        }
+      ]
+    },
+    {
+      "name": "03-durable-parent-move-capture",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-adoption-sibling-move-journal.test.ts",
+          "sha256": "df762209363fc02c4ee2e68a27674098fa1b700b5ea22bc39e6f1e07b02440ca"
+        }
+      ]
+    },
+    {
+      "name": "04-real-jazz-sibling-move-transaction",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/wave87-adoption-sibling-move.test.mjs",
+          "sha256": "3695b6d0a355af6f95a79f67268f1236de5fc892a62f966d61bedfc1a7adc0f3"
+        },
+        {
+          "path": "integrations/patchboard/package.json",
+          "sha256": "af3d245ab6ac7a5ea23997305208d7c961f34eeceb1d4f3e488d738398d1a78d"
+        }
+      ]
+    },
+    {
+      "name": "05-sibling-move-helium-journey",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave87-sibling-move-adoption-proof.mjs",
+          "sha256": "59498c1886366255f4f4cebab71edf70a9eefb563b2e1da6424fec308d8bdefb"
+        }
+      ]
+    },
+    {
+      "name": "06-ordered-title-draft-admission",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-note-outbox.ts",
+          "sha256": "f3911b7c8a04dbb0bee06a5dc34a96209a18021c7c32a3be0b222ceb0036178d"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-markdown.ts",
+          "sha256": "6a789aca0ab9d31346fdbb03becc01846d5d4f1261ae779b3082515613886e11"
+        }
+      ]
+    },
+    {
+      "name": "07-strict-text-replay-order",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-note-outbox-replay.ts",
+          "sha256": "31312f865cb7237e647fdad99fe44d44e48a600fd7f56b071881986a8d894e2d"
+        },
+        {
+          "path": "webui/src/features/board/jazz/use-jazz-canvas-sync.ts",
+          "sha256": "26156e90c49a66810157339569c3625da97e6c8fe0bae38e37176fe68cfc8de5"
+        }
+      ]
+    },
+    {
+      "name": "08-second-offline-text-editor",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-reader.tsx",
+          "sha256": "2acd3a99647fc3e8e1bbd74b5923c701197fbcbeef337df0f41671e5c092e77b"
+        }
+      ]
+    },
+    {
+      "name": "09-two-save-regression-tests",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-offline-title-chain.test.ts",
+          "sha256": "4b0a0132f87fae7e34bebb4dc4789857a5433f5a713aac59eada06b172c81b98"
+        },
+        {
+          "path": "webui/src/features/board/jazz/use-jazz-canvas-sync.test.tsx",
+          "sha256": "75900da82c57505ebd7a2f6c7ae32190f12b81a6c057a1d7832f1eee5f24f1c8"
+        }
+      ]
+    },
+    {
+      "name": "10-ordered-offline-saves-helium-journey",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave87-offline-title-chain-proof.mjs",
+          "sha256": "0870b2053c953ba99ffd4da59a430379a58f961b140b38dee5a1ca61215e3029"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+          "sha256": "376c075c696b231093903ddeaa0a9533ebd39dfe66bac2291d91a5a2c0350090"
+        }
+      ]
+    }
+  ],
+  "verifiedOutputs": 16,
+  "distinctFinalPaths": 16
+}

@@ -295,6 +295,10 @@ export function useJazzCanvasSync(
         }
         for (const entry of queued) {
           if (disposed || accessClosed || blocked) return
+          // Do not dispatch a stale or hidden-head entry. The first
+          // strict text receipt must be durably acknowledged before the
+          // next entry can become the all-subject queue head.
+          if (!await outbox.isPendingHead(entry) || disposed || accessClosed || blocked || !currentScope()) return
           try {
             const submitted = await submitJazzNoteOutboxEntry(entry)
             if (submitted.kind === "position" || submitted.kind === "size") {

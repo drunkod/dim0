@@ -1,6 +1,6 @@
 import type { JazzNoteOutboxRecord } from "../persist/local/idb"
 import { currentJazzIdentity } from "./jazz-auth-client"
-import { supportedJazzNotePatchShape,strictTextDraft,isReviewedDraft,isReviewedTextDraft,isReviewedGeometryDraft,validReviewedDraft,reviewedGeometryReceiptId } from "./jazz-note-outbox"
+import { supportedJazzNotePatchShape,strictTextDraft,isReviewedDraft,isReviewedGeometryDraft,validReviewedDraft,reviewedGeometryReceiptId } from "./jazz-note-outbox"
 import { readOfflineIdentity,sameOfflineIdentity } from "./jazz-offline-identity"
 import { eligibleOfflinePosition,eligibleOfflineSize } from "./jazz-offline-markdown"
 import { JazzCanvasApiError,loadJazzCanvas,formatJazzCanvasEntity, patchJazzCanvasMarkdown, type JazzCanvasPatchReceipt } from "./jazz-canvas-api"
@@ -27,17 +27,16 @@ export async function submitJazzNoteOutboxEntry(entry: JazzNoteOutboxRecord): Pr
         throw new Error("Jazz title draft identity changed")
     }
     await verify()
-    // An explicitly reviewed replacement may replay after another downgrade.
-    // Re-check the current board and identity, without changing its reviewed
-    // expectedVersion (the original successful acknowledgement may be lost).
-    if(isReviewedTextDraft(entry)){
-      if(!navigator.onLine)throw new Error("Reviewed draft is offline")
-      const board=await loadJazzCanvas(entry.boardId,entry.accountId)
-      await verify()
-      if(!navigator.onLine)throw new Error("Reviewed draft is offline")
-      if(board.board_id!==entry.boardId||board.public_read===true||!(board.role==="owner"||board.role==="member"))
-        throw new JazzCanvasApiError(403,"reviewed draft replay")
-    }
+    // Every strict text request, including the second ordered save, must
+    // independently recheck the current role and identity. Do not compare
+    // canonical version to expectedVersion here: lost-ack receipt replay
+    // must use the exact original request even if the row has advanced.
+    if(!navigator.onLine)throw new Error("Title draft is offline")
+    const board=await loadJazzCanvas(entry.boardId,entry.accountId)
+    await verify()
+    if(!navigator.onLine)throw new Error("Title draft is offline")
+    if(board.board_id!==entry.boardId||board.public_read===true||!(board.role==="owner"||board.role==="member"))
+      throw new JazzCanvasApiError(403,"title draft replay")
     const record = await patchJazzCanvasMarkdown(entry.boardId, entry.entityId, entry.expectedVersion,
       entry.requestId, entry.patch, entry.accountId)
     await verify()

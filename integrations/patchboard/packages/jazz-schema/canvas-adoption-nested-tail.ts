@@ -2,8 +2,8 @@ import folderLimits from "./canvas-folder-limits.json" with {type:"json"}
 
 /** Shared client/server admission for a bounded folder-nested promotion tail.
  * One root folder and one ordinary child may change title/body Markdown. A second
- * bounded slice admits exactly two root folders and one ordinary child, and
- * allows only its parent to change between those existing folders. One root
+ * bounded slice admits exactly two root folders and ordinary children, and
+ * allows only one child parent to change between those existing folders. One root
  * or multiple immutable folders (including existing nested folders) with ordinary children admit
  * title and/or body Markdown edits up to the existing 500-entity snapshot limit.
  * Empty immutable folders admit a sequence-only acknowledgement. All
@@ -66,33 +66,46 @@ const invalid = (): never => { throw new Error("Only one existing folder-nested 
  * may advance through acknowledged moves. Never admit additions, links,
  * grouped/runtime notes, nested pages, assets, body or geometry edits here. */
 function twoFolderMoveTailId(initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],allowUnchanged:boolean):string {
-  if(initial.length!==3||previous.length!==3||desired.length!==3)return invalid()
-  const validIds=(rows:readonly Entry[])=>rows.every(row=>typeof row.payload.id==="string"&&row.payload.id.length>0)&&new Set(rows.map(row=>row.payload.id)).size===3
+  const count=initial.length
+  if(count<3||count>500||previous.length!==count||desired.length!==count)return invalid()
+  const validIds=(rows:readonly Entry[])=>rows.every(row=>typeof row.payload.id==="string"&&row.payload.id.length>0)&&new Set(rows.map(row=>row.payload.id)).size===count
   if(![initial,previous,desired].every(validIds))return invalid()
   const folders=initial.filter(row=>row.kind==="node"&&row.payload.type==="note"&&style(row.payload).type==="folder"&&
     row.payload.parentId==null&&!Object.hasOwn(row.payload,"sheetParentId")&&!hasAsset(row.payload)&&
     (style(row.payload).groupIds===undefined||(Array.isArray(style(row.payload).groupIds)&&(style(row.payload).groupIds as unknown[]).length===0)))
   if(folders.length!==2)return invalid()
   const folderIds=new Set(folders.map(row=>row.payload.id))
-  const child=initial.find(row=>!folderIds.has(row.payload.id))
-  if(!child||!ordinary(child)||!folderIds.has(child.payload.parentId))return invalid()
-  const find=(rows:readonly Entry[],id:unknown)=>rows.find(row=>row.payload.id===id)
+  const children=initial.filter(row=>!folderIds.has(row.payload.id))
+  const baseById=new Map(previous.map(row=>[row.payload.id,row])),nextById=new Map(desired.map(row=>[row.payload.id,row]))
   for(const folder of folders){
-    const base=previous.find(row=>row.payload.id===folder.payload.id),next=find(desired,folder.payload.id)
+    const base=baseById.get(folder.payload.id),next=nextById.get(folder.payload.id)
     if(!base||!next||base.kind!=="node"||next.kind!=="node"||base.version!==1||base.payload.version!==1||
       stable(normalize(base.payload))!==stable(normalize(folder.payload))||
       stable(normalize(next.payload))!==stable(normalize(folder.payload)))return invalid()
   }
-  const base=previous.find(row=>row.payload.id===child.payload.id),next=find(desired,child.payload.id)
-  if(!base||!next||!ordinary(base)||!ordinary(next)||!folderIds.has(base.payload.parentId)||!folderIds.has(next.payload.parentId)||
-    !Number.isSafeInteger(base.version)||base.version<1||base.version>=Number.MAX_SAFE_INTEGER||base.payload.version!==base.version)return invalid()
   const withoutParent=(payload:Payload)=>{const copy:Payload=normalize(payload);delete copy.parentId;return copy}
-  const body=object(child.payload.content).markdown
-  if(typeof body!=="string"||body.length>16000||
-    stable(withoutParent(child.payload))!==stable(withoutParent(base.payload))||
-    stable(withoutParent(base.payload))!==stable(withoutParent(next.payload))||
-    (!allowUnchanged&&base.payload.parentId===next.payload.parentId))return invalid()
-  return child.payload.id as string
+  const moved=new Set<string>()
+  let changed=false
+  for(const child of children){
+    const base=baseById.get(child.payload.id),next=nextById.get(child.payload.id)
+    if(!base||!next||![child,base,next].every(row=>ordinary(row)&&folderIds.has(row.payload.parentId)&&
+      (style(row.payload).groupIds===undefined||Array.isArray(style(row.payload).groupIds)&&(style(row.payload).groupIds as unknown[]).length===0))||
+      !Number.isSafeInteger(base.version)||base.version<1||base.version>=Number.MAX_SAFE_INTEGER||base.payload.version!==base.version)return invalid()
+    const body=object(child.payload.content).markdown
+    if(typeof body!=="string"||body.length>16000||
+      stable(withoutParent(child.payload))!==stable(withoutParent(base.payload))||
+      stable(withoutParent(base.payload))!==stable(withoutParent(next.payload)))return invalid()
+    if(child.payload.parentId!==base.payload.parentId||base.payload.parentId!==next.payload.parentId)
+      moved.add(String(child.payload.id))
+    if(base.payload.parentId!==next.payload.parentId)changed=true
+  }
+  // An acknowledged earlier move may be replayed or moved back, but it
+  // never authorizes a different child or a combined structural/text edit.
+  if(moved.size>1||(!allowUnchanged&&!changed))return invalid()
+  if(moved.size===1)return [...moved][0]!
+  // Retain the old direct single-child allowUnchanged contract.
+  if(allowUnchanged&&children.length===1)return String(children[0]!.payload.id)
+  return invalid()
 }
 
 export function folderNestedAdoptionTailId(
@@ -174,14 +187,13 @@ export function folderNestedAdoptionTailIds(
   const children=initial.filter(row=>!folderIds.has(row.payload.id))
   const previousById=new Map(previous.map(row=>[row.payload.id,row]))
   const desiredById=new Map(desired.map(row=>[row.payload.id,row]))
-  // The only structural command is the established two-folder/one-child
-  // parent-only move, including replay after a previous acknowledged move.
+  // The only structural command is one existing ordinary child moving
+  // between exactly two root folders. All other children are immutable.
   // Never combine a move with a text edit, or allow moves in larger forests.
-  if(!nested&&folders.length===2&&children.length===1){
-    const child=children[0]!,base=previousById.get(child.payload.id),next=desiredById.get(child.payload.id)
-    if(base?.payload.parentId!==child.payload.parentId||next?.payload.parentId!==base?.payload.parentId)
-      return [twoFolderMoveTailId(initial,previous,desired,allowUnchanged)]
-  }
+  if(!nested&&folders.length===2&&children.length>0&&children.some(child=>
+    previousById.get(child.payload.id)?.payload.parentId!==child.payload.parentId||
+    desiredById.get(child.payload.id)?.payload.parentId!==previousById.get(child.payload.id)?.payload.parentId))
+    return [twoFolderMoveTailId(initial,previous,desired,allowUnchanged)]
   for(const folder of folders){
     const base=previousById.get(folder.payload.id),next=desiredById.get(folder.payload.id)
     if(!base||!next||!folderRow(base)||!folderRow(next)||base.version!==1||base.payload.version!==1||

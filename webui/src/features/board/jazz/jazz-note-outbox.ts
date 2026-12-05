@@ -100,6 +100,24 @@ const compareEntries = (a: JazzNoteOutboxRecord, b: JazzNoteOutboxRecord): numbe
   a.requestId.localeCompare(b.requestId)
 
 
+/** Only a sole, ordinary pending title-bearing draft at the downloaded
+ * base revision may be followed by one explicit second save. */
+export function canAppendTitleDraft(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,entry:JazzNoteOutboxRecord):boolean {
+  return typeof scope.subjectId==="string"&&!!scope.subjectId&&scope.subjectId.length<=256&&
+    Number.isSafeInteger(baseVersion)&&baseVersion>=1&&baseVersion<Number.MAX_SAFE_INTEGER-1&&
+    entry.state==="pending"&&!isReviewedDraft(entry)&&entry.subjectId===scope.subjectId&&
+    entry.accountId===scope.accountId&&entry.boardId===scope.boardId&&entry.entityId===entityId&&
+    entry.accountBoard===accountBoardKey(scope)&&
+    entry.id===JSON.stringify([scope.accountId,scope.boardId,entityId,entry.requestId])&&
+    /^[A-Za-z0-9_-]{1,128}$/.test(entry.requestId)&&entry.expectedVersion===baseVersion&&
+    validConflictTextPatch(entry.patch)&&"label_markdown" in entry.patch
+}
+function samePendingEntry(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
+  return a.state==="pending"&&b.state==="pending"&&
+    sameConflictIdentity({...a,state:"conflict"},{...b,state:"conflict"})&&
+    JSON.stringify(a.patch)===JSON.stringify(b.patch)
+}
+
 /** Persist immutable, account-scoped Markdown patches until Jazz confirms or conflicts. */
 export class JazzNoteOutbox {
   private readonly engine: StorageEngine
@@ -117,6 +135,8 @@ export class JazzNoteOutbox {
     requestId: string
     patch: JazzNotePatch
     requireEmpty?: boolean
+    /** Exact displayed first draft, captured before opening a second editor. */
+    appendAfter?: JazzNoteOutboxRecord
     beforeCommit?: () => void
   }): Promise<JazzNoteOutboxRecord> {
     const keys = patchKeys(input.patch)
@@ -165,7 +185,14 @@ export class JazzNoteOutbox {
       })
       const entityEntries = entries.filter((entry) => entry.entityId === input.entityId)
       const exclusive = title || keys[0] === "position" || keys[0] === "size"
-      if ((input.requireEmpty || exclusive || entityEntries.some((entry) => "position" in entry.patch || "size" in entry.patch || strictTextDraft(entry))) && entityEntries.length) {
+      if(input.appendAfter!==undefined){
+        const predecessor=entityEntries[0]
+        if(!title||!validConflictTextPatch(input.patch)||entityEntries.length!==1||!predecessor||
+          !canAppendTitleDraft(input,input.entityId,input.baseVersion,predecessor)||
+          !samePendingEntry(predecessor,input.appendAfter)||input.requestId===predecessor.requestId||
+          !/^[A-Za-z0-9_-]{1,128}$/.test(input.requestId))
+          throw new Error("Jazz note draft already exists or changed; reopen the note")
+      }else if ((input.requireEmpty || exclusive || entityEntries.some((entry) => "position" in entry.patch || "size" in entry.patch || strictTextDraft(entry))) && entityEntries.length) {
         throw new Error("Jazz note draft already exists")
       }
       const expectedVersion = entityEntries.length
@@ -203,6 +230,17 @@ export class JazzNoteOutbox {
       : entry.subjectId === undefined || entry.subjectId === scope.subjectId).sort(compareEntries)
   }
 
+
+  /** Check the unfiltered entity queue, including other-subject rows that
+   * list(scope) intentionally hides. A stale snapshot cannot dispatch a
+   * later request until the exact earlier head is durably acknowledged. */
+  async isPendingHead(entry:JazzNoteOutboxRecord):Promise<boolean>{
+    const accountBoard=accountBoardKey(entry)
+    const rows=(await this.engine.list<JazzNoteOutboxRecord>("jazz_note_outbox",{
+      index:"by-account-board",range:{lower:accountBoard,upper:accountBoard},
+    })).filter(row=>row.entityId===entry.entityId).sort(compareEntries)
+    return !!rows[0]&&samePendingEntry(rows[0],entry)
+  }
 
   /**
    * Resolve precisely one previously reviewed conflict in one IDB transaction.
