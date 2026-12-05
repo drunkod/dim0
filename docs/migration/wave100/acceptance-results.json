@@ -1,0 +1,153 @@
+{
+  "base": "40a498f1fea3e316e6da3785035368306d31316b",
+  "topicHead": "b8ffe1668a2b5ac4d99f2639580b8d4a35e9ea9c",
+  "verifiedWorkersThisBranch": 6,
+  "rejectedWorkers": 1,
+  "uniqueFilesThisBranch": 8,
+  "totalVerifiedWorkers": 12,
+  "totalLaunches": 13,
+  "totalUniqueFiles": 13,
+  "exits": {
+    "server": 0,
+    "helium-final": 0,
+    "helium": 1
+  },
+  "serverTestsPassed": 12,
+  "topicTests": 20,
+  "initialActivityFailure": {
+    "reason": "legitimate initial unknown/0 poll counted before first active",
+    "observations": [
+      {
+        "status": "unknown",
+        "active_count": 0
+      },
+      {
+        "status": "active",
+        "active_count": 1
+      },
+      {
+        "status": "active",
+        "active_count": 1
+      },
+      {
+        "status": "recent",
+        "active_count": 0
+      },
+      {
+        "status": "recent",
+        "active_count": 0
+      },
+      {
+        "status": "recent",
+        "active_count": 0
+      }
+    ],
+    "stages": [
+      {
+        "stage": "admitted-and-committed-ack-held",
+        "version": 1,
+        "revoked": false,
+        "leases": 1,
+        "pending": 0,
+        "receipts": 0
+      },
+      {
+        "stage": "disconnect-pending",
+        "version": 1,
+        "revoked": false,
+        "leases": 1,
+        "pending": 1,
+        "receipts": 0
+      },
+      {
+        "stage": "release-held-ack",
+        "version": 1,
+        "revoked": false,
+        "leases": 1,
+        "pending": 1,
+        "receipts": 0
+      },
+      {
+        "stage": "confirmed-revoked-after-settlement",
+        "version": 2,
+        "revoked": true,
+        "leases": 0,
+        "pending": 0,
+        "receipts": 1
+      }
+    ],
+    "exit": 1
+  },
+  "finalActivity": {
+    "counts": [
+      1,
+      0
+    ],
+    "disconnectStatus": 200,
+    "grantVersion": 2,
+    "stages": [
+      {
+        "stage": "admitted-and-committed-ack-held",
+        "version": 1,
+        "revoked": false,
+        "leases": 1,
+        "pending": 0,
+        "receipts": 0
+      },
+      {
+        "stage": "disconnect-pending",
+        "version": 1,
+        "revoked": false,
+        "leases": 1,
+        "pending": 1,
+        "receipts": 0
+      },
+      {
+        "stage": "release-held-ack",
+        "version": 1,
+        "revoked": false,
+        "leases": 1,
+        "pending": 1,
+        "receipts": 0
+      },
+      {
+        "stage": "confirmed-revoked-after-settlement",
+        "version": 2,
+        "revoked": true,
+        "leases": 0,
+        "pending": 0,
+        "receipts": 1
+      }
+    ],
+    "oldPendingWriteStatus": 401,
+    "oldRevokedWriteStatus": 401,
+    "oldGrantStillDenied": true,
+    "explicitNewGrant": true,
+    "inventoryCount": 1,
+    "controlQuiet": true,
+    "draftPreserved": true,
+    "activeNeverReappeared": true,
+    "pollAfterExit": 0,
+    "actualStatus": true,
+    "controlPolls": 8,
+    "observerPolls": 7
+  },
+  "canonical": {
+    "version": 1,
+    "body": "Wave100 durable held write",
+    "exactIndependentSdkRead": true
+  },
+  "workspacePackagesResolvedToCandidate": true,
+  "productionChanged": false,
+  "cleanInstall": false,
+  "hostedJob": "Native browser (wave100-activity-revoke)",
+  "hostedQualification": false,
+  "evidenceSha256": {
+    "helium.log": "bafa9a3e0fa5ae52e89f5317eb4bfe45873f474576ad07f1b07de8bcd90b5dd2",
+    "server.log": "bf6f3e5998f817aba9c086d4ee0afb577308c3c147c2d02f9e000f52e222ccb2",
+    "helium-final.log": "f3b37a48ba2711b2830cc3a616669a11d03addea9bc8ab1636f714ead7380755",
+    "helium/wave100-revoke-failure.json": "ee4d0e7f31ed6ae61e5f5ec1d4d9c859bb81a648b5d7d19004a70fc988c6f502",
+    "helium-final/diagnostics/wave100-revoke-result.json": "0348eaa7b46dfc01f49f7ddeee58729001d38b4e697bfbfd7685e26b6c993813",
+    "helium-final/diagnostics/wave100-revoke-drained.png": "4045a38b8ba426b750bc6a082c2d73dd5cd11fb41ddbf47ddb1ad840621f83b5"
+  }
+}

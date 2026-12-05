@@ -1,0 +1,7 @@
+# Wave 100 exact implementation packet 07
+Pinned base: 40a498f1fea3e316e6da3785035368306d31316b. Issue: https://github.com/drunkod/dim0/issues/60
+Contract and acceptance: Actual old-token write attempts during pending and after confirmed revocation use distinct new synthetic entity IDs; expect HTTP401. Explicit fresh OAuth client/consent, verify original grant remains revoked and new grant version1, old token still denied after reconnect; new SDK lists exact single committed entity and gets same v1 writer/body/ID; no duplicate, no old denied IDs. No bearer logged.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/60; Wave55 denied write; Wave99 independent MCP; private-mcp-reconnect-grant tests
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave100-drain-hr28e6uv/worker-07/expected/integrations/patchboard/apps/web/test/helpers/wave100-revoke-reader.mjs integrations/patchboard/apps/web/test/helpers/wave100-revoke-reader.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

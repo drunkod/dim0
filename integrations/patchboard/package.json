@@ -87,6 +87,7 @@
     "test:native:wave61-restoration-model-settings": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave61-restoration-model-settings",
     "test:native:wave74-nested-revision": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave74-nested-revision",
     "test:native:wave75-managed-model": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave75-managed-model",
+    "test:native:wave100-activity-revoke": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave100-activity-revoke",
     "test:native:wave81-activity": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave81-activity",
     "test:native:wave80-observation": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave80-observation",
     "test:native:wave79-service-run": "pnpm --filter @patchboard/web exec node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --wave79-service-run",

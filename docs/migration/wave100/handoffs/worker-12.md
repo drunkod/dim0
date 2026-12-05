@@ -1,0 +1,4 @@
+# Wave100 exact activity trace correction
+Issue https://github.com/drunkod/dim0/issues/60. Base 40a498f1fea3e316e6da3785035368306d31316b, verified worker06. Actual first Helium trace unknown0, active1, active1, recent0, recent0, recent0; admission/lease/pending/revoke checks all passed. Keep pre-admission polls and require all be unknown0, first active through terminal exactly 1→0, never >1 or later active. No acceptance removed. Put synthetic result/failure and screenshot in diagnostics/ for existing hosted artifact upload. Execute only:
+cp /Users/test/work/wave100-drain-hr28e6uv/worker-12/expected/integrations/patchboard/apps/web/test/helpers/wave100-revoke-proof.mjs integrations/patchboard/apps/web/test/helpers/wave100-revoke-proof.mjs
+Stop. No other commands, tests, builds, dependencies, editing, research, Git or delegation. If copy fails report error.
