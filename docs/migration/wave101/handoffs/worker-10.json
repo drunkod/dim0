@@ -1,0 +1,14 @@
+{
+  "task_id": "wave101-10",
+  "base_revision": "d8b9f9da5e6d41a5554e8259b864d1c9d7dfb097",
+  "files": [
+    {
+      "path": "docs/migration/wave101/activity-delivery-boundary.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "45a6f24208a1924f880a3dc8e9dbb495f650906088c07f8c9757e694ca0004e7",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

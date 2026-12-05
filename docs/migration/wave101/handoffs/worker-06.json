@@ -1,0 +1,14 @@
+{
+  "task_id": "wave101-06",
+  "base_revision": "d8b9f9da5e6d41a5554e8259b864d1c9d7dfb097",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave101-cross-adapter-restore.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "ddfead54d29e783ea6c7243ae07a93392943efcf1718899d554da75ca697e5d5",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

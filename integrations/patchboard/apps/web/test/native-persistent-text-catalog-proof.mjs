@@ -124,6 +124,8 @@ import {offlineTripleProof} from "./helpers/wave98-triple-proof.mjs";
 import {offlineCrossNoteProof} from "./helpers/wave99-cross-note-proof.mjs";
 import {externalOverlapProof} from "./helpers/wave99-external-overlap-proof.mjs";
 import {externalRevokeProof} from "./helpers/wave100-revoke-proof.mjs";
+import {folderGeometryProof} from "./helpers/wave101-folder-geometry-proof.mjs";
+import {crossAdapterRestoreProof} from "./helpers/wave101-cross-adapter-restore.mjs";
 import {nativeCodeResultProof} from "./helpers/wave98-code-result-proof.mjs";
 import {openCodeResultReader} from "./helpers/wave98-code-result-reader.mjs";
 import {offlinePositionProof} from "./helpers/offline-position-proof.mjs";
@@ -190,13 +192,17 @@ const wave98All=process.argv.includes("--wave98-closeout");
 const wave98Triple=wave98All||process.argv.includes("--wave98-triple");
 const wave98Code=wave98All||process.argv.includes("--wave98-code-result");
 const wave98=wave98Triple||wave98Code;
+const wave101All=process.argv.includes("--wave101-closeout");
+const wave101Folder=wave101All||process.argv.includes("--wave101-folder-geometry");
+const wave101Revision=wave101All||process.argv.includes("--wave101-cross-restore");
+const wave101=wave101Folder||wave101Revision;
 const wave100Revoke=process.argv.includes("--wave100-activity-revoke");
 const wave99All=process.argv.includes("--wave99-closeout");
 const wave99Adoption=wave99All||process.argv.includes("--wave99-move-body");
 const wave99Recovery=wave99All||process.argv.includes("--wave99-cross-note");
 const wave99Activity=wave99All||process.argv.includes("--wave99-overlap");
 const wave99=wave99Adoption||wave99Recovery||wave99Activity;
-const wave89Continuity=wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
+const wave89Continuity=wave101||wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -301,7 +307,9 @@ function rawBackend(path,requestHost){
 async function startBackend(enabled=backendMode,sharing=sharingMode,mcp=mcpMode){
   backendMode=enabled;sharingMode=sharing;mcpMode=mcp;
   const profile={PATCHBOARD_PRIVATE_ROOT:storeRoot,PATCHBOARD_PERSISTENT_TEXT_CATALOG:enabled,PATCHBOARD_PERSISTENT_FILTERED_SHARING:sharing,PATCHBOARD_PERSISTENT_MCP_TABLE_CREATE:mcp,PATCHBOARD_PERSISTENT_NATIVE_ROW_EDITING:rowEditing&&enabled==="1"?"1":"0"};
-  backend=wave99Activity||wave100Revoke
+  backend=wave101Revision
+    ?launch(process.execPath,["--import","tsx","test/helpers/wave101-revision-private-demo.ts"],join(patchboard,"apps/server"),{...profile,DIM0_WAVE101_REVISION_FIXTURE:"1"})
+    :wave99Activity||wave100Revoke
     ?launch(process.execPath,["--import","tsx","test/helpers/wave99-activity-private-demo.ts"],join(patchboard,"apps/server"),{...profile,DIM0_WAVE99_ACTIVITY_FIXTURE:"1"})
     :wave94Activity
     ?launch(process.execPath,["--import","tsx","test/helpers/wave94-activity-private-demo.ts"],join(patchboard,"apps/server"),{...profile,DIM0_WAVE94_ACTIVITY_FIXTURE:"1"})
@@ -1567,7 +1575,23 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave100Revoke){
+    if(wave101){
+      if(wave101Folder){
+        assert.ok(helium,"Wave101 folder geometry requires installed Helium");
+        stage="Wave101 installed folder-relative geometry";
+        await navigateStyled(owner.page,origin+"/boards");
+        const boardTitle="Wave101 folder geometry";
+        const created=await api(owner.page,"boards",{title:boardTitle});assert.equal(created.status,201);
+        owner.offlineCdp=undefined;
+        await folderGeometryProof({owner,viewer:await account("Wave101 geometry Viewer"),board:created.body.board_id,boardTitle,origin,api,authorize,connect,success,save,evidence,restartOwner:offline=>restartOwnerProfile(owner,offline)});
+      }
+      if(wave101Revision){
+        stage="Wave101 native to MCP nested restoration replay";
+        await navigateStyled(owner.page,origin+"/boards");
+        const created=await api(owner.page,"boards",{title:"Wave101 cross-adapter revision"});assert.equal(created.status,201);
+        await crossAdapterRestoreProof({owner,viewer:await account("Wave101 revision Viewer"),board:created.body.board_id,origin,api,authorize,connect,success,save,root});
+      }
+    }else if(wave100Revoke){
       stage="Wave100 independent OAuth disconnect drain and reconnect";
       await navigateStyled(owner.page,origin+"/boards");
       const created=await api(owner.page,"boards",{title:"Wave100 revoke drain"});assert.equal(created.status,201);

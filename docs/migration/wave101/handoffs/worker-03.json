@@ -1,0 +1,28 @@
+{
+  "task_id": "wave101-03",
+  "base_revision": "d8b9f9da5e6d41a5554e8259b864d1c9d7dfb097",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-conflicts.ts",
+      "operation": "replace",
+      "baseline_sha256": "7c38cf1f241d4546f95d69a8239ba6606be636979892ef8f4d8368e224579486",
+      "expected_sha256": "97d4260721c821274e5493d6a09313b6da910076b949929617f3cdccc81f5b09",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx",
+      "operation": "replace",
+      "baseline_sha256": "088403357b6d66e53bd57172b45bc2e2399b63792ce3e9eaa5a3ea0039e2248f",
+      "expected_sha256": "7b586a7e9ce11ac4508b0eeb8a073135951de5b9eaf4b1dba8f3834c26c4b1f7",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/i18n/locales/ru.json",
+      "operation": "replace",
+      "baseline_sha256": "e712257365242379a95f3675f28a52818672bea2ef545a44de00a12a98413361",
+      "expected_sha256": "173a1cca60cfd84353a2cf1f317709dd69daea90488840876f65e63d1e0a1e8b",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
