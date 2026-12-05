@@ -1,0 +1,7 @@
+# Wave 102 exact implementation packet 03
+Pinned base: dcd01b26dbaf76b43bda36ffb0e54706a0a0bc9d. Issue: https://github.com/drunkod/dim0/issues/57
+Contract and acceptance: Publish conditional/private/service capability inventory with exact registration/gates, evidence and unresolved product decisions; include preview_link as a discovered conditional tool. No new tool exposure or credentials. Verify standard/QA/persistent profile distinctions rather than declaring full parity.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/57; Wave44/95/98 evidence; jazz-board-assistant.tsx, jazz-memory.ts, jazz-trading-tool.ts, typed-data-tools.ts, jazz-web-services.ts, jazz-code-services.ts, private-mcp.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave103-docs-q41ocreu/worker-03/expected/docs/mcp/conditional-parity-inventory.md docs/mcp/conditional-parity-inventory.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

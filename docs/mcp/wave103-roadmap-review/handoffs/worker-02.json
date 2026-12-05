@@ -1,0 +1,14 @@
+{
+  "task_id": "wave103-02",
+  "base_revision": "dcd01b26dbaf76b43bda36ffb0e54706a0a0bc9d",
+  "files": [
+    {
+      "path": "docs/mcp/current-parity-inventory.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "15ae1abf1a997ba101f12b8e751be2cf8889057cefe124ff48ac435d1d8cd850",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

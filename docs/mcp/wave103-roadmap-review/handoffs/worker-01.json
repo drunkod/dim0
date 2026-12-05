@@ -1,0 +1,28 @@
+{
+  "task_id": "wave103-01",
+  "base_revision": "dcd01b26dbaf76b43bda36ffb0e54706a0a0bc9d",
+  "files": [
+    {
+      "path": "docs/roadmap.md",
+      "operation": "replace",
+      "baseline_sha256": "0192501dd703413a8316f5b58e231774c139f761bfe311d452c713a3bd51e1e8",
+      "expected_sha256": "9885abc3c64613550992fe4b412ec7b231784c458c5c73b00b02fd269a6a11a0",
+      "mode": "0644"
+    },
+    {
+      "path": "docs/mcp/chat-capability-parity.md",
+      "operation": "replace",
+      "baseline_sha256": "64c948db7625a704eef851cd718f3c0a8decccf0cf6e233757863195ba92646b",
+      "expected_sha256": "7b2f779bcf1edd125c830d71fefd46f2b74318b2cdde036a70b71c3e7bcc5211",
+      "mode": "0644"
+    },
+    {
+      "path": "docs/mcp/native-assistant-mcp-control-sprint.md",
+      "operation": "replace",
+      "baseline_sha256": "21e49e59c9469455818966ff923177451d15645cdc785df3ed4a2c6780cdc4f6",
+      "expected_sha256": "93b055cb3231d46ece45b923c75e028bc54b24b61c5bf0d70e6a55c9aad0ffd6",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

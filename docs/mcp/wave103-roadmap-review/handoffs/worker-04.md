@@ -1,0 +1,7 @@
+# Wave 102 exact implementation packet 04
+Pinned base: dcd01b26dbaf76b43bda36ffb0e54706a0a0bc9d. Issue: https://github.com/drunkod/dim0/issues/59
+Contract and acceptance: Record actual disposable model readiness blocker from verified boolean-only installed UI evidence, and exact future real provider edit/readback protocol. No key exposure, no inference, no model substitution, no #57/#59 closure. The architect already ran readiness; only reproduce exact doc.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/59; https://github.com/drunkod/dim0/issues/57; Wave103 installed readiness evidence; current Model settings
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave103-docs-q41ocreu/worker-04/expected/docs/mcp/live-provider-acceptance.md docs/mcp/live-provider-acceptance.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

@@ -1,0 +1,134 @@
+{
+  "base": "dcd01b26dbaf76b43bda36ffb0e54706a0a0bc9d",
+  "reviewedMain": "bd7aff63fe1e939ad29f0b6f4763d9bbc6704079",
+  "workers": [
+    {
+      "worker": "worker-01",
+      "exit": 0,
+      "files": 3,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave103-01",
+        "base_revision": "dcd01b26dbaf76b43bda36ffb0e54706a0a0bc9d",
+        "files": [
+          {
+            "path": "docs/roadmap.md",
+            "operation": "replace",
+            "baseline_sha256": "0192501dd703413a8316f5b58e231774c139f761bfe311d452c713a3bd51e1e8",
+            "expected_sha256": "9885abc3c64613550992fe4b412ec7b231784c458c5c73b00b02fd269a6a11a0",
+            "mode": "0644"
+          },
+          {
+            "path": "docs/mcp/chat-capability-parity.md",
+            "operation": "replace",
+            "baseline_sha256": "64c948db7625a704eef851cd718f3c0a8decccf0cf6e233757863195ba92646b",
+            "expected_sha256": "7b2f779bcf1edd125c830d71fefd46f2b74318b2cdde036a70b71c3e7bcc5211",
+            "mode": "0644"
+          },
+          {
+            "path": "docs/mcp/native-assistant-mcp-control-sprint.md",
+            "operation": "replace",
+            "baseline_sha256": "21e49e59c9469455818966ff923177451d15645cdc785df3ed4a2c6780cdc4f6",
+            "expected_sha256": "93b055cb3231d46ece45b923c75e028bc54b24b61c5bf0d70e6a55c9aad0ffd6",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-02",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave103-02",
+        "base_revision": "dcd01b26dbaf76b43bda36ffb0e54706a0a0bc9d",
+        "files": [
+          {
+            "path": "docs/mcp/current-parity-inventory.md",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "15ae1abf1a997ba101f12b8e751be2cf8889057cefe124ff48ac435d1d8cd850",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-03",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave103-03",
+        "base_revision": "dcd01b26dbaf76b43bda36ffb0e54706a0a0bc9d",
+        "files": [
+          {
+            "path": "docs/mcp/conditional-parity-inventory.md",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "e7ee59c9ec926384485ab30cf2d63c92793083a90f0ef7955322f1e1fe82eb95",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-04",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave103-04",
+        "base_revision": "dcd01b26dbaf76b43bda36ffb0e54706a0a0bc9d",
+        "files": [
+          {
+            "path": "docs/mcp/live-provider-acceptance.md",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "eb61d2a3fa86dd304284b0501f2129a697cd637792ffdd4b46ce3b54de260c62",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    }
+  ],
+  "uniqueFiles": 6,
+  "standardPeers": 27,
+  "providerReadiness": {
+    "managedOptions": 0,
+    "managedSelected": false,
+    "openai": {
+      "modelPresent": false,
+      "keyPresent": false
+    },
+    "openrouter": {
+      "modelPresent": false,
+      "keyPresent": false
+    },
+    "externalNetworkRestricted": true,
+    "liveInference": false,
+    "configured": false,
+    "managedUnavailable": true,
+    "status": "blocked-no-configured-provider"
+  },
+  "providerEvidenceSha256": "f09a32bf9759ad7cfc44f9381bce2cabb6eccab13e5be290db679229e722e736",
+  "liveInference": false,
+  "newBrowserDiscoveryRun": false
+}

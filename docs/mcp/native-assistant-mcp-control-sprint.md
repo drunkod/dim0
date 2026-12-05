@@ -1,5 +1,8 @@
 # Native assistant recovery and experimental external MCP control
 
+> **Historical planning record — December 1, 2026.** The status, source anchors, examples and proposed acceptance below describe the pinned 9e56d47d baseline, not current main. Native Jazz assistant restoration and the original #60 M0/M1 experiment have since been delivered in bounded scope. See the [active roadmap](../roadmap.md), [current paired inventory](current-parity-inventory.md), [conditional inventory](conditional-parity-inventory.md) and [remaining live-provider gate](live-provider-acceptance.md). Do not interpret old checkboxes as current work assignments.
+
+
 **Status:** proposed sprint handoff, not implemented. Baseline: main 9e56d47d, 2026-12-01. Tasks: [#59](https://github.com/drunkod/dim0/issues/59) and [#60](https://github.com/drunkod/dim0/issues/60); umbrella [#57](https://github.com/drunkod/dim0/issues/57). Historical audit and source provenance: [capability parity roadmap](./chat-capability-parity.md).
 
 ## Sprint implementation handoff — 2026-12-01

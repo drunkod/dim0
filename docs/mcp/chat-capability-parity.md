@@ -1,5 +1,8 @@
 # Native AI chat ↔ external MCP: capability parity roadmap
 
+> **Historical planning record — December 1, 2026.** The status, source anchors, examples and proposed acceptance below describe the pinned 9e56d47d baseline, not current main. Native Jazz assistant restoration and the original #60 M0/M1 experiment have since been delivered in bounded scope. See the [active roadmap](../roadmap.md), [current paired inventory](current-parity-inventory.md), [conditional inventory](conditional-parity-inventory.md) and [remaining live-provider gate](live-provider-acceptance.md). Do not interpret old checkboxes as current work assignments.
+
+
 **Status:** proposed strategic workstream; implementation and full audit pending. **Tracking:** [#57](https://github.com/drunkod/dim0/issues/57). **Baseline:** [`9e56d47d`](https://github.com/drunkod/dim0/commit/9e56d47dd25f2d3b53ba4311e844ad832439940f) (main, 2026-12-01). Local source tree matched that commit. CodeGraph 1.6.2: 1,584 indexed files, 24,450 nodes, 60,858 edges, complete index, zero pending references/changes. This document records a targeted source investigation and a plan for the comprehensive audit; it is not an end-to-end acceptance report.
 
 ## 1. Product north star
