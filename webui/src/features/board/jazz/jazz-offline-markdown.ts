@@ -227,17 +227,21 @@ export async function saveOfflineMarkdown(record:JazzBoardReplicaRecord,scope:Re
   const entity=saved.snapshot.entities.find(candidate=>candidate.id===entityId)
   const displayed=record.snapshot.entities.find(candidate=>candidate.id===entityId)
   const predecessors=titleDraftPredecessors(appendAfter)
+  const parent=entity&&offlineGeometryParent(entity,saved.snapshot),displayParent=displayed&&offlineGeometryParent(displayed,record.snapshot)
+  const folderBody=appendAfter!==undefined&&typeof parent==="string"
   if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineMarkdown(entity)||
     appendAfter!==undefined&&(saved.snapshot.public_read===true||record.snapshot.public_read===true||
-      !eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||!eligibleOfflinePosition(entity)||!eligibleOfflinePosition(displayed)||
+      !eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||parent===undefined||parent!==displayParent||
+      !eligibleOfflinePosition(entity,saved.snapshot)||!eligibleOfflinePosition(displayed,record.snapshot)||
       readOfflineNoteBody(entity.payload)!==readOfflineNoteBody(displayed.payload)||
-      predecessors.some(row=>"size" in row.patch)&&(!eligibleOfflineSize(entity)||!eligibleOfflineSize(displayed))||
-      predecessors.length>0&&!(canAppendBodyAfterPosition(scope,entityId,entity.version,predecessors)||
+      predecessors.some(row=>"size" in row.patch)&&(!eligibleOfflineSize(entity,saved.snapshot)||!eligibleOfflineSize(displayed,record.snapshot))||
+      predecessors.length>0&&!(folderBody?canAppendFolderGeometry(scope,entityId,entity.version,parent,predecessors,"body"):
+        canAppendBodyAfterPosition(scope,entityId,entity.version,predecessors)||
         eligibleOfflineSize(entity)&&eligibleOfflineSize(displayed)&&canAppendBodyAfterSize(scope,entityId,entity.version,predecessors)))||
     markdown===readOfflineNoteBody(entity.payload))
     throw new Error("Offline Markdown draft is not eligible")
   return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:appendAfter===undefined?undefined:scope.subjectId,boardId:scope.boardId,entityId,
-    baseVersion:entity.version,requestId:crypto.randomUUID(),patch:{content_markdown:markdown},requireEmpty:true,appendAfter,beforeCommit:check})
+    baseVersion:entity.version,requestId:crypto.randomUUID(),patch:{content_markdown:markdown},requireEmpty:true,appendAfter,...(folderBody?{geometryParentId:parent}:{}),beforeCommit:check})
 }
 
 /** Save one eligible ordinary note position against the downloaded revision. */
@@ -258,6 +262,8 @@ export async function saveOfflinePosition(record:JazzBoardReplicaRecord,scope:Re
     parent===undefined||parent!==displayParent||
     parent!==null&&predecessors.length>0&&!canAppendFolderGeometry(scope,entityId,entity.version,parent,predecessors,"position")||
     old.x!==shown.x||old.y!==shown.y||old.x===position.x&&old.y===position.y||
+    parent!==null&&predecessors.some(row=>"content_markdown" in row.patch)&&
+      (!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||readOfflineNoteBody(entity.payload)!==readOfflineNoteBody(displayed.payload))||
     predecessors.some(row=>"size" in row.patch)&&(!eligibleOfflineSize(entity,saved.snapshot)||!eligibleOfflineSize(displayed,record.snapshot))||
     parent===null&&appendAfter!==undefined&&predecessors.length>0&&(!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
       !canAppendPositionDraft(scope,entityId,entity.version,predecessors)))

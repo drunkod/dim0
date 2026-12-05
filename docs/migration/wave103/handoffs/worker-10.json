@@ -1,0 +1,28 @@
+{
+  "task_id": "wave103-10",
+  "base_revision": "9b917c99f44f1f3f13b217fc68692538a9dcc731",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave103-folder-body-move-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "7d37f514a5a201d36644f639ba0ea7f63aa629a0313aec5b5a3a57efc5ac8acf",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave103-provider-readiness.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "402ba3d1ad637b7dfc937cee013546cd0277623c10da89389cb16db458167d63",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "239081d73530af0ff34f26c0c609333862542ae18ee476bb26fb1640f470024c",
+      "expected_sha256": "426b445f50c35279f182560fdd41472b352bea62609cc63b9d39cfaced90e1a3",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

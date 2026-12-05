@@ -8,7 +8,7 @@ import { eligibleOfflineTitle,readOfflineNoteTitle,readOfflineNoteBody,eligibleO
 import type { ReplicaScope } from "./jazz-offline-replica"
 
 type TextValues={title:string;body:string}
-type ReviewedVersion=TextValues&{version:number;updatedBy:string}
+type ReviewedVersion=TextValues&{version:number;updatedBy:string;parentId?:string|null}
 export type OfflineTextConflictReview={
   scope:ReplicaScope
   entry:JazzNoteOutboxRecord
@@ -30,7 +30,8 @@ async function verified(scope:ReplicaScope,active:()=>boolean):Promise<void>{
 
 /** Review only the current authenticated canonical version. Never use the downloaded snapshot. */
 export async function reviewOfflineTextConflict(scope:ReplicaScope,entry:JazzNoteOutboxRecord,active:()=>boolean=()=>true):Promise<OfflineTextConflictReview>{
-  if(entry.state!=="conflict"||entry.mixedAfter!==undefined||entry.boardId!==scope.boardId||entry.accountId!==scope.accountId||
+  const folder=isFolderGeometryDraft(entry)
+  if(folder&&!validFolderGeometryDraft(entry)||entry.state!=="conflict"||entry.mixedAfter!==undefined||entry.boardId!==scope.boardId||entry.accountId!==scope.accountId||
     (strictTextDraft(entry)?entry.subjectId!==scope.subjectId:entry.subjectId!==undefined&&entry.subjectId!==scope.subjectId)||
     !validConflictTextPatch(entry.patch)||isReviewedTextDraft(entry)&&!validReviewedTextDraft(entry))throw unavailable()
   await verified(scope,active)
@@ -48,10 +49,12 @@ export async function reviewOfflineTextConflict(scope:ReplicaScope,entry:JazzNot
     typeof row.updatedBy!=="string"||!row.updatedBy||!eligibleOfflineTitle(row))throw unavailable()
   const title=readOfflineNoteTitle(row.payload),body=readOfflineNoteBody(row.payload)
   if(title===null||body.length>16000)throw unavailable()
-  const current={version:row.version,updatedBy:row.updatedBy,title,body}
+  const currentParent=folder?offlineGeometryParent(row,board):undefined
+  if(folder&&(currentParent===undefined||!eligibleOfflinePosition(row,board)))throw unavailable()
+  const current={version:row.version,updatedBy:row.updatedBy,title,body,...(folder?{parentId:currentParent}:{})}
   const proposed={title:"label_markdown" in entry.patch?entry.patch.label_markdown:title,
     body:"content_markdown" in entry.patch?entry.patch.content_markdown:body}
-  return {scope:{...scope},entry:structuredClone(entry),current,proposed,canApply:proposed.title!==title||proposed.body!==body}
+  return {scope:{...scope},entry:structuredClone(entry),current,proposed,canApply:(proposed.title!==title||proposed.body!==body)&&(!folder||currentParent===entry.geometryParentId&&entry.geometryStale===true)}
 }
 
 /** An explicit decision replaces or clears one exact conflict, not a pending request.
@@ -62,7 +65,7 @@ export async function resolveOfflineTextConflict(scope:ReplicaScope,review:Offli
   if(!sameScope(scope,review.scope)||decision!=="keep-current"&&decision!=="apply-draft")throw unavailable()
   const fresh=await reviewOfflineTextConflict(scope,review.entry,active)
   if(fresh.current.version!==review.current.version||fresh.current.title!==review.current.title||
-    fresh.current.body!==review.current.body||fresh.current.updatedBy!==review.current.updatedBy||
+    fresh.current.body!==review.current.body||fresh.current.updatedBy!==review.current.updatedBy||fresh.current.parentId!==review.current.parentId||
     fresh.proposed.title!==review.proposed.title||fresh.proposed.body!==review.proposed.body||
     decision==="apply-draft"&&!fresh.canApply)throw unavailable()
   const {engine}=await getLocalStores()
@@ -222,13 +225,15 @@ export async function reviewOfflineMixedConflict(scope:ReplicaScope,entries:read
   const currentParent=folder?offlineGeometryParent(row,board):undefined
   if(folder&&currentParent===undefined)throw unavailable()
   const title=readOfflineNoteTitle(row.payload),body=readOfflineNoteBody(row.payload),position=readOfflineNotePosition(row.payload),size=readOfflineNoteSize(row.payload)
-  const hasMove=saved.some(entry=>"position" in entry.patch)
-  // When geometry is pending, show exactly those pending fields. For a
-  // text-only suffix retain the previous text/geometry review context.
+  const hasMove=saved.some(entry=>"position" in entry.patch),hasBody=saved.some(entry=>"content_markdown" in entry.patch)
+  // Show exactly the pending fields of a folder pair/suffix. In particular,
+  // a body-only suffix must not suggest reapplying its acknowledged move.
+  // Keep the older root pair/triple review context unchanged.
   const triple=saved.some(entry=>entry.mixedThird===true)
-  const resize=saved.some(entry=>"size" in entry.patch)||!triple&&!hasMove&&saved.some(entry=>entry.mixedSize===true)
-  const move=hasMove||!triple&&!resize
-  if(!folder&&(title===null||body.length>16000)||!position||resize&&(!size||!eligibleOfflineSize(row,folder?board:undefined)))throw unavailable()
+  const resize=saved.some(entry=>"size" in entry.patch)||!folder&&!triple&&!hasMove&&saved.some(entry=>entry.mixedSize===true)
+  const move=hasMove||!folder&&!triple&&!resize
+  if((!folder||hasBody)&&(title===null||body.length>16000||!eligibleOfflineTitle(row))||!position||
+    resize&&(!size||!eligibleOfflineSize(row,folder?board:undefined)))throw unavailable()
   const exact=await outbox.readMixedConflict(scope,saved)
   localGuard(scope,active)
   const values:MixedValues={title:title??"",body,...(move?{position}:{}),...(resize?{size:size!}:{})}

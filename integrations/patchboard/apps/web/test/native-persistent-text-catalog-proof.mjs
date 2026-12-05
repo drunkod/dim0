@@ -126,6 +126,8 @@ import {externalOverlapProof} from "./helpers/wave99-external-overlap-proof.mjs"
 import {externalRevokeProof} from "./helpers/wave100-revoke-proof.mjs";
 import {folderGeometryProof} from "./helpers/wave101-folder-geometry-proof.mjs";
 import {folderPairProof} from "./helpers/wave102-folder-pair-proof.mjs";
+import {folderBodyMoveProof} from "./helpers/wave103-folder-body-move-proof.mjs";
+import {wave103ProviderReadiness} from "./helpers/wave103-provider-readiness.mjs";
 import {crossAdapterRestoreProof} from "./helpers/wave101-cross-adapter-restore.mjs";
 import {nativeCodeResultProof} from "./helpers/wave98-code-result-proof.mjs";
 import {openCodeResultReader} from "./helpers/wave98-code-result-reader.mjs";
@@ -193,6 +195,10 @@ const wave98All=process.argv.includes("--wave98-closeout");
 const wave98Triple=wave98All||process.argv.includes("--wave98-triple");
 const wave98Code=wave98All||process.argv.includes("--wave98-code-result");
 const wave98=wave98Triple||wave98Code;
+const wave103All=process.argv.includes("--wave103-closeout");
+const wave103BodyMove=wave103All||process.argv.includes("--wave103-folder-body-move");
+const wave103Provider=wave103All||process.argv.includes("--wave103-provider-readiness");
+const wave103=wave103BodyMove||wave103Provider;
 const wave102All=process.argv.includes("--wave102-closeout");
 const wave102Folder=wave102All||process.argv.includes("--wave102-folder-pair");
 const wave102Adoption=wave102All||process.argv.includes("--wave102-moved-bodies");
@@ -207,7 +213,7 @@ const wave99Adoption=wave99All||process.argv.includes("--wave99-move-body");
 const wave99Recovery=wave99All||process.argv.includes("--wave99-cross-note");
 const wave99Activity=wave99All||process.argv.includes("--wave99-overlap");
 const wave99=wave99Adoption||wave99Recovery||wave99Activity;
-const wave89Continuity=wave102||wave101||wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
+const wave89Continuity=wave103||wave102||wave101||wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -1580,7 +1586,23 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave102){
+    if(wave103){
+      assert.ok(helium,"Wave103 requires installed Helium");
+      if(wave103Provider){
+        stage="Wave103 disposable model readiness only";
+        await navigateStyled(owner.page,origin+"/boards");
+        const created=await api(owner.page,"boards",{title:"Wave103 provider readiness"});assert.equal(created.status,201);
+        await wave103ProviderReadiness({owner,board:created.body.board_id,origin,save});
+      }
+      if(wave103BodyMove){
+        stage="Wave103 installed folder body/move and competing title";
+        await navigateStyled(owner.page,origin+"/boards");
+        const boardTitle="Wave103 folder body/move";
+        const created=await api(owner.page,"boards",{title:boardTitle});assert.equal(created.status,201);
+        owner.offlineCdp=undefined;
+        await folderBodyMoveProof({owner,editor:await account("Wave103 geometry Editor"),viewer:await account("Wave103 geometry Viewer"),board:created.body.board_id,boardTitle,origin,api,authorize,connect,success,save,evidence,restartOwner:offline=>restartOwnerProfile(owner,offline)});
+      }
+    }else if(wave102){
       assert.ok(helium,"Wave102 requires installed Helium");
       if(wave102Folder){
         stage="Wave102 installed folder pair and competing reparent";

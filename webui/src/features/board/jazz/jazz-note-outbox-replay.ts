@@ -1,8 +1,8 @@
 import type { JazzNoteOutboxRecord } from "../persist/local/idb"
 import { currentJazzIdentity } from "./jazz-auth-client"
-import { supportedJazzNotePatchShape,strictTextDraft,isReviewedDraft,isReviewedGeometryDraft,isBoundGeometryDraft,validBoundGeometryDraft,validBoundBodyDraft,validReviewedDraft,reviewedGeometryReceiptId,isFolderGeometryDraft,validFolderGeometryDraft } from "./jazz-note-outbox"
+import { supportedJazzNotePatchShape,strictTextDraft,isReviewedDraft,isReviewedGeometryDraft,isBoundGeometryDraft,validBoundGeometryDraft,validBoundBodyDraft,validReviewedDraft,reviewedGeometryReceiptId,isFolderGeometryDraft,validFolderGeometryDraft,folderBodyReceiptIds } from "./jazz-note-outbox"
 import { readOfflineIdentity,sameOfflineIdentity } from "./jazz-offline-identity"
-import { eligibleOfflinePosition,eligibleOfflineSize,offlineGeometryParent } from "./jazz-offline-markdown"
+import { eligibleOfflinePosition,eligibleOfflineSize,eligibleOfflineTitle,offlineGeometryParent } from "./jazz-offline-markdown"
 import { JazzCanvasApiError,loadJazzCanvas,formatJazzCanvasEntity, patchJazzCanvasMarkdown, type JazzCanvasPatchReceipt } from "./jazz-canvas-api"
 
 /** Submit one immutable outbox entry through its matching Jazz operation. */
@@ -21,9 +21,12 @@ export async function submitJazzNoteOutboxEntry(entry: JazzNoteOutboxRecord): Pr
     return { kind: "markdown", record, receipt: record }
   }
   if (("label_markdown" in entry.patch || "content_markdown" in entry.patch) && strictTextDraft(entry)) {
+    const folderBody=isFolderGeometryDraft(entry)
     const verify = async () => {
+      const bound=()=>!folderBody||navigator.onLine&&sameOfflineIdentity({subjectId:entry.subjectId??"",accountId:entry.accountId},readOfflineIdentity())
+      if(!bound())throw new Error("Jazz folder body identity or network changed")
       const identity = await currentJazzIdentity()
-      if (!entry.subjectId || identity?.id !== entry.subjectId || identity.accountId !== entry.accountId)
+      if (!bound()||!entry.subjectId || identity?.id !== entry.subjectId || identity.accountId !== entry.accountId)
         throw new Error("Jazz title draft identity changed")
     }
     await verify()
@@ -37,6 +40,17 @@ export async function submitJazzNoteOutboxEntry(entry: JazzNoteOutboxRecord): Pr
     if(!navigator.onLine)throw new Error("Title draft is offline")
     if(board.board_id!==entry.boardId||board.public_read===true||!(board.role==="owner"||board.role==="member"))
       throw new JazzCanvasApiError(403,"title draft replay")
+    if(folderBody){
+      const matches=board.entities.filter(row=>row.id===entry.entityId),row=matches[0]
+      if(matches.length>1)throw new Error("Jazz folder body scope mismatch")
+      // A newer row may have already committed the original request. Preserve
+      // receipt-first replay; at the exact base version validate original scope.
+      if(row&&row.version===entry.expectedVersion&&
+        (row.boardId!==entry.boardId||row.payload.id!==entry.entityId||row.payload.graphUid!==entry.boardId||
+          row.payload.version!==row.version||offlineGeometryParent(row,board)!==entry.geometryParentId||
+          !eligibleOfflineTitle(row)||!eligibleOfflinePosition(row,board)))
+        throw new JazzCanvasApiError(409,"folder body changed")
+    }
     const record = await patchJazzCanvasMarkdown(entry.boardId, entry.entityId, entry.expectedVersion,
       entry.requestId, entry.patch, entry.accountId)
     await verify()
@@ -48,6 +62,12 @@ export async function submitJazzNoteOutboxEntry(entry: JazzNoteOutboxRecord): Pr
         ("content_markdown" in entry.patch && (record.payload.content as {markdown?:unknown}|undefined)?.markdown !== entry.patch.content_markdown) ||
         typeof record.receiptId !== "string" || !record.receiptId || typeof record.eventId !== "string" || !record.eventId ||
         typeof record.replayed !== "boolean") throw new Error("Jazz title receipt does not match the journal entry")
+    if(folderBody){
+      const ids=await folderBodyReceiptIds(entry)
+      await verify()
+      if(record.receiptId!==ids.receiptId||record.eventId!==ids.eventId||record.payload.parentId!==entry.geometryParentId)
+        throw new Error("Jazz folder body receipt does not match the journal entry")
+    }
     return { kind: "strict-text", record, receipt: record }
   }
   const input={entity_id:entry.entityId,expected_version:entry.expectedVersion,request_id:entry.requestId,patch:entry.patch}

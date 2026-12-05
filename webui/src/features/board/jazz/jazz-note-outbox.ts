@@ -45,16 +45,25 @@ export function validConflictGeometryPatch(patch:unknown):patch is JazzConflictG
   return false
 }
 export const isFolderGeometryDraft=(entry:JazzNoteOutboxRecord):boolean=>entry.geometryParentId!==undefined||entry.geometryStale!==undefined
-/** Folder geometry is bound to the original direct folder. Only a
- * same-parent position/size pair can carry mixed provenance. */
+/** geometryParentId binds the original direct folder for either geometry
+ * or an explicitly bound body. Existing move/resize records stay readable. */
+type FolderDraftKind="body"|"position"|"size"
+function folderPatchKind(patch:JazzNotePatch):FolderDraftKind|null{
+  return validConflictGeometryPatch(patch)?("position" in patch?"position":"size"):
+    validConflictTextPatch(patch)&&patchKeys(patch).join(",")==="content_markdown"?"body":null
+}
+function compatibleFolderKinds(a:FolderDraftKind|null,b:FolderDraftKind|null):boolean{
+  return a==="position"&&(b==="size"||b==="body")||b==="position"&&(a==="size"||a==="body")
+}
 export function validFolderGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
-  return typeof entry.geometryParentId==="string"&&!!entry.geometryParentId&&entry.geometryParentId.length<=256&&
-    entry.geometryParentId!==entry.entityId&&validConflictGeometryPatch(entry.patch)&&
-    boundDraftIdentity(entry,entry.entityId,entry.expectedVersion,entry)&&
+  const kind=folderPatchKind(entry.patch)
+  return kind!==null&&typeof entry.geometryParentId==="string"&&!!entry.geometryParentId&&entry.geometryParentId.length<=256&&
+    entry.geometryParentId!==entry.entityId&&boundDraftIdentity(entry,entry.entityId,entry.expectedVersion,entry)&&
     (entry.geometryStale===undefined||entry.geometryStale===true&&entry.state==="conflict")&&
-    entry.boundPosition===undefined&&entry.boundSize===undefined&&entry.boundBody===undefined&&
+    entry.boundPosition===undefined&&entry.boundSize===undefined&&(kind==="body"?entry.boundBody===true:entry.boundBody===undefined)&&
     entry.mixedThird===undefined&&(entry.mixedAfter===undefined?entry.mixedSize===undefined:
-      typeof entry.mixedAfter==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(entry.mixedAfter)&&entry.mixedAfter!==entry.requestId&&entry.mixedSize===true)&&
+      typeof entry.mixedAfter==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(entry.mixedAfter)&&entry.mixedAfter!==entry.requestId&&
+      (kind==="body"?entry.mixedSize===undefined:kind==="size"?entry.mixedSize===true:entry.mixedSize===undefined||entry.mixedSize===true))&&
     (entry.mixedStale===undefined||entry.mixedStale===true&&entry.geometryStale===true)&&
     (entry.reviewedFrom===undefined||typeof entry.reviewedFrom==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(entry.reviewedFrom)&&entry.reviewedFrom!==entry.requestId)
 }
@@ -70,13 +79,21 @@ export const validReviewedTextDraft=(entry:JazzNoteOutboxRecord):boolean=>validR
 
 /** The server's existing format batch receipt identity, scoped to the exact
  * immutable request (canvas-batch-command.ts / canvas-commit-identity.ts). */
-export async function reviewedGeometryReceiptId(entry:JazzNoteOutboxRecord):Promise<string>{
-  const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(
-    ["dim0:canvas-batch:receipt:v1",entry.boardId,entry.accountId,entry.requestId].join("\0")))).slice(0,16)
+async function receiptUuid(...parts:string[]):Promise<string>{
+  const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(parts.join("\0")))).slice(0,16)
   bytes[6]=(bytes[6]&0x0f)|0x50
   bytes[8]=(bytes[8]&0x3f)|0x80
   const h=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("")
   return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join("-")
+}
+
+export function reviewedGeometryReceiptId(entry:JazzNoteOutboxRecord):Promise<string>{
+  return receiptUuid("dim0:canvas-batch:receipt:v1",entry.boardId,entry.accountId,entry.requestId)
+}
+/** Match canvas-versioned-patch.ts receipt and event IDs for a folder body. */
+export async function folderBodyReceiptIds(entry:JazzNoteOutboxRecord):Promise<{receiptId:string;eventId:string}>{
+  const receiptId=await receiptUuid("dim0:canvas-patch:receipt:v1",entry.boardId,entry.accountId,entry.requestId)
+  return {receiptId,eventId:await receiptUuid("dim0:canvas-patch:event:v1",receiptId)}
 }
 
 /** Compare every persisted field relevant to the reviewed conflict. */
@@ -150,6 +167,7 @@ function ordinaryTitleDraft(scope:JazzNoteOutboxScope,entityId:string,version:nu
   return ordinaryBoundDraft(scope,entityId,version,entry)&&entry.mixedAfter===undefined&&titlePatch(entry)
 }
 export function validBoundBodyDraft(entry:JazzNoteOutboxRecord):boolean{
+  if(isFolderGeometryDraft(entry))return folderPatchKind(entry.patch)==="body"&&validFolderGeometryDraft(entry)
   return entry.boundBody===true&&entry.boundPosition===undefined&&entry.boundSize===undefined&&
     (entry.mixedSize===undefined||entry.mixedSize===true&&typeof entry.mixedAfter==="string"&&
       /^[A-Za-z0-9_-]{1,128}$/.test(entry.mixedAfter)&&entry.mixedAfter!==entry.requestId)&&
@@ -177,14 +195,14 @@ export function validBoundGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
   return validBoundPositionDraft(entry)||validBoundSizeDraft(entry)
 }
 /** Accept exactly one original unreviewed standalone folder save as
- * predecessor of the other geometry kind, from the unchanged downloaded
- * base. The transaction below independently checks the displayed bytes. */
+ * predecessor of a compatible move/body or move/resize pair, from the
+ * unchanged downloaded base. Exact predecessor CAS is transactional. */
 export function canAppendFolderGeometry(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,parentId:string,
-  rows:readonly JazzNoteOutboxRecord[],kind:"position"|"size"):boolean{
+  rows:readonly JazzNoteOutboxRecord[],kind:FolderDraftKind):boolean{
   const row=rows[0]
   return rows.length===1&&row.state==="pending"&&!isReviewedDraft(row)&&row.mixedAfter===undefined&&
     row.geometryParentId===parentId&&validFolderGeometryDraft(row)&&boundDraftIdentity(scope,entityId,baseVersion,row)&&
-    Number.isSafeInteger(baseVersion+2)&&!(kind in row.patch)
+    Number.isSafeInteger(baseVersion+2)&&compatibleFolderKinds(folderPatchKind(row.patch),kind)
 }
 function validFolderGeometryPair(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):boolean{
   if(rows.length!==2)return false
@@ -192,7 +210,8 @@ function validFolderGeometryPair(scope:JazzNoteOutboxScope,rows:readonly JazzNot
   return validFolderGeometryDraft(a)&&validFolderGeometryDraft(b)&&a.geometryParentId===b.geometryParentId&&
     a.mixedAfter===undefined&&b.mixedAfter===a.requestId&&a.requestId!==b.requestId&&
     boundDraftIdentity(scope,a.entityId,a.expectedVersion,a)&&boundDraftIdentity(scope,a.entityId,a.expectedVersion+1,b)&&
-    ("position" in a.patch)!==("position" in b.patch)&&isReviewedDraft(a)===isReviewedDraft(b)&&
+    compatibleFolderKinds(folderPatchKind(a.patch),folderPatchKind(b.patch))&&
+    (b.mixedSize===true)===("size" in a.patch||"size" in b.patch)&&isReviewedDraft(a)===isReviewedDraft(b)&&
     (!isReviewedDraft(a)||a.reviewedFrom!==b.reviewedFrom)&&
     rows.every(row=>row.reviewedFrom===undefined||rows.every(other=>other.requestId!==row.reviewedFrom))
 }
@@ -381,14 +400,15 @@ export class JazzNoteOutbox {
       throw new Error("Invalid Jazz Markdown patch")
     }
     const folderGeometry=input.geometryParentId!==undefined
-    if(folderGeometry&&(!validConflictGeometryPatch(input.patch)||typeof input.geometryParentId!=="string"||
+    const folderKind=folderGeometry?folderPatchKind(input.patch):null
+    if(folderGeometry&&(folderKind===null||typeof input.geometryParentId!=="string"||
       !input.geometryParentId||input.geometryParentId.length>256||input.geometryParentId===input.entityId||
       typeof input.subjectId!=="string"||!input.subjectId||input.subjectId.length>256||
       !Number.isSafeInteger(input.baseVersion)||input.baseVersion<1||!Number.isSafeInteger(input.baseVersion+1)||
       !/^[A-Za-z0-9_-]{1,128}$/.test(input.requestId)||input.requireEmpty!==true))
       throw new Error("Invalid folder geometry draft")
     const title = keys.includes("label_markdown")
-    const boundBody = keys[0]==="content_markdown"&&!title&&input.appendAfter!==undefined
+    const boundBody = keys[0]==="content_markdown"&&!title&&(folderGeometry||input.appendAfter!==undefined)
     if (title) {
       const markdown = (input.patch as {label_markdown:unknown}).label_markdown
       if (typeof input.subjectId !== "string" || !input.subjectId || input.subjectId.length > 256 ||
@@ -414,9 +434,9 @@ export class JazzNoteOutbox {
         const reviewed=titleDraftPredecessors(input.appendAfter)
         if(entityEntries.length!==reviewed.length||!entityEntries.every((row,index)=>samePendingEntry(row,reviewed[index]))||
           entityEntries.some(row=>row.requestId===input.requestId)||
-          entityEntries.length>0&&!canAppendFolderGeometry(input,input.entityId,input.baseVersion,input.geometryParentId!,entityEntries,keys[0]==="size"?"size":"position"))
+          entityEntries.length>0&&!canAppendFolderGeometry(input,input.entityId,input.baseVersion,input.geometryParentId!,entityEntries,folderKind!))
           throw new Error("Jazz folder geometry draft already exists or changed; reopen the note")
-        if(entityEntries.length){mixedAfter=entityEntries[0].requestId;mixedSize=true}
+        if(entityEntries.length){mixedAfter=entityEntries[0].requestId;mixedSize=folderKind==="size"||"size" in entityEntries[0].patch}
       }else if(input.appendAfter!==undefined){
         const reviewed=titleDraftPredecessors(input.appendAfter)
         const validGeometry=(keys[0]==="position"||keys[0]==="size")&&validConflictGeometryPatch(input.patch)&&
@@ -661,7 +681,9 @@ export class JazzNoteOutbox {
         id,accountBoard,accountId:scope.accountId,subjectId:scope.subjectId,boardId:scope.boardId,entityId:saved.entityId,
         expectedVersion:version,requestId:requestId!,patch:structuredClone(saved.patch),state:"pending",createdAt:Date.now(),
         reviewedFrom:saved.requestId,...(saved.geometryParentId===undefined?{}:{geometryParentId:saved.geometryParentId}),
+        ...(isFolderGeometryDraft(saved)&&saved.boundBody===true?{boundBody:true as const}:{}),
       }
+      if(isFolderGeometryDraft(replacement)&&!validFolderGeometryDraft(replacement))throw new Error("Invalid folder replacement")
       beforeCommit()
       await tx.put("jazz_note_outbox",replacement)
       await tx.delete("jazz_note_outbox",saved.id)
@@ -685,7 +707,12 @@ export class JazzNoteOutbox {
   }): Promise<void> {
     if(isReviewedDraft(entry)&&!validReviewedDraft(entry))throw new Error("Invalid reviewed draft")
     if(isFolderGeometryDraft(entry)&&!validFolderGeometryDraft(entry))throw new Error("Invalid folder geometry draft")
-    if((isFolderGeometryDraft(entry)||isReviewedGeometryDraft(entry)||isBoundGeometryDraft(entry))&&(receipt.receiptId!==await reviewedGeometryReceiptId(entry)||
+    if(isFolderGeometryDraft(entry)&&entry.boundBody===true){
+      const ids=await folderBodyReceiptIds(entry)
+      if(receipt.receiptId!==ids.receiptId||receipt.eventId!==ids.eventId||receipt.payload?.parentId!==entry.geometryParentId)
+        throw new Error("Jazz folder body receipt does not match the journal entry")
+    }
+    if((isFolderGeometryDraft(entry)&&entry.boundBody!==true||isReviewedGeometryDraft(entry)||isBoundGeometryDraft(entry))&&(receipt.receiptId!==await reviewedGeometryReceiptId(entry)||
       typeof receipt.replayed!=="boolean"||receipt.updatedBy!==entry.accountId))
       throw new Error("Jazz geometry receipt does not match the reviewed journal entry")
     if((isReviewedTextDraft(entry)||entry.boundBody!==undefined)&&(!(isReviewedTextDraft(entry)?validReviewedTextDraft(entry):validBoundBodyDraft(entry))||receipt.boardId!==entry.boardId||receipt.kind!=="node"||
