@@ -21,7 +21,7 @@ export async function openHeliumObserver({server,evidence}){
   const page=await context.newPage();
   const status=()=>page.getByTestId("jazz-external-activity");
   const mode=()=>page.getByTestId("jazz-observation-mode");
-  const trace=[],requests=[],errors=[],nativeWrites=[],navigations=[],streams=[];
+  const trace=[],requests=[],errors=[],nativeWrites=[],presenceRequests=[],navigations=[],streams=[];
   let observing=false,lastSeq=0,lastEpoch;
   page.on("framenavigated",f=>{if(f===page.mainFrame())navigations.push(f.url())});
   page.on("request",r=>{
@@ -29,7 +29,14 @@ export async function openHeliumObserver({server,evidence}){
     if(u.origin!==origin)return;
     if(u.pathname===api+"agent-activity")requests.push({method:r.method(),board:u.searchParams.get("board_id")});
     if(u.pathname===api+"canvas/stream")streams.push(u.searchParams.get("board_id"));
-    if(r.method()==="POST"&&(u.pathname.startsWith(api+"canvas/")||u.pathname===api+"assistant-model/complete"))nativeWrites.push(u.pathname);
+    // The existing presence endpoint updates only volatile collaborator awareness.
+    // Record it independently; never exempt another canvas or assistant write.
+    if(r.method()==="POST"&&u.pathname===api+"canvas/presence"){
+      try{assert.equal(r.postDataJSON().board_id,board);presenceRequests.push({method:r.method(),board});}
+      catch(e){errors.push("Invalid presence scope: "+String(e))}
+      return;
+    }
+    if(r.method()==="POST"&&(u.pathname.startsWith(api+"canvas/")||u.pathname===api+"canvas"||u.pathname===api+"assistant-model/complete"))nativeWrites.push(u.pathname);
   });
   page.on("response",r=>{
     if(new URL(r.url()).pathname!==api+"agent-activity")return;
@@ -80,7 +87,7 @@ export async function openHeliumObserver({server,evidence}){
     const empty=await latest(v=>v.status==="unknown"&&v.active_count===0);
     assert.equal(empty.board_id,board);
     let initialCount=trace.length;
-    return {page,trace,requests,errors,nativeWrites,navigations,streams,empty,enter,leave,status,screenshot,latest,assertStable,read,
+    return {page,trace,requests,errors,nativeWrites,presenceRequests,navigations,streams,empty,enter,leave,status,screenshot,latest,assertStable,read,
       async initialUnknown(){await expect(status()).toHaveText(unknown,opt);assert.equal(trace.filter(v=>v.status==="active").length,0)},
       async active(tool){
         const since=initialCount;

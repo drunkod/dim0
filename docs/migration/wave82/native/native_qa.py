@@ -57,16 +57,19 @@ class QA:
             except Exception:pass
         self.save("native-results",self.results)
         print("WAVE82_NATIVE_PHASE",json.dumps(self.results[-1]),flush=True)
-    def launch(self):
+    def launch(self,label="launch"):
         assert self.call("locate")==[]
         subprocess.run(["/usr/bin/open","-n",str(self.app)],check=True,timeout=20)
         self.until(lambda:self.call("locate"),lambda p:len(p)==1,"one disposable native app",30)
+        # No blind gestures or menu traversal if the remote GUI cannot
+        # activate the exact app / expose the actual native AXWindow.
+        self.call("activate")
         s=self.wait(lambda state:self.has(state,"New Board") and self.has(state,"Minimize"),"real local launch",45)
-        self.save("launch",s);self.screenshot("native-launch")
+        self.save(label,s);self.screenshot("native-"+label)
     def restart(self):
         self.call("quit")
         self.until(lambda:self.call("locate"),lambda p:p==[],"graceful exit")
-        self.launch()
+        self.launch("restart")
 
 def focus_layout(q):
     for w,h in [(900,600),(1440,900)]:
@@ -101,7 +104,7 @@ if __name__=="__main__":
     assert q.call("locate")==[]
     try:
         q.phase("native-launch",q.launch)
-        if not q.call("locate"):raise RuntimeError("Native launch blocked")
+        if not q.results or q.results[-1]["result"]!="passed":raise RuntimeError("Native UI launch qualification blocked; stop downstream gestures")
         q.phase("window-actions",lambda:window_actions(q))
         q.phase("local-restart",lambda:local_restart(q))
         q.phase("account-route",lambda:account_route(q))

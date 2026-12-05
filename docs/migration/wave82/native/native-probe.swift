@@ -92,9 +92,13 @@ if action == "quit" {
     out(["pid":pid,"terminationRequested":true]);exit(0)
 }
 func window() -> AXUIElement {
-    if let w=element(attr(ax,kAXFocusedWindowAttribute)) { return w }
-    let ws=attr(ax,kAXWindowsAttribute) as? [AXUIElement] ?? []
-    guard ws.count == 1, let w=ws.first else { fail("Expected one native window") }
+    // Some remote GUI sessions return AXApplication for AXFocusedWindow
+    // and AXWindows. Never walk that menu/application tree or gesture at it.
+    if let w=element(attr(ax,kAXFocusedWindowAttribute)),string(w,kAXRoleAttribute)=="AXWindow",rect(w) != nil { return w }
+    let ws=(attr(ax,kAXWindowsAttribute) as? [AXUIElement] ?? []).filter{
+        string($0,kAXRoleAttribute)=="AXWindow" && rect($0) != nil
+    }
+    guard ws.count == 1, let w=ws.first else { fail("No uniquely accessible native AXWindow with geometry") }
     return w
 }
 func front() {
@@ -133,10 +137,11 @@ func key(_ code:CGKeyCode,flags:CGEventFlags=[]) {
         e.flags=flags;e.postToPid(pid)
     }
 }
+if action == "activate" { front();out(["active":true]);exit(0) }
 let w=window()
 switch action {
 case "snapshot":
-    let a=nodes(w)
+    let a=webNodes(w)
     let selected=a.filter{["AXWebArea","AXButton","AXLink","AXTextField","AXTextArea","AXStaticText","AXHeading","AXMenuItem","AXCheckBox"].contains(string($0,kAXRoleAttribute) ?? "")}
     var row:[String:Any]=["pid":pid,"window":rect(w) ?? [:],"elements":selected.map(describe),
                          "minimized":(attr(w,kAXMinimizedAttribute) as? Bool) ?? false,
@@ -155,8 +160,6 @@ case "press":
     guard (attr(el,kAXEnabledAttribute) as? Bool) != false else { fail("Control disabled") }
     guard AXUIElementPerformAction(el,kAXPressAction as CFString) == .success else { fail("AXPress failed for " + args[4]) }
     out(["pressed":args[4]])
-case "activate":
-    front();out(["active":true])
 case "restore-minimized":
     set(w,kAXMinimizedAttribute,kCFBooleanFalse);front();out(["restored":true])
 case "resize":

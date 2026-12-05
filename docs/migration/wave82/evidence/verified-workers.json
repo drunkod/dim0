@@ -146,8 +146,38 @@
           "sha256": "c87a51ac35f32db195bbc1915cf4fce53395fae7ed8be5a7e78ba74c15f7a8f5"
         }
       ]
+    },
+    {
+      "name": "12-native-window-fail-closed",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "docs/migration/wave82/native/native-probe.swift",
+          "sha256": "e9d070c21a493f5996d885f5f79803346d392deaa5c89115212ada381eae69d0"
+        },
+        {
+          "path": "docs/migration/wave82/native/native_qa.py",
+          "sha256": "042dc5df4848aedc798b3d772b175a9da8ce0c1da0bda7c28ba2c85420c3ab6b"
+        }
+      ]
+    },
+    {
+      "name": "13-volatile-presence-classification",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave82-helium-activity-observer.mjs",
+          "sha256": "bfb107c7f8193cdadf6612b484e12f5446c5dda08363d19e7b455128e18c4cc7"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave82-continuous-activity-proof.mjs",
+          "sha256": "2b05fc68fb35c6b1855ec12398ca7a189a882930d6bde518008d796e56562ffb"
+        }
+      ]
     }
   ],
-  "verifiedOutputs": 17,
+  "verifiedOutputs": 21,
   "distinctFinalPaths": 16
 }
