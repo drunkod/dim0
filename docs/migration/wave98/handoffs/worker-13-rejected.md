@@ -1,0 +1,4 @@
+# Wave98 exact interpreter capability fixture correction
+Issue https://github.com/drunkod/dim0/issues/120. Base ba6f0bf7813286d1021fff998d34c71769800eea, verified worker-06 output. Source assistant-code-service.ts capability contract: managed = byok && configured key; never managed true / byok false. Match real capability combination, no Daytona key supplied to browser so execution remains managed-only request without provider key. Wait for discovery and preserve diagnostic failure evidence. No production changes. Copy exactly:
+cp /Users/test/work/wave98-3d4h2dvj/worker-13/expected/integrations/patchboard/apps/web/test/helpers/wave98-code-result-proof.mjs integrations/patchboard/apps/web/test/helpers/wave98-code-result-proof.mjs
+Stop. No independent editing, architecture, git, tests, builds, dependencies or agents.

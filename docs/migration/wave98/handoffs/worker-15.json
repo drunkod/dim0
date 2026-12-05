@@ -1,0 +1,14 @@
+{
+  "task_id": "wave98-15",
+  "base_revision": "ba6f0bf7813286d1021fff998d34c71769800eea",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave98-code-negative.mjs",
+      "operation": "replace",
+      "baseline_sha256": "457fcf9ce74b94e126eee6ec2529f757d45ac210e9dd102b5e9762dc1ba131be",
+      "expected_sha256": "7b61777d442fc83cd014762b32a9edb4d03773424f0ee0153ac1b83bd29e25da",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

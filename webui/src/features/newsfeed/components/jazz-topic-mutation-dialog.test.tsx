@@ -81,3 +81,37 @@ it("a late delete receipt from unmounted account A cannot navigate or populate B
     expect((screen.getByLabelText("Topic",{exact:true}) as HTMLInputElement).value).toBe("Original B")
   }finally{c.clear()}
 })
+
+it("stale edit, cancel, reopen v2, edit both fields and retry immutable v3 command",async()=>{
+  const c=cache(),cancel=vi.fn(),complete=vi.fn()
+  const v2:JazzTopicSubscription={...row,version:2,label:{markdown:"Remote title"},properties:{rawDescription:{type:"text",text:"Remote description"}}}
+  const receipt={accountId:a.accountId,subscriptionId:row.id,version:3,deleted:false,replayed:true}
+  const fetcher=vi.fn<typeof fetch>().mockResolvedValueOnce(response({error:"STALE_VERSION"},409))
+    .mockRejectedValueOnce(Error("acknowledgement lost")).mockResolvedValueOnce(response(receipt))
+  vi.stubGlobal("fetch",fetcher)
+  const form=(value:JazzTopicSubscription)=><QueryClientProvider client={c}><JazzTopicMutationDialog key={value.version} identity={a} row={value} kind="edit" onCancel={cancel} onComplete={complete}/></QueryClientProvider>
+  try{
+    const ui=render(form(row))
+    fireEvent.change(screen.getByLabelText("Topic",{exact:true}),{target:{value:"Stale title"}})
+    fireEvent.click(screen.getByRole("button",{name:"Save"}))
+    expect((await screen.findByRole("alert")).textContent).toContain("Topic changed")
+    fireEvent.click(screen.getByRole("button",{name:"Cancel"}))
+    expect(cancel).toHaveBeenCalledOnce()
+    ui.rerender(form(v2))
+    const title=screen.getByLabelText("Topic",{exact:true}) as HTMLInputElement
+    const description=screen.getByLabelText("Description (optional)",{exact:true}) as HTMLTextAreaElement
+    expect(title.value).toBe("Remote title");expect(description.value).toBe("Remote description")
+    fireEvent.change(title,{target:{value:"Wave63 revised title"}})
+    fireEvent.change(description,{target:{value:"Wave63 revised description"}})
+    expect(title.value).toBe("Wave63 revised title");expect(description.value).toBe("Wave63 revised description")
+    fireEvent.click(screen.getByRole("button",{name:"Save"}))
+    expect((await screen.findByRole("alert")).textContent).toContain("Retry the same request")
+    const command=JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body)) as TopicMutationInput
+    expect(command).toEqual({kind:"edit",uid:row.id,expectedVersion:2,requestId:expect.any(String),topic:"Wave63 revised title",rawDescription:"Wave63 revised description"})
+    expect(title.disabled).toBe(true);expect(description.disabled).toBe(true)
+    fireEvent.click(screen.getByRole("button",{name:"Save"}))
+    await waitFor(()=>expect(complete).toHaveBeenCalledWith(receipt))
+    expect(fetcher.mock.calls[2]?.[1]?.body).toBe(fetcher.mock.calls[1]?.[1]?.body)
+    expect(fetcher).toHaveBeenCalledTimes(3)
+  }finally{c.clear()}
+})

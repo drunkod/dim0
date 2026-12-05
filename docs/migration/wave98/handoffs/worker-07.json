@@ -1,0 +1,14 @@
+{
+  "task_id": "wave98-07",
+  "base_revision": "ba6f0bf7813286d1021fff998d34c71769800eea",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave98-code-result-reader.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "a4b12579f4cf8c2c2e7e7bfed3896557373f48d421499253a2f16699b3d080ea",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

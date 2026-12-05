@@ -114,3 +114,26 @@ describe("Wave97 multi-child initial parent-only batch",()=>{
     expect(()=>validate(rows,returned,change(first,"unmoved",{parentId:"B"}))).toThrow()
   })
 })
+
+describe("Wave98 one moved-child body edit in initial batch",()=>{
+  it("admits three moves with one body edit, rejects unrelated or subsequent body changes",()=>{
+    const rows=[...fixture(),row("C",null,"folder"),row("unmoved","C","sheet")]
+    const base=previous(rows),moved=change(change(change(rows,"move",{parentId:"C"}),"sibling-0",{parentId:"B"}),"sibling-1",{parentId:"A"})
+    const edited=change(moved,"move",{content:{markdown:"Saved moved body"}}),ids=["move","sibling-0","sibling-1"]
+    expect(validate(rows,base,edited)).toEqual(ids)
+    for(const bad of [
+      change(edited,"unmoved",{content:{markdown:"Unrelated body"}}),
+      change(edited,"sibling-1",{content:{markdown:"Second changed body"}}),
+      change(edited,"move",{content:{markdown:"Saved moved body",other:"metadata"}}),
+      change(edited,"move",{label:{markdown:"Changed title",color:"#abcdef"}}),
+      change(edited,"move",{content:{markdown:"blob:asset"}}),
+      change(edited,"move",{content:{markdown:"x".repeat(16001)}}),
+    ])expect(()=>validate(rows,base,bad)).toThrow()
+    const prior=edited.map(r=>ids.includes(String(r.payload.id))?{...r,version:2,payload:{...r.payload,version:2}}:{...r,version:1})
+    const returned=change(rows,"move",{content:{markdown:"Saved moved body"}})
+    expect(validate(rows,prior,returned)).toEqual(ids)
+    expect(()=>validate(rows,prior,rows)).toThrow()
+    expect(()=>validate(rows,prior,change(returned,"move",{content:{markdown:"Another body"}}))).toThrow()
+    expect(()=>validate(rows,prior,change(edited,"unmoved",{parentId:"B"}))).toThrow()
+  })
+})

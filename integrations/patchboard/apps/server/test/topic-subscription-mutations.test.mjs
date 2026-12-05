@@ -93,3 +93,30 @@ test("stale versions, conflicting receipts and foreign IDs leave rows/receipts u
     assert.equal(bEdit.version,2);assert.equal(bEdit.replayed,false);assert.deepEqual(await list(a),{accountId:a,subscriptions:[]});
   }finally{await server.close();await rm(path,{recursive:true,force:true})}
 });
+
+test("Wave100 v2 topic edits both fields at v3; fresh account read and exact replay",async()=>{
+  process.env.JAZZ_APP_DIR=currentDir;
+  const path=await mkdtemp(join(tmpdir(),"dim0-topic-v3-"));let server=await open(path);
+  const a=uid(),b=uid(),id=uid().replaceAll("-","");
+  try{
+    const first=await createTopicSubscription(server.db,a,{uid:id,topic:"Original title",rawDescription:"Original description"});
+    const other=await createTopicSubscription(server.db,b,{uid:id,topic:"Other title",rawDescription:"Other description"});
+    const remote={kind:"edit",uid:id,expectedVersion:1,requestId:"remote-v2",topic:"Remote title",rawDescription:"Remote description"};
+    assert.equal((await mutateTopicSubscription(server.db,a,remote)).version,2);
+    const edit={kind:"edit",uid:id,expectedVersion:2,requestId:"revised-v3",topic:"Wave63 revised title",rawDescription:"Wave63 revised description"};
+    const result=await mutateTopicSubscription(server.db,a,edit);
+    assert.deepEqual(result,{accountId:a,subscriptionId:id,version:3,deleted:false,replayed:false});
+    const snapshot=await listTopicSubscriptions(server.db,a);
+    assert.equal(snapshot.subscriptions.length,1);
+    const row=snapshot.subscriptions[0];assert.equal(row.version,3);assert.equal(row.id,id);
+    assert.equal(row.createdAt,first.subscription.createdAt);assert.equal(row.label.markdown,edit.topic);assert.equal(row.properties.rawDescription.text,edit.rawDescription);
+    const raw=await server.db.one(app.topicSubscriptions.where({id:rowId(a,id)}));
+    assert.equal(raw.topic,edit.topic);assert.equal(raw.rawDescription,edit.rawDescription);assert.equal(raw.version,3);
+    await server.close();server=await open(path);
+    assert.deepEqual(await mutateTopicSubscription(server.db,a,edit),{...result,replayed:true});
+    assert.deepEqual(await listTopicSubscriptions(server.db,a),snapshot);
+    assert.deepEqual(await listTopicSubscriptions(server.db,b),{accountId:b,subscriptions:[other.subscription]});
+    assert.deepEqual(await server.db.one(app.topicSubscriptions.where({id:rowId(a,id)})),raw);
+    assert.equal((await server.db.all(app.topicSubscriptionReceipts.where({accountId:a}))).length,2);
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
+});

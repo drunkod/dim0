@@ -1,0 +1,28 @@
+{
+  "task_id": "wave98-09",
+  "base_revision": "ba6f0bf7813286d1021fff998d34c71769800eea",
+  "files": [
+    {
+      "path": "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts",
+      "operation": "replace",
+      "baseline_sha256": "f72933ff1ff801b0b5db2a92fd475414d4c902be5965f8aa15eaea9566cb6795",
+      "expected_sha256": "0bed9ce1a6cd347775227f9af4e7bfa7c164751414c54e1377d92a3456c3de08",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-sibling-move.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "b58c870cc5ca5af668341e5e70e15bc864269525bc72b0579d3b2a7130b8b87b",
+      "expected_sha256": "33d89e4b301a9a26250f94dc780532b7ef662cd6e9b0553b518afebe64c424da",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-board-adoption.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "e86e2fadfcb42614f5f6a2e99743dfbca510ae55980bacadebb3963d65758a51",
+      "expected_sha256": "904387ca07307a28dd7ff5e830d193cf3c884daa254f7c6df31a390ca2e24c1e",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

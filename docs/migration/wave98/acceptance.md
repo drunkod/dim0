@@ -1,0 +1,35 @@
+# Wave 98: offline triple recovery, interpreter result, atomic moved-body adoption
+
+Base: `ba6f0bf7813286d1021fff998d34c71769800eea` (Wave 97, PR #223). Issues [#113](https://github.com/drunkod/dim0/issues/113), [#120](https://github.com/drunkod/dim0/issues/120), [#112](https://github.com/drunkod/dim0/issues/112). This is a bounded implementation and acceptance slice, not a declaration that these umbrella issues are complete.
+
+## Implementation and typewriter handoff
+
+The architect inspected the issue examples, traced the existing journal, recovery, interpreter and adoption paths, and authored the exact expected files before execution. Ten original assignments were launched in two independent batches (four and six). Each worker had an isolated source-only output directory, pinned base and SHA-256 manifest, and ran Codex CLI with `gpt-6-luna`, low reasoning, workspace-write. The only task was literal reproduction of the supplied expected bytes; no independent design, builds, tests, commits or delegation. The architect verified exit, runtime model/sandbox, exact file inventory, mode, baseline and expected hashes before integration. See [handoffs](handoffs/) and [verification](verification.json).
+
+Four corrective executions were accepted after the original ten. Worker 13 was interrupted with no exit marker or output files and was not integrated; worker 14 reproduced the same exact correction in a fresh packet. Worker 11 made the suffix denial assertions explicit; worker 12 updated two obsolete rejection cases to check the newly allowed move/body operation and still reject unrelated changes; worker 14 corrected the managed/BYOK capability fixture to the production service contract; worker 15 corrected the unavailable-response assertion to the existing structured tool error contract. No production service permission or error handling was relaxed.
+
+## #113: three-operation offline journal
+
+Preserve the established one- and two-entry formats. An ordinary note may have one text save, one position change and one resize, in any order. Append only against the exact existing unreviewed pair and downloaded base; the third entry has explicit mixed-third provenance and links its immediate predecessor. Existing versions, identity fences, exact receipt matching and compare-and-swap remain authoritative. Do not append a fourth operation or duplicate a kind. On acknowledgement retain the exact remaining suffix; on explicit Apply generate replacements only for outstanding operations and preserve their order and predecessor relationships. Unknown outcomes and access denials do not become automatically applicable. Review renders the remaining ordered drafts with existing localized labels and keeps Cancel/Keep current scoped to the exact review.
+
+Offline regressions: 382 passed, one pre-existing skip, 18 files, including 56 new triple tests. All six body/move/resize orders, reopen and acknowledgement boundaries, stale/fourth/foreign entries, concurrent reviews, exact replay and standalone review denial are covered. The corrected 56-test rerun is included in, not added to, the 382 total. Existing title and title/body validators remain in the path; six-order permutations were explicitly tested using body saves.
+
+Installed Helium journey: body -> move -> resize; cold restart restores all three immutable rows. Body commits v2, move v3, independent Editor title v4, original resize rejected 409. Cancel keeps the suffix; Apply submits only resize; v5 response deliberately lost, then cold restart and exact retry. Original saved body, position (140,160), size (480,240), competing title and note ID retained; journal empty. The triple journey passed in the original combined browser run.
+
+## #112: initial moved-child body edit
+
+In the existing bounded parent move batch, admit at most one moved ordinary child's body change. All other fields must match exactly (except parent and body for that permitted child); the body must obey existing size/asset constraints. Keep identity, participant, folder, version, snapshot and receipt guards. No new command or transaction type. Subsequent tails preserve the acknowledged body and may not add a participant or introduce another body edit in that batch.
+
+Client adoption suite: 83/83 in 12 files. Real Jazz SQLite suites: 33/33. Three children moved in one transaction/receipt, one of their bodies changed, untouched rows remain v1. Replay after reopen is exact, return moves preserve the body and participant fence. A stale final child produces zero partial writes and zero success receipt. Two unrelated body changes rejected. This slice has server/client coverage; no new installed browser move-plus-body journey was added.
+
+## #120: saved interpreter output
+
+Test-only extension of the existing native interpreter, canvas write-note and independent Viewer OAuth MCP paths. Both model and execution-service responses are controlled fixtures; no live provider call. Explicit request to save only after successful execution. Unconfigured tool hidden, denied execution makes zero service requests or canvas writes. A successful calculation returns stdout 4, then the scripted model requests one canonical note containing "Controlled calculation output: 4". The timeout and 503-unavailable turns return failure without stale stdout, and the controlled model does not request another note. The fixture verifies exact board inventory and write counts, owner reload, and independent read-only Viewer MCP readback after reload. It does not impose a new universal production guard on arbitrary model write-note decisions, nor establish live interpreter service behavior.
+
+## Qualification
+
+The first frontend runs exposed unused test imports and two obsolete rejection expectations. Corrective packets fixed these and final TypeScript and targeted lint checks passed. The first combined browser run passed the triple journey but failed interpreter configuration because the fixture exposed an impossible managed-true/BYOK-false capability. The isolated rerun exposed a second fixture mismatch: HTTP 503 is represented by error=tool_error, tool=code_interpreter, and a descriptive message. Both original failures remain in the evidence directory. The final interpreter rerun is qualified separately; do not describe the original combined run as wholly green.
+
+Client suites: 465 distinct tests passed across 30 files, one existing skip. Jazz server: 33 passed. Candidate-local workspace links for jazz-schema and account-domain were verified before builds; external dependencies are reused, not a clean installation. New browser flags are opt-in, not added to the hosted matrix. Full hosted qualification is required before merge. Native desktop accessibility, original signed-in runtime, and live provider acceptance remain outstanding.
+
+Evidence: [acceptance-results.json](acceptance-results.json), [verification.json](verification.json). Raw logs, exit markers, browser screenshots and detailed results remain in the local Wave 98 evidence directory `~/work/wave98-3d4h2dvj`.

@@ -1,0 +1,8 @@
+# Wave 98 exact implementation packet 12
+Pinned base: ba6f0bf7813286d1021fff998d34c71769800eea. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: Two existing tests explicitly reject the newly authorized initial move+body operation. Convert only those obsolete assertions to positive same-ID acceptance, add corresponding denial for simultaneous title change, preserve nested-folder and all other tests. No production changes.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/112; Wave84/Wave85 existing cases, exact Wave98 move+body contract
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave98-3d4h2dvj/worker-12/expected/webui/src/features/board/jazz/jazz-adoption-multi-folder.test.ts webui/src/features/board/jazz/jazz-adoption-multi-folder.test.ts
+cp /Users/test/work/wave98-3d4h2dvj/worker-12/expected/webui/src/features/board/jazz/jazz-adoption-nested-hierarchy.test.ts webui/src/features/board/jazz/jazz-adoption-nested-hierarchy.test.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

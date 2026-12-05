@@ -1,0 +1,8 @@
+# Wave 98 exact implementation packet 03
+Pinned base: ba6f0bf7813286d1021fff998d34c71769800eea. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Use existing frozen editor predecessor inventory and new admission checks; all three saved drafts ordered with existing localized labels (third numbered), separate position/size/body values and existing conflict controls. Require all pending geometry types still eligible in both downloaded/displayed snapshots. Keep current/Cancel exact shared control; no new translation keys.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; Wave97 offline reader and conflict controls
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave98-3d4h2dvj/worker-03/expected/webui/src/features/board/jazz/jazz-offline-markdown.ts webui/src/features/board/jazz/jazz-offline-markdown.ts
+cp /Users/test/work/wave98-3d4h2dvj/worker-03/expected/webui/src/features/board/jazz/jazz-offline-reader.tsx webui/src/features/board/jazz/jazz-offline-reader.tsx
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

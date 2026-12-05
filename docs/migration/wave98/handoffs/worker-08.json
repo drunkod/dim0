@@ -1,0 +1,14 @@
+{
+  "task_id": "wave98-08",
+  "base_revision": "ba6f0bf7813286d1021fff998d34c71769800eea",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave98-code-negative.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "457fcf9ce74b94e126eee6ec2529f757d45ac210e9dd102b5e9762dc1ba131be",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

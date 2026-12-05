@@ -143,20 +143,20 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const offlineWritable=!online&&entries!==null&&record.snapshot.public_read!==true&&["owner","member"].includes(record.snapshot.role??"")
   const effective=offlineSavedText(entity,noteEntries)
   const body=effective.body
-  const bodyMixedEligible=eligibleOfflineTitle(entity)&&eligibleOfflinePosition(entity)
+  const bodyMixedEligible=eligibleOfflineTitle(entity)&&eligibleOfflinePosition(entity)&&(!sizeEntry||eligibleOfflineSize(entity))
   const canMarkdown=offlineWritable&&eligibleOfflineMarkdown(entity)&&(!entry||bodyMixedEligible&&(canAppendBodyAfterPosition(scope,entity.id,entity.version,noteEntries)||
       eligibleOfflineSize(entity)&&canAppendBodyAfterSize(scope,entity.id,entity.version,noteEntries)))
   const title=effective.title
   const canRename=offlineWritable&&eligibleOfflineTitle(entity)&&title!==null&&
     (!entry||canAppendTitleDrafts(scope,entity.id,entity.version,noteEntries)||
-      eligibleOfflinePosition(entity)&&canAppendTitleAfterPosition(scope,entity.id,entity.version,noteEntries)||
-      eligibleOfflineSize(entity)&&canAppendTitleAfterSize(scope,entity.id,entity.version,noteEntries))
+      eligibleOfflinePosition(entity)&&(!sizeEntry||eligibleOfflineSize(entity))&&canAppendTitleAfterPosition(scope,entity.id,entity.version,noteEntries)||
+      eligibleOfflineSize(entity)&&(!positionEntry||eligibleOfflinePosition(entity))&&canAppendTitleAfterSize(scope,entity.id,entity.version,noteEntries))
   const validRename=validOfflineTitle(draft)&&draft!==title
   const validPair=validOfflineTitleBody(draft,bodyDraft)&&(draft!==title||bodyDraft!==effective.body)
   const canMove=offlineWritable&&eligibleOfflinePosition(entity)&&!!position&&
     (!entry||eligibleOfflineTitle(entity)&&(!sizeEntry||eligibleOfflineSize(entity))&&canAppendPositionDraft(scope,entity.id,entity.version,noteEntries))
   const canResize=offlineWritable&&eligibleOfflineSize(entity)&&!!size&&
-    (!entry||eligibleOfflineTitle(entity)&&canAppendSizeDraft(scope,entity.id,entity.version,noteEntries))
+    (!entry||eligibleOfflineTitle(entity)&&(!positionEntry||eligibleOfflinePosition(entity))&&canAppendSizeDraft(scope,entity.id,entity.version,noteEntries))
   const nextSize={width:Number(width),height:Number(height)}
   const validResize=!!size&&width.trim()!==""&&height.trim()!==""&&Number.isFinite(nextSize.width)&&Number.isFinite(nextSize.height)&&
     nextSize.width>=Math.max(1,Number(entity.payload.minWidth??1))&&nextSize.height>=Math.max(1,Number(entity.payload.minHeight??1))&&nextSize.width<=10000&&nextSize.height<=10000&&(nextSize.width!==size.width||nextSize.height!==size.height)
@@ -179,8 +179,8 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
     {entry&&<p role="status">{t(hasConflict?"Draft needs attention":"Pending sync")}</p>}
     {offlineWritable&&noteEntries.length>=MAX_PENDING_TITLE_DRAFTS&&!hasConflict&&<p role="status">{t("Offline draft limit reached ({{count}}). Reconnect before saving another edit.",{count:MAX_PENDING_TITLE_DRAFTS})}</p>}
     {positionEntry&&"position" in positionEntry.patch&&<p className="select-text">{t("Draft position: {{x}}, {{y}}",{x:String(positionEntry.patch.position.x),y:String(positionEntry.patch.position.y)})}</p>}
-    {noteEntries.length===2&&noteEntries[1].mixedAfter!==undefined&&<ol className="list-decimal pl-5">
-      {noteEntries.map((row,index)=><li key={row.id}>{t(index===0?"First saved draft":"Second saved draft")}: {t("position" in row.patch?"Move offline note":"size" in row.patch?"Resize offline note":row.boundBody?"Edit offline Markdown":"Edit title and body")}</li>)}
+    {noteEntries.length>=2&&noteEntries.some(row=>row.mixedAfter!==undefined)&&<ol className="list-decimal pl-5">
+      {noteEntries.map((row,index)=><li key={row.id}>{t(index===0?"First saved draft":index===1?"Second saved draft":"Saved draft {{number}}",{number:index+1})}: {t("position" in row.patch?"Move offline note":"size" in row.patch?"Resize offline note":row.boundBody?"Edit offline Markdown":"Edit title and body")}</li>)}
     </ol>}
     {sizeEntry&&"size" in sizeEntry.patch&&<p className="select-text">{t("Draft size: {{width}}, {{height}}",{width:String(sizeEntry.patch.size.width),height:String(sizeEntry.patch.size.height)})}</p>}
     {!editing&&<div className="flex flex-wrap gap-2">

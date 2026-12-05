@@ -1,0 +1,14 @@
+{
+  "task_id": "wave98-13",
+  "base_revision": "ba6f0bf7813286d1021fff998d34c71769800eea",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave98-code-result-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "6a957469e2f46f8838b9fcd6a9090b9a42611c072c6b3cd7c25fab434e0cae48",
+      "expected_sha256": "0db5b129ef5ce2f38c33194e5c5c5242adec413ec8cae46906947d438dcc2bb3",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

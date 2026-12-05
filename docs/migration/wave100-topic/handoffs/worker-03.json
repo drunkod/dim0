@@ -1,0 +1,14 @@
+{
+  "task_id": "wave100-03",
+  "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/topic-subscription-mutations.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "68f9bdec7d0c238f04a7031b2b89afb0247923ba039ec271d4d6428fad01dfef",
+      "expected_sha256": "1f49cb9450e79ad3daf319fb6f130f43feaffa058584a686c5a5ddfc324f9c2c",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

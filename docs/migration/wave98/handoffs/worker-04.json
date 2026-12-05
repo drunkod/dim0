@@ -1,0 +1,21 @@
+{
+  "task_id": "wave98-04",
+  "base_revision": "ba6f0bf7813286d1021fff998d34c71769800eea",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-triple.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "1e6f600a994882fc32352db16af114d1d2f3e80e4b0071d963477aebb4bed581",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-mixed-geometry.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "e092a165c826fa04ffb24fb5db5a451c304272803184537f176a187b4904a935",
+      "expected_sha256": "00a96eaef9b22b1c4442782b84d28d87b10c68862a1ac8d29d4f58c22d6fb687",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -120,6 +120,9 @@ import {nativeWebResultProof} from "./helpers/wave95-web-result-proof.mjs";
 import {openWebResultReader} from "./helpers/wave95-web-result-reader.mjs";
 import {offlineBodyResizeProof} from "./helpers/wave96-body-resize-proof.mjs";
 import {offlineMoveResizeProof} from "./helpers/wave97-move-resize-proof.mjs";
+import {offlineTripleProof} from "./helpers/wave98-triple-proof.mjs";
+import {nativeCodeResultProof} from "./helpers/wave98-code-result-proof.mjs";
+import {openCodeResultReader} from "./helpers/wave98-code-result-reader.mjs";
 import {offlinePositionProof} from "./helpers/offline-position-proof.mjs";
 import {offlineMarkdownEditProof} from "./helpers/offline-markdown-edit-proof.mjs";
 import {offlineImageReaderProof} from "./helpers/offline-image-reader-proof.mjs";
@@ -180,7 +183,11 @@ const wave97All=process.argv.includes("--wave97-closeout");
 const wave97Geometry=wave97All||process.argv.includes("--wave97-move-resize");
 const wave97Adoption=wave97All||process.argv.includes("--wave97-three-child-adoption");
 const wave97=wave97Geometry||wave97Adoption;
-const wave89Continuity=wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
+const wave98All=process.argv.includes("--wave98-closeout");
+const wave98Triple=wave98All||process.argv.includes("--wave98-triple");
+const wave98Code=wave98All||process.argv.includes("--wave98-code-result");
+const wave98=wave98Triple||wave98Code;
+const wave89Continuity=wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -1651,7 +1658,21 @@ try{
       }]);
       if(wave97Adoption)journeys.push(["Wave97 three child adoption",async()=>multiRootManualMoveAdoptionProof({owner,
         viewer:await account("Wave97 Adoption Viewer"),origin,api,authorize,connect,success,save,evidence,restartOwner:()=>restartOwnerProfile(owner),threeMoves:true})]);
-      for(const [name,run] of journeys.filter(([name])=>!wave97||name.startsWith("Wave97 ")).filter(([name])=>!wave96Body||name.startsWith("Wave96 ")).filter(([name])=>!wave95||name.startsWith("Wave95 ")).filter(([name])=>!wave94||name.startsWith("Wave94 ")).filter(([name])=>!wave93||name.startsWith("Wave93 ")).filter(([name])=>!wave92MixedSequence||name.startsWith("mixed ")).filter(([name])=>!wave90AccountSwitch||name==="three-save account switch").filter(([name])=>!wave90DowngradeGeometry||name==="three-save Viewer downgrade"||name==="three-save stale geometry").filter(([name])=>!process.argv.includes("--wave89-chain-only")||name.startsWith("three-save"))
+      if(wave98Triple)journeys.push(["Wave98 triple Apply",async()=>{
+        await navigateStyled(owner.page,origin+"/boards");
+        const boardTitle="Wave98 triple Apply";
+        const created=await api(owner.page,"boards",{title:boardTitle});assert.equal(created.status,201);
+        owner.offlineCdp=undefined;
+        await offlineTripleProof({owner,competitor:await account("Wave98 independent Editor"),browser,board:created.body.board_id,boardTitle,origin,api,save,evidence,restartOwner:offline=>restartOwnerProfile(owner,offline)});
+      }]);
+      if(wave98Code)journeys.push(["Wave98 saved interpreter output",async()=>{
+        await navigateStyled(owner.page,origin+"/boards");
+        const created=await api(owner.page,"boards",{title:"Wave98 saved interpreter output"});assert.equal(created.status,201);
+        const board=created.body.board_id;
+        const reader=await openCodeResultReader({owner,viewer:await account("Wave98 independent interpreter Viewer"),board,origin,api,authorize,connect,success});
+        try{await nativeCodeResultProof({owner,board,origin,api,save,reader})}finally{await reader.close()}
+      }]);
+      for(const [name,run] of journeys.filter(([name])=>!wave98||name.startsWith("Wave98 ")).filter(([name])=>!wave97||name.startsWith("Wave97 ")).filter(([name])=>!wave96Body||name.startsWith("Wave96 ")).filter(([name])=>!wave95||name.startsWith("Wave95 ")).filter(([name])=>!wave94||name.startsWith("Wave94 ")).filter(([name])=>!wave93||name.startsWith("Wave93 ")).filter(([name])=>!wave92MixedSequence||name.startsWith("mixed ")).filter(([name])=>!wave90AccountSwitch||name==="three-save account switch").filter(([name])=>!wave90DowngradeGeometry||name==="three-save Viewer downgrade"||name==="three-save stale geometry").filter(([name])=>!process.argv.includes("--wave89-chain-only")||name.startsWith("three-save"))
         .filter(([name])=>!(process.argv.includes("--wave89-move-only")||wave91IndependentAdoption)||name==="three-root manual UI promotion move")){
         stage="Wave89 "+name;
         try{await run();results.push({name,passed:true})}
