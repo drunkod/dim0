@@ -94,7 +94,14 @@ export function OfflineConflictControls({scope,row,chain,mixed,onResolved}:{scop
         </div>})}
       </div>}
       {review.kind==="mixed"&&<p role="status">{t("Pending operations: {{count}}",{count:review.value.entries.length})}</p>}
-      {review.kind==="mixed"&&!review.value.canApply&&<p>{t("The outcome of this draft is uncertain. Apply is unavailable.")}</p>}
+      {review.kind==="mixed"&&review.value.entries[0].geometryParentId!==undefined&&<>
+        <p>{t("Proposed draft")}: {t("Parent folder")} {review.value.entries[0].geometryParentId}</p>
+        <p>{t("Current Jazz version {{version}}",{version:review.value.current.version})}: {review.value.current.parentId===null?t("Board root"):t("Parent folder")+" "+review.value.current.parentId}</p>
+        {review.value.current.parentId!==review.value.entries[0].geometryParentId&&<p>{t("Folder changed. Apply is unavailable.")}</p>}
+      </>}
+      {review.kind==="mixed"&&!review.value.canApply&&
+        (review.value.entries[0].geometryParentId===undefined||review.value.current.parentId===review.value.entries[0].geometryParentId)&&
+        <p>{t("The outcome of this draft is uncertain. Apply is unavailable.")}</p>}
       {review.kind==="geometry"&&review.value.entry.geometryParentId!==undefined&&<>
         <p>{t("Proposed draft")}: {t("Parent folder")} {review.value.entry.geometryParentId}</p>
         <p>{t("Current Jazz version {{version}}",{version:review.value.current.version})}: {review.value.current.parentId===null?t("Board root"):t("Parent folder")+" "+review.value.current.parentId}</p>

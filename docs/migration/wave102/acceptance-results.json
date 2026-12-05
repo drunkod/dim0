@@ -1,0 +1,104 @@
+{
+  "base": "bd7aff63fe1e939ad29f0b6f4763d9bbc6704079",
+  "verifiedWorkers": 10,
+  "uniqueFiles": 16,
+  "exits": {
+    "server": 0,
+    "frontend": 0,
+    "helium": 0,
+    "lint": 0,
+    "typecheck": 0
+  },
+  "frontendTestsPassed": 493,
+  "frontendSkipped": 1,
+  "serverTestsPassed": 35,
+  "distinctTestsPassed": 528,
+  "newFrontendTests": 21,
+  "newServerTests": 2,
+  "browserJourneysPassed": 2,
+  "folderGeometry": {
+    "versions": [
+      1,
+      2,
+      3
+    ],
+    "profileRestarts": 2,
+    "conflictStatus": 409,
+    "originalPosition": {
+      "x": 40,
+      "y": 40
+    },
+    "canonicalPosition": {
+      "x": 40,
+      "y": 40
+    },
+    "canonicalSize": {
+      "width": 480,
+      "height": 240
+    },
+    "cancelPreserved": true,
+    "applyDisabled": true,
+    "keepClearedOnlySuffix": true,
+    "independentViewer": true,
+    "independentEditor": true,
+    "readOnlyMcp": true,
+    "unchangedSiblingAndFolders": true
+  },
+  "adoption": {
+    "versions": [
+      2,
+      1,
+      2,
+      2
+    ],
+    "parentVersions": [
+      1,
+      1,
+      1
+    ],
+    "profileRestarts": 2,
+    "exactReplay": true,
+    "oneBoard": true,
+    "sameOwnerSecondTab": true,
+    "actualUiMove": true,
+    "twoMovedBodies": true,
+    "cancelPreserved": true,
+    "externalMcp": true,
+    "independentViewer": true,
+    "independentViewerReload": true,
+    "independentMcp": true,
+    "readOnlyGrant": true
+  },
+  "adoptionSeq": {
+    "initial": 11,
+    "tail": 16,
+    "receipt": 16
+  },
+  "adoptionOperations": 5,
+  "staleLastPartialWrites": 0,
+  "staleLastSuccessReceipts": 0,
+  "workspacePackagesResolvedToCandidate": true,
+  "lockfileChanged": false,
+  "hostedQualification": false,
+  "evidenceSha256": {
+    "helium.log": "06167f311b3c90f52aabc00d1125f2828eed5e67c8c5766422106b097d5b695a",
+    "lint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "frontend.log": "bb3f71452b190d99f4c941a0d389ded42e926aab2d8f24035032b5f9bc910f95",
+    "typecheck.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "server.log": "9eb7a502cacdd8b41c2131e1d8060c82b7d3341efeb145fcc35f5d0e145b0896",
+    "helium/diagnostics/wave102-folder-reparent-result.json": "61bbe7c785de2be54660eb2c3f04fced36accbc0d9ecde17c56e3afd7be21b3d",
+    "helium/wave102-move-two-body-adoption-result.json": "b4f787545a9824a901df00b4059cb621d499b3b164d56e70b8436aaf0d89c26f",
+    "helium/wave102-local-move-two-body-operations.json": "8d697bc3947997f33e68b23a806e99a4199a2f276017105bccc4f252ab958a67",
+    "helium/wave89-manual-move-0-synced.png": "c1db8cbb0fd72dd5becad2c9f339e0a0d67b3f0605720eb6f6cb4e80980f0977",
+    "helium/wave89-manual-move-1-synced.png": "ec7c9169ae03a69f3dd456c01263e1d37fe40de4ed1a4ad95e8daff353eca4ec",
+    "helium/wave89-manual-move-2-synced.png": "48f37727f0fbb77bac5cbb588dfffacf8bfa4e50184e92c677f902d808e92497",
+    "helium/wave89-move-confirmation.png": "c060ba1fe36252ba78f503dd6d76f9c8477346db6d636f6e865605fb45a57a01",
+    "helium/wave89-selected-c.png": "c3999eb9397165ef03c5516cd72aaceed90a0c83ec8310f7731e0f8fb6893a0c",
+    "helium/wave99-independent-viewer-0.png": "75e4ee6e38c42fbb304410a763dfc7aa26644023fdadcabd7514341af3b49706",
+    "helium/wave99-independent-viewer-1.png": "2eb05f61cf3cc59aa84fd878852a26d6f801e979a5faf5afb12d2051e4a75de0",
+    "helium/wave99-independent-viewer-2.png": "72600220b0cb049886e5c65f57c3b62b6b151a3a4f59711c5d18c0725c3436ca",
+    "helium/diagnostics/wave102-folder-pair-drafts.png": "a96c6f36770a89fae128988cac3597ee9c2ccbc7a45e3b59fa59cc92a2758791",
+    "helium/diagnostics/wave102-folder-reparent-review.png": "5a285fa82386d24456d5062afc560e1cf88d17055a8743e64d9326aadbdfb473",
+    "helium/diagnostics/steps.json": "157d82aa68577e21e5b0dc3606af1b4aa5f6f296354e8af8048b2882dfae04eb"
+  }
+}

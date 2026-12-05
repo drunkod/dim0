@@ -45,15 +45,17 @@ export function validConflictGeometryPatch(patch:unknown):patch is JazzConflictG
   return false
 }
 export const isFolderGeometryDraft=(entry:JazzNoteOutboxRecord):boolean=>entry.geometryParentId!==undefined||entry.geometryStale!==undefined
-/** Folder geometry has its own standalone durable provenance. Never admit it
- * into an ordinary root mixed sequence, nor let a malformed marker dispatch. */
+/** Folder geometry is bound to the original direct folder. Only a
+ * same-parent position/size pair can carry mixed provenance. */
 export function validFolderGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
   return typeof entry.geometryParentId==="string"&&!!entry.geometryParentId&&entry.geometryParentId.length<=256&&
     entry.geometryParentId!==entry.entityId&&validConflictGeometryPatch(entry.patch)&&
     boundDraftIdentity(entry,entry.entityId,entry.expectedVersion,entry)&&
     (entry.geometryStale===undefined||entry.geometryStale===true&&entry.state==="conflict")&&
     entry.boundPosition===undefined&&entry.boundSize===undefined&&entry.boundBody===undefined&&
-    entry.mixedAfter===undefined&&entry.mixedSize===undefined&&entry.mixedThird===undefined&&entry.mixedStale===undefined&&
+    entry.mixedThird===undefined&&(entry.mixedAfter===undefined?entry.mixedSize===undefined:
+      typeof entry.mixedAfter==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(entry.mixedAfter)&&entry.mixedAfter!==entry.requestId&&entry.mixedSize===true)&&
+    (entry.mixedStale===undefined||entry.mixedStale===true&&entry.geometryStale===true)&&
     (entry.reviewedFrom===undefined||typeof entry.reviewedFrom==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(entry.reviewedFrom)&&entry.reviewedFrom!==entry.requestId)
 }
 export const isReviewedDraft=(entry:JazzNoteOutboxRecord):boolean=>entry.reviewedFrom!==undefined
@@ -174,11 +176,32 @@ export function validBoundSizeDraft(entry:JazzNoteOutboxRecord):boolean{
 export function validBoundGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
   return validBoundPositionDraft(entry)||validBoundSizeDraft(entry)
 }
+/** Accept exactly one original unreviewed standalone folder save as
+ * predecessor of the other geometry kind, from the unchanged downloaded
+ * base. The transaction below independently checks the displayed bytes. */
+export function canAppendFolderGeometry(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,parentId:string,
+  rows:readonly JazzNoteOutboxRecord[],kind:"position"|"size"):boolean{
+  const row=rows[0]
+  return rows.length===1&&row.state==="pending"&&!isReviewedDraft(row)&&row.mixedAfter===undefined&&
+    row.geometryParentId===parentId&&validFolderGeometryDraft(row)&&boundDraftIdentity(scope,entityId,baseVersion,row)&&
+    Number.isSafeInteger(baseVersion+2)&&!(kind in row.patch)
+}
+function validFolderGeometryPair(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):boolean{
+  if(rows.length!==2)return false
+  const [a,b]=rows
+  return validFolderGeometryDraft(a)&&validFolderGeometryDraft(b)&&a.geometryParentId===b.geometryParentId&&
+    a.mixedAfter===undefined&&b.mixedAfter===a.requestId&&a.requestId!==b.requestId&&
+    boundDraftIdentity(scope,a.entityId,a.expectedVersion,a)&&boundDraftIdentity(scope,a.entityId,a.expectedVersion+1,b)&&
+    ("position" in a.patch)!==("position" in b.patch)&&isReviewedDraft(a)===isReviewedDraft(b)&&
+    (!isReviewedDraft(a)||a.reviewedFrom!==b.reviewedFrom)&&
+    rows.every(row=>row.reviewedFrom===undefined||rows.every(other=>other.requestId!==row.reviewedFrom))
+}
 /** Exactly one text/geometry pair or one move and one resize. Only the successor
  * carries pair provenance; an acknowledged predecessor is never rewritten. */
 function validMixedPair(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):boolean{
   if(rows.length!==2)return false
   const [a,b]=rows
+  if(rows.some(isFolderGeometryDraft))return validFolderGeometryPair(scope,rows)
   return a.mixedThird===undefined&&b.mixedThird===undefined&&a.mixedAfter===undefined&&a.mixedSize===undefined&&b.mixedAfter===a.requestId&&a.requestId!==b.requestId&&
     (b.mixedSize===true)===(validBoundSizeDraft(a)||validBoundSizeDraft(b))&&
     isReviewedDraft(a)===isReviewedDraft(b)&&(!isReviewedDraft(a)||a.reviewedFrom!==b.reviewedFrom)&&
@@ -188,6 +211,7 @@ function validMixedPair(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRe
       validBoundPositionDraft(a)&&validBoundSizeDraft(b)||validBoundSizeDraft(a)&&validBoundPositionDraft(b))
 }
 function validMixedSuffix(scope:JazzNoteOutboxScope,row:JazzNoteOutboxRecord):boolean{
+  if(isFolderGeometryDraft(row))return row.mixedAfter!==undefined&&validFolderGeometryDraft(row)&&boundDraftIdentity(scope,row.entityId,row.expectedVersion,row)
   return typeof row.mixedAfter==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(row.mixedAfter)&&row.mixedAfter!==row.requestId&&
     mixedDraftIdentity(scope,row.entityId,row.expectedVersion,row)&&(titlePatch(row)||validBoundBodyDraft(row)||
       row.mixedSize===true&&validBoundSizeDraft(row)||validBoundPositionDraft(row))
@@ -201,6 +225,7 @@ function mixedKind(row:JazzNoteOutboxRecord):MixedKind|null{
  * never rewritten and old two-entry journals remain readable. */
 function validMixedSequence(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):boolean{
   if(validMixedPair(scope,rows))return true
+  if(rows.some(isFolderGeometryDraft))return false
   if(rows.length!==2&&rows.length!==3)return false
   const head=rows[0],last=rows[rows.length-1],prev=rows[rows.length-2]
   if(last.mixedThird!==true||last.mixedSize!==true||last.mixedAfter!==prev.requestId||
@@ -218,7 +243,7 @@ function validMixedSequence(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutb
 }
 function canAppendMixedThird(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,
   rows:readonly JazzNoteOutboxRecord[],kind:MixedKind):boolean{
-  return rows.length===2&&Number.isSafeInteger(baseVersion+3)&&rows[0].entityId===entityId&&
+  return rows.length===2&&!rows.some(isFolderGeometryDraft)&&Number.isSafeInteger(baseVersion+3)&&rows[0].entityId===entityId&&
     rows[0].expectedVersion===baseVersion&&rows.every(row=>row.state==="pending"&&!isReviewedDraft(row))&&
     validMixedPair(scope,rows)&&rows.every(row=>mixedKind(row)!==kind)
 }
@@ -360,7 +385,7 @@ export class JazzNoteOutbox {
       !input.geometryParentId||input.geometryParentId.length>256||input.geometryParentId===input.entityId||
       typeof input.subjectId!=="string"||!input.subjectId||input.subjectId.length>256||
       !Number.isSafeInteger(input.baseVersion)||input.baseVersion<1||!Number.isSafeInteger(input.baseVersion+1)||
-      !/^[A-Za-z0-9_-]{1,128}$/.test(input.requestId)||input.appendAfter!==undefined||input.requireEmpty!==true))
+      !/^[A-Za-z0-9_-]{1,128}$/.test(input.requestId)||input.requireEmpty!==true))
       throw new Error("Invalid folder geometry draft")
     const title = keys.includes("label_markdown")
     const boundBody = keys[0]==="content_markdown"&&!title&&input.appendAfter!==undefined
@@ -385,7 +410,14 @@ export class JazzNoteOutbox {
       const entityEntries = entries.filter((entry) => entry.entityId === input.entityId).sort(compareEntries)
       const exclusive = title || boundBody || keys[0] === "position" || keys[0] === "size"
       let mixedAfter:string|undefined,mixedSize=false,mixedThird=false
-      if(input.appendAfter!==undefined){
+      if(folderGeometry){
+        const reviewed=titleDraftPredecessors(input.appendAfter)
+        if(entityEntries.length!==reviewed.length||!entityEntries.every((row,index)=>samePendingEntry(row,reviewed[index]))||
+          entityEntries.some(row=>row.requestId===input.requestId)||
+          entityEntries.length>0&&!canAppendFolderGeometry(input,input.entityId,input.baseVersion,input.geometryParentId!,entityEntries,keys[0]==="size"?"size":"position"))
+          throw new Error("Jazz folder geometry draft already exists or changed; reopen the note")
+        if(entityEntries.length){mixedAfter=entityEntries[0].requestId;mixedSize=true}
+      }else if(input.appendAfter!==undefined){
         const reviewed=titleDraftPredecessors(input.appendAfter)
         const validGeometry=(keys[0]==="position"||keys[0]==="size")&&validConflictGeometryPatch(input.patch)&&
           typeof input.subjectId==="string"&&!!input.subjectId&&input.subjectId.length<=256
@@ -423,9 +455,9 @@ export class JazzNoteOutbox {
         ...(mixedAfter===undefined?{}:{mixedAfter}),
         ...(mixedSize?{mixedSize:true as const}:{}),
         ...(mixedThird?{mixedThird:true as const}:{}),
-        ...(keys[0]==="position"&&input.appendAfter!==undefined?{boundPosition:true as const}:{}),
+        ...(!folderGeometry&&keys[0]==="position"&&input.appendAfter!==undefined?{boundPosition:true as const}:{}),
         ...(boundBody?{boundBody:true as const}:{}),
-        ...(keys[0]==="size"&&input.appendAfter!==undefined?{boundSize:true as const}:{}),
+        ...(!folderGeometry&&keys[0]==="size"&&input.appendAfter!==undefined?{boundSize:true as const}:{}),
         boardId: input.boardId,
         entityId: input.entityId,
         expectedVersion,
@@ -463,7 +495,8 @@ export class JazzNoteOutbox {
       index:"by-account-board",range:{lower:accountBoard,upper:accountBoard},
     })).filter(row=>row.entityId===entry.entityId).sort(compareEntries)
     if(!rows[0]||!samePendingEntry(rows[0],entry))return false
-    if(rows.some(isFolderGeometryDraft))return rows.length===1&&validFolderGeometryDraft(entry)
+    if(rows.some(isFolderGeometryDraft))return rows.every(row=>row.state==="pending")&&
+      (rows.length===1?validFolderGeometryDraft(entry):validFolderGeometryPair(entry,rows))
     // A strict text suffix may begin after an acknowledged predecessor.
     // Never dispatch through a malformed, mixed, hidden or conflicted chain.
     if(rows.length>1&&rows.some(row=>strictTextDraft(row)||isBoundGeometryDraft(row)||row.mixedAfter!==undefined||row.mixedSize!==undefined||row.mixedThird!==undefined))
@@ -515,7 +548,7 @@ export class JazzNoteOutbox {
         return {id:JSON.stringify([scope.accountId,scope.boardId,row.entityId,requestId]),accountBoard:key,
           accountId:scope.accountId,subjectId:scope.subjectId!,boardId:scope.boardId,entityId:row.entityId,
           requestId,expectedVersion:version+index,patch:structuredClone(row.patch),state:"pending",createdAt:Date.now(),
-          reviewedFrom:row.requestId,...(after===undefined?{}:{mixedAfter:after}),
+          reviewedFrom:row.requestId,...(after===undefined?{}:{mixedAfter:after}),...(row.geometryParentId===undefined?{}:{geometryParentId:row.geometryParentId}),
           ...(row.boundPosition===true?{boundPosition:true as const}:{}),...(row.boundBody===true?{boundBody:true as const}:{}),
           ...(row.boundSize===true?{boundSize:true as const}:{}),...(row.mixedSize===true?{mixedSize:true as const}:{}),...(row.mixedThird===true?{mixedThird:true as const}:{})}
       })
@@ -702,7 +735,9 @@ export class JazzNoteOutbox {
         saved.subjectId === entry.subjectId && saved.reviewedFrom === entry.reviewedFrom && saved.mixedAfter===entry.mixedAfter && saved.boundPosition===entry.boundPosition && saved.boundBody===entry.boundBody && saved.boundSize===entry.boundSize && saved.mixedSize===entry.mixedSize && saved.mixedThird===entry.mixedThird && saved.mixedStale===entry.mixedStale && saved.geometryParentId===entry.geometryParentId && saved.geometryStale===entry.geometryStale &&
         (!isReviewedDraft(saved)||validReviewedDraft(saved)) &&
         samePayload
-      if (saved.state !== "pending" || entries[0]?.id !== saved.id || !sameEntry) {
+      if (saved.state !== "pending" || entries[0]?.id !== saved.id || !sameEntry||
+          entries.some(isFolderGeometryDraft)&&!(entries.every(row=>row.state==="pending")&&
+            (entries.length===1?validFolderGeometryDraft(saved):validFolderGeometryPair(saved,entries)))) {
         throw new Error("Jazz note patch receipt does not match the journal entry")
       }
       await tx.delete("jazz_note_outbox", saved.id)

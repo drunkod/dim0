@@ -1,0 +1,14 @@
+{
+  "task_id": "wave102-09",
+  "base_revision": "bd7aff63fe1e939ad29f0b6f4763d9bbc6704079",
+  "files": [
+    {
+      "path": "docs/migration/wave102/activity-closeout.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "6565bd02af41ed7c73aee0e90de74ea252e66841e58425e9c6eeadd60b6b3009",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

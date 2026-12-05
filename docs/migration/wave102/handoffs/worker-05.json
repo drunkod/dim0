@@ -1,0 +1,21 @@
+{
+  "task_id": "wave102-05",
+  "base_revision": "bd7aff63fe1e939ad29f0b6f4763d9bbc6704079",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave102-folder-pair-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "36a183bdb124f83dd1da3e19c35947bac7f6e7f302ef0183e57f69bf2cf1d6cc",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "4cbf74f48522ecda21d1c7f185beef147e38d51a8cd8edd86b7a194b6847ed84",
+      "expected_sha256": "239081d73530af0ff34f26c0c609333862542ae18ee476bb26fb1640f470024c",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

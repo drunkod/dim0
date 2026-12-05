@@ -1,0 +1,8 @@
+# Wave 102 exact implementation packet 02
+Pinned base: bd7aff63fe1e939ad29f0b6f4763d9bbc6704079. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Mixed conflict review accepts only valid folder pair or pending suffix using exact stored CAS. Canonical folder ancestry and current parent captured in review, rechecked before either decision. Same-parent confirmed stale can Apply fresh immutable IDs, changed parent cannot Apply; Keep removes only exact pending entries. Existing immutable receipt-first replay already validates each folder row; no reparent command, no new endpoint.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; Wave97 remaining mixed suffix; Wave101 geometryParentId; shared format receipt
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave102-e_irh0pw/worker-02/expected/webui/src/features/board/jazz/jazz-offline-conflicts.ts webui/src/features/board/jazz/jazz-offline-conflicts.ts
+cp /Users/test/work/wave102-e_irh0pw/worker-02/expected/webui/src/features/board/jazz/jazz-note-outbox-replay.ts webui/src/features/board/jazz/jazz-note-outbox-replay.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

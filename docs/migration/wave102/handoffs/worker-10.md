@@ -1,0 +1,7 @@
+# Wave 102 exact implementation packet 10
+Pinned base: bd7aff63fe1e939ad29f0b6f4763d9bbc6704079. Issue: https://github.com/drunkod/dim0/issues/57
+Contract and acceptance: Precisely disposition historical docs-only PR58 at its exact checked head: retain historical evidence but do not merge stale active roadmap language; specify required reconciled addendum, current 27 source/proof peers, mapped/reverse inventory, memory/trading/service boundaries and explicit authorized live-model edit/readback gap. No unsupported parity claims.
+Source documentation/examples: https://github.com/drunkod/dim0/pull/58; https://github.com/drunkod/dim0/issues/57; native-assistant-proof.mjs; Wave92/93/95/96/98/101 acceptance
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave102-e_irh0pw/worker-10/expected/docs/migration/wave102/parity-roadmap-disposition.md docs/migration/wave102/parity-roadmap-disposition.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

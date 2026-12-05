@@ -1,0 +1,14 @@
+{
+  "task_id": "wave102-10",
+  "base_revision": "bd7aff63fe1e939ad29f0b6f4763d9bbc6704079",
+  "files": [
+    {
+      "path": "docs/migration/wave102/parity-roadmap-disposition.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "1a3fec2c900574990daf832d0d58ff724034e9e2c88944974cc9e044cdea63d6",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

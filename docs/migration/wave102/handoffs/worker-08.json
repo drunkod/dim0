@@ -1,0 +1,21 @@
+{
+  "task_id": "wave102-08",
+  "base_revision": "bd7aff63fe1e939ad29f0b6f4763d9bbc6704079",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave99-adoption-body.mjs",
+      "operation": "replace",
+      "baseline_sha256": "92e085193639661a40ab7be937ee28df6da4b9114257d7f7a98b6e1e65ec1993",
+      "expected_sha256": "ddb3cd6c17c2e228efa1f1ad476b39a0a3f0b82411a6a1903f5c21bc3b005185",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave89-multi-root-move-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "5a4accf0e2de8a83d3fa1f72bf15ff0e9c131315013cfa85a57ce7d0e275bd52",
+      "expected_sha256": "c3b71c50b84d8773766a73b4d9bee2ae17b01bba0f416f9ed18aab65e800aee0",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
