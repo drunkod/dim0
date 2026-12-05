@@ -1,0 +1,14 @@
+{
+  "task_id": "wave96-09",
+  "base_revision": "0ee03dafb5d65bb2d10846abd8c22776d0100221",
+  "files": [
+    {
+      "path": "docs/migration/wave96/original-chat-journey.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "561a8641a2965103b1d1a9f0d473142f237c8b864d19a5457b21d00f00667727",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave96-10",
+  "base_revision": "0ee03dafb5d65bb2d10846abd8c22776d0100221",
+  "files": [
+    {
+      "path": "docs/migration/wave96/chat-parity-comparison.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "bfbb8a6929592c671a04075ad78fb3b742e5f544af26976c2e8da7e672b38fb5",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave96-05",
+  "base_revision": "0ee03dafb5d65bb2d10846abd8c22776d0100221",
+  "files": [
+    {
+      "path": "docs/migration/wave96/native-probe.swift",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "cde45a8201d68c50e22907849e67d9fd6096944e8749bfee1a6e7c6eea09c610",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

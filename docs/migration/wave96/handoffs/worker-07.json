@@ -1,0 +1,14 @@
+{
+  "task_id": "wave96-07",
+  "base_revision": "0ee03dafb5d65bb2d10846abd8c22776d0100221",
+  "files": [
+    {
+      "path": "docs/migration/wave96/native-candidate-probe.py",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "2e5a70a44b15a5391d0fda5ea55eb647dfa55d056a967ee1aaf7b05a7cb92d2c",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

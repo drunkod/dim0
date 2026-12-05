@@ -17,7 +17,7 @@ import { eligibleOfflineMarkdown, eligibleOfflinePosition, eligibleOfflineSize, 
 
 import { useDownloadedBoards } from "./use-downloaded-boards"
 import { OfflineConflictControls } from "./jazz-offline-conflict-controls"
-import { validConflictTextPatch,validConflictGeometryPatch,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendBodyAfterPosition,canAppendTitleAfterSize,canAppendPositionDraft,canAppendSizeDraft,MAX_PENDING_TITLE_DRAFTS,isTitleConflictChain,isMixedConflictSuffix,type TitleConflictChain } from "./jazz-note-outbox"
+import { validConflictTextPatch,validConflictGeometryPatch,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendBodyAfterPosition,canAppendBodyAfterSize,canAppendTitleAfterSize,canAppendPositionDraft,canAppendSizeDraft,MAX_PENDING_TITLE_DRAFTS,isTitleConflictChain,isMixedConflictSuffix,type TitleConflictChain } from "./jazz-note-outbox"
 
 /** Use the original shape/edge conversion and renderer in an isolated,
  * disposable store. Do not mount live custom-node code or any editing hooks. */
@@ -144,7 +144,8 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const effective=offlineSavedText(entity,noteEntries)
   const body=effective.body
   const bodyMixedEligible=eligibleOfflineTitle(entity)&&eligibleOfflinePosition(entity)
-  const canMarkdown=offlineWritable&&eligibleOfflineMarkdown(entity)&&(!entry||bodyMixedEligible&&canAppendBodyAfterPosition(scope,entity.id,entity.version,noteEntries))
+  const canMarkdown=offlineWritable&&eligibleOfflineMarkdown(entity)&&(!entry||bodyMixedEligible&&(canAppendBodyAfterPosition(scope,entity.id,entity.version,noteEntries)||
+      eligibleOfflineSize(entity)&&canAppendBodyAfterSize(scope,entity.id,entity.version,noteEntries)))
   const title=effective.title
   const canRename=offlineWritable&&eligibleOfflineTitle(entity)&&title!==null&&
     (!entry||canAppendTitleDrafts(scope,entity.id,entity.version,noteEntries)||

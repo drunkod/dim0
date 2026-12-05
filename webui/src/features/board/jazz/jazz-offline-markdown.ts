@@ -4,7 +4,7 @@ import { currentJazzIdentity } from "./jazz-auth-client"
 import { JazzCanvasApiError, loadJazzCanvas, type JazzCanvasRecord } from "./jazz-canvas-api"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import { JazzOfflineReplica, type ReplicaScope } from "./jazz-offline-replica"
-import { JazzNoteOutbox, validJazzTitleBodyPatch,isReviewedDraft,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendBodyAfterPosition,canAppendTitleAfterSize,canAppendPositionDraft,canAppendSizeDraft,isBoundGeometryDraft,titleDraftPredecessors,type TitleDraftPredecessors,strictTextDraft } from "./jazz-note-outbox"
+import { JazzNoteOutbox, validJazzTitleBodyPatch,isReviewedDraft,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendBodyAfterPosition,canAppendBodyAfterSize,canAppendTitleAfterSize,canAppendPositionDraft,canAppendSizeDraft,isBoundGeometryDraft,titleDraftPredecessors,type TitleDraftPredecessors,strictTextDraft } from "./jazz-note-outbox"
 import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
 
 // This increment deliberately excludes applets, documents, image-bearing notes,
@@ -199,7 +199,8 @@ export async function saveOfflineMarkdown(record:JazzBoardReplicaRecord,scope:Re
     appendAfter!==undefined&&(saved.snapshot.public_read===true||record.snapshot.public_read===true||
       !eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||!eligibleOfflinePosition(entity)||!eligibleOfflinePosition(displayed)||
       readOfflineNoteBody(entity.payload)!==readOfflineNoteBody(displayed.payload)||
-      predecessors.length>0&&!canAppendBodyAfterPosition(scope,entityId,entity.version,predecessors))||
+      predecessors.length>0&&!(canAppendBodyAfterPosition(scope,entityId,entity.version,predecessors)||
+        eligibleOfflineSize(entity)&&eligibleOfflineSize(displayed)&&canAppendBodyAfterSize(scope,entityId,entity.version,predecessors)))||
     markdown===readOfflineNoteBody(entity.payload))
     throw new Error("Offline Markdown draft is not eligible")
   return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:appendAfter===undefined?undefined:scope.subjectId,boardId:scope.boardId,entityId,
