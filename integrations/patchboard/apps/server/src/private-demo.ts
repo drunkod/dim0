@@ -11,11 +11,13 @@ import { privateAuthConfig } from "./private-auth/config.ts";
 import { closePrivateAuthDatabase,privateAuthDatabase } from "./private-auth/db.ts";
 import {deletionFenced} from "./account-adapters/account-deletion-fence.ts";
 import { handlePrivateAuth } from "./private-auth/http.ts";
+import {configuredLocalMcpActivity} from "./external-mcp-activity.ts";
 import { handlePrivateMcp } from "./private-mcp.ts";
 import privatePermissions from "@patchboard/jazz-schema/private.permissions.json" with { type: "json" };
 
 const httpsCatalog = qaHttpsCatalogProfile();
 const config = privateAuthConfig();
+const activity=configuredLocalMcpActivity(config.origin,process.env.PATCHBOARD_MCP_OBSERVE);
 const staticDir = resolve(fileURLToPath(new URL("../../web/dist", import.meta.url)));
 const jazzDataPath = join(config.root, "jazz");
 if (jazzDataPath === config.databasePath || jazzDataPath.includes("/patchboard-nov21/")) {
@@ -62,8 +64,8 @@ const server = await startBoardServer({
     return handlePrivateCanvasStream(request, response, db, (subject) => server.jazz.createAccountFor(subject), readStreams.signal) ||
     handlePrivateAuth(request, response, db, (subject) => server.jazz.createAccountFor(subject),
       (received) => privateBoardRequest(received, db,
-        (subject) => server.jazz.createAccountFor(subject)),
-    ) || handlePrivateMcp(request, response, db, (subject) => server.jazz.createAccountFor(subject), readStreams.signal);
+        (subject) => server.jazz.createAccountFor(subject),activity),
+    ) || handlePrivateMcp(request, response, db, (subject) => server.jazz.createAccountFor(subject), readStreams.signal,activity);
   },
 });
 // Test-only process identification, never enabled for public HTTPS.

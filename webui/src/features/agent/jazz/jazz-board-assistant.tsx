@@ -37,6 +37,7 @@ import {createJazzServiceTurnContext,type JazzServiceTurnContext} from "./jazz-s
 import {useJazzManagedTurnRecovery} from "./use-jazz-managed-turn-recovery"
 import {isJazzObservationEnabled,jazzObservationScopeKey,useJazzObservationMode,type JazzAssistantMode} from "./jazz-observation-mode"
 import {JazzObservationModeSelector} from "./jazz-observation-mode-selector"
+import {isJazzExternalActivityEnabled,useJazzExternalActivity} from "./use-jazz-external-activity"
 import { captureJazzViewportImage } from "./jazz-viewport-vision"
 import { isVisionBoardContextEnabled } from "../local/vision-context-flag"
 import { runAgent } from "../engine/agent-loop"
@@ -116,6 +117,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const {controller:observation,selected:observationSelection}=useJazzObservationMode()
   const observationScope=historyReady&&account.current?.boardId===boardId?jazzObservationScopeKey(account.current):null
   const observing=isJazzObservationEnabled()&&observationScope!==null&&observationSelection===observationScope
+  const externalActivity=useJazzExternalActivity(observationScope&&role?account.current:null,observing&&!!role)
   const isObserving=()=>observation.isObserving(account.current?.boardId===boardId?jazzObservationScopeKey(account.current):null)
   const modelScopeKey = historyReady && account.current?.boardId === boardId ? jazzModelStorageKey(account.current) : null
   const modelSettings = modelScopeKey && taggedModelSettings?.scopeKey === modelScopeKey ? taggedModelSettings.settings : emptyJazzModelSettings()
@@ -531,7 +533,8 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     observation.change(observationScope,next,modeBusy||active.current||selectionBusy.current)
   }
   const modeControl=isJazzObservationEnabled()&&observationScope?<JazzObservationModeSelector
-    observing={observing} ready={ready} busy={modeBusy} onChange={changeMode}/>:undefined
+    observing={observing} ready={ready} busy={modeBusy} onChange={changeMode}
+    activity={isJazzExternalActivityEnabled()?externalActivity:undefined}/>:undefined
   const lastAssistant = [...messages].reverse().find(m => m.role === "assistant")
   const precedingUser = lastAssistant && [...messages.slice(0, messages.indexOf(lastAssistant))].reverse().find(m => m.role === "user")
   const settingsButton = <button type="button" disabled={pending || transforming || selecting}

@@ -10,6 +10,7 @@ import {managedDenialProof} from "./helpers/wave76-managed-denial-proof.mjs";
 import {managedRestartProof} from "./helpers/wave78-managed-restart-proof.mjs";
 import {serviceRunProof} from "./helpers/wave79-service-run-proof.mjs";
 import {observationModeProof} from "./helpers/wave80-observation-mode-proof.mjs";
+import {activityUiProof} from "./helpers/wave81-activity-ui-proof.mjs";
 import {modelSettingsParityProof} from "./helpers/model-settings-parity-proof.mjs";
 import {topicSubscriptionProof} from "./helpers/topic-subscription-proof.mjs";
 import {topicMutationProof} from "./helpers/topic-mutation-proof.mjs";
@@ -124,6 +125,7 @@ const wave76Denial=process.argv.includes("--wave76-managed-denial");
 const wave78Restart=process.argv.includes("--wave78-managed-restart");
 const wave79ServiceRun=process.argv.includes("--wave79-service-run");
 const wave80Observation=process.argv.includes("--wave80-observation");
+const wave81Activity=process.argv.includes("--wave81-activity");
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -176,7 +178,7 @@ await new Promise((yes,no)=>tls.once("error",no).listen(tlsPort,"127.0.0.1",yes)
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^(PATCHBOARD_|DIM0_|BETTER_AUTH_|VITE_|JAZZ_|DATABASE_URL$|APP_PORT$|PORT$|STRIPE_|APP_BASE_URL$)/.test(k)));
 Object.assign(env,{CI:"1",PATCHBOARD_PRIVATE_ROOT:storeRoot,PATCHBOARD_PRIVATE_DEV:typedAssistant?"1":"0",PATCHBOARD_PRIVATE_ORIGIN:origin,
   PATCHBOARD_PRIVATE_PORT:String(backendPort),PATCHBOARD_OAUTH_CI_RESTART:typedAssistant?"1":"0",PATCHBOARD_QA_TYPED_RECORD:typedAssistant?"1":"0",PATCHBOARD_QA_HTTPS_TEXT_TABLE:"0",PATCHBOARD_PERSISTENT_TEXT_CATALOG:"0",PATCHBOARD_PERSISTENT_FILTERED_SHARING:"0",PATCHBOARD_PERSISTENT_MCP_TABLE_CREATE:"0",PATCHBOARD_PERSISTENT_NATIVE_ROW_EDITING:"0",PATCHBOARD_ACC051_INFLIGHT_QA:"0",
-  PATCHBOARD_PRIVATE_DIM0_ONLY:"1",VITE_DIM0_JAZZ_CANVAS:"1",VITE_DIM0_QA_NATIVE_SAVED_VIEW:"0",VITE_DIM0_QA_NATIVE_CATALOG_READONLY:"0",VITE_DIM0_PERSISTENT_TEXT_CATALOG:"1",VITE_DIM0_PERSISTENT_FILTERED_SHARING:"0",VITE_DIM0_PERSISTENT_NATIVE_ROW_EDITING:rowEditing?"1":"0",...(wave80Observation?{VITE_SASHAI_MCP_OBSERVE:"1"}:{}),DIM0_JAZZ_PUBLIC_HOST:hostname,APP_PORT:String(uiPort),NODE_EXTRA_CA_CERTS:cert});
+  PATCHBOARD_PRIVATE_DIM0_ONLY:"1",VITE_DIM0_JAZZ_CANVAS:"1",VITE_DIM0_QA_NATIVE_SAVED_VIEW:"0",VITE_DIM0_QA_NATIVE_CATALOG_READONLY:"0",VITE_DIM0_PERSISTENT_TEXT_CATALOG:"1",VITE_DIM0_PERSISTENT_FILTERED_SHARING:"0",VITE_DIM0_PERSISTENT_NATIVE_ROW_EDITING:rowEditing?"1":"0",...(wave80Observation||wave81Activity?{VITE_SASHAI_MCP_OBSERVE:"1"}:{}),...(wave81Activity?{VITE_SASHAI_MCP_ACTIVITY:"1",PATCHBOARD_MCP_OBSERVE:"1"}:{}),DIM0_JAZZ_PUBLIC_HOST:hostname,APP_PORT:String(uiPort),NODE_EXTRA_CA_CERTS:cert});
 const jobs=[];
 const persistentContexts=new Set();
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1489,7 +1491,10 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave80Observation){
+    if(wave81Activity){
+      stage="Wave81 local activity projection and observation UI";
+      await activityUiProof({owner,board,origin,api,save,evidence});
+    }else if(wave80Observation){
       stage="Wave80 local external MCP observation mode";
       await observationModeProof({owner,board,origin,api,save,evidence});
     }else if(wave79ServiceRun){

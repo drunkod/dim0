@@ -1,3 +1,4 @@
+import type {ExternalMcpActivityTracker} from "./external-mcp-activity.ts";
 import {runNativeAccountRequest} from "./account-adapters/account-native-work.ts";
 import type {AccountWorkLease} from "./account-adapters/account-deletion-fence.ts";
 import {bindNativePatchLease} from "./account-adapters/account-native-patch-recovery.ts";
@@ -117,6 +118,7 @@ export async function privateBoardRequest(
   request: Request,
   db: Db,
   jazzAccountFor: (subject: string) => Promise<string>,
+  activity?:ExternalMcpActivityTracker,
 ): Promise<Response> {
   const url = new URL(request.url);
   const pathname = url.pathname;
@@ -158,10 +160,10 @@ export async function privateBoardRequest(
     }
   }
   if (!session) return json({ error: "Sign in required" }, 401);
-  return runNativeAccountRequest(privateAuthDatabase(),session.user.id,request,lease=>authorizedPrivateBoardRequest(request,db,jazzAccountFor,session,url,pathname,lease),undefined,{trackRead:true});
+  return runNativeAccountRequest(privateAuthDatabase(),session.user.id,request,lease=>authorizedPrivateBoardRequest(request,db,jazzAccountFor,session,url,pathname,lease,activity),undefined,{trackRead:true});
 }
 
-async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFor:(subject:string)=>Promise<string>,session:NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,url:URL,pathname:string,lease:AccountWorkLease|null):Promise<Response>{
+async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFor:(subject:string)=>Promise<string>,session:NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,url:URL,pathname:string,lease:AccountWorkLease|null,activity?:ExternalMcpActivityTracker):Promise<Response>{
   // Global web clients fence the initiating account in addition to the session.
   // Existing board clients that do not send this optional header are unchanged.
   if(pathname.startsWith("/patchboard-private/api/assistant-web/")){
@@ -253,6 +255,19 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
   if(expectedAccount!==null&&expectedAccount!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
 
   try {
+    if(activity&&pathname==="/patchboard-private/api/agent-activity"){
+      if(request.method!=="GET")return json({error:"METHOD_NOT_ALLOWED"},405);
+      const origin=request.headers.get("origin");
+      if(origin!==null&&origin!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
+      if(expectedAccount!==accountId||request.headers.get("x-expected-subject-id")!==session.user.id)
+        return json({error:"ACCOUNT_CHANGED"},403);
+      if(url.searchParams.getAll("board_id").length!==1||[...url.searchParams.keys()].some(key=>key!=="board_id"))
+        return json({error:"Invalid input"},400);
+      const id=boardIdSchema.parse(url.searchParams.get("board_id"));
+      await canvasBoardRole(db,id,accountId);
+      try{return json(activity.snapshot(id))}
+      catch{return json({error:"ACTIVITY_UNAVAILABLE"},503)}
+    }
     if(pathname==="/patchboard-private/api/billing/summary")return await jazzBillingRequest(request,db,accountId);
     if(pathname==="/patchboard-private/api/billing/checkout-session"||pathname==="/patchboard-private/api/billing/portal-session")return await stripeTestSessionRequest(request,db,accountId);
     if(pathname==="/patchboard-private/api/canvas"||pathname.startsWith("/patchboard-private/api/canvas/")){

@@ -424,10 +424,16 @@ async function validateCanvasLinkEndpoints(reader: Pick<Db, "one">, boardId: str
       throw new CanvasInvalid("Link and endpoints must be in the same folder");
 }
 
+/** Optional trusted process-local observer; never part of a client payload. */
+function notifyPreparedWrite(prepared?:()=>void):void{
+  try{prepared?.()}catch{/* observational telemetry cannot change the domain result */}
+}
+
 /** Atomically create a complete node/link with its original Dim0 ID. */
 export async function createCanvasEntity(
   db: Db,
   input: { boardId: string; actorId: string; kind: CanvasEntityKind; payload: CanvasPayload; inferLinkParent?: boolean; beforeWriteSubmit?:()=>void },
+  prepared?:()=>void,
 ): Promise<CanvasEntity> {
   validateCanvasPayload(input.boardId, input.kind, input.payload);
   const payload = { ...input.payload };
@@ -449,11 +455,15 @@ export async function createCanvasEntity(
     input.beforeWriteSubmit?.();
     if(existing){
       if(!existing.deleted||version===1||existing.kind!==input.kind)throw new CanvasConflict();
+      notifyPreparedWrite(prepared);
       tx.update(app.canvasEntities,storageId,{payload,version,updatedBy:input.actorId,deleted:false});
-    }else tx.insert(app.canvasEntities, {
-      boardId: input.boardId, kind: input.kind, payload,
-      version, updatedBy: input.actorId,
-    }, { id: storageId });
+    }else{
+      notifyPreparedWrite(prepared);
+      tx.insert(app.canvasEntities, {
+        boardId: input.boardId, kind: input.kind, payload,
+        version, updatedBy: input.actorId,
+      }, { id: storageId });
+    }
     return { id: payload.id as string, boardId: input.boardId, kind: input.kind,
       payload, version, updatedBy: input.actorId };
   });
@@ -465,6 +475,7 @@ export async function createCanvasEntity(
 export async function updateCanvasEntity(
   db: Db,
   input: { boardId: string; actorId: string; id: string; expectedVersion: number; payload: CanvasPayload },
+  prepared?:()=>void,
 ): Promise<CanvasEntity> {
   const result = await db.serializableTransaction(async (tx) => {
     await checkAccess(tx, input.boardId, input.actorId, true);
@@ -499,6 +510,7 @@ export async function updateCanvasEntity(
     await recordNoteRevision(tx, projectCanvasEntity(entity), input.actorId, false,payload);
     if (entity.kind === "link") await validateCanvasLinkEndpoints(tx, input.boardId, payload, false);
     const version = entity.version + 1;
+    notifyPreparedWrite(prepared);
     tx.update(app.canvasEntities, jazzCanvasStorageId(input.id), {
       payload, version, updatedBy: input.actorId,
     });

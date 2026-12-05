@@ -4,9 +4,11 @@ import {randomUUID} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {installGrantAdmissionLedger,admitVerifiedMcpGrant,authorizeProtectedMcpInvocation,GrantDrainPending} from "../src/account-adapters/grant-admission.ts";
 import {beginProtectedMcpWriteLease,runReservedMcpWrite,settleProtectedMcpWriteLease,outstandingMcpWrites,disconnectAfterMcpWritesDrain,reconcileTerminatedCanvasWriteLease} from "../src/account-adapters/grant-write-drain.ts";
+import {positiveActivityProof} from "./helpers/wave81-mcp-activity-positive.mjs";
+import {negativeActivityProof} from "./helpers/wave81-mcp-activity-negative.mjs";
 import {textTableOperationIdentity} from "../src/typed-catalog.ts";
 
-test("catalog reservation requires both scopes, pending permits only exact catalog lease, unknown retains it",async()=>{
+test("catalog reservation requires both scopes, pending permits only exact catalog lease, unknown retains it",async t=>{
   const db=new DatabaseSync(":memory:");
   db.exec("CREATE TABLE patchboard_oauth_grant(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,client_id TEXT NOT NULL,board_id TEXT NOT NULL,created_at_ms INTEGER NOT NULL,revoked_at_ms INTEGER)");
   installGrantAdmissionLedger(db);
@@ -17,6 +19,11 @@ test("catalog reservation requires both scopes, pending permits only exact catal
   const admit=(...scopes)=>admitVerifiedMcpGrant(db,grant,new Set(scopes));
   const intent={grantId:grant.id,clientId:grant.clientId,expectedVersion:1,requestId:"same-disconnect"};
   try{
+    // Reuse the one existing synthetic grant in this in-memory SQL fixture.
+    // No new OAuth grant, client registration, token or consent is issued.
+    await t.test("observed registered create/update callbacks, canonical Jazz results and exact lease lifetime",()=>positiveActivityProof({sql:db,grant,admit}));
+    await t.test("denied calls, manual writes and idle/list do not create external activity",()=>negativeActivityProof({sql:db,grant,admit}));
+    assert.equal(outstandingMcpWrites(db,grant.id),0);
     for(const scopes of [["board:write"],["board:read","table:create"]]){
       assert.equal(beginProtectedMcpWriteLease(db,admit(...scopes),grant,op),null);
     }
