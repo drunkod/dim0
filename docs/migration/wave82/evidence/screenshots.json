@@ -1,0 +1,78 @@
+{
+  "scratch": "/tmp/sashai-wave82.IoEUaN",
+  "screenshots": [
+    {
+      "attempt": "activity-browser",
+      "path": "activity-browser/wave82-create_canvas_entity-active.png",
+      "sha256": "a60d49bec673adf30748dfb4009e49c0553775c5766c244f613f9c615fc51757",
+      "bytes": 361432
+    },
+    {
+      "attempt": "activity-browser",
+      "path": "activity-browser/wave82-failure.png",
+      "sha256": "a60d49bec673adf30748dfb4009e49c0553775c5766c244f613f9c615fc51757",
+      "bytes": 361432
+    },
+    {
+      "attempt": "activity-browser-r2",
+      "path": "activity-browser-r2/wave82-create_canvas_entity-active.png",
+      "sha256": "a60d49bec673adf30748dfb4009e49c0553775c5766c244f613f9c615fc51757",
+      "bytes": 361432
+    },
+    {
+      "attempt": "activity-browser-r2",
+      "path": "activity-browser-r2/wave82-failure.png",
+      "sha256": "a60d49bec673adf30748dfb4009e49c0553775c5766c244f613f9c615fc51757",
+      "bytes": 361432
+    },
+    {
+      "attempt": "activity-browser-r3",
+      "path": "activity-browser-r3/wave82-backend-unavailable.png",
+      "sha256": "7ae4be3d10c5a3ffb22c4227f7f66fa8cc90f349bbec92584b9dea5a81bc20bb",
+      "bytes": 361275
+    },
+    {
+      "attempt": "activity-browser-r3",
+      "path": "activity-browser-r3/wave82-canvas-v1.png",
+      "sha256": "5f908b8cdafddfec60c668b3929a8d3f254b4a8dd25dc2042b30f461671f6481",
+      "bytes": 362488
+    },
+    {
+      "attempt": "activity-browser-r3",
+      "path": "activity-browser-r3/wave82-canvas-v2.png",
+      "sha256": "0cd0f5b2e6d7e888ad4ae268f82176d23406ab1b5f6e2ace57ea524fd5048224",
+      "bytes": 366062
+    },
+    {
+      "attempt": "activity-browser-r3",
+      "path": "activity-browser-r3/wave82-create_canvas_entity-active.png",
+      "sha256": "a60d49bec673adf30748dfb4009e49c0553775c5766c244f613f9c615fc51757",
+      "bytes": 361432
+    },
+    {
+      "attempt": "activity-browser-r3",
+      "path": "activity-browser-r3/wave82-create_canvas_entity-recent.png",
+      "sha256": "5f908b8cdafddfec60c668b3929a8d3f254b4a8dd25dc2042b30f461671f6481",
+      "bytes": 362488
+    },
+    {
+      "attempt": "activity-browser-r3",
+      "path": "activity-browser-r3/wave82-restarted-unknown.png",
+      "sha256": "0cd0f5b2e6d7e888ad4ae268f82176d23406ab1b5f6e2ace57ea524fd5048224",
+      "bytes": 366062
+    },
+    {
+      "attempt": "activity-browser-r3",
+      "path": "activity-browser-r3/wave82-update_canvas_entity-active.png",
+      "sha256": "5f6ca2b592309aa1d6a63a8f3cb4041c6da649363e056528d72b2505fe8b48ee",
+      "bytes": 361733
+    },
+    {
+      "attempt": "activity-browser-r3",
+      "path": "activity-browser-r3/wave82-update_canvas_entity-recent.png",
+      "sha256": "d67faeb47008a0060c1f8a16c81b3fce51d49bfdcc058735ebb28aeb5759ef7c",
+      "bytes": 362643
+    }
+  ],
+  "nativeCaptureSucceeded": false
+}
