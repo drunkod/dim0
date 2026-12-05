@@ -1,0 +1,7 @@
+# Wave 99 exact implementation packet 09
+Pinned base: ee56d8646935d53285adbf5ca19a7c993bcd71db. Issue: https://github.com/drunkod/dim0/issues/60
+Contract and acceptance: Reconcile each #60 acceptance criterion with precise earlier Wave80/81/82/93/94 source revisions and linked evidence. Distinguish original RU failures, bounded two-tool M0/M1, missing combined revoked-grant visible drain/reconnect, hosted merge and optional M2. Conditional closure decision, never mark unexecuted overlap passed.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/60; docs/migration/wave80/acceptance.md; wave81/acceptance.md; wave82/acceptance.md; wave93/acceptance.md; wave94/acceptance.md
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave99-wrzo408_/worker-09/expected/docs/migration/wave99/activity-checklist.md docs/migration/wave99/activity-checklist.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

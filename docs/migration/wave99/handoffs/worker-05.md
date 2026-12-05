@@ -1,0 +1,7 @@
+# Wave 99 exact implementation packet 05
+Pinned base: ee56d8646935d53285adbf5ca19a7c993bcd71db. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Review exact A suffix of two geometry operations after body committed and B separately committed. Current/proposed values refer to A only. Cancel discards review without storage mutation, reopen exact; Keep current clears A only or Apply replaces exactly A move/resize; stale second review denied; B's canonical version/body and dispatch count remain exact. Actual controls exercised in browser worker6.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; Wave98 reviewOfflineMixedConflict/resolveOfflineMixedConflict
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave99-wrzo408_/worker-05/expected/webui/src/features/board/jazz/jazz-offline-cross-note-recovery.test.ts webui/src/features/board/jazz/jazz-offline-cross-note-recovery.test.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.
