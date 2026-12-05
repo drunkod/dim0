@@ -50,7 +50,7 @@ describe("Wave85 immutable nested folder promotion",()=>{
     const moved=change(roots,"child",{parentId:"outer"})
     expect(validate(roots,previous(roots),moved)).toEqual(["child"])
     expect(validate(roots,previous(roots),edit(moved))).toEqual(["child"])
-    expect(()=>validate(roots,previous(roots),change(edit(moved),"child",{label:{markdown:"Unrelated title"}}))).toThrow()
+    expect(()=>validate(roots,previous(roots),change(edit(moved),"child",{label:{markdown:"Unrelated title",color:"#123456"}}))).toThrow()
   })
   it("retains 500 rows and exact 2 MiB client wire boundary with nested children",()=>{
     const rows:Rows=[...fixture(),...Array.from({length:497},(_,i)=>row("extra-"+i,"inner","rectangle"))]

@@ -1,0 +1,8 @@
+# Wave 104 exact implementation packet 03
+Pinned base: 0e4537bc8e237b914fdfd21ea3dbe8cbb6c46647. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Allow body then resize through existing folder controls after exact parent/identity/base and original displayed body comparison; resize then body already uses shared append validator and eligible size. Keep typed dimensions/editor content on stale submission, ordered draft labels, pending-only review, no new translation or controls. Preserve standalone/root and prior pairs.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; Wave103 folder body/move editor; Wave102 size eligibility; Wave96 body/resize
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave104-_wh886b_/worker-03/expected/webui/src/features/board/jazz/jazz-offline-markdown.ts webui/src/features/board/jazz/jazz-offline-markdown.ts
+cp /Users/test/work/wave104-_wh886b_/worker-03/expected/webui/src/features/board/jazz/jazz-offline-reader.tsx webui/src/features/board/jazz/jazz-offline-reader.tsx
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

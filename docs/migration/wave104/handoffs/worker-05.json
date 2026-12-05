@@ -1,0 +1,21 @@
+{
+  "task_id": "wave104-05",
+  "base_revision": "0e4537bc8e237b914fdfd21ea3dbe8cbb6c46647",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave104-folder-body-resize-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "ab24acf01d8a0a5af8da5a6c96c0ea68736902fbfa4666468ece7c535aea1a8e",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "426b445f50c35279f182560fdd41472b352bea62609cc63b9d39cfaced90e1a3",
+      "expected_sha256": "a0a25265d0a9a651bf1f86397916744f74140d34a24c54371c0a262cc19b50fc",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

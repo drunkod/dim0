@@ -192,6 +192,8 @@ export async function saveOfflineSize(record:JazzBoardReplicaRecord,scope:Replic
     parent===undefined||parent!==displayParent||
     parent!==null&&predecessors.length>0&&!canAppendFolderGeometry(scope,entityId,entity.version,parent,predecessors,"size")||
     old.width!==shown.width||old.height!==shown.height||
+    parent!==null&&predecessors.some(row=>"content_markdown" in row.patch)&&
+      (!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||readOfflineNoteBody(entity.payload)!==readOfflineNoteBody(displayed.payload))||
     predecessors.some(row=>"position" in row.patch)&&(!eligibleOfflinePosition(entity,saved.snapshot)||!eligibleOfflinePosition(displayed,record.snapshot))||
     size.width<Math.max(1,Number(entity.payload.minWidth??1))||size.height<Math.max(1,Number(entity.payload.minHeight??1))||
     old.width===size.width&&old.height===size.height||

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave104-11",
+  "base_revision": "0e4537bc8e237b914fdfd21ea3dbe8cbb6c46647",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-nested-title.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "3e36cd6a045c1f685a2e1d2b9ba4ad9268844ddbcaa52d66e258db218b252df4",
+      "expected_sha256": "a225e27a0b5b7949395bbc129f3bc47699251f0506b73c44dc94d63217aa1e13",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {expect} from "@playwright/test";
 import {join} from "node:path";
 
-export async function readMovedBodyAdoption({a,owner,viewer,id,origin,api,authorize,connect,success,rows,folderIds,finalParents,bodies,checkLayer,canonical,deniedBeforeJoin,privacy,evidence,opt}){
+export async function readMovedBodyAdoption({a,owner,viewer,id,origin,api,authorize,connect,success,rows,folderIds,finalParents,bodies,checkLayer,canonical,deniedBeforeJoin,privacy,evidence,opt,captions,noteIds,initialRows,captionIndices}){
   let mcp;
   try{
       await deniedBeforeJoin("final-replayed");
@@ -12,6 +12,17 @@ export async function readMovedBodyAdoption({a,owner,viewer,id,origin,api,author
       assert.ok(token);
       const joined=await api(viewer.page,"join",{board_id:id,token});
       assert.equal(joined.status,200);
+      if(captions){
+        assert.ok(noteIds&&initialRows&&captionIndices);
+        for(const [index,noteId] of noteIds.entries()){
+          const original=initialRows.find(row=>row.id===noteId),committed=rows.find(row=>row.id===noteId);
+          assert.ok(original&&committed);
+          assert.equal(committed.payload.parentId,finalParents[index]);
+          assert.equal(committed.payload.content.markdown,bodies[index]);
+          assert.deepEqual(committed.payload.label,captionIndices.includes(index)?{...original.payload.label,markdown:captions[index]}:original.payload.label);
+          if(original.payload.parentId===finalParents[index])assert.deepEqual(committed,original);
+        }
+      }
       const sortRows=items=>[...items].sort((x,y)=>x.id.localeCompare(y.id));
       const readViewer=async()=>{
         const response=await api(viewer.page,"canvas?board_id="+id);
@@ -41,13 +52,19 @@ export async function readMovedBodyAdoption({a,owner,viewer,id,origin,api,author
         await viewer.page.reload({waitUntil:"load"});
         for(let j=0;j<bodies.length;j++){
           const locator=viewer.page.getByText(bodies[j],{exact:true});
-          if(finalParents[j]===folderIds[i])await expect(locator).toBeVisible(opt);
-          else await expect(locator).toHaveCount(0,opt);
+          if(finalParents[j]===folderIds[i]){
+            await expect(locator).toBeVisible(opt);
+            if(captions?.[j]){
+              const wrapper=viewer.page.locator("div.pointer-events-none.relative.h-full.w-full.select-none").filter({has:locator}).filter({has:viewer.page.getByRole("button",{name:captions[j],exact:true})});
+              await expect(wrapper).toHaveCount(1,opt);
+              await expect(wrapper.getByRole("button",{name:captions[j],exact:true})).toBeVisible(opt);
+            }
+          }else await expect(locator).toHaveCount(0,opt);
         }
       }
       await readViewer();
       await readMcp();
       assert.deepEqual(sortRows(await canonical(a)),sortRows(rows));
-      return {independentViewer:true,independentViewerReload:true,independentMcp:true,viewerRole:"viewer",readOnlyGrant:true,privacy,verifiedEntityIds:sortRows(rows).map(row=>row.id),ownerAccountId:owner.identity.accountId,viewerAccountId:viewer.identity.accountId};
+      return {...(captions?{independentCaptionReadback:true,captionMetadataPreserved:true}:{}),independentViewer:true,independentViewerReload:true,independentMcp:true,viewerRole:"viewer",readOnlyGrant:true,privacy,verifiedEntityIds:sortRows(rows).map(row=>row.id),ownerAccountId:owner.identity.accountId,viewerAccountId:viewer.identity.accountId};
   }finally{await mcp?.close().catch(()=>{})}
 }

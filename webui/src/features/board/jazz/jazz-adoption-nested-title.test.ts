@@ -28,7 +28,7 @@ describe("Wave86 title/body promotion tails",()=>{
     expect(folderNestedAdoptionTailIds(rows,later,rows)).toEqual(["child"])
     expect(()=>folderNestedAdoptionTailIds(fixture(),previous(fixture()),change(fixture(),"child",{label:undefined}))).toThrow()
   })
-  it("rejects label/content style, malformed labels, title overflow/assets, geometry/folder/reparent and mixed move",()=>{
+  it("rejects label/content style, malformed labels, title overflow/assets, geometry/folder/reparent and mixed nested move; accepts root move with title",()=>{
     const rows=fixture()
     for(const patch of [
       {label:{markdown:"new title",color:"#123456"}},{label:{markdown:"new title"}},{label:{markdown:"x".repeat(2001),color:"#abcdef"}},
@@ -38,7 +38,8 @@ describe("Wave86 title/body promotion tails",()=>{
     ])expect(()=>folderNestedAdoptionTailIds(rows,previous(rows),change(rows,"child",patch))).toThrow()
     expect(()=>folderNestedAdoptionTailIds(rows,previous(rows),change(rows,"inner",{label:title}))).toThrow()
     const roots=change(rows,"inner",{parentId:null})
-    expect(()=>folderNestedAdoptionTailIds(roots,previous(roots),change(roots,"child",{parentId:"outer",label:title}))).toThrow()
+    expect(folderNestedAdoptionTailIds(roots,previous(roots),change(roots,"child",{parentId:"outer",label:title}))).toEqual(["child"])
+    expect(()=>folderNestedAdoptionTailIds(roots,previous(roots),change(roots,"child",{parentId:"outer",label:{...title,color:"#123456"}}))).toThrow()
     expect(folderNestedAdoptionTailIds(roots,previous(roots),change(roots,"child",{parentId:"outer"}))).toEqual(["child"])
   })
   it("retains the 2000 character title boundary",()=>{

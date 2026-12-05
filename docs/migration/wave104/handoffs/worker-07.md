@@ -1,0 +1,9 @@
+# Wave 104 exact implementation packet 07
+Pinned base: 0e4537bc8e237b914fdfd21ea3dbe8cbb6c46647. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: Verify shared client title/body adoption validation, initial title-only/title-body on two moved children, metadata unchanged, invalid label/title length/asset and unrelated sibling/folder denial, version-1 baseline corruption, later participant/text denial and plain label creation/clear. Update only obsolete moved-title denials to explicit metadata changes; retain existing tests.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/112; Wave86 title validator; Wave98/Wave102 moved-body tests
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave104-_wh886b_/worker-07/expected/webui/src/features/board/jazz/jazz-adoption-sibling-move.test.ts webui/src/features/board/jazz/jazz-adoption-sibling-move.test.ts
+cp /Users/test/work/wave104-_wh886b_/worker-07/expected/webui/src/features/board/jazz/jazz-adoption-nested-hierarchy.test.ts webui/src/features/board/jazz/jazz-adoption-nested-hierarchy.test.ts
+cp /Users/test/work/wave104-_wh886b_/worker-07/expected/webui/src/features/board/jazz/jazz-adoption-multi-folder.test.ts webui/src/features/board/jazz/jazz-adoption-multi-folder.test.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

@@ -4,11 +4,13 @@ import {join} from "node:path";
 import {navigateStyled} from "./styled-navigation.mjs";
 import {saveMovedBody} from "./wave99-adoption-body.mjs";
 import {readMovedBodyAdoption} from "./wave99-adoption-reader.mjs";
+import {saveMovedCaption} from "./wave104-adoption-caption.mjs";
 
 // The original owner-only journey remains available; optional independent Viewer uses a disposable read-only grant.
-export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,authorize,connect,success,save,evidence,restartOwner,twoMoves=false,threeMoves=false,movedBody=false,twoMovedBodies=false}){
-  const opt={timeout:30000},title=twoMovedBodies?"Wave102 three-child move and two body adoption":movedBody?"Wave99 three-child move and body adoption":threeMoves?"Wave97 three-child move adoption":twoMoves?"Wave93 two-child move adoption":"Wave89 manual-move adoption";
-  assert.ok(!movedBody||threeMoves&&viewer);assert.ok(!twoMovedBodies||movedBody);
+export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,authorize,connect,success,save,evidence,restartOwner,twoMoves=false,threeMoves=false,movedBody=false,twoMovedBodies=false,movedCaptions=false}){
+  const opt={timeout:30000},title=movedCaptions?"Wave104 three-child caption and body adoption":twoMovedBodies?"Wave102 three-child move and two body adoption":movedBody?"Wave99 three-child move and body adoption":threeMoves?"Wave97 three-child move adoption":twoMoves?"Wave93 two-child move adoption":"Wave89 manual-move adoption";
+  assert.ok(!movedBody||threeMoves&&viewer);assert.ok(!twoMovedBodies||movedBody);assert.ok(!movedCaptions||movedBody&&!twoMovedBodies);
+  const captionIndices=movedCaptions?[0,3]:[],captions=[null,null,null,null],captionOperations=[];
   const bodyIndices=twoMovedBodies?[0,3]:movedBody?[0]:[];
   const bodies=["Wave89 moving note body","Wave89 source sibling body","Wave89 untouched B sibling body","Wave89 destination C sibling body"];
   let a=owner.page,b,observer,releaseCommit,mcp;
@@ -120,14 +122,25 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
     const noteId=await getId();assert.ok(noteId);ids.push(noteId);
     await edit(a,bodies[i],noteId);
     await a.keyboard.press("Escape");
+    if(captionIndices.includes(i)){
+      const renamed=await saveMovedCaption({page:a,noteId,body:bodies[i],previous:"Untitled",next:"Wave104 original caption "+i,readOps:()=>readLocal(a,id,"oplog")});
+      captions[i]=renamed.caption;
+      await a.keyboard.press("Escape");
+    }
   }
   assert.equal(new Set([...folderIds,...ids]).size,7);
   const checkLayer=async(page,base,folder,parents)=>{
     await navigateStyled(page,base+"?root_id="+folder);
     for(let i=0;i<bodies.length;i++){
       const locator=page.getByText(bodies[i],{exact:true});
-      if(parents[i]===folder)await expect(locator).toBeVisible(opt);
-      else await expect(locator).toHaveCount(0,opt);
+      if(parents[i]===folder){
+        await expect(locator).toBeVisible(opt);
+        if(captions[i]){
+          const wrapper=page.locator("div.pointer-events-none.relative.h-full.w-full.select-none").filter({has:locator}).filter({has:page.getByRole("button",{name:captions[i],exact:true})});
+          await expect(wrapper).toHaveCount(1,opt);
+          await expect(wrapper.getByRole("button",{name:captions[i],exact:true})).toBeVisible(opt);
+        }
+      }else await expect(locator).toHaveCount(0,opt);
     }
   };
   for(const folder of folderIds)await checkLayer(a,localUrl,folder,originalParents);
@@ -146,7 +159,7 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
     assert.deepEqual(sorted(rows.map(row=>row.id)),sorted([...folderIds,...ids]));
     for(const folderId of folderIds)assert.equal(rows.find(row=>row.id===folderId).version,1);
     assert.deepEqual(folderIds.map(folderId=>rows.find(row=>row.id===folderId).payload.parentId??null),[null,null,null]);
-    ids.forEach((noteId,i)=>{const row=rows.find(row=>row.id===noteId);assert.equal(row.payload.parentId,parents[i]);assert.equal(row.version,versions[i]);assert.equal(row.payload.content.markdown,bodies[i])});
+    ids.forEach((noteId,i)=>{const row=rows.find(row=>row.id===noteId);assert.equal(row.payload.parentId,parents[i]);assert.equal(row.version,versions[i]);assert.equal(row.payload.content.markdown,bodies[i]);if(captions[i])assert.equal(row.payload.label?.markdown,captions[i])});
   };
   await a.route(endpoint,async route=>{
     try{first=route.request().postDataJSON();const response=await route.fetch();receipt={status:response.status(),body:await response.json()};await gate;await route.abort("failed")}
@@ -157,7 +170,7 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
     assert.equal(first.boardId,id);assert.equal(first.entities.length,7);assert.equal(receipt.body.boardId,id);
     assert.deepEqual(sorted(first.entities.map(row=>row.payload.id)),sorted([...folderIds,...ids]));
     assert.deepEqual(folderIds.map(folderId=>first.entities.find(row=>row.payload.id===folderId).payload.parentId??null),[null,null,null]);
-    ids.forEach((noteId,i)=>{const row=first.entities.find(r=>r.payload.id===noteId);assert.equal(row.payload.parentId,originalParents[i]);assert.equal(row.payload.content.markdown,bodies[i])});
+    ids.forEach((noteId,i)=>{const row=first.entities.find(r=>r.payload.id===noteId);assert.equal(row.payload.parentId,originalParents[i]);assert.equal(row.payload.content.markdown,bodies[i]);if(captions[i])assert.equal(row.payload.label?.markdown,captions[i])});
     assert.equal((await readLocal(a,id,"boards")).kind,"local-only");
     assert.deepEqual((await readLocal(a,id,"sync_meta")).jazzAdoption.initial,first);
     const initialCanonical=await canonical(a);checkRows(initialCanonical,[1,1,1,1],originalParents);
@@ -231,11 +244,16 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
         ...(twoMovedBodies?{body:"Wave102 moved child "+index+" edited body"}:{})});
       bodies[index]=changed.body;bodyOperations.push(changed.operation);
     }
+    for(const index of captionIndices){
+      await navigateStyled(b,localUrl+"?root_id="+finalParents[index]);
+      const changed=await saveMovedCaption({page:b,noteId:ids[index],body:bodies[index],previous:captions[index],next:"Wave104 revised caption "+index,readOps:()=>readLocal(b,id,"oplog")});
+      captions[index]=changed.caption;captionOperations.push(changed.operation);
+    }
     const bodyOperation=bodyOperations[0];
     const afterMove=await readLocal(b,id,"oplog");
     assert.deepEqual(afterMove.filter(row=>row.seq<=first.capturedSeq),beforeMove);
     const appended=afterMove.filter(row=>row.seq>first.capturedSeq);
-    assert.equal(appended.length,movedIndices.length+bodyIndices.length);if(movedBody)assert.deepEqual(appended.slice(movedIndices.length),bodyOperations);const committed=appended[0],operation=committed.batch.ops[0];
+    assert.equal(appended.length,movedIndices.length+bodyIndices.length+captionIndices.length);if(movedBody)assert.deepEqual(appended.slice(movedIndices.length),[...bodyOperations,...captionOperations]);const committed=appended[0],operation=committed.batch.ops[0];
     for(const [index,noteIndex] of movedIndices.entries()){
       const op=appended[index];
       assert.equal(op.seq,first.capturedSeq+index+1);assert.equal(op.batch.ops.length,1);
@@ -247,7 +265,7 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
     }
     assert.deepEqual(await readLocal(b,id,"sync_meta"),beforeJournal);
     for(const folder of folderIds)await checkLayer(b,localUrl,folder,finalParents);
-    await save(twoMovedBodies?"wave102-local-move-two-body-operations":movedBody?"wave99-local-move-body-operations":threeMoves?"wave97-local-parent-operations":twoMoves?"wave93-local-parent-operations":"wave89-local-parent-operation",{seq:committed.seq,batchId:committed.batch.id,noteId:ids[0],source:folderIds[0],destination:folderIds[2],operation,operations:appended,bodyOperation:bodyOperation??null,...(twoMovedBodies?{bodyOperations}:{}),actualUiMove:true,cancelPreserved:true,localReloaded:true});
+    await save(movedCaptions?"wave104-local-move-caption-operations":twoMovedBodies?"wave102-local-move-two-body-operations":movedBody?"wave99-local-move-body-operations":threeMoves?"wave97-local-parent-operations":twoMoves?"wave93-local-parent-operations":"wave89-local-parent-operation",{seq:committed.seq,batchId:committed.batch.id,noteId:ids[0],source:folderIds[0],destination:folderIds[2],operation,operations:appended,bodyOperation:bodyOperation??null,...(twoMovedBodies?{bodyOperations}:{}),...(movedCaptions?{captionOperations,captions}:{}),actualUiMove:true,cancelPreserved:true,localReloaded:true});
     assert.ok((await readLocal(b,id,"oplog")).some(row=>row.seq>first.capturedSeq));
     await b.close();b=undefined;releaseCommit();
     await expect(a.getByRole("alert")).toBeVisible(opt);
@@ -268,16 +286,17 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
     assert.equal(routeError,undefined);assert.deepEqual(initialReplay,[first]);
     assert.ok(lostReceipt);assert.deepEqual(lostTail.initial,first);
     if(twoMovedBodies)assert.equal(lostTail.capturedSeq,first.capturedSeq+5);
+    if(movedCaptions)assert.equal(lostTail.capturedSeq,first.capturedSeq+6);
     const pending=await readLocal(a,id,"sync_meta");
     assert.deepEqual(pending.jazzAdoption.pending.command,lostTail);
     assert.equal((await readLocal(a,id,"boards")).kind,"local-only");
     for(const noteId of [...folderIds,...ids]){
       const old=first.entities.find(row=>row.payload.id===noteId),next=lostTail.entities.find(row=>row.payload.id===noteId);
       const index=ids.indexOf(noteId);
-      assert.deepEqual(next,movedIndices.includes(index)?{...old,payload:{...old.payload,parentId:finalParents[index],...(bodyIndices.includes(index)?{content:{...old.payload.content,markdown:bodies[index]}}:{})}}:old);
+      assert.deepEqual(next,movedIndices.includes(index)?{...old,payload:{...old.payload,parentId:finalParents[index],...(bodyIndices.includes(index)?{content:{...old.payload.content,markdown:bodies[index]}}:{}),...(captionIndices.includes(index)?{label:{...old.payload.label,markdown:captions[index]}}:{})}}:old);
     }
     const committedRows=await canonical(a);checkRows(committedRows,finalVersions(ids),finalParents);
-    for(const row of initialCanonical){const index=ids.indexOf(row.id);assert.deepEqual(committedRows.find(next=>next.id===row.id),movedIndices.includes(index)?{...row,version:2,updatedBy:owner.identity.accountId,payload:{...row.payload,version:2,parentId:finalParents[index],...(bodyIndices.includes(index)?{content:{...row.payload.content,markdown:bodies[index]}}:{})}}:row);}
+    for(const row of initialCanonical){const index=ids.indexOf(row.id);assert.deepEqual(committedRows.find(next=>next.id===row.id),movedIndices.includes(index)?{...row,version:2,updatedBy:owner.identity.accountId,payload:{...row.payload,version:2,parentId:finalParents[index],...(bodyIndices.includes(index)?{content:{...row.payload.content,markdown:bodies[index]}}:{}),...(captionIndices.includes(index)?{label:{...row.payload.label,markdown:captions[index]}}:{})}}:row);}
     a=await restartOwner();await navigateStyled(a,dir);
     assert.deepEqual(await readLocal(a,id,"sync_meta"),pending);
     assert.equal((await readLocal(a,id,"boards")).kind,"local-only");
@@ -303,7 +322,7 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
     assert.deepEqual(await canonical(observer),rows);
     let independent;
     if(movedBody){
-      independent=await readMovedBodyAdoption({a,owner,viewer,id,origin,api,authorize,connect,success,rows,folderIds,finalParents,bodies,checkLayer,canonical,deniedBeforeJoin,privacy,evidence,opt});
+      independent=await readMovedBodyAdoption({a,owner,viewer,id,origin,api,authorize,connect,success,rows,folderIds,finalParents,bodies,checkLayer,canonical,deniedBeforeJoin,privacy,evidence,opt,...(movedCaptions?{captions,noteIds:ids,initialRows:initialCanonical,captionIndices}: {})});
     }else if(viewer){
       await deniedBeforeJoin("final-replayed");
       const issued=await api(a,"invite",{board_id:id,role:"viewer"});
@@ -353,8 +372,9 @@ export async function multiRootManualMoveAdoptionProof({owner,viewer,origin,api,
     await navigateStyled(a,dir);
     await expect(list(a).getByText(title,{exact:true})).toHaveCount(0,opt);
     await expect(a.getByText(title,{exact:true})).toHaveCount(1,opt);
-    await save(twoMovedBodies?"wave102-move-two-body-adoption-result":movedBody?"wave99-move-body-adoption-result":threeMoves?"wave97-three-child-adoption-result":twoMoves?"wave93-two-child-adoption-result":viewer?"wave91-independent-adoption-result":"wave89-manual-move-adoption-result",{boardId:id,folderIds,noteIds:ids,versions:ids.map(noteId=>rows.find(r=>r.id===noteId).version),parentVersions:folderIds.map(folderId=>rows.find(r=>r.id===folderId).version),folderParents:[null,null,null],originalParents,parents:finalParents,bodies,initial:first,tail:lostTail,receipt:replayedReceipt,profileRestarts:2,exactReplay:true,oneBoard:true,sameOwnerSecondTab:true,actualUiMove:true,movedBody,bodyOperation:bodyOperation??null,...(twoMovedBodies?{twoMovedBodies,bodyOperations}:{}),cancelPreserved:true,externalMcp:!!viewer,...(independent??{})});
-    if(twoMovedBodies)console.log("WAVE102_TWO_MOVED_BODIES_PASS",JSON.stringify({boardId:id,versions:finalVersions(ids),oneTail:true,exactReplay:true,independentViewer:true,editedBodies:bodyIndices.map(i=>bodies[i])}));
+    await save(movedCaptions?"wave104-moved-captions-adoption-result":twoMovedBodies?"wave102-move-two-body-adoption-result":movedBody?"wave99-move-body-adoption-result":threeMoves?"wave97-three-child-adoption-result":twoMoves?"wave93-two-child-adoption-result":viewer?"wave91-independent-adoption-result":"wave89-manual-move-adoption-result",{boardId:id,folderIds,noteIds:ids,versions:ids.map(noteId=>rows.find(r=>r.id===noteId).version),parentVersions:folderIds.map(folderId=>rows.find(r=>r.id===folderId).version),folderParents:[null,null,null],originalParents,parents:finalParents,bodies,initial:first,tail:lostTail,receipt:replayedReceipt,profileRestarts:2,exactReplay:true,oneBoard:true,sameOwnerSecondTab:true,actualUiMove:true,movedBody,bodyOperation:bodyOperation??null,...(twoMovedBodies?{twoMovedBodies,bodyOperations}:{}),...(movedCaptions?{movedCaptions,captions,captionOperations,initialCanonical,canonicalRows:rows}:{}),cancelPreserved:true,externalMcp:!!viewer,...(independent??{})});
+    if(movedCaptions)console.log("WAVE104_MOVED_CAPTIONS_PASS",JSON.stringify({boardId:id,versions:finalVersions(ids),oneTail:true,exactReplay:true,independentViewer:true,captions:captionIndices.map(i=>captions[i])}));
+    else if(twoMovedBodies)console.log("WAVE102_TWO_MOVED_BODIES_PASS",JSON.stringify({boardId:id,versions:finalVersions(ids),oneTail:true,exactReplay:true,independentViewer:true,editedBodies:bodyIndices.map(i=>bodies[i])}));
     else if(movedBody)console.log("WAVE99_MOVE_BODY_ADOPTION_PASS",JSON.stringify({boardId:id,versions:finalVersions(ids),oneTail:true,exactReplay:true,independentViewer:true,movedBody:bodies[0]}));
     else if(threeMoves)console.log("WAVE97_THREE_CHILD_ADOPTION_PASS",JSON.stringify({boardId:id,versions:finalVersions(ids),oneTail:true,exactReplay:true,independentViewer:!!viewer,independentMcp:!!viewer}));
     if(twoMoves)console.log("WAVE93_TWO_CHILD_ADOPTION_PASS",JSON.stringify({boardId:id,versions:finalVersions(ids),oneTail:true,exactReplay:true,independentViewer:!!viewer,independentMcp:!!viewer}));

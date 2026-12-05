@@ -45,7 +45,7 @@ for(const stale of ["none","source-sibling","destination-sibling"])test("Wave87 
     assert.equal(original.length,5);
     const mutate=(id,patch)=>desired.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...patch}}:row);
     for(const bad of [
-      mutate(childId,{parentId:null}),mutate(childId,{parentId:uid()}),mutate(childId,{content:{markdown:"Changed body",other:"unrelated metadata"}}),mutate(siblingA,{parentId:uid()}),mutate(siblingB,{label:{markdown:"Changed sibling"}}),mutate(childId,{label:{markdown:"Changed title"}}),
+      mutate(childId,{parentId:null}),mutate(childId,{parentId:uid()}),mutate(childId,{content:{markdown:"Changed body",other:"unrelated metadata"}}),mutate(siblingA,{parentId:uid()}),mutate(siblingB,{label:{markdown:"Changed sibling"}}),mutate(childId,{label:{markdown:"Changed title",color:"#123456"}}),
       mutate(from,{label:{markdown:"Changed folder"}}),mutate(childId,{properties:{}}),desired.slice(0,2),
       [...desired.slice(0,2),desired[0]],mutate(childId,{style:{type:"rectangle",groupIds:["group"]}})
     ]){const before=await snapshot();await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...input,entities:bad}),CanvasInvalid);assert.deepEqual(await snapshot(),before)}
@@ -98,7 +98,7 @@ for(const stale of ["none","untouched-folder","destination-folder","untouched-si
     assert.equal(original.length,7);
     const mutate=(id,patch)=>desired.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...patch}}:row);
     for(const bad of [
-      mutate(childId,{parentId:null}),mutate(childId,{parentId:uid()}),mutate(childId,{content:{markdown:"Changed body",other:"unrelated metadata"}}),mutate(siblingA,{parentId:uid()}),mutate(siblingB,{label:{markdown:"Changed sibling"}}),mutate(childId,{label:{markdown:"Changed title"}}),
+      mutate(childId,{parentId:null}),mutate(childId,{parentId:uid()}),mutate(childId,{content:{markdown:"Changed body",other:"unrelated metadata"}}),mutate(siblingA,{parentId:uid()}),mutate(siblingB,{label:{markdown:"Changed sibling"}}),mutate(childId,{label:{markdown:"Changed title",color:"#123456"}}),
       mutate(from,{label:{markdown:"Changed folder"}}),mutate(childId,{properties:{}}),desired.slice(0,2),
       [...desired.slice(0,2),desired[0]],mutate(childId,{style:{type:"rectangle",groupIds:["group"]}})
     ]){const before=await snapshot();await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...input,entities:bad}),CanvasInvalid);assert.deepEqual(await snapshot(),before)}
@@ -163,7 +163,7 @@ for(const staleSecond of [false,true])test("Wave92 two-child parent-only transac
       return;
     }
     const before=await snapshot();
-    const bad=desired.map(row=>row.payload.id===untouched?{...row,payload:{...row.payload,parentId:a,label:{markdown:"Unrelated title"}}}:row);
+    const bad=desired.map(row=>row.payload.id===untouched?{...row,payload:{...row.payload,label:{markdown:"Unrelated title"}}}:row);
     await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...input,entities:bad}),CanvasInvalid);
     assert.deepEqual(await snapshot(),before);
     const result=await reconcileBoardAdoptionTail(server.db,input),rows=await get();
@@ -356,5 +356,73 @@ for(const staleLast of [false,true])test("Wave102 three-child initial two-body t
     await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...back,previousCapturedSeq:5,previous:returned.map(({kind,version,payload})=>({kind,version,payload})),capturedSeq:6,requestId:"new_after_return",entities:returnedDesired.map(row=>row.payload.id===untouched?{...row,payload:{...row.payload,parentId:b}}:row)}),CanvasInvalid);
     assert.deepEqual(await snapshot(),afterBack);
     console.log("WAVE102_TWO_MOVED_BODIES_PASS",JSON.stringify({movedVersions:[2,2,2],untouchedVersions:[1,1,1,1],exactReplay:true,returnedVersions:[3,3,3],newParticipantDenied:true,movedBodyPreserved:true}));
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
+});
+
+for(const staleLast of [false,true])test("Wave104 three-child initial caption/body transaction: stale last="+staleLast,async()=>{
+  const path=await mkdtemp(join(tmpdir(),"wave104-move-body-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();let server=await open();
+  const boardId=uid(),actorId=uid(),a=uid(),b=uid(),c=uid(),first=uid(),second=uid(),third=uid(),untouched=uid();
+  const entities=[note(boardId,a,{version:1,style:{type:"folder"}}),note(boardId,b,{version:1,style:{type:"folder"}}),
+    note(boardId,c,{version:1,style:{type:"folder"}}),note(boardId,first,{version:1,parentId:a,label:{markdown:"Original first",color:"#abcdef"}}),
+    note(boardId,second,{version:1,parentId:b,style:{type:"sheet"}}),note(boardId,untouched,{version:1,parentId:a}),
+    note(boardId,third,{version:1,parentId:c,label:{markdown:"Original third",color:"#abcdef"}})].map(payload=>({kind:"node",payload}));
+  const initial={boardId,actorId,title:"Three simultaneous moves",requestId:"initial",capturedSeq:1,entities};
+  const previous=entities.map(row=>({...row,version:1}));
+  const parents=new Map([[first,c],[second,a],[third,b]]);
+  const editedBodies=new Map([[first,"Wave104 first edited body"]]);
+  const editedTitles=new Map([[first,"Wave104 first caption"],[third,"Wave104 last caption"]]);
+  const text=(payload)=>({... (editedBodies.has(payload.id)?{content:{...payload.content,markdown:editedBodies.get(payload.id)}}:{}),
+    ...(editedTitles.has(payload.id)?{label:{...payload.label,markdown:editedTitles.get(payload.id)}}:{})});
+  const desired=entities.map(row=>parents.has(row.payload.id)?{...row,payload:{...row.payload,parentId:parents.get(row.payload.id),...text(row.payload)}}:row);
+  const returnedDesired=entities.map(row=>editedTitles.has(row.payload.id)?{...row,payload:{...row.payload,...text(row.payload)}}:row);
+  assert.equal(desired.at(-1).payload.id,third);
+  const input={initial,previousCapturedSeq:1,previous,capturedSeq:4,requestId:"three_moves",entities:desired};
+  const snapshot=async()=>Promise.all([app.canvasEntities,app.canvasBatchReceipts,app.boardAdoptionReceipts,
+    app.canvasNoteRevisionHeads,app.canvasNoteRevisions].map(async table=>(await server.db.all(table.where({boardId}))).sort((x,y)=>x.id.localeCompare(y.id))));
+  const get=async()=>listCanvasEntities(server.db,boardId,actorId);
+  try{
+    await adoptCapturedBoard(server.db,initial);
+    const original=await get();
+    if(staleLast){
+      const row=original.find(row=>row.id===third);
+      await updateCanvasEntity(server.db,{boardId,actorId,id:third,expectedVersion:row.version,payload:{...row.payload,label:{markdown:"Independent last child edit"}}});
+      const before=await snapshot(),beforeRows=await get();
+      await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,input),CanvasConflict);
+      assert.deepEqual(await snapshot(),before);assert.deepEqual(await get(),beforeRows);
+      for(const id of [first,second])assert.deepEqual(beforeRows.find(row=>row.id===id),original.find(row=>row.id===id));
+      assert.equal(before[1].length,0);
+      console.log("WAVE104_STALE_LAST_CAPTION_MOVE_PASS",JSON.stringify({partialWrites:0,successReceipts:before[1].length}));return;
+    }
+    const before=await snapshot();
+    for(const invalid of [
+      desired.map(row=>row.payload.id===untouched?{...row,payload:{...row.payload,content:{markdown:"Unrelated body"}}}:row),
+      desired.map(row=>row.payload.id===second?{...row,payload:{...row.payload,content:{markdown:"Second body",metadata:"not permitted"}}}:row),
+      desired.map(row=>row.payload.id===untouched?{...row,payload:{...row.payload,label:{markdown:"Unrelated caption"}}}:row),
+      desired.map(row=>row.payload.id===first?{...row,payload:{...row.payload,label:{markdown:"New caption",color:"#123456"}}}:row),
+      desired.map(row=>row.payload.id===third?{...row,payload:{...row.payload,label:{markdown:"x".repeat(2001),color:"#abcdef"}}}:row)
+    ]){await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...input,entities:invalid}),CanvasInvalid);assert.deepEqual(await snapshot(),before);}
+    const result=await reconcileBoardAdoptionTail(server.db,input),rows=await get();
+    assert.equal(result.replayed,false);assert.equal(rows.length,7);
+    for(const old of original){const row=rows.find(row=>row.id===old.id);
+      assert.deepEqual(row,parents.has(old.id)?{...old,version:2,updatedBy:actorId,payload:{...old.payload,version:2,parentId:parents.get(old.id),...text(old.payload)}}:old);
+    }
+    const after=await snapshot();assert.equal(after[1].length,before[1].length+1);
+    await server.close();server=await open();
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,input),{...result,replayed:true});
+    assert.deepEqual(await snapshot(),after);assert.deepEqual(await get(),rows);
+    const back={...input,previousCapturedSeq:4,previous:rows.map(({kind,version,payload})=>({kind,version,payload})),capturedSeq:5,requestId:"return_all",entities:returnedDesired};
+    const newParticipant=desired.map(row=>row.payload.id===untouched?{...row,payload:{...row.payload,parentId:b}}:row);
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...back,entities:newParticipant,requestId:"add_participant"}),CanvasInvalid);
+    assert.deepEqual(await snapshot(),after);
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...back,requestId:"edit_after_ack",entities:returnedDesired.map(row=>row.payload.id===third?{...row,payload:{...row.payload,label:{markdown:"forbidden subsequent edit",color:"#abcdef"}}}:row)}),CanvasInvalid);
+    assert.deepEqual(await snapshot(),after);
+    const backReceipt=await reconcileBoardAdoptionTail(server.db,back);
+    const returned=await get(),afterBack=await snapshot();
+    for(const old of original)assert.deepEqual(returned.find(row=>row.id===old.id),parents.has(old.id)?{...old,version:3,updatedBy:actorId,payload:{...old.payload,version:3,...text(old.payload)}}:old);
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,back),{...backReceipt,replayed:true});
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...back,previousCapturedSeq:5,previous:returned.map(({kind,version,payload})=>({kind,version,payload})),capturedSeq:6,requestId:"new_after_return",entities:returnedDesired.map(row=>row.payload.id===untouched?{...row,payload:{...row.payload,parentId:b}}:row)}),CanvasInvalid);
+    assert.deepEqual(await snapshot(),afterBack);
+    console.log("WAVE104_MOVED_CAPTIONS_PASS",JSON.stringify({movedVersions:[2,2,2],untouchedVersions:[1,1,1,1],exactReplay:true,returnedVersions:[3,3,3],newParticipantDenied:true,movedBodyPreserved:true,captionAndMetadataPreserved:true}));
   }finally{await server.close();await rm(path,{recursive:true,force:true})}
 });

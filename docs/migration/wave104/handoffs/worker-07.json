@@ -1,0 +1,28 @@
+{
+  "task_id": "wave104-07",
+  "base_revision": "0e4537bc8e237b914fdfd21ea3dbe8cbb6c46647",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-sibling-move.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "7a9a65560392ffa690b1269398aecbe4f7c353c2eaff1c14b2f8e09dc1e213b7",
+      "expected_sha256": "0b46314591a7f653e9737b313822539bba058e0f6d3f6915cdb348bafa0c5d97",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-nested-hierarchy.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "bd252880e2f629f8ae4ec0db400f369b8283d7fb5d6c56d36fd89b113cc4b238",
+      "expected_sha256": "61c4acf2835f32858924e220fc7bb76515fab374aaac93f3f724aee981234cb0",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-multi-folder.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "c19d18c71719c4c9c640df6ade8a69a7894fc142122d616e557a17e77d6d80ad",
+      "expected_sha256": "da1b375a4308ab195ea704c4827f60dc74c0b4b74f9c5cc1a74badbf83717ff8",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
