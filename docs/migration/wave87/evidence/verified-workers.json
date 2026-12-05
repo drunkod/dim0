@@ -135,8 +135,19 @@
           "sha256": "376c075c696b231093903ddeaa0a9533ebd39dfe66bac2291d91a5a2c0350090"
         }
       ]
+    },
+    {
+      "name": "11-sheet-rendering-browser-correction",
+      "exit": 0,
+      "verified": true,
+      "files": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave87-offline-title-chain-proof.mjs",
+          "sha256": "6a27c475791d762fa85d83b397b1cf6a2a3ee968b2d8f4b2798a2bc425000010"
+        }
+      ]
     }
   ],
-  "verifiedOutputs": 16,
+  "verifiedOutputs": 17,
   "distinctFinalPaths": 16
 }

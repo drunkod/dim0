@@ -96,7 +96,7 @@ export async function offlineTitleChainProof({owner,browser,board,origin,api,sav
   try{
     await navigateStyled(page,boardUrl);
     const created=await api(page,"canvas/create",{board_id:board,kind:"node",payload:{id:noteId,graphUid:board,type:"note",version:1,
-      label:{markdown:originalTitle,color:"#abcdef"},content:{markdown:originalBody},style:{type:"rectangle"},
+      label:{markdown:originalTitle,color:"#abcdef"},content:{markdown:originalBody},style:{type:"sheet"},
       properties:{nodePosition:{type:"position",position:{x:40,y:40}},nodeSize:{type:"size",size:{width:320,height:180}}}}});
     assert.equal(created.status,201,JSON.stringify(created));
     const original=await read(page,noteId);assert.equal(original.version,1);
@@ -186,10 +186,13 @@ export async function offlineTitleChainProof({owner,browser,board,origin,api,sav
     assert.deepEqual(trace.map(x=>x.input),[firstInput,firstInput,inputs(second)]);
     assert.ok(trace.every(x=>x.account===owner.identity.accountId));
     assert.deepEqual(unexpectedWrites,[]);assert.deepEqual(offlineWrites,[]);
+    await save("wave87-title-chain-canonical-proof",{first,second,committedFirst,final,lostReceipt:lost,replayedReceipt:replay,secondReceipt,
+      trace,replayTrace,offlineWrites,unexpectedWrites,firstAcknowledgedBeforeSecond:true});
+    stage="final native Sheet rendering";
     await navigateStyled(page,boardUrl);
+    // A built-in rectangle is canvas-painted, not a DOM body/caption.
+    // Use the supported ordinary Sheet fixture for real visible readback.
     await expect(page.getByText(secondPatch.content_markdown,{exact:true})).toBeVisible(options);
-    // Canonical canvas title may be caption-clamped; exact server title and
-    // body are verified above, plus the real rendered text below.
     await expect(page.getByRole("button",{name:secondPatch.label_markdown,exact:true})).toBeVisible(options);
     await page.screenshot({path:join(evidence,"wave87-two-saves-synced.png")});
     await save("wave87-offline-title-chain-result",{board,noteId,original,first,second,committedFirst,final,lostReceipt:lost,replayedReceipt:replay,secondReceipt,
