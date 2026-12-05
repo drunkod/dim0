@@ -1,0 +1,10 @@
+[
+  {
+    "name": "nested hierarchy adoption",
+    "passed": true
+  },
+  {
+    "name": "explicit offline conflict resolution",
+    "passed": true
+  }
+]
