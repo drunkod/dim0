@@ -1,0 +1,321 @@
+{
+  "base": "0ee03dafb5d65bb2d10846abd8c22776d0100221",
+  "verifiedWorkers": 11,
+  "uniqueFiles": 13,
+  "testFiles": 16,
+  "testsPassed": 304,
+  "testsSkipped": 1,
+  "newBodyResizeTestsPassed": 19,
+  "exits": {
+    "regression": 0,
+    "typecheck": 0,
+    "lint": 0,
+    "helium": 0,
+    "native-probe-build": 0,
+    "native-build": 0,
+    "native": 1,
+    "original-codegraph": 0,
+    "original-preflight": 1,
+    "original-preflight-rerun": 1,
+    "chat": 0
+  },
+  "offline": {
+    "versions": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "sameNote": true,
+    "competingTitlePreserved": true,
+    "onlyRemainingOperation": true,
+    "exactReplay": true,
+    "queueEmpty": true,
+    "cancelPreserved": true,
+    "profileRestarts": 2,
+    "dimensions": {
+      "width": 480,
+      "height": 240
+    },
+    "bodyPatchOnly": true
+  },
+  "native": {
+    "source": {
+      "baseline": "0ee03dafb5d65bb2d10846abd8c22776d0100221",
+      "candidateTree": "e877d83783b7dbe34c88842763bde22eac7e75ac",
+      "webuiTree": "32f539cfb9beeb9d0307db4efc996b9905af06be",
+      "schemaTree": "9951a7e135bbd3a96fc98c45aa208bb151e1fdd7",
+      "bundle": "com.sashai.wave82.a22d4e5d39394709afbba35b4a7167a3",
+      "binarySha256": "20dbd59d5e97715f16a8596abc4dfb5a8db885993d6d6de8a24794a70c56bcc7",
+      "disposableIdentityOnly": true
+    },
+    "bundle": "com.sashai.wave82.a22d4e5d39394709afbba35b4a7167a3",
+    "architecture": "Mach-O 64-bit executable arm64",
+    "stages": [
+      {
+        "stage": "prelaunch",
+        "database": {
+          "exists": false
+        }
+      },
+      {
+        "stage": "process-launch",
+        "pid": 15445
+      },
+      {
+        "stage": "window-before-activation",
+        "accessibilityTrusted": true,
+        "activationPolicy": 0,
+        "appActive": false,
+        "appHidden": false,
+        "focusedElementStatus": -25204,
+        "focusedWindowStatus": -25204,
+        "frontmost": false,
+        "frontmostPid": 192,
+        "ownedCGWindows": [],
+        "pid": 15445,
+        "screenCaptureAuthorized": true,
+        "windows": [],
+        "windowsStatus": -25204
+      },
+      {
+        "stage": "activation",
+        "passed": false,
+        "error": "activate: Disposable app is not frontmost"
+      },
+      {
+        "stage": "window-after-activation",
+        "accessibilityTrusted": true,
+        "activationPolicy": 0,
+        "appActive": false,
+        "appHidden": false,
+        "focusedElementStatus": -25204,
+        "focusedWindow": {
+          "belongsToApp": true,
+          "ownerPid": 15445,
+          "pidStatus": 0,
+          "role": "AXApplication"
+        },
+        "focusedWindowStatus": 0,
+        "frontmost": false,
+        "frontmostPid": 192,
+        "ownedCGWindows": [
+          {
+            "bounds": {
+              "Height": 811,
+              "Width": 1296,
+              "X": 72,
+              "Y": 58
+            },
+            "layer": 0,
+            "onScreen": true,
+            "windowId": 26236
+          }
+        ],
+        "pid": 15445,
+        "screenCaptureAuthorized": true,
+        "windows": [
+          {
+            "belongsToApp": true,
+            "ownerPid": 15445,
+            "pidStatus": 0,
+            "role": "AXApplication"
+          }
+        ],
+        "windowsStatus": 0
+      },
+      {
+        "stage": "usable-native-window",
+        "passed": false,
+        "error": "snapshot: No uniquely accessible native AXWindow with geometry",
+        "conditions": {
+          "window": false,
+          "frontmost": false,
+          "newBoard": false,
+          "minimize": false
+        },
+        "database": {
+          "exists": true,
+          "tables": [
+            "boards",
+            "chat_messages",
+            "chats",
+            "chunks",
+            "documents",
+            "jazz_board_replicas",
+            "jazz_note_outbox",
+            "memories",
+            "mini_app_state",
+            "oplog",
+            "snapshot_meta",
+            "snapshots",
+            "sync_meta",
+            "views"
+          ],
+          "counts": {
+            "boards": 0,
+            "oplog": 0,
+            "snapshots": 0
+          }
+        }
+      },
+      {
+        "stage": "window-final-diagnosis",
+        "accessibilityTrusted": true,
+        "activationPolicy": 0,
+        "appActive": false,
+        "appHidden": false,
+        "focusedElementStatus": -25212,
+        "focusedWindow": {
+          "belongsToApp": true,
+          "ownerPid": 15445,
+          "pidStatus": 0,
+          "role": "AXApplication"
+        },
+        "focusedWindowStatus": 0,
+        "frontmost": false,
+        "frontmostPid": 192,
+        "ownedCGWindows": [
+          {
+            "bounds": {
+              "Height": 500,
+              "Width": 500,
+              "X": 0,
+              "Y": 400
+            },
+            "layer": 0,
+            "onScreen": null,
+            "windowId": 26237
+          },
+          {
+            "bounds": {
+              "Height": 811,
+              "Width": 1296,
+              "X": 72,
+              "Y": 58
+            },
+            "layer": 0,
+            "onScreen": true,
+            "windowId": 26236
+          }
+        ],
+        "pid": 15445,
+        "screenCaptureAuthorized": true,
+        "windows": [
+          {
+            "belongsToApp": true,
+            "ownerPid": 15445,
+            "pidStatus": 0,
+            "role": "AXApplication"
+          }
+        ],
+        "windowsStatus": 0
+      },
+      {
+        "stage": "drag",
+        "passed": false,
+        "executed": false,
+        "reason": "No qualified exact foreground window"
+      },
+      {
+        "stage": "minimize",
+        "passed": false,
+        "executed": false,
+        "reason": "No qualified exact foreground window"
+      },
+      {
+        "stage": "maximize-restore",
+        "passed": false,
+        "executed": false,
+        "reason": "No qualified exact foreground window"
+      },
+      {
+        "stage": "fullscreen",
+        "passed": false,
+        "executed": false,
+        "reason": "No qualified exact foreground window"
+      },
+      {
+        "stage": "local-board-restart",
+        "passed": false,
+        "executed": false,
+        "reason": "No qualified exact foreground window"
+      },
+      {
+        "stage": "cleanup",
+        "passed": true
+      }
+    ],
+    "localRestart": false,
+    "chromeQualified": false,
+    "firstFailure": "usable-native-window"
+  },
+  "original": {
+    "originalRevision": "1bf00bae37bf06234271b6e16e014f2395b3d335",
+    "archiveHashes": {
+      "README.md": "bd2243ff9f86f10e8ea9cc262a92c49bb6500e81891c8bd41a323fbaa7b1de1b",
+      "Makefile": "10d45e6332666a9b6e8907a70987791475668362ffb9ea68863d5c232c5d322c",
+      ".env.sample": "9d5e8eddcc65bc1e9d70f329c8a70e67e64e98360792816b134df047fe7903eb",
+      "build/docker-compose.yml": "cc5fc701aa67d9325e29c737f4f6763a707e585cf3b3aab4cbbb8a32da085659",
+      "backend/pyproject.toml": "f6a06828d74308784180a9c46b2114d915dfe287ca21e8faa2f6b96923f1fadc",
+      "webui/src/features/board/components/board-view.tsx": "1f5e2f7dce2c2f1a91b95168c40ace59762996688d9632adb426706575f5734f",
+      "webui/src/features/agent/screens/chat-screen.tsx": "82addd92189f78cdff4f80d08999e36794c251e98213e728b0d527f430c5ce35"
+    },
+    "freshArchive": true,
+    "checks": [
+      {
+        "name": "compose-version",
+        "exit": 0,
+        "stdout": "5.5.1",
+        "stderr": ""
+      },
+      {
+        "name": "documented-dev-service-config",
+        "exit": 0,
+        "stdout": "postgres-dev\nqdrant-dev\nredis-dev\nbackend-dev\nwebui-dev",
+        "stderr": ""
+      },
+      {
+        "name": "docker-daemon",
+        "exit": 1,
+        "stdout": "",
+        "stderr": "Configured Colima Docker socket unavailable: connect: no such file or directory (raw error retained locally)."
+      }
+    ],
+    "servicesStarted": false,
+    "signedInBoard": false,
+    "freshAccountCreated": false,
+    "uvAvailable": false,
+    "firstBlocker": "docker-daemon"
+  },
+  "jazzFullChat": {
+    "board": "01a2473a-c65b-7ef0-be4c-beb80793c2d4",
+    "threadId": "2e9106c4-ef52-47e6-bf29-c0ebdc4cc291",
+    "composerToDrawer": true,
+    "answerCardToDrawer": true,
+    "fullPage": true,
+    "reload": true,
+    "backPreserved": true,
+    "directRoute": true,
+    "wrongBoardDenied": true,
+    "noAdditionalThreads": true,
+    "openingWrites": 0,
+    "sameThreadContinuation": true,
+    "firstThreadUnchanged": true,
+    "scriptedProvider": true,
+    "matchedOriginalRuntime": false
+  },
+  "evidenceSha256": {
+    "regression.log": "e578ef7426c756a6bac932cc2d2421f6b7495e2e259ca01105b3bb3f7f4570fe",
+    "helium.log": "d06cab9d1b7ad00d6177e2f9562e0828ca8ade134c01361ca177e47b951b779f",
+    "helium-evidence/wave96-body-resize-apply-result.json": "d277306a20ad7969f8c31a159fa210dd82b5f43e53812ce75ac7991bde09f4fc",
+    "native.log": "78dde0bbbcbfe9e7fb85664527d211e3bcceaf326ada6a81f82ace512885b459",
+    "native-evidence/native-startup-result.json": "b21bdbafa6d62552578aa776ca0f1a3cdccb26dfc477c803a4cba2b7d74a2841",
+    "native-build.log": "ee6e18356615a37cf954d301555514e96023463aa542dc2971a14aa17edf2b86",
+    "original-codegraph.log": "3444cec352d1cc8ed73b625a24a178cc19cad092bd43a2350c90814647722bff",
+    "original-preflight-rerun.log": "310a43ce5c0e20a18e12269f977cdfafa87dbf0c0e68dfa611a1dc96a79bbdb1",
+    "original-preflight.json": "ee26d95879c9e94125007349123277c368f6b9b34e449cb4300d5b9cbd8ababb",
+    "chat.log": "ec7c9578275e9c57eec54e95022b57b4f70b5c028691b4f1c14f403bfe864781",
+    "chat-evidence/wave93-full-chat-result.json": "0be39dfe05c3068543f4947ec1deaa5808f68b4f777b5e0bd9ad7d012bf1a58d"
+  }
+}

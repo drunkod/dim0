@@ -166,15 +166,13 @@ for(const {label,make} of engineCases)describe("Wave95 body and position "+label
       expect(readOfflineNotePosition(server.current().payload)).toEqual(order==="text-first"?move:{x:70,y:80})
     })
   }
-  it("legacy body cannot be retroactively paired; new body cannot pair with resize",async()=>{
+  it("legacy body cannot be retroactively paired with position or resize",async()=>{
     const row=await saveOfflineMarkdown(record,scope,note.id,body)
     expect(row.boundBody).toBeUndefined();expect(row.subjectId).toBeUndefined()
     expect(await queue.list(scope)).toEqual([row])
     await expect(saveOfflinePosition(record,scope,note.id,move,[row])).rejects.toThrow()
-    await engine.delete("jazz_note_outbox",row.id)
-    const bound=await saveOfflineMarkdown(record,scope,note.id,body,[])
-    await expect(saveOfflineSize(record,scope,note.id,{width:480,height:240},[bound])).rejects.toThrow()
-    expect(await queue.list(scope)).toEqual([bound])
+    await expect(saveOfflineSize(record,scope,note.id,{width:480,height:240},[row])).rejects.toThrow()
+    expect(await queue.list(scope)).toEqual([row])
   })
   it("uncertain first outcome cannot be explicitly reapplied",async()=>{
     const rows=await savePair(record,"text-first");await queue.markConflict(rows[0]);setOnline(true)

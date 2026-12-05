@@ -1,0 +1,14 @@
+{
+  "task_id": "wave96-01",
+  "base_revision": "0ee03dafb5d65bb2d10846abd8c22776d0100221",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-note-outbox.ts",
+      "operation": "replace",
+      "baseline_sha256": "92702bf6084c6b2bf7f9f6192da5a6ae1c8ae414cd71df590aadcafba733ba39",
+      "expected_sha256": "2afa0bbe6a42a17c14c62cdb0d05aac102413cbeb068cd10b060b402b5ea0126",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

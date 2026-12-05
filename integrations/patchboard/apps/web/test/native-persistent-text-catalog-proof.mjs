@@ -118,6 +118,7 @@ import {openNestedReader} from "./helpers/wave94-nested-reader.mjs";
 import {offlineBodyPositionProof} from "./helpers/wave95-body-position-proof.mjs";
 import {nativeWebResultProof} from "./helpers/wave95-web-result-proof.mjs";
 import {openWebResultReader} from "./helpers/wave95-web-result-reader.mjs";
+import {offlineBodyResizeProof} from "./helpers/wave96-body-resize-proof.mjs";
 import {offlinePositionProof} from "./helpers/offline-position-proof.mjs";
 import {offlineMarkdownEditProof} from "./helpers/offline-markdown-edit-proof.mjs";
 import {offlineImageReaderProof} from "./helpers/offline-image-reader-proof.mjs";
@@ -173,7 +174,8 @@ const wave95All=process.argv.includes("--wave95-closeout");
 const wave95Body=wave95All||process.argv.includes("--wave95-body-position");
 const wave95Web=wave95All||process.argv.includes("--wave95-web-result");
 const wave95=wave95Body||wave95Web;
-const wave89Continuity=process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
+const wave96Body=process.argv.includes("--wave96-body-resize");
+const wave89Continuity=wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -1628,7 +1630,14 @@ try{
         const reader=await openWebResultReader({owner,viewer:await account("Wave95 independent web Viewer"),board,origin,api,authorize,connect,success});
         try{await nativeWebResultProof({owner,board,origin,api,save,reader})}finally{await reader.close()}
       }]);
-      for(const [name,run] of journeys.filter(([name])=>!wave95||name.startsWith("Wave95 ")).filter(([name])=>!wave94||name.startsWith("Wave94 ")).filter(([name])=>!wave93||name.startsWith("Wave93 ")).filter(([name])=>!wave92MixedSequence||name.startsWith("mixed ")).filter(([name])=>!wave90AccountSwitch||name==="three-save account switch").filter(([name])=>!wave90DowngradeGeometry||name==="three-save Viewer downgrade"||name==="three-save stale geometry").filter(([name])=>!process.argv.includes("--wave89-chain-only")||name.startsWith("three-save"))
+      if(wave96Body)journeys.push(["Wave96 resize-first body Apply",async()=>{
+        await navigateStyled(owner.page,origin+"/boards");
+        const boardTitle="Wave96 resize-first body Apply";
+        const created=await api(owner.page,"boards",{title:boardTitle});assert.equal(created.status,201);
+        owner.offlineCdp=undefined;
+        await offlineBodyResizeProof({owner,competitor:await account("Wave96 independent Editor"),browser,board:created.body.board_id,boardTitle,origin,api,save,evidence,restartOwner:offline=>restartOwnerProfile(owner,offline)});
+      }]);
+      for(const [name,run] of journeys.filter(([name])=>!wave96Body||name.startsWith("Wave96 ")).filter(([name])=>!wave95||name.startsWith("Wave95 ")).filter(([name])=>!wave94||name.startsWith("Wave94 ")).filter(([name])=>!wave93||name.startsWith("Wave93 ")).filter(([name])=>!wave92MixedSequence||name.startsWith("mixed ")).filter(([name])=>!wave90AccountSwitch||name==="three-save account switch").filter(([name])=>!wave90DowngradeGeometry||name==="three-save Viewer downgrade"||name==="three-save stale geometry").filter(([name])=>!process.argv.includes("--wave89-chain-only")||name.startsWith("three-save"))
         .filter(([name])=>!(process.argv.includes("--wave89-move-only")||wave91IndependentAdoption)||name==="three-root manual UI promotion move")){
         stage="Wave89 "+name;
         try{await run();results.push({name,passed:true})}

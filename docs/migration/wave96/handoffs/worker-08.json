@@ -1,0 +1,14 @@
+{
+  "task_id": "wave96-08",
+  "base_revision": "0ee03dafb5d65bb2d10846abd8c22776d0100221",
+  "files": [
+    {
+      "path": "docs/migration/wave96/original-preflight.py",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "d0017b7603d1574536a8a464408fcab03a43c7e2a58596dd0b607af850c66b68",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

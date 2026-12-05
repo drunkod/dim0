@@ -1,0 +1,7 @@
+# Wave 96 exact implementation packet 09
+Pinned base: 0ee03dafb5d65bb2d10846abd8c22776d0100221. Issue: https://github.com/drunkod/dim0/issues/81
+Contract and acceptance: Exact original journey protocol, not invented runtime selectors or fake results. Map original CodeGraph symbols to signed-in checkpoint procedure, two distinct threads, answer card -> drawer -> full route -> reload -> followup -> browser Back, preserve actual return behavior. All original runtime checkpoints unverified until documented fresh runtime available.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/81; original BoardView/CopilotSheet/AnswerCard/ChatScreen/Chat; original-preflight.py; Wave93 board full-chat proof
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave96-jz9dbw5u/worker-09/expected/docs/migration/wave96/original-chat-journey.md docs/migration/wave96/original-chat-journey.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

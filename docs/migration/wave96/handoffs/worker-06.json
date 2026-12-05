@@ -1,0 +1,14 @@
+{
+  "task_id": "wave96-06",
+  "base_revision": "0ee03dafb5d65bb2d10846abd8c22776d0100221",
+  "files": [
+    {
+      "path": "docs/migration/wave96/native_chrome.py",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "c953bd4e5aa4984620c549c64fd0ad31e82c3cdc55f275c67be62bd5dbac69af",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
