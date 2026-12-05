@@ -1,0 +1,28 @@
+{
+  "task_id": "wave100-08",
+  "base_revision": "40a498f1fea3e316e6da3785035368306d31316b",
+  "files": [
+    {
+      "path": "integrations/patchboard/package.json",
+      "operation": "replace",
+      "baseline_sha256": "af3d245ab6ac7a5ea23997305208d7c961f34eeceb1d4f3e488d738398d1a78d",
+      "expected_sha256": "81ca4b0ba65567144705a02836bbee29dfb6a2f1888e0fda215fdc783478b795",
+      "mode": "0644"
+    },
+    {
+      "path": ".github/workflows/patchboard-jazz.yml",
+      "operation": "replace",
+      "baseline_sha256": "826a526c524543b874f494a66ea357edb3f96e07f3e1fe2d822ab03db83aa33e",
+      "expected_sha256": "462a8503a68a6209613033e874b582ae509ea663167fe309dbe364482d7e367a",
+      "mode": "0644"
+    },
+    {
+      "path": "docs/migration/wave100/activity-closeout.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "2dd5d1adf5f5803c0269ad524fc822c5cf6152a1c652667e7ff95ce35f4e8b29",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

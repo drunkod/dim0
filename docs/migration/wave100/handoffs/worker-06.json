@@ -1,0 +1,21 @@
+{
+  "task_id": "wave100-06",
+  "base_revision": "40a498f1fea3e316e6da3785035368306d31316b",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave100-revoke-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "2ddb5422f67c33598d4caf1870df1cf37c0e8b32dac7f026a050060fbe6845cd",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "b66c1633f3475cfd13e845400f0205bbbf0989867f920797869e82163e6bfaed",
+      "expected_sha256": "755320d5455d613fb52b0179c9e247f519adaa0bdf1a9962a5d2669aa9d949a4",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

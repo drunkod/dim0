@@ -1,0 +1,14 @@
+{
+  "task_id": "wave100-13",
+  "base_revision": "40a498f1fea3e316e6da3785035368306d31316b",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave100-revoke-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "2ddb5422f67c33598d4caf1870df1cf37c0e8b32dac7f026a050060fbe6845cd",
+      "expected_sha256": "39ebda89c279cff3a2d4f9b0e07ca37b1a3c7ffbe4cfd496084d14b7e5aded16",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
