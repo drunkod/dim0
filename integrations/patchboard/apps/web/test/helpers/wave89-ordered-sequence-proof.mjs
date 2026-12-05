@@ -6,18 +6,18 @@ import {navigateStyled} from "./styled-navigation.mjs";
 
 // Real offline download, IndexedDB, receipt API and fresh persistent Helium
 // profiles. A same-account observer reads only this disposable board.
-export async function offlineOrderedSequenceProof({owner,browser,board,origin,api,save,evidence,restartOwner,conflict,keepCurrent=false,accountSwitch=false}){
+export async function offlineOrderedSequenceProof({owner,browser,board,origin,api,save,evidence,restartOwner,conflict,keepCurrent=false,accountSwitch=false,downgradeOwner=null,geometryPending=false}){
   const options={timeout:30000},boardUrl=origin+"/boards/"+board;
   const noteId=randomUUID(),originalTitle="Wave89 original title",originalBody="Wave89 original body";
   const firstPatch={label_markdown:"Wave89 first saved title",content_markdown:"Wave89 first saved body"};
   const secondPatch={label_markdown:"Wave89 second saved title",content_markdown:"Wave89 second saved body"};
   const thirdPatch={label_markdown:"Wave89 final saved title"};
   const finalPatch={...secondPatch,...thirdPatch};
-  const boardTitle=accountSwitch?"Wave90 account switch rehearsal":keepCurrent?"Wave90 three-save Keep current":conflict?"Wave89 three-save conflict rehearsal":"Wave89 three-save replay rehearsal";
-  const evidencePrefix=accountSwitch?"wave90-account-switch":keepCurrent?"wave90-keep":conflict?"wave89-conflict":"wave89-replay";
+  const boardTitle=downgradeOwner?"Wave90 three-save Viewer downgrade":geometryPending?"Wave90 pending text and stale geometry":accountSwitch?"Wave90 account switch rehearsal":keepCurrent?"Wave90 three-save Keep current":conflict?"Wave89 three-save conflict rehearsal":"Wave89 three-save replay rehearsal";
+  const evidencePrefix=downgradeOwner?"wave90-viewer-downgrade":geometryPending?"wave90-pending-geometry":accountSwitch?"wave90-account-switch":keepCurrent?"wave90-keep":conflict?"wave89-conflict":"wave89-replay";
   const competingPatch={label_markdown:"Wave89 competing Jazz title",content_markdown:"Wave89 competing Jazz body"};
   const path="/patchboard-private/api/canvas/patch",endpoint="**"+path;
-  let page=owner.page,observer,disconnected=false,measuring=false,stage="seed disposable notes",routeError;
+  let page=owner.page,observer,geometryPage,geometryArticle,disconnected=false,measuring=false,stage="seed disposable notes",routeError;
   const trace=[],offlineWrites=[],unexpectedWrites=[];
   const attach=target=>{
     target.on("request",request=>{
@@ -100,15 +100,15 @@ export async function offlineOrderedSequenceProof({owner,browser,board,origin,ap
   };
   try{
     await navigateStyled(page,boardUrl);
-    const created=await api(page,"canvas/create",{board_id:board,kind:"node",payload:{id:noteId,graphUid:board,type:"note",version:1,
+    const created=await api(downgradeOwner?.page??page,"canvas/create",{board_id:board,kind:"node",payload:{id:noteId,graphUid:board,type:"note",version:1,
       label:{markdown:originalTitle,color:"#abcdef"},content:{markdown:originalBody},style:{type:"sheet"},
       properties:{nodePosition:{type:"position",position:{x:40,y:40}},nodeSize:{type:"size",size:{width:320,height:180}}}}});
     assert.equal(created.status,201,JSON.stringify(created));
     const original=await read(page,noteId);assert.equal(original.version,1);
     observer=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:"block"});
-    await observer.addCookies(await owner.context.cookies(origin));
+    await observer.addCookies(await (downgradeOwner??owner).context.cookies(origin));
     const online=await observer.newPage();await online.goto(boardUrl);
-    assert.equal((await api(online,"me")).body.accountId,owner.identity.accountId);
+    assert.equal((await api(online,"me")).body.accountId,(downgradeOwner??owner).identity.accountId);
     await page.getByRole("button",{name:"Download for offline use",exact:true}).click();
     await expect(page.getByText("Available offline",{exact:true})).toBeVisible(options);
     await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller),options).toBe(true);
@@ -119,6 +119,16 @@ export async function offlineOrderedSequenceProof({owner,browser,board,origin,ap
     await setOffline(page,true);await openOfflineBoard(page);
     const article=await articleFor(page,noteId,originalTitle,originalBody);
     assert.deepEqual(await readJournal(page),[]);
+    if(geometryPending){
+      stage="open eligible geometry editor in a second offline tab before the text queue exists";
+      geometryPage=await page.context().newPage();attach(geometryPage);
+      await setOffline(geometryPage,true);await openOfflineBoard(geometryPage);
+      geometryArticle=await articleFor(geometryPage,noteId,originalTitle,originalBody);
+      await expect(geometryArticle.getByRole("button",{name:"Move offline note",exact:true})).toBeEnabled(options);
+      await geometryArticle.getByRole("button",{name:"Move offline note",exact:true}).click();
+      await geometryArticle.getByRole("spinbutton",{name:"Offline X",exact:true}).fill("95");
+      await expect(geometryArticle.getByRole("button",{name:"Save offline position",exact:true})).toBeEnabled(options);
+    }
     await openEditor(article,originalTitle,originalBody);await savePair(article,firstPatch);
     let rows=await readJournal(page);assert.equal(rows.length,1);
     const first=rows[0];assert.equal(first.expectedVersion,1);assert.deepEqual(first.patch,firstPatch);
@@ -149,6 +159,25 @@ export async function offlineOrderedSequenceProof({owner,browser,board,origin,ap
     await expect(article.getByRole("button",{name:"Edit title and body",exact:true})).toBeEnabled(options);
     await expect(article.getByRole("button",{name:"Rename",exact:true})).toBeEnabled(options);
     assert.deepEqual(await read(online,noteId),original);
+    if(geometryPending){
+      stage="reject stale geometry save while three exact text drafts are pending";
+      await expect(article.getByRole("button",{name:"Move offline note",exact:true})).toHaveCount(0);
+      await expect(article.getByRole("button",{name:"Resize offline note",exact:true})).toHaveCount(0);
+      const staleSave=geometryArticle.getByRole("button",{name:"Save offline position",exact:true});
+      await expect(staleSave).toBeEnabled(options);
+      await staleSave.click();
+      await expect(geometryArticle.getByText("Could not save offline position. The original position is unchanged.",{exact:true})).toBeVisible(options);
+      await expect(geometryArticle.getByRole("spinbutton",{name:"Offline X",exact:true})).toHaveValue("95");
+      assert.deepEqual(await readJournal(page),rows);
+      assert.deepEqual(await readJournal(geometryPage),rows);
+      assert.deepEqual(await read(online,noteId),original);
+      assert.deepEqual(trace,[]);assert.deepEqual(offlineWrites,[]);assert.deepEqual(unexpectedWrites,[]);
+      await geometryPage.screenshot({path:join(evidence,"wave90-pending-geometry-rejected.png")});
+      await save("wave90-pending-geometry-result",{noteId,requestIds:rows.map(row=>row.requestId),pendingCount:rows.length,
+        staleMoveRejected:true,attemptedX:95,originalPosition:original.payload.properties.nodePosition.position,version:original.version,
+        geometryWrites:0,queuePreserved:true,unsavedErrorVisible:true});
+      await geometryPage.close();geometryPage=undefined;
+    }
     await page.screenshot({path:join(evidence,evidencePrefix+"-three-saves-pending.png")});
     stage="cold offline restart preserves all three immutable rows";
     page=await restartOwner(true);attach(page);await openOfflineBoard(page);
@@ -158,6 +187,46 @@ export async function offlineOrderedSequenceProof({owner,browser,board,origin,ap
     await expect(opened.getByText(thirdPatch.label_markdown,{exact:true})).toBeVisible(options);
     await expect(opened.getByText(secondPatch.content_markdown,{exact:true})).toBeVisible(options);
     assert.deepEqual(trace,[]);assert.deepEqual(offlineWrites,[]);
+    if(downgradeOwner){
+      stage="independent owner downgrades disconnected editor to Viewer";
+      assert.notEqual(downgradeOwner.identity.accountId,owner.identity.accountId);
+      const members=await api(downgradeOwner.page,"members?board_id="+board);assert.equal(members.status,200);
+      const member=members.body.members.find(row=>row.id===owner.identity.accountId);assert.ok(member);
+      assert.equal(member.role,"editor");assert.ok(Number.isInteger(member.role_version));
+      const changed=await api(downgradeOwner.page,"members/role",{board_id:board,user_id:member.id,role:"viewer",expected_version:member.role_version,request_id:randomUUID()});
+      assert.equal(changed.status,200);assert.equal(changed.body.assigned_role,"viewer");
+      assert.deepEqual(await read(online,noteId),original);
+      stage="downgraded Viewer reconnects without dispatching any draft";
+      disconnected=false;await setOffline(page,false);
+      await expect.poll(async()=>{const result=await api(page,"canvas?board_id="+board);assert.equal(result.status,200);return result.body.role},options).toBe("viewer");
+      const deniedRows=rows.map(row=>({...row,state:"conflict"}));
+      await expect.poll(()=>journal(page),options).toEqual(deniedRows);
+      assert.deepEqual(trace,[]);assert.deepEqual(unexpectedWrites,[]);assert.deepEqual(offlineWrites,[]);
+      assert.deepEqual(await read(online,noteId),original);
+      stage="Viewer sees all retained drafts read-only after cold online restart";
+      page=await restartOwner(false);owner.offlineCdp=undefined;attach(page);
+      await navigateStyled(page,origin+"/offline/"+board);
+      const recovered=page.locator('[aria-label="Recoverable offline drafts"]');
+      await expect(recovered).toBeVisible(options);
+      await expect(recovered.getByText(firstPatch.label_markdown,{exact:true})).toBeVisible(options);
+      await expect(recovered.getByText(firstPatch.content_markdown,{exact:true})).toBeVisible(options);
+      await expect(recovered.getByText(secondPatch.label_markdown,{exact:true})).toBeVisible(options);
+      await expect(recovered.getByText(secondPatch.content_markdown,{exact:true})).toBeVisible(options);
+      await expect(recovered.getByText(thirdPatch.label_markdown,{exact:true})).toBeVisible(options);
+      await expect(recovered.getByText("Draft needs attention",{exact:true})).toHaveCount(3,options);
+      const deniedArticle=await articleFor(page,noteId,originalTitle,originalBody);
+      await expect(deniedArticle.getByRole("button",{name:"Edit title and body",exact:true})).toHaveCount(0);
+      await expect(deniedArticle.getByRole("button",{name:"Move offline note",exact:true})).toHaveCount(0);
+      await expect(deniedArticle.getByRole("button",{name:"Resize offline note",exact:true})).toHaveCount(0);
+      assert.deepEqual(await journal(page),deniedRows);
+      assert.deepEqual(await read(online,noteId),original);
+      assert.deepEqual(trace,[]);assert.deepEqual(unexpectedWrites,[]);assert.deepEqual(offlineWrites,[]);
+      await page.screenshot({path:join(evidence,"wave90-viewer-downgrade-retained.png")});
+      await save("wave90-viewer-downgrade-result",{board,noteId,ownerAccountId:downgradeOwner.identity.accountId,
+        editorAccountId:owner.identity.accountId,requestIds:rows.map(row=>row.requestId),states:deniedRows.map(row=>row.state),
+        canonicalVersion:original.version,viewerMutations:0,immutableRowsRetained:true,profileRestarts:2,externalMcp:false});
+      return;
+    }
     if(accountSwitch){
       stage="leave the offline reader before reconnecting with pending drafts";
       assert.ok(owner.credential,"disposable owner passkey is required");
@@ -446,5 +515,5 @@ export async function offlineOrderedSequenceProof({owner,browser,board,origin,ap
   }catch(error){
     await save(evidencePrefix+"-failure",{stage,trace,offlineWrites,unexpectedWrites,routeError}).catch(()=>{});
     throw error;
-  }finally{await page?.unroute(endpoint).catch(()=>{});await observer?.close().catch(()=>{})}
+  }finally{await geometryPage?.close().catch(()=>{});await page?.unroute(endpoint).catch(()=>{});await observer?.close().catch(()=>{})}
 }

@@ -1,0 +1,21 @@
+{
+  "board": "01a246c3-0962-7f91-bb72-f3f9290612b9",
+  "noteId": "3618bafd-74fd-4a67-b8ff-7c609c1eda74",
+  "ownerAccountId": "ea66235a-3538-47f2-b462-c0414f8070f4",
+  "editorAccountId": "d7b473f0-134e-4d98-bd64-51ecad21df17",
+  "requestIds": [
+    "693ce63b-f9f8-4281-85b0-cec9fa505947",
+    "a3dd5a58-74f4-4969-916b-dd4b358cc32d",
+    "436934dc-cb81-4df1-9a53-f843df771aca"
+  ],
+  "states": [
+    "conflict",
+    "conflict",
+    "conflict"
+  ],
+  "canonicalVersion": 1,
+  "viewerMutations": 0,
+  "immutableRowsRetained": true,
+  "profileRestarts": 2,
+  "externalMcp": false
+}

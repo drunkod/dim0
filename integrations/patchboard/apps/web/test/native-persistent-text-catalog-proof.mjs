@@ -147,7 +147,8 @@ const wave86Continuity=process.argv.includes("--wave86-local-continuity");
 const wave87Continuity=process.argv.includes("--wave87-local-continuity");
 const wave88Continuity=process.argv.includes("--wave88-local-continuity");
 const wave90AccountSwitch=process.argv.includes("--wave90-account-switch-only");
-const wave89Continuity=process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch;
+const wave90DowngradeGeometry=process.argv.includes("--wave90-downgrade-geometry");
+const wave89Continuity=process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry;
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -1517,12 +1518,23 @@ try{
     if(wave89Continuity){
       assert.ok(helium,"Wave89 proof requires installed Helium");
       const results=[];
-      const sequence=async(conflict,keepCurrent=false,accountSwitch=false)=>{
-        await navigateStyled(owner.page,origin+"/boards");
-        const title=accountSwitch?"Wave90 account switch rehearsal":keepCurrent?"Wave90 three-save Keep current":conflict?"Wave89 three-save conflict rehearsal":"Wave89 three-save replay rehearsal";
-        const created=await api(owner.page,"boards",{title});assert.equal(created.status,201);
+      const sequence=async(conflict,keepCurrent=false,accountSwitch=false,downgradeOwner=null,geometryPending=false)=>{
+        const creator=downgradeOwner??owner;
+        await navigateStyled(creator.page,origin+"/boards");
+        const title=downgradeOwner?"Wave90 three-save Viewer downgrade":geometryPending?"Wave90 pending text and stale geometry":accountSwitch?"Wave90 account switch rehearsal":keepCurrent?"Wave90 three-save Keep current":conflict?"Wave89 three-save conflict rehearsal":"Wave89 three-save replay rehearsal";
+        const created=await api(creator.page,"boards",{title});assert.equal(created.status,201);
+        const board=created.body.board_id;
+        if(downgradeOwner){
+          assert.notEqual(creator.identity.accountId,owner.identity.accountId);
+          const invitation=await api(creator.page,"invite",{board_id:board,role:"editor"});assert.equal(invitation.status,201);
+          const token=new URL(invitation.body.invite_url).searchParams.get("invite");assert.ok(token);
+          await navigateStyled(owner.page,origin+"/boards");
+          assert.equal((await api(owner.page,"join",{board_id:board,token})).status,200);
+          const access=await api(owner.page,"canvas?board_id="+board);
+          assert.equal(access.status,200);assert.equal(access.body.role,"member");
+        }
         owner.offlineCdp=undefined;
-        await offlineOrderedSequenceProof({owner,browser,board:created.body.board_id,origin,api,save,evidence,conflict,keepCurrent,accountSwitch,restartOwner:(offline,credential)=>restartOwnerProfile(owner,offline,credential)});
+        await offlineOrderedSequenceProof({owner,browser,board,origin,api,save,evidence,conflict,keepCurrent,accountSwitch,downgradeOwner,geometryPending,restartOwner:(offline,credential)=>restartOwnerProfile(owner,offline,credential)});
       };
       const journeys=[
         ["three-root manual UI promotion move",()=>multiRootManualMoveAdoptionProof({owner,origin,api,save,evidence,restartOwner:()=>restartOwnerProfile(owner)})],
@@ -1531,7 +1543,11 @@ try{
         ["three-save Keep current",()=>sequence(true,true)],
       ];
       if(wave90AccountSwitch)journeys.push(["three-save account switch",()=>sequence(false,false,true)]);
-      for(const [name,run] of journeys.filter(([name])=>!wave90AccountSwitch||name==="three-save account switch").filter(([name])=>!process.argv.includes("--wave89-chain-only")||name.startsWith("three-save"))
+      if(wave90DowngradeGeometry)journeys.push(
+        ["three-save Viewer downgrade",async()=>sequence(false,false,false,await account("Wave90 independent board Owner"))],
+        ["three-save stale geometry",()=>sequence(false,false,false,null,true)],
+      );
+      for(const [name,run] of journeys.filter(([name])=>!wave90AccountSwitch||name==="three-save account switch").filter(([name])=>!wave90DowngradeGeometry||name==="three-save Viewer downgrade"||name==="three-save stale geometry").filter(([name])=>!process.argv.includes("--wave89-chain-only")||name.startsWith("three-save"))
         .filter(([name])=>!process.argv.includes("--wave89-move-only")||name==="three-root manual UI promotion move")){
         stage="Wave89 "+name;
         try{await run();results.push({name,passed:true})}
