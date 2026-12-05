@@ -1,11 +1,11 @@
 import folderLimits from "./canvas-folder-limits.json" with {type:"json"}
 
 /** Shared client/server admission for a bounded folder-nested promotion tail.
- * One root folder and one ordinary child may change body Markdown. A second
+ * One root folder and one ordinary child may change title/body Markdown. A second
  * bounded slice admits exactly two root folders and one ordinary child, and
  * allows only its parent to change between those existing folders. One root
  * or multiple immutable folders (including existing nested folders) with ordinary children admit
- * body-only edits up to the existing 500-entity snapshot limit.
+ * title and/or body Markdown edits up to the existing 500-entity snapshot limit.
  * Empty immutable folders admit a sequence-only acknowledgement. All
  * other structural and asset-bearing nested snapshots remain unsupported.
  */
@@ -27,6 +27,30 @@ const stripBody = (payload: Payload) => {
   else delete next.content
   return next
 }
+/** Strip only the editable Markdown values, retaining all other label and
+ * content metadata. Missing plain labels are valid (the native caption can
+ * create or clear one); an existing styled label cannot lose its metadata. */
+const stripText = (payload:Payload) => {
+  const next=stripBody(payload)
+  const label={...object(next.label)}
+  delete label.markdown
+  if(Object.keys(label).length)next.label=label
+  else delete next.label
+  return next
+}
+const labelMarkdown=(payload:Payload)=>object(payload.label).markdown
+const validLabel=(payload:Payload):boolean=>payload.label===undefined||
+  (payload.label!==null&&typeof payload.label==="object"&&!Array.isArray(payload.label)&&
+   typeof labelMarkdown(payload)==="string")
+const validTitleChange=(first:Payload,base:Payload,next:Payload):boolean=>{
+  if(![first,base,next].every(validLabel))return false
+  // Preserve old unchanged titles, but enforce the existing versioned patch
+  // limit on any newly acknowledged/proposed title. Empty/plain absence is
+  // supported for caption clearing. Assets are already excluded by ordinary().
+  const a=labelMarkdown(first),b=labelMarkdown(base),c=labelMarkdown(next)
+  return (a===b||b===undefined||typeof b==="string"&&b.length<=2000)&&
+    (b===c||c===undefined||typeof c==="string"&&c.length<=2000)
+}
 const hasAsset = (payload: Payload) => /(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(payload))
 const style = (payload: Payload) => object(payload.style)
 const ordinary = (row: Entry) => row.kind==="node" && row.payload.type==="note" &&
@@ -34,7 +58,7 @@ const ordinary = (row: Entry) => row.kind==="node" && row.payload.type==="note" 
   !Object.hasOwn(row.payload,"sheetParentId") &&
   !(Array.isArray(style(row.payload).groupIds) && (style(row.payload).groupIds as unknown[]).length) &&
   !hasAsset(row.payload)
-const invalid = (): never => { throw new Error("Only one existing folder-nested note Markdown edit or a parent-only move between two existing root folders or an immutable empty root folder or existing ordinary child body edits across immutable folders within the snapshot limits is supported by this reconciliation slice") }
+const invalid = (): never => { throw new Error("Only one existing folder-nested note Markdown edit or a parent-only move between two existing root folders or an immutable empty root folder or existing ordinary child title/body edits across immutable folders within the snapshot limits is supported by this reconciliation slice") }
 
 /** Strict parent-only tail. The immutable initial snapshot and acknowledged
  * baseline are independently fenced by the caller's receipt digests. Both
@@ -92,10 +116,12 @@ export function folderNestedAdoptionTailId(
     stable(normalize(nextFolder.payload))!==stable(normalize(folder.payload)))return invalid()
   if(!ordinary(beforeChild)||!ordinary(nextChild)||!Number.isSafeInteger(beforeChild.version)||beforeChild.version<1||
     beforeChild.payload.version!==beforeChild.version||
-    stable(stripBody(child.payload))!==stable(stripBody(beforeChild.payload))||
-    stable(stripBody(beforeChild.payload))!==stable(stripBody(nextChild.payload)))return invalid()
+    !validTitleChange(child.payload,beforeChild.payload,nextChild.payload)||
+    stable(stripText(child.payload))!==stable(stripText(beforeChild.payload))||
+    stable(stripText(beforeChild.payload))!==stable(stripText(nextChild.payload)))return invalid()
   const body=object(nextChild.payload.content).markdown
-  if(typeof object(child.payload.content).markdown!=="string"||typeof object(beforeChild.payload.content).markdown!=="string"||typeof body!=="string"||(!allowUnchanged&&body===object(beforeChild.payload.content).markdown)||body.length>16000)return invalid()
+  if(typeof object(child.payload.content).markdown!=="string"||typeof object(beforeChild.payload.content).markdown!=="string"||typeof body!=="string"||
+    (!allowUnchanged&&body===object(beforeChild.payload.content).markdown&&labelMarkdown(beforeChild.payload)===labelMarkdown(nextChild.payload))||body.length>16000)return invalid()
   return child.payload.id
 }
 
@@ -150,7 +176,7 @@ export function folderNestedAdoptionTailIds(
   const desiredById=new Map(desired.map(row=>[row.payload.id,row]))
   // The only structural command is the established two-folder/one-child
   // parent-only move, including replay after a previous acknowledged move.
-  // Never combine a move with a body edit, or allow moves in larger forests.
+  // Never combine a move with a text edit, or allow moves in larger forests.
   if(!nested&&folders.length===2&&children.length===1){
     const child=children[0]!,base=previousById.get(child.payload.id),next=desiredById.get(child.payload.id)
     if(base?.payload.parentId!==child.payload.parentId||next?.payload.parentId!==base?.payload.parentId)
@@ -173,12 +199,13 @@ export function folderNestedAdoptionTailIds(
       (folders.length>1&&[child,base,next].some(row=>style(row.payload).groupIds!==undefined&&
         (!Array.isArray(style(row.payload).groupIds)||(style(row.payload).groupIds as unknown[]).length>0)))||
       !Number.isSafeInteger(base.version)||base.version<1||base.version>=Number.MAX_SAFE_INTEGER||base.payload.version!==base.version||
-      stable(stripBody(child.payload))!==stable(stripBody(base.payload))||
-      stable(stripBody(base.payload))!==stable(stripBody(next.payload)))return invalid()
+      !validTitleChange(child.payload,base.payload,next.payload)||
+      stable(stripText(child.payload))!==stable(stripText(base.payload))||
+      stable(stripText(base.payload))!==stable(stripText(next.payload)))return invalid()
     const firstBody=object(child.payload.content).markdown,oldBody=object(base.payload.content).markdown,body=object(next.payload.content).markdown
     if(typeof firstBody!=="string"||firstBody.length>16000||typeof oldBody!=="string"||oldBody.length>16000||
       typeof body!=="string"||body.length>16000)return invalid()
-    if(body!==oldBody)changed=true
+    if(body!==oldBody||labelMarkdown(base.payload)!==labelMarkdown(next.payload))changed=true
   }
   if(!allowUnchanged&&!changed)return invalid()
   return children.map(row=>String(row.payload.id)).sort()

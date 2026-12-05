@@ -112,10 +112,15 @@ export const NodeTitleCaption = memo(function NodeTitleCaption({
       const node = store.getNode(nodeId)
       if (!node) return
       const prevData = (node.data ?? {}) as Record<string, unknown>
+      const oldLabel=prevData.label
+      const metadata=oldLabel&&typeof oldLabel==="object"&&!Array.isArray(oldLabel)?{...oldLabel as Record<string,unknown>}:{}
+      delete metadata.markdown
       store.updateNode(nodeId, {
         data: {
           ...prevData,
-          label: next ? { markdown: next } : undefined,
+          // Preserve the label envelope when renaming a styled note. Clearing
+          // an unstyled label retains the original undefined-label behavior.
+          label: next||Object.keys(metadata).length ? { ...metadata,markdown:next } : undefined,
         },
       })
       // The list view reads this node live from the store (updated above);

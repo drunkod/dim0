@@ -16,8 +16,8 @@ import { offlineAssetDataUrl, offlineAssetIdFromUrl, offlineImageUrls, type Repl
 import { eligibleOfflineMarkdown, eligibleOfflinePosition, eligibleOfflineSize, readOfflineNotePosition, readOfflineNoteSize, listOfflineMarkdown, replayOfflineMarkdown, saveOfflineMarkdown, saveOfflinePosition, saveOfflineSize, eligibleOfflineTitle, readOfflineNoteTitle, validOfflineTitle, saveOfflineTitle, validOfflineTitleBody, saveOfflineTitleBody } from "./jazz-offline-markdown"
 
 import { useDownloadedBoards } from "./use-downloaded-boards"
-import { OfflineTextConflictControls } from "./jazz-offline-conflict-controls"
-import { validConflictTextPatch } from "./jazz-note-outbox"
+import { OfflineConflictControls } from "./jazz-offline-conflict-controls"
+import { validConflictTextPatch,validConflictGeometryPatch } from "./jazz-note-outbox"
 
 /** Use the original shape/edge conversion and renderer in an isolated,
  * disposable store. Do not mount live custom-node code or any editing hooks. */
@@ -206,7 +206,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
 }
 
 function reviewableConflict(row:JazzNoteOutboxRecord,entries:JazzNoteOutboxRecord[]):boolean {
-  return row.state==="conflict"&&validConflictTextPatch(row.patch)&&entries.filter(candidate=>candidate.entityId===row.entityId).length===1
+  return row.state==="conflict"&&(validConflictTextPatch(row.patch)||validConflictGeometryPatch(row.patch))&&entries.filter(candidate=>candidate.entityId===row.entityId).length===1
 }
 function OfflineConflictList({scope,entries,onResolved}:{scope:ReplicaScope;entries:JazzNoteOutboxRecord[]|null;
   onResolved:(oldId:string,next:JazzNoteOutboxRecord|null)=>void}){
@@ -217,7 +217,7 @@ function OfflineConflictList({scope,entries,onResolved}:{scope:ReplicaScope;entr
     <h2 className="text-lg font-medium">{t("Review offline conflicts")}</h2>
     {conflicts.map(row=><article key={JSON.stringify([scope.subjectId,row.id])} data-conflict-entity-id={row.entityId} className="grid gap-2 rounded-md border p-3 break-words">
       <p className="break-all text-sm">{t("Note ID")}: {row.entityId}</p>
-      <OfflineTextConflictControls scope={scope} row={row} onResolved={onResolved}/>
+      <OfflineConflictControls scope={scope} row={row} onResolved={onResolved}/>
     </article>)}
   </section>
 }
@@ -278,7 +278,7 @@ function OfflineDraftRecovery({scope}:{scope:ReplicaScope}) {
       <p className="whitespace-pre-wrap select-text">{"content_markdown" in row.patch?row.patch.content_markdown:"label_markdown" in row.patch?row.patch.label_markdown:"size" in row.patch?t("Draft size: {{width}}, {{height}}",{width:String(row.patch.size.width),height:String(row.patch.size.height)}):t("Draft position: {{x}}, {{y}}",{x:String(row.patch.position.x),y:String(row.patch.position.y)})}</p>
       <p role="status">{t(row.state==="conflict"?"Draft needs attention":"Pending sync")}</p>
       <p>{t("Note ID")}: {row.entityId}</p>
-      {reviewableConflict(row,entries)&&<OfflineTextConflictControls key={JSON.stringify([scope.subjectId,row.id])} scope={scope} row={row} onResolved={onResolved}/>}
+      {reviewableConflict(row,entries)&&<OfflineConflictControls key={JSON.stringify([scope.subjectId,row.id])} scope={scope} row={row} onResolved={onResolved}/>}
     </article>)}
   </section>
 }

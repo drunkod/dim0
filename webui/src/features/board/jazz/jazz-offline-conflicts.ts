@@ -2,9 +2,9 @@ import { getLocalStores } from "@/features/local-stores"
 import type { JazzNoteOutboxRecord } from "../persist/local/idb"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { loadJazzCanvas } from "./jazz-canvas-api"
-import { JazzNoteOutbox,sameTextConflict,strictTextDraft,validConflictTextPatch,isReviewedTextDraft,validReviewedTextDraft } from "./jazz-note-outbox"
+import { JazzNoteOutbox,sameTextConflict,strictTextDraft,validConflictTextPatch,isReviewedTextDraft,validReviewedTextDraft,validConflictGeometryPatch,isReviewedDraft,validReviewedDraft,sameGeometryConflict } from "./jazz-note-outbox"
 import { readOfflineIdentity,sameOfflineIdentity } from "./jazz-offline-identity"
-import { eligibleOfflineTitle,readOfflineNoteTitle,readOfflineNoteBody } from "./jazz-offline-markdown"
+import { eligibleOfflineTitle,readOfflineNoteTitle,readOfflineNoteBody,eligibleOfflinePosition,eligibleOfflineSize,readOfflineNotePosition,readOfflineNoteSize } from "./jazz-offline-markdown"
 import type { ReplicaScope } from "./jazz-offline-replica"
 
 type TextValues={title:string;body:string}
@@ -68,5 +68,64 @@ export async function resolveOfflineTextConflict(scope:ReplicaScope,review:Offli
   const {engine}=await getLocalStores()
   await verified(scope,active)
   return new JazzNoteOutbox(engine).resolveTextConflict(scope,fresh.entry,fresh.current.version,decision,
+    decision==="apply-draft"?crypto.randomUUID():undefined,()=>localGuard(scope,active))
+}
+
+type GeometryValues={kind:"position";x:number;y:number}|{kind:"size";width:number;height:number}
+export type OfflineGeometryConflictReview={
+  scope:ReplicaScope
+  entry:JazzNoteOutboxRecord
+  current:GeometryValues&{version:number;updatedBy:string}
+  proposed:GeometryValues
+  canApply:boolean
+}
+
+/** Review a single position/size conflict, under the existing offline
+ * ordinary-root-note eligibility policy. Never use historical replica geometry. */
+export async function reviewOfflineGeometryConflict(scope:ReplicaScope,entry:JazzNoteOutboxRecord,active:()=>boolean=()=>true):Promise<OfflineGeometryConflictReview>{
+  if(entry.state!=="conflict"||entry.boardId!==scope.boardId||entry.accountId!==scope.accountId||
+    (isReviewedDraft(entry)?entry.subjectId!==scope.subjectId:entry.subjectId!==undefined&&entry.subjectId!==scope.subjectId)||
+    !validConflictGeometryPatch(entry.patch)||isReviewedDraft(entry)&&!validReviewedDraft(entry))throw unavailable()
+  await verified(scope,active)
+  const {engine}=await getLocalStores()
+  localGuard(scope,active)
+  const rows=(await new JazzNoteOutbox(engine).list(scope)).filter(row=>row.entityId===entry.entityId)
+  localGuard(scope,active)
+  if(rows.length!==1||!sameGeometryConflict(rows[0],entry))throw unavailable()
+  const board=await loadJazzCanvas(scope.boardId,scope.accountId)
+  await verified(scope,active)
+  if(board.board_id!==scope.boardId||board.public_read===true||!(board.role==="owner"||board.role==="member"))throw unavailable()
+  const matches=board.entities.filter(row=>row.id===entry.entityId),row=matches[0]
+  if(matches.length!==1||!row||row.boardId!==scope.boardId||row.payload.id!==entry.entityId||
+    row.payload.graphUid!==scope.boardId||row.payload.version!==row.version||row.version<entry.expectedVersion||
+    typeof row.updatedBy!=="string"||!row.updatedBy)throw unavailable()
+  let current:GeometryValues,proposed:GeometryValues
+  if("position" in entry.patch){
+    const value=readOfflineNotePosition(row.payload)
+    if(!eligibleOfflinePosition(row)||!value)throw unavailable()
+    current={kind:"position",...value};proposed={kind:"position",...entry.patch.position}
+  }else{
+    const value=readOfflineNoteSize(row.payload)
+    if(!eligibleOfflineSize(row)||!value||
+      entry.patch.size.width<Math.max(1,Number(row.payload.minWidth??1))||
+      entry.patch.size.height<Math.max(1,Number(row.payload.minHeight??1)))throw unavailable()
+    current={kind:"size",...value};proposed={kind:"size",...entry.patch.size}
+  }
+  const canApply=current.kind==="position"&&proposed.kind==="position"
+    ?current.x!==proposed.x||current.y!==proposed.y
+    :current.kind==="size"&&proposed.kind==="size"&&(current.width!==proposed.width||current.height!==proposed.height)
+  return {scope:{...scope},entry:structuredClone(entry),current:{...current,version:row.version,updatedBy:row.updatedBy},proposed,canApply}
+}
+
+export async function resolveOfflineGeometryConflict(scope:ReplicaScope,review:OfflineGeometryConflictReview,decision:"keep-current"|"apply-draft",
+    active:()=>boolean=()=>true):Promise<JazzNoteOutboxRecord|null>{
+  if(!sameScope(scope,review.scope)||decision!=="keep-current"&&decision!=="apply-draft")throw unavailable()
+  const fresh=await reviewOfflineGeometryConflict(scope,review.entry,active)
+  if(JSON.stringify(fresh.current)!==JSON.stringify(review.current)||
+    JSON.stringify(fresh.proposed)!==JSON.stringify(review.proposed)||
+    decision==="apply-draft"&&!fresh.canApply)throw unavailable()
+  const {engine}=await getLocalStores()
+  await verified(scope,active)
+  return new JazzNoteOutbox(engine).resolveGeometryConflict(scope,fresh.entry,fresh.current.version,decision,
     decision==="apply-draft"?crypto.randomUUID():undefined,()=>localGuard(scope,active))
 }

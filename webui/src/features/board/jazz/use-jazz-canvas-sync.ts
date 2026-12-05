@@ -10,7 +10,7 @@ import { edgeToLink } from "../harness/convert/edge-to-link"
 import { setGenerationActive } from "../harness/canvas/generation-barrier"
 import { applyGraphToStore } from "../harness/persist/snapshot-load"
 import { currentJazzIdentity } from "./jazz-auth-client"
-import { JazzNoteOutbox,strictTextDraft } from "./jazz-note-outbox"
+import { JazzNoteOutbox,strictTextDraft,isReviewedDraft } from "./jazz-note-outbox"
 import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
 import { installJazzSheetDeleteHandler } from "./jazz-sheet-subtree"
 import { deleteJazzSheetSubtree, type SheetSubtreeCommand } from "./jazz-canvas-api"
@@ -287,7 +287,7 @@ export function useJazzCanvasSync(
         if (queued.length === 0 && dirty.size === 0) return
         if (queued.length > 0) {
           const identity = await currentJazzIdentity()
-          if (!identity || identity.accountId !== scope.accountId || (hasTitle && identity.id !== scope.subjectId)) {
+          if (!identity || identity.accountId !== scope.accountId || ((hasTitle||queued.some(isReviewedDraft)) && identity.id !== scope.subjectId)) {
             closeRevokedBoard(new JazzCanvasApiError(401, "identity"))
             return
           }
@@ -298,7 +298,7 @@ export function useJazzCanvasSync(
           try {
             const submitted = await submitJazzNoteOutboxEntry(entry)
             if (submitted.kind === "position" || submitted.kind === "size") {
-              await outbox.acknowledge(entry, submitted.receipt.entities[0])
+              await outbox.acknowledge(entry, {...submitted.receipt.entities[0],receiptId:submitted.receipt.receiptId,replayed:submitted.receipt.replayed})
               // A formatting receipt contains metadata only. Refresh canonical
               // geometry and version before allowing any generic canvas write.
               appliedSignature = null

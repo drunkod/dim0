@@ -36,7 +36,7 @@ describe("Wave85 immutable nested folder promotion",()=>{
     for(const bad of [
       change(desired,"inner",{parentId:null}),change(desired,"outer",{parentId:"inner"}),change(desired,"child",{parentId:"outer"}),
       change(desired,"inner",{label:{markdown:"other"}}),change(desired,"inner",{style:{type:"folder",groupIds:["g"]}}),
-      change(desired,"child",{label:{markdown:"other"}}),change(desired,"child",{sheetParentId:"outer"}),
+      change(desired,"child",{label:{markdown:"other",color:"#123456"}}),change(desired,"child",{sheetParentId:"outer"}),
       change(desired,"child",{content:{markdown:"blob:asset"}}),change(desired,"child",{content:{markdown:"x".repeat(16001)}}),
       [desired[0],desired[0],desired[2]],desired.slice(1),
     ])expect(()=>validate(rows,previous(rows),bad)).toThrow()

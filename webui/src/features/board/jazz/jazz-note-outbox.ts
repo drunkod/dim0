@@ -21,7 +21,7 @@ export function supportedJazzNotePatchShape(patch:unknown):boolean {
 }
 
 export type JazzConflictTextPatch = {label_markdown:string}|{content_markdown:string}|JazzTitleBodyPatch
-/** Only safe ordinary text patches may be resolved. Do not reinterpret geometry or malformed legacy rows. */
+/** Only safe ordinary text patches may use the text review path. */
 export function validConflictTextPatch(patch:unknown):patch is JazzConflictTextPatch {
   if(validJazzTitleBodyPatch(patch))return true
   const keys=patchKeys(patch)
@@ -31,20 +31,55 @@ export function validConflictTextPatch(patch:unknown):patch is JazzConflictTextP
     keys[0]==="label_markdown"&&!!value.trim()&&value.length<=2000||
     keys[0]==="content_markdown"&&value.length<=16000)
 }
-export const isReviewedTextDraft=(entry:JazzNoteOutboxRecord):boolean=>entry.reviewedFrom!==undefined
-export const strictTextDraft=(entry:JazzNoteOutboxRecord):boolean=>"label_markdown" in entry.patch||isReviewedTextDraft(entry)
-export const validReviewedTextDraft=(entry:JazzNoteOutboxRecord):boolean=>
+export type JazzConflictGeometryPatch={position:{x:number;y:number}}|{size:{width:number;height:number}}
+export function validConflictGeometryPatch(patch:unknown):patch is JazzConflictGeometryPatch {
+  const keys=patchKeys(patch)
+  if(keys.length!==1)return false
+  const p=patch as Record<string,unknown>,value=p[keys[0]]
+  if(value===null||typeof value!=="object"||Array.isArray(value))return false
+  const v=value as Record<string,unknown>
+  if(keys[0]==="position"&&patchKeys(v).join(",")==="x,y")
+    return typeof v.x==="number"&&typeof v.y==="number"&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&Math.abs(v.x)<=1e6&&Math.abs(v.y)<=1e6
+  if(keys[0]==="size"&&patchKeys(v).join(",")==="height,width")
+    return typeof v.width==="number"&&typeof v.height==="number"&&Number.isFinite(v.width)&&Number.isFinite(v.height)&&v.width>=1&&v.width<=10000&&v.height>=1&&v.height<=10000
+  return false
+}
+export const isReviewedDraft=(entry:JazzNoteOutboxRecord):boolean=>entry.reviewedFrom!==undefined
+export const isReviewedTextDraft=(entry:JazzNoteOutboxRecord):boolean=>isReviewedDraft(entry)&&validConflictTextPatch(entry.patch)
+export const isReviewedGeometryDraft=(entry:JazzNoteOutboxRecord):boolean=>isReviewedDraft(entry)&&validConflictGeometryPatch(entry.patch)
+export const strictTextDraft=(entry:JazzNoteOutboxRecord):boolean=>"label_markdown" in entry.patch||isReviewedDraft(entry)&&"content_markdown" in entry.patch
+export const validReviewedDraft=(entry:JazzNoteOutboxRecord):boolean=>
   typeof entry.reviewedFrom==="string"&&!!entry.reviewedFrom&&entry.reviewedFrom!==entry.requestId&&
-  typeof entry.subjectId==="string"&&!!entry.subjectId&&entry.subjectId.length<=256&&validConflictTextPatch(entry.patch)
+  typeof entry.subjectId==="string"&&!!entry.subjectId&&entry.subjectId.length<=256&&
+  (validConflictTextPatch(entry.patch)||validConflictGeometryPatch(entry.patch))
+export const validReviewedTextDraft=(entry:JazzNoteOutboxRecord):boolean=>validReviewedDraft(entry)&&validConflictTextPatch(entry.patch)
 
-/** Compare every persisted field relevant to the reviewed conflict, including exact patch keys/values. */
-export function sameTextConflict(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
+/** The server's existing format batch receipt identity, scoped to the exact
+ * immutable request (canvas-batch-command.ts / canvas-commit-identity.ts). */
+export async function reviewedGeometryReceiptId(entry:JazzNoteOutboxRecord):Promise<string>{
+  const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(
+    ["dim0:canvas-batch:receipt:v1",entry.boardId,entry.accountId,entry.requestId].join("\0")))).slice(0,16)
+  bytes[6]=(bytes[6]&0x0f)|0x50
+  bytes[8]=(bytes[8]&0x3f)|0x80
+  const h=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("")
+  return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join("-")
+}
+
+/** Compare every persisted field relevant to the reviewed conflict. */
+function sameConflictIdentity(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
   return a.state==="conflict"&&b.state==="conflict"&&a.id===b.id&&a.accountBoard===b.accountBoard&&
     a.accountId===b.accountId&&a.subjectId===b.subjectId&&a.boardId===b.boardId&&a.entityId===b.entityId&&
-    a.requestId===b.requestId&&a.expectedVersion===b.expectedVersion&&a.createdAt===b.createdAt&&a.reviewedFrom===b.reviewedFrom&&
-    validConflictTextPatch(a.patch)&&validConflictTextPatch(b.patch)&&patchKeys(a.patch).join(",")===patchKeys(b.patch).join(",")&&
+    a.requestId===b.requestId&&a.expectedVersion===b.expectedVersion&&a.createdAt===b.createdAt&&a.reviewedFrom===b.reviewedFrom
+}
+export function sameTextConflict(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
+  return sameConflictIdentity(a,b)&&validConflictTextPatch(a.patch)&&validConflictTextPatch(b.patch)&&patchKeys(a.patch).join(",")===patchKeys(b.patch).join(",")&&
     (!("label_markdown" in a.patch)||"label_markdown" in b.patch&&a.patch.label_markdown===b.patch.label_markdown)&&
     (!("content_markdown" in a.patch)||"content_markdown" in b.patch&&a.patch.content_markdown===b.patch.content_markdown)
+}
+export function sameGeometryConflict(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
+  return sameConflictIdentity(a,b)&&validConflictGeometryPatch(a.patch)&&validConflictGeometryPatch(b.patch)&&(
+    "position" in a.patch&&"position" in b.patch&&a.patch.position.x===b.patch.position.x&&a.patch.position.y===b.patch.position.y||
+    "size" in a.patch&&"size" in b.patch&&a.patch.size.width===b.patch.size.width&&a.patch.size.height===b.patch.size.height)
 }
 
 export type JazzNoteOutboxScope = {
@@ -163,7 +198,7 @@ export class JazzNoteOutbox {
       index: "by-account-board",
       range: { lower: key, upper: key },
     })
-    return entries.filter(entry => strictTextDraft(entry)
+    return entries.filter(entry => strictTextDraft(entry)||isReviewedDraft(entry)
       ? typeof entry.subjectId === "string" && entry.subjectId.length > 0 && entry.subjectId === scope.subjectId
       : entry.subjectId === undefined || entry.subjectId === scope.subjectId).sort(compareEntries)
   }
@@ -175,16 +210,26 @@ export class JazzNoteOutbox {
    * together. Never modify/rebase a pending request, or discard a chain.
    * Caller must have freshly verified online identity, role and canonical version.
    */
-  async resolveTextConflict(scope:JazzNoteOutboxScope,conflict:JazzNoteOutboxRecord,version:number,
+  resolveTextConflict(scope:JazzNoteOutboxScope,conflict:JazzNoteOutboxRecord,version:number,
+    decision:"keep-current"|"apply-draft",requestId:string|undefined,beforeCommit:()=>void):Promise<JazzNoteOutboxRecord|null>{
+    return this.resolveConflict("text",scope,conflict,version,decision,requestId,beforeCommit)
+  }
+
+  resolveGeometryConflict(scope:JazzNoteOutboxScope,conflict:JazzNoteOutboxRecord,version:number,
+    decision:"keep-current"|"apply-draft",requestId:string|undefined,beforeCommit:()=>void):Promise<JazzNoteOutboxRecord|null>{
+    return this.resolveConflict("geometry",scope,conflict,version,decision,requestId,beforeCommit)
+  }
+
+  private async resolveConflict(kind:"text"|"geometry",scope:JazzNoteOutboxScope,conflict:JazzNoteOutboxRecord,version:number,
     decision:"keep-current"|"apply-draft",requestId:string|undefined,beforeCommit:()=>void):Promise<JazzNoteOutboxRecord|null>{
     const accountBoard=accountBoardKey(scope)
     if(typeof scope.subjectId!=="string"||!scope.subjectId||scope.subjectId.length>256||
        conflict.accountBoard!==accountBoard||conflict.accountId!==scope.accountId||conflict.boardId!==scope.boardId||
        conflict.id!==JSON.stringify([scope.accountId,scope.boardId,conflict.entityId,conflict.requestId])||
-       (strictTextDraft(conflict)?conflict.subjectId!==scope.subjectId:conflict.subjectId!==undefined&&conflict.subjectId!==scope.subjectId)||
-       !validConflictTextPatch(conflict.patch)||conflict.state!=="conflict"||
-       (isReviewedTextDraft(conflict)&&!validReviewedTextDraft(conflict))||
-       !Number.isSafeInteger(version)||version<1||version>=Number.MAX_SAFE_INTEGER||
+       ((strictTextDraft(conflict)||isReviewedDraft(conflict))?conflict.subjectId!==scope.subjectId:conflict.subjectId!==undefined&&conflict.subjectId!==scope.subjectId)||
+       !(kind==="text"?validConflictTextPatch(conflict.patch):validConflictGeometryPatch(conflict.patch))||conflict.state!=="conflict"||
+       (isReviewedDraft(conflict)&&!validReviewedDraft(conflict))||
+       !Number.isSafeInteger(version)||version<1||version<conflict.expectedVersion||version>=Number.MAX_SAFE_INTEGER||
        (decision!=="keep-current"&&decision!=="apply-draft")||
        (decision==="apply-draft"&&(typeof requestId!=="string"||!requestId||requestId===conflict.requestId||requestId===conflict.reviewedFrom))||
        (decision==="keep-current"&&requestId!==undefined))
@@ -194,7 +239,7 @@ export class JazzNoteOutbox {
       const rows=(await tx.list<JazzNoteOutboxRecord>("jazz_note_outbox",{
         index:"by-account-board",range:{lower:accountBoard,upper:accountBoard},
       })).filter(row=>row.entityId===conflict.entityId)
-      if(!saved||!sameTextConflict(saved,conflict)||rows.length!==1||rows[0].id!==saved.id)
+      if(!saved||!(kind==="text"?sameTextConflict(saved,conflict):sameGeometryConflict(saved,conflict))||rows.length!==1||rows[0].id!==saved.id)
         throw new Error("Offline conflict changed; review again")
       if(decision==="keep-current"){
         beforeCommit()
@@ -229,6 +274,10 @@ export class JazzNoteOutbox {
     eventId?:string
     replayed?:boolean
   }): Promise<void> {
+    if(isReviewedDraft(entry)&&!validReviewedDraft(entry))throw new Error("Invalid reviewed draft")
+    if(isReviewedGeometryDraft(entry)&&(receipt.receiptId!==await reviewedGeometryReceiptId(entry)||
+      typeof receipt.replayed!=="boolean"||receipt.updatedBy!==entry.accountId))
+      throw new Error("Jazz geometry receipt does not match the reviewed journal entry")
     if(isReviewedTextDraft(entry)&&(!validReviewedTextDraft(entry)||receipt.boardId!==entry.boardId||receipt.kind!=="node"||
       receipt.payload?.id!==entry.entityId||receipt.payload.graphUid!==entry.boardId||receipt.payload.version!==receipt.version||
       ("label_markdown" in entry.patch&&(receipt.payload.label as {markdown?:unknown}|undefined)?.markdown!==entry.patch.label_markdown)||
@@ -274,6 +323,7 @@ export class JazzNoteOutbox {
         saved.requestId === entry.requestId &&
         saved.accountId === entry.accountId && saved.boardId === entry.boardId && saved.entityId === entry.entityId &&
         saved.subjectId === entry.subjectId && saved.reviewedFrom === entry.reviewedFrom &&
+        (!isReviewedDraft(saved)||validReviewedDraft(saved)) &&
         samePayload
       if (saved.state !== "pending" || entries[0]?.id !== saved.id || !sameEntry) {
         throw new Error("Jazz note patch receipt does not match the journal entry")

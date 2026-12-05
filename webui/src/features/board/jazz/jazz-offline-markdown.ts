@@ -4,7 +4,7 @@ import { currentJazzIdentity } from "./jazz-auth-client"
 import { JazzCanvasApiError, loadJazzCanvas, type JazzCanvasRecord } from "./jazz-canvas-api"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import { JazzOfflineReplica, type ReplicaScope } from "./jazz-offline-replica"
-import { JazzNoteOutbox, validJazzTitleBodyPatch,isReviewedTextDraft } from "./jazz-note-outbox"
+import { JazzNoteOutbox, validJazzTitleBodyPatch,isReviewedDraft } from "./jazz-note-outbox"
 import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
 
 // This increment deliberately excludes applets, documents, image-bearing notes,
@@ -219,7 +219,7 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
     }
     return result()
   }
-  try{board=await (pending.some(isReviewedTextDraft)?loadJazzCanvas(scope.boardId,scope.accountId):loadJazzCanvas(scope.boardId))}
+  try{board=await (pending.some(isReviewedDraft)?loadJazzCanvas(scope.boardId,scope.accountId):loadJazzCanvas(scope.boardId))}
   catch(error){
     if(error instanceof JazzCanvasApiError&&[403,404].includes(error.status))return deny()
     return result()
@@ -254,7 +254,7 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
         // immutable title-bearing receipt (both values for a pair), and the post-response identity.
         await outbox.acknowledge(entry,submitted.record)
       }else{
-        await outbox.acknowledge(entry,{id:submitted.receipt.entities[0].id,version:submitted.receipt.entities[0].version,updatedBy:submitted.receipt.entities[0].updatedBy})
+        await outbox.acknowledge(entry,{...submitted.receipt.entities[0],receiptId:submitted.receipt.receiptId,replayed:submitted.receipt.replayed})
       }
       synced=true
     }catch(error){

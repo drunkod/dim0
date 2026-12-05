@@ -32,7 +32,7 @@ describe("Wave84 fixed-parent notes across immutable root folders",()=>{
       [...desired.slice(0,-1),desired[1]],desired.slice(0,-1),
       change("child-3",{parentId:null}),change("child-3",{id:"other"}),
       change("folder",{label:{markdown:"changed folder"}}),
-      change("child-3",{label:{markdown:"changed title"}}),
+      change("child-3",{label:{markdown:"changed title",color:"#123456"}}),
       change("child-3",{content:{markdown:"blob:asset"}}),
       change("child-3",{content:{markdown:"x".repeat(16001)}}),
       change("child-3",{sheetParentId:"other"}),change("child-3",{style:{type:"rectangle",groupIds:["g"]}}),
