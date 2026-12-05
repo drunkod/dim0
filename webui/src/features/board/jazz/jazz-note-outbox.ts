@@ -53,7 +53,7 @@ function folderPatchKind(patch:JazzNotePatch):FolderDraftKind|null{
     validConflictTextPatch(patch)&&patchKeys(patch).join(",")==="content_markdown"?"body":null
 }
 function compatibleFolderKinds(a:FolderDraftKind|null,b:FolderDraftKind|null):boolean{
-  return a==="position"&&(b==="size"||b==="body")||b==="position"&&(a==="size"||a==="body")
+  return a!==null&&b!==null&&a!==b
 }
 export function validFolderGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
   const kind=folderPatchKind(entry.patch)
@@ -63,7 +63,7 @@ export function validFolderGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
     entry.boundPosition===undefined&&entry.boundSize===undefined&&(kind==="body"?entry.boundBody===true:entry.boundBody===undefined)&&
     entry.mixedThird===undefined&&(entry.mixedAfter===undefined?entry.mixedSize===undefined:
       typeof entry.mixedAfter==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(entry.mixedAfter)&&entry.mixedAfter!==entry.requestId&&
-      (kind==="body"?entry.mixedSize===undefined:kind==="size"?entry.mixedSize===true:entry.mixedSize===undefined||entry.mixedSize===true))&&
+      (kind==="size"?entry.mixedSize===true:entry.mixedSize===undefined||entry.mixedSize===true))&&
     (entry.mixedStale===undefined||entry.mixedStale===true&&entry.geometryStale===true)&&
     (entry.reviewedFrom===undefined||typeof entry.reviewedFrom==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(entry.reviewedFrom)&&entry.reviewedFrom!==entry.requestId)
 }
@@ -195,7 +195,7 @@ export function validBoundGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
   return validBoundPositionDraft(entry)||validBoundSizeDraft(entry)
 }
 /** Accept exactly one original unreviewed standalone folder save as
- * predecessor of a compatible move/body or move/resize pair, from the
+ * predecessor of a compatible body/move, body/resize or move/resize pair, from the
  * unchanged downloaded base. Exact predecessor CAS is transactional. */
 export function canAppendFolderGeometry(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,parentId:string,
   rows:readonly JazzNoteOutboxRecord[],kind:FolderDraftKind):boolean{

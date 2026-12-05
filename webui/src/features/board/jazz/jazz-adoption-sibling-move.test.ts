@@ -22,7 +22,7 @@ describe("Wave87 two root folders with immutable siblings",()=>{
   it("rejects simultaneous title/body/geometry changes, missing destination, added/nested folder, malformed/asset/link children",()=>{
     const rows=fixture(),next=move(rows)
     for(const bad of [
-      change(next,"move",{label:{markdown:"renamed",color:"#abcdef"}}),change(next,"sibling-0",{label:{markdown:"renamed",color:"#abcdef"}}),
+      change(next,"move",{label:{markdown:"renamed",color:"#123456"}}),change(next,"sibling-0",{label:{markdown:"renamed",color:"#abcdef"}}),
       change(next,"sibling-1",{content:{markdown:"edited"}}),change(next,"move",{properties:{}}),
       change(next,"move",{parentId:"unknown"}),change(next,"move",{parentId:null}),change(next,"B",{parentId:"A"}),
       change(next,"A",{label:{markdown:"edited folder"}}),change(next,"sibling-0",{style:{type:"rectangle",groupIds:"bad"}}),
@@ -124,7 +124,7 @@ describe("Wave98 one moved-child body edit in initial batch",()=>{
     for(const bad of [
       change(edited,"unmoved",{content:{markdown:"Unrelated body"}}),
       change(edited,"move",{content:{markdown:"Saved moved body",other:"metadata"}}),
-      change(edited,"move",{label:{markdown:"Changed title",color:"#abcdef"}}),
+      change(edited,"move",{label:{markdown:"Changed title",color:"#123456"}}),
       change(edited,"move",{content:{markdown:"blob:asset"}}),
       change(edited,"move",{content:{markdown:"x".repeat(16001)}}),
     ])expect(()=>validate(rows,base,bad)).toThrow()
@@ -165,11 +165,51 @@ describe("Wave102 initial moved-child body batch",()=>{
       change(desired,"sibling-1",{content:{markdown:"second edit",other:"metadata"}}),
       change(desired,"sibling-1",{content:{markdown:"blob:asset"}}),
       change(desired,"sibling-1",{content:{markdown:"x".repeat(16001)}}),
-      change(desired,"sibling-1",{label:{markdown:"new title",color:"#abcdef"}}),
+      change(desired,"sibling-1",{label:{markdown:"new title",color:"#123456"}}),
       change(desired,"B",{properties:{}})
     ])expect(()=>validate(rows,base,bad)).toThrow()
     const prior=desired.map(r=>["move","sibling-1"].includes(String(r.payload.id))?{...r,version:2,payload:{...r.payload,version:2}}:{...r,version:1})
     expect(()=>validate(rows,prior,change(desired,"unmoved",{parentId:"B"}))).toThrow()
     expect(()=>validate(rows,prior,change(desired,"move",{parentId:"A",content:{markdown:"third edit"}}))).toThrow()
+  })
+})
+
+describe("Wave104 initial moved-child title and body",()=>{
+  it("admits title-only and title/body on two moved children with preserved label metadata",()=>{
+    const rows=[...fixture(),row("C",null,"folder"),row("unmoved","C","sheet")]
+    const base=previous(rows),ids=["move","sibling-1"]
+    const edited=change(change(rows,"move",{parentId:"C",label:{markdown:"New caption",color:"#abcdef"},content:{markdown:"New body"}}),
+      "sibling-1",{parentId:"A",label:{markdown:"Second caption",color:"#abcdef"}})
+    expect(validate(rows,base,edited)).toEqual(ids)
+    expect(validate(rows,[...base].reverse(),[...edited].reverse())).toEqual(ids)
+    const initial:JazzAdoptionCommand={boardId:"board",actorId:"actor",title:"Caption move",requestId:"initial",capturedSeq:1,entities:rows}
+    expect(()=>validateProtectedAdoptionTail(initial,base,edited)).not.toThrow()
+    for(const bad of [
+      change(edited,"unmoved",{label:{markdown:"Unrelated",color:"#abcdef"}}),
+      change(edited,"move",{label:{markdown:"New caption"}}),
+      change(edited,"move",{label:{markdown:"New caption",color:"#123456"}}),
+      change(edited,"move",{label:{markdown:"x".repeat(2001),color:"#abcdef"}}),
+      change(edited,"move",{label:{markdown:3,color:"#abcdef"}}),
+      change(edited,"move",{label:null}),change(edited,"move",{label:"invalid"}),
+      change(edited,"move",{label:{markdown:"asset:bad",color:"#abcdef"}}),
+      change(edited,"move",{parentId:"A"}),change(edited,"A",{label:{markdown:"folder edit",color:"#abcdef"}})
+    ])expect(()=>validate(rows,base,bad)).toThrow()
+    const prior=edited.map(r=>ids.includes(String(r.payload.id))?{...r,version:2,payload:{...r.payload,version:2}}:{...r,version:1})
+    const returned=change(change(edited,"move",{parentId:"A"}),"sibling-1",{parentId:"B"})
+    expect(validate(rows,prior,returned)).toEqual(ids)
+    expect(()=>validate(rows,prior,change(returned,"move",{label:{markdown:"Subsequent rename",color:"#abcdef"}}))).toThrow()
+    expect(()=>validate(rows,prior,rows)).toThrow()
+    expect(()=>validate(rows,prior,change(edited,"unmoved",{parentId:"B"}))).toThrow()
+    expect(()=>validate(rows,previous(change(rows,"move",{label:{markdown:"Unacknowledged rename",color:"#abcdef"}})),edited)).toThrow()
+  })
+  it("supports plain missing/empty captions but never removes existing styling",()=>{
+    const rows=change(fixture(),"move",{label:undefined})
+    const next=change(move(rows),"move",{label:{markdown:"First caption"}})
+    expect(validate(rows,previous(rows),next)).toEqual(["move"])
+    const plain=change(fixture(),"move",{label:{markdown:"Old"}})
+    expect(validate(plain,previous(plain),change(move(plain),"move",{label:undefined}))).toEqual(["move"])
+    const styled=fixture()
+    expect(validate(styled,previous(styled),change(move(styled),"move",{label:{markdown:"",color:"#abcdef"}}))).toEqual(["move"])
+    expect(()=>validate(styled,previous(styled),change(move(styled),"move",{label:undefined}))).toThrow()
   })
 })

@@ -1,0 +1,21 @@
+{
+  "task_id": "wave104-08",
+  "base_revision": "0e4537bc8e237b914fdfd21ea3dbe8cbb6c46647",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave87-adoption-sibling-move.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "427beb0d2902036dd96d52cbe795135bc72d82e42fe333caed0f7554e75ef93b",
+      "expected_sha256": "2ce49604ae6d58531ac2e5c7cd161166abebdb8ef5622205e53607f89ae9295c",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/persist/local/local-note-move.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "d9564dd583f04753dbae0672111c1e034aed1d084e6f2cc6efcd7154e1c28172",
+      "expected_sha256": "4940eeaed27bc02c01c9a9554373f5cd54e2947ffc0a8ab9fc0aafc0799e2c1a",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

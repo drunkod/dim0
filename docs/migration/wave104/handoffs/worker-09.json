@@ -1,0 +1,21 @@
+{
+  "task_id": "wave104-09",
+  "base_revision": "0e4537bc8e237b914fdfd21ea3dbe8cbb6c46647",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave104-adoption-caption.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "bcb596177a75a895126dbb216ebbcf55a20f3e821cc32354f1565a0c28a2a516",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave89-multi-root-move-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "c3b71c50b84d8773766a73b4d9bee2ae17b01bba0f416f9ed18aab65e800aee0",
+      "expected_sha256": "989479dea75cff430ae6fa1be69be4b2d5c551be711e17b93032c891aa1b43e1",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

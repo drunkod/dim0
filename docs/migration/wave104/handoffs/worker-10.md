@@ -1,0 +1,7 @@
+# Wave 104 exact implementation packet 10
+Pinned base: 0e4537bc8e237b914fdfd21ea3dbe8cbb6c46647. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: Extend independent read-only Viewer proof optionally for moved captions. Verify canonical parent/body/title and exact original label metadata, untouched same-parent sibling exact. After each layer reload confirm rendered caption scoped to same Sheet, existing read-only grant list/get full row equality before and after reload, existing privacy gates. No second promotion or extra mutation.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/112; Wave99 independent moved-body reader; Wave86 caption selector
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave104-_wh886b_/worker-10/expected/integrations/patchboard/apps/web/test/helpers/wave99-adoption-reader.mjs integrations/patchboard/apps/web/test/helpers/wave99-adoption-reader.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave104-10",
+  "base_revision": "0e4537bc8e237b914fdfd21ea3dbe8cbb6c46647",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave99-adoption-reader.mjs",
+      "operation": "replace",
+      "baseline_sha256": "7c58387e5df9cb7096b41e02086c8f4f7542e4867ab1d275a9248cc2657b9989",
+      "expected_sha256": "cc62533669bd827baf95ba7b8bdb719ee535f1bac2f67bfa77531892efd215fc",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

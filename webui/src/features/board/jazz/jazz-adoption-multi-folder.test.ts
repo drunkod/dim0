@@ -58,7 +58,7 @@ describe("Wave84 fixed-parent notes across immutable root folders",()=>{
     expect(folderNestedAdoptionTailIds(initial,movedPrevious,moved,true)).toEqual(["child-0"])
     const movedAndEdited=changed.map(row=>row.payload.id==="child-0"?{...row,payload:{...row.payload,parentId:"folder-b"}}:row)
     expect(folderNestedAdoptionTailIds(initial,previous,movedAndEdited)).toEqual(["child-0"])
-    expect(()=>folderNestedAdoptionTailIds(initial,previous,movedAndEdited.map(row=>row.payload.id==="child-0"?{...row,payload:{...row.payload,label:{markdown:"Unrelated title"}}}:row))).toThrow()
+    expect(()=>folderNestedAdoptionTailIds(initial,previous,movedAndEdited.map(row=>row.payload.id==="child-0"?{...row,payload:{...row.payload,label:{markdown:"Unrelated title",color:"#123456"}}}:row))).toThrow()
     const folders=initial.slice(0,2)
     expect(folderNestedAdoptionTailIds(folders,folders.map(row=>({...row,version:1})),folders)).toEqual([])
   })

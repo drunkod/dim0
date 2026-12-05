@@ -161,7 +161,8 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
       (!noteEntries.some(row=>"content_markdown" in row.patch)||eligibleOfflineTitle(entity))&&canAppendFolderGeometry(scope,entity.id,entity.version,geometryParent,noteEntries,"position")||
       geometryParent===null&&eligibleOfflineTitle(entity)&&(!sizeEntry||eligibleOfflineSize(entity))&&canAppendPositionDraft(scope,entity.id,entity.version,noteEntries))
   const canResize=offlineWritable&&eligibleOfflineSize(entity,record.snapshot)&&!!size&&
-    (!entry||typeof geometryParent==="string"&&canAppendFolderGeometry(scope,entity.id,entity.version,geometryParent,noteEntries,"size")||
+    (!entry||typeof geometryParent==="string"&&(!noteEntries.some(row=>"content_markdown" in row.patch)||eligibleOfflineTitle(entity))&&
+      canAppendFolderGeometry(scope,entity.id,entity.version,geometryParent,noteEntries,"size")||
       geometryParent===null&&eligibleOfflineTitle(entity)&&(!positionEntry||eligibleOfflinePosition(entity))&&canAppendSizeDraft(scope,entity.id,entity.version,noteEntries))
   const nextSize={width:Number(width),height:Number(height)}
   const validResize=!!size&&width.trim()!==""&&height.trim()!==""&&Number.isFinite(nextSize.width)&&Number.isFinite(nextSize.height)&&

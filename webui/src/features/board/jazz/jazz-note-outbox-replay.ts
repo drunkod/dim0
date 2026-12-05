@@ -21,6 +21,8 @@ export async function submitJazzNoteOutboxEntry(entry: JazzNoteOutboxRecord): Pr
     return { kind: "markdown", record, receipt: record }
   }
   if (("label_markdown" in entry.patch || "content_markdown" in entry.patch) && strictTextDraft(entry)) {
+    // A folder body successor can carry mixedSize from an acknowledged
+    // resize. That marker is journal provenance, not a second geometry write.
     const folderBody=isFolderGeometryDraft(entry)
     const verify = async () => {
       const bound=()=>!folderBody||navigator.onLine&&sameOfflineIdentity({subjectId:entry.subjectId??"",accountId:entry.accountId},readOfflineIdentity())
