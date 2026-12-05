@@ -250,8 +250,8 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name: "delete_canvas_entity",
-      description: "Delete a node or link using its current version and explicit approval. Nonempty folders cannot be deleted. For an ordinary root note with one fully attached root connector, supply incident_link ID and version. For exactly two connectors to distinct ordinary root peers, supply both IDs and versions in incident_links. Read all records before approval. Other incident sets require deleting the links first.",
-      parameters: z.object({ entity_id: entityId, expected_version: z.number().int().positive(), incident_link:z.object({entity_id:entityId,expected_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER-2)}).strict().optional(), incident_links:z.array(z.object({entity_id:entityId,expected_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER-2)}).strict()).length(2).optional() }).strict(),
+      description: "Delete a node or link using its current version and explicit approval. Nonempty folders cannot be deleted. For an ordinary root note with one fully attached root connector, supply incident_link ID and version. For two or three connectors to distinct ordinary root peers, supply every ID and version in incident_links. Read all records before approval. Other incident sets require deleting the links first.",
+      parameters: z.object({ entity_id: entityId, expected_version: z.number().int().positive(), incident_link:z.object({entity_id:entityId,expected_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER-2)}).strict().optional(), incident_links:z.array(z.object({entity_id:entityId,expected_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER-2)}).strict()).min(2).max(3).optional() }).strict(),
       run: async ({ entity_id, expected_version, incident_link, incident_links }, ctx) => {
         checkScope()
         if(incident_link&&incident_links)return {error:"INVALID_INCIDENT_APPROVAL"}

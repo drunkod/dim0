@@ -1,0 +1,28 @@
+{
+  "task_id": "wave105-08",
+  "base_revision": "9ccb9a048da2760779465cf68e7ca8d5abdb7867",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/src/private-mcp.ts",
+      "operation": "replace",
+      "baseline_sha256": "b55ab7049b1098e634eeee681798286b05f29a4b1beceba3840e6454f242d6a7",
+      "expected_sha256": "2f3dade8de35ab707d1460f9522d2afa7d001b1466fefe1bb6f7f63367da19fb",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/jazz/board-tools.ts",
+      "operation": "replace",
+      "baseline_sha256": "c46dba1e9ee0507c428d707ed33939411b3872c32aad2e04eb97b7938147984e",
+      "expected_sha256": "c344e73d06fb4a55a98ec9b6900b4f476d8473d4aefb0537d12c1ee3ef08c8a9",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/components/chat/tool-confirm-dialog.tsx",
+      "operation": "replace",
+      "baseline_sha256": "06492071025cf232fa799e26b5e2fb3462e13e84202b1f29f3cbf1ad18d0e670",
+      "expected_sha256": "5bc2cac9f92a886dcc79bc525d179f12fe8801d6ab5b9c0fe5ed97963253e8c9",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -128,6 +128,8 @@ import {folderGeometryProof} from "./helpers/wave101-folder-geometry-proof.mjs";
 import {folderPairProof} from "./helpers/wave102-folder-pair-proof.mjs";
 import {folderBodyMoveProof} from "./helpers/wave103-folder-body-move-proof.mjs";
 import {folderBodyResizeProof} from "./helpers/wave104-folder-body-resize-proof.mjs";
+import {folderTripleProof} from "./helpers/wave105-folder-triple-proof.mjs";
+import {threeConnectorProof} from "./helpers/wave105-three-connector-proof.mjs";
 import {wave103ProviderReadiness} from "./helpers/wave103-provider-readiness.mjs";
 import {crossAdapterRestoreProof} from "./helpers/wave101-cross-adapter-restore.mjs";
 import {nativeCodeResultProof} from "./helpers/wave98-code-result-proof.mjs";
@@ -196,6 +198,10 @@ const wave98All=process.argv.includes("--wave98-closeout");
 const wave98Triple=wave98All||process.argv.includes("--wave98-triple");
 const wave98Code=wave98All||process.argv.includes("--wave98-code-result");
 const wave98=wave98Triple||wave98Code;
+const wave105All=process.argv.includes("--wave105-closeout");
+const wave105Triple=wave105All||process.argv.includes("--wave105-folder-triple");
+const wave105Links=wave105All||process.argv.includes("--wave105-three-connectors");
+const wave105=wave105Triple||wave105Links;
 const wave104All=process.argv.includes("--wave104-closeout");
 const wave104Size=wave104All||process.argv.includes("--wave104-folder-body-resize");
 const wave104Caption=wave104All||process.argv.includes("--wave104-moved-captions");
@@ -218,7 +224,7 @@ const wave99Adoption=wave99All||process.argv.includes("--wave99-move-body");
 const wave99Recovery=wave99All||process.argv.includes("--wave99-cross-note");
 const wave99Activity=wave99All||process.argv.includes("--wave99-overlap");
 const wave99=wave99Adoption||wave99Recovery||wave99Activity;
-const wave89Continuity=wave104||wave103||wave102||wave101||wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
+const wave89Continuity=wave105||wave104||wave103||wave102||wave101||wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -1591,7 +1597,23 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave104){
+    if(wave105){
+      assert.ok(helium,"Wave105 requires installed Helium");
+      if(wave105Triple){
+        stage="Wave105 installed folder triple";
+        await navigateStyled(owner.page,origin+"/boards");
+        const boardTitle="Wave105 folder triple";
+        const created=await api(owner.page,"boards",{title:boardTitle});assert.equal(created.status,201);
+        owner.offlineCdp=undefined;
+        await folderTripleProof({owner,editor:await account("Wave105 geometry Editor"),viewer:await account("Wave105 geometry Viewer"),board:created.body.board_id,boardTitle,origin,api,authorize,connect,success,save,evidence,restartOwner:offline=>restartOwnerProfile(owner,offline)});
+      }
+      if(wave105Links){
+        stage="Wave105 three-connector independent revision";
+        await navigateStyled(owner.page,origin+"/boards");
+        const created=await api(owner.page,"boards",{title:"Wave105 linked revisions"});assert.equal(created.status,201);
+        await threeConnectorProof({owner,viewer:await account("Wave105 linked revision Viewer"),board:created.body.board_id,origin,api,authorize,connect,success,save,evidence});
+      }
+    }else if(wave104){
       assert.ok(helium,"Wave104 requires installed Helium");
       if(wave104Size){
         stage="Wave104 installed folder resize/body and competing title";

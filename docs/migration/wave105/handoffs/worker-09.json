@@ -1,0 +1,28 @@
+{
+  "task_id": "wave105-09",
+  "base_revision": "9ccb9a048da2760779465cf68e7ca8d5abdb7867",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/canvas-note-revisions.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "2d010ee60147aa461b5e150706983d02c346230f8d62f800e987b83bf3fb499c",
+      "expected_sha256": "543826e1561ad2d8c5b798eb5772263f553ffc6f0781317fa9122f5be4134b87",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/jazz/board-tools.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "8fb3ffeab415d2fa0035b1acce16d35aa865e2a46e4f7d74ff34ccd4ba8de4a8",
+      "expected_sha256": "cfb48b3458d3c2140de20cc629a3dff9f8e7fac309fb1ba5c8788aba092c9f63",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/components/chat/tool-confirm-dialog.test.tsx",
+      "operation": "replace",
+      "baseline_sha256": "6e4a8fb6b25499fd441af3e6883ffce7c35ed3d76afbe11f4f23af6115ec1813",
+      "expected_sha256": "04c2baede3b40e0257fa0225d762b26fa08bc02853affccf876eefca7cf9ece4",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

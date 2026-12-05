@@ -1,0 +1,14 @@
+{
+  "task_id": "wave105-05",
+  "base_revision": "9ccb9a048da2760779465cf68e7ca8d5abdb7867",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave105-folder-triple-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "9cf7de0f3e9eed7dafd82423b9ec34096a1de8b2ab8e0a2c5c1b23a8ea5a3238",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -73,7 +73,7 @@ export async function submitJazzNoteOutboxEntry(entry: JazzNoteOutboxRecord): Pr
     return { kind: "strict-text", record, receipt: record }
   }
   const input={entity_id:entry.entityId,expected_version:entry.expectedVersion,request_id:entry.requestId,patch:entry.patch}
-  // A folder pair or its remaining suffix uses the same immutable receipt
+  // A folder pair, triple or remaining suffix uses the same immutable receipt
   // transport as a standalone folder save. Never send or rewrite its parent.
   const folder=isFolderGeometryDraft(entry)
   const reviewed=folder||isReviewedGeometryDraft(entry)||isBoundGeometryDraft(entry)

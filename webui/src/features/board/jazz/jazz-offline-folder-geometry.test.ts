@@ -368,7 +368,7 @@ const patchIds=(row:JazzNoteOutboxRecord)=>{
 }
 function bodyMoveBackend(rows:JazzNoteOutboxRecord[]){
   let current=structuredClone(note),lost:string|undefined,afterFirst:(()=>void)|undefined
-  const receipts=new Map<string,JazzCanvasRecord>(),calls:string[]=[]
+  const receipts=new Map<string,JazzCanvasRecord>(),calls:string[]=[],afterCommit=new Map<string,()=>void>()
   const update=()=>live(current)
   update()
   const compete=(parentId:string)=>{
@@ -389,6 +389,7 @@ function bodyMoveBackend(rows:JazzNoteOutboxRecord[]){
       ...("size" in row.patch?{properties:{...current.payload.properties as object,nodeSize:{type:"size",size:row.patch.size}}}:{})}}
     const saved=structuredClone(current);receipts.set(row.requestId,saved);update()
     if(row.requestId===rows[0].requestId)afterFirst?.()
+    afterCommit.get(row.requestId)?.()
     if(lost===row.requestId){lost=undefined;throw Error("ack lost after fixture commit")}
     return {saved,replayed:false}
   }
@@ -406,7 +407,7 @@ function bodyMoveBackend(rows:JazzNoteOutboxRecord[]){
     const result=dispatch(row)
     return receipt(row,result.replayed)
   })
-  return {current:()=>structuredClone(current),calls,receipts,lose:(id:string)=>{lost=id},afterFirst:(fn:()=>void)=>{afterFirst=fn},compete}
+  return {current:()=>structuredClone(current),calls,receipts,lose:(id:string)=>{lost=id},afterFirst:(fn:()=>void)=>{afterFirst=fn},afterCommit:(id:string,fn:()=>void)=>{afterCommit.set(id,fn)},compete}
 }
 const finalBodyMove=(version:number)=>({version,payload:{version,parentId:parent.id,content:{markdown:folderBody},
   properties:{nodePosition:{position:move.position},nodeSize:{size:{width:320,height:180}}}}})
@@ -429,7 +430,7 @@ for(const {label,make} of engineCases)describe("Wave103 folder body/move "+label
       expect(await queue.list({...scope,subjectId:"foreign"})).toEqual([])
       await expect(saveOfflineMarkdown(record,scope,note.id,"stale editor",[first])).rejects.toThrow()
       await expect(saveOfflinePosition(record,scope,note.id,{x:999,y:999},rows)).rejects.toThrow()
-      await expect(saveOfflineSize(record,scope,note.id,{width:999,height:999},rows)).rejects.toThrow()
+      await expect(saveOfflineMarkdown(record,scope,note.id,"duplicate body",rows)).rejects.toThrow()
       expect(await queue.list(scope)).toEqual(rows)
       const backend=bodyMoveBackend(rows);backend.lose(first.requestId);setOnline(true)
       expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
@@ -583,7 +584,7 @@ for(const {label,make} of engineCases)describe("Wave104 folder body/resize "+lab
       expect(await queue.isPendingHead(first)).toBe(true);expect(await queue.isPendingHead(second)).toBe(false)
       expect(await queue.list({...scope,subjectId:"foreign"})).toEqual([])
       await expect(saveOfflineMarkdown(record,scope,note.id,"stale editor",[first])).rejects.toThrow()
-      await expect(saveOfflinePosition(record,scope,note.id,{x:999,y:999},rows)).rejects.toThrow()
+      await expect(saveOfflineMarkdown(record,scope,note.id,"duplicate body",rows)).rejects.toThrow()
       await expect(saveOfflineSize(record,scope,note.id,{width:999,height:999},rows)).rejects.toThrow()
       expect(await queue.list(scope)).toEqual(rows)
       const backend=bodyMoveBackend(rows);backend.lose(first.requestId);setOnline(true)
@@ -683,4 +684,148 @@ for(const order of ["body-first","resize-first"] as const)it("Wave104 "+order+" 
     expect(backend.receipts.size).toBe(2);expect(backend.current()).toMatchObject(finalBodyResize(3))
     expect(await listOfflineMarkdown(scope)).toEqual([])
   }finally{db.close();firstDb.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
+})
+
+type FolderTripleKind="body"|"position"|"size"
+const tripleOrders:FolderTripleKind[][]=[
+  ["body","position","size"],["body","size","position"],["position","body","size"],
+  ["position","size","body"],["size","body","position"],["size","position","body"]
+]
+const triplePatch={body:bodyPatch,position:move,size:resize}
+const saveTriple=async(record:JazzBoardReplicaRecord,order:FolderTripleKind[])=>{
+  const rows:JazzNoteOutboxRecord[]=[]
+  for(const kind of order){
+    rows.push(await (kind==="body"?saveOfflineMarkdown(record,scope,note.id,folderBody,rows):
+      kind==="position"?saveOfflinePosition(record,scope,note.id,move.position,rows):saveOfflineSize(record,scope,note.id,resize.size,rows)))
+  }
+  return rows
+}
+const finalFolderTriple=(version:number)=>({version,payload:{version,parentId:parent.id,content:{markdown:folderBody},
+  properties:{nodePosition:{position:move.position},nodeSize:{size:resize.size}}}})
+for(const {label,make} of engineCases)describe("Wave105 folder triple "+label,()=>{
+  let engine:StorageEngine,record:JazzBoardReplicaRecord,queue:JazzNoteOutbox
+  beforeEach(async()=>{vi.clearAllMocks();engine=await make();setup(engine);record=await prepare(engine);queue=new JazzNoteOutbox(engine)})
+  afterEach(()=>{forgetOfflineIdentity();engine.close();vi.restoreAllMocks();vi.unstubAllGlobals()})
+  for(const order of tripleOrders){
+    const name=order.join("/")
+    it(name+" exact original three operations and all acknowledgement boundaries",async()=>{
+      const rows=await saveTriple(record,order),[first,second,third]=rows
+      expect(rows.map(r=>r.patch)).toEqual(order.map(kind=>triplePatch[kind]))
+      expect(rows.map(r=>r.expectedVersion)).toEqual([1,2,3])
+      expect(rows.map(r=>r.mixedAfter)).toEqual([undefined,first.requestId,second.requestId])
+      expect(rows.map(r=>r.mixedThird)).toEqual([undefined,undefined,true])
+      expect(rows.map(r=>r.mixedSize)).toEqual([undefined,order.slice(0,2).includes("size")?true:undefined,true])
+      expect(new Set(rows.map(r=>r.requestId)).size).toBe(3)
+      expect(rows.every(r=>r.geometryParentId===parent.id&&validFolderGeometryDraft(r))).toBe(true)
+      expect(await queue.isPendingHead(first)).toBe(true)
+      expect(await queue.isPendingHead(second)).toBe(false)
+      expect(await queue.isPendingHead(third)).toBe(false)
+      await expect(saveOfflineMarkdown(record,scope,note.id,"stale editor",[first])).rejects.toThrow()
+      await expect(saveOfflineMarkdown(record,scope,note.id,"fourth",rows)).rejects.toThrow()
+      await expect(saveOfflinePosition(record,scope,note.id,{x:999,y:999},rows)).rejects.toThrow()
+      await expect(saveOfflineSize(record,scope,note.id,{width:999,height:999},rows)).rejects.toThrow()
+      for(const forged of [{...third,geometryParentId:other.id},{...third,subjectId:"foreign"},
+        {...third,mixedAfter:first.requestId},{...third,mixedThird:undefined},{...third,mixedSize:undefined},
+        {...third,patch:first.patch,boundBody:first.boundBody}]){
+        await engine.put("jazz_note_outbox",forged)
+        expect(await queue.isPendingHead(first)).toBe(false)
+        await engine.put("jazz_note_outbox",third)
+      }
+      expect(await queue.list(scope)).toEqual(rows)
+      const backend=bodyMoveBackend(rows);setOnline(true)
+      for(const [i,row] of rows.entries()){
+        backend.lose(row.requestId)
+        // synced means at least one entry acknowledged in this pass.
+        expect((await replayOfflineMarkdown(scope)).synced).toBe(i>0)
+        expect(await queue.list(scope)).toEqual(rows.slice(i))
+        expect(backend.current().version).toBe(i+2)
+        expect(await queue.isPendingHead(row)).toBe(true)
+      }
+      expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+      expect(backend.calls).toEqual(rows.flatMap(r=>[r.requestId,r.requestId]))
+      expect(backend.receipts.size).toBe(3);expect(backend.current()).toMatchObject(finalFolderTriple(4))
+      expect(await queue.list(scope)).toEqual([])
+    })
+    for(const prefix of [0,1,2])it(name+" conflict after "+prefix+" commits replaces only outstanding operations, one review wins",async()=>{
+      const rows=await saveTriple(record,order)
+      const backend=bodyMoveBackend(rows)
+      if(prefix===0)backend.compete(parent.id)
+      else backend.afterCommit(rows[prefix-1].requestId,()=>backend.compete(parent.id))
+      setOnline(true);await replayOfflineMarkdown(scope)
+      const pending=[{...rows[prefix],state:"conflict" as const,mixedStale:true as const,geometryStale:true as const},...rows.slice(prefix+1)]
+      expect(await queue.list(scope)).toEqual(pending)
+      const review=await reviewOfflineMixedConflict(scope,pending)
+      const stale=await reviewOfflineMixedConflict(scope,pending)
+      expect(review.canApply).toBe(true);expect(review.current.parentId).toBe(parent.id)
+      expect(review.current.position!==undefined).toBe(order.slice(prefix).includes("position"))
+      expect(review.current.size!==undefined).toBe(order.slice(prefix).includes("size"))
+      expect(review.proposed.body).toBe(folderBody)
+      const results=await Promise.allSettled([resolveOfflineMixedConflict(scope,review,"apply-draft"),resolveOfflineMixedConflict(scope,stale,"apply-draft")])
+      expect(results.filter(result=>result.status==="fulfilled")).toHaveLength(1)
+      const accepted=results.find(result=>result.status==="fulfilled")
+      if(!accepted||accepted.status!=="fulfilled"||!accepted.value)throw Error("missing replacements")
+      const replacements=accepted.value
+      expect(replacements.map(r=>r.expectedVersion)).toEqual(pending.map((_,i)=>prefix+2+i))
+      expect(replacements.map(r=>r.patch)).toEqual(pending.map(r=>r.patch))
+      expect(replacements.map(r=>r.reviewedFrom)).toEqual(pending.map(r=>r.requestId))
+      expect(replacements.map(r=>r.mixedThird)).toEqual(pending.map(r=>r.mixedThird))
+      expect(replacements.map(r=>r.mixedSize)).toEqual(pending.map(r=>r.mixedSize))
+      expect(replacements[0].mixedAfter).toBe(pending[0].mixedAfter)
+      expect(replacements.slice(1).map(r=>r.mixedAfter)).toEqual(replacements.slice(0,-1).map(r=>r.requestId))
+      expect(replacements.every(r=>r.geometryParentId===parent.id&&!r.geometryStale&&!r.mixedStale&&validFolderGeometryDraft(r))).toBe(true)
+      expect(new Set([...rows,...replacements].map(r=>r.requestId)).size).toBe(rows.length+replacements.length)
+      await expect(resolveOfflineMixedConflict(scope,stale,"keep-current")).rejects.toThrow()
+      rows.push(...replacements)
+      backend.lose(replacements.at(-1)!.requestId)
+      expect((await replayOfflineMarkdown(scope)).synced).toBe(replacements.length>1)
+      expect(await queue.list(scope)).toEqual([replacements.at(-1)])
+      expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+      expect(backend.current()).toMatchObject({...finalFolderTriple(5),payload:{...finalFolderTriple(5).payload,label:{markdown:"Peer title "+(prefix+2)}}})
+      expect(backend.receipts.size).toBe(3)
+      expect(backend.calls).toEqual([...rows.slice(0,prefix+1).map(r=>r.requestId),...replacements.map(r=>r.requestId),replacements.at(-1)!.requestId])
+      expect(await queue.list(scope)).toEqual([])
+    })
+    for(const prefix of [1,2])it(name+" reparent after "+prefix+" commits fences every remaining operation",async()=>{
+      const rows=await saveTriple(record,order)
+      const unrelated=await saveOfflinePosition(record,scope,sibling.id,{x:66,y:77})
+      await queue.markConflict(unrelated)
+      const backend=bodyMoveBackend(rows)
+      backend.afterCommit(rows[prefix-1].requestId,()=>backend.compete(other.id))
+      setOnline(true);await replayOfflineMarkdown(scope)
+      const pending=[{...rows[prefix],state:"conflict" as const,mixedStale:true as const,geometryStale:true as const},...rows.slice(prefix+1)]
+      expect((await queue.list(scope)).filter(r=>r.entityId===note.id)).toEqual(pending)
+      const review=await reviewOfflineMixedConflict(scope,pending)
+      expect(review.current.parentId).toBe(other.id);expect(review.canApply).toBe(false)
+      await expect(resolveOfflineMixedConflict(scope,review,"apply-draft")).rejects.toThrow()
+      expect((await queue.list(scope)).filter(r=>r.entityId===note.id)).toEqual(pending)
+      const current=backend.current()
+      expect(await resolveOfflineMixedConflict(scope,review,"keep-current")).toBeNull()
+      expect(await queue.list(scope)).toEqual([{...unrelated,state:"conflict"}])
+      expect(backend.current()).toEqual(current);expect(backend.receipts.size).toBe(prefix)
+      expect(backend.calls).toEqual(rows.slice(0,prefix+1).map(r=>r.requestId))
+    })
+  }
+})
+for(const order of tripleOrders)it("Wave105 "+order.join("/")+" IndexedDB reopens through every acknowledged prefix",async()=>{
+  const name="wave105-folder-triple-"+crypto.randomUUID()
+  let db=await IndexedDbEngine.open(name)
+  vi.clearAllMocks();setup(db)
+  const reopen=async()=>{db.close();db=await IndexedDbEngine.open(name);vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(db))}
+  try{
+    const rows=await saveTriple(await prepare(db),order)
+    const backend=bodyMoveBackend(rows)
+    await reopen();expect(await listOfflineMarkdown(scope)).toEqual(rows)
+    setOnline(true)
+    for(const [i,row] of rows.entries()){
+      backend.lose(row.requestId)
+      expect((await replayOfflineMarkdown(scope)).synced).toBe(i>0)
+      await reopen();expect(await listOfflineMarkdown(scope)).toEqual(rows.slice(i))
+      expect(await new JazzNoteOutbox(db).isPendingHead(row)).toBe(true)
+      expect(backend.current().version).toBe(i+2)
+    }
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(backend.calls).toEqual(rows.flatMap(r=>[r.requestId,r.requestId]))
+    expect(backend.current()).toMatchObject(finalFolderTriple(4));expect(backend.receipts.size).toBe(3)
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+  }finally{db.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
 })

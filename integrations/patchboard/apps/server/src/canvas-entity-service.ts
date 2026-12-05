@@ -42,12 +42,12 @@ export class CanvasHierarchyConflict extends Error {
 export const canvasEntityIdPattern =
   /^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i;
 
-/** Explicit approval of one connector or a complete bounded two-connector set. */
+/** Explicit approval of one connector or a complete bounded two- or three-connector set. */
 export const linkedDeletionTarget=z.object({
   entity_id:z.string().regex(canvasEntityIdPattern),
   expected_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER-2),
 }).strict();
-export const linkedDeletionTargets=z.array(linkedDeletionTarget).length(2);
+export const linkedDeletionTargets=z.array(linkedDeletionTarget).min(2).max(3);
 
 /** Query options shared by transport adapters for legacy and scoped pages. */
 export const canvasPageQuery = z.object({
@@ -564,8 +564,8 @@ export async function deleteCanvasEntity(
         retainedLinks.push(...incident.sort((a,b)=>a.id.localeCompare(b.id)));
         const captures:Awaited<ReturnType<typeof captureLinkedDeletion>>[]=[];
         for(const link of retainedLinks)captures.push(await captureLinkedDeletion(tx,projectCanvasEntity(entity),link));
-        if(captures.length===2&&new Set(captures.map(item=>jazzCanvasStorageId(item.peer.id))).size!==2)
-          throw new CanvasInvalid("Two linked revision connectors require distinct peers");
+        if(new Set(captures.map(item=>jazzCanvasStorageId(item.peer.id))).size!==captures.length)
+          throw new CanvasInvalid("Linked revision connectors require distinct peers");
         linked=captures.length===1?captures[0]:{links:captures};
       }else if(incident.length)throw new CanvasHierarchyConflict("ENTITY_HAS_LINKS");
     }else if(approvals.length)throw new CanvasInvalid("Incident approval requires a note");

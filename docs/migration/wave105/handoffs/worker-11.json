@@ -1,0 +1,23 @@
+{
+  "task_id": "wave105-11",
+  "base_revision": "9ccb9a048da2760779465cf68e7ca8d5abdb7867",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-folder-geometry.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "a2fb938f584f2b03f7ab5dc8761aac17ae0a1e73426af9d89cdcec3960995ab0",
+      "expected_sha256": "88ad8b39fc651381b18b28fe90f6b720863df9972993f4e5341fd61473528c60",
+      "mode": "0644",
+      "supersedes": "worker-04"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/canvas-note-revisions.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "543826e1561ad2d8c5b798eb5772263f553ffc6f0781317fa9122f5be4134b87",
+      "expected_sha256": "02a3e317e7b73aae1cb12f50d3e38b3295909fbd559f4c57ec242e9176e080f5",
+      "mode": "0644",
+      "supersedes": "worker-09"
+    }
+  ],
+  "deletions": []
+}

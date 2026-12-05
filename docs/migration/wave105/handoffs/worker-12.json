@@ -1,0 +1,15 @@
+{
+  "task_id": "wave105-12",
+  "base_revision": "9ccb9a048da2760779465cf68e7ca8d5abdb7867",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave105-three-connector-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "9ddbd3ab628a9d049add624ea13bee785b7e51233f76cc45ffe56a6393a438b1",
+      "expected_sha256": "4abb66d4d96db11153b8079db9a60093e2ab5f2da57f4030ac4eee6842e92928",
+      "mode": "0644",
+      "supersedes": "worker-10"
+    }
+  ],
+  "deletions": []
+}

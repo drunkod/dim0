@@ -284,7 +284,7 @@ export async function restoreLatestNoteRevision(db: Db, input: {
     if(linked){
       if(live||!head.deleted||row.updatedBy!==revision.savedBy||revisionDigest(row.payload)!==revisionDigest(payload))throw new CanvasConflict();
       if(linkedV2){
-        if(!Array.isArray(saved.links)||saved.links.length!==2)throw new CanvasConflict();
+        if(!Array.isArray(saved.links)||saved.links.length<2||saved.links.length>3)throw new CanvasConflict();
         const linkIds=new Set<string>(),peerIds=new Set<string>();
         for(const item of saved.links){
           if(!item||typeof item!=="object"||Array.isArray(item))throw new CanvasConflict();
@@ -292,7 +292,7 @@ export async function restoreLatestNoteRevision(db: Db, input: {
           linkIds.add(jazzCanvasStorageId(linkRef.id));peerIds.add(jazzCanvasStorageId(peerRef.id));
           retainedLinks.push(await linkedRestore(tx,savedEntity,item,revision.savedBy));
         }
-        if(linkIds.size!==2||peerIds.size!==2)throw new CanvasConflict();
+        if(linkIds.size!==saved.links.length||peerIds.size!==saved.links.length)throw new CanvasConflict();
       }else retainedLinks.push(await linkedRestore(tx,savedEntity,saved,revision.savedBy));
     }else if(emptyFolder){
       if(live||!head.deleted||!isEmptyFolderRevision(savedEntity)||currentVersion!==revision.snapshotVersion+1||

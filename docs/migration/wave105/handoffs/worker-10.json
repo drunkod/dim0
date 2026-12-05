@@ -1,0 +1,21 @@
+{
+  "task_id": "wave105-10",
+  "base_revision": "9ccb9a048da2760779465cf68e7ca8d5abdb7867",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave105-three-connector-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "9ddbd3ab628a9d049add624ea13bee785b7e51233f76cc45ffe56a6393a438b1",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "a0a25265d0a9a651bf1f86397916744f74140d34a24c54371c0a262cc19b50fc",
+      "expected_sha256": "11ed8624b05b963ed1e7f7b4aad09cf72ecc6f7647dd124e7bd140bca9fa53d2",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
