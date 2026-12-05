@@ -113,7 +113,7 @@ for(const {label,make} of engineCases)describe("Wave97 move and resize "+label,(
       expect(rows[0].mixedSize).toBeUndefined()
       expect(await queue.isPendingHead(rows[0])).toBe(true)
       expect(await queue.isPendingHead(rows[1])).toBe(false)
-      await expect(saveOfflineTitle(record,scope,note.id,"Third title",rows)).rejects.toThrow()
+      await expect(saveOfflineTitle(record,scope,note.id,"Third title",[rows[0]])).rejects.toThrow()
       await expect(saveOfflinePosition(record,scope,note.id,{x:200,y:300},[rows[0]])).rejects.toThrow()
       await expect(saveOfflineSize(record,scope,note.id,{width:600,height:400},rows)).rejects.toThrow()
       for(const bad of [{...rows[1],mixedSize:undefined},{...rows[1],subjectId:"foreign"},{...rows[1],mixedAfter:"forged"}]){

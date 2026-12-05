@@ -218,8 +218,9 @@ export async function reviewOfflineMixedConflict(scope:ReplicaScope,entries:read
   const hasMove=saved.some(entry=>"position" in entry.patch)
   // When geometry is pending, show exactly those pending fields. For a
   // text-only suffix retain the previous text/geometry review context.
-  const resize=saved.some(entry=>"size" in entry.patch)||!hasMove&&saved.some(entry=>entry.mixedSize===true)
-  const move=hasMove||!resize
+  const triple=saved.some(entry=>entry.mixedThird===true)
+  const resize=saved.some(entry=>"size" in entry.patch)||!triple&&!hasMove&&saved.some(entry=>entry.mixedSize===true)
+  const move=hasMove||!triple&&!resize
   if(title===null||body.length>16000||!position||resize&&(!size||!eligibleOfflineSize(row)))throw unavailable()
   const exact=await outbox.readMixedConflict(scope,saved)
   localGuard(scope,active)

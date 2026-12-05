@@ -1,0 +1,4 @@
+# Wave98 exact unavailable-result assertion correction
+Issue https://github.com/drunkod/dim0/issues/120. Pinned base ba6f0bf7813286d1021fff998d34c71769800eea. Baseline verified worker-08 output. Evidence helium-code-rerun/wave98-code-failure.json proves actual error tool_error, tool code_interpreter and message containing Code service request failed (503). Exact architect-authored fixture assertion, no production changes. Only execute this literal copy command immediately in your empty output directory:
+cp /Users/test/work/wave98-3d4h2dvj/worker-15/expected/integrations/patchboard/apps/web/test/helpers/wave98-code-negative.mjs integrations/patchboard/apps/web/test/helpers/wave98-code-negative.mjs
+Then stop. No other commands or actions, tests, builds, dependencies, editing, research, Git or delegation. If copy fails report error and stop.

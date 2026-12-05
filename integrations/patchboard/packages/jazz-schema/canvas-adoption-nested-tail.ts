@@ -3,7 +3,7 @@ import folderLimits from "./canvas-folder-limits.json" with {type:"json"}
 /** Shared client/server admission for a bounded folder-nested promotion tail.
  * One root folder and one ordinary child may change title/body Markdown. A second
  * bounded slice admits multiple root folders and ordinary children, and
- * allows existing ordinary child parents to change together between those existing folders. One root
+ * allows existing ordinary child parents to change together, with one moved child body edit in the initial tail. One root
  * or multiple immutable folders (including existing nested folders) with ordinary children admit
  * title and/or body Markdown edits up to the existing 500-entity snapshot limit.
  * Empty immutable folders admit a sequence-only acknowledgement. All
@@ -60,11 +60,11 @@ const ordinary = (row: Entry) => row.kind==="node" && row.payload.type==="note" 
   !hasAsset(row.payload)
 const invalid = (): never => { throw new Error("Only one existing folder-nested note Markdown edit or a parent-only move among existing root folders or an immutable empty root folder or existing ordinary child title/body edits across immutable folders within the snapshot limits is supported by this reconciliation slice") }
 
-/** Strict parent-only tail. The immutable initial snapshot and acknowledged
+/** Strict parent moves, with one body edit on an initially moved child. The immutable initial snapshot and acknowledged
  * baseline are independently fenced by the caller's receipt digests. All
  * root folder records must stay at version 1; the child's canonical version
  * may advance through acknowledged moves. Never admit additions, links,
- * grouped/runtime notes, nested pages, assets, body or geometry edits here. */
+ * grouped/runtime notes, nested pages, assets, unrelated text or geometry edits here. */
 function rootFolderMoveTailIds(initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],allowUnchanged:boolean):string[] {
   const count=initial.length
   if(count<3||count>500||previous.length!==count||desired.length!==count)return invalid()
@@ -83,18 +83,24 @@ function rootFolderMoveTailIds(initial:readonly Entry[],previous:readonly Previo
       stable(normalize(base.payload))!==stable(normalize(folder.payload))||
       stable(normalize(next.payload))!==stable(normalize(folder.payload)))return invalid()
   }
-  const withoutParent=(payload:Payload)=>{const copy:Payload=normalize(payload);delete copy.parentId;return copy}
+  const withoutParentBody=(payload:Payload)=>{const copy:Payload=stripBody(payload);delete copy.parentId;return copy}
   const moved=new Set<string>(),priorMoved=new Set<string>(),changedIds=new Set<string>()
-  let changed=false
+  let changed=false,priorBodyEdits=0,newBodyEdits=0
   for(const child of children){
     const base=baseById.get(child.payload.id),next=nextById.get(child.payload.id)
     if(!base||!next||![child,base,next].every(row=>ordinary(row)&&folderIds.has(row.payload.parentId)&&
       (style(row.payload).groupIds===undefined||Array.isArray(style(row.payload).groupIds)&&(style(row.payload).groupIds as unknown[]).length===0))||
       !Number.isSafeInteger(base.version)||base.version<1||base.version>=Number.MAX_SAFE_INTEGER||base.payload.version!==base.version)return invalid()
-    const body=object(child.payload.content).markdown
-    if(typeof body!=="string"||body.length>16000||
-      stable(withoutParent(child.payload))!==stable(withoutParent(base.payload))||
-      stable(withoutParent(base.payload))!==stable(withoutParent(next.payload)))return invalid()
+    const firstBody=object(child.payload.content).markdown,oldBody=object(base.payload.content).markdown,body=object(next.payload.content).markdown
+    if(typeof firstBody!=="string"||firstBody.length>16000||typeof oldBody!=="string"||oldBody.length>16000||typeof body!=="string"||body.length>16000||
+      stable(withoutParentBody(child.payload))!==stable(withoutParentBody(base.payload))||
+      stable(withoutParentBody(base.payload))!==stable(withoutParentBody(next.payload)))return invalid()
+    if(firstBody!==oldBody){
+      if(base.version===1||++priorBodyEdits>1)return invalid()
+    }
+    if(oldBody!==body){
+      if(base.payload.parentId===next.payload.parentId||++newBodyEdits>1)return invalid()
+    }
     // Every non-parent field has already been checked against the original.
     // Once acknowledged, a participant stays fenced even after returning to
     // its original parent. A versioned baseline is receipt-bound by caller.
@@ -106,7 +112,7 @@ function rootFolderMoveTailIds(initial:readonly Entry[],previous:readonly Previo
   // A first parent-only tail may move existing children within the existing
   // snapshot bounds. An acknowledged batch permits only its participants to
   // move onward/back, never a new participant or combined structural/text edit.
-  if((!allowUnchanged&&!changed)||
+  if((!allowUnchanged&&!changed)||newBodyEdits>0&&priorMoved.size>0||
     (priorMoved.size>0&&[...changedIds].some(id=>!priorMoved.has(id))))return invalid()
   if(moved.size>0)return [...moved].sort()
   // Retain the old direct single-child allowUnchanged contract.
@@ -195,7 +201,7 @@ export function folderNestedAdoptionTailIds(
   const desiredById=new Map(desired.map(row=>[row.payload.id,row]))
   // The only structural command is existing ordinary children moving
   // among existing root folders. All other records are immutable.
-  // Never combine a move with text edits or admit nested-folder moves.
+  // At most one moved child may edit only its Markdown body in the initial tail; never admit nested-folder moves.
   if(!nested&&folders.length>=2&&children.length>0&&children.some(child=>
     previousById.get(child.payload.id)?.payload.parentId!==child.payload.parentId||
     desiredById.get(child.payload.id)?.payload.parentId!==previousById.get(child.payload.id)?.payload.parentId))

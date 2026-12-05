@@ -119,6 +119,8 @@ export type JazzNoteOutboxRecord = {
   boundSize?: true
   /** Successor of a mixed pair containing resize, including its surviving suffix. */
   mixedSize?: true
+  /** Third operation of an admitted text/move/resize sequence; retained in its suffix. */
+  mixedThird?: true
   /** Confirmed stale-write rejection of this mixed queue head; absent for ambiguous access/transport outcomes. */
   mixedStale?: true
   patch: { content_markdown: string } | { label_markdown: string } | { label_markdown: string; content_markdown: string } | { position: { x: number; y: number } } | { size: { width: number; height: number } }

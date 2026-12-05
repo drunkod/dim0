@@ -1,0 +1,116 @@
+{
+  "base": "ba6f0bf7813286d1021fff998d34c71769800eea",
+  "verifiedWorkers": 14,
+  "interruptedWorkers": 1,
+  "uniqueFiles": 19,
+  "frontendTestsPassed": 465,
+  "frontendTestFiles": 30,
+  "testsSkipped": 1,
+  "offlineTestsPassed": 382,
+  "newTripleTestsPassed": 56,
+  "adoptionClientTestsPassed": 83,
+  "jazzServerTestsPassed": 33,
+  "exits": {
+    "triple-regression": 0,
+    "typecheck-triple": 2,
+    "lint-triple": 1,
+    "triple-correction": 0,
+    "adoption-client": 1,
+    "adoption-client-final": 0,
+    "adoption-server": 0,
+    "typecheck-final": 0,
+    "lint-final": 0,
+    "helium": 1,
+    "helium-code-rerun": 1,
+    "helium-code-final": 0
+  },
+  "offline": {
+    "versions": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "sameNote": true,
+    "competingTitlePreserved": true,
+    "onlyRemainingOperation": true,
+    "exactReplay": true,
+    "queueEmpty": true,
+    "cancelPreserved": true,
+    "profileRestarts": 2,
+    "dimensions": {
+      "width": 480,
+      "height": 240
+    },
+    "position": {
+      "x": 140,
+      "y": 160
+    }
+  },
+  "adoption": {
+    "movedVersions": [
+      2,
+      2,
+      2
+    ],
+    "untouchedVersions": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "movedBodyPreserved": true,
+    "oneReceipt": true,
+    "exactReplay": true,
+    "staleLastPartialWrites": 0,
+    "staleLastSuccessReceipts": 0,
+    "returnedParticipantsFenced": true
+  },
+  "interpreter": {
+    "version": 1,
+    "body": "Controlled calculation output: 4",
+    "unconfiguredHidden": true,
+    "denialNoServiceOrCanvasWrite": true,
+    "oneNativeWrite": true,
+    "canonicalReload": true,
+    "scriptedProvider": true,
+    "liveProvider": false,
+    "timeoutAndUnavailableInventoryUnchanged": true,
+    "independent": {
+      "independentViewer": true,
+      "readOnlyOAuth": true,
+      "sameId": true,
+      "sameVersion": true,
+      "sameWriter": true,
+      "canonicalExact": true,
+      "viewerReload": true,
+      "outputVisible": true
+    },
+    "controlledModelNegativeCases": true
+  },
+  "environment": {
+    "workspacePackagesResolvedToCandidate": true,
+    "fullHostedQualification": false,
+    "initialCombinedBrowserRunNotAllGreen": true,
+    "originalRuntimeEstablished": false,
+    "liveProvider": false
+  },
+  "evidenceSha256": {
+    "triple-regression.log": "27d6fab9b0daf07f3af1b5701385d89efcc43377ee03be496d6c9d2b5e862440",
+    "triple-correction.log": "000d73699a8ac6efc1fae2badac0818b99915bb83b0ed74aeab81af71781278c",
+    "adoption-client.log": "dd5372d6c8c2e2086be5ce983ad715f29e9a317880d740d902e03319b95270be",
+    "adoption-client-final.log": "02d37a1dc33cda57d1b610a7d61b37dd9533bc17977f86f027767c9c654d27ec",
+    "adoption-server.log": "c8c65105a7b96274dd4952ed6bdadade0ca1cbdddb262c899b742968ac9daed1",
+    "typecheck-triple.log": "4d4f121eeb95b67a014299864248ea86709ae89764fadc78e24c809b1f63dec2",
+    "typecheck-final.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "lint-triple.log": "999adc9175b2eeb9f3a3a4de521aa3095ea86958ed8a3d532aeaca60eefaf555",
+    "lint-final.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "helium.log": "b959229858894a0019b6ca08a08ded097c403ea6a167ce5c7e6c759252448d93",
+    "helium-code-rerun.log": "b6feb4b42c4c04fc834fdeaefba3c7ce558f31bac4b0d915710b78c85a84102a",
+    "helium-evidence/wave98-triple-apply-result.json": "db703a3417784cb15cd1f6e1d6343308ec1f1485ddf1bbb71587dd11641010d1",
+    "helium-code-rerun/wave98-code-failure.json": "46e0d6c3b2379e358b456e6c3d2fb56cf9cfe2bb00956c11a691f197629a9f6a",
+    "helium-code-final.log": "0f27c6ee7147913425867ff474f5cb4f653b03d2c8c75bb796437855d40a80d2",
+    "helium-code-final/wave98-code-result.json": "9983f5e42be905be43a635241d3531f8cb2d2724aff76d008272d922a966ab2b"
+  }
+}

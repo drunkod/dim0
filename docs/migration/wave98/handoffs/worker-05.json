@@ -1,0 +1,14 @@
+{
+  "task_id": "wave98-05",
+  "base_revision": "ba6f0bf7813286d1021fff998d34c71769800eea",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave98-triple-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "10fb7f0db5add92211a119637d4a681143c9605f7e38aaf2ea4d9b7a397115ad",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,7 @@
+# Wave 98 exact implementation packet 08
+Pinned base: ba6f0bf7813286d1021fff998d34c71769800eea. Issue: https://github.com/drunkod/dim0/issues/120
+Contract and acceptance: Explicit negative assertions for timeout and service-unavailable result after a previous successful saved calculation. Tool result has error and no successful/old stdout; real inventory exactly unchanged and zero additional writes for each failed scripted turn. No production restriction on explicitly user-requested historical note saves.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/120; existing native-code-proof timeout and managed service boundary
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave98-3d4h2dvj/worker-08/expected/integrations/patchboard/apps/web/test/helpers/wave98-code-negative.mjs integrations/patchboard/apps/web/test/helpers/wave98-code-negative.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

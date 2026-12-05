@@ -1,0 +1,8 @@
+# Wave 98 exact implementation packet 04
+Pinned base: ba6f0bf7813286d1021fff998d34c71769800eea. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Exercise all six orders on memory and IDB, malformed/foreign/fourth/stale editor, conflict at each head boundary with exact suffix and concurrent stale review rejection, lost ack and actual IDB reopen for each order/boundary. Update obsolete geometry-pair test to reject stale rather than valid third text. Keep existing one/two-entry tests.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; Wave97 mixed-geometry test
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave98-3d4h2dvj/worker-04/expected/webui/src/features/board/jazz/jazz-offline-triple.test.ts webui/src/features/board/jazz/jazz-offline-triple.test.ts
+cp /Users/test/work/wave98-3d4h2dvj/worker-04/expected/webui/src/features/board/jazz/jazz-offline-mixed-geometry.test.ts webui/src/features/board/jazz/jazz-offline-mixed-geometry.test.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

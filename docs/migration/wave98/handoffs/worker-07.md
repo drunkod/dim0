@@ -1,0 +1,7 @@
+# Wave 98 exact implementation packet 07
+Pinned base: ba6f0bf7813286d1021fff998d34c71769800eea. Issue: https://github.com/drunkod/dim0/issues/120
+Contract and acceptance: Independent actual Viewer invite/join and scoped board:read OAuth MCP, list/get same canonical single result after native reload and Viewer reload. Exact note ID/body/writer/version and rendered output; no mutation tools. Reuse Wave95 reader contract, substitute plain calculated output.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/120; Wave95 web result reader
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave98-3d4h2dvj/worker-07/expected/integrations/patchboard/apps/web/test/helpers/wave98-code-result-reader.mjs integrations/patchboard/apps/web/test/helpers/wave98-code-result-reader.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.
