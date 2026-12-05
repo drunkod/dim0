@@ -1,0 +1,46 @@
+{
+  "stage": "cold online restart, replay first exact receipt then submit second",
+  "trace": [
+    {
+      "input": {
+        "board_id": "01a243ff-ac27-7aa1-914d-13e35ffa8c61",
+        "entity_id": "ea5e4622-32b9-4a96-b0ec-42dc0927b8fd",
+        "expected_version": 1,
+        "request_id": "c8c7843b-cec3-4bb6-9258-854cf4a8f73a",
+        "field_patch": {
+          "label_markdown": "Wave87 first saved title",
+          "content_markdown": "Wave87 first saved body"
+        }
+      },
+      "account": "35c8cfe8-a070-485a-af48-79b843ab2a65"
+    },
+    {
+      "input": {
+        "board_id": "01a243ff-ac27-7aa1-914d-13e35ffa8c61",
+        "entity_id": "ea5e4622-32b9-4a96-b0ec-42dc0927b8fd",
+        "expected_version": 1,
+        "request_id": "c8c7843b-cec3-4bb6-9258-854cf4a8f73a",
+        "field_patch": {
+          "label_markdown": "Wave87 first saved title",
+          "content_markdown": "Wave87 first saved body"
+        }
+      },
+      "account": "35c8cfe8-a070-485a-af48-79b843ab2a65"
+    },
+    {
+      "input": {
+        "board_id": "01a243ff-ac27-7aa1-914d-13e35ffa8c61",
+        "entity_id": "ea5e4622-32b9-4a96-b0ec-42dc0927b8fd",
+        "expected_version": 2,
+        "request_id": "545a7942-2935-4f5b-993d-10d8ee90793c",
+        "field_patch": {
+          "label_markdown": "Wave87 second saved title",
+          "content_markdown": "Wave87 second saved body"
+        }
+      },
+      "account": "35c8cfe8-a070-485a-af48-79b843ab2a65"
+    }
+  ],
+  "offlineWrites": [],
+  "unexpectedWrites": []
+}

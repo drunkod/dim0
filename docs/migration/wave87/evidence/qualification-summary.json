@@ -1,0 +1,196 @@
+{
+  "baseline": "861614237bd42a8a3004106366759f913e623442",
+  "source": "2223d83c2f1c4808c250a62e54af15dbc18967fc",
+  "tree": "b0e5454203cc54e13b706b88f669ffdd37e85f43",
+  "focusedRevision": [
+    "72cb5ad7d1d66ccdcfe437421113983817eab650",
+    "6a5f17ec184109365bd0c943785e065c7db69a1f"
+  ],
+  "requiredIntegrationRevision": [
+    "2223d83c2f1c4808c250a62e54af15dbc18967fc",
+    "b0e5454203cc54e13b706b88f669ffdd37e85f43"
+  ],
+  "firstBrowserRevision": [
+    "72cb5ad7d1d66ccdcfe437421113983817eab650",
+    "6a5f17ec184109365bd0c943785e065c7db69a1f"
+  ],
+  "workers": 11,
+  "originalWorkers": 10,
+  "correctiveWorkers": 1,
+  "verifiedOutputs": 17,
+  "distinctFinalPaths": 16,
+  "requiredIntegration": {
+    "counts": [
+      2,
+      352,
+      6
+    ],
+    "passes": [
+      2,
+      352,
+      6
+    ],
+    "fail": [
+      0,
+      0,
+      0
+    ],
+    "skipped": [
+      0,
+      0,
+      0
+    ],
+    "cancelled": [
+      0,
+      0,
+      0
+    ],
+    "exit": 0,
+    "green": true
+  },
+  "focusedFrontend": {
+    "passed": 279,
+    "skipped": 1,
+    "failed": 0
+  },
+  "frontendTypecheck": true,
+  "targetedLint": true,
+  "serverTypecheck": true,
+  "focusedServer": 34,
+  "browserBuilds": 2,
+  "browserAttempts": [
+    {
+      "directory": "browser-evidence",
+      "revision": [
+        "72cb5ad7d1d66ccdcfe437421113983817eab650",
+        "6a5f17ec184109365bd0c943785e065c7db69a1f"
+      ],
+      "exit": 1,
+      "journeys": [
+        {
+          "name": "sibling-safe promotion move",
+          "passed": true
+        },
+        {
+          "name": "two ordered offline title/body saves",
+          "passed": false,
+          "error": {
+            "type": "Error",
+            "message": "expect(locator).toBeVisible() failed\n\nLocator: getByText([value], { exact: true })\nExpected: visible\nTimeout: 30000ms\nError: element(s) not found\n\nCall log:",
+            "stack": [
+              "coreBundle.js:8588:17",
+              "expect.js:13310:57",
+              "expect.js:13302:23",
+              "wave87-offline-title-chain-proof.mjs:190:77",
+              "native-persistent-text-catalog-proof.mjs:1518:11",
+              "native-persistent-text-catalog-proof.mjs:1524:13"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "directory": "browser-evidence-r1",
+      "revision": [
+        "2223d83c2f1c4808c250a62e54af15dbc18967fc",
+        "b0e5454203cc54e13b706b88f669ffdd37e85f43"
+      ],
+      "exit": 0,
+      "journeys": [
+        {
+          "name": "two ordered offline title/body saves",
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "browserOutcomes": {
+    "sibling-safe promotion move": true,
+    "two ordered offline title/body saves": true
+  },
+  "logs": {
+    "baseline-reproduction": {
+      "sha256": "b58f13397e02209fde7330676d18fd2d42cbe18767ccf737a0e28782c5bcb138",
+      "bytes": 325,
+      "exit": null
+    },
+    "browser-r1": {
+      "sha256": "d03b96acb8d52c0c3239852f6ecc7a534c12242f4a791b7e68a3f418aeab14fb",
+      "bytes": 500,
+      "exit": 0
+    },
+    "browser": {
+      "sha256": "2fbce53fb1861201b97cd33c0441bc48918dd9865305232e342a6d83c3179e0b",
+      "bytes": 3316,
+      "exit": 1
+    },
+    "frontend-first": {
+      "sha256": "e1d1465fbff1c05e66f683fbd8db6ed842a6407b7d176685f25d22536b068f91",
+      "bytes": 4832,
+      "exit": 0
+    },
+    "integration": {
+      "sha256": "c556fe5190c6624414ea5fd95fd5d12154bd84f431d5f792b3c6ef635e80aa0a",
+      "bytes": 79486,
+      "exit": 0
+    },
+    "lint-first": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "exit": 0
+    },
+    "server-focused-first": {
+      "sha256": "96e789fd0d9e736e069729f86dc928929b8670c9baaa1131631d4bba90c22c77",
+      "bytes": 11396,
+      "exit": 0
+    },
+    "server-tsc": {
+      "sha256": "8366207267355d3e3d5bf3bf6e8c94c5f93f6078c34f08973fa2b38cdda6cc92",
+      "bytes": 15,
+      "exit": 0
+    },
+    "tsc-first": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "exit": 0
+    }
+  },
+  "hostedReadOnly": {
+    "openIssues": 23,
+    "prs": [
+      {
+        "number": 216,
+        "head": "97cc3c6b3d1d9672b4dc8af8ad180c35d43a6fc6",
+        "mergeState": "CLEAN",
+        "draft": true,
+        "base": "main",
+        "passed": 76,
+        "total": 76
+      },
+      {
+        "number": 217,
+        "head": "e7326d46ef260717c384f8957f5775c5f9e8e614",
+        "mergeState": "CLEAN",
+        "draft": true,
+        "base": "feat/wave67-billing-deletion-contract",
+        "passed": 71,
+        "total": 71
+      },
+      {
+        "number": 218,
+        "head": "c8223e22c01c294532201427d327a9b3e0e37089",
+        "mergeState": "UNSTABLE",
+        "draft": true,
+        "base": "feat/wave68-billing-events-identity",
+        "passed": 70,
+        "total": 71
+      }
+    ]
+  },
+  "pushed": false,
+  "merged": false,
+  "issueClosed": false,
+  "newToolGrant": false,
+  "securityOrPermissionsChanged": false,
+  "realCustomerDataOrBillingAccessed": false
+}
