@@ -1,0 +1,7 @@
+# Wave 99 exact implementation packet 01
+Pinned base: ee56d8646935d53285adbf5ca19a7c993bcd71db. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: After the three actual parent-only moves while the first promotion acknowledgement is held, navigate the second tab to the moved note's destination and save its body through the existing Sheet editor. Read durable oplog only. Require exactly one additional update for that ID, exact content and unchanged prefix; never mutate IDB from test.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/112; Wave97 multi-root-move-proof, Wave98 adoption transaction, local-note-move-plan.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave99-wrzo408_/worker-01/expected/integrations/patchboard/apps/web/test/helpers/wave99-adoption-body.mjs integrations/patchboard/apps/web/test/helpers/wave99-adoption-body.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

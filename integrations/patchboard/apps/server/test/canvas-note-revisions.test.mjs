@@ -147,21 +147,22 @@ for(const peerChange of ["none","body","ungroup"])test("deleted grouped note res
   }finally{await server.close();await rm(path,{recursive:true,force:true});}
 });
 
-for(const changed of ["none","peer-edit","peer-delete","other-link","stale-link","wrong-link"])test("explicit linked deletion and restore: "+changed,async()=>{
+for(const changed of ["none","peer-edit","peer-delete","other-link","stale-link","wrong-link","peer-edit-revert"])test("explicit linked deletion and restore: "+changed,async()=>{
   const path=await mkdtemp(join(tmpdir(),"dim0-linked-revision-"));
   const open=()=>createJazz({app,permissions:privatePermissions,store:sqlite({path}),authenticate:()=>null}).ready();
   let server=await open();
-  const boardId=uid(),actorId=uid(),viewer=uid(),id=uid(),peerId=uid(),linkId=uid();
+  const boardId=uid(),actorId=uid(),viewer=uid(),editor=uid(),id=uid(),peerId=uid(),linkId=uid();
   const db=()=>server.db;
   const note=(id,body)=>({id,graphUid:boardId,type:"note",version:1,label:{markdown:body},content:{markdown:body},style:{type:"rectangle"},properties:{nodePosition:{type:"position",position:{x:12,y:34}},nodeSize:{type:"size",size:{width:320,height:180}}}});
   const payload={id:linkId,graphUid:boardId,type:"link",version:1,source:peerId,target:id,style:{pathStyle:"straight"},label:{markdown:"Original connector"},properties:{}};
   const get=entityId=>getCanvasEntity(db(),boardId,viewer,entityId);
-  const snap=async()=>Promise.all([app.canvasEntities,app.canvasNoteRevisions,app.canvasNoteRevisionHeads,app.canvasNoteRestoreReceipts].map(async table=>(await db().all(table.where({boardId}))).sort((a,b)=>a.id.localeCompare(b.id))));
+  const snap=async()=>Promise.all([app.canvasEntities,app.canvasNoteRevisions,app.canvasNoteRevisionHeads,app.canvasNoteRestoreReceipts,app.canvasPatchReceipts,app.canvasBatchReceipts].map(async table=>(await db().all(table.where({boardId}))).sort((a,b)=>a.id.localeCompare(b.id))));
   const remove=(incidentLink,actor=actorId)=>deleteCanvasEntity(db(),{boardId,actorId:actor,id,expectedVersion:1,...(incidentLink?{incidentLink}:{})});
   const restore=(requestId,actor=actorId)=>restoreLatestNoteRevision(db(),{boardId,actorId:actor,id,expectedVersion:2,requestId});
   try{
     await db().insert(app.boards,{title:"Linked revision",ownerId:actorId},{id:boardId}).wait({tier:"global"});
     await db().insert(app.boardMembers,{boardId,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    await db().insert(app.boardMembers,{boardId,userId:editor,role:"editor"}).wait({tier:"global"});
     const original=await createCanvasEntity(db(),{boardId,actorId,kind:"node",payload:note(id,"Original note")});
     const peer=await createCanvasEntity(db(),{boardId,actorId,kind:"node",payload:note(peerId,"Peer")});
     const link=await createCanvasEntity(db(),{boardId,actorId,kind:"link",payload});
@@ -184,15 +185,25 @@ for(const changed of ["none","peer-edit","peer-delete","other-link","stale-link"
     await assert.rejects(()=>createCanvasEntity(db(),{boardId,actorId,kind:"link",payload:{...payload,source:peerId,target:peerId}}),CanvasConflict);
     assert.deepEqual(await snap(),hidden);
     if(changed==="peer-edit")await patchCanvasMarkdown(db(),{boardId,actorId,id:peerId,expectedVersion:1,requestId:uid(),patch:{content_markdown:"Competing endpoint edit"}});
+    if(changed==="peer-edit-revert"){
+      await patchCanvasMarkdown(db(),{boardId,actorId:editor,id:peerId,expectedVersion:1,requestId:uid(),patch:{content_markdown:"Independent Editor change"}});
+      await patchCanvasMarkdown(db(),{boardId,actorId:editor,id:peerId,expectedVersion:2,requestId:uid(),patch:{content_markdown:"Peer"}});
+      assert.deepEqual(await get(peerId),{...peer,version:3,updatedBy:editor,payload:{...peer.payload,version:3}});
+    }
     if(changed==="peer-delete")await deleteCanvasEntity(db(),{boardId,actorId,id:peerId,expectedVersion:1});
     await server.close();server=await open();
-    const before=await snap(),requestId=uid();
+    const before=await snap(),requestId=uid(),peerBefore=await get(peerId);
     await assert.rejects(()=>restore(requestId,viewer),CanvasPermissionDenied);assert.deepEqual(await snap(),before);
     if(changed!=="none"){
       await assert.rejects(()=>restore(requestId),CanvasConflict);
       await assert.rejects(()=>restore(requestId),CanvasConflict);
       assert.deepEqual(await snap(),before);
       assert.equal(await get(id),null);assert.equal(await get(linkId),null);
+      assert.deepEqual(await get(peerId),peerBefore);
+      if(changed==="peer-edit-revert"){
+        assert.equal(peerBefore.version,3);assert.equal(peerBefore.updatedBy,editor);
+        console.log("WAVE99_STALE_REVERTED_PEER_PASS",JSON.stringify({peerVersion:3,deletedNoteUnchanged:true,connectorUnchanged:true,revisionAndReceiptInventoryUnchanged:true}));
+      }
     }else{
       const restored=await restore(requestId);
       assert.deepEqual(restored.entity,{...original,payload:{...original.payload,version:3},version:3});

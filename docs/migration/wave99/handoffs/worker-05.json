@@ -1,0 +1,14 @@
+{
+  "task_id": "wave99-05",
+  "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-cross-note-recovery.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "b4aaa915505baad4fe9a63e9c9af05b514134998f73fe67bfc32b77913056eb1",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

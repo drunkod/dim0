@@ -1,0 +1,136 @@
+{
+  "base": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+  "verifiedWorkers": 12,
+  "uniqueFiles": 13,
+  "exits": {
+    "server": 1,
+    "revision-final": 0,
+    "helium-rerun": 0,
+    "helium": 1,
+    "lint": 0,
+    "offline": 0,
+    "typecheck": 0
+  },
+  "frontend": {
+    "testsPassed": 387,
+    "newTests": 8,
+    "testFiles": 19,
+    "skipped": 1,
+    "typecheck": true,
+    "lint": true
+  },
+  "server": {
+    "distinctTestsPassed": 33,
+    "revisionFinalPassed": 27,
+    "initialFailed": 7,
+    "staleRevertedPeer": {
+      "peerVersion": 3,
+      "deletedNoteUnchanged": true,
+      "connectorUnchanged": true,
+      "revisionAndReceiptInventoryUnchanged": true
+    }
+  },
+  "adoption": {
+    "versions": [
+      2,
+      1,
+      2,
+      2
+    ],
+    "folderVersions": [
+      1,
+      1,
+      1
+    ],
+    "sevenStableIds": true,
+    "oneBoard": true,
+    "oneTail": true,
+    "exactReplay": true,
+    "actualUiMoveAndEdit": true,
+    "independentViewer": true,
+    "readOnlyMcp": true,
+    "profileRestarts": 2,
+    "privacy": [
+      {
+        "stage": "device-local",
+        "directoryAbsent": true,
+        "canvasStatus": 403
+      },
+      {
+        "stage": "initial-commit-ack-held",
+        "directoryAbsent": true,
+        "canvasStatus": 403
+      },
+      {
+        "stage": "final-replayed",
+        "directoryAbsent": true,
+        "canvasStatus": 403
+      }
+    ],
+    "body": "Wave99 moved and edited note body"
+  },
+  "offline": {
+    "versions": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "secondVersion": 2,
+    "secondWrites": 1,
+    "secondSyncedBeforeRecovery": true,
+    "secondUnchangedAfterRecovery": true,
+    "onlyRemainingOperation": true,
+    "exactReplay": true,
+    "queueEmpty": true,
+    "cancelPreserved": true,
+    "profileRestarts": 3
+  },
+  "overlap": {
+    "counts": [
+      1,
+      2,
+      1,
+      0
+    ],
+    "manualVersion": 2,
+    "manualDidNotIncrement": true,
+    "controlQuiet": true,
+    "independentOAuthEditor": true,
+    "actualStatus": true,
+    "controlPolls": 7,
+    "observerPolls": 6,
+    "pollAfterExit": 0,
+    "draftPreserved": true,
+    "instrumentedTools": [
+      "create_canvas_entity",
+      "update_canvas_entity"
+    ],
+    "versions": [
+      1,
+      2
+    ]
+  },
+  "environment": {
+    "workspacePackagesResolvedToCandidate": true,
+    "cleanDependencyInstall": false,
+    "fullHostedQualification": false,
+    "initialCombinedBrowserRunNotAllGreen": true,
+    "testOnlyChanges": true,
+    "liveProvider": false,
+    "originalRuntimeEstablished": false
+  },
+  "evidenceSha256": {
+    "helium.log": "ceaa636f5d5f4b71f077ce2ffa9e4434ae101874a5f29a7efc815baaa683a54d",
+    "lint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "revision-final.log": "f227a86eda903a72be0285b59f2582bc348cb0c93532af5ba3c0560a3069609a",
+    "typecheck.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "helium-rerun.log": "29e4c7b098fc40518b9052b184b82223c8a8782e954399c3cb939a677e6252a1",
+    "offline.log": "e008795f9c627d83d32ed71014155df661b0387ad6e91279f48f07fc1cc46589",
+    "server.log": "ec54ff50a5ca018f5e04bea30705b825ce0652ee52f68f46b33f2846d49e3dce",
+    "helium-evidence/wave99-move-body-adoption-result.json": "97b6b9c619a31ac13127875f976f867f6a59400ecf1c5acda54e6866a7ed4067",
+    "helium-rerun/wave99-cross-note-apply-result.json": "e061c3feee05947c00eafd988a768a60326eb587aec26cde0abdfe79daa32f82",
+    "helium-rerun/wave99-external-overlap-result.json": "af3738db1aaa2744d8103f8cc4951a819db23037de9cbe0066146a7f6fae3f98"
+  }
+}

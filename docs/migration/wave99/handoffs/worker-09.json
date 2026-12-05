@@ -1,0 +1,14 @@
+{
+  "task_id": "wave99-09",
+  "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+  "files": [
+    {
+      "path": "docs/migration/wave99/activity-checklist.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "e012dcea874807568f32557bbba58efa593777f042347b483823ec882946edb9",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

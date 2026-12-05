@@ -1,0 +1,21 @@
+{
+  "task_id": "wave99-04",
+  "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-cross-note-fixture.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "7c95190d8fb4ec0f9955cf2857be3f1358fedd0528a9844598cf43fc2edf579a",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-cross-note.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "79f806d19c5146551034b59ba486099de67910eee109fea558caf03e4079adf8",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

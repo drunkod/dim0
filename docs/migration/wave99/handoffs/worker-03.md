@@ -1,0 +1,7 @@
+# Wave 99 exact implementation packet 03
+Pinned base: ee56d8646935d53285adbf5ca19a7c993bcd71db. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: Use independent signed-in Viewer and real read-only OAuth MCP SDK after exact owner tail replay; check privacy before joining, full canonical rows and every entity via list/get, all three layer views before and after reload, untouched sibling, original IDs, parents, body, versions and writer. Close only the fixture client.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/112; Wave91/93/97 independent adoption reader
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave99-wrzo408_/worker-03/expected/integrations/patchboard/apps/web/test/helpers/wave99-adoption-reader.mjs integrations/patchboard/apps/web/test/helpers/wave99-adoption-reader.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

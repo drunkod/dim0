@@ -1,0 +1,14 @@
+{
+  "task_id": "wave99-12",
+  "base_revision": "ee56d8646935d53285adbf5ca19a7c993bcd71db",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/canvas-note-revisions.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "3cbd9ae7f33c60627b437f95d73bd51081b79e2ff971a60f3572d54b8950060b",
+      "expected_sha256": "2d010ee60147aa461b5e150706983d02c346230f8d62f800e987b83bf3fb499c",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
