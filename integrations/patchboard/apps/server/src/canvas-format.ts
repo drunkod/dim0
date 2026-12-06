@@ -30,7 +30,7 @@ const formatStyle=z.object({
 }).strict().refine(value=>Object.keys(value).length>0,"Provide at least one style field");
 export const canvasFormatPatch=z.object({
   position:point.optional(),size:size.optional(),style:formatStyle.optional(),shape_type:z.enum(ordinaryShapeTypes).optional(),
-  z_index:z.number().int().safe().optional(),pinned:z.boolean().optional(),
+  z_index:z.number().int().safe().optional(),pinned:z.boolean().optional(),list_order:z.number().int().nonnegative().safe().optional(),
   link_label:z.string().max(2000).optional(),slide_name:z.string().max(2000).optional(),
   image_reference:imageReferenceInput.optional(),icon_name:iconNameInput.optional(),ink_stroke:inkStrokeInput.optional(),connector_anchors:connectorAnchorsInput.optional(),
   endpoints:z.object({source_id:entityId,target_id:entityId}).strict().optional(),
@@ -51,6 +51,7 @@ export function canvasFormatIdentity(boardId:string,actorId:string,input:Input){
 }
 const obj=(value:JsonValue|undefined):CanvasPayload=>value&&typeof value==="object"&&!Array.isArray(value)?value:{};
 const linkStyleKeys=["pathStyle","sourceArrowhead","targetArrowhead"];
+const documentLikeListTypes=new Set(["sheet","widget","code-sandbox","document","folder"]);
 function planFormat(rows:ReadonlyMap<string,CanvasEntity>,selected:CanvasEntity[],patch:Input["patch"]){
   const entity=selected[0]!,old=entity.payload;
   const isLink=entity.kind==="link";
@@ -58,6 +59,7 @@ function planFormat(rows:ReadonlyMap<string,CanvasEntity>,selected:CanvasEntity[
     throw new CanvasInvalid("Node geometry applies only to nodes");
   if(!isLink&&(patch.connector_anchors||patch.endpoints||patch.link_label!==undefined||Object.keys(patch.style??{}).some(key=>linkStyleKeys.includes(key))))
     throw new CanvasInvalid("Connector fields apply only to links");
+  if(patch.list_order!==undefined&&(isLink||Object.hasOwn(old,"sheetParentId")||!documentLikeListTypes.has(old.type==="document"?"document":String(obj(old.style).type))))throw new CanvasInvalid("List order applies only to direct document-like nodes");
   if(patch.slide_name!==undefined&&(isLink||obj(old.style).type!=="slide"))throw new CanvasInvalid("Slide name applies only to slide frames");
   if(patch.endpoints&&patch.connector_anchors)throw new CanvasInvalid("Choose endpoints or connector_anchors, not both");
   if(patch.image_reference&&(isLink||obj(old.style).type!=="image"))throw new CanvasInvalid("Image reference applies only to image nodes");
@@ -105,6 +107,7 @@ function planFormat(rows:ReadonlyMap<string,CanvasEntity>,selected:CanvasEntity[
   if(patch.size)properties.nodeSize={...obj(properties.nodeSize),type:"size",size:patch.size};
   if(patch.z_index!==undefined)properties.nodeZIndex={...obj(properties.nodeZIndex),type:"number",number:patch.z_index};
   if(patch.pinned!==undefined)properties.pinned={...obj(properties.pinned),type:"boolean",boolean:patch.pinned};
+  if(patch.list_order!==undefined)properties.listOrder={...obj(properties.listOrder),type:"number",number:patch.list_order};
   if(patch.slide_name!==undefined)properties.slideName={...obj(properties.slideName),type:"text",text:patch.slide_name};
   if(patch.link_label!==undefined)next.label={...obj(old.label),markdown:patch.link_label};
   if(patch.endpoints){
@@ -119,7 +122,7 @@ function planFormat(rows:ReadonlyMap<string,CanvasEntity>,selected:CanvasEntity[
     if(target.id!==old.target){next.target=target.id;delete properties.endPoint;}
     if(next.source!==old.source||next.target!==old.target)properties.edgeControlPoint={type:"position"};
   }
-  if(patch.position||patch.size||patch.z_index!==undefined||patch.pinned!==undefined||patch.endpoints||patch.slide_name!==undefined||patch.image_reference||patch.icon_name!==undefined||patch.ink_stroke||patch.connector_anchors)
+  if(patch.position||patch.size||patch.z_index!==undefined||patch.pinned!==undefined||patch.list_order!==undefined||patch.endpoints||patch.slide_name!==undefined||patch.image_reference||patch.icon_name!==undefined||patch.ink_stroke||patch.connector_anchors)
     next.properties=properties;
   const payloads=new Map<string,CanvasPayload>();
   if(JSON.stringify(next)!==JSON.stringify(old))payloads.set(jazzCanvasStorageId(entity.id),next);

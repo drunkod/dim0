@@ -3,6 +3,7 @@ import { z } from "zod"
 import { getJazzBoardTitle, renameJazzBoardTitle, announceJazzBoardTitleChanged } from "@/features/board/jazz/jazz-board-title"
 import {writeArtifactInput,connectorAnchorsInput,imageReferenceInput,inkStrokeInput,iconNameInput} from "./artifact-tool-schemas"
 import { defineTool } from "../engine/types"
+import type {JazzGenerationTurn} from "./jazz-generation-turn"
 import { jazzAnswerDiagramToolSchema, jazzAnswerDiagramCommandSchema, createJazzAnswerDiagram, createJazzArtifact, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, createJazzSheetChild, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, deleteJazzSheetSubtree, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, jazzCanvasPageQuery, searchJazzCanvasNotes, patchJazzCanvasMarkdown, restoreJazzLatestNoteRevision } from "@/features/board/jazz/jazz-canvas-api"
 
 
@@ -34,7 +35,7 @@ const formatStyle=z.object({
 export const canvasFormatPatch=z.object({
   position:point.optional(),size:size.optional(),style:formatStyle.optional(),
   shape_type:z.enum(["rectangle","ellipse","diamond","soft-diamond","tag","layered-circle","layered-rectangle","thought-cloud","capsule","layered-diamond"]).optional(),
-  z_index:z.number().int().safe().optional(),pinned:z.boolean().optional(),
+  z_index:z.number().int().safe().optional(),pinned:z.boolean().optional(),list_order:z.number().int().nonnegative().safe().optional(),
   link_label:z.string().max(2000).optional(),slide_name:z.string().max(2000).optional(),
   image_reference:imageReferenceInput.optional(),icon_name:iconNameInput.optional(),ink_stroke:inkStrokeInput.optional(),connector_anchors:connectorAnchorsInput.optional(),
   endpoints:z.object({source_id:entityId,target_id:entityId}).strict().optional(),
@@ -57,7 +58,7 @@ function widgetFailure(error:unknown){
 }
 
 /** Bind the turn to one verified board/layer. Every write awaits a server commit. */
-export function jazzBoardTools(boardId: string, rootId: string | null, writable: boolean, checkScope: () => void) {
+export function jazzBoardTools(boardId: string, rootId: string | null, writable: boolean, checkScope: () => void,generationTurn?:JazzGenerationTurn) {
   let workingFolder = rootId
   const reads = [
     defineTool({
@@ -177,7 +178,7 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
   ]
   if (!writable) return reads
-  return [...reads,
+  return [...reads,...(generationTurn?[generationTurn.tool]:[]),
     defineTool({
       name:"rename_board_title",
       description:"Rename this board only when the user explicitly requests a board rename. Read its current metadata version first, provide a stable request_id; never substitute a note title. This records a user title, preventing delayed automatic naming.",
@@ -192,7 +193,7 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name:"format_canvas_entity",
-      description:"Versioned node position, size, z-index, pinning, slide name, visual style and shape_type (ordinary drawn shapes only); or connector label, visual style and same-folder endpoints. Preserves content, groups and state. Read current version, use stable request_id, Use endpoints for node centers or connector_anchors for free points/local offsets/control point; image_reference replaces an image reference, icon_name replaces an Iconify glyph on an icon node, ink_stroke replaces normalized ink geometry.",
+      description:"Versioned node position, size, z-index, pinning, slide name, list_order (one direct document-like node), visual style and shape_type (ordinary drawn shapes only); or connector label, visual style and same-folder endpoints. Preserves content, groups and state. Read current version, use stable request_id, Use endpoints for node centers or connector_anchors for free points/local offsets/control point; image_reference replaces an image reference, icon_name replaces an Iconify glyph on an icon node, ink_stroke replaces normalized ink geometry.",
       parameters:formatCanvasInput,
       run:async input=>{
         checkScope()

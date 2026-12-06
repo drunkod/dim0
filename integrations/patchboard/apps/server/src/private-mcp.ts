@@ -19,7 +19,7 @@ import { navigateCanvasFolder, navigateFolderInput } from "./canvas-folder-navig
 import { moveCanvasEntities, moveCanvasInput, canvasReparentIdentity } from "./canvas-reparent.ts";
 import { createCanvasLink, createLinkInput } from "./canvas-link-create.ts";
 import { groupCanvasEntities, groupCanvasInput, canvasGroupIdentity } from "./canvas-group.ts";
-import { changeCanvasGeneration } from "./canvas-generation.ts";
+import {applyCanvasGeneration,canvasGenerationInput} from "./canvas-generation-command.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -40,7 +40,7 @@ import {
 } from "./board-service.ts";
 import { auth } from "./private-auth/auth.ts";
 import {
-  canvasEntityIdPattern, listCanvasEntities, getCanvasEntity, checkAccess,
+  canvasEntityIdPattern, getCanvasEntity,
   deleteCanvasEntity, linkedDeletionTarget, linkedDeletionTargets,
   CanvasPermissionDenied, CanvasConflict, CanvasInvalid, CanvasHierarchyConflict,
 } from "./canvas-entity-service.ts";
@@ -455,7 +455,7 @@ async function executePrivateMcp(
   }));
 
   if(canWrite())mcpServer.registerTool("format_canvas_entity",{
-    description:"Versioned node position, size, z-index, pinning, slide name, visual style and shape_type (ordinary drawn shapes only); or connector label, visual style and same-folder endpoints. Preserves unrelated payload, group, content and runtime state. Read the current entity first; supply stable request_id. Use endpoints for node centers or connector_anchors for free points/local offsets/control point; image_reference replaces an image reference, icon_name replaces an Iconify glyph on an icon node, ink_stroke replaces normalized ink geometry.",
+    description:"Versioned node position, size, z-index, pinning, slide name, list_order (one direct document-like node), visual style and shape_type (ordinary drawn shapes only); or connector label, visual style and same-folder endpoints. Preserves unrelated payload, group, content and runtime state. Read the current entity first; supply stable request_id. Use endpoints for node centers or connector_anchors for free points/local offsets/control point; image_reference replaces an image reference, icon_name replaces an Iconify glyph on an icon node, ink_stroke replaces normalized ink geometry.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:formatCanvasInput.extend({board_id:boardId}),
   },async({board_id,...input})=>withWriteLease(async()=>{
@@ -564,27 +564,14 @@ async function executePrivateMcp(
   if(canWrite())registerPrivateCreateCanvasEntity(mcpServer,canvasWriteContext);
 
   if (canWrite()) mcpServer.registerTool("canvas_generation", {
-    description: "Bracket multi-entity board generation: begin with a fresh generation_id and all intended entity IDs, await every create_canvas_entity call, then complete. Cancel abandoned runs. Ordinary single writes need no bracket.",
+    description: "Bracket general multi-entity generation: begin with a fresh generation_id and all intended entity IDs, await typed or raw Jazz creates, then complete. Cancel abandoned runs; cancellation does not roll back committed entities. Retry identical begin or terminal phase. Prefer atomic create_answer_diagram for supported diagrams.",
     annotations: { readOnlyHint: false, destructiveHint: false },
-    inputSchema: z.object({
-      board_id: boardId, generation_id: z.string().uuid(),
-      phase: z.enum(["begin", "complete", "cancel"]),
-      entity_ids: z.array(canvasId).min(1).max(500).optional(),
-    }).strict(),
-  }, async ({ board_id, generation_id, phase, entity_ids }) => withWriteLease(async () => {
+    inputSchema:canvasGenerationInput.extend({board_id:boardId}),
+  }, async ({board_id,...input}) => withWriteLease(async () => {
     if (!admitted("board:write")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
     if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
     try {
-      if ((phase === "begin") !== (entity_ids !== undefined)) throw new CanvasInvalid("Only begin accepts a manifest");
-      await checkAccess(db, board_id, actorId, true);
-      const presentIds = phase === "complete"
-        ? new Set((await listCanvasEntities(db, board_id, actorId)).map(entity => entity.id))
-        : undefined;
-      if (!admitted("board:write")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
-      return output(changeCanvasGeneration(privateAuthDatabase(), {
-        boardId: board_id, grantId: grant.id, generationId: generation_id, phase,
-        ...(entity_ids ? { entityIds: entity_ids } : {}), ...(presentIds ? { presentIds } : {}),
-      }));
+      return output(await applyCanvasGeneration(db,privateAuthDatabase(),board_id,actorId,{grantId:grant.id},input,beforeWriteSubmit));
     } catch (error) { return canvasFailure(error); }
   },undefined,{tool:"canvas_generation"}));
 

@@ -24,6 +24,7 @@ import {createTopicSubscription,listTopicSubscriptions,mutateTopicSubscription,T
 import {newsletterRequest} from "./newsletter-routes.ts";
 import {revokeGrantWithReceipt,GrantDrainPending} from "./account-adapters/grant-admission.ts";
 import { readGenerationSnapshot } from "./canvas-generation.ts";
+import {applyCanvasGeneration,canvasGenerationInput} from "./canvas-generation-command.ts";
 import {restoreLatestNoteRevision,CanvasRevisionNotFound} from "./canvas-note-revisions.ts";
 import {createProductionProfilePreferences} from "./account-adapters/production-profile-preferences.ts";
 import {importCanvasAsset,readCanvasAsset,readBoundedAssetBytes} from "./canvas-assets.ts";
@@ -838,6 +839,13 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
       const boardId = boardIdSchema.parse(url.searchParams.get("board_id"));
       const snapshot=await readGenerationSnapshot(privateAuthDatabase(),boardId,()=>readNativeCanvasSnapshot(db,boardId,accountId));
       return json({...snapshot.entities,generation:snapshot.generation});
+    }
+    if(pathname==="/patchboard-private/api/canvas/generation"&&request.method==="POST"){
+      if(request.headers.get("origin")!==url.origin||request.headers.get("x-expected-account-id")!==accountId)
+        return json({error:"Canvas access denied"},403);
+      const {board_id,...input}=canvasGenerationInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,32768));
+      return json(await applyCanvasGeneration(db,privateAuthDatabase(),board_id,accountId,
+        {nativeSession:{sessionId:session.session.id,subjectId:session.user.id}},input));
     }
     if (pathname === "/patchboard-private/api/canvas/presence" && request.method === "POST") {
       const input = presenceInput.parse(await safeJson(request,4096));

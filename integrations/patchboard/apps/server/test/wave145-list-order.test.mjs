@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {mkdtemp,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {createJazz,sqlite} from "jazz-tools/backend";
+import {app} from "@patchboard/jazz-schema";
+import permissions from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
+import {createTypedCanvasNote,createCanvasFolder} from "../src/canvas-note-create.ts";
+import {createSheetChild} from "../src/canvas-sheet-child.ts";
+import {formatCanvasEntity,formatCanvasInput} from "../src/canvas-format.ts";
+import {CanvasConflict,CanvasInvalid,CanvasPermissionDenied,createCanvasEntity,updateCanvasEntity,getCanvasEntity} from "../src/canvas-entity-service.ts";
+import {CanvasPatchRequestConflict} from "../src/canvas-versioned-patch.ts";
+
+process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
+test("typed list_order matches the raw document-like list key without altering geometry or content",async()=>{
+  const root=await mkdtemp(join(tmpdir(),"wave145-list-order-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path:root}),authenticate:()=>null}).ready();
+  let server=await open();
+  const board=randomUUID(),other=randomUUID(),owner=randomUUID(),viewer=randomUUID(),id=randomUUID(),rawId=randomUUID();
+  try{
+    let db=server.db;
+    for(const b of [board,other])await db.insert(app.boards,{title:"List order",ownerId:owner},{id:b}).wait({tier:"global"});
+    await db.insert(app.boardMembers,{boardId:board,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    const seed={id,title:"Ordered Sheet",markdown:"Keep exact content",note_type:"sheet",x:100,y:200};
+    const typed=await createTypedCanvasNote(db,board,owner,seed);
+    const raw=await createCanvasEntity(db,{boardId:board,actorId:owner,kind:"node",payload:{...typed.payload,id:rawId}});
+    const order={type:"number",number:3};
+    const rawNext=await updateCanvasEntity(db,{boardId:board,actorId:owner,id:rawId,expectedVersion:1,
+      payload:{...raw.payload,version:2,properties:{...raw.payload.properties,listOrder:order}}});
+    const folder=await createCanvasFolder(db,board,owner,{id:randomUUID(),title:"Folder",x:0,y:0});
+    const foreign=await createCanvasFolder(db,other,owner,{id:randomUUID(),title:"Foreign",x:0,y:0});
+    const ordinary=await createTypedCanvasNote(db,board,owner,{...seed,id:randomUUID(),note_type:"rectangle"});
+    const childId=randomUUID();
+    await createSheetChild(db,board,owner,{id:childId,sheet_parent_id:id,title:"Off-scene",markdown:"Child",request_id:randomUUID()});
+    const get=(entityId=id)=>getCanvasEntity(db,board,viewer,entityId);
+    const input={entity_id:id,expected_version:1,request_id:randomUUID(),patch:{list_order:3}};
+    const run=(cmd=input,actor=owner)=>formatCanvasEntity(db,board,actor,cmd);
+    for(const list_order of [-1,1.5,Number.MAX_SAFE_INTEGER+1,"3"])assert.equal(formatCanvasInput.safeParse({...input,patch:{list_order}}).success,false);
+    await assert.rejects(()=>run(input,viewer),CanvasPermissionDenied);
+    await assert.rejects(()=>run({...input,entity_id:foreign.id}),CanvasPermissionDenied);
+    await assert.rejects(()=>run({...input,entity_id:ordinary.id}),CanvasInvalid);
+    await assert.rejects(()=>run({...input,entity_id:childId}),CanvasInvalid);
+    assert.deepEqual(await get(),typed);
+    const receipt=await run();
+    const next=await get();
+    assert.deepEqual(next.payload,{...typed.payload,version:2,properties:{...typed.payload.properties,listOrder:order}});
+    assert.deepEqual(rawNext.payload,{...next.payload,id:rawId});
+    assert.deepEqual(await run(),{...receipt,replayed:true});
+    await assert.rejects(()=>run({...input,request_id:randomUUID()}),CanvasConflict);
+    await assert.rejects(()=>run({...input,patch:{list_order:4}}),CanvasPatchRequestConflict);
+    await run({...input,entity_id:folder.id,request_id:randomUUID(),patch:{list_order:2}});
+    assert.equal((await get(folder.id)).payload.properties.listOrder.number,2);
+    assert.deepEqual(await get(ordinary.id),ordinary);
+    await server.close();server=await open();db=server.db;
+    assert.deepEqual(await get(),next);
+    assert.deepEqual(await run(),{...receipt,replayed:true});
+    console.log("WAVE145_LIST_ORDER_SERVICE_PASS",JSON.stringify({rawEquivalent:true,exactPayload:true,viewerForeignDenied:true,ordinaryOffSceneDenied:true,folder:true,staleDenied:true,changedRequestDenied:true,replay:true,restart:true}));
+  }finally{await server.close();await rm(root,{recursive:true,force:true});}
+});

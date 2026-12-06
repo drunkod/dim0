@@ -47,6 +47,7 @@ import type { ChatMessage } from "../types/chat"
 import { buildJazzTurnContext } from "./jazz-turn-context"
 import { jazzChatKey, jazzChatScope, jazzMessage, withJazzToolResult, type JazzChatScope } from "./jazz-chat-history"
 import { jazzBoardTools } from "./board-tools"
+import {createJazzGenerationTurn,type JazzGenerationTurn} from "./jazz-generation-turn"
 import { memoryTools } from "../engine/tools"
 import { createJazzMemoryRepo, buildJazzMemoryBlock } from "./jazz-memory"
 import { MemoryButton } from "../components/chat/memory-button"
@@ -400,6 +401,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     }
 
     let serviceTurn:JazzServiceTurnContext|undefined
+    let generationTurn:JazzGenerationTurn|undefined
     active.current = true
     setPending(true)
     setNotice("")
@@ -504,7 +506,8 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       const currentCodeCaps=await discoverJazzCodeCapabilities(conversation)
       await verifyAccount()
       setCodeCaps(currentCodeCaps)
-      const tools = [...createJazzCodeTools(currentCodeCaps,codeSettings,conversation,verifyAccount,serviceTurn),...createJazzWebTools(currentWebCaps,webSettings,verifyAccount,conversation.accountId,serviceTurn),...jazzBoardTools(boardId, scope.rootId, writable, checkScope), ...memoryTools, makeJazzTradingTool(),
+      if(writable)generationTurn=createJazzGenerationTurn(boardId,conversation.accountId,checkScope)
+      const tools = [...createJazzCodeTools(currentCodeCaps,codeSettings,conversation,verifyAccount,serviceTurn),...createJazzWebTools(currentWebCaps,webSettings,verifyAccount,conversation.accountId,serviceTurn),...jazzBoardTools(boardId, scope.rootId, writable, checkScope,generationTurn), ...memoryTools, makeJazzTradingTool(),
         ...jazzTypedDataTools(boardId, capabilities, writable, checkScope, credential)].map(tool => ({
         ...tool, run: async (...args: Parameters<typeof tool.run>) => {
           await verifyAccount()
@@ -543,6 +546,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       if (alive.current && generation.current===turnGeneration && isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setNotice(jazzManagedFailureNotice(error)??"Turn interrupted. Reload to reconcile a saved conversation command before retrying.")
     } finally {
       serviceTurn?.close()
+      const generationClosed=await generationTurn?.close()
+      if(generationClosed===false&&alive.current&&generation.current===turnGeneration&&isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current))
+        setNotice("Generation cancellation could not be confirmed. Retry the same generation ID or allow the marker to expire.")
       active.current = false
       if (alive.current && generation.current===turnGeneration) {
         if (isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setPartial("")
