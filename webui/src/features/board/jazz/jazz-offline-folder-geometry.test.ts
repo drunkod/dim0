@@ -1028,7 +1028,6 @@ for(const {label,make} of engineCases)describe("Wave110 folder caption/move "+la
       expect(await queue.list(scope)).toEqual([first])
     }
     await expect(saveOfflineMarkdown(record,scope,note.id,"body",[first])).rejects.toThrow()
-    await expect(saveOfflineSize(record,scope,note.id,resize.size,[first])).rejects.toThrow()
     await expect(saveOfflineTitle(record,scope,note.id,"title again",[first])).rejects.toThrow()
     await expect(saveOfflinePosition(record,scope,note.id,move.position,[{...first,geometryParentId:other.id}])).rejects.toThrow()
     await queue.acknowledge(first,exact)
@@ -1053,6 +1052,111 @@ for(const order of ["title-first","move-first"] as const)it("Wave110 "+order+" a
     expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
     expect(backend.calls).toEqual([first.requestId,first.requestId,second.requestId,second.requestId])
     expect(backend.receipts.size).toBe(2);expect(backend.current()).toMatchObject(finalCaption(3))
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+  }finally{db.close();firstDb.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
+})
+
+const captionResize="Wave111 saved resize caption",captionResizePatch={label_markdown:captionResize}
+type CaptionResizeOrder="title-first"|"resize-first"
+const saveCaptionResize=async(record:JazzBoardReplicaRecord,order:CaptionResizeOrder)=>{
+  const first=order==="title-first"?await saveOfflineTitle(record,scope,note.id,captionResize,[]):await saveOfflineSize(record,scope,note.id,resize.size,[])
+  const second=order==="title-first"?await saveOfflineSize(record,scope,note.id,resize.size,[first]):await saveOfflineTitle(record,scope,note.id,captionResize,[first])
+  return [first,second]
+}
+const finalCaptionResize=(version:number,body="Original body")=>({version,payload:{version,parentId:parent.id,label:{...note.payload.label as object,markdown:captionResize},
+  content:{markdown:body},properties:{nodePosition:{position:{x:40,y:40}},nodeSize:{size:resize.size}}}})
+
+for(const {label,make} of engineCases)describe("Wave111 folder caption/resize "+label,()=>{
+  let engine:StorageEngine,record:JazzBoardReplicaRecord,queue:JazzNoteOutbox
+  beforeEach(async()=>{vi.clearAllMocks();engine=await make();setup(engine);record=await prepare(engine);queue=new JazzNoteOutbox(engine)})
+  afterEach(()=>{forgetOfflineIdentity();engine.close();vi.restoreAllMocks();vi.unstubAllGlobals()})
+  for(const order of ["title-first","resize-first"] as const){
+    it(order+" preserves exact parent and validates only two ordered operations",async()=>{
+      const rows=await saveCaptionResize(record,order),[first,second]=rows
+      expect(rows.map(r=>r.patch)).toEqual(order==="title-first"?[captionResizePatch,resize]:[resize,captionResizePatch])
+      expect(rows.map(r=>r.expectedVersion)).toEqual([1,2])
+      expect(new Set(rows.map(r=>r.requestId)).size).toBe(2)
+      expect(rows.every(r=>r.geometryParentId===parent.id&&validFolderGeometryDraft(r)&&r.boundBody===undefined)).toBe(true)
+      expect(second.mixedAfter).toBe(first.requestId);expect(second.mixedSize).toBe(true)
+      expect(await queue.isPendingHead(first)).toBe(true);expect(await queue.isPendingHead(second)).toBe(false)
+      expect(await queue.list({...scope,subjectId:"foreign"})).toEqual([])
+      await expect(saveOfflineTitle(record,scope,note.id,"stale caption",[first])).rejects.toThrow()
+      await expect(saveOfflineMarkdown(record,scope,note.id,"third body",rows)).rejects.toThrow()
+      await expect(saveOfflineSize(record,scope,note.id,resize.size,rows)).rejects.toThrow()
+      await expect(saveOfflinePosition(record,scope,note.id,{x:999,y:999},rows)).rejects.toThrow()
+      expect(await queue.list(scope)).toEqual(rows)
+      const backend=bodyMoveBackend(rows);backend.lose(first.requestId);setOnline(true)
+      expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+      expect(await queue.list(scope)).toEqual(rows);expect(backend.current().version).toBe(2)
+      backend.lose(second.requestId)
+      expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+      expect(await queue.list(scope)).toEqual([second]);expect(backend.current().version).toBe(3)
+      expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+      expect(backend.calls).toEqual([first.requestId,first.requestId,second.requestId,second.requestId])
+      expect(backend.receipts.size).toBe(2);expect(backend.current()).toMatchObject(finalCaptionResize(3))
+      expect(await queue.list(scope)).toEqual([])
+    })
+    it(order+" competing body after prefix replaces only the pending field",async()=>{
+      const rows=await saveCaptionResize(record,order),[first,second]=rows
+      const backend=bodyMoveBackend(rows);backend.afterFirst(()=>backend.competeBody(parent.id));setOnline(true)
+      await replayOfflineMarkdown(scope)
+      const pending=[{...second,state:"conflict" as const,mixedStale:true as const,geometryStale:true as const}]
+      expect(await queue.list(scope)).toEqual(pending)
+      const review=await reviewOfflineMixedConflict(scope,pending)
+      expect(review.current.body).toBe("Peer body 3")
+      expect(review.proposed.body).toBe("Peer body 3")
+      expect(review.proposed.title).toBe(captionResize)
+      expect(review.current.size!==undefined).toBe("size" in second.patch)
+      expect(review.current.parentId).toBe(parent.id);expect(review.canApply).toBe(true)
+      const [replacement]=(await resolveOfflineMixedConflict(scope,review,"apply-draft"))!
+      expect(replacement).toMatchObject({reviewedFrom:second.requestId,mixedAfter:first.requestId,geometryParentId:parent.id,expectedVersion:3,mixedSize:true,patch:second.patch})
+      expect(replacement.requestId).not.toBe(second.requestId)
+      await expect(resolveOfflineMixedConflict(scope,review,"keep-current")).rejects.toThrow()
+      rows.push(replacement);backend.lose(replacement.requestId)
+      expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+      expect(await queue.list(scope)).toEqual([replacement])
+      expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+      expect(backend.calls).toEqual([first.requestId,second.requestId,replacement.requestId,replacement.requestId])
+      expect(backend.receipts.size).toBe(2);expect(backend.current()).toMatchObject(finalCaptionResize(4,"Peer body 3"))
+      expect(await queue.list(scope)).toEqual([])
+    })
+    it(order+" changed parent disables Apply and Keep retains unrelated draft",async()=>{
+      const rows=await saveCaptionResize(record,order)
+      const unrelated=await saveOfflinePosition(record,scope,sibling.id,{x:66,y:77})
+      await queue.markConflict(unrelated)
+      const backend=bodyMoveBackend(rows);backend.afterFirst(()=>backend.competeBody(other.id));setOnline(true)
+      await replayOfflineMarkdown(scope)
+      const pending=(await queue.list(scope)).filter(row=>row.entityId===note.id)
+      expect(pending).toEqual([{...rows[1],state:"conflict",mixedStale:true,geometryStale:true}])
+      const review=await reviewOfflineMixedConflict(scope,pending)
+      expect(review.current.parentId).toBe(other.id);expect(review.canApply).toBe(false)
+      await expect(resolveOfflineMixedConflict(scope,review,"apply-draft")).rejects.toThrow()
+      const before=backend.current()
+      await resolveOfflineMixedConflict(scope,review,"keep-current")
+      expect(await queue.list(scope)).toEqual([{...unrelated,state:"conflict"}])
+      expect(backend.current()).toEqual(before);expect(backend.calls).toEqual(rows.map(row=>row.requestId))
+    })
+  }
+
+})
+for(const order of ["title-first","resize-first"] as const)it("Wave111 "+order+" actual IndexedDB restart before and after each lost acknowledgement",async()=>{
+  const name="wave111-caption-resize-pair-"+crypto.randomUUID(),firstDb=await IndexedDbEngine.open(name)
+  vi.clearAllMocks();setup(firstDb)
+  let db:IndexedDbEngine=firstDb
+  const reopen=async()=>{db.close();db=await IndexedDbEngine.open(name);vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(db))}
+  try{
+    const rows=await saveCaptionResize(await prepare(db),order),[first,second]=rows
+    const backend=bodyMoveBackend(rows)
+    await reopen();expect(await listOfflineMarkdown(scope)).toEqual(rows)
+    backend.lose(first.requestId);setOnline(true);await replayOfflineMarkdown(scope)
+    expect(await listOfflineMarkdown(scope)).toEqual(rows);expect(backend.current().version).toBe(2)
+    await reopen();expect(await listOfflineMarkdown(scope)).toEqual(rows)
+    backend.lose(second.requestId);await replayOfflineMarkdown(scope)
+    expect(await listOfflineMarkdown(scope)).toEqual([second]);expect(backend.current().version).toBe(3)
+    await reopen();expect(await listOfflineMarkdown(scope)).toEqual([second])
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(backend.calls).toEqual([first.requestId,first.requestId,second.requestId,second.requestId])
+    expect(backend.receipts.size).toBe(2);expect(backend.current()).toMatchObject(finalCaptionResize(3))
     expect(await listOfflineMarkdown(scope)).toEqual([])
   }finally{db.close();firstDb.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
 })

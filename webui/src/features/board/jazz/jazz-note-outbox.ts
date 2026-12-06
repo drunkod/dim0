@@ -53,11 +53,11 @@ function folderPatchKind(patch:JazzNotePatch):FolderDraftKind|null{
     validConflictTextPatch(patch)?(patchKeys(patch).join(",")==="content_markdown"?"body":patchKeys(patch).join(",")==="label_markdown"?"title":null):null
 }
 function compatibleFolderKinds(a:FolderDraftKind|null,b:FolderDraftKind|null):boolean{
-  return a!==null&&b!==null&&a!==b&&((a!=="title"&&b!=="title")||a==="position"||b==="position")
+  return a!==null&&b!==null&&a!==b&&((a!=="title"&&b!=="title")||a==="position"||b==="position"||a==="size"||b==="size")
 }
 export function validFolderGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
   const kind=folderPatchKind(entry.patch)
-  return kind!==null&&(kind!=="title"||entry.mixedSize===undefined&&entry.mixedThird===undefined)&&typeof entry.geometryParentId==="string"&&!!entry.geometryParentId&&entry.geometryParentId.length<=256&&
+  return kind!==null&&(kind!=="title"||entry.mixedThird===undefined)&&typeof entry.geometryParentId==="string"&&!!entry.geometryParentId&&entry.geometryParentId.length<=256&&
     entry.geometryParentId!==entry.entityId&&boundDraftIdentity(entry,entry.entityId,entry.expectedVersion,entry)&&
     (entry.geometryStale===undefined||entry.geometryStale===true&&entry.state==="conflict")&&
     entry.boundPosition===undefined&&entry.boundSize===undefined&&(kind==="body"?entry.boundBody===true:entry.boundBody===undefined)&&
@@ -196,7 +196,7 @@ export function validBoundGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
   return validBoundPositionDraft(entry)||validBoundSizeDraft(entry)
 }
 /** Accept exactly one original unreviewed standalone folder save as
- * predecessor of a compatible body/move, body/resize or move/resize pair, from the
+ * predecessor of a compatible caption/geometry, body/geometry or move/resize pair, from the
  * unchanged downloaded base. Exact predecessor CAS is transactional. */
 export function canAppendFolderGeometry(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,parentId:string,
   rows:readonly JazzNoteOutboxRecord[],kind:FolderDraftKind):boolean{

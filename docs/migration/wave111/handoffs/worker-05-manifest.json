@@ -1,0 +1,14 @@
+{
+  "task_id": "wave111-05",
+  "base_revision": "295472d1e8cdccb5cbe710d0cf928a0bd091b8b0",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave111-ocr-readiness-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "5165052387abcf9d518ea18294309b77a88c2a68cd85bb04611bbff028d83f87",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

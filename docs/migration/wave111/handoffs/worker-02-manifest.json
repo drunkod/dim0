@@ -1,0 +1,14 @@
+{
+  "task_id": "wave111-02",
+  "base_revision": "295472d1e8cdccb5cbe710d0cf928a0bd091b8b0",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave111-pdf-upload-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "c8054bdb77adc5d9fe109da736d6d4dcd42d27354961260a1b1bdc1914331385",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

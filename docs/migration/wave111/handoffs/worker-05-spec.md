@@ -1,0 +1,7 @@
+# Wave 111 exact implementation packet 05
+Pinned base: 295472d1e8cdccb5cbe710d0cf928a0bd091b8b0. Issue: https://github.com/drunkod/dim0/issues/124
+Contract and acceptance: Reuse existing genuine raster-only PDF generator and verify disabled unconfigured upload with zero parser calls, zero writes and empty search. Record key presence as boolean; no claim of actual OCR. Run the existing independent live OCR journey without fixture preload only when configured.
+Source documentation/examples: https://github.com/drunkod/dim0/blob/295472d1/integrations/patchboard/apps/web/test/helpers/pdf-document-proof.mjs
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave111-pdf-folder-resize/worker-05/expected/integrations/patchboard/apps/web/test/helpers/wave111-ocr-readiness-proof.mjs integrations/patchboard/apps/web/test/helpers/wave111-ocr-readiness-proof.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

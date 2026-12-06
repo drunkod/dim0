@@ -1,0 +1,8 @@
+# Wave 111 exact implementation packet 07
+Pinned base: 295472d1e8cdccb5cbe710d0cf928a0bd091b8b0. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Existing Rename/Resize controls use same parent-bound pair; size predecessor requires unchanged downloaded size and eligible shape, title predecessor requires unchanged downloaded title and eligible caption. No new UI or storage schema.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; https://github.com/drunkod/dim0/blob/295472d1/docs/migration/wave110/acceptance.md; webui/src/features/board/jazz/jazz-note-outbox.ts; webui/src/features/board/jazz/jazz-offline-folder-geometry.test.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave111-pdf-folder-resize/worker-07/expected/webui/src/features/board/jazz/jazz-offline-markdown.ts webui/src/features/board/jazz/jazz-offline-markdown.ts
+cp /Users/test/work/wave111-pdf-folder-resize/worker-07/expected/webui/src/features/board/jazz/jazz-offline-reader.tsx webui/src/features/board/jazz/jazz-offline-reader.tsx
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

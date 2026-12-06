@@ -1,0 +1,7 @@
+# Wave 111 exact implementation packet 06
+Pinned base: 295472d1e8cdccb5cbe710d0cf928a0bd091b8b0. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Admit exactly one folder caption with a size edit, in either order; retain size predecessor provenance on the surviving caption. Existing mixed pair CAS, original parent, receipt validation, no caption triples and Wave110 move/caption unchanged.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; https://github.com/drunkod/dim0/blob/295472d1/docs/migration/wave110/acceptance.md; webui/src/features/board/jazz/jazz-note-outbox.ts; webui/src/features/board/jazz/jazz-offline-folder-geometry.test.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave111-pdf-folder-resize/worker-06/expected/webui/src/features/board/jazz/jazz-note-outbox.ts webui/src/features/board/jazz/jazz-note-outbox.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.
