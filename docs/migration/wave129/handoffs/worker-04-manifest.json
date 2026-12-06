@@ -1,0 +1,14 @@
+{
+  "task_id": "wave129-04",
+  "base_revision": "c3daf4dda69f89831fa6dadee4be7ce6f6f4eb5f",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave129-nested-sheet-adoption.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "288d313805a16e7210bb1fc14bf9d898e46c0e8eaad273a74c428a8beb6e2ae0",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

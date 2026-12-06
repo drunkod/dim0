@@ -1,0 +1,7 @@
+# Wave 129 exact implementation packet 06
+Pinned base: c3daf4dda69f89831fa6dadee4be7ce6f6f4eb5f. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: Pure exact chain regressions both sizes, all input permutations, body clear/multiple acknowledged edits, immutable root and middle, original raw IDs and alias rejection, cycle/branch/dangling links, new participant/size change, forbidden metadata and leaf body restrictions. Existing pair wire compatibility retained.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/112; https://github.com/drunkod/dim0/blob/c3daf4dd/docs/migration/wave128/acceptance.md; Wave128 exact same-ID pair IDB and SQLite replay tests
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave129-nested-sheet-adoption/worker-06/expected/webui/src/features/board/jazz/jazz-adoption-sheet-chain-validator.test.ts webui/src/features/board/jazz/jazz-adoption-sheet-chain-validator.test.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

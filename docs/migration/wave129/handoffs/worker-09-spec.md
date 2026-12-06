@@ -1,0 +1,7 @@
+# Wave 129 exact implementation packet 09
+Pinned base: c3daf4dda69f89831fa6dadee4be7ce6f6f4eb5f. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: Record actual successful dispatch of the one failed hosted job, exact immutable candidate/head and previous 71/72 check evidence. No correction until fresh result shows recurrence; integrator alone operates CI and merge gate.
+Source documentation/examples: https://github.com/drunkod/dim0/pull/246; https://github.com/drunkod/dim0/actions/runs/47607488318/job/145949327542; https://github.com/drunkod/dim0/blob/c3daf4dd/docs/migration/wave128/246-release-handoff.md
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave129-nested-sheet-adoption/worker-09/expected/docs/migration/wave129/246-targeted-rerun.md docs/migration/wave129/246-targeted-rerun.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

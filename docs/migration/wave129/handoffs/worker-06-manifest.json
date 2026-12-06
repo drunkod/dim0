@@ -1,0 +1,14 @@
+{
+  "task_id": "wave129-06",
+  "base_revision": "c3daf4dda69f89831fa6dadee4be7ce6f6f4eb5f",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-sheet-chain-validator.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "472a9b0ddf888ad5951d202898902dd7568d2a875c6b9baf1780cc440ab0c957",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
