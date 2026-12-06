@@ -1,0 +1,14 @@
+{
+  "task_id": "wave110-04",
+  "base_revision": "a7a123e71516ac86cf74af93c421b9ec7ff2384c",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-folder-geometry.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "8b4081cb3cedb1ffbd7b44e8b8ada143caf69763f5298e9ef32d8c28925216cd",
+      "expected_sha256": "354a66d516a08f0dba3773a74b68cea2cf0cf9bd44e26d67d9afc784401466d8",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

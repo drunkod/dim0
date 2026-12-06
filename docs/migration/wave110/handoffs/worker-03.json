@@ -1,0 +1,21 @@
+{
+  "task_id": "wave110-03",
+  "base_revision": "a7a123e71516ac86cf74af93c421b9ec7ff2384c",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-markdown.ts",
+      "operation": "replace",
+      "baseline_sha256": "28c920877f932ee8746b22ccfd9e57c429e1b37f0d35b5ba54f3593c376d03f8",
+      "expected_sha256": "33f59852f77efc244091d27a41a435d1a448b8ed9cd2a590ea6a66517847576f",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-reader.tsx",
+      "operation": "replace",
+      "baseline_sha256": "f290d038d30f3669f6dc56a080acfcb8be15ebc668c4c444cbf8625dc49dbf8f",
+      "expected_sha256": "7ba040d7ea4b5bce7a240b714680fd5c659523fa5bd3dc725fb999196393c972",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

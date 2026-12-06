@@ -1,0 +1,21 @@
+{
+  "task_id": "wave110-09",
+  "base_revision": "a7a123e71516ac86cf74af93c421b9ec7ff2384c",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave110-authority-audit.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "b07abe241ce16aceb4a5d0593a440a260ec6dac4a78c84c66ef8f1ade03ff7d6",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "aee04ed728d5163b2c676c23a956c7a04854119f26b3a0ae8b7bb8ef17169964",
+      "expected_sha256": "766528435700d23ce1d09cbeebb5817a5e8e62e67485e263a20e0bd716b6b580",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

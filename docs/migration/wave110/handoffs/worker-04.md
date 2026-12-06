@@ -1,0 +1,7 @@
+# Wave 110 exact implementation packet 04
+Pinned base: a7a123e71516ac86cf74af93c421b9ec7ff2384c. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Actual journal memory/IDB regressions using original controlled transport fixture, both orders exact versions/IDs and receipt-first retry, second ack lost on cold reopen, reject duplicate/third/foreign/wrong receipt IDs or parent/label/writer, competing body preserved and label style retained, reparent disables Apply; Keep clears only reviewed suffix. All original folder tests remain.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; Wave103-105 tests in jazz-offline-folder-geometry.test.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave110-authority/worker-04/expected/webui/src/features/board/jazz/jazz-offline-folder-geometry.test.ts webui/src/features/board/jazz/jazz-offline-folder-geometry.test.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

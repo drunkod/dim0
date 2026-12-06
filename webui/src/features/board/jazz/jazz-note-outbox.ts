@@ -46,18 +46,18 @@ export function validConflictGeometryPatch(patch:unknown):patch is JazzConflictG
 }
 export const isFolderGeometryDraft=(entry:JazzNoteOutboxRecord):boolean=>entry.geometryParentId!==undefined||entry.geometryStale!==undefined
 /** geometryParentId binds the original direct folder for either geometry
- * or an explicitly bound body. Existing move/resize records stay readable. */
-type FolderDraftKind="body"|"position"|"size"
+ * or an explicitly bound text edit. Existing move/resize/body records stay readable. */
+type FolderDraftKind="body"|"position"|"size"|"title"
 function folderPatchKind(patch:JazzNotePatch):FolderDraftKind|null{
   return validConflictGeometryPatch(patch)?("position" in patch?"position":"size"):
-    validConflictTextPatch(patch)&&patchKeys(patch).join(",")==="content_markdown"?"body":null
+    validConflictTextPatch(patch)?(patchKeys(patch).join(",")==="content_markdown"?"body":patchKeys(patch).join(",")==="label_markdown"?"title":null):null
 }
 function compatibleFolderKinds(a:FolderDraftKind|null,b:FolderDraftKind|null):boolean{
-  return a!==null&&b!==null&&a!==b
+  return a!==null&&b!==null&&a!==b&&((a!=="title"&&b!=="title")||a==="position"||b==="position")
 }
 export function validFolderGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
   const kind=folderPatchKind(entry.patch)
-  return kind!==null&&typeof entry.geometryParentId==="string"&&!!entry.geometryParentId&&entry.geometryParentId.length<=256&&
+  return kind!==null&&(kind!=="title"||entry.mixedSize===undefined&&entry.mixedThird===undefined)&&typeof entry.geometryParentId==="string"&&!!entry.geometryParentId&&entry.geometryParentId.length<=256&&
     entry.geometryParentId!==entry.entityId&&boundDraftIdentity(entry,entry.entityId,entry.expectedVersion,entry)&&
     (entry.geometryStale===undefined||entry.geometryStale===true&&entry.state==="conflict")&&
     entry.boundPosition===undefined&&entry.boundSize===undefined&&(kind==="body"?entry.boundBody===true:entry.boundBody===undefined)&&
@@ -91,7 +91,7 @@ async function receiptUuid(...parts:string[]):Promise<string>{
 export function reviewedGeometryReceiptId(entry:JazzNoteOutboxRecord):Promise<string>{
   return receiptUuid("dim0:canvas-batch:receipt:v1",entry.boardId,entry.accountId,entry.requestId)
 }
-/** Match canvas-versioned-patch.ts receipt and event IDs for a folder body. */
+/** Match canvas-versioned-patch.ts receipt and event IDs for folder text. */
 export async function folderBodyReceiptIds(entry:JazzNoteOutboxRecord):Promise<{receiptId:string;eventId:string}>{
   const receiptId=await receiptUuid("dim0:canvas-patch:receipt:v1",entry.boardId,entry.accountId,entry.requestId)
   return {receiptId,eventId:await receiptUuid("dim0:canvas-patch:event:v1",receiptId)}
@@ -206,7 +206,7 @@ export function canAppendFolderGeometry(scope:JazzNoteOutboxScope,entityId:strin
       !boundDraftIdentity(scope,entityId,entry.expectedVersion,entry)))return false
   if(rows.length===1)return row.mixedAfter===undefined&&validFolderGeometryDraft(row)&&
     compatibleFolderKinds(folderPatchKind(row.patch),kind)
-  return rows.length===2&&validFolderGeometryPair(scope,rows)&&rows.every(entry=>folderPatchKind(entry.patch)!==kind)
+  return rows.length===2&&kind!=="title"&&validFolderGeometryPair(scope,rows)&&rows.every(entry=>folderPatchKind(entry.patch)!==kind&&folderPatchKind(entry.patch)!=="title")
 }
 function validFolderGeometryPair(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):boolean{
   if(rows.length!==2)return false
@@ -227,7 +227,7 @@ function validFolderGeometrySequence(scope:JazzNoteOutboxScope,rows:readonly Jaz
   if(validFolderGeometryPair(scope,rows))return true
   if(rows.length!==2&&rows.length!==3)return false
   const head=rows[0],last=rows[rows.length-1],prev=rows[rows.length-2]
-  if(last.mixedThird!==true||last.mixedSize!==true||last.mixedAfter!==prev.requestId||
+  if(rows.some(row=>folderPatchKind(row.patch)==="title")||last.mixedThird!==true||last.mixedSize!==true||last.mixedAfter!==prev.requestId||
     !rows.every((row,i)=>validFolderGeometryDraft(row)&&row.geometryParentId===head.geometryParentId&&
       boundDraftIdentity(scope,head.entityId,head.expectedVersion+i,row)&&isReviewedDraft(row)===isReviewedDraft(head))||
     new Set(rows.map(row=>row.requestId)).size!==rows.length||
@@ -736,15 +736,16 @@ export class JazzNoteOutbox {
   }): Promise<void> {
     if(isReviewedDraft(entry)&&!validReviewedDraft(entry))throw new Error("Invalid reviewed draft")
     if(isFolderGeometryDraft(entry)&&!validFolderGeometryDraft(entry))throw new Error("Invalid folder geometry draft")
-    if(isFolderGeometryDraft(entry)&&entry.boundBody===true){
+    const folderText=isFolderGeometryDraft(entry)&&validConflictTextPatch(entry.patch)
+    if(folderText){
       const ids=await folderBodyReceiptIds(entry)
       if(receipt.receiptId!==ids.receiptId||receipt.eventId!==ids.eventId||receipt.payload?.parentId!==entry.geometryParentId)
-        throw new Error("Jazz folder body receipt does not match the journal entry")
+        throw new Error("Jazz folder text receipt does not match the journal entry")
     }
-    if((isFolderGeometryDraft(entry)&&entry.boundBody!==true||isReviewedGeometryDraft(entry)||isBoundGeometryDraft(entry))&&(receipt.receiptId!==await reviewedGeometryReceiptId(entry)||
+    if((isFolderGeometryDraft(entry)&&!folderText||isReviewedGeometryDraft(entry)||isBoundGeometryDraft(entry))&&(receipt.receiptId!==await reviewedGeometryReceiptId(entry)||
       typeof receipt.replayed!=="boolean"||receipt.updatedBy!==entry.accountId))
       throw new Error("Jazz geometry receipt does not match the reviewed journal entry")
-    if((isReviewedTextDraft(entry)||entry.boundBody!==undefined)&&(!(isReviewedTextDraft(entry)?validReviewedTextDraft(entry):validBoundBodyDraft(entry))||receipt.boardId!==entry.boardId||receipt.kind!=="node"||
+    if((folderText||isReviewedTextDraft(entry)||entry.boundBody!==undefined)&&(!(folderText?validFolderGeometryDraft(entry):isReviewedTextDraft(entry)?validReviewedTextDraft(entry):validBoundBodyDraft(entry))||receipt.boardId!==entry.boardId||receipt.kind!=="node"||
       receipt.payload?.id!==entry.entityId||receipt.payload.graphUid!==entry.boardId||receipt.payload.version!==receipt.version||
       ("label_markdown" in entry.patch&&(receipt.payload.label as {markdown?:unknown}|undefined)?.markdown!==entry.patch.label_markdown)||
       ("content_markdown" in entry.patch&&(receipt.payload.content as {markdown?:unknown}|undefined)?.markdown!==entry.patch.content_markdown)||

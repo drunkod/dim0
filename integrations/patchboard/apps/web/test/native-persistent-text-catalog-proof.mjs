@@ -126,6 +126,9 @@ import {externalOverlapProof} from "./helpers/wave99-external-overlap-proof.mjs"
 import {externalRevokeProof} from "./helpers/wave100-revoke-proof.mjs";
 import {folderGeometryProof} from "./helpers/wave101-folder-geometry-proof.mjs";
 import {folderPairProof} from "./helpers/wave102-folder-pair-proof.mjs";
+import {legacyAuthorityAudit} from "./helpers/wave110-authority-audit.mjs";
+import {folderCaptionMoveProof} from "./helpers/wave110-folder-caption-move-proof.mjs";
+import {wave110TradingProof} from "./helpers/wave110-trading-proof.mjs";
 import {folderBodyMoveProof} from "./helpers/wave103-folder-body-move-proof.mjs";
 import {folderBodyResizeProof} from "./helpers/wave104-folder-body-resize-proof.mjs";
 import {folderTripleProof} from "./helpers/wave105-folder-triple-proof.mjs";
@@ -204,6 +207,11 @@ const wave98All=process.argv.includes("--wave98-closeout");
 const wave98Triple=wave98All||process.argv.includes("--wave98-triple");
 const wave98Code=wave98All||process.argv.includes("--wave98-code-result");
 const wave98=wave98Triple||wave98Code;
+const wave110All=process.argv.includes("--wave110-closeout");
+const wave110Caption=wave110All||process.argv.includes("--wave110-caption-move");
+const wave110Trading=wave110All||process.argv.includes("--wave110-trading")||process.argv.includes("--wave110-authority");
+const wave110Audit=wave110All||process.argv.includes("--wave110-authority");
+const wave110=wave110Caption||wave110Trading||wave110Audit;
 const wave109All=process.argv.includes("--wave109-closeout");
 const wave109Image=wave109All||process.argv.includes("--wave109-image-authority");
 const wave109Profile=wave109All||process.argv.includes("--wave109-profile-authority");
@@ -246,7 +254,7 @@ const wave99Adoption=wave99All||process.argv.includes("--wave99-move-body");
 const wave99Recovery=wave99All||process.argv.includes("--wave99-cross-note");
 const wave99Activity=wave99All||process.argv.includes("--wave99-overlap");
 const wave99=wave99Adoption||wave99Recovery||wave99Activity;
-const wave89Continuity=wave109||wave108||wave107||wave106||wave105||wave104||wave103||wave102||wave101||wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
+const wave89Continuity=wave110||wave109||wave108||wave107||wave106||wave105||wave104||wave103||wave102||wave101||wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -273,6 +281,9 @@ const freePort=()=>new Promise((yes,no)=>{
 const uiPort=await freePort();let backendPort=await freePort();while(uiPort===backendPort)backendPort=await freePort();
 let tlsPort=await freePort();while([uiPort,backendPort].includes(tlsPort))tlsPort=await freePort();
 const hostname=typedAssistant?"localhost":"dim0-persistent.localhost",origin=(typedAssistant?"http://":"https://")+hostname+":"+tlsPort;
+let legacyPort=await freePort();while([uiPort,backendPort,tlsPort].includes(legacyPort))legacyPort=await freePort();
+const legacyOrigin="http://127.0.0.1:"+legacyPort;
+const audit=wave110Audit?legacyAuthorityAudit({origin,legacyOrigin,phase:()=>stage}):null;
 const host=new URL(origin).host,cert=join(root,"fixture-cert.pem"),key=join(root,"fixture-key.pem");
 execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN="+hostname,
   "-addext","subjectAltName=DNS:"+hostname,"-keyout",key,"-out",cert],{stdio:"ignore"});
@@ -297,6 +308,10 @@ const proxy=(req,res)=>{
 const tls=typedAssistant?createHttpServer(proxy):createHttpsServer({key:await readFile(key),cert:await readFile(cert)},proxy);
 await new Promise((yes,no)=>tls.once("error",no).listen(tlsPort,"127.0.0.1",yes));
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^(PATCHBOARD_|DIM0_|BETTER_AUTH_|VITE_|JAZZ_|DATABASE_URL$|APP_PORT$|PORT$|STRIPE_|APP_BASE_URL$)/.test(k)));
+if(wave110){
+  for(const key of Object.keys(env))if(/^(POSTGRES|PGHOST$|PGPORT$|PGDATABASE$|PGUSER$|PGPASSWORD$|QDRANT|REDIS|SASH_AI_FINANCE_PROVIDER$)/.test(key))delete env[key];
+  if(wave110Audit)env.VITE_API_URL=legacyOrigin;
+}
 Object.assign(env,{CI:"1",PATCHBOARD_PRIVATE_ROOT:storeRoot,PATCHBOARD_PRIVATE_DEV:typedAssistant?"1":"0",PATCHBOARD_PRIVATE_ORIGIN:origin,
   PATCHBOARD_PRIVATE_PORT:String(backendPort),PATCHBOARD_OAUTH_CI_RESTART:typedAssistant?"1":"0",PATCHBOARD_QA_TYPED_RECORD:typedAssistant?"1":"0",PATCHBOARD_QA_HTTPS_TEXT_TABLE:"0",PATCHBOARD_PERSISTENT_TEXT_CATALOG:"0",PATCHBOARD_PERSISTENT_FILTERED_SHARING:"0",PATCHBOARD_PERSISTENT_MCP_TABLE_CREATE:"0",PATCHBOARD_PERSISTENT_NATIVE_ROW_EDITING:"0",PATCHBOARD_ACC051_INFLIGHT_QA:"0",
   PATCHBOARD_PRIVATE_DIM0_ONLY:"1",VITE_DIM0_JAZZ_CANVAS:"1",VITE_DIM0_QA_NATIVE_SAVED_VIEW:"0",VITE_DIM0_QA_NATIVE_CATALOG_READONLY:"0",VITE_DIM0_PERSISTENT_TEXT_CATALOG:"1",VITE_DIM0_PERSISTENT_FILTERED_SHARING:"0",VITE_DIM0_PERSISTENT_NATIVE_ROW_EDITING:rowEditing?"1":"0",...(wave80Observation||wave81Activity||wave94Activity||wave99Activity||wave100Revoke?{VITE_SASHAI_MCP_OBSERVE:"1"}:{}),...(wave81Activity||wave94Activity||wave99Activity||wave100Revoke?{VITE_SASHAI_MCP_ACTIVITY:"1",PATCHBOARD_MCP_OBSERVE:"1"}:{}),DIM0_JAZZ_PUBLIC_HOST:hostname,APP_PORT:String(uiPort),NODE_EXTRA_CA_CERTS:cert});
@@ -351,7 +366,9 @@ function rawBackend(path,requestHost){
 async function startBackend(enabled=backendMode,sharing=sharingMode,mcp=mcpMode){
   backendMode=enabled;sharingMode=sharing;mcpMode=mcp;
   const profile={PATCHBOARD_PRIVATE_ROOT:storeRoot,PATCHBOARD_PERSISTENT_TEXT_CATALOG:enabled,PATCHBOARD_PERSISTENT_FILTERED_SHARING:sharing,PATCHBOARD_PERSISTENT_MCP_TABLE_CREATE:mcp,PATCHBOARD_PERSISTENT_NATIVE_ROW_EDITING:rowEditing&&enabled==="1"?"1":"0"};
-  backend=wave101Revision
+  backend=wave110Trading
+    ?launch(process.execPath,["--import","tsx","--import","./test/helpers/wave110-finance-preload.mjs","src/private-demo.ts"],join(patchboard,"apps/server"),{...profile,DIM0_WAVE110_FINANCE_FIXTURE:"1",SASH_AI_FINANCE_PROVIDER:"yahoo-chart"})
+    :wave101Revision
     ?launch(process.execPath,["--import","tsx","test/helpers/wave101-revision-private-demo.ts"],join(patchboard,"apps/server"),{...profile,DIM0_WAVE101_REVISION_FIXTURE:"1"})
     :wave99Activity||wave100Revoke
     ?launch(process.execPath,["--import","tsx","test/helpers/wave99-activity-private-demo.ts"],join(patchboard,"apps/server"),{...profile,DIM0_WAVE99_ACTIVITY_FIXTURE:"1"})
@@ -391,6 +408,7 @@ async function account(role,persistent=false){
     ? await chromium.launchPersistentContext(userDataDir,{...persistentBrowserOptions(),viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:pwaEnabled?"allow":"block",permissions:["clipboard-read","clipboard-write"]})
     : await browser.newContext({viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:pwaEnabled?"allow":"block",args:pwaLaunchArgs(),permissions:["clipboard-read","clipboard-write"]});
   if(userDataDir)persistentContexts.add(context);
+  audit?.attach(context,role);
   await context.route("**/*",route=>{
     const u=new URL(route.request().url());
     return u.origin===origin||["data:","blob:"].includes(u.protocol)?route.continue():route.abort();
@@ -426,7 +444,7 @@ async function account(role,persistent=false){
   const identity=await diagnostics.step(page,role+" signup: verify signed-in identity",null,async()=>{
     const result=(await api(page,"me")).body;assert.ok(result.signedIn);return result;
   });
-  const credential=((threadRetry||wave108Chat||wave109Profile)&&persistent||globalChat&&role==="Owner"||wave90AccountSwitch&&persistent&&role==="Owner")?(await cdp.send("WebAuthn.getCredentials",authenticator)).credentials[0]:undefined;
+  const credential=((threadRetry||wave108Chat||wave109Profile||wave110Trading)&&persistent||globalChat&&role==="Owner"||wave90AccountSwitch&&persistent&&role==="Owner")?(await cdp.send("WebAuthn.getCredentials",authenticator)).credentials[0]:undefined;
   return {context,page,identity,userDataDir,credential};
 }
 async function restartOwnerProfile(owner,offline=false,credential){
@@ -434,6 +452,7 @@ async function restartOwnerProfile(owner,offline=false,credential){
   await owner.context.close();persistentContexts.delete(owner.context);
   const context=await chromium.launchPersistentContext(owner.userDataDir,{...persistentBrowserOptions(),viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:pwaEnabled?"allow":"block",permissions:["clipboard-read","clipboard-write"]});
   persistentContexts.add(context);
+  audit?.attach(context,"Owner restarted");
   if(offline)await context.setOffline(true);
   await context.route("**/*",route=>{
     const u=new URL(route.request().url());
@@ -1619,7 +1638,33 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave109){
+    if(wave110){
+      assert.ok(helium,"Wave110 requires installed Helium");
+      if(wave110Trading){
+        stage="Wave110 actual stateless finance route and persisted attachments";
+        const foreign=await account("Wave110 trading Viewer");
+        await wave110TradingProof({owner,browser,foreign,board,origin,api,save,evidence,auditContext:(ctx,label)=>audit?.attach(ctx,label)});
+      }
+      if(wave110Caption){
+        stage="Wave110 installed folder caption/move and competing body";
+        await navigateStyled(owner.page,origin+"/boards");
+        const boardTitle="Wave110 folder caption/move";
+        const created=await api(owner.page,"boards",{title:boardTitle});assert.equal(created.status,201);
+        owner.offlineCdp=undefined;
+        await folderCaptionMoveProof({owner,editor:await account("Wave110 geometry Editor"),viewer:await account("Wave110 geometry Viewer"),board:created.body.board_id,boardTitle,origin,api,authorize,connect,success,save,evidence,restartOwner:offline=>restartOwnerProfile(owner,offline)});
+      }
+      if(wave110Audit){
+        stage="Wave110 audited board/image authority";
+        const created=await api(owner.page,"boards",{title:"Wave110 canonical image board"});assert.equal(created.status,201);
+        await imageAssetProof({owner,viewer:await account("Wave110 Image Viewer"),board:created.body.board_id,origin,api,authorize,connect,success,save,evidence,authority:true});
+        stage="Wave110 audited account profile authority";
+        await profileCutoverProof({owner,viewer:await account("Wave110 Profile Viewer"),board:created.body.board_id,origin,api,authorize,connect,save});
+        stage="Wave110 legacy request audit";
+        await save("wave110-authority-result",audit.report());
+        audit.assertClean();
+        console.log("WAVE110_AUTHORITY_PASS");
+      }
+    }else if(wave109){
       assert.ok(helium,"Wave109 requires installed Helium");
       if(wave109Image){
         stage="Wave109 canonical asset insertion and rendering";
@@ -2390,6 +2435,7 @@ try{
   console.log("PERSISTENT_TEXT_CATALOG_PASS",JSON.stringify({datasetId:created.datasetId,fieldId:created.fieldId,viewId:created.defaultViewId,recordId:row.recordId,counts:counts(after),identicalRowRetry:true,replayed:replay.replayed,denied,unsupported,off}));
   }
 }catch(error){
+  if(audit)await save("wave110-authority-partial",audit.report()).catch(()=>{});
   await diagnostics.failure(stage,error).catch(()=>console.error("BROWSER_DIAGNOSTIC_CAPTURE_FAILED",stage));
   console.error("PERSISTENT_TEXT_CATALOG_FAILURE",stage,JSON.stringify(safeException(error)));
   process.exitCode=1;

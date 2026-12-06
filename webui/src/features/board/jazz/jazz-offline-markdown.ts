@@ -66,6 +66,21 @@ export async function saveOfflineTitle(record:JazzBoardReplicaRecord,scope:Repli
   if(!saved||saved.snapshot.public_read===true||!editableRole(saved.snapshot.role)||saved.downloadedAt!==record.downloadedAt)
     throw new Error("Offline copy changed; reopen the note")
   const entity=saved.snapshot.entities.find(candidate=>candidate.id===entityId),displayed=record.snapshot.entities.find(candidate=>candidate.id===entityId)
+  const predecessors=titleDraftPredecessors(appendAfter)
+  const parent=entity&&offlineGeometryParent(entity,saved.snapshot),displayParent=displayed&&offlineGeometryParent(displayed,record.snapshot)
+  const folderTitle=appendAfter!==undefined&&typeof parent==="string"&&(predecessors.length===0||predecessors.some(isFolderGeometryDraft))
+  if(folderTitle){
+    if(!entity||!displayed||entity.version!==displayed.version||parent!==displayParent||
+      !eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
+      !eligibleOfflinePosition(entity,saved.snapshot)||!eligibleOfflinePosition(displayed,record.snapshot)||
+      readOfflineNoteTitle(entity.payload)!==readOfflineNoteTitle(displayed.payload)||
+      JSON.stringify(readOfflineNotePosition(entity.payload))!==JSON.stringify(readOfflineNotePosition(displayed.payload))||
+      predecessors.length>0&&!canAppendFolderGeometry(scope,entityId,entity.version,parent,predecessors,"title")||
+      title===offlineSavedText(entity,predecessors).title)
+      throw new Error("Offline folder title draft is not eligible")
+    return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:scope.subjectId,boardId:scope.boardId,entityId,
+      baseVersion:entity.version,requestId:crypto.randomUUID(),patch:{label_markdown:title},geometryParentId:parent,requireEmpty:true,appendAfter,beforeCommit:check})
+  }
   if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineTitle(entity)||
       readOfflineNoteTitle(entity.payload)!==readOfflineNoteTitle(displayed.payload)||
       titleDraftPredecessors(appendAfter).length===2&&titleDraftPredecessors(appendAfter).some(row=>"position" in row.patch||"size" in row.patch)&&
@@ -266,6 +281,8 @@ export async function saveOfflinePosition(record:JazzBoardReplicaRecord,scope:Re
     parent===undefined||parent!==displayParent||
     parent!==null&&predecessors.length>0&&!canAppendFolderGeometry(scope,entityId,entity.version,parent,predecessors,"position")||
     old.x!==shown.x||old.y!==shown.y||old.x===position.x&&old.y===position.y||
+    parent!==null&&predecessors.some(row=>"label_markdown" in row.patch)&&
+      (!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||readOfflineNoteTitle(entity.payload)!==readOfflineNoteTitle(displayed.payload))||
     parent!==null&&predecessors.some(row=>"content_markdown" in row.patch)&&
       (!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||readOfflineNoteBody(entity.payload)!==readOfflineNoteBody(displayed.payload))||
     predecessors.some(row=>"size" in row.patch)&&(!eligibleOfflineSize(entity,saved.snapshot)||!eligibleOfflineSize(displayed,record.snapshot)||
