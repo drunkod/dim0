@@ -63,8 +63,9 @@ export async function submitJazzNoteOutboxEntry(entry: JazzNoteOutboxRecord): Pr
           !eligibleOfflineTitle(row)||!eligibleOfflinePosition(row,board)))
         throw new JazzCanvasApiError(409,"folder text changed")
     }
-    const record = await patchJazzCanvasMarkdown(entry.boardId, entry.entityId, entry.expectedVersion,
-      entry.requestId, entry.patch, entry.accountId)
+    const record = entry.sheetAncestryGuard===true
+      ? await patchJazzCanvasMarkdown(entry.boardId,entry.entityId,entry.expectedVersion,entry.requestId,entry.patch,entry.accountId,entry.sheetAncestry!)
+      : await patchJazzCanvasMarkdown(entry.boardId, entry.entityId, entry.expectedVersion, entry.requestId, entry.patch, entry.accountId)
     await verify()
     if (record.boardId !== entry.boardId || record.kind !== "node" || record.id !== entry.entityId ||
         record.version !== entry.expectedVersion + 1 || record.previousVersion !== entry.expectedVersion ||

@@ -72,7 +72,7 @@ for(const {label,make} of engineCases)describe("nested Sheet leaf ("+label+")",(
   })
   it("captures full ancestry, fences stale replica and preserves direct historical shape",async()=>{
     const row=await saveOfflineMarkdown(record,scope,leaf.id,body)
-    expect(row).toMatchObject({...scope,entityId:leaf.id,expectedVersion:1,sheetParentId:page.id,sheetAncestry:ancestry,boundBody:true,patch:{content_markdown:body}})
+    expect(row).toMatchObject({...scope,entityId:leaf.id,expectedVersion:1,sheetParentId:page.id,sheetAncestry:ancestry,sheetAncestryGuard:true,boundBody:true,patch:{content_markdown:body}})
     expect(validSheetBodyDraft(row)).toBe(true)
     for(const path of [[],[ancestry[0]],ancestry.slice().reverse(),[ancestry[0],ancestry[0]],[ancestry[0],{id:leaf.id,version:1}],[ancestry[0],{id:parent.id,version:0}]]){
       expect(validSheetBodyDraft({...row,sheetAncestry:path})).toBe(false)
@@ -80,6 +80,8 @@ for(const {label,make} of engineCases)describe("nested Sheet leaf ("+label+")",(
     }
     expect(validSheetBodyDraft({...row,sheetParentId:undefined})).toBe(false)
     expect(await queue.isPendingHead({...row,sheetAncestry:undefined})).toBe(false)
+    expect(await queue.isPendingHead({...row,sheetAncestryGuard:undefined})).toBe(false)
+    expect(validSheetBodyDraft({...row,sheetAncestry:undefined})).toBe(false)
     expect(matchesOfflineSheetAncestry(leaf,nested,page.id)).toBe(false)
     await expect(saveOfflineMarkdown(record,scope,leaf.id,"Second")).rejects.toThrow()
     await expect(saveOfflineMarkdown(record,scope,page.id,"Non-leaf")).rejects.toThrow()
@@ -121,7 +123,7 @@ for(const {label,make} of engineCases)describe("nested Sheet leaf ("+label+")",(
     expect(await queue.list(scope)).toEqual([conflict])
     nestedLive({...newerLeaf,payload:{...newerLeaf.payload,content:{markdown:"Competing"}}})
     const replacement=await resolveOfflineTextConflict(scope,await reviewOfflineTextConflict(scope,conflict),"apply-draft")
-    expect(replacement).toMatchObject({sheetParentId:page.id,sheetAncestry:ancestry,reviewedFrom:row.requestId,expectedVersion:2,state:"pending"})
+    expect(replacement).toMatchObject({sheetParentId:page.id,sheetAncestry:ancestry,sheetAncestryGuard:true,reviewedFrom:row.requestId,expectedVersion:2,state:"pending"})
     expect(validSheetBodyDraft(replacement!)).toBe(true)
   })
   it("lost response and post-receipt ancestor change preserve exact immutable journal",async()=>{
@@ -134,7 +136,7 @@ for(const {label,make} of engineCases)describe("nested Sheet leaf ("+label+")",(
     expect((await replayOfflineMarkdown(scope)).synced).toBe(false);expect(await queue.list(scope)).toEqual([row])
     nestedLive(newerLeaf);vi.mocked(patchJazzCanvasMarkdown).mockResolvedValueOnce(await nestedReceipt(row,true))
     expect((await replayOfflineMarkdown(scope)).synced).toBe(true);expect(await queue.list(scope)).toEqual([])
-    expect(vi.mocked(patchJazzCanvasMarkdown).mock.calls).toEqual(Array(3).fill([scope.boardId,leaf.id,1,row.requestId,row.patch,scope.accountId]))
+    expect(vi.mocked(patchJazzCanvasMarkdown).mock.calls).toEqual(Array(3).fill([scope.boardId,leaf.id,1,row.requestId,row.patch,scope.accountId,ancestry]))
   })
 })
 it("nested Sheet cold IndexedDB reopen and one matching receipt",async()=>{
@@ -150,7 +152,31 @@ it("nested Sheet cold IndexedDB reopen and one matching receipt",async()=>{
     expect(await new JazzNoteOutbox(engine).list(scope)).toEqual([row])
     nestedLive();vi.mocked(patchJazzCanvasMarkdown).mockImplementationOnce(async()=>{nestedLive(newerLeaf);return nestedReceipt(row)})
     expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
-    expect(patchJazzCanvasMarkdown).toHaveBeenCalledExactlyOnceWith(scope.boardId,leaf.id,1,row.requestId,row.patch,scope.accountId)
+    expect(patchJazzCanvasMarkdown).toHaveBeenCalledExactlyOnceWith(scope.boardId,leaf.id,1,row.requestId,row.patch,scope.accountId,ancestry)
     expect(await new JazzNoteOutbox(engine).list(scope)).toEqual([])
+  }finally{forgetOfflineIdentity();engine.close();vi.restoreAllMocks();vi.unstubAllGlobals()}
+})
+
+it("Wave126 pending nested request retries original unguarded bytes; new guard denial never enables Apply",async()=>{
+  vi.clearAllMocks();const name="wave127-wire-"+crypto.randomUUID();const engine=await IndexedDbEngine.open(name)
+  try{
+    setup(engine);const record=await prepareNested(engine),fresh=await saveOfflineMarkdown(record,scope,leaf.id,body)
+    // This is the exact historical Wave126 row shape, not an upgrade of a
+    // possibly dispatched request. Persisted replay must not add wire fields.
+    const {sheetAncestryGuard,...legacy}=fresh
+    expect(sheetAncestryGuard).toBe(true)
+    await engine.put("jazz_note_outbox",legacy)
+    setOnline(true);nestedLive(newerLeaf)
+    vi.mocked(patchJazzCanvasMarkdown).mockResolvedValueOnce(await nestedReceipt(legacy,true))
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(patchJazzCanvasMarkdown).toHaveBeenCalledExactlyOnceWith(scope.boardId,leaf.id,1,legacy.requestId,legacy.patch,scope.accountId)
+    setOnline(false);nestedLive();const guarded=await saveOfflineMarkdown(record,scope,leaf.id,body)
+    vi.mocked(patchJazzCanvasMarkdown).mockClear();setOnline(true)
+    vi.mocked(patchJazzCanvasMarkdown).mockRejectedValueOnce(new JazzCanvasApiError(409,"patch","SHEET_ANCESTRY_CHANGED"))
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+    const conflict={...guarded,state:"conflict" as const}
+    expect(await new JazzNoteOutbox(engine).list(scope)).toEqual([conflict])
+    expect(patchJazzCanvasMarkdown).toHaveBeenCalledExactlyOnceWith(scope.boardId,leaf.id,1,guarded.requestId,guarded.patch,scope.accountId,ancestry)
+    expect((await reviewOfflineTextConflict(scope,conflict)).canApply).toBe(false)
   }finally{forgetOfflineIdentity();engine.close();vi.restoreAllMocks();vi.unstubAllGlobals()}
 })

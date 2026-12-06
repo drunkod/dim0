@@ -45,6 +45,7 @@ import {
 } from "./canvas-entity-service.ts";
 import { getSharedAppletState, saveSharedAppletState } from "./applet-state-service.ts";
 import { patchCanvasMarkdown, canvasFieldPatchSchema, canvasPatchOperationIdentity, CanvasPatchRequestConflict, CanvasPatchCommitUnknown } from "./canvas-versioned-patch.ts";
+import {sheetPatchAncestrySchema} from "./canvas-sheet-patch-guard.ts";
 import { restoreLatestNoteRevision, noteRestoreOperationIdentity, CanvasRevisionNotFound } from "./canvas-note-revisions.ts";
 import {createTextTable,textTableOperationIdentity,addTextRow,textRowOperationIdentity,TypedCatalogLimit,
   TypedCatalogInvalid,TypedCatalogConflict,TypedCatalogCommitUnknown
@@ -589,22 +590,22 @@ async function executePrivateMcp(
   if(canWrite())registerPrivateUpdateCanvasEntity(mcpServer,canvasWriteContext);
 
   if (canWrite()) mcpServer.registerTool("patch_canvas_entity", {
-    description:"Patch label_markdown (title), content_markdown (ordinary markdown body), or both title and body atomically. applet_source (validated JSX for applets only) must be the sole field. Use version CAS and a stable request_id; Jazz commits the entity, receipt and event once.",
+    description:"Patch label_markdown (title), content_markdown (ordinary markdown body), or both title and body atomically. applet_source (validated JSX for applets only) must be the sole field. Use version CAS and a stable request_id; optional sheet_ancestry is the exact two parent-first ancestor IDs and versions for a nested Sheet leaf body-only patch. Jazz commits the entity, receipt and event once.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:z.object({
       board_id:boardId,entity_id:canvasId,
       expected_version:z.number().int().positive(),
       request_id:z.string().trim().min(1).max(128),
-      field_patch:canvasFieldPatchSchema
+      field_patch:canvasFieldPatchSchema,sheet_ancestry:sheetPatchAncestrySchema.optional()
     }).strict(),
-  },async ({board_id,entity_id,expected_version,request_id,field_patch})=> withWriteLease(async()=>{
+  },async ({board_id,entity_id,expected_version,request_id,field_patch,sheet_ancestry})=> withWriteLease(async()=>{
     if(!admitted("board:write"))return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
     if(!canWrite())return errorText("INSUFFICIENT_SCOPE: board:write required");
     if(board_id!==grant.boardId)return errorText("BOARD_ACCESS_DENIED");
     try {
       const updated=await patchCanvasMarkdown(db,{
         boardId:board_id,actorId,id:entity_id,
-        expectedVersion:expected_version,requestId:request_id,patch:field_patch,
+        expectedVersion:expected_version,requestId:request_id,patch:field_patch,sheetAncestry:sheet_ancestry,
       },{beforeWriteSubmit});
       return output(updated);
     } catch(error){return canvasFailure(error);}
@@ -614,7 +615,7 @@ async function executePrivateMcp(
     // BOARD_ACCESS_DENIED contract. It cannot mint another board's SQL identity.
     ...(board_id===grant.boardId && Number.isSafeInteger(expected_version) && /^[A-Za-z0-9_-]{1,128}$/.test(request_id) ? {identity:canvasPatchOperationIdentity({
       boardId:board_id,actorId,id:entity_id,expectedVersion:expected_version,
-      requestId:request_id,patch:field_patch,
+      requestId:request_id,patch:field_patch,sheetAncestry:sheet_ancestry,
     })} : {}),
   }));
 

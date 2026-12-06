@@ -3,14 +3,14 @@ import {randomUUID,createHash} from "node:crypto";
 import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
 
-export async function wave126OfflineSheetPageProof({owner,viewer,board,boardTitle,origin,api,authorize,connect,success,save,restartOwner}){
+export async function wave126OfflineSheetPageProof({owner,viewer,board,boardTitle,origin,api,authorize,connect,success,save,restartOwner,lostAck=false}){
   const opt={timeout:30000},boardUrl=origin+"/boards/"+board,offlineUrl=origin+"/offline/"+board;
   const parent=randomUUID(),mid=randomUUID(),pageId=randomUUID(),parentTitle="Wave126 downloaded Sheet",midTitle="Wave126 existing subpage",pageTitle="Wave126 existing nested leaf";
   const originalBody="Wave126 original page body",body="Wave126 durable offline page body";
   const parentBody="Wave126 parent unchanged\n\n:::page "+mid+"\n"+midTitle+"\n:::";
   const midBody="Wave126 subpage unchanged\n\n:::page "+pageId+"\n"+pageTitle+"\n:::";
   const endpoint="**/patchboard-private/api/canvas/patch";
-  let page=owner.page,reader,offline=false,measuring=false,routeError,committedReceipt;
+  let page=owner.page,reader,offline=false,measuring=false,routeError,committedReceipt,replayReceipt,mcpReplay;
   const writes=[],offlineWrites=[],unexpectedWrites=[];
   const attach=target=>target.on("request",r=>{
     const u=new URL(r.url());if(u.origin!==origin||r.method()!=="POST")return;
@@ -110,7 +110,7 @@ export async function wave126OfflineSheetPageProof({owner,viewer,board,boardTitl
     const [row]=await journal(page);
     assert.deepEqual(row.patch,{content_markdown:body});assert.equal(row.expectedVersion,1);
     assert.equal(row.entityId,pageId);assert.equal(row.sheetParentId,mid);assert.deepEqual(row.sheetAncestry,[{id:mid,version:1},{id:parent,version:1}]);assert.equal(row.subjectId,owner.identity.id);
-    assert.equal(row.accountId,owner.identity.accountId);assert.equal(row.boardId,board);assert.equal(row.state,"pending");assert.equal(row.boundBody,true);
+    assert.equal(row.sheetAncestryGuard,true);assert.equal(row.accountId,owner.identity.accountId);assert.equal(row.boardId,board);assert.equal(row.state,"pending");assert.equal(row.boundBody,true);
     assert.equal(row.geometryParentId,undefined);assert.equal(row.mixedAfter,undefined);assert.equal(row.reviewedFrom,undefined);
     await expect(a.getByText(body,{exact:true})).toBeVisible(opt);await expect(a.getByText("Pending sync",{exact:true})).toBeVisible(opt);
     await expect(a.getByRole("button",{name:"Edit offline Markdown",exact:true})).toHaveCount(0,opt);
@@ -123,7 +123,7 @@ export async function wave126OfflineSheetPageProof({owner,viewer,board,boardTitl
     await assertInventory(original);
     const committed={...before,version:2,updatedBy:owner.identity.accountId,payload:{...before.payload,version:2,content:{...before.payload.content,markdown:body}}};
     const expected=original.map(r=>r.id===pageId?committed:r);
-    const request={board_id:board,entity_id:pageId,expected_version:1,request_id:row.requestId,field_patch:row.patch};
+    const request={board_id:board,entity_id:pageId,expected_version:1,request_id:row.requestId,field_patch:row.patch,sheet_ancestry:row.sheetAncestry};
     await page.route(endpoint,async route=>{
       try{
         assert.equal(committedReceipt,undefined);assert.deepEqual(route.request().postDataJSON(),request);
@@ -133,23 +133,56 @@ export async function wave126OfflineSheetPageProof({owner,viewer,board,boardTitl
         committedReceipt=await response.json();
         const receiptId=hashId("dim0:canvas-patch:receipt:v1",board,row.accountId,row.requestId);
         assert.deepEqual(committedReceipt,{...committed,receiptId,eventId:hashId("dim0:canvas-patch:event:v1",receiptId),previousVersion:1,replayed:false});
-        await assertInventory(expected);await route.fulfill({response});
+        await assertInventory(expected);if(lostAck)await route.abort("failed");else await route.fulfill({response});
       }catch(error){routeError=error;await route.abort().catch(()=>{})}
     });
     offline=false;await setOffline(false);
+    if(lostAck){
+      await expect.poll(()=>{if(routeError)throw routeError;return !!committedReceipt},opt).toBe(true);
+      await assertInventory(expected);
+      assert.deepEqual(await journal(page),[row]);assert.equal(writes.length,1);
+      offline=true;await setOffline(true);
+      await page.unroute(endpoint);
+      page=await restartOwner(true);attach(page);await openOffline();
+      assert.deepEqual(await journal(page),[row]);
+      await expect((await article()).getByText(body,{exact:true})).toBeVisible(opt);
+      await page.route(endpoint,async route=>{
+        try{
+          assert.equal(replayReceipt,undefined);assert.equal(route.request().postData(),writes[0].bytes);
+          assert.deepEqual(route.request().postDataJSON(),request);assert.deepEqual(await journal(page),[row]);
+          assert.equal(route.request().headers()["x-expected-account-id"],owner.identity.accountId);
+          const response=await route.fetch();assert.equal(response.status(),200);
+          replayReceipt=await response.json();assert.deepEqual(replayReceipt,{...committedReceipt,replayed:true});
+          await assertInventory(expected);await route.fulfill({response});
+        }catch(error){routeError=error;await route.abort().catch(()=>{})}
+      });
+      offline=false;await setOffline(false);
+    }
     await expect.poll(async()=>{if(routeError)throw routeError;return (await journal(page)).length},opt).toBe(0);
-    assert.ok(committedReceipt);assert.equal(writes.length,1);assert.deepEqual(writes[0].input,request);
+    assert.ok(committedReceipt);assert.equal(writes.length,lostAck?2:1);assert.deepEqual(writes[0].input,request);
+    if(lostAck){
+      assert.ok(replayReceipt);assert.equal(writes[0].bytes,writes[1].bytes);
+      assert.deepEqual(writes[1].input,request);
+    }
     assert.deepEqual(offlineWrites,[]);assert.deepEqual(unexpectedWrites,[]);
     await page.unroute(endpoint);measuring=false;
+    if(lostAck){
+      const writer=await connect(await authorize(owner,board,"board:read board:write","Wave127 exact guarded MCP receipt replay"));
+      try{
+        const result=await writer.callTool({name:"patch_canvas_entity",arguments:request});
+        mcpReplay=success(result);assert.deepEqual(mcpReplay,{...committedReceipt,replayed:true});
+        await assertInventory(expected);
+      }finally{await writer.close()}
+    }
     assert.deepEqual(await inventory(page),expected);await assertInventory(expected);assert.deepEqual(await get(parent),rootBefore);assert.deepEqual(await get(mid),midBefore);
     await navigateStyled(viewer.page,boardUrl+"/sheets/"+pageId);
     const editor=viewer.page.locator(".tiptap-editor:not(.sheet-inline-tiptap) .tiptap");
     await expect(editor).toContainText(body,opt);await expect(editor).toHaveAttribute("contenteditable","false",opt);
     await viewer.page.reload({waitUntil:"load"});await expect(editor).toContainText(body,opt);
     await assertInventory(expected);
-    const proof={board,parent,mid,pageId,ancestry:row.sheetAncestry,original,committed:expected,row,request,receipt:committedReceipt,coldRestart:true,offlineWrites,unexpectedWrites,patchCount:writes.length,independentViewerReload:true};
-    await save("wave126-offline-sheet-page-result",proof);
-    console.log("WAVE126_OFFLINE_SHEET_PAGE_PASS",JSON.stringify({pageId,parent,mid,version:2,patchCount:1,coldRestart:true,independentViewerReload:true}));
+    const proof={board,parent,mid,pageId,ancestry:row.sheetAncestry,original,committed:expected,row,request,receipt:committedReceipt,coldRestart:true,offlineWrites,unexpectedWrites,patchCount:writes.length,independentViewerReload:true,...(lostAck?{lostAck:true,secondColdRestart:true,exactReplayBytes:true,replayReceipt,mcpReplay,committedWrites:1}: {})};
+    await save(lostAck?"wave127-atomic-sheet-result":"wave126-offline-sheet-page-result",proof);
+    console.log(lostAck?"WAVE127_ATOMIC_SHEET_HELIUM_PASS":"WAVE126_OFFLINE_SHEET_PAGE_PASS",JSON.stringify({pageId,parent,mid,version:2,patchCount:writes.length,committedWrites:1,coldRestart:true,independentViewerReload:true,exactReplay:lostAck}));
     return proof;
   }finally{if(reader)await reader.close();if(offline)await setOffline(false).catch(()=>{});await page.bringToFront().catch(()=>{})}
 }

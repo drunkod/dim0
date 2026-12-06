@@ -1,0 +1,7 @@
+# Wave 127 exact implementation packet 08
+Pinned base: adb3a33f1d92ed38ca99bc27ef325486db341303. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: Map original #112 acceptance criteria to merged and pending evidence at b0cbfd58 and Wave126, distinguish actual browser from server-only or source-only coverage. Do not close umbrella issue.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/112; https://github.com/drunkod/dim0/blob/adb3a33f/docs/migration/wave126/acceptance.md; https://github.com/drunkod/dim0/blob/adb3a33f/webui/src/features/board/jazz/promote-local-jazz-board.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave127-atomic-sheet-closeout/worker-08/expected/docs/migration/wave127/112-closeout-matrix.md docs/migration/wave127/112-closeout-matrix.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

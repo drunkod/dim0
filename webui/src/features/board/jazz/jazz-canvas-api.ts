@@ -101,7 +101,7 @@ async function jsonRequest<T>(
     // A standalone Sheet recovery requires proof of a canonical version
     // rejection, not just HTTP 409 (request-ID conflicts and local parent
     // checks must remain distinguishable).
-    if(response.status===409&&operation==="patch"&&code==="Canvas version conflict")
+    if(response.status===409&&operation==="patch"&&(code==="Canvas version conflict"||code==="SHEET_ANCESTRY_CHANGED"))
       throw new JazzCanvasApiError(response.status,operation,code)
     // Surface only documented domain errors, never arbitrary server content.
     throw new JazzCanvasApiError(response.status, operation,
@@ -245,12 +245,17 @@ export type JazzCanvasPatchReceipt = JazzCanvasRecord & {
 }
 
 
+export const jazzSheetPatchAncestrySchema=z.array(z.object({id:z.string().regex(/^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i),
+  version:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER-1)}).strict()).length(2)
+export type JazzSheetPatchAncestry=readonly {readonly id:string;readonly version:number}[]
+
 /** Edit title, body, or both ordinary-note fields with one version and receipt. */
 export function patchJazzCanvasMarkdown(boardId: string, id: string, version: number, requestId: string,
-  patch: { label_markdown: string } | { content_markdown: string } | { label_markdown: string; content_markdown: string } | { applet_source:string }, expectedAccountId?:string): Promise<JazzCanvasPatchReceipt> {
+  patch: { label_markdown: string } | { content_markdown: string } | { label_markdown: string; content_markdown: string } | { applet_source:string }, expectedAccountId?:string,sheetAncestry?:JazzSheetPatchAncestry): Promise<JazzCanvasPatchReceipt> {
   return jsonRequest("patch", "/patch", { method: "POST", data: {
     board_id: boardId, entity_id: id, expected_version: version,
     request_id: requestId, field_patch: patch,
+    ...(sheetAncestry===undefined?{}:{sheet_ancestry:sheetAncestry.map(a=>({id:a.id,version:a.version}))}),
   } },expectedAccountId)
 }
 

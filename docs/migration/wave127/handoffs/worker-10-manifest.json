@@ -1,0 +1,21 @@
+{
+  "task_id": "wave127-10",
+  "base_revision": "adb3a33f1d92ed38ca99bc27ef325486db341303",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-sheet-subpage-gap.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "123e339ea00aaf06db0a72dfe09fbdeacf6419094251f53ce6e66c8ccef926b8",
+      "mode": "0644"
+    },
+    {
+      "path": "docs/migration/wave127/112-subpage-gap.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "bd57264c9b10e81ffe1be21f2a703339a9f45e63a79515c76933175c160bb64d",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,49 @@
+{
+  "task_id": "wave127-05",
+  "base_revision": "adb3a33f1d92ed38ca99bc27ef325486db341303",
+  "files": [
+    {
+      "path": "webui/src/features/board/persist/local/idb.ts",
+      "operation": "replace",
+      "baseline_sha256": "7e0cec423005642dffcf26d3ea27a0ec4bd3b68091f739835fb8f8d194ef6941",
+      "expected_sha256": "a20ab07bf9f68e7142ddecabd75ab73ca0aee3fe61c311d4603d10ad21bafdcf",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-note-outbox.ts",
+      "operation": "replace",
+      "baseline_sha256": "3e4a5b3339aceaac490c582492584ea0b12760fcdbb58c97a74f9904c3b3c80a",
+      "expected_sha256": "4d7e815e33b034821e3474246fdb0bddf78a0044d13b223a40e856bef46e4cf1",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-canvas-api.ts",
+      "operation": "replace",
+      "baseline_sha256": "93ba50f2a5cbf2448b0b66e843eff56ca94a66b08374571ad1d036057ef8806c",
+      "expected_sha256": "22835934a4ac820f8d1f4c2e70b612a0d8af601f4318a998522b0b82b0cd3b07",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-note-outbox-replay.ts",
+      "operation": "replace",
+      "baseline_sha256": "8d1c62454c27cc14620cc002c7a09f3f8c0fde3251f3d7ec7c256366de325ef3",
+      "expected_sha256": "afde9000725bf9554848cedeb29ef31e3bef4cd8b0df7ef577a736b38d19347d",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/jazz/board-tools.ts",
+      "operation": "replace",
+      "baseline_sha256": "c344e73d06fb4a55a98ec9b6900b4f476d8473d4aefb0537d12c1ee3ef08c8a9",
+      "expected_sha256": "7d841f7bde3decd2f5d532d85275ed470aebbd1bf349ec92313f23eb337b9555",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-nested-sheet-page.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "3d9fc29a58b31dbfae114a59d9b92af52f34ea428cc905605b124cf36da76a4c",
+      "expected_sha256": "19c3f1710bca28b9c00fd472c9a9d9d77137ca16bb5b820e809fb83df549d33e",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

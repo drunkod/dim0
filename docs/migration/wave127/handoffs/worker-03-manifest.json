@@ -1,0 +1,21 @@
+{
+  "task_id": "wave127-03",
+  "base_revision": "adb3a33f1d92ed38ca99bc27ef325486db341303",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/src/canvas-sheet-patch-guard.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "a7df3f28242ed2e4cc7044d057c4afa9518783770557fcfb7cb1bb6e4f867234",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/src/canvas-entity-service.ts",
+      "operation": "replace",
+      "baseline_sha256": "20826847f712ccc2bda496f6d30c39c1f1843ab3c262876a997aef431bd852a8",
+      "expected_sha256": "4efec8eaf5a8f4c84ddf28155038f5bfa889764dad891f9868cbe555914e30cc",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave127-09",
+  "base_revision": "adb3a33f1d92ed38ca99bc27ef325486db341303",
+  "files": [
+    {
+      "path": "docs/migration/wave127/112-multi-pdf-evidence.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "aea6ba342341d5c178afbd3df595c67f5293d9782882eb08c40453ecc1349f8a",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
