@@ -104,8 +104,8 @@ export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInpu
         }else if(latest)throw new CanvasConflict();
       }
       if(sheetCapture){
-        // Recheck the exact two- or three-record hierarchy against the receipt
-        // inside the same read transaction, including both immutable ancestors.
+        // Recheck the exact two- or three-record chain or sibling hierarchy
+        // inside the same read transaction, including all untouched records.
         if(actual.length!==prepared.entities.length)throw new CanvasConflict();
         try{sheetSubpageAdoptionTailIds(prepared.entities,actual,actual,boardId);}
         catch{throw new CanvasConflict();}
@@ -142,7 +142,8 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
   if(baselineById.size!==baseline.length)throw new CanvasInvalid("Duplicate baseline entity ID");
   if(baseline.some(entry=>!desiredById.has(entry.storageId)))throw new CanvasInvalid("Deletion is outside this reconciliation slice");
   let nestedNoteIds:string[]=[];
-  if(hasSheetSubpageCapture([...initial.entities,...baseline,...desired])){
+  const sheetCapture=hasSheetSubpageCapture([...initial.entities,...baseline,...desired]);
+  if(sheetCapture){
     if(assetBearing)throw new CanvasInvalid("Sheet subpage promotion must be asset-free");
     try{nestedNoteIds=sheetSubpageAdoptionTailIds(initial.entities,baseline,desired,boardId);}
     catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid Sheet subpage tail");}
@@ -251,6 +252,9 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
         if(row&&stable(normalize(next.payload,row.version))===stable(row.payload)){
           result.push({kind:row.kind,version:row.version,payload:row.payload});continue;
         }
+        // The shared Sheet validator determines the exact changed leaf, not
+        // merely an eligible node kind. Keep the write loop fenced to it.
+        if(sheetCapture&&(!row||!nestedNoteIds.includes(String(next.payload.id))))throw new CanvasInvalid("Only the admitted Sheet leaf may change");
         if(!isSafeNote(next)&&!(row&&nestedNoteIds.includes(String(next.payload.id))))throw new CanvasInvalid("Only ordinary root notes or the admitted existing folder-nested notes may be changed by this reconciliation slice");
         const version=(row?.version??0)+1,payload=normalize(next.payload,version);
         validateCanvasPayload(boardId,"node",payload);

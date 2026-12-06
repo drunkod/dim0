@@ -1,0 +1,91 @@
+{
+  "base": "a6211beef3443a272503334893272a3f5786d909",
+  "tested_source_tree": "72966839a20b6e5a5eb7713faf233e35549770f3",
+  "workers": {
+    "initial": 10,
+    "corrective": 2,
+    "accepted": 12,
+    "verified_unique_files": 15
+  },
+  "frontend": {
+    "initial_passed": 91,
+    "initial_failed": 2,
+    "final_passed": 93,
+    "final_failed": 0,
+    "files": 17,
+    "old_frozen_pair_chain_regressions_retained": true
+  },
+  "server": {
+    "passed": 72,
+    "failed": 0,
+    "stale_sibling_rejections": 7,
+    "participant_fixed_after_original_body_restored": true
+  },
+  "typechecks": {
+    "application_final": 0,
+    "server": 0
+  },
+  "lint_exit": 0,
+  "browser": {
+    "exit": 0,
+    "shared_builds": 1,
+    "board_id": "2ea48399-0c35-4df1-a8e6-71b74513c316",
+    "root_version": 1,
+    "untouched_version": 1,
+    "edited_version": 2,
+    "original_ids": [
+      "74635af94f994e10840fec5ccb4c5d07",
+      "9cb1bb407b0b43bcb29621c46d706c23",
+      "04ab95830ffd47aa941c891e61a70722"
+    ],
+    "parent_links": [
+      [
+        "9cb1bb407b0b43bcb29621c46d706c23",
+        "74635af94f994e10840fec5ccb4c5d07"
+      ],
+      [
+        "04ab95830ffd47aa941c891e61a70722",
+        "74635af94f994e10840fec5ccb4c5d07"
+      ]
+    ],
+    "initial_requests": 4,
+    "tail_requests": 2,
+    "verification_requests": 2,
+    "cold_restarts": 2,
+    "exact_replay": true,
+    "both_sibling_routes_restored": true,
+    "companion_board": "121164f2-d4a9-4c2c-972f-36a4cf2dc63b",
+    "companion_all_versions_1": true,
+    "denied_before_share": true,
+    "read_only_all_three": true,
+    "independent_mcp_exact_all_three": true,
+    "independent_viewer_reload": true,
+    "unexpected_legacy": 0
+  },
+  "release": {
+    "main": "4331c9e93ddad89e992deef86b1de26ae8578896",
+    "246": {
+      "head": "99434f40cffc1c8677c36b1bf4eb376fa8b11ade",
+      "passed": 71,
+      "total": 72,
+      "attempt": 2,
+      "status": "queued",
+      "policy_changed": false
+    },
+    "verified_dependency_order": [
+      246,
+      247,
+      248,
+      249,
+      250,
+      251,
+      252,
+      253,
+      254
+    ]
+  },
+  "112": {
+    "bounded_sibling_shape_qualified": true,
+    "closed": false
+  }
+}
