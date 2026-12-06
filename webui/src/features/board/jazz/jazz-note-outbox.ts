@@ -47,19 +47,20 @@ export function validConflictGeometryPatch(patch:unknown):patch is JazzConflictG
 export const isFolderGeometryDraft=(entry:JazzNoteOutboxRecord):boolean=>entry.geometryParentId!==undefined||entry.geometryStale!==undefined
 /** geometryParentId binds the original direct folder for either geometry
  * or an explicitly bound text edit. Existing move/resize/body records stay readable. */
-type FolderDraftKind="body"|"position"|"size"|"title"
+type FolderDraftKind="body"|"position"|"size"|"title"|"title-body"
 function folderPatchKind(patch:JazzNotePatch):FolderDraftKind|null{
   return validConflictGeometryPatch(patch)?("position" in patch?"position":"size"):
-    validConflictTextPatch(patch)?(patchKeys(patch).join(",")==="content_markdown"?"body":patchKeys(patch).join(",")==="label_markdown"?"title":null):null
+    validConflictTextPatch(patch)?(patchKeys(patch).join(",")==="content_markdown"?"body":patchKeys(patch).join(",")==="label_markdown"?"title":validJazzTitleBodyPatch(patch)?"title-body":null):null
 }
 function compatibleFolderKinds(a:FolderDraftKind|null,b:FolderDraftKind|null):boolean{
-  return a!==null&&b!==null&&a!==b&&((a!=="title"&&b!=="title")||a==="position"||b==="position"||a==="size"||b==="size")
+  return a!==null&&b!==null&&a!==b&&(a==="position"||b==="position"||a==="size"||b==="size")
 }
-/** A triple is exactly one text field (body OR caption), one move and one
- * resize. A caption/body pair or duplicate field is never a folder triple. */
+/** A triple is exactly one logical text operation (body OR caption OR
+ * atomic title/body), one move and one resize. Two text operations never
+ * compose, even if they touch different fields. */
 function validFolderTripleKinds(kinds:readonly (FolderDraftKind|null)[]):boolean{
   return kinds.length===3&&kinds.includes("position")&&kinds.includes("size")&&
-    (kinds.includes("title")||kinds.includes("body"))
+    (kinds.includes("title")||kinds.includes("body")||kinds.includes("title-body"))
 }
 export function validFolderGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
   const kind=folderPatchKind(entry.patch)

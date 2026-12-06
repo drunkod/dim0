@@ -18,6 +18,7 @@ import { noteToNode } from "../convert/note-to-node"
 import { useIsLocalBoard } from "@/features/board/lib/use-is-local-board"
 import { ingestCanvasDocument } from "@/features/agent/local/ingest-canvas-document"
 import { getLocalStores } from "@/features/local-stores"
+import {prepareDevicePdfImport} from "@/features/agent/local/device-local-pdf"
 
 
 /**
@@ -59,24 +60,27 @@ export const useHarnessParseDocument = (
       if(isLocal){
         if(file.size>5*1024*1024)throw new Error("Document must be under 5 MB")
         const textFile=/\.(md|markdown|txt)$/i.test(file.name)
-        // Reject unavailable PDFs before replacement lookup/confirmation or
-        // ingestion. Re-read the current key/network after any confirmation.
-        if(jazz&&!textFile&&!resolveParseClient({signedIn:false,deviceLocal:true,byokKey:useByokStore.getState().parseKey}))
-          throw new Error("PDF parsing is unavailable on this device")
-        const {docs}=await getLocalStores()
-        const existing=await docs.findByTitle(boardId,file.name)
-        if(existing&&!(await confirmReplace(file.name)))return null
-        let parsed:{markdown:string;pages:number}
-        if(textFile)parsed={markdown:await file.text(),pages:1}
-        else{
-          const client=resolveParseClient({signedIn,byokKey:jazz?useByokStore.getState().parseKey:byokKey,runId:generateUuid(),deviceLocal:jazz})
-          if(!client)throw new Error(jazz?"PDF parsing is unavailable on this device":"Sign in or configure a Mistral key to parse PDFs")
-          parsed=await client.parse(file)
-        }
-        if(!parsed.markdown.trim())throw new Error("No readable text found")
-        if(parsed.markdown.length>200000||parsed.pages<1||parsed.pages>30)throw new Error("Document must have at most 30 pages and 200,000 extracted characters")
-        const result=await ingestCanvasDocument({store,boardId,rootId,title:file.name,...parsed,expectedExistingId:existing?.id??null})
-        return result.docId?{nodesAdded:existing?0:1,edgesAdded:0}:null
+        // A Jazz PDF import owns an immutable local origin through confirmation,
+        // provider dispatch and the existing atomic document transaction.
+        const localImport=jazz&&!textFile?await prepareDevicePdfImport({store,boardId,rootId}):null
+        try{
+          const {docs}=await getLocalStores()
+          const existing=await docs.findByTitle(boardId,file.name)
+          if(existing&&!(await confirmReplace(file.name)))return null
+          let parsed:{markdown:string;pages:number}
+          if(textFile)parsed={markdown:await file.text(),pages:1}
+          else if(localImport)parsed=await localImport.parse(file)
+          else{
+            const client=resolveParseClient({signedIn,byokKey,runId:generateUuid()})
+            if(!client)throw new Error("Sign in or configure a Mistral key to parse PDFs")
+            parsed=await client.parse(file)
+          }
+          if(!parsed.markdown.trim())throw new Error("No readable text found")
+          if(parsed.markdown.length>200000||!Number.isInteger(parsed.pages)||parsed.pages<1||parsed.pages>30)throw new Error("Document must have at most 30 pages and 200,000 extracted characters")
+          await localImport?.verify()
+          const result=await ingestCanvasDocument({store,boardId,rootId,title:file.name,...parsed,expectedExistingId:existing?.id??null,beforeCommit:localImport?.assertCurrent})
+          return result.docId?{nodesAdded:existing?0:1,edgesAdded:0}:null
+        }finally{localImport?.close()}
       }
       if(jazz){
         const result=await ingestJazzDocument({boardId,rootId,position:beneathBorderOrigin(store),file,

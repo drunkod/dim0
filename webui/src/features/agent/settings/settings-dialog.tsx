@@ -60,7 +60,7 @@ export function SettingsDialog({ trigger }: { trigger: React.ReactNode }) {
   const [section, setSection] = useState<SectionId>("general")
   const localJazz = useJazzLocalAgentMode()
   const catalog = useModelCatalog()
-  const { deviceResolutions,deviceRelayAvailable } = useListAvailableServices()
+  const { deviceResolutions,deviceRelayAvailable,devicePdfRelayAvailable } = useListAvailableServices()
   const signedIn = useIsSignedIn() && !localJazz
   const byok = useByokStore()
   const resolutions = deviceResolutions ?? resolveAllServices(
@@ -89,7 +89,7 @@ export function SettingsDialog({ trigger }: { trigger: React.ReactNode }) {
             {section === "models" && <ProvidersPane />}
             {section === "search" && <SearchPane signedIn={signedIn} deviceRelayAvailable={deviceRelayAvailable} />}
             {section === "code" && <CodePane signedIn={signedIn} />}
-            {section === "documents" && <DocumentsPane signedIn={signedIn} />}
+            {section === "documents" && <DocumentsPane signedIn={signedIn} devicePdfRelayAvailable={devicePdfRelayAvailable} />}
           </div>
         </div>
       </DialogContent>
@@ -399,18 +399,18 @@ function CodePane({ signedIn }: { signedIn: boolean }) {
 }
 
 
-function DocumentsPane({ signedIn }: { signedIn: boolean }) {
+function DocumentsPane({ signedIn,devicePdfRelayAvailable }: { signedIn: boolean;devicePdfRelayAvailable:boolean }) {
   const localJazz = useJazzLocalAgentMode()
   const transport = { ...currentDeviceTransport(), online: useDeviceNetworkOnline() }
   const savedKey = useByokStore((s) => s.parseKey)
   const setParse = useByokStore((s) => s.setParse)
   const [key, setKey] = useState(savedKey)
-  const usable = localJazz ? devicePdfAvailable(savedKey, transport) :
+  const usable = localJazz ? devicePdfAvailable(savedKey, transport,devicePdfRelayAvailable) :
     resolveService("parse", agentResolveContext({ signedIn, parse: savedKey.trim() || null })).mode !== "off"
 
   return (
     <div>
-      <PaneTitle title="Documents" hint={localJazz ? "Markdown and text import locally. PDF parsing requires the desktop app, an online connection and your Mistral key; the browser has no device-local PDF relay." : "PDFs are OCR'd to markdown by Mistral. Add your Mistral key to parse on your own account (relayed, never stored) — required to upload documents when signed out."} />
+      <PaneTitle title="Documents" hint={localJazz ? (devicePdfRelayAvailable ? "Markdown and text import locally. Server-configured Mistral OCR is available for this account; your personal key is not sent by the browser." : "Markdown and text import locally. PDF parsing requires the desktop app, an online connection and your Mistral key when the browser has no device-local PDF relay configured for this account.") : "PDFs are OCR'd to markdown by Mistral. Add your Mistral key to parse on your own account (relayed, never stored) — required to upload documents when signed out."} />
       <div className="mb-2 flex items-center gap-2 text-xs font-medium">
         <StatusDot usable={usable} />
         Mistral

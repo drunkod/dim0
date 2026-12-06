@@ -1,0 +1,35 @@
+{
+  "task_id": "wave116-06",
+  "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave116-local-ocr-preload.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "32f57aa6161b99470bedd78c239b11d816c534495722551a6fbe15f9c50fa620",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave115-local-raster-future-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "592b14c9867e00eba00af229d1e5377496b49a22df72985b5f63440aa071f3b1",
+      "expected_sha256": "3fd1be9dbc5c6b5aa82d7a906bcd705126a947b0de2611c2a271e5f2d169cd2d",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave116-local-pdf-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "e0d66eccfa994aa07d48dc8a0ea9d10d0f26dd556b76c977695b6ced73a922d2",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "fb4b74098334b05689de5bbb2da3989be79462e0295df6a69f99dadc39c4a623",
+      "expected_sha256": "4f2bdf847e98ac859e03b29362f1340c2a8c00e062736e52b8c0aae17e610b1d",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

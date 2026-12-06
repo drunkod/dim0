@@ -125,6 +125,26 @@ export async function saveOfflineTitleBody(record:JazzBoardReplicaRecord,scope:R
   if(!saved||saved.snapshot.public_read===true||!editableRole(saved.snapshot.role)||saved.downloadedAt!==record.downloadedAt)
     throw new Error("Offline copy changed; reopen the note")
   const entity=saved.snapshot.entities.find(candidate=>candidate.id===entityId),displayed=record.snapshot.entities.find(candidate=>candidate.id===entityId)
+  const predecessors=titleDraftPredecessors(appendAfter)
+  const parent=entity&&offlineGeometryParent(entity,saved.snapshot),displayParent=displayed&&offlineGeometryParent(displayed,record.snapshot)
+  const folderPair=appendAfter!==undefined&&typeof parent==="string"&&(predecessors.length===0||predecessors.some(isFolderGeometryDraft))
+  if(folderPair){
+    if(!entity||!displayed||entity.version!==displayed.version||parent!==displayParent||
+      !eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
+      !eligibleOfflinePosition(entity,saved.snapshot)||!eligibleOfflinePosition(displayed,record.snapshot)||
+      readOfflineNoteTitle(entity.payload)!==readOfflineNoteTitle(displayed.payload)||
+      readOfflineNoteBody(entity.payload)!==readOfflineNoteBody(displayed.payload)||
+      JSON.stringify(readOfflineNotePosition(entity.payload))!==JSON.stringify(readOfflineNotePosition(displayed.payload))||
+      predecessors.some(row=>"size" in row.patch)&&
+      (!eligibleOfflineSize(entity,saved.snapshot)||!eligibleOfflineSize(displayed,record.snapshot)||
+        JSON.stringify(readOfflineNoteSize(entity.payload))!==JSON.stringify(readOfflineNoteSize(displayed.payload)))||
+      predecessors.length>0&&!canAppendFolderGeometry(scope,entityId,entity.version,parent,predecessors,"title-body"))
+      throw new Error("Offline folder title and body draft is not eligible")
+    const effective=offlineSavedText(entity,predecessors)
+    if(title===effective.title&&body===effective.body)throw new Error("Offline folder title and body draft is not eligible")
+    return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:scope.subjectId,boardId:scope.boardId,entityId,
+      baseVersion:entity.version,requestId:crypto.randomUUID(),patch:{label_markdown:title,content_markdown:body},geometryParentId:parent,requireEmpty:true,appendAfter,beforeCommit:check})
+  }
   if(!entity||!displayed||entity.version!==displayed.version||!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||
       readOfflineNoteTitle(entity.payload)!==readOfflineNoteTitle(displayed.payload)||
       readOfflineNoteBody(entity.payload)!==readOfflineNoteBody(displayed.payload)||

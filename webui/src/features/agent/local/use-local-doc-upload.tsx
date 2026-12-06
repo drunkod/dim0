@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- this is a hook module (it returns a dialog element + drives toasts), not a component file. */
-import { useCallback, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import { CircleNotchIcon } from "@/components/icons"
 import {
@@ -22,6 +22,9 @@ import { resolveParseClient } from "@/features/agent/engine/doc-parse"
 import { ingestCanvasDocument } from "@/features/agent/local/ingest-canvas-document"
 import { useJazzLocalAgentMode } from "./jazz-local-agent-mode"
 import { useDeviceNetworkOnline } from "../engine/services/use-device-network"
+import {devicePdfAvailable,currentDeviceTransport} from "../engine/services/device-local-policy"
+import {useDeviceLocalPdfRelay} from "./use-device-local-pdf"
+import {prepareDevicePdfImport,type DevicePdfImport} from "./device-local-pdf"
 
 
 // Instant client-side reject (saves the upload); the /ai/parse endpoint enforces
@@ -64,61 +67,85 @@ export const useLocalDocUpload = (boardId: string): LocalDocUpload => {
   // pick could slip through before it flips. A ref closes that window.
   const inFlight = useRef(false)
   const [busy, setBusy] = useState(false)
-  const [override, setOverride] = useState<{ file: File; expectedId: string } | null>(null)
-  const canParse = (!localJazz || online) && resolveParseClient({ signedIn, byokKey, deviceLocal:localJazz }) !== null
+  const [override, setOverride] = useState<{ file: File; expectedId: string; localImport:DevicePdfImport|null } | null>(null)
+  const pendingRef=useRef<DevicePdfImport|null>(null)
+  const confirming=useRef(false)
+  const mounted=useRef(false)
+  const generation=useRef(0)
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;generation.current++;pendingRef.current?.close();pendingRef.current=null}},[])
+  const configuredRelay=useDeviceLocalPdfRelay(localJazz,online)
+  const canParse=localJazz?devicePdfAvailable(byokKey,{...currentDeviceTransport(),online},configuredRelay):resolveParseClient({signedIn,byokKey})!==null
 
   const ingest = useCallback(
-    async (file: File, expectedExistingId: string | null): Promise<void> => {
-      const client = resolveParseClient({ signedIn, runId: generateUuid(), byokKey:localJazz?useByokStore.getState().parseKey:byokKey, deviceLocal:localJazz })
-      if (!client) {
-        toast.error(localJazz?"PDF parsing is unavailable on this device.":"Sign in or add a Mistral key to upload documents.")
-        return
-      }
-      const store = getCanvasStoreRef()
-      const scope = useBoardAppStore.getState()
-      if (!store || scope.boardId !== boardId || !scope.canEdit) { setBusy(false); toast.error("Board context changed"); return }
-      const id = toast(`Reading ${file.name}…`, { icon: <Spinner />, duration: Infinity })
-      try {
-        const { markdown, pages } = await client.parse(file)
+    async (file: File, expectedExistingId: string | null, localImport:DevicePdfImport|null): Promise<void> => {
+      const client=localImport??resolveParseClient({signedIn,runId:generateUuid(),byokKey,deviceLocal:localJazz})
+      const store=getCanvasStoreRef(),scope=useBoardAppStore.getState()
+      setBusy(true)
+      const id=toast(`Reading ${file.name}…`,{icon:<Spinner />,duration:Infinity})
+      try{
+        if(!client||localJazz&&!localImport)throw Error("PDF parsing is unavailable on this device")
+        if(!store||scope.boardId!==boardId||!scope.canEdit)throw Error("Board context changed")
+        const {markdown,pages}=await client.parse(file)
         if(localJazz&&(!markdown.trim()||markdown.length>200000||!Number.isInteger(pages)||pages<1||pages>30))
           throw Error("Document must contain readable text and at most 30 pages and 200,000 extracted characters")
-        const { docId, chunks, replaced } = await ingestCanvasDocument({ store, boardId, rootId: scope.rootId, title: file.name, markdown, pages, expectedExistingId })
+        await localImport?.verify()
+        const {docId,chunks,replaced}=await ingestCanvasDocument({store,boardId,rootId:scope.rootId,title:file.name,markdown,pages,expectedExistingId,beforeCommit:localImport?.assertCurrent})
         toast.dismiss(id)
-        if (chunks === 0 || !docId) {
-          toast.error("No readable text found in that PDF.")
-          return
-        }
-        toast.success(`${replaced ? "Replaced" : "Added"} ${file.name} — ${chunks} passages ready to ask about.`)
-      } catch (err) {
+        if(chunks===0||!docId){toast.error("No readable text found in that PDF.");return}
+        toast.success(`${replaced?"Replaced":"Added"} ${file.name} — ${chunks} passages ready to ask about.`)
+      }catch(err){
         toast.dismiss(id)
-        toast.error(err instanceof Error ? `Couldn't read the PDF: ${err.message}` : "Couldn't read the PDF.")
-      } finally {
-        setBusy(false)
+        toast.error(err instanceof Error?`Couldn't read the PDF: ${err.message}`:"Couldn't read the PDF.")
+      }finally{
+        localImport?.close()
+        if(pendingRef.current===localImport)pendingRef.current=null
+        inFlight.current=false
+        if(mounted.current)setBusy(false)
       }
     },
-    [boardId, signedIn, byokKey, localJazz],
+    [boardId,signedIn,byokKey,localJazz],
   )
+
+  const cancelOverride=useCallback(()=>{
+    confirming.current=false
+    pendingRef.current?.close();pendingRef.current=null
+    generation.current++;inFlight.current=false;setOverride(null);setBusy(false)
+  },[])
 
   const onPickFile = useCallback(
     async (file: File): Promise<void> => {
-      if (busy || inFlight.current || !canParse) return
-      if (file.size > MAX_FILE_BYTES) {
-        toast.error(`PDF must be under ${MAX_FILE_BYTES / (1024 * 1024)} MB.`)
-        return
-      }
-      inFlight.current = true
-      try {
-        // Same-name on this board → confirm override (parse only AFTER the user
-        // decides, so a cancelled override never spends an OCR call).
-        const { docs } = await getLocalStores()
-        const existing = await docs.findByTitle(boardId, file.name)
-        if (existing) setOverride({ file, expectedId: existing.id })
-        else await ingest(file, null)
-      } finally {
-        inFlight.current = false
+      if(busy||inFlight.current||!canParse)return
+      if(file.size>MAX_FILE_BYTES){toast.error("PDF must be under 5 MB.");return}
+      inFlight.current=true;setBusy(true)
+      let localImport:DevicePdfImport|null=null,awaitingConfirmation=false
+      const token=++generation.current
+      const active=()=>mounted.current&&generation.current===token
+      try{
+        if(localJazz){
+          const store=getCanvasStoreRef(),scope=useBoardAppStore.getState()
+          if(!store||scope.boardId!==boardId||!scope.canEdit)throw Error("Board context changed")
+          localImport=await prepareDevicePdfImport({boardId,rootId:scope.rootId,store,active})
+          pendingRef.current=localImport
+        }
+        const {docs}=await getLocalStores()
+        const existing=await docs.findByTitle(boardId,file.name)
+        if(!active())throw Error("PDF import cancelled")
+        localImport?.assertCurrent()
+        if(existing){
+          awaitingConfirmation=true;confirming.current=true
+          setOverride({file,expectedId:existing.id,localImport})
+        }else await ingest(file,null,localImport)
+      }catch(err){toast.error(err instanceof Error?err.message:"PDF parsing is unavailable")}
+      finally{
+        if(!awaitingConfirmation){
+          localImport?.close()
+          if(pendingRef.current===localImport)pendingRef.current=null
+          inFlight.current=false
+          if(mounted.current)setBusy(false)
+        }
       }
     },
-    [boardId, busy, ingest, canParse],
+    [boardId,busy,ingest,canParse,localJazz],
   )
 
   const pick = useCallback((): void => {
@@ -139,7 +166,7 @@ export const useLocalDocUpload = (boardId: string): LocalDocUpload => {
           if (file) void onPickFile(file)
         }}
       />
-      <AlertDialog open={override !== null} onOpenChange={(o) => !o && setOverride(null)}>
+      <AlertDialog open={override !== null} onOpenChange={(o) => {if(!o&&confirming.current)cancelOverride()}}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Replace “{override?.file.name}”?</AlertDialogTitle>
@@ -148,12 +175,13 @@ export const useLocalDocUpload = (boardId: string): LocalDocUpload => {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setOverride(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel onClick={cancelOverride}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 const pending = override
+                confirming.current=false
                 setOverride(null)
-                if (pending) void ingest(pending.file, pending.expectedId)
+                if (pending) void ingest(pending.file, pending.expectedId,pending.localImport)
               }}
             >
               Replace

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave116-15",
+  "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave116-folder-pair-triple-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "8ee3fd8fb65f5838fadffe02b9565729438a3cb1f5f006eb3d1ccc84c0a8a149",
+      "expected_sha256": "91ae37c8758912470e1b6abf77e3797d55670ba9120d25e30b2b5bf4eb6afb12",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

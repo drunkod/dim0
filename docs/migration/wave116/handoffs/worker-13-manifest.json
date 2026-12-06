@@ -1,0 +1,14 @@
+{
+  "task_id": "wave116-13",
+  "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+  "files": [
+    {
+      "path": "webui/src/features/agent/local/ingest-canvas-document.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "7d6e895c186f2fcfd3d4c457df5b5d76d0c4d8cd068dc94d892621c8ac93165d",
+      "expected_sha256": "fcbe90d2e85ffd61a918f5f3599e08cb3bfcb6b43d8e717d664d2f4dbcc09860",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

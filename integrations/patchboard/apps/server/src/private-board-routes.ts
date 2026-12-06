@@ -28,6 +28,7 @@ import {restoreLatestNoteRevision,CanvasRevisionNotFound} from "./canvas-note-re
 import {createProductionProfilePreferences} from "./account-adapters/production-profile-preferences.ts";
 import {importCanvasAsset,readCanvasAsset,readBoundedAssetBytes} from "./canvas-assets.ts";
 import {documentParserCapabilities,parseConfiguredDocument,readBoundedPdf,DocumentParserError} from "./assistant-document-parser.ts";
+import {localDocumentParserRequest} from "./assistant-local-document-parser-route.ts";
 import { checkAccess, canvasPageQuery, queryCanvasEntityPage } from "./canvas-entity-service.ts";
 import { webServiceCapabilities, searchConfiguredWeb, fetchConfiguredWeb, previewConfiguredWeb, WebServiceError } from "./assistant-web-services.ts";
 import {localConfiguredSearchAvailable,localConfiguredSearchFence} from "./assistant-local-search-policy.ts";
@@ -165,6 +166,16 @@ export async function privateBoardRequest(
 }
 
 async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFor:(subject:string)=>Promise<string>,session:NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,url:URL,pathname:string,lease:AccountWorkLease|null,activity?:ExternalMcpActivityTracker):Promise<Response>{
+  if(pathname==="/patchboard-private/api/assistant-local-document-parser"){
+    const subjectId=session.user.id,accountId=await jazzAccountFor(subjectId);
+    return localDocumentParserRequest(request,{subjectId,accountId},async()=>{
+      try{
+        const latest=await auth.api.getSession({headers:request.headers});
+        return latest?.user.id===subjectId&&!deletionFenced(privateAuthDatabase(),subjectId)&&
+          await jazzAccountFor(subjectId)===accountId;
+      }catch{return false;}
+    });
+  }
   // Global web clients fence the initiating account in addition to the session.
   // Existing board clients that do not send this optional header are unchanged.
   if(pathname.startsWith("/patchboard-private/api/assistant-web/")){

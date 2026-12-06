@@ -3,7 +3,7 @@ import {expect} from "@playwright/test";
 import {rasterCitationPdf} from "./pdf-document-proof.mjs";
 import {navigateStyled} from "./styled-navigation.mjs";
 
-/** Prepared, intentionally not invoked by Wave115. The future authenticated
+/** Prepared in Wave115 and invoked by Wave116. The authenticated
  * browser parser must be bound before calling this. The caller supplies the
  * actual controlled OCR backend, not a browser response mock. For live OCR
  * authorize the provider independently and compare its observed page text. */
@@ -61,5 +61,6 @@ export async function futureLocalRasterProof({page,origin,boardId,save,mode,read
   const expected={docId,docTitle:title,chunkId:match.chunkId,text:match.text};
   const actual=await searchLocalDocument({query:"lighthouse",docId,title});
   assert.ok(actual.results.some(hit=>JSON.stringify(hit)===JSON.stringify(expected)||hit.docId===expected.docId&&hit.docTitle===expected.docTitle&&hit.chunkId===expected.chunkId&&hit.text===expected.text));
-  await save("wave115-local-raster-result",{mode,docId,parsedPages:2,exactCitation:expected,rasterBytes:pdf.length,reopened:true,liveProvider:mode==="authorized-live"});
+  await save("wave116-local-raster-result",{mode,docId,parsedPages:2,exactCitation:expected,rasterBytes:pdf.length,reopened:true,liveProvider:mode==="authorized-live"});
+  return {pdf,title,docId,expected};
 }
