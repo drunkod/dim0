@@ -485,7 +485,7 @@ export function sheetSubpageAdoptionTailIds(
 export function hasLinkedAdoptionCapture(rows:readonly Entry[]):boolean{
   return rows.some(row=>row.kind==="link"||row.payload.type==="link")
 }
-const linkedInvalid=():never=>{throw new Error("Only two existing asset-free notes and one unchanged attached connector at root or in one immutable root folder, or three connected notes with two distinct unchanged connectors in one immutable root folder, with body-only edits to one note, are supported by this reconciliation slice")}
+const linkedInvalid=():never=>{throw new Error("Only two existing asset-free notes and one unchanged attached connector at root or in one immutable root folder, or three connected notes with two distinct unchanged connectors in one immutable root folder, with body-only edits to one note (up to two in the six-record folder shape), are supported by this reconciliation slice")}
 export function linkedAdoptionTailIds(initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],boardId:string):string[]{
   const count=initial.length
   if((count!==3&&count!==4&&count!==6)||previous.length!==count||desired.length!==count)return linkedInvalid()
@@ -540,6 +540,11 @@ export function linkedAdoptionTailIds(initial:readonly Entry[],previous:readonly
   }
   const first=validate(initial),base=validate(previous),next=validate(desired)
   const participants=new Set<string>(),changed:string[]=[]
+  // As with the folder-PDF text tail, the first acknowledged content
+  // change fixes the participant set by canonical versions, not body values.
+  // The caller fences this exact baseline with the latest immutable receipt.
+  const acknowledged=new Set(previous.filter(row=>row.version>1).map(row=>row.payload.id))
+  const participantLimit=count===6?2:1
   for(const [id,original] of first){
     const old=base.get(id),updated=next.get(id)
     if(!old||!updated||old.kind!==original.kind||updated.kind!==original.kind)return linkedInvalid()
@@ -554,8 +559,10 @@ export function linkedAdoptionTailIds(initial:readonly Entry[],previous:readonly
         old.version===1&&stable(normalize(old.payload))!==stable(normalize(original.payload)))return linkedInvalid()
       const edit=stable(normalize(updated.payload))!==stable(normalize(old.payload))
       if(edit)changed.push(id)
-      if(old.version>1||edit)participants.add(id)
-      if(participants.size>1)return linkedInvalid()
+      if(old.version>1||edit){
+        participants.add(id)
+        if(participants.size>participantLimit||acknowledged.size>0&&!acknowledged.has(id))return linkedInvalid()
+      }
     }
   }
   return changed
