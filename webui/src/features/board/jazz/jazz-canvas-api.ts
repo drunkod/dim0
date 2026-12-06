@@ -96,8 +96,11 @@ async function jsonRequest<T>(
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { error?: string; detail?:string } | null
     const code = body?.error
-    // Typed artifact/format tools need the same precise domain outcomes as MCP.
-    if(operation==="create artifact"||operation==="format entity"){
+    // Typed artifact/format and explicit widget commands share MCP domain errors.
+    const fieldPatch=request?.data.field_patch
+    const widgetCommand=(operation==="write note"&&request?.data.note_type==="widget")||
+      (operation==="patch"&&fieldPatch!==null&&typeof fieldPatch==="object"&&Object.hasOwn(fieldPatch,"widget_source"))
+    if(operation==="create artifact"||operation==="format entity"||widgetCommand){
       const mapped=code==="Canvas access denied"&&response.status===403?"BOARD_ACCESS_DENIED":
         code==="Invalid canvas payload"&&response.status===400?"INVALID_ENTITY":
         code==="Canvas version conflict"&&response.status===409?"VERSION_CONFLICT":
@@ -106,7 +109,7 @@ async function jsonRequest<T>(
       if(mapped)throw new JazzCanvasApiError(response.status,operation,mapped)
     }
     if (code === "NOTE_REVISION_NOT_FOUND" || code === "DOCUMENT_LIMIT_REACHED" || code === "APPLET_LIMIT_REACHED" || code === "MINI_APP_LIMIT_REACHED" || code === "CODE_SANDBOX_LIMIT_REACHED") throw new JazzCanvasApiError(response.status, operation, code)
-    if(code==="APPLET_SOURCE_INVALID")throw new JazzCanvasApiError(response.status,operation,code,typeof body?.detail==="string"?body.detail.slice(0,600):undefined)
+    if(code==="APPLET_SOURCE_INVALID"||code==="WIDGET_SOURCE_INVALID"&&response.status===400)throw new JazzCanvasApiError(response.status,operation,code,typeof body?.detail==="string"?body.detail.slice(0,600):undefined)
     // Surface only documented domain errors, never arbitrary server content.
     throw new JazzCanvasApiError(response.status, operation,
       code && ["USE_MOVE_CANVAS_ENTITIES", "FOLDER_NOT_EMPTY", "FOLDER_TYPE_IMMUTABLE", "ENTITY_HAS_LINKS", "DIAGRAM_REQUEST_CANCELED"].includes(code) ? code : undefined)
@@ -251,7 +254,7 @@ export type JazzCanvasPatchReceipt = JazzCanvasRecord & {
 
 /** Edit title, body, or both ordinary-note fields with one version and receipt. */
 export function patchJazzCanvasMarkdown(boardId: string, id: string, version: number, requestId: string,
-  patch: { label_markdown: string } | { content_markdown: string } | { label_markdown: string; content_markdown: string } | { applet_source:string }, expectedAccountId?:string): Promise<JazzCanvasPatchReceipt> {
+  patch: { label_markdown: string } | { content_markdown: string } | { label_markdown: string; content_markdown: string } | { applet_source:string } | { widget_source:string }, expectedAccountId?:string): Promise<JazzCanvasPatchReceipt> {
   return jsonRequest("patch", "/patch", { method: "POST", data: {
     board_id: boardId, entity_id: id, expected_version: version,
     request_id: requestId, field_patch: patch,

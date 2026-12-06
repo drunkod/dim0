@@ -38,6 +38,7 @@ import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
 import {formatCanvasEntity,formatCanvasInput} from "./canvas-format.ts";
 import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchInput} from "./canvas-document.ts";
 import { CanvasAppletInvalid } from "./canvas-applet-source.ts";
+import {CanvasWidgetInvalid} from "./canvas-widget-source.ts";
 import { learnCanvasDiagram, learnCanvasApplet, learnCanvasHtmlWidget } from "./canvas-authoring-guide.ts";
 import { arrangeCanvasNotes, arrangeNotesInput } from "./canvas-layout.ts";
 import { searchCanvasNotes, searchInput } from "./canvas-note-search.ts";
@@ -1175,6 +1176,7 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     if (error instanceof CanvasPatchRequestConflict) return json({error:"Request ID conflict"},409);
     if (error instanceof CanvasPatchCommitUnknown) return json({error:"Commit outcome unknown",request_id:error.requestId,retry_same_request_only:true},503);
     if (error instanceof CanvasAppletInvalid) return json({error:"APPLET_SOURCE_INVALID",detail:error.message},400);
+    if (error instanceof CanvasWidgetInvalid) return json({error:"WIDGET_SOURCE_INVALID",detail:error.message},400);
     if (error instanceof CanvasInvalid) return json({ error: "Invalid canvas payload" }, 400);
     if(error instanceof TypedCatalogInvalid)return json({error:error.message},400);
     if(error instanceof TypedCatalogConflict)return json({error:error.message},409);

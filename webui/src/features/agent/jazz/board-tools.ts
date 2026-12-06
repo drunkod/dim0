@@ -51,6 +51,11 @@ function artifactFailure(error:unknown){
   throw error
 }
 
+function widgetFailure(error:unknown){
+  if(error instanceof JazzCanvasApiError&&error.code==="WIDGET_SOURCE_INVALID")return {error:error.message}
+  return artifactFailure(error)
+}
+
 /** Bind the turn to one verified board/layer. Every write awaits a server commit. */
 export function jazzBoardTools(boardId: string, rootId: string | null, writable: boolean, checkScope: () => void) {
   let workingFolder = rootId
@@ -87,7 +92,7 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name:"learn_generate_html_widget",
-      description:"Read legacy HTML widget styling and capability limits. Use learn_generate_applet and write_note(note_type=applet) for supported custom visuals.",
+      description:"Read legacy HTML widget styling and authoring guidance before explicitly requested raw HTML creation or editing an existing widget. Prefer declarative applets for new custom visuals.",
       parameters:z.object({}).strict(),
       keepFullResult:true,
       run:async()=>{
@@ -348,32 +353,38 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name: "write_note",
-      description: "Create an ordinary Markdown note, presentation frame (note_type=slide), or compiler-validated applet (note_type=applet; markdown contains JSX) with a supported type, fresh UUID, title, body and world coordinates. Omit parent_id for the working folder; use null for root. After an uncertain result read that ID before retrying.",
+      description: "Create an ordinary Markdown note, presentation frame (note_type=slide), compiler-validated applet (note_type=applet; markdown contains JSX), or legacy HTML widget (note_type=widget; markdown contains HTML, only when explicitly requested) with a supported type, fresh UUID, title, body and world coordinates. Omit parent_id for the working folder; use null for root. After an uncertain result read that ID before retrying.",
       parameters: z.object({ id: entityId, title: z.string().max(2000), markdown: z.string().max(16000),
-        x: z.number().finite(), y: z.number().finite(), note_type: z.enum([...markdownNoteTypes,"applet"]).optional(),
+        x: z.number().finite(), y: z.number().finite(), note_type: z.enum([...markdownNoteTypes,"applet","widget"]).optional(),
         parent_id: entityId.nullable().optional() }).strict(),
       run: async ({ parent_id, ...input }) => {
         checkScope()
-        return writeJazzNote(boardId, { ...input, parent_id: parent_id === undefined ? workingFolder : parent_id })
+        const command={ ...input, parent_id: parent_id === undefined ? workingFolder : parent_id }
+        if(input.note_type!=="widget")return writeJazzNote(boardId,command)
+        try{const result=await writeJazzNote(boardId,command);checkScope();return result}catch(error){checkScope();return widgetFailure(error)}
       },
     }),
     defineTool({
       name: "edit_note",
-      description: "Edit title, ordinary-note markdown body, or both atomically; validated applet_source must be the sole field. Read the current version and reuse the request ID for identical retries.",
+      description: "Edit title, ordinary-note markdown body, or both atomically; validated applet_source (applet only) or widget_source (legacy HTML widget only) must be the sole field. Read the current version and reuse the request ID for identical retries.",
       parameters: z.object({
         entity_id: entityId, expected_version: z.number().int().positive(),
         request_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
-        title: z.string().max(2000).optional(), markdown: z.string().max(16000).optional(), applet_source:z.string().max(16000).optional(),
-      }).strict().refine(args => args.applet_source !== undefined
+        title: z.string().max(2000).optional(), markdown: z.string().max(16000).optional(), applet_source:z.string().max(16000).optional(), widget_source:z.string().max(16000).optional(),
+      }).strict().refine(args => args.widget_source !== undefined
+        ? args.applet_source === undefined && args.title === undefined && args.markdown === undefined
+        : args.applet_source !== undefined
         ? args.title === undefined && args.markdown === undefined
         : args.title !== undefined || args.markdown !== undefined,
-        "Supply title, markdown, both ordinary-note fields, or applet_source alone"),
-      run: async ({ entity_id, expected_version, request_id, title, markdown, applet_source }) => {
+        "Supply title, markdown, both ordinary-note fields, applet_source alone, or widget_source alone"),
+      run: async ({ entity_id, expected_version, request_id, title, markdown, applet_source, widget_source }) => {
         checkScope()
-        const patch = applet_source !== undefined ? {applet_source}
+        const patch = widget_source !== undefined ? {widget_source}
+          : applet_source !== undefined ? {applet_source}
           : title !== undefined && markdown !== undefined ? {label_markdown:title,content_markdown:markdown}
           : title !== undefined ? {label_markdown:title} : {content_markdown:markdown!}
-        return patchJazzCanvasMarkdown(boardId, entity_id, expected_version, request_id,patch)
+        if(widget_source===undefined)return patchJazzCanvasMarkdown(boardId, entity_id, expected_version, request_id,patch)
+        try{const result=await patchJazzCanvasMarkdown(boardId,entity_id,expected_version,request_id,patch);checkScope();return result}catch(error){checkScope();return widgetFailure(error)}
       },
     }),
     defineTool({
