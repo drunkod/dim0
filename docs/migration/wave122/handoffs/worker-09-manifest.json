@@ -1,0 +1,21 @@
+{
+  "task_id": "wave122-09",
+  "base_revision": "060265764e1397a5cea86f07cb9276b04602eec5",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave120-local-fetch-route.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "eca758fac6d10493552e8ed0bd2666cf8121fc74d6fd96694daf090f8672d3fd",
+      "expected_sha256": "89eb9c664551315bd313791b1575b0955fbd482d1f0539cefdd5f5d658e1796d",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/device-local-search-relay.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "e8cacb82952e7c42f55a9e8081d0ba2f06c66b7d5e91b2faa9a02f4df43e4e30",
+      "expected_sha256": "2e232f9ecd5029893ec7c1100be70ee8e7e55997a191631202e8633f642e9b17",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

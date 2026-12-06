@@ -60,7 +60,7 @@ export function SettingsDialog({ trigger }: { trigger: React.ReactNode }) {
   const [section, setSection] = useState<SectionId>("general")
   const localJazz = useJazzLocalAgentMode()
   const catalog = useModelCatalog()
-  const { deviceResolutions,deviceRelayAvailable,devicePdfRelayAvailable,deviceFetchRelayAvailable,deviceCodeRelayAvailable } = useListAvailableServices()
+  const { deviceResolutions,deviceRelayAvailable,devicePdfRelayAvailable,deviceFetchRelayAvailable,deviceCodeRelayAvailable,devicePreviewRelayAvailable } = useListAvailableServices()
   const signedIn = useIsSignedIn() && !localJazz
   const byok = useByokStore()
   const resolutions = deviceResolutions ?? resolveAllServices(
@@ -87,7 +87,7 @@ export function SettingsDialog({ trigger }: { trigger: React.ReactNode }) {
           <div className="flex-1 overflow-y-auto p-5 scrollbar-thin">
             {section === "general" && <GeneralPane onNavigate={setSection} localJazz={localJazz} catalog={catalog} resolutions={resolutions} />}
             {section === "models" && <ProvidersPane />}
-            {section === "search" && <SearchPane signedIn={signedIn} deviceRelayAvailable={deviceRelayAvailable} deviceFetchRelayAvailable={deviceFetchRelayAvailable} />}
+            {section === "search" && <SearchPane signedIn={signedIn} deviceRelayAvailable={deviceRelayAvailable} deviceFetchRelayAvailable={deviceFetchRelayAvailable} devicePreviewRelayAvailable={devicePreviewRelayAvailable} />}
             {section === "code" && <CodePane signedIn={signedIn} deviceCodeRelayAvailable={deviceCodeRelayAvailable} />}
             {section === "documents" && <DocumentsPane signedIn={signedIn} devicePdfRelayAvailable={devicePdfRelayAvailable} />}
           </div>
@@ -273,7 +273,7 @@ function TrustToolRow({ tool, title, description }: { tool: ConfirmToolName; tit
  * greyed until you add a key below. The picked engine is the one the agent uses;
  * if none is picked the resolver takes the first available.
  */
-function SearchPane({ signedIn,deviceRelayAvailable,deviceFetchRelayAvailable }: { signedIn: boolean;deviceRelayAvailable:boolean;deviceFetchRelayAvailable:boolean }) {
+function SearchPane({ signedIn,deviceRelayAvailable,deviceFetchRelayAvailable,devicePreviewRelayAvailable }: { signedIn: boolean;deviceRelayAvailable:boolean;deviceFetchRelayAvailable:boolean;devicePreviewRelayAvailable:boolean }) {
   const localJazz = useJazzLocalAgentMode()
   const transport = { ...currentDeviceTransport(), online: useDeviceNetworkOnline() }
   const engine = useByokStore((s) => s.searchEngine)
@@ -298,7 +298,7 @@ function SearchPane({ signedIn,deviceRelayAvailable,deviceFetchRelayAvailable }:
 
   return (
     <div>
-      <PaneTitle title="Web search" hint={localJazz ? "Parallel works directly online. Tavily can use an explicitly enabled server-configured provider when signed in. Other keyed browser search is unavailable. URL fetch needs a separately enabled configured Tavily service." : "Pick a provider. Available ones use our keys; add your own key to enable another (relayed, never stored)."} />
+      <PaneTitle title="Web search" hint={localJazz ? "Parallel works directly online. Tavily can use an explicitly enabled server-configured provider when signed in. Other keyed browser search is unavailable. URL fetch and link preview each need a separately enabled configured Tavily service." : "Pick a provider. Available ones use our keys; add your own key to enable another (relayed, never stored)."} />
 
       <TrustToolRow
         tool="web_search"
@@ -311,6 +311,8 @@ function SearchPane({ signedIn,deviceRelayAvailable,deviceFetchRelayAvailable }:
         description="Skip the prompt when the assistant opens a URL. Only enable if you trust the pages your boards link to."
       />
 
+      {localJazz&&<TrustToolRow tool="preview_link" title="Always allow link previews" description="Skip the prompt before sending a URL to the configured preview provider." />}
+      {localJazz&&<p className="mb-3 text-xs text-muted-foreground" aria-label="Link preview availability">{devicePreviewRelayAvailable?"Link preview: Server-configured Tavily is available for this account.":"Link preview: Unavailable on this device."}</p>}
       {localJazz&&<p className="mb-3 text-xs text-muted-foreground" aria-label="URL fetch availability">{deviceFetchRelayAvailable?"URL fetch: Server-configured Tavily is available for this account.":"URL fetch: Unavailable on this device."}</p>}
       <div className="mb-4 overflow-hidden rounded-lg border border-border">
         {SEARCH_ENGINES.map((e) => {

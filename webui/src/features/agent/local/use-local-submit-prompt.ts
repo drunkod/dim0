@@ -410,6 +410,7 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
           ...(localConfiguredWeb?.search ? [localConfiguredWeb.search] : webSearch ? [makeWebSearchTool(webSearch)] : []),
           ...(localConfiguredCode ? [localConfiguredCode.tool] : code ? [makeCodeInterpreterTool(code)] : []),
           ...(localConfiguredWeb?.fetch ? [localConfiguredWeb.fetch] : fetchUrl ? [makeFetchTool(fetchUrl)] : []),
+          ...(localConfiguredWeb?.preview ? [localConfiguredWeb.preview] : []),
           ...(hasDocs && docIndex ? [makeDocSearchTool(docIndex)] : []),
         ]
         // When documents are attached, steer grounding + citation-by-title (titles

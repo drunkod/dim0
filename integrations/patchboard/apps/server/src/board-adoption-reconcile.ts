@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import {assertAdoptedAssistantTranscript} from "./assistant-chat-threads.ts";
 import {adoptionTranscriptVerification} from "@patchboard/jazz-schema/adoption-transcript";
-import { folderNestedAdoptionTailIds,isFolderDocumentCapture,assertFrozenFolderDocumentCapture } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
+import { folderNestedAdoptionTailIds,isFolderDocumentCapture,folderDocumentBodyTailIds } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import { WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { recordNoteRevision } from "./canvas-note-revisions.ts";
@@ -65,10 +65,14 @@ async function assertCapturedDocumentRows(reader:Pick<Db,"one"|"all">,boardId:st
       throw new CanvasConflict();
   }
 }
-export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInput){
+export type AdoptionTailFence={capturedSeq:number;snapshotHash:string};
+export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInput,tail?:AdoptionTailFence){
   const prepared=prepareBoardAdoptionSnapshot(input);
   if(!prepared.documents.length&&!prepared.transcript)throw new CanvasInvalid("Document or transcript capture is required");
   const {boardId,actorId,requestId,capturedSeq}=input;
+  const folderPdf=isFolderDocumentCapture(prepared.entities,prepared.documents);
+  if(tail&&(!folderPdf||!Number.isSafeInteger(tail.capturedSeq)||tail.capturedSeq<=capturedSeq||
+    !/^[a-f0-9]{64}$/.test(tail.snapshotHash)))throw new CanvasInvalid("Invalid folder PDF verification fence");
   const read=await db.serializableTransaction(async tx=>{
     await checkAccess(tx,boardId,actorId,false);
     const board=await tx.one(app.boards.where({id:boardId}));
@@ -77,11 +81,18 @@ export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInpu
     if(!receipt||receipt.boardId!==boardId||receipt.actorId!==actorId||receipt.requestId!==requestId||
       receipt.capturedSeq!==capturedSeq||receipt.fingerprint!==prepared.fingerprint)throw new CanvasConflict();
     await assertCapturedDocumentRows(tx,boardId,prepared.documents);
-    if(isFolderDocumentCapture(prepared.entities,prepared.documents)){
+    if(folderPdf){
       const rows=(await tx.all(app.canvasEntities.where({boardId,deleted:false}))).map(projectCanvasEntity);
-      const expected=prepared.entities.map(row=>({kind:row.kind,version:1,payload:normalize(row.payload,1)}));
       const actual=rows.map(row=>({kind:row.kind,version:row.version,payload:row.payload}));
-      if(snapshotDigest(actual)!==snapshotDigest(expected))throw new CanvasConflict();
+      let expectedHash=snapshotDigest(prepared.entities.map(row=>({kind:row.kind,version:1,payload:normalize(row.payload,1)})));
+      if(tail){
+        const tails=(await tx.all(app.canvasBatchReceipts.where({boardId,actorId}))).filter(r=>r.operation===operation).map(r=>receiptValue(r.committedEntities));
+        if(tails.some(r=>r.initialRequestId!==requestId))throw new CanvasConflict();
+        const latest=tails.sort((a,b)=>b.capturedSeq-a.capturedSeq)[0];
+        if(!latest||latest.capturedSeq!==tail.capturedSeq||latest.snapshotHash!==tail.snapshotHash)throw new CanvasConflict();
+        expectedHash=latest.snapshotHash;
+      }
+      if(snapshotDigest(actual)!==expectedHash)throw new CanvasConflict();
     }
     if(prepared.transcript)await assertAdoptedAssistantTranscript(tx,actorId,boardId,prepared.transcript);
     return {boardId,verified:true,documentCount:prepared.documents.length,...adoptionTranscriptVerification(prepared.transcript)};
@@ -114,7 +125,7 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
   if(baseline.some(entry=>!desiredById.has(entry.storageId)))throw new CanvasInvalid("Deletion is outside this reconciliation slice");
   let nestedNoteIds:string[]=[];
   if(isFolderDocumentCapture(initial.entities,initial.documents)){
-    try{assertFrozenFolderDocumentCapture(initial.entities,baseline,desired,initial.documents,input.initial.image!==undefined||input.initial.images!==undefined);}
+    try{nestedNoteIds=folderDocumentBodyTailIds(initial.entities,baseline,desired,initial.documents,input.initial.image!==undefined||input.initial.images!==undefined);}
     catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid folder PDF capture");}
   }else if(!assetBearing){
     if([...initial.entities,...desired,...baseline].some(entry=>!isSafeNote(entry))){

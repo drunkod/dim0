@@ -1,0 +1,14 @@
+{
+  "task_id": "wave122-03",
+  "base_revision": "060265764e1397a5cea86f07cb9276b04602eec5",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/src/board-adoption-reconcile.ts",
+      "operation": "replace",
+      "baseline_sha256": "8ccd8ede7f113d88273d54bf7d361c75cf30f249ec850e27ae5acc17f5b283bd",
+      "expected_sha256": "1f3b92254ec5ccec72dc940f4117189ab3751abc2ad210badc60ea6cc4e657d8",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

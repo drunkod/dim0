@@ -21,3 +21,9 @@ export function localConfiguredSearchFence(request:Request,scope:{subjectId:stri
   if(execution&&!isManagedRunId(request.headers.get("x-run-id")))return 400;
   return null;
 }
+
+/** Independent default-off short preview admission. A fetch/search opt-in
+ * alone never grants local preview, and no caller key is accepted. */
+export function localConfiguredPreviewAvailable(env:Record<string,string|undefined>=process.env):boolean{
+  return env.SASH_AI_LOCAL_TAVILY_PREVIEW==="1"&&webServiceCapabilities(env).preview;
+}

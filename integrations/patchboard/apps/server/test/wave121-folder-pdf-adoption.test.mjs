@@ -69,7 +69,7 @@ test("Wave121 immutable folder PDF capture is atomic, replayable and receipt-bou
     assert.deepEqual(await rows(),before);assert.deepEqual(await read(),original);
     const previous=before.map(({kind,version,payload})=>({kind,version,payload}));
     const tail={initial:input,previousCapturedSeq:5,previous,capturedSeq:6,requestId:"unchanged-folder-pdf-tail",entities};
-    for(const changed of [patch(docId,{parentId:outer}),patch(ordinary,{content:{markdown:"changed"}}),patch(inner,{label:{markdown:"changed"}})]){
+    for(const changed of [patch(docId,{parentId:outer}),patch(ordinary,{label:{markdown:"changed"}}),patch(inner,{label:{markdown:"changed"}})]){
       await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...tail,entities:changed}),CanvasInvalid);
     }
     const changedChunks=[documents[0].chunks[0],{...documents[0].chunks[1],text:"Independent stale document"}];
@@ -90,6 +90,47 @@ test("Wave121 immutable folder PDF capture is atomic, replayable and receipt-bou
     assert.deepEqual(await rows(),before);assert.deepEqual(await read(),original);
     assert.deepEqual(await searchCanvasDocuments(server.db,boardId,viewerId,{query:"lighthouse"}),hit);
     assert.deepEqual(await verifyAdoptedDocumentCapture(server.db,input),{boardId,verified:true,documentCount:1});
+    const edited={...tail,previousCapturedSeq:6,capturedSeq:7,requestId:"folder-pdf-one-body",entities:patch(ordinary,{content:{markdown:"Edited during Enable Sync"}})};
+    const noteBefore=before.find(r=>r.id===ordinary);
+    const receipts=()=>server.db.all(app.canvasBatchReceipts.where({boardId}));
+    const originalReceipts=await receipts();
+    await server.db.update(app.canvasDocumentTexts,docId,{chunks:changedChunks}).wait({tier:"global"});
+    const staleDoc=await read();
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,edited),CanvasConflict);
+    assert.deepEqual(await rows(),before);assert.deepEqual(await read(),staleDoc);assert.deepEqual(await receipts(),originalReceipts);
+    await server.db.update(app.canvasDocumentTexts,docId,{chunks:original.chunks}).wait({tier:"global"});
+    await server.db.update(app.canvasEntities,ordinary,{payload:{...noteBefore.payload,version:2,content:{markdown:"Independent body"}},version:2}).wait({tier:"global"});
+    const staleNote=await rows();
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,edited),CanvasConflict);
+    assert.deepEqual(await rows(),staleNote);assert.deepEqual(await read(),original);assert.deepEqual(await receipts(),originalReceipts);
+    await server.db.update(app.canvasEntities,ordinary,{payload:noteBefore.payload,version:1}).wait({tier:"global"});
+    await server.db.update(app.canvasEntities,inner,{payload:{...before.find(r=>r.id===inner).payload,version:2,parentId:null},version:2}).wait({tier:"global"});
+    const staleParent=await rows();
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,edited),CanvasConflict);
+    assert.deepEqual(await rows(),staleParent);assert.deepEqual(await receipts(),originalReceipts);
+    await server.db.update(app.canvasEntities,inner,{payload:before.find(r=>r.id===inner).payload,version:1}).wait({tier:"global"});
+    const committed=await reconcileBoardAdoptionTail(server.db,edited);
+    assert.equal(committed.capturedSeq,7);assert.equal(committed.replayed,false);
+    const after=await rows(),changed=after.find(r=>r.id===ordinary);
+    assert.equal(changed.version,2);assert.deepEqual(changed.payload,{...noteBefore.payload,version:2,content:{markdown:"Edited during Enable Sync"}});
+    assert.deepEqual(after.filter(r=>r.id!==ordinary),before.filter(r=>r.id!==ordinary));
+    assert.deepEqual(await read(),original);assert.equal((await receipts()).length,originalReceipts.length+1);
+    const fence={capturedSeq:committed.capturedSeq,snapshotHash:committed.snapshotHash};
+    await assert.rejects(()=>verifyAdoptedDocumentCapture(server.db,input),CanvasConflict);
+    await assert.rejects(()=>verifyAdoptedDocumentCapture(server.db,input,{...fence,snapshotHash:"0".repeat(64)}),CanvasConflict);
+    await assert.rejects(()=>verifyAdoptedDocumentCapture(server.db,input,{...fence,capturedSeq:6}),CanvasConflict);
+    assert.deepEqual(await verifyAdoptedDocumentCapture(server.db,input,fence),{boardId,verified:true,documentCount:1});
+    await server.close();server=await open();
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,edited),{...committed,replayed:true});
+    assert.deepEqual(await rows(),after);assert.deepEqual(await read(),original);
+    assert.deepEqual(await searchCanvasDocuments(server.db,boardId,viewerId,{query:"lighthouse"}),hit);
+    assert.deepEqual(await verifyAdoptedDocumentCapture(server.db,input,fence),{boardId,verified:true,documentCount:1});
+    await server.db.update(app.canvasDocumentTexts,docId,{chunks:changedChunks}).wait({tier:"global"});
+    await assert.rejects(()=>verifyAdoptedDocumentCapture(server.db,input,fence),CanvasConflict);
+    await server.db.update(app.canvasDocumentTexts,docId,{chunks:original.chunks}).wait({tier:"global"});
+    await server.db.update(app.canvasEntities,ordinary,{payload:{...changed.payload,version:3,content:{markdown:"Remote newer body"}},version:3}).wait({tier:"global"});
+    await assert.rejects(()=>verifyAdoptedDocumentCapture(server.db,input,fence),CanvasConflict);
+    console.log("WAVE122_FOLDER_PDF_BODY_PASS",JSON.stringify({noteVersion:2,documentVersion:1,exactReplay:true,stalePageRejected:true,staleParentRejected:true,staleNoteRejected:true,finalFence:true,page:2}));
     console.log("WAVE121_FOLDER_PDF_ADOPTION_PASS",JSON.stringify({nestedParent:true,exactReplay:true,stalePageRejected:true,staleParentRejected:true,zeroMalformedWrites:true,sequenceOnly:true,page:2}));
   }finally{await server.close();await rm(path,{recursive:true,force:true})}
 });

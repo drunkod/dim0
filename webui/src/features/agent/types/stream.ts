@@ -122,6 +122,7 @@ export type ToolName =
   | "web_collector"
   | "synthesizer"
   | "fetch"
+  | "preview_link"
   | "doc_search"
   | "raw_message"
   | "image_description"
@@ -153,6 +154,7 @@ export const ToolNameDescription: Record<ToolName, string> = {
   web_collector: "Collect web content",
   synthesizer: "Synthesize response",
   fetch: "Fetch and analyze web page content",
+  preview_link: "Preview link",
   doc_search: "Search uploaded documents",
   raw_message: "Reasoning",
   image_description: "Describe image",
@@ -179,6 +181,7 @@ export const ToolNameIcon: Record<ToolName, AppIconComponent> = {
   web_collector: WebCollectorIcon,
   synthesizer: NoteIcon,
   fetch: BrowserSearchIcon,
+  preview_link: BrowserSearchIcon,
   code_interpreter: ToolCodeIcon,
   write_note: WriteNoteToolIcon,
   create_note: CreateNoteIcon,

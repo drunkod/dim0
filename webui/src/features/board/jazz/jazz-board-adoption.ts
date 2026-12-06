@@ -5,7 +5,7 @@ import type { NoteNodeData } from "../harness/convert/note-to-node"
 type CanvasPayload=Record<string,unknown>
 import { nodeToNote } from "../harness/convert/node-to-note"
 import { edgeToLink } from "../harness/convert/edge-to-link"
-import { folderNestedAdoptionTailIds,isFolderDocumentCapture,assertFrozenFolderDocumentCapture } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
+import { folderNestedAdoptionTailIds,isFolderDocumentCapture,assertFrozenFolderDocumentCapture,folderDocumentBodyTailIds } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
 
 export type JazzAdoptionCommand = {
   boardId: string
@@ -107,7 +107,7 @@ export function validateProtectedAdoptionTail(
 ): void {
   const images = adoptionCommandImages(initial)
   if(isFolderDocumentCapture(initial.entities,initial.documents??[])){
-    assertFrozenFolderDocumentCapture(initial.entities,previous,entities,initial.documents??[],images.length>0)
+    folderDocumentBodyTailIds(initial.entities,previous,entities,initial.documents??[],images.length>0)
     return
   }
   if (initial.documents === undefined && images.length === 0) {

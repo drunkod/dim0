@@ -163,7 +163,7 @@ export const collectSourceUrls = (events: AgentEvent[]): string[] => {
     if (ev.toolName === "web_search") {
       const results = (ev.result as { results?: { url?: unknown }[] } | undefined)?.results
       for (const r of results ?? []) add(r.url)
-    } else if (ev.toolName === "fetch") {
+    } else if (ev.toolName === "fetch" || ev.toolName === "preview_link") {
       add((ev.result as { url?: unknown } | undefined)?.url)
     }
   }

@@ -1,0 +1,38 @@
+{
+  "candidateBase": "060265764e1397a5cea86f07cb9276b04602eec5",
+  "testExitCodes": {
+    "server-typecheck": 0,
+    "server": 0,
+    "focused": 0,
+    "app-typecheck": 0,
+    "lint": 0
+  },
+  "frontend": {
+    "passed": 275,
+    "total": 275,
+    "files": 18
+  },
+  "server": {
+    "passed": 35,
+    "total": 35,
+    "markers": [
+      "WAVE117_PAGED_ADOPTION_PASS {",
+      "WAVE115_LOCAL_SEARCH_ROUTE_PASS { providerCalls: 2, deniedDispatches: 0 }",
+      "WAVE122_LOCAL_PREVIEW_ROUTE_PASS {\"deniedDispatches\":0,\"independentOptIn\":true,\"success\":1,\"quota\":429,\"lateActorRejected\":true}",
+      "WAVE120_LOCAL_FETCH_ROUTE_PASS {\"providerCalls\":2,\"deniedDispatches\":0,\"independentOptIn\":true,\"quota\":429}",
+      "WAVE120_ATOMIC_TRANSCRIPT_BATCH_PASS {\"zeroMalformedWrites\":true,\"thirdThreadCollisionAtomic\":true,\"exactReplay\":true,\"originalIds\":true,\"canonicalFollowUp\":true,\"staleRejected\":true,\"missingThirdRejected\":true,\"firstTwoThreadsUnchanged\":true,\"privateViewerDenied\":true,\"pdfPage\":2}",
+      "WAVE122_FOLDER_PDF_BODY_PASS {\"noteVersion\":2,\"documentVersion\":1,\"exactReplay\":true,\"stalePageRejected\":true,\"staleParentRejected\":true,\"staleNoteRejected\":true,\"finalFence\":true,\"page\":2}",
+      "WAVE121_FOLDER_PDF_ADOPTION_PASS {\"nestedParent\":true,\"exactReplay\":true,\"stalePageRejected\":true,\"staleParentRejected\":true,\"zeroMalformedWrites\":true,\"sequenceOnly\":true,\"page\":2}"
+    ]
+  },
+  "installedBrowserQualifiedForScopedCombinedJourney": false,
+  "installedBrowserAttempts": [],
+  "blockedSlots": [
+    6,
+    10
+  ],
+  "blocker": "Remote tool rejected the browser-fixture packet preparation and dispatch request. No fixture files or worker completion were observed for slots 6 and 10. No installed journey was executed.",
+  "liveTavilyExecuted": false,
+  "liveOCRExecuted": false,
+  "mainAtEvidenceCapture": "fe81aa49915443f41953ff8c526023967ad5dc5d"
+}

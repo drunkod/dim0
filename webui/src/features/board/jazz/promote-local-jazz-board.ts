@@ -49,9 +49,9 @@ async function assertAccount(identity:JazzIdentity){
   const current=await currentJazzIdentity()
   if(!current||current.id!==identity.id||current.accountId!==identity.accountId)throw new Error("Account changed during adoption. Sign in to the original account to retry.")
 }
-async function post<T>(path:string,command:unknown):Promise<T>{
+async function post<T>(path:string,command:unknown,headers:Record<string,string>={}):Promise<T>{
   const response=await fetch("/patchboard-private/api/boards/adopt"+path,{method:"POST",credentials:"same-origin",cache:"no-store",
-    headers:{"content-type":"application/json"},body:JSON.stringify(command)})
+    headers:{"content-type":"application/json",...headers},body:JSON.stringify(command)})
   if(!response.ok){
     if(response.status===402)throw new Error("Synced-board limit reached. Your local board and pending sync are retained.")
     if(response.status===403||response.status===409)
@@ -157,7 +157,13 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
         // document edit. Compare exact canonical sidecars even without a tail;
         // never switch local authority merely because the old receipt matches.
         if(active.initial.documents?.length||active.initial.transcript){
-          const verified=await post<{boardId:string;verified:boolean;documentCount:number;threadId?:string;threadIds?:string[]}>(active.initial.transcript?"/verify-capture":"/verify-documents",active.initial)
+          // A folder PDF tail has an authenticated canonical baseline different
+          // from its initial receipt. Bind the read-only verifier to the exact
+          // acknowledged sequence/hash; no-tail and existing root PDF wire
+          // requests remain byte-for-byte unchanged.
+          const tailHeaders:Record<string,string>=isFolderDocumentCapture(active.initial.entities,active.initial.documents??[])&&active.acknowledgedSeq>active.initial.capturedSeq?
+            {"x-adoption-captured-seq":String(active.acknowledgedSeq),"x-adoption-snapshot-hash":await adoptionSnapshotHash(active.baseline)}:{}
+          const verified=await post<{boardId:string;verified:boolean;documentCount:number;threadId?:string;threadIds?:string[]}>(active.initial.transcript?"/verify-capture":"/verify-documents",active.initial,tailHeaders)
           const expected=adoptionTranscriptVerification(active.initial.transcript)
           if(verified.boardId!==boardId||verified.verified!==true||verified.documentCount!==(active.initial.documents?.length??0)||verified.threadId!==expected.threadId||
             stableAdoptionTranscript(verified.threadIds)!==stableAdoptionTranscript(expected.threadIds))
