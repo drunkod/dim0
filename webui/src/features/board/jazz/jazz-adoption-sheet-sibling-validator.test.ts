@@ -67,7 +67,8 @@ it("rejects aliases, missing and changed links, extra records, illegal body and 
     expect(()=>check(malformed,versions(malformed),malformed)).toThrow(/reconciliation slice/)
   }
   const four=[...first,node(other,root)]
-  expect(()=>check(four,versions(four),four)).toThrow(/reconciliation slice/)
+  const five=[...four,node("55555555555545558555555555555555",root)]
+  expect(()=>check(five,versions(five),five)).toThrow(/reconciliation slice/)
   expect(()=>check(four)).toThrow(/reconciliation slice/)
   expect(()=>check(first.slice(0,2))).toThrow(/reconciliation slice/)
 })

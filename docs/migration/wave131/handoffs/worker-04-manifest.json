@@ -1,0 +1,28 @@
+{
+  "task_id": "wave131-04",
+  "base_revision": "adfbe91827337a9724be7754ce306ffcb98983ff",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave131-sheet-tree-fixture.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "a427b620de4dda8e120cd90925ffc25bfa62a123edcf1fef898d8d31f7955c44",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave131-sheet-tree-stale.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "7fe0fa8b5d74374583b2ee2826e308ad63d14cd3a17407578b52ddf58d04e3c6",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/src/board-adoption-reconcile.ts",
+      "operation": "replace",
+      "baseline_sha256": "a3e93b870519f7f3de63b197d5d3b6c342e06932bb5c8132540ac5c610e6ea05",
+      "expected_sha256": "52a6adcf887d059add6feb50214456d51f09184d30df29dc1bb2780ededa0ff6",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

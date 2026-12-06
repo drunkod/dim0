@@ -1,0 +1,2286 @@
+{
+  "boardId": "890898da-f59a-4026-aa11-722c836b467c",
+  "root": "4ff38f2495f44acea39acc21f4a320dd",
+  "middle": "01e72d78d260494787d28142ba68ed4f",
+  "branch": "7cffc61b3a7741b4972a2176092bf2a3",
+  "leaf": "c2e3f8d894454c5aa2ec2d8294b8e7ef",
+  "initial": {
+    "boardId": "890898da-f59a-4026-aa11-722c836b467c",
+    "actorId": "ca0c1249-105e-420a-a6c1-cb11734f9f42",
+    "title": "Wave131 local mixed-depth Sheets",
+    "requestId": "1b1956f2-9857-4b3d-8264-9492b6657680",
+    "capturedSeq": 11,
+    "entities": [
+      {
+        "kind": "node",
+        "payload": {
+          "id": "4ff38f2495f44acea39acc21f4a320dd",
+          "type": "note",
+          "version": 1,
+          "createdAt": "2026-12-06T06:06:21.859Z",
+          "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+          "minWidth": 440,
+          "minHeight": 440,
+          "roughSeed": 618750271,
+          "content": {
+            "markdown": "\n:::page 7cffc61b3a7741b4972a2176092bf2a3\nUntitled\n:::\n\nWave131 immutable root Sheet\n\n:::page 01e72d78d260494787d28142ba68ed4f\nUntitled\n:::"
+          },
+          "style": {
+            "type": "sheet",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#00000000",
+            "roughness": 0,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "left",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 350,
+                "y": 250
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 370,
+                "height": 270
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            }
+          }
+        }
+      },
+      {
+        "kind": "node",
+        "payload": {
+          "id": "01e72d78d260494787d28142ba68ed4f",
+          "type": "note",
+          "version": 1,
+          "createdAt": "2026-12-06T06:06:26.035Z",
+          "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+          "minWidth": 440,
+          "minHeight": 440,
+          "roughSeed": 2546871660,
+          "label": {
+            "markdown": "Untitled"
+          },
+          "content": {
+            "markdown": "Wave131 untouched sibling body"
+          },
+          "style": {
+            "type": "sheet",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#00000000",
+            "roughness": 0,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "left",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 440,
+                "height": 440
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            }
+          },
+          "sheetParentId": "4ff38f2495f44acea39acc21f4a320dd"
+        }
+      },
+      {
+        "kind": "node",
+        "payload": {
+          "id": "7cffc61b3a7741b4972a2176092bf2a3",
+          "type": "note",
+          "version": 1,
+          "createdAt": "2026-12-06T06:06:29.577Z",
+          "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+          "minWidth": 440,
+          "minHeight": 440,
+          "roughSeed": 2637758959,
+          "label": {
+            "markdown": "Untitled"
+          },
+          "content": {
+            "markdown": "\n:::page c2e3f8d894454c5aa2ec2d8294b8e7ef\nUntitled\n:::\n\nWave131 immutable branch Sheet"
+          },
+          "style": {
+            "type": "sheet",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#00000000",
+            "roughness": 0,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "left",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 440,
+                "height": 440
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            }
+          },
+          "sheetParentId": "4ff38f2495f44acea39acc21f4a320dd"
+        }
+      },
+      {
+        "kind": "node",
+        "payload": {
+          "id": "c2e3f8d894454c5aa2ec2d8294b8e7ef",
+          "type": "note",
+          "version": 1,
+          "createdAt": "2026-12-06T06:06:33.855Z",
+          "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+          "minWidth": 440,
+          "minHeight": 440,
+          "roughSeed": 1298216345,
+          "label": {
+            "markdown": "Untitled"
+          },
+          "content": {
+            "markdown": "Wave131 existing local leaf"
+          },
+          "style": {
+            "type": "sheet",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#00000000",
+            "roughness": 0,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "left",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 440,
+                "height": 440
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            }
+          },
+          "sheetParentId": "7cffc61b3a7741b4972a2176092bf2a3"
+        }
+      }
+    ]
+  },
+  "initialReceipt": {
+    "boardId": "890898da-f59a-4026-aa11-722c836b467c",
+    "adopted": true,
+    "replayed": false,
+    "capturedSeq": 11,
+    "entityCount": 4
+  },
+  "tail": {
+    "initial": {
+      "boardId": "890898da-f59a-4026-aa11-722c836b467c",
+      "actorId": "ca0c1249-105e-420a-a6c1-cb11734f9f42",
+      "title": "Wave131 local mixed-depth Sheets",
+      "requestId": "1b1956f2-9857-4b3d-8264-9492b6657680",
+      "capturedSeq": 11,
+      "entities": [
+        {
+          "kind": "node",
+          "payload": {
+            "id": "4ff38f2495f44acea39acc21f4a320dd",
+            "type": "note",
+            "version": 1,
+            "createdAt": "2026-12-06T06:06:21.859Z",
+            "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+            "minWidth": 440,
+            "minHeight": 440,
+            "roughSeed": 618750271,
+            "content": {
+              "markdown": "\n:::page 7cffc61b3a7741b4972a2176092bf2a3\nUntitled\n:::\n\nWave131 immutable root Sheet\n\n:::page 01e72d78d260494787d28142ba68ed4f\nUntitled\n:::"
+            },
+            "style": {
+              "type": "sheet",
+              "angle": 0,
+              "groupIds": [],
+              "fillStyle": "solid",
+              "strokeColor": "#00000000",
+              "strokeWidth": 2,
+              "strokeStyle": "solid",
+              "backgroundColor": "#00000000",
+              "roughness": 0,
+              "roundness": 0,
+              "opacity": 100,
+              "fontFamily": "handwriting",
+              "fontSize": "M",
+              "textAlign": "left",
+              "textColor": "#000000",
+              "textStyle": "normal"
+            },
+            "properties": {
+              "nodePosition": {
+                "type": "position",
+                "position": {
+                  "x": 350,
+                  "y": 250
+                }
+              },
+              "nodeSize": {
+                "type": "size",
+                "size": {
+                  "width": 370,
+                  "height": 270
+                }
+              },
+              "nodeZIndex": {
+                "type": "number",
+                "number": 0
+              },
+              "emoji": {
+                "type": "icon",
+                "icon": {
+                  "type": "emoji",
+                  "emoji": ""
+                }
+              },
+              "pinned": {
+                "type": "boolean",
+                "boolean": false
+              },
+              "listOrder": {
+                "type": "number",
+                "number": 0
+              },
+              "url": {
+                "type": "url"
+              },
+              "imageUrl": {
+                "type": "image"
+              },
+              "iconData": {
+                "type": "icon"
+              },
+              "slideName": {
+                "type": "text"
+              },
+              "slideNumber": {
+                "type": "number"
+              },
+              "programmingLanguage": {
+                "type": "text",
+                "text": "python"
+              }
+            }
+          }
+        },
+        {
+          "kind": "node",
+          "payload": {
+            "id": "01e72d78d260494787d28142ba68ed4f",
+            "type": "note",
+            "version": 1,
+            "createdAt": "2026-12-06T06:06:26.035Z",
+            "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+            "minWidth": 440,
+            "minHeight": 440,
+            "roughSeed": 2546871660,
+            "label": {
+              "markdown": "Untitled"
+            },
+            "content": {
+              "markdown": "Wave131 untouched sibling body"
+            },
+            "style": {
+              "type": "sheet",
+              "angle": 0,
+              "groupIds": [],
+              "fillStyle": "solid",
+              "strokeColor": "#00000000",
+              "strokeWidth": 2,
+              "strokeStyle": "solid",
+              "backgroundColor": "#00000000",
+              "roughness": 0,
+              "roundness": 0,
+              "opacity": 100,
+              "fontFamily": "handwriting",
+              "fontSize": "M",
+              "textAlign": "left",
+              "textColor": "#000000",
+              "textStyle": "normal"
+            },
+            "properties": {
+              "nodePosition": {
+                "type": "position",
+                "position": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "nodeSize": {
+                "type": "size",
+                "size": {
+                  "width": 440,
+                  "height": 440
+                }
+              },
+              "nodeZIndex": {
+                "type": "number",
+                "number": 0
+              },
+              "emoji": {
+                "type": "icon",
+                "icon": {
+                  "type": "emoji",
+                  "emoji": ""
+                }
+              },
+              "pinned": {
+                "type": "boolean",
+                "boolean": false
+              },
+              "listOrder": {
+                "type": "number",
+                "number": 0
+              },
+              "url": {
+                "type": "url"
+              },
+              "imageUrl": {
+                "type": "image"
+              },
+              "iconData": {
+                "type": "icon"
+              },
+              "slideName": {
+                "type": "text"
+              },
+              "slideNumber": {
+                "type": "number"
+              },
+              "programmingLanguage": {
+                "type": "text",
+                "text": "python"
+              }
+            },
+            "sheetParentId": "4ff38f2495f44acea39acc21f4a320dd"
+          }
+        },
+        {
+          "kind": "node",
+          "payload": {
+            "id": "7cffc61b3a7741b4972a2176092bf2a3",
+            "type": "note",
+            "version": 1,
+            "createdAt": "2026-12-06T06:06:29.577Z",
+            "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+            "minWidth": 440,
+            "minHeight": 440,
+            "roughSeed": 2637758959,
+            "label": {
+              "markdown": "Untitled"
+            },
+            "content": {
+              "markdown": "\n:::page c2e3f8d894454c5aa2ec2d8294b8e7ef\nUntitled\n:::\n\nWave131 immutable branch Sheet"
+            },
+            "style": {
+              "type": "sheet",
+              "angle": 0,
+              "groupIds": [],
+              "fillStyle": "solid",
+              "strokeColor": "#00000000",
+              "strokeWidth": 2,
+              "strokeStyle": "solid",
+              "backgroundColor": "#00000000",
+              "roughness": 0,
+              "roundness": 0,
+              "opacity": 100,
+              "fontFamily": "handwriting",
+              "fontSize": "M",
+              "textAlign": "left",
+              "textColor": "#000000",
+              "textStyle": "normal"
+            },
+            "properties": {
+              "nodePosition": {
+                "type": "position",
+                "position": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "nodeSize": {
+                "type": "size",
+                "size": {
+                  "width": 440,
+                  "height": 440
+                }
+              },
+              "nodeZIndex": {
+                "type": "number",
+                "number": 0
+              },
+              "emoji": {
+                "type": "icon",
+                "icon": {
+                  "type": "emoji",
+                  "emoji": ""
+                }
+              },
+              "pinned": {
+                "type": "boolean",
+                "boolean": false
+              },
+              "listOrder": {
+                "type": "number",
+                "number": 0
+              },
+              "url": {
+                "type": "url"
+              },
+              "imageUrl": {
+                "type": "image"
+              },
+              "iconData": {
+                "type": "icon"
+              },
+              "slideName": {
+                "type": "text"
+              },
+              "slideNumber": {
+                "type": "number"
+              },
+              "programmingLanguage": {
+                "type": "text",
+                "text": "python"
+              }
+            },
+            "sheetParentId": "4ff38f2495f44acea39acc21f4a320dd"
+          }
+        },
+        {
+          "kind": "node",
+          "payload": {
+            "id": "c2e3f8d894454c5aa2ec2d8294b8e7ef",
+            "type": "note",
+            "version": 1,
+            "createdAt": "2026-12-06T06:06:33.855Z",
+            "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+            "minWidth": 440,
+            "minHeight": 440,
+            "roughSeed": 1298216345,
+            "label": {
+              "markdown": "Untitled"
+            },
+            "content": {
+              "markdown": "Wave131 existing local leaf"
+            },
+            "style": {
+              "type": "sheet",
+              "angle": 0,
+              "groupIds": [],
+              "fillStyle": "solid",
+              "strokeColor": "#00000000",
+              "strokeWidth": 2,
+              "strokeStyle": "solid",
+              "backgroundColor": "#00000000",
+              "roughness": 0,
+              "roundness": 0,
+              "opacity": 100,
+              "fontFamily": "handwriting",
+              "fontSize": "M",
+              "textAlign": "left",
+              "textColor": "#000000",
+              "textStyle": "normal"
+            },
+            "properties": {
+              "nodePosition": {
+                "type": "position",
+                "position": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "nodeSize": {
+                "type": "size",
+                "size": {
+                  "width": 440,
+                  "height": 440
+                }
+              },
+              "nodeZIndex": {
+                "type": "number",
+                "number": 0
+              },
+              "emoji": {
+                "type": "icon",
+                "icon": {
+                  "type": "emoji",
+                  "emoji": ""
+                }
+              },
+              "pinned": {
+                "type": "boolean",
+                "boolean": false
+              },
+              "listOrder": {
+                "type": "number",
+                "number": 0
+              },
+              "url": {
+                "type": "url"
+              },
+              "imageUrl": {
+                "type": "image"
+              },
+              "iconData": {
+                "type": "icon"
+              },
+              "slideName": {
+                "type": "text"
+              },
+              "slideNumber": {
+                "type": "number"
+              },
+              "programmingLanguage": {
+                "type": "text",
+                "text": "python"
+              }
+            },
+            "sheetParentId": "7cffc61b3a7741b4972a2176092bf2a3"
+          }
+        }
+      ]
+    },
+    "previousCapturedSeq": 11,
+    "previous": [
+      {
+        "kind": "node",
+        "payload": {
+          "id": "4ff38f2495f44acea39acc21f4a320dd",
+          "type": "note",
+          "version": 1,
+          "createdAt": "2026-12-06T06:06:21.859Z",
+          "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+          "minWidth": 440,
+          "minHeight": 440,
+          "roughSeed": 618750271,
+          "content": {
+            "markdown": "\n:::page 7cffc61b3a7741b4972a2176092bf2a3\nUntitled\n:::\n\nWave131 immutable root Sheet\n\n:::page 01e72d78d260494787d28142ba68ed4f\nUntitled\n:::"
+          },
+          "style": {
+            "type": "sheet",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#00000000",
+            "roughness": 0,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "left",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 350,
+                "y": 250
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 370,
+                "height": 270
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            }
+          }
+        },
+        "version": 1
+      },
+      {
+        "kind": "node",
+        "payload": {
+          "id": "01e72d78d260494787d28142ba68ed4f",
+          "type": "note",
+          "version": 1,
+          "createdAt": "2026-12-06T06:06:26.035Z",
+          "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+          "minWidth": 440,
+          "minHeight": 440,
+          "roughSeed": 2546871660,
+          "label": {
+            "markdown": "Untitled"
+          },
+          "content": {
+            "markdown": "Wave131 untouched sibling body"
+          },
+          "style": {
+            "type": "sheet",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#00000000",
+            "roughness": 0,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "left",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 440,
+                "height": 440
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            }
+          },
+          "sheetParentId": "4ff38f2495f44acea39acc21f4a320dd"
+        },
+        "version": 1
+      },
+      {
+        "kind": "node",
+        "payload": {
+          "id": "7cffc61b3a7741b4972a2176092bf2a3",
+          "type": "note",
+          "version": 1,
+          "createdAt": "2026-12-06T06:06:29.577Z",
+          "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+          "minWidth": 440,
+          "minHeight": 440,
+          "roughSeed": 2637758959,
+          "label": {
+            "markdown": "Untitled"
+          },
+          "content": {
+            "markdown": "\n:::page c2e3f8d894454c5aa2ec2d8294b8e7ef\nUntitled\n:::\n\nWave131 immutable branch Sheet"
+          },
+          "style": {
+            "type": "sheet",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#00000000",
+            "roughness": 0,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "left",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 440,
+                "height": 440
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            }
+          },
+          "sheetParentId": "4ff38f2495f44acea39acc21f4a320dd"
+        },
+        "version": 1
+      },
+      {
+        "kind": "node",
+        "payload": {
+          "id": "c2e3f8d894454c5aa2ec2d8294b8e7ef",
+          "type": "note",
+          "version": 1,
+          "createdAt": "2026-12-06T06:06:33.855Z",
+          "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+          "minWidth": 440,
+          "minHeight": 440,
+          "roughSeed": 1298216345,
+          "label": {
+            "markdown": "Untitled"
+          },
+          "content": {
+            "markdown": "Wave131 existing local leaf"
+          },
+          "style": {
+            "type": "sheet",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#00000000",
+            "roughness": 0,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "left",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 440,
+                "height": 440
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            }
+          },
+          "sheetParentId": "7cffc61b3a7741b4972a2176092bf2a3"
+        },
+        "version": 1
+      }
+    ],
+    "capturedSeq": 12,
+    "requestId": "6e167e0a-df07-40a8-be35-8cb429173ecb",
+    "entities": [
+      {
+        "kind": "node",
+        "payload": {
+          "id": "4ff38f2495f44acea39acc21f4a320dd",
+          "type": "note",
+          "version": 1,
+          "createdAt": "2026-12-06T06:06:21.859Z",
+          "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+          "minWidth": 440,
+          "minHeight": 440,
+          "roughSeed": 618750271,
+          "content": {
+            "markdown": "\n:::page 7cffc61b3a7741b4972a2176092bf2a3\nUntitled\n:::\n\nWave131 immutable root Sheet\n\n:::page 01e72d78d260494787d28142ba68ed4f\nUntitled\n:::"
+          },
+          "style": {
+            "type": "sheet",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#00000000",
+            "roughness": 0,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "left",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 350,
+                "y": 250
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 370,
+                "height": 270
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            }
+          }
+        }
+      },
+      {
+        "kind": "node",
+        "payload": {
+          "id": "01e72d78d260494787d28142ba68ed4f",
+          "type": "note",
+          "version": 1,
+          "createdAt": "2026-12-06T06:06:26.035Z",
+          "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+          "minWidth": 440,
+          "minHeight": 440,
+          "roughSeed": 2546871660,
+          "label": {
+            "markdown": "Untitled"
+          },
+          "content": {
+            "markdown": "Wave131 untouched sibling body"
+          },
+          "style": {
+            "type": "sheet",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#00000000",
+            "roughness": 0,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "left",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 440,
+                "height": 440
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            }
+          },
+          "sheetParentId": "4ff38f2495f44acea39acc21f4a320dd"
+        }
+      },
+      {
+        "kind": "node",
+        "payload": {
+          "id": "7cffc61b3a7741b4972a2176092bf2a3",
+          "type": "note",
+          "version": 1,
+          "createdAt": "2026-12-06T06:06:29.577Z",
+          "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+          "minWidth": 440,
+          "minHeight": 440,
+          "roughSeed": 2637758959,
+          "label": {
+            "markdown": "Untitled"
+          },
+          "content": {
+            "markdown": "\n:::page c2e3f8d894454c5aa2ec2d8294b8e7ef\nUntitled\n:::\n\nWave131 immutable branch Sheet"
+          },
+          "style": {
+            "type": "sheet",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#00000000",
+            "roughness": 0,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "left",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 440,
+                "height": 440
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            }
+          },
+          "sheetParentId": "4ff38f2495f44acea39acc21f4a320dd"
+        }
+      },
+      {
+        "kind": "node",
+        "payload": {
+          "id": "c2e3f8d894454c5aa2ec2d8294b8e7ef",
+          "type": "note",
+          "version": 1,
+          "createdAt": "2026-12-06T06:06:33.855Z",
+          "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+          "minWidth": 440,
+          "minHeight": 440,
+          "roughSeed": 1298216345,
+          "label": {
+            "markdown": "Untitled"
+          },
+          "content": {
+            "markdown": "Wave131 leaf saved while acknowledgement held"
+          },
+          "style": {
+            "type": "sheet",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#00000000",
+            "roughness": 0,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "left",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 440,
+                "height": 440
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            }
+          },
+          "sheetParentId": "7cffc61b3a7741b4972a2176092bf2a3"
+        }
+      }
+    ]
+  },
+  "tailReceipt": {
+    "replayed": false,
+    "receiptId": "b5dc6968-f9de-5b44-b723-6419c22a05b4",
+    "capturedSeq": 12,
+    "snapshotHash": "6de872adf785dbbdbe51eb5a070179757ae551d2cd0a4f07c206eaef5d9865aa"
+  },
+  "verified": {
+    "boardId": "890898da-f59a-4026-aa11-722c836b467c",
+    "verified": true,
+    "documentCount": 0
+  },
+  "original": [
+    {
+      "id": "01e72d78d260494787d28142ba68ed4f",
+      "boardId": "890898da-f59a-4026-aa11-722c836b467c",
+      "kind": "node",
+      "payload": {
+        "id": "01e72d78d260494787d28142ba68ed4f",
+        "type": "note",
+        "version": 1,
+        "createdAt": "2026-12-06T06:06:26.035Z",
+        "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+        "minWidth": 440,
+        "minHeight": 440,
+        "roughSeed": 2546871660,
+        "label": {
+          "markdown": "Untitled"
+        },
+        "content": {
+          "markdown": "Wave131 untouched sibling body"
+        },
+        "style": {
+          "type": "sheet",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#00000000",
+          "strokeWidth": 2,
+          "strokeStyle": "solid",
+          "backgroundColor": "#00000000",
+          "roughness": 0,
+          "roundness": 0,
+          "opacity": 100,
+          "fontFamily": "handwriting",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#000000",
+          "textStyle": "normal"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 440,
+              "height": 440
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          },
+          "emoji": {
+            "type": "icon",
+            "icon": {
+              "type": "emoji",
+              "emoji": ""
+            }
+          },
+          "pinned": {
+            "type": "boolean",
+            "boolean": false
+          },
+          "listOrder": {
+            "type": "number",
+            "number": 0
+          },
+          "url": {
+            "type": "url"
+          },
+          "imageUrl": {
+            "type": "image"
+          },
+          "iconData": {
+            "type": "icon"
+          },
+          "slideName": {
+            "type": "text"
+          },
+          "slideNumber": {
+            "type": "number"
+          },
+          "programmingLanguage": {
+            "type": "text",
+            "text": "python"
+          }
+        },
+        "sheetParentId": "4ff38f2495f44acea39acc21f4a320dd"
+      },
+      "version": 1,
+      "updatedBy": "ca0c1249-105e-420a-a6c1-cb11734f9f42"
+    },
+    {
+      "id": "4ff38f2495f44acea39acc21f4a320dd",
+      "boardId": "890898da-f59a-4026-aa11-722c836b467c",
+      "kind": "node",
+      "payload": {
+        "id": "4ff38f2495f44acea39acc21f4a320dd",
+        "type": "note",
+        "version": 1,
+        "createdAt": "2026-12-06T06:06:21.859Z",
+        "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+        "minWidth": 440,
+        "minHeight": 440,
+        "roughSeed": 618750271,
+        "content": {
+          "markdown": "\n:::page 7cffc61b3a7741b4972a2176092bf2a3\nUntitled\n:::\n\nWave131 immutable root Sheet\n\n:::page 01e72d78d260494787d28142ba68ed4f\nUntitled\n:::"
+        },
+        "style": {
+          "type": "sheet",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#00000000",
+          "strokeWidth": 2,
+          "strokeStyle": "solid",
+          "backgroundColor": "#00000000",
+          "roughness": 0,
+          "roundness": 0,
+          "opacity": 100,
+          "fontFamily": "handwriting",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#000000",
+          "textStyle": "normal"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 350,
+              "y": 250
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 370,
+              "height": 270
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          },
+          "emoji": {
+            "type": "icon",
+            "icon": {
+              "type": "emoji",
+              "emoji": ""
+            }
+          },
+          "pinned": {
+            "type": "boolean",
+            "boolean": false
+          },
+          "listOrder": {
+            "type": "number",
+            "number": 0
+          },
+          "url": {
+            "type": "url"
+          },
+          "imageUrl": {
+            "type": "image"
+          },
+          "iconData": {
+            "type": "icon"
+          },
+          "slideName": {
+            "type": "text"
+          },
+          "slideNumber": {
+            "type": "number"
+          },
+          "programmingLanguage": {
+            "type": "text",
+            "text": "python"
+          }
+        }
+      },
+      "version": 1,
+      "updatedBy": "ca0c1249-105e-420a-a6c1-cb11734f9f42"
+    },
+    {
+      "id": "7cffc61b3a7741b4972a2176092bf2a3",
+      "boardId": "890898da-f59a-4026-aa11-722c836b467c",
+      "kind": "node",
+      "payload": {
+        "id": "7cffc61b3a7741b4972a2176092bf2a3",
+        "type": "note",
+        "version": 1,
+        "createdAt": "2026-12-06T06:06:29.577Z",
+        "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+        "minWidth": 440,
+        "minHeight": 440,
+        "roughSeed": 2637758959,
+        "label": {
+          "markdown": "Untitled"
+        },
+        "content": {
+          "markdown": "\n:::page c2e3f8d894454c5aa2ec2d8294b8e7ef\nUntitled\n:::\n\nWave131 immutable branch Sheet"
+        },
+        "style": {
+          "type": "sheet",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#00000000",
+          "strokeWidth": 2,
+          "strokeStyle": "solid",
+          "backgroundColor": "#00000000",
+          "roughness": 0,
+          "roundness": 0,
+          "opacity": 100,
+          "fontFamily": "handwriting",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#000000",
+          "textStyle": "normal"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 440,
+              "height": 440
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          },
+          "emoji": {
+            "type": "icon",
+            "icon": {
+              "type": "emoji",
+              "emoji": ""
+            }
+          },
+          "pinned": {
+            "type": "boolean",
+            "boolean": false
+          },
+          "listOrder": {
+            "type": "number",
+            "number": 0
+          },
+          "url": {
+            "type": "url"
+          },
+          "imageUrl": {
+            "type": "image"
+          },
+          "iconData": {
+            "type": "icon"
+          },
+          "slideName": {
+            "type": "text"
+          },
+          "slideNumber": {
+            "type": "number"
+          },
+          "programmingLanguage": {
+            "type": "text",
+            "text": "python"
+          }
+        },
+        "sheetParentId": "4ff38f2495f44acea39acc21f4a320dd"
+      },
+      "version": 1,
+      "updatedBy": "ca0c1249-105e-420a-a6c1-cb11734f9f42"
+    },
+    {
+      "id": "c2e3f8d894454c5aa2ec2d8294b8e7ef",
+      "boardId": "890898da-f59a-4026-aa11-722c836b467c",
+      "kind": "node",
+      "payload": {
+        "id": "c2e3f8d894454c5aa2ec2d8294b8e7ef",
+        "type": "note",
+        "version": 1,
+        "createdAt": "2026-12-06T06:06:33.855Z",
+        "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+        "minWidth": 440,
+        "minHeight": 440,
+        "roughSeed": 1298216345,
+        "label": {
+          "markdown": "Untitled"
+        },
+        "content": {
+          "markdown": "Wave131 existing local leaf"
+        },
+        "style": {
+          "type": "sheet",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#00000000",
+          "strokeWidth": 2,
+          "strokeStyle": "solid",
+          "backgroundColor": "#00000000",
+          "roughness": 0,
+          "roundness": 0,
+          "opacity": 100,
+          "fontFamily": "handwriting",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#000000",
+          "textStyle": "normal"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 440,
+              "height": 440
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          },
+          "emoji": {
+            "type": "icon",
+            "icon": {
+              "type": "emoji",
+              "emoji": ""
+            }
+          },
+          "pinned": {
+            "type": "boolean",
+            "boolean": false
+          },
+          "listOrder": {
+            "type": "number",
+            "number": 0
+          },
+          "url": {
+            "type": "url"
+          },
+          "imageUrl": {
+            "type": "image"
+          },
+          "iconData": {
+            "type": "icon"
+          },
+          "slideName": {
+            "type": "text"
+          },
+          "slideNumber": {
+            "type": "number"
+          },
+          "programmingLanguage": {
+            "type": "text",
+            "text": "python"
+          }
+        },
+        "sheetParentId": "7cffc61b3a7741b4972a2176092bf2a3"
+      },
+      "version": 1,
+      "updatedBy": "ca0c1249-105e-420a-a6c1-cb11734f9f42"
+    }
+  ],
+  "committed": [
+    {
+      "id": "01e72d78d260494787d28142ba68ed4f",
+      "boardId": "890898da-f59a-4026-aa11-722c836b467c",
+      "kind": "node",
+      "payload": {
+        "id": "01e72d78d260494787d28142ba68ed4f",
+        "type": "note",
+        "version": 1,
+        "createdAt": "2026-12-06T06:06:26.035Z",
+        "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+        "minWidth": 440,
+        "minHeight": 440,
+        "roughSeed": 2546871660,
+        "label": {
+          "markdown": "Untitled"
+        },
+        "content": {
+          "markdown": "Wave131 untouched sibling body"
+        },
+        "style": {
+          "type": "sheet",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#00000000",
+          "strokeWidth": 2,
+          "strokeStyle": "solid",
+          "backgroundColor": "#00000000",
+          "roughness": 0,
+          "roundness": 0,
+          "opacity": 100,
+          "fontFamily": "handwriting",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#000000",
+          "textStyle": "normal"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 440,
+              "height": 440
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          },
+          "emoji": {
+            "type": "icon",
+            "icon": {
+              "type": "emoji",
+              "emoji": ""
+            }
+          },
+          "pinned": {
+            "type": "boolean",
+            "boolean": false
+          },
+          "listOrder": {
+            "type": "number",
+            "number": 0
+          },
+          "url": {
+            "type": "url"
+          },
+          "imageUrl": {
+            "type": "image"
+          },
+          "iconData": {
+            "type": "icon"
+          },
+          "slideName": {
+            "type": "text"
+          },
+          "slideNumber": {
+            "type": "number"
+          },
+          "programmingLanguage": {
+            "type": "text",
+            "text": "python"
+          }
+        },
+        "sheetParentId": "4ff38f2495f44acea39acc21f4a320dd"
+      },
+      "version": 1,
+      "updatedBy": "ca0c1249-105e-420a-a6c1-cb11734f9f42"
+    },
+    {
+      "id": "4ff38f2495f44acea39acc21f4a320dd",
+      "boardId": "890898da-f59a-4026-aa11-722c836b467c",
+      "kind": "node",
+      "payload": {
+        "id": "4ff38f2495f44acea39acc21f4a320dd",
+        "type": "note",
+        "version": 1,
+        "createdAt": "2026-12-06T06:06:21.859Z",
+        "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+        "minWidth": 440,
+        "minHeight": 440,
+        "roughSeed": 618750271,
+        "content": {
+          "markdown": "\n:::page 7cffc61b3a7741b4972a2176092bf2a3\nUntitled\n:::\n\nWave131 immutable root Sheet\n\n:::page 01e72d78d260494787d28142ba68ed4f\nUntitled\n:::"
+        },
+        "style": {
+          "type": "sheet",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#00000000",
+          "strokeWidth": 2,
+          "strokeStyle": "solid",
+          "backgroundColor": "#00000000",
+          "roughness": 0,
+          "roundness": 0,
+          "opacity": 100,
+          "fontFamily": "handwriting",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#000000",
+          "textStyle": "normal"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 350,
+              "y": 250
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 370,
+              "height": 270
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          },
+          "emoji": {
+            "type": "icon",
+            "icon": {
+              "type": "emoji",
+              "emoji": ""
+            }
+          },
+          "pinned": {
+            "type": "boolean",
+            "boolean": false
+          },
+          "listOrder": {
+            "type": "number",
+            "number": 0
+          },
+          "url": {
+            "type": "url"
+          },
+          "imageUrl": {
+            "type": "image"
+          },
+          "iconData": {
+            "type": "icon"
+          },
+          "slideName": {
+            "type": "text"
+          },
+          "slideNumber": {
+            "type": "number"
+          },
+          "programmingLanguage": {
+            "type": "text",
+            "text": "python"
+          }
+        }
+      },
+      "version": 1,
+      "updatedBy": "ca0c1249-105e-420a-a6c1-cb11734f9f42"
+    },
+    {
+      "id": "7cffc61b3a7741b4972a2176092bf2a3",
+      "boardId": "890898da-f59a-4026-aa11-722c836b467c",
+      "kind": "node",
+      "payload": {
+        "id": "7cffc61b3a7741b4972a2176092bf2a3",
+        "type": "note",
+        "version": 1,
+        "createdAt": "2026-12-06T06:06:29.577Z",
+        "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+        "minWidth": 440,
+        "minHeight": 440,
+        "roughSeed": 2637758959,
+        "label": {
+          "markdown": "Untitled"
+        },
+        "content": {
+          "markdown": "\n:::page c2e3f8d894454c5aa2ec2d8294b8e7ef\nUntitled\n:::\n\nWave131 immutable branch Sheet"
+        },
+        "style": {
+          "type": "sheet",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#00000000",
+          "strokeWidth": 2,
+          "strokeStyle": "solid",
+          "backgroundColor": "#00000000",
+          "roughness": 0,
+          "roundness": 0,
+          "opacity": 100,
+          "fontFamily": "handwriting",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#000000",
+          "textStyle": "normal"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 440,
+              "height": 440
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          },
+          "emoji": {
+            "type": "icon",
+            "icon": {
+              "type": "emoji",
+              "emoji": ""
+            }
+          },
+          "pinned": {
+            "type": "boolean",
+            "boolean": false
+          },
+          "listOrder": {
+            "type": "number",
+            "number": 0
+          },
+          "url": {
+            "type": "url"
+          },
+          "imageUrl": {
+            "type": "image"
+          },
+          "iconData": {
+            "type": "icon"
+          },
+          "slideName": {
+            "type": "text"
+          },
+          "slideNumber": {
+            "type": "number"
+          },
+          "programmingLanguage": {
+            "type": "text",
+            "text": "python"
+          }
+        },
+        "sheetParentId": "4ff38f2495f44acea39acc21f4a320dd"
+      },
+      "version": 1,
+      "updatedBy": "ca0c1249-105e-420a-a6c1-cb11734f9f42"
+    },
+    {
+      "id": "c2e3f8d894454c5aa2ec2d8294b8e7ef",
+      "boardId": "890898da-f59a-4026-aa11-722c836b467c",
+      "kind": "node",
+      "payload": {
+        "id": "c2e3f8d894454c5aa2ec2d8294b8e7ef",
+        "type": "note",
+        "version": 2,
+        "createdAt": "2026-12-06T06:06:33.855Z",
+        "graphUid": "890898da-f59a-4026-aa11-722c836b467c",
+        "minWidth": 440,
+        "minHeight": 440,
+        "roughSeed": 1298216345,
+        "label": {
+          "markdown": "Untitled"
+        },
+        "content": {
+          "markdown": "Wave131 leaf saved while acknowledgement held"
+        },
+        "style": {
+          "type": "sheet",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#00000000",
+          "strokeWidth": 2,
+          "strokeStyle": "solid",
+          "backgroundColor": "#00000000",
+          "roughness": 0,
+          "roundness": 0,
+          "opacity": 100,
+          "fontFamily": "handwriting",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#000000",
+          "textStyle": "normal"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 440,
+              "height": 440
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          },
+          "emoji": {
+            "type": "icon",
+            "icon": {
+              "type": "emoji",
+              "emoji": ""
+            }
+          },
+          "pinned": {
+            "type": "boolean",
+            "boolean": false
+          },
+          "listOrder": {
+            "type": "number",
+            "number": 0
+          },
+          "url": {
+            "type": "url"
+          },
+          "imageUrl": {
+            "type": "image"
+          },
+          "iconData": {
+            "type": "icon"
+          },
+          "slideName": {
+            "type": "text"
+          },
+          "slideNumber": {
+            "type": "number"
+          },
+          "programmingLanguage": {
+            "type": "text",
+            "text": "python"
+          }
+        },
+        "sheetParentId": "7cffc61b3a7741b4972a2176092bf2a3"
+      },
+      "version": 2,
+      "updatedBy": "ca0c1249-105e-420a-a6c1-cb11734f9f42"
+    }
+  ],
+  "initialRequests": 3,
+  "tailRequests": 2,
+  "exactInitialBytes": true,
+  "exactTailBytes": true,
+  "coldRestarts": 2,
+  "restoredActiveSubpage": true,
+  "deniedBeforeSharing": true,
+  "independentViewerReload": true,
+  "readOnlyAllFour": true,
+  "mcpExactAllFour": true
+}

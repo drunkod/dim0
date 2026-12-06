@@ -1,0 +1,14 @@
+{
+  "task_id": "wave131-08",
+  "base_revision": "adfbe91827337a9724be7754ce306ffcb98983ff",
+  "files": [
+    {
+      "path": "docs/migration/wave131/246-qualification.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "fe76bb220a6c9aba408021544b68f997267e4be5fcb67410264aef3882c7ca58",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,21 @@
+{
+  "task_id": "wave131-03",
+  "base_revision": "adfbe91827337a9724be7754ce306ffcb98983ff",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave131-sheet-tree-entry.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "2876add7dec4100579f3e52c3e53ce34c2140e0cd1a6ab563fee4601f7ff5dae",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave131-sheet-tree-viewer.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "12086f7e505b401112a6ce181b71ea3a5f12432b74f9d08295dd4418a003f5ba",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
