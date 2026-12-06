@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import {assertAdoptedAssistantTranscript} from "./assistant-chat-threads.ts";
 import {adoptionTranscriptVerification} from "@patchboard/jazz-schema/adoption-transcript";
-import { folderNestedAdoptionTailIds,isFolderDocumentCapture,folderDocumentBodyTailIds } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
+import { folderNestedAdoptionTailIds,isFolderDocumentCapture,folderDocumentTextTailIds } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import { WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { recordNoteRevision } from "./canvas-note-revisions.ts";
@@ -100,7 +100,7 @@ export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInpu
   return read.value;
 }
 
-/** Reconcile ordinary root notes or admitted folder-nested note bodies. An empty
+/** Reconcile ordinary root notes or admitted folder-nested note text. An empty
  * immutable folder may advance the captured sequence without an entity write.
  * The original adoption receipt proves
  * the first baseline; subsequent receipt digests prove the acknowledged tail.
@@ -125,7 +125,7 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
   if(baseline.some(entry=>!desiredById.has(entry.storageId)))throw new CanvasInvalid("Deletion is outside this reconciliation slice");
   let nestedNoteIds:string[]=[];
   if(isFolderDocumentCapture(initial.entities,initial.documents)){
-    try{nestedNoteIds=folderDocumentBodyTailIds(initial.entities,baseline,desired,initial.documents,input.initial.image!==undefined||input.initial.images!==undefined);}
+    try{nestedNoteIds=folderDocumentTextTailIds(initial.entities,baseline,desired,initial.documents,input.initial.image!==undefined||input.initial.images!==undefined);}
     catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid folder PDF capture");}
   }else if(!assetBearing){
     if([...initial.entities,...desired,...baseline].some(entry=>!isSafeNote(entry))){

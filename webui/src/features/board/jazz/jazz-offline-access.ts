@@ -6,6 +6,7 @@ import { JazzOfflineReplica, type ReplicaIdentity } from "./jazz-offline-replica
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import type { JazzBoardReplicaRecord } from "../persist/local/idb"
 import type { Graph } from "../types/board"
+import { offlineSheetPages } from "./jazz-offline-sheet-page"
 
 type ReplicaReader = Pick<JazzOfflineReplica,"read"|"list"|"remove">
 type AccessDeps = {
@@ -86,6 +87,12 @@ export function offlineNodeKind(payload: Record<string,unknown>): string {
 /** Same root/folder projection as the live Jazz sync hook, without any writer. */
 export function offlineLayer(record: JazzBoardReplicaRecord, rootId: string | null) {
   const { notes, links }=splitJazzCanvasEntities(record.snapshot)
+  const sheetPages=rootId===null?[]:offlineSheetPages(record.snapshot,rootId)
+  if(sheetPages.length){
+    const sheet=notes.find(note=>note.id===rootId)!
+    const graph:Graph={uid:record.boardId,type:"graph",nodes:[],edges:[],readonly:true,visibility:"private",createdAt:new Date(0).toISOString()}
+    return {graph,nodes:sheetPages.map(row=>row.payload),parentId:null,title:offlineNodeTitle(sheet),sheetPages:true}
+  }
   if(rootId!==null&&!notes.some(note=>note.id===rootId&&offlineNodeKind(note)==="folder"&&!Object.hasOwn(note,"sheetParentId"))) return null
   const inLayer=(item:Record<string,unknown>)=>!Object.hasOwn(item,"sheetParentId")&&(item.parentId??null)===rootId
   const nodes=notes.filter(inLayer)
@@ -93,5 +100,5 @@ export function offlineLayer(record: JazzBoardReplicaRecord, rootId: string | nu
   const graph:Graph={uid:record.boardId,type:"graph",nodes:nodes as unknown as NonNullable<Graph["nodes"]>,
     edges:links.filter(inLayer) as unknown as NonNullable<Graph["edges"]>,readonly:true,visibility:"private",createdAt:new Date(0).toISOString()}
   return {graph,nodes,parentId:typeof folder?.parentId==="string"?folder.parentId:null,
-    title:folder?offlineNodeTitle(folder):record.title}
+    title:folder?offlineNodeTitle(folder):record.title,sheetPages:false}
 }

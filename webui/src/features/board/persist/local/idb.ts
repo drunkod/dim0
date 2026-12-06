@@ -125,6 +125,8 @@ export type JazzNoteOutboxRecord = {
   mixedThird?: true
   /** Original direct folder coordinate space for a standalone folder geometry save. Absent on existing root drafts. */
   geometryParentId?: string
+  /** Original direct root Sheet for a standalone offline leaf-page body draft. */
+  sheetParentId?: string
   /** Only a confirmed 409 on a folder geometry request permits explicit replacement. */
   geometryStale?: true
   /** Confirmed stale-write rejection of this mixed queue head; absent for ambiguous access/transport outcomes. */

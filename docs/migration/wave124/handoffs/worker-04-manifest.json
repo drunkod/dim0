@@ -1,0 +1,21 @@
+{
+  "task_id": "wave124-04",
+  "base_revision": "b48886971042062135129970e757dbd03f74d154",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-board-adoption.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "2ef91b275dba65089bece013e377a3f12387cbe6d34bb3ad187d4ad9e5314351",
+      "expected_sha256": "1a882b78eaf99a41cbf4fd1b102789587c975d4d29fb73f4b6ceb0cbdc44fb7e",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave121-folder-pdf-adoption.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "9ee4be54fb18daf9f2608ed200dbfe0cc7e207e9c7f08732eeaa14ee1aa24bd2",
+      "expected_sha256": "ce707f9362eea8c56c498a8d99d27442dac7b4453c5f9ed3faf2c91769563739",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

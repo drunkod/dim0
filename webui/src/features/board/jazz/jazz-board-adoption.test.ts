@@ -568,16 +568,23 @@ describe("bounded empty-folder and three-child promotion",()=>{
 describe("Wave121 frozen folder PDF promotion",()=>{
   const outer=node("outer",{styleType:"folder"});outer.type="folder"
   const inner=node("inner",{styleType:"folder",parentId:"outer"});inner.type="folder"
-  const ordinary=node("ordinary",{parentId:"inner"})
+  const ordinary=node("ordinary",{parentId:"inner",label:{markdown:"Original caption",color:"blue"}})
   const title="Nested scan.pdf",doc=node("pdf",{noteType:"document",parentId:"inner",label:{markdown:title},properties:{status:{type:"keyword",value:"completed"}}})
   const documents=[{id:"pdf",title,pages:2,chunks:[{index:0,text:"first page",page:1},{index:1,text:"second page",page:2}]}]
   const entities=jazzAdoptionPayload(board([outer,inner,ordinary,doc]),"board-id",documents)
   const initial:JazzAdoptionCommand={boardId:"board-id",actorId:"actor-id",title:"Nested PDF",requestId:"initial",capturedSeq:4,entities,documents}
   const previous=entities.map(row=>({...row,version:1,payload:{...row.payload,version:1} as typeof row.payload}))
-  it("admits exact folder parent graph and one body-only participant",()=>{
+  it("admits exact folder parent graph and one caption/body participant",()=>{
     expect(entities.find(row=>row.payload.id==="pdf")?.payload.parentId).toBe("inner")
     expect(()=>validateProtectedAdoptionTail(initial,previous,entities)).not.toThrow()
     const changed=(id:string,patch:Record<string,unknown>)=>entities.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...patch}}:row)
+    const label={markdown:"New caption",color:"blue"}
+    const caption=changed("ordinary",{label})
+    const combined=changed("ordinary",{label,content:{markdown:"new body"}})
+    expect(()=>validateProtectedAdoptionTail(initial,previous,caption)).not.toThrow()
+    expect(()=>validateProtectedAdoptionTail(initial,previous,combined)).not.toThrow()
+    const captionAck=previous.map(row=>row.payload.id==="ordinary"?{...row,version:2,payload:{...row.payload,version:2,label}}:row)
+    expect(()=>validateProtectedAdoptionTail(initial,captionAck,combined)).not.toThrow()
     const updated=changed("ordinary",{content:{markdown:"new body"}})
     expect(()=>validateProtectedAdoptionTail(initial,previous,updated)).not.toThrow()
     const acknowledged=previous.map(row=>row.payload.id==="ordinary"?{...row,version:2,payload:{...row.payload,version:2,content:{markdown:"new body"}}}:row)
@@ -585,9 +592,18 @@ describe("Wave121 frozen folder PDF promotion",()=>{
     expect(()=>validateProtectedAdoptionTail(initial,acknowledged,entities)).not.toThrow()
     const forged=previous.map(row=>row.payload.id==="ordinary"?{...row,payload:{...row.payload,content:{markdown:"forged baseline"}}}:row)
     expect(()=>validateProtectedAdoptionTail(initial,forged,updated)).toThrow(/folder PDF/)
-    for(const bad of [changed("ordinary",{parentId:"outer"}),changed("ordinary",{content:{markdown:"new body",style:"forged"}}),changed("ordinary",{content:{markdown:"x".repeat(16001)}}),changed("ordinary",{content:{markdown:"asset:secret"}}),changed("pdf",{parentId:"outer"}),changed("inner",{parentId:null}),changed("ordinary",{label:{markdown:"changed"}}),changed("outer",{label:{markdown:"changed"}}),entities.slice(1),[...entities,entities[0]]])
+    for(const bad of [changed("ordinary",{parentId:"outer"}),changed("ordinary",{content:{markdown:"new body",style:"forged"}}),changed("ordinary",{content:{markdown:"x".repeat(16001)}}),changed("ordinary",{content:{markdown:"asset:secret"}}),changed("pdf",{parentId:"outer"}),changed("inner",{parentId:null}),changed("ordinary",{label:{markdown:"changed",color:"red"}}),changed("ordinary",{label:{markdown:"x".repeat(2001),color:"blue"}}),changed("ordinary",{label:{markdown:"asset:secret",color:"blue"}}),changed("outer",{label:{markdown:"changed"}}),entities.slice(1),[...entities,entities[0]]])
       expect(()=>validateProtectedAdoptionTail(initial,previous,bad)).toThrow(/folder PDF/)
     expect(()=>validateProtectedAdoptionTail(initial,previous.map(row=>row.payload.id==="pdf"?{...row,version:2,payload:{...row.payload,version:2}}:row),entities)).toThrow(/folder PDF/)
+    const more=jazzAdoptionPayload(board([outer,inner,ordinary,node("second",{parentId:"inner"}),doc]),"board-id",documents)
+    const moreInitial={...initial,entities:more}
+    const morePrevious=more.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))
+    const both=more.map(row=>["ordinary","second"].includes(String(row.payload.id))?{...row,payload:{...row.payload,content:{markdown:"second participant"}}}:row)
+    expect(()=>validateProtectedAdoptionTail(moreInitial,morePrevious,both)).toThrow(/folder PDF/)
+    const firstOnly=more.map(row=>row.payload.id==="ordinary"?{...row,payload:{...row.payload,label}}:row)
+    const firstAck=firstOnly.map(row=>{const version=row.payload.id==="ordinary"?2:1;return {...row,version,payload:{...row.payload,version}}})
+    const secondOnly=firstOnly.map(row=>row.payload.id==="second"?{...row,payload:{...row.payload,content:{markdown:"late second"}}}:row)
+    expect(()=>validateProtectedAdoptionTail(moreInitial,firstAck,secondOnly)).toThrow(/folder PDF/)
     expect(()=>jazzAdoptionPayload(board([outer,inner,ordinary,{...doc,data:{...doc.data!,parentId:"missing"}}]),"board-id",documents)).toThrow()
     expect(()=>jazzAdoptionPayload(board([outer,inner,ordinary,doc,imageNode("img","image/png","iVBORw0KGgo=")]),"board-id",documents)).toThrow()
   })

@@ -2,7 +2,7 @@ import { getLocalStores } from "@/features/local-stores"
 import type { JazzNoteOutboxRecord } from "../persist/local/idb"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { loadJazzCanvas } from "./jazz-canvas-api"
-import { JazzNoteOutbox,sameTextConflict,strictTextDraft,validConflictTextPatch,isReviewedTextDraft,validReviewedTextDraft,validConflictGeometryPatch,isReviewedDraft,validReviewedDraft,sameGeometryConflict,canReplaceMixedConflict,composeTitleConflictChain,isFolderGeometryDraft,validFolderGeometryDraft,type TitleConflictChain,type JazzConflictTextPatch } from "./jazz-note-outbox"
+import { JazzNoteOutbox,isSheetBodyDraft,sameTextConflict,strictTextDraft,validConflictTextPatch,isReviewedTextDraft,validReviewedTextDraft,validConflictGeometryPatch,isReviewedDraft,validReviewedDraft,sameGeometryConflict,canReplaceMixedConflict,composeTitleConflictChain,isFolderGeometryDraft,validFolderGeometryDraft,type TitleConflictChain,type JazzConflictTextPatch } from "./jazz-note-outbox"
 import { readOfflineIdentity,sameOfflineIdentity } from "./jazz-offline-identity"
 import { eligibleOfflineTitle,readOfflineNoteTitle,readOfflineNoteBody,eligibleOfflinePosition,eligibleOfflineSize,offlineGeometryParent,readOfflineNotePosition,readOfflineNoteSize } from "./jazz-offline-markdown"
 import type { ReplicaScope } from "./jazz-offline-replica"
@@ -31,7 +31,7 @@ async function verified(scope:ReplicaScope,active:()=>boolean):Promise<void>{
 /** Review only the current authenticated canonical version. Never use the downloaded snapshot. */
 export async function reviewOfflineTextConflict(scope:ReplicaScope,entry:JazzNoteOutboxRecord,active:()=>boolean=()=>true):Promise<OfflineTextConflictReview>{
   const folder=isFolderGeometryDraft(entry)
-  if(folder&&!validFolderGeometryDraft(entry)||entry.state!=="conflict"||entry.mixedAfter!==undefined||entry.boardId!==scope.boardId||entry.accountId!==scope.accountId||
+  if(isSheetBodyDraft(entry)||folder&&!validFolderGeometryDraft(entry)||entry.state!=="conflict"||entry.mixedAfter!==undefined||entry.boardId!==scope.boardId||entry.accountId!==scope.accountId||
     (strictTextDraft(entry)?entry.subjectId!==scope.subjectId:entry.subjectId!==undefined&&entry.subjectId!==scope.subjectId)||
     !validConflictTextPatch(entry.patch)||isReviewedTextDraft(entry)&&!validReviewedTextDraft(entry))throw unavailable()
   await verified(scope,active)
@@ -145,7 +145,7 @@ export type OfflineGeometryConflictReview={
  * Folder-relative drafts may be discarded, but not applied in a different coordinate space. */
 export async function reviewOfflineGeometryConflict(scope:ReplicaScope,entry:JazzNoteOutboxRecord,active:()=>boolean=()=>true):Promise<OfflineGeometryConflictReview>{
   const folder=isFolderGeometryDraft(entry)
-  if(folder&&!validFolderGeometryDraft(entry)||entry.state!=="conflict"||entry.mixedAfter!==undefined||entry.boardId!==scope.boardId||entry.accountId!==scope.accountId||
+  if(isSheetBodyDraft(entry)||folder&&!validFolderGeometryDraft(entry)||entry.state!=="conflict"||entry.mixedAfter!==undefined||entry.boardId!==scope.boardId||entry.accountId!==scope.accountId||
     (folder||isReviewedDraft(entry)?entry.subjectId!==scope.subjectId:entry.subjectId!==undefined&&entry.subjectId!==scope.subjectId)||
     !validConflictGeometryPatch(entry.patch)||isReviewedDraft(entry)&&!validReviewedDraft(entry))throw unavailable()
   await verified(scope,active)
