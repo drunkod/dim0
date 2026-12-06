@@ -69,10 +69,12 @@ export function useLocalBoards() {
     const refreshBoards = () => { void refresh() }
     window.addEventListener("focus", refreshBoards)
     window.addEventListener("sashai:local-board-adopted", refreshBoards)
+    window.addEventListener("sashai:local-board-sync-changed", refreshBoards)
     window.addEventListener("storage", refreshBoards)
     return () => {
       window.removeEventListener("focus", refreshBoards)
       window.removeEventListener("sashai:local-board-adopted", refreshBoards)
+      window.removeEventListener("sashai:local-board-sync-changed", refreshBoards)
       window.removeEventListener("storage", refreshBoards)
     }
   }, [refresh])

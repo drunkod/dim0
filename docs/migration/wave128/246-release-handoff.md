@@ -1,0 +1,9 @@
+# Wave128 release handoff: #245 merged, #246 pending
+
+[PR #245](https://github.com/drunkod/dim0/pull/245), exact head 18ac23f8af0439c05f8f8c82016c33fa317678d1: 72/72 successful hosted checks and CLEAN merge state. Promoted draft, merged using exact head, fetched main and verified an empty Git tree diff against the qualified head. Main is now 4331c9e93ddad89e992deef86b1de26ae8578896.
+
+[PR #246](https://github.com/drunkod/dim0/pull/246), exact head 99434f40cffc1c8677c36b1bf4eb376fa8b11ade, retargeted to main. At the post-merge check: 36/72 successful, one failed. Later check 39/72 successful, one failed. [Workflow 47607488318 / failed job 145949327542](https://github.com/drunkod/dim0/actions/runs/47607488318/job/145949327542) remained queued at both checks. No new hosted timeout or eligible completed workflow was observed. Wave127's targeted retry was rejected; no repeated retry while still queued.
+
+Exact prior evidence: [reproduction](../wave127/246-policy-reproduction.md), [release gate](../wave127/246-release-gate.md). Guest hosted duration 5003 ms against 5000 ms, no failed policy assertion; #245 guest passed 3254 ms; local unchanged policy 2/2, instrumented 2/2 and full web suite 18/18 at #246 head. Startup/seed dominated local timing. Root cause of hosted delay remains unverified.
+
+When the parent workflow is completed and permits retry, the integrator should rerun only failed job 145949327542 at the same exact head, inspect new hosted logs/checks, and only merge after all 72 exact-head checks and CLEAN state. If the timeout recurs, compare operation timing under representative hosted concurrency and centrally prepare the smallest fixture scheduling or measured deadline correction while retaining every policy assertion. Slot10 remains conditional; no speculative source change or new timeout result. Dependency order #246 through #252 and the Wave128 candidate remains mandatory.

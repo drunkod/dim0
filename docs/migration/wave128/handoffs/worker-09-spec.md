@@ -1,0 +1,7 @@
+# Wave 128 exact implementation packet 09
+Pinned base: 0a2a02b0ae9d70e86eac52e91b23846dfabf4d26. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: Record actual release state and exact #246 rerun gate. #245 merged 72/72 exact tree; #246 retargeted main, previous failed job still queued and no second timeout observed. Slot10 correction is conditional and remains undispatched. No policy/CI alteration.
+Source documentation/examples: https://github.com/drunkod/dim0/pull/245; https://github.com/drunkod/dim0/pull/246; https://github.com/drunkod/dim0/actions/runs/47607488318/job/145949327542; https://github.com/drunkod/dim0/blob/0a2a02b0/docs/migration/wave127/246-release-gate.md
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave128-sheet-subpage-adoption/worker-09/expected/docs/migration/wave128/246-release-handoff.md docs/migration/wave128/246-release-handoff.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

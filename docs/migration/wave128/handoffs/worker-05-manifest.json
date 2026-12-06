@@ -1,0 +1,14 @@
+{
+  "task_id": "wave128-05",
+  "base_revision": "0a2a02b0ae9d70e86eac52e91b23846dfabf4d26",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/src/private-board-routes.ts",
+      "operation": "replace",
+      "baseline_sha256": "9d88e9bf62e79c5edbfa15c5fa1b46948ddfe4a531cbb28ebbf5c17ef0f23335",
+      "expected_sha256": "bccfc2b08b6fdb7fd17054fb5ab85d2665323899ad347f1c2c22d6ae6a524e9c",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

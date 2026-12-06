@@ -383,3 +383,62 @@ export function folderDocumentTextTailIds(
   }
   return [...participants]
 }
+
+/** Select a subpage-shaped capture, including invalid shapes. Callers must
+ * validate the complete slice rather than treating this predicate as admission. */
+export function hasSheetSubpageCapture(rows:readonly Entry[]):boolean {
+  return rows.some(row=>Object.hasOwn(row.payload,"sheetParentId"))
+}
+const sheetId=/^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i
+const normalizedSheetId=(id:string)=>id.replace(/-/g,"").toLowerCase()
+const pageDirective=/(?:^|\n)[ \t]*:::page\b/
+const validSheetContent=(payload:Payload,leaf:boolean)=>{
+  if(payload.content===undefined)return true
+  const body=payload.content
+  if(body===null||typeof body!=="object"||Array.isArray(body))return false
+  const markdown=object(body).markdown
+  return typeof markdown==="string"&&(!leaf||markdown.length<=16000&&!pageDirective.test(markdown))
+}
+const sheetSubpageInvalid=():never=>{throw new Error("Only an unchanged asset-free root Sheet and one existing direct leaf Sheet with body-only edits are supported by this reconciliation slice")}
+
+/** Exact two-record initial admission and reconciliation contract. The root
+ * (including its original page reference) is immutable at version 1. Only the
+ * leaf's standalone Markdown body may change; all identity and metadata fields
+ * are preserved. No alias rewriting, additions, reparent, or link admission.
+ * Empty editor content is represented by absent content by nodeToNote.
+ * This is a pure validator; callers fence the authoritative baseline with
+ * receipt digests and compare all live rows inside the Jazz transaction. */
+export function sheetSubpageAdoptionTailIds(
+  initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],boardId:string,
+):string[]{
+  const pair=(rows:readonly Entry[])=>{
+    if(rows.length!==2)return sheetSubpageInvalid()
+    const roots=rows.filter(row=>!Object.hasOwn(row.payload,"sheetParentId"))
+    const leaves=rows.filter(row=>Object.hasOwn(row.payload,"sheetParentId"))
+    if(roots.length!==1||leaves.length!==1)return sheetSubpageInvalid()
+    const root=roots[0]!,leaf=leaves[0]!,rootId=root.payload.id,leafId=leaf.payload.id
+    if(typeof rootId!=="string"||!sheetId.test(rootId)||typeof leafId!=="string"||!sheetId.test(leafId)||
+      normalizedSheetId(rootId)===normalizedSheetId(leafId)||
+      root.payload.parentId!=null||Object.hasOwn(leaf.payload,"parentId")||leaf.payload.sheetParentId!==rootId)return sheetSubpageInvalid()
+    for(const row of [root,leaf]){
+      const p=row.payload,st=p.style
+      if(row.kind!=="node"||p.type!=="note"||p.graphUid!==boardId||
+        !st||typeof st!=="object"||Array.isArray(st)||style(p).type!=="sheet"||
+        !(style(p).groupIds===undefined||Array.isArray(style(p).groupIds)&&(style(p).groupIds as unknown[]).length===0)||
+        p.deletedAt!=null||hasAsset(p)||!validLabel(p)||!validSheetContent(p,row===leaf))return sheetSubpageInvalid()
+    }
+    return {root,leaf,rootId,leafId}
+  }
+  const first=pair(initial),base=pair(previous),next=pair(desired)
+  if([base,next].some(p=>p.rootId!==first.rootId||p.leafId!==first.leafId))return sheetSubpageInvalid()
+  const root=previous.find(row=>row.payload.id===first.rootId)!
+  const leaf=previous.find(row=>row.payload.id===first.leafId)!
+  if(root.version!==1||root.payload.version!==1||
+    !Number.isSafeInteger(leaf.version)||leaf.version<1||leaf.version>=Number.MAX_SAFE_INTEGER||leaf.payload.version!==leaf.version||
+    stable(normalize(base.root.payload))!==stable(normalize(first.root.payload))||
+    stable(normalize(next.root.payload))!==stable(normalize(first.root.payload))||
+    stable(stripBody(base.leaf.payload))!==stable(stripBody(first.leaf.payload))||
+    stable(stripBody(next.leaf.payload))!==stable(stripBody(first.leaf.payload))||
+    leaf.version===1&&stable(normalize(base.leaf.payload))!==stable(normalize(first.leaf.payload)))return sheetSubpageInvalid()
+  return stable(normalize(next.leaf.payload))===stable(normalize(base.leaf.payload))?[]:[first.leafId]
+}

@@ -1,0 +1,28 @@
+{
+  "task_id": "wave128-08",
+  "base_revision": "0a2a02b0ae9d70e86eac52e91b23846dfabf4d26",
+  "files": [
+    {
+      "path": "webui/src/components/sidebar/jazz-workspace-sidebar.tsx",
+      "operation": "replace",
+      "baseline_sha256": "affa931213bfa1057b6dc024dab9c3d4e79822e0b49f7dd0dd1ca6ffac3e94f4",
+      "expected_sha256": "64d252c229c29021d79ecb86e0e2ed1316a0929d139aa44200dc4115f36ddd12",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave128-sheet-subpage-adoption-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "06700c99850dc092fb0cc3ea38104270be0a976bb32ab17e311925b21cf34ff3",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "832e59346a15c4f795101b4cdaf3803cab3ceb675d90a59ceb2542c74d90a847",
+      "expected_sha256": "7a54ba06ee1bdb60f9d3d3c3142b5d7808106f7d2ed9c263f90345f2e22b9c93",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

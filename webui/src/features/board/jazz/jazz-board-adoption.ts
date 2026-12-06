@@ -5,7 +5,7 @@ import type { NoteNodeData } from "../harness/convert/note-to-node"
 type CanvasPayload=Record<string,unknown>
 import { nodeToNote } from "../harness/convert/node-to-note"
 import { edgeToLink } from "../harness/convert/edge-to-link"
-import { folderNestedAdoptionTailIds,isFolderDocumentCapture,assertFrozenFolderDocumentCapture,folderDocumentTextTailIds } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
+import { folderNestedAdoptionTailIds,isFolderDocumentCapture,assertFrozenFolderDocumentCapture,folderDocumentTextTailIds,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
 
 export type JazzAdoptionCommand = {
   boardId: string
@@ -106,6 +106,11 @@ export function validateProtectedAdoptionTail(
   entities: JazzAdoptionCommand["entities"],
 ): void {
   const images = adoptionCommandImages(initial)
+  if([...initial.entities,...previous,...entities].some(row=>Object.hasOwn(row.payload,"sheetParentId"))){
+    if(initial.documents!==undefined||images.length)throw new Error("Sheet subpage promotion must be asset-free")
+    sheetSubpageAdoptionTailIds(initial.entities,previous,entities,initial.boardId)
+    return
+  }
   if(isFolderDocumentCapture(initial.entities,initial.documents??[])){
     folderDocumentTextTailIds(initial.entities,previous,entities,initial.documents??[],images.length>0)
     return
@@ -255,6 +260,10 @@ export async function adoptCapturedJazzBoard(deps: JazzBoardAdoptionDependencies
         const images=await serializeCapturedImages(finalCapture.content, deps.boardId)
         const documents=finalCapture.documents??[]
         const entities=jazzAdoptionPayload(finalCapture.content, deps.boardId, documents, images)
+        if(hasSheetSubpageCapture(entities)){
+          if(documents.length||images.length)throw new Error("Sheet subpage promotion must be asset-free")
+          sheetSubpageAdoptionTailIds(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,deps.boardId)
+        }
         assertAdoptionSnapshotSize(entities,documents,images,false,finalCapture.transcript)
         const command: JazzAdoptionCommand = Object.freeze({
           boardId: deps.boardId, actorId: deps.actorId, title: deps.title.trim(),

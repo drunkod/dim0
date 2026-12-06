@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import {assertAdoptedAssistantTranscript} from "./assistant-chat-threads.ts";
 import {adoptionTranscriptVerification} from "@patchboard/jazz-schema/adoption-transcript";
-import { folderNestedAdoptionTailIds,isFolderDocumentCapture,folderDocumentTextTailIds } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
+import { folderNestedAdoptionTailIds,isFolderDocumentCapture,folderDocumentTextTailIds,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import { WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { recordNoteRevision } from "./canvas-note-revisions.ts";
@@ -70,29 +70,38 @@ async function assertCapturedDocumentRows(reader:Pick<Db,"one"|"all">,boardId:st
 export type AdoptionTailFence={capturedSeq:number;snapshotHash:string};
 export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInput,tail?:AdoptionTailFence){
   const prepared=prepareBoardAdoptionSnapshot(input);
-  if(!prepared.documents.length&&!prepared.transcript)throw new CanvasInvalid("Document or transcript capture is required");
+  const sheetCapture=hasSheetSubpageCapture(prepared.entities);
+  if(sheetCapture){
+    if(input.documents!==undefined||input.image!==undefined||input.images!==undefined)throw new CanvasInvalid("Sheet subpage promotion must be asset-free");
+    try{sheetSubpageAdoptionTailIds(prepared.entities,prepared.entities.map(row=>({...row,version:1,payload:normalize(row.payload,1)})),prepared.entities,input.boardId);}
+    catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid Sheet subpage capture");}
+  }
+  if(!prepared.documents.length&&!prepared.transcript&&!sheetCapture)throw new CanvasInvalid("Document or transcript capture is required");
   const {boardId,actorId,requestId,capturedSeq}=input;
   const folderPdf=isFolderDocumentCapture(prepared.entities,prepared.documents);
-  if(tail&&(!folderPdf||!Number.isSafeInteger(tail.capturedSeq)||tail.capturedSeq<=capturedSeq||
-    !/^[a-f0-9]{64}$/.test(tail.snapshotHash)))throw new CanvasInvalid("Invalid folder PDF verification fence");
+  if(tail&&(!(folderPdf||sheetCapture)||!Number.isSafeInteger(tail.capturedSeq)||tail.capturedSeq<=capturedSeq||
+    !/^[a-f0-9]{64}$/.test(tail.snapshotHash)))throw new CanvasInvalid("Invalid adoption verification fence");
   const read=await db.serializableTransaction(async tx=>{
     await checkAccess(tx,boardId,actorId,false);
     const board=await tx.one(app.boards.where({id:boardId}));
     if(!board||board.ownerId!==actorId)throw new CanvasPermissionDenied();
     const receipt=await tx.one(app.boardAdoptionReceipts.where({id:boardId}));
     if(!receipt||receipt.boardId!==boardId||receipt.actorId!==actorId||receipt.requestId!==requestId||
-      receipt.capturedSeq!==capturedSeq||receipt.fingerprint!==prepared.fingerprint)throw new CanvasConflict();
+      receipt.capturedSeq!==capturedSeq||receipt.fingerprint!==prepared.fingerprint||
+      sheetCapture&&(receipt.entityCount!==2||board.title!==prepared.title))throw new CanvasConflict();
     await assertCapturedDocumentRows(tx,boardId,prepared.documents);
-    if(folderPdf){
+    if(folderPdf||sheetCapture){
       const rows=(await tx.all(app.canvasEntities.where({boardId,deleted:false}))).map(projectCanvasEntity);
       const actual=rows.map(row=>({kind:row.kind,version:row.version,payload:row.payload}));
       let expectedHash=snapshotDigest(prepared.entities.map(row=>({kind:row.kind,version:1,payload:normalize(row.payload,1)})));
-      if(tail){
+      if(tail||sheetCapture){
         const tails=(await tx.all(app.canvasBatchReceipts.where({boardId,actorId}))).filter(r=>r.operation===operation).map(r=>receiptValue(r.committedEntities));
         if(tails.some(r=>r.initialRequestId!==requestId))throw new CanvasConflict();
         const latest=tails.sort((a,b)=>b.capturedSeq-a.capturedSeq)[0];
-        if(!latest||latest.capturedSeq!==tail.capturedSeq||latest.snapshotHash!==tail.snapshotHash)throw new CanvasConflict();
-        expectedHash=latest.snapshotHash;
+        if(tail){
+          if(!latest||latest.capturedSeq!==tail.capturedSeq||latest.snapshotHash!==tail.snapshotHash)throw new CanvasConflict();
+          expectedHash=latest.snapshotHash;
+        }else if(latest)throw new CanvasConflict();
       }
       if(snapshotDigest(actual)!==expectedHash)throw new CanvasConflict();
     }
@@ -126,7 +135,11 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
   if(baselineById.size!==baseline.length)throw new CanvasInvalid("Duplicate baseline entity ID");
   if(baseline.some(entry=>!desiredById.has(entry.storageId)))throw new CanvasInvalid("Deletion is outside this reconciliation slice");
   let nestedNoteIds:string[]=[];
-  if(isFolderDocumentCapture(initial.entities,initial.documents)){
+  if(hasSheetSubpageCapture([...initial.entities,...baseline,...desired])){
+    if(assetBearing)throw new CanvasInvalid("Sheet subpage promotion must be asset-free");
+    try{nestedNoteIds=sheetSubpageAdoptionTailIds(initial.entities,baseline,desired,boardId);}
+    catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid Sheet subpage tail");}
+  }else if(isFolderDocumentCapture(initial.entities,initial.documents)){
     try{nestedNoteIds=folderDocumentTextTailIds(initial.entities,baseline,desired,initial.documents,input.initial.image!==undefined||input.initial.images!==undefined);}
     catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid folder PDF capture");}
   }else if(!assetBearing){
@@ -186,6 +199,7 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
       if(!adoption||adoption.boardId!==boardId||adoption.actorId!==actorId||adoption.requestId!==initialRequestId||adoption.capturedSeq!==initialSeq||adoption.fingerprint!==initial.fingerprint)throw new CanvasConflict();
       const prior=await tx.one(app.canvasBatchReceipts.where({id:receiptId}));
       if(prior)return replay(prior);
+      if(hasSheetSubpageCapture(initial.entities)&&board.title!==initial.title)throw new CanvasConflict();
       if(initial.transcript)await assertAdoptedAssistantTranscript(tx,actorId,boardId,initial.transcript);
       if(assetBearing){
         await assertCapturedDocumentRows(tx,boardId,initial.documents);
