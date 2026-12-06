@@ -149,7 +149,7 @@ export async function describeCanvasBoard(db:Db,boardId:string,actorId:string){
 
 /** Read the complete canonical snapshot; canvas hydration must never truncate the board. */
 export async function listCanvasEntities(
-  db: Db, boardId: string, actorId: string,
+  db: Pick<Db,"one"|"all">, boardId: string, actorId: string,
 ): Promise<CanvasEntity[]> {
   await checkAccess(db, boardId, actorId, false);
   const rows = await db.all(app.canvasEntities.where({ boardId,deleted:false }));
@@ -429,45 +429,47 @@ function notifyPreparedWrite(prepared?:()=>void):void{
   try{prepared?.()}catch{/* observational telemetry cannot change the domain result */}
 }
 
-/** Atomically create a complete node/link with its original Dim0 ID. */
-export async function createCanvasEntity(
-  db: Db,
-  input: { boardId: string; actorId: string; kind: CanvasEntityKind; payload: CanvasPayload; inferLinkParent?: boolean; beforeWriteSubmit?:()=>void },
-  prepared?:()=>void,
-): Promise<CanvasEntity> {
-  validateCanvasPayload(input.boardId, input.kind, input.payload);
-  const payload = { ...input.payload };
-  const storageId = jazzCanvasStorageId(payload.id as string);
+type CanvasCreateInput={ boardId: string; actorId: string; kind: CanvasEntityKind; payload: CanvasPayload; inferLinkParent?: boolean; beforeWriteSubmit?:()=>void };
+type CanvasCreateTx=Parameters<Parameters<Db["serializableTransaction"]>[0]>[0];
+/** Shared insert body for typed/raw and receipt-backed compatibility create. */
+export async function createCanvasEntityInTransaction(tx:CanvasCreateTx,input:CanvasCreateInput,prepared?:()=>void):Promise<CanvasEntity>{
+  validateCanvasPayload(input.boardId,input.kind,input.payload);
+  const payload={...input.payload};
+  const storageId=jazzCanvasStorageId(payload.id as string);
+  await checkAccess(tx, input.boardId, input.actorId, true);
   input.beforeWriteSubmit?.();
-  const result = await db.serializableTransaction(async (tx) => {
-    await checkAccess(tx, input.boardId, input.actorId, true);
-    input.beforeWriteSubmit?.();
-    const existing = await tx.one(app.canvasEntities.where({ id: storageId }));
-    if(existing && existing.boardId!==input.boardId)throw new CanvasPermissionDenied();
-    if(existing && !existing.deleted)throw new CanvasConflict();
-    if (input.kind === "link") await validateCanvasLinkEndpoints(tx, input.boardId, payload, input.inferLinkParent === true);
-    if (Object.hasOwn(payload, "sheetParentId") || payload.parentId != null || isCanvasFolder(input.kind, payload))
-      await validateCanvasCreatePlacement(tx, input.boardId, input.kind, payload);
-    const quotaType=jazzQuotaNodeType(input.kind,payload);
-    if(quotaType)await assertNewNodeWithinQuota(tx,input.boardId,input.actorId,quotaType);
-    const version=await reserveRecreatedCanvasId(tx,input.boardId,input.kind,payload);
-    if(version!==1)payload.version=version;
-    input.beforeWriteSubmit?.();
-    if(existing){
-      if(!existing.deleted||version===1||existing.kind!==input.kind)throw new CanvasConflict();
-      notifyPreparedWrite(prepared);
-      tx.update(app.canvasEntities,storageId,{payload,version,updatedBy:input.actorId,deleted:false});
-    }else{
-      notifyPreparedWrite(prepared);
-      tx.insert(app.canvasEntities, {
-        boardId: input.boardId, kind: input.kind, payload,
-        version, updatedBy: input.actorId,
-      }, { id: storageId });
-    }
-    return { id: payload.id as string, boardId: input.boardId, kind: input.kind,
-      payload, version, updatedBy: input.actorId };
-  });
-  await result.wait({ timeoutMs: 10_000 });
+  const existing = await tx.one(app.canvasEntities.where({ id: storageId }));
+  if(existing && existing.boardId!==input.boardId)throw new CanvasPermissionDenied();
+  if(existing && !existing.deleted)throw new CanvasConflict();
+  if (input.kind === "link") await validateCanvasLinkEndpoints(tx, input.boardId, payload, input.inferLinkParent === true);
+  if (Object.hasOwn(payload, "sheetParentId") || payload.parentId != null || isCanvasFolder(input.kind, payload))
+    await validateCanvasCreatePlacement(tx, input.boardId, input.kind, payload);
+  const quotaType=jazzQuotaNodeType(input.kind,payload);
+  if(quotaType)await assertNewNodeWithinQuota(tx,input.boardId,input.actorId,quotaType);
+  const version=await reserveRecreatedCanvasId(tx,input.boardId,input.kind,payload);
+  if(version!==1)payload.version=version;
+  input.beforeWriteSubmit?.();
+  if(existing){
+    if(!existing.deleted||version===1||existing.kind!==input.kind)throw new CanvasConflict();
+    notifyPreparedWrite(prepared);
+    tx.update(app.canvasEntities,storageId,{payload,version,updatedBy:input.actorId,deleted:false});
+  }else{
+    notifyPreparedWrite(prepared);
+    tx.insert(app.canvasEntities, {
+      boardId: input.boardId, kind: input.kind, payload,
+      version, updatedBy: input.actorId,
+    }, { id: storageId });
+  }
+  return { id: payload.id as string, boardId: input.boardId, kind: input.kind,
+    payload, version, updatedBy: input.actorId };
+}
+
+/** Atomically create a complete node/link with its original Dim0 ID. */
+export async function createCanvasEntity(db:Db,input:CanvasCreateInput,prepared?:()=>void):Promise<CanvasEntity>{
+  validateCanvasPayload(input.boardId,input.kind,input.payload);
+  input.beforeWriteSubmit?.();
+  const result=await db.serializableTransaction(tx=>createCanvasEntityInTransaction(tx,input,prepared));
+  await result.wait({timeoutMs:10_000});
   return result.value;
 }
 

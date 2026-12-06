@@ -14,8 +14,9 @@ import {
 } from "../src/account-adapters/grant-admission.ts";
 import {
   beginProtectedMcpWriteLease,settleProtectedMcpWriteLease,
-  disconnectAfterMcpWritesDrain,outstandingMcpWrites,runReservedMcpWrite
+  disconnectAfterMcpWritesDrain,outstandingMcpWrites,runReservedMcpWrite,reconcileTerminatedCanvasWriteLease
 } from "../src/account-adapters/grant-write-drain.ts";
+import {createCanonicalCompatibilityNote,canonicalCompatibilityOperationIdentity} from "../src/canonical-note-compatibility.ts";
 import {patchCanvasLabelMarkdown} from "../src/canvas-versioned-patch.ts";
 
 process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
@@ -215,4 +216,39 @@ test("only confirmed SDK outcomes settle a reservation; unknown replies and thro
     await assert.rejects(disconnectAfterMcpWritesDrain(db,grant.userId,{grantId:grant.id,clientId:grant.clientId,expectedVersion:1,requestId:"uncertain"},{maxWaitMs:0}),GrantDrainPending);
     assert.equal(beginProtectedMcpWriteLease(db,admission,grant),null);
   }finally{db.close();}
+});
+
+test("canonical compatibility lease settles only from exact committed receipt or known prewrite rejection",async()=>{
+  const root=await mkdtemp(join(tmpdir(),"dim0-compat-lease-"));
+  const sql=new DatabaseSync(join(root,"auth.sqlite"));
+  sql.exec("CREATE TABLE patchboard_oauth_grant(id TEXT PRIMARY KEY,user_id TEXT,client_id TEXT,board_id TEXT,created_at_ms INTEGER,revoked_at_ms INTEGER)");
+  installGrantAdmissionLedger(sql);
+  const grant={id:randomUUID(),userId:randomUUID(),clientId:"compat",boardId:randomUUID()};
+  const actor=randomUUID();
+  sql.prepare("INSERT INTO patchboard_oauth_grant(id,user_id,client_id,board_id,created_at_ms) VALUES(?,?,?,?,?)").run(grant.id,grant.userId,grant.clientId,grant.boardId,Date.now());
+  const admission=admitVerifiedMcpGrant(sql,grant,new Set(["board:write"]));
+  const open=()=>createJazz({app,permissions:privatePermissions,store:sqlite({path:join(root,"jazz")}),authenticate:()=>null}).ready();
+  let server=await open();
+  try{
+    await server.db.insert(app.boards,{ownerId:actor,title:"Compatibility recovery"},{id:grant.boardId}).wait({tier:"global"});
+    const input={text:"Committed content",request_id:"compat recovery"};
+    const identity=canonicalCompatibilityOperationIdentity(grant.boardId,actor,input);
+    const reserve=(i=identity)=>beginProtectedMcpWriteLease(sql,admission,grant,{tool:"create_note",identity:i});
+    const lease=reserve();assert.ok(lease);
+    const recover=(id,terminated)=>reconcileTerminatedCanvasWriteLease(sql,server.db,id,{workerTerminated:terminated});
+    assert.deepEqual(await recover(lease.id,false),{status:"WORKER_MAY_STILL_COMMIT",settled:false});
+    assert.deepEqual(await recover(lease.id,true),{status:"NO_RECEIPT",settled:false});
+    const result=await createCanonicalCompatibilityNote(server.db,grant.boardId,actor,"Original owner",input);
+    assert.equal(result.note_id,identity.receiptId);
+    await server.close();server=await open();
+    const wrong=reserve({...identity,fingerprint:"0".repeat(64)});assert.ok(wrong);
+    assert.deepEqual(await recover(wrong.id,true),{status:"RECEIPT_MISMATCH",settled:false});
+    assert.deepEqual(await recover(lease.id,false),{status:"WORKER_MAY_STILL_COMMIT",settled:false});
+    assert.deepEqual(await recover(lease.id,true),{status:"PROVED_COMMITTED",settled:true});
+    const rejected=reserve();assert.ok(rejected);
+    await runReservedMcpWrite(sql,rejected,async()=>({isError:true,content:[{type:"text",text:"LEGACY_MIGRATION_REQUIRED"}]}));
+    assert.deepEqual(await recover(rejected.id,true),{status:"ALREADY_SETTLED",settled:true});
+    assert.equal(outstandingMcpWrites(sql,grant.id),1);
+    console.log("WAVE146_COMPATIBILITY_DRAIN_PASS",JSON.stringify({missingFenced:true,liveFenced:true,mismatchFenced:true,exactReceiptAfterRestart:true,knownDenialSettled:true}));
+  }finally{await server.close();sql.close();await rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
 });

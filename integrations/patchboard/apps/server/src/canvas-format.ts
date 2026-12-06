@@ -33,6 +33,7 @@ export const canvasFormatPatch=z.object({
   z_index:z.number().int().safe().optional(),pinned:z.boolean().optional(),list_order:z.number().int().nonnegative().safe().optional(),
   link_label:z.string().max(2000).optional(),slide_name:z.string().max(2000).optional(),
   image_reference:imageReferenceInput.optional(),icon_name:iconNameInput.optional(),ink_stroke:inkStrokeInput.optional(),connector_anchors:connectorAnchorsInput.optional(),
+  code_source:z.string().max(16000).refine(value=>!value.includes("\u0000")).optional(),code_language:z.enum(["plaintext","typescript","javascript","tsx","jsx","python","rust","go","java","c","cpp","csharp","html","css","scss","json","yaml","toml","markdown","bash","sql","graphql","diff"]).optional(),
   endpoints:z.object({source_id:entityId,target_id:entityId}).strict().optional(),
 }).strict().refine(value=>Object.keys(value).length>0,"Provide at least one formatting field");
 export const formatCanvasInput=z.object({
@@ -60,6 +61,7 @@ function planFormat(rows:ReadonlyMap<string,CanvasEntity>,selected:CanvasEntity[
   if(!isLink&&(patch.connector_anchors||patch.endpoints||patch.link_label!==undefined||Object.keys(patch.style??{}).some(key=>linkStyleKeys.includes(key))))
     throw new CanvasInvalid("Connector fields apply only to links");
   if(patch.list_order!==undefined&&(isLink||Object.hasOwn(old,"sheetParentId")||!documentLikeListTypes.has(old.type==="document"?"document":String(obj(old.style).type))))throw new CanvasInvalid("List order applies only to direct document-like nodes");
+  if((patch.code_source!==undefined||patch.code_language!==undefined)&&(isLink||old.type!=="note"||obj(old.style).type!=="code-sandbox"))throw new CanvasInvalid("Code source/language applies only to existing code-sandbox notes");
   if(patch.slide_name!==undefined&&(isLink||obj(old.style).type!=="slide"))throw new CanvasInvalid("Slide name applies only to slide frames");
   if(patch.endpoints&&patch.connector_anchors)throw new CanvasInvalid("Choose endpoints or connector_anchors, not both");
   if(patch.image_reference&&(isLink||obj(old.style).type!=="image"))throw new CanvasInvalid("Image reference applies only to image nodes");
@@ -81,6 +83,8 @@ function planFormat(rows:ReadonlyMap<string,CanvasEntity>,selected:CanvasEntity[
   const properties={...obj(old.properties)};
   if(patch.image_reference)properties.imageUrl=imageProperty(patch.image_reference,properties.imageUrl);
   if(patch.icon_name!==undefined)properties.iconData={type:"icon",icon:{type:"icon",icon:patch.icon_name}};
+  if(patch.code_source!==undefined)next.content={...obj(old.content),markdown:patch.code_source};
+  if(patch.code_language!==undefined)properties.programmingLanguage={...obj(properties.programmingLanguage),type:"text",text:patch.code_language};
   if(patch.ink_stroke){
     const geometry=inkProperties(patch.ink_stroke);
     Object.assign(properties,geometry);
@@ -122,7 +126,7 @@ function planFormat(rows:ReadonlyMap<string,CanvasEntity>,selected:CanvasEntity[
     if(target.id!==old.target){next.target=target.id;delete properties.endPoint;}
     if(next.source!==old.source||next.target!==old.target)properties.edgeControlPoint={type:"position"};
   }
-  if(patch.position||patch.size||patch.z_index!==undefined||patch.pinned!==undefined||patch.list_order!==undefined||patch.endpoints||patch.slide_name!==undefined||patch.image_reference||patch.icon_name!==undefined||patch.ink_stroke||patch.connector_anchors)
+  if(patch.position||patch.size||patch.z_index!==undefined||patch.pinned!==undefined||patch.list_order!==undefined||patch.endpoints||patch.slide_name!==undefined||patch.image_reference||patch.icon_name!==undefined||patch.ink_stroke||patch.connector_anchors||patch.code_language!==undefined)
     next.properties=properties;
   const payloads=new Map<string,CanvasPayload>();
   if(JSON.stringify(next)!==JSON.stringify(old))payloads.set(jazzCanvasStorageId(entity.id),next);

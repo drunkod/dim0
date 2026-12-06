@@ -42,7 +42,7 @@ export const readBoard = Effect.fn("Board.readSnapshot")(function* (db: Db, boar
 });
 
 /** Preserve v1 fixture receipts and isolate authenticated callers in a separate namespace. */
-const requestReceiptId = (boardId: string, requestId: string, actorId?: string) => {
+export const requestReceiptId = (boardId: string, requestId: string, actorId?: string) => {
   const hash = createHash("sha256");
   if (actorId === undefined) hash.update("patchboard:mcp:create_note:v1\0");
   else hash.update("patchboard:mcp:create_note:v2\0").update(actorId).update("\0");

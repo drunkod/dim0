@@ -1628,9 +1628,15 @@ try{
     await nativeTypedDataProof({board,owner,origin,authorize,connect,success,api});
   }else if(assistant){
     stage="legacy compatibility and stopped-store migration";
+    const legacyGrant=await authorize(owner,board,"board:read board:write","Legacy compatibility rehearsal");
+    // Only the disposable historical source fixture uses the standalone
+    // Patchboard profile. All post-import SashAI operations use the existing
+    // DIM0_ONLY profile and canonical compatibility authority.
+    await stopClosedStore();
+    env.PATCHBOARD_PRIVATE_DIM0_ONLY="0";
+    await startBackend();
     const nativeLegacy=await api(op,"note",{board_id:board,text:"Legacy native note",request_id:randomUUID()});
     assert.equal(nativeLegacy.status,201);
-    const legacyGrant=await authorize(owner,board,"board:read board:write","Legacy compatibility rehearsal");
     const legacyClient=await connect(legacyGrant);
     const request={board_id:board,text:"Legacy MCP note",request_id:randomUUID()};
     const legacyMcp=success(await legacyClient.callTool({name:"create_note",arguments:request}));
@@ -1653,6 +1659,7 @@ try{
     assert.equal(imported.created,2);assert.equal(imported.collisions,0);
     const replay=migrate("apply",migrate("plan").planHash);
     assert.equal(replay.created,0);assert.equal(replay.counts.already_imported,2);
+    env.PATCHBOARD_PRIVATE_DIM0_ONLY="1";
     await startBackend();
     const restarted=await connect(legacyGrant);
     assert.deepEqual(success(await restarted.callTool({name:"create_note",arguments:request})),legacyMcp);

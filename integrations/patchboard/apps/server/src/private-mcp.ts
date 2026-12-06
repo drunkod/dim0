@@ -38,6 +38,7 @@ import {
   createMcpNote, DemoBoardMissing, PrivatePermissionDenied,
   readBoard, RequestIdConflict, requirePrivateBoardAccess,
 } from "./board-service.ts";
+import {canonicalCompatibilityEnabled,createCanonicalCompatibilityNote,readCanonicalCompatibilityBoard,compatibilityNoteInput,canonicalCompatibilityOperationIdentity,LegacyCutoverRequired} from "./canonical-note-compatibility.ts";
 import { auth } from "./private-auth/auth.ts";
 import {
   canvasEntityIdPattern, getCanvasEntity,
@@ -147,6 +148,7 @@ async function executePrivateMcp(
       return action();
     }));
   };
+  const canonicalCompat=canonicalCompatibilityEnabled();
   const canRead = () => grantedScopes.has("board:read");
   const canWrite = () => grantedScopes.has("board:write");
   const mcpServer = new McpServer({ name: "patchboard-private", version: "0.1.0" });
@@ -165,7 +167,7 @@ async function executePrivateMcp(
   });
 
   if (canRead()) mcpServer.registerTool("read_board", {
-    description: "Read up to 50 notes on a private board; requires board:read and current board membership.",
+    description: canonicalCompat?"Read up to 50 ordinary canonical Markdown notes on the granted board, including nested folder layers. Use list_canvas_entities/get_canvas_entity for full inventory. Requires live board:read and membership.":"Read up to 50 notes on a private board; requires board:read and current board membership.",
     annotations: { readOnlyHint: true },
     inputSchema: z.object({ board_id: boardId }).strict(),
   }, async ({ board_id }) => {
@@ -173,10 +175,16 @@ async function executePrivateMcp(
     if (!canRead()) return errorText("INSUFFICIENT_SCOPE: board:read required");
     try {
       if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
+      if(canonicalCompat){
+        const result=await readCanonicalCompatibilityBoard(db,board_id,actorId);
+        if(!admitted("board:read"))return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
+        return output(result);
+      }
       await requirePrivateBoardAccess(db, grant.boardId, actorId);
       return output(await Effect.runPromise(readBoard(db, grant.boardId)));
     } catch (error) {
-      return errorText(error instanceof PrivatePermissionDenied
+      return errorText(error instanceof LegacyCutoverRequired?"LEGACY_MIGRATION_REQUIRED":
+        error instanceof CanvasPermissionDenied||error instanceof PrivatePermissionDenied
         ? "BOARD_ACCESS_DENIED"
         : error instanceof DemoBoardMissing ? "BOARD_UNAVAILABLE" : "READ_FAILED");
     }
@@ -265,33 +273,34 @@ async function executePrivateMcp(
     });
 
   if (canWrite()) mcpServer.registerTool("create_note", {
-    description: "Create a note in a private board. Requires board:write and current editor/owner permission; a stable request_id makes retries idempotent.",
+    description: canonicalCompat?"Create a simple canonical Markdown note with original grid defaults. Optional parent_id chooses an in-board folder (omit/null=root). Stable request_id replays the committed note ID; use write_note for explicit geometry/type.":"Create a note in a private board. Requires board:write and current editor/owner permission; a stable request_id makes retries idempotent.",
     annotations: { readOnlyHint: false, destructiveHint: false },
-    inputSchema: z.object({
-      board_id: boardId,
-      text: z.string().trim().min(1).max(2000),
-      request_id: z.string().trim().min(1).max(128),
-    }).strict(),
-  }, async ({ board_id, text, request_id }) => withWriteLease(async()=>{
+    inputSchema:canonicalCompat?compatibilityNoteInput.extend({board_id:boardId}):compatibilityNoteInput.omit({parent_id:true}).extend({board_id:boardId}),
+  }, async ({ board_id, ...input }) => withWriteLease(async()=>{
     if (!admitted("board:write")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
     if (!canWrite()) return errorText("INSUFFICIENT_SCOPE: board:write required");
     try {
       if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
+      if(canonicalCompat)return output(await createCanonicalCompatibilityNote(db,board_id,actorId,actorName,input,beforeWriteSubmit));
       return output(await Effect.runPromise(createMcpNote(db, {
-        boardId: grant.boardId, text, requestId: request_id,
+        boardId: grant.boardId, text:input.text, requestId:input.request_id,
         actorId, authorName: actorName,
       }, beforeWriteSubmit)));
     } catch (error) {
       return errorText(error instanceof CanvasPatchAdmissionRevoked
         ? "GRANT_ADMISSION_EXPIRED_OR_INVALID"
-        : error instanceof PrivatePermissionDenied
+        : error instanceof LegacyCutoverRequired?"LEGACY_MIGRATION_REQUIRED"
+        : error instanceof CanvasPatchCommitUnknown?"COMMIT_OUTCOME_UNKNOWN: retry same request_id"
+        : error instanceof CanvasConflict?"VERSION_CONFLICT"
+        : error instanceof CanvasInvalid?"INVALID_ENTITY"
+        : error instanceof CanvasPermissionDenied||error instanceof PrivatePermissionDenied
         ? "BOARD_WRITE_DENIED"
         : error instanceof DemoBoardMissing ? "BOARD_UNAVAILABLE"
         : error instanceof RequestIdConflict ? "REQUEST_ID_CONFLICT"
         : error instanceof PersistedWriteRejectedError ? "WRITE_REJECTED"
         : "WRITE_FAILED: Check read_board before retrying");
     }
-  },request_id,{tool:"create_note"}));
+  },input.request_id,{tool:"create_note",...(canonicalCompat&&board_id===grant.boardId?{identity:canonicalCompatibilityOperationIdentity(board_id,actorId,input)}:{})}));
 
   // Dim0 JSON entities remain in Jazz; every tool is scoped to this OAuth grant.
   const canvasFailure = (error: unknown) => errorText(
@@ -455,7 +464,7 @@ async function executePrivateMcp(
   }));
 
   if(canWrite())mcpServer.registerTool("format_canvas_entity",{
-    description:"Versioned node position, size, z-index, pinning, slide name, list_order (one direct document-like node), visual style and shape_type (ordinary drawn shapes only); or connector label, visual style and same-folder endpoints. Preserves unrelated payload, group, content and runtime state. Read the current entity first; supply stable request_id. Use endpoints for node centers or connector_anchors for free points/local offsets/control point; image_reference replaces an image reference, icon_name replaces an Iconify glyph on an icon node, ink_stroke replaces normalized ink geometry.",
+    description:"Versioned node position, size, z-index, pinning, slide name, list_order (one direct document-like node), visual style and shape_type (ordinary drawn shapes only); or connector label, visual style and same-folder endpoints. Preserves unrelated payload, group, content and runtime state. Read the current entity first; supply stable request_id. Use endpoints for node centers or connector_anchors for free points/local offsets/control point; image_reference replaces an image reference, icon_name replaces an Iconify glyph on an icon node, ink_stroke replaces normalized ink geometry; code_source/code_language edit an existing code-sandbox note without executing it.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:formatCanvasInput.extend({board_id:boardId}),
   },async({board_id,...input})=>withWriteLease(async()=>{

@@ -7,6 +7,7 @@ import {wave49CompactResponseProof} from "./wave49-compact-response-proof.mjs"
 import {historicalWidgetProof} from "./historical-widget-proof.mjs"
 import {typedWidgetParityProof} from "./wave144-typed-widget-parity-proof.mjs"
 import {generationParityProof} from "./wave145-generation-parity-proof.mjs"
+import {canonicalCompatibilityProof} from "./wave146-canonical-compatibility-proof.mjs"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { expect } from "@playwright/test"
@@ -40,12 +41,12 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
     ["update_applet_state", {note_id:applet,expected_version:0,value:{count:7}}],
     ["search_notes",{query:"paired test"}],
   ]
-  const peers = {canvas_generation:"canvas_generation",create_answer_diagram:"create_answer_diagram",write_canvas_artifact:"write_canvas_artifact",format_canvas_entity:"format_canvas_entity",doc_search:"doc_search",write_document:"write_document",learn_generate_applet:"learn_generate_applet",learn_generate_diagram:"learn_generate_diagram",learn_generate_html_widget:"learn_generate_html_widget",arrange_notes:"arrange_notes",group_canvas_entities:"group_canvas_entities",link_notes:"link_notes",delete_canvas_entity:"delete_canvas_entity",delete_sheet_subtree:"delete_sheet_subtree",move_canvas_entities:"move_canvas_entities",create_folder:"create_folder",create_sheet_child:"create_sheet_child",navigate:"navigate",search_notes:"search_notes",get_applet_state:"get_applet_state",update_applet_state:"update_applet_state",list_canvas_entities:"list_canvas_entities",get_canvas_entity:"get_canvas_entity",write_note:"write_note",edit_note:"patch_canvas_entity",restore_latest_note_revision:"restore_latest_note_revision",get_board_title:"get_board_title",rename_board_title:"rename_board_title"}
+  const peers = {create_note:"create_note",read_board:"read_board",canvas_generation:"canvas_generation",create_answer_diagram:"create_answer_diagram",write_canvas_artifact:"write_canvas_artifact",format_canvas_entity:"format_canvas_entity",doc_search:"doc_search",write_document:"write_document",learn_generate_applet:"learn_generate_applet",learn_generate_diagram:"learn_generate_diagram",learn_generate_html_widget:"learn_generate_html_widget",arrange_notes:"arrange_notes",group_canvas_entities:"group_canvas_entities",link_notes:"link_notes",delete_canvas_entity:"delete_canvas_entity",delete_sheet_subtree:"delete_sheet_subtree",move_canvas_entities:"move_canvas_entities",create_folder:"create_folder",create_sheet_child:"create_sheet_child",navigate:"navigate",search_notes:"search_notes",get_applet_state:"get_applet_state",update_applet_state:"update_applet_state",list_canvas_entities:"list_canvas_entities",get_canvas_entity:"get_canvas_entity",write_note:"write_note",edit_note:"patch_canvas_entity",restore_latest_note_revision:"restore_latest_note_revision",get_board_title:"get_board_title",rename_board_title:"rename_board_title"}
   const nativeTools=[...Object.keys(peers),"display_stock_widget","save_memory","update_memory","delete_memory","recall_memory"].sort();
   // Check BOTH discovered inventories. Explicitly track legacy/raw operations;
   // an unexpected new MCP tool must acquire a native peer or a reviewed boundary.
   const mappedContextMcp = ["list_boards"]
-  const unpairedMcp = ["create_canvas_entity","create_note","read_board","update_canvas_entity"]
+  const unpairedMcp = ["create_canvas_entity","update_canvas_entity"]
   for (const name of mappedContextMcp) assert.ok(externalTools.has(name), name)
   assert.deepEqual([...externalTools].filter(name=>!Object.values(peers).includes(name)&&!mappedContextMcp.includes(name)).sort(),unpairedMcp)
   console.log("NATIVE_REVERSE_INVENTORY",JSON.stringify({paired:Object.keys(peers).length,mappedContextMcp,unpairedMcp}))
@@ -914,6 +915,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   // Reuse one independently authorized Viewer grant for all three proofs.
   // Dynamic registration is rate limited; no change to production limits.
   const titleReader=await connect(await authorize(viewer,board,"board:read","Independent native parity readback"));
+  await canonicalCompatibilityProof({page,viewer,board,reader:titleReader,success,call,nativeTools,client,api});
   await sheetChildParityProof({page,viewer,board,origin,reader:titleReader,success,call,nativeTools});
   await atomicEditParityProof({page,viewer,board,origin,reader:titleReader,success,call,nativeTools,client});
   await shapeFormatParityProof({page,board,reader:titleReader,success,call,nativeTools,client});

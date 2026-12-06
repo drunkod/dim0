@@ -55,6 +55,7 @@ import { canvasPresence, presenceInput } from "./canvas-presence.ts";
 import { createAnswerDiagram, answerDiagramTransportInput, resolveAnswerDiagram, CanvasDiagramCanceled } from "./canvas-answer-diagram.ts";
 import type { Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
+import {canonicalCompatibilityEnabled,compatibilityNoteInput,createCanonicalCompatibilityNote,readCanonicalCompatibilityBoard,changeCanonicalCompatibilityNote,LegacyCutoverRequired} from "./canonical-note-compatibility.ts";
 import { auth } from "./private-auth/auth.ts";
 import { fetchTradingData, TradingProviderError, tradingRanges } from "./finance-trading.ts";
 import { searchAssetImages, AssetSearchError } from "./asset-search.ts";
@@ -666,11 +667,16 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     }
     if (pathname === "/patchboard-private/api/board" && request.method === "GET") {
       const boardId = boardIdSchema.parse(url.searchParams.get("board_id"));
+      if(canonicalCompatibilityEnabled())return json(await readCanonicalCompatibilityBoard(db,boardId,accountId));
       await requirePrivateBoardAccess(db, boardId, accountId);
       const board = await Effect.runPromise(readBoard(db, boardId));
       return json(board);
     }
     if (pathname === "/patchboard-private/api/note" && request.method === "POST") {
+      if(canonicalCompatibilityEnabled()){
+        const {board_id,...input}=compatibilityNoteInput.extend({board_id:boardIdSchema}).parse(await safeJson(request));
+        return json(await createCanonicalCompatibilityNote(db,board_id,accountId,session.user.name,input),201);
+      }
       const parsed = z.object({
         board_id: boardIdSchema, text: textSchema, request_id: requestSchema,
       }).strict().parse(await safeJson(request));
@@ -687,7 +693,7 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
       const parsed = z.object({
         note_id: boardIdSchema, text: textSchema,
       }).strict().parse(await safeJson(request));
-      return json(await changePrivateNote(db, {
+      return json(await (canonicalCompatibilityEnabled()?changeCanonicalCompatibilityNote:changePrivateNote)(db, {
         noteId: parsed.note_id, actorId: accountId, fields: { text: parsed.text },
       }));
     }
@@ -695,7 +701,7 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
       const parsed = z.object({
         note_id: boardIdSchema, x: positionSchema, y: positionSchema,
       }).strict().parse(await safeJson(request));
-      return json(await changePrivateNote(db, {
+      return json(await (canonicalCompatibilityEnabled()?changeCanonicalCompatibilityNote:changePrivateNote)(db, {
         noteId: parsed.note_id, actorId: accountId,
         fields: { x: parsed.x, y: parsed.y },
       }));
@@ -1171,6 +1177,7 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     if (error instanceof z.ZodError || error instanceof SyntaxError) return json({ error: "Invalid input" }, 400);
     if (error instanceof PrivatePermissionDenied) return json({ error: "Not authorized" }, 403);
     if (error instanceof DemoBoardMissing) return json({ error: "Board unavailable" }, 404);
+    if(error instanceof LegacyCutoverRequired)return json({error:"LEGACY_MIGRATION_REQUIRED"},409);
     if (error instanceof RequestIdConflict) return json({ error: "Request ID conflict" }, 409);
     if (error instanceof CanvasPermissionDenied) return json({ error: "Canvas access denied" }, 403);
     if (error instanceof CanvasHierarchyConflict) return json({ error: error.code }, 409);
