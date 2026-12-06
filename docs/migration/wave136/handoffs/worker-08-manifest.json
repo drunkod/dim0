@@ -1,0 +1,22 @@
+{
+  "task_id": "wave136-08",
+  "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+  "files": [
+    {
+      "path": "docs/migration/wave136/246-qualification.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "f241a0d0988d055690f0749cad74d9c71dc3b80a5cd5ea83a669d2e736486a88",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "docs/migration/wave136/246-qualification.md",
+      "sha256": "528cd5d8440a48a06bed513f9a20a5c0dce2c52b45d7e62c646131bd34a7c40d",
+      "mode": "0644",
+      "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:docs/migration/wave135/246-qualification.md"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "task_id": "wave136-07",
+  "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave136-nested-linked-viewer.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "55d04d16f41a2ea1ed31cd11003f017208b701707aecaffd54ef2c29debf7ce4",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave136-nested-linked-viewer.mjs",
+      "sha256": "5515b1c623f58f7288b9b2fe97d2f6749731a4cdfa8b2a28d496a23541f37ef2",
+      "mode": "0644",
+      "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:integrations/patchboard/apps/web/test/helpers/wave135-linked-two-note-viewer.mjs"
+    }
+  ]
+}

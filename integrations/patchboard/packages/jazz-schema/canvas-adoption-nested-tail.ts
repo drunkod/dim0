@@ -485,10 +485,10 @@ export function sheetSubpageAdoptionTailIds(
 export function hasLinkedAdoptionCapture(rows:readonly Entry[]):boolean{
   return rows.some(row=>row.kind==="link"||row.payload.type==="link")
 }
-const linkedInvalid=():never=>{throw new Error("Only two existing asset-free notes and one unchanged attached connector at root or in one immutable root folder, or three connected notes with two distinct unchanged connectors in one immutable root folder, with body-only edits to one note (up to two in the six-record folder shape), are supported by this reconciliation slice")}
+const linkedInvalid=():never=>{throw new Error("Only two existing asset-free notes and one unchanged attached connector at root or in one immutable root folder, or three connected notes with two distinct unchanged connectors in one immutable root folder or its single immutable child folder, with body-only edits to one note (up to two in the six- or seven-record folder shape), are supported by this reconciliation slice")}
 export function linkedAdoptionTailIds(initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],boardId:string):string[]{
   const count=initial.length
-  if((count!==3&&count!==4&&count!==6)||previous.length!==count||desired.length!==count)return linkedInvalid()
+  if((count!==3&&count!==4&&count!==6&&count!==7)||previous.length!==count||desired.length!==count)return linkedInvalid()
   const folderRow=(row:Entry)=>row.kind==="node"&&row.payload.type==="note"&&style(row.payload).type==="folder"
   const validate=<T extends Entry>(rows:readonly T[])=>{
     const ids=new Set<string>()
@@ -504,17 +504,20 @@ export function linkedAdoptionTailIds(initial:readonly Entry[],previous:readonly
     const folders=rows.filter(folderRow)
     const notes=rows.filter(row=>ordinary(row)&&validSheetContent(row.payload,true))
     const links=rows.filter(row=>row.kind==="link"&&row.payload.type==="link")
-    const noteCount=count===6?3:2,linkCount=count===6?2:1,folderCount=count===3?0:1
+    const noteCount=count>=6?3:2,linkCount=count>=6?2:1,folderCount=count===3?0:count===7?2:1
     if(notes.length!==noteCount||links.length!==linkCount||folders.length!==folderCount)return linkedInvalid()
     const noteIds=new Set(notes.map(row=>String(row.payload.id)))
     if(folderCount===0){
       // Preserve the exact existing three-record wire contract.
       if(notes.some(row=>row.payload.parentId!=null)||links.some(row=>Object.hasOwn(row.payload,"parentId")))return linkedInvalid()
     }else{
-      const folder=folders[0]!.payload
       // Canonical initial adoption normalizes aliases; this bounded capture
       // requires exact original raw IDs instead, including all parent links.
-      if(folder.parentId!=null||links.some(row=>row.payload.parentId!==folder.id)||
+      const roots=folders.filter(row=>row.payload.parentId==null)
+      if(roots.length!==1)return linkedInvalid()
+      const root=roots[0]!.payload
+      const folder=folderCount===2?folders.find(row=>row.payload.parentId===root.id)?.payload:root
+      if(!folder||links.some(row=>row.payload.parentId!==folder.id)||
         notes.some(row=>row.payload.parentId!==folder.id))return linkedInvalid()
     }
     const pairs=new Set<string>(),attached=new Set<string>()
@@ -533,7 +536,7 @@ export function linkedAdoptionTailIds(initial:readonly Entry[],previous:readonly
           typeof position.y!=="number"||!Number.isFinite(position.y))return linkedInvalid()
       }
     }
-    // In the only new shape (three vertices and two distinct unordered
+    // With three vertices and two distinct unordered
     // edges), complete endpoint coverage is equivalent to connectedness.
     if(attached.size!==noteCount)return linkedInvalid()
     return new Map(rows.map(row=>[String(row.payload.id),row]))
@@ -544,7 +547,7 @@ export function linkedAdoptionTailIds(initial:readonly Entry[],previous:readonly
   // change fixes the participant set by canonical versions, not body values.
   // The caller fences this exact baseline with the latest immutable receipt.
   const acknowledged=new Set(previous.filter(row=>row.version>1).map(row=>row.payload.id))
-  const participantLimit=count===6?2:1
+  const participantLimit=count>=6?2:1
   for(const [id,original] of first){
     const old=base.get(id),updated=next.get(id)
     if(!old||!updated||old.kind!==original.kind||updated.kind!==original.kind)return linkedInvalid()
