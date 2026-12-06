@@ -58,14 +58,19 @@ export const useHarnessParseDocument = (
       if (!boardId) return null
       if(isLocal){
         if(file.size>5*1024*1024)throw new Error("Document must be under 5 MB")
+        const textFile=/\.(md|markdown|txt)$/i.test(file.name)
+        // Reject unavailable PDFs before replacement lookup/confirmation or
+        // ingestion. Re-read the current key/network after any confirmation.
+        if(jazz&&!textFile&&!resolveParseClient({signedIn:false,deviceLocal:true,byokKey:useByokStore.getState().parseKey}))
+          throw new Error("PDF parsing is unavailable on this device")
         const {docs}=await getLocalStores()
         const existing=await docs.findByTitle(boardId,file.name)
         if(existing&&!(await confirmReplace(file.name)))return null
         let parsed:{markdown:string;pages:number}
-        if(/\.(md|markdown|txt)$/i.test(file.name))parsed={markdown:await file.text(),pages:1}
+        if(textFile)parsed={markdown:await file.text(),pages:1}
         else{
-          const client=resolveParseClient({signedIn,byokKey,runId:generateUuid()})
-          if(!client)throw new Error("Sign in or configure a Mistral key to parse PDFs")
+          const client=resolveParseClient({signedIn,byokKey:jazz?useByokStore.getState().parseKey:byokKey,runId:generateUuid(),deviceLocal:jazz})
+          if(!client)throw new Error(jazz?"PDF parsing is unavailable on this device":"Sign in or configure a Mistral key to parse PDFs")
           parsed=await client.parse(file)
         }
         if(!parsed.markdown.trim())throw new Error("No readable text found")

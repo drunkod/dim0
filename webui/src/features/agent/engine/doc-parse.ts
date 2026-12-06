@@ -14,6 +14,8 @@ import { isOverQuotaError, runIdHeaders } from "./services/run"
 import { servicesUpload } from "./services/transport"
 import { desktopMistralParse } from "./services/desktop-parse"
 import { isTauri } from "@/platform"
+import { devicePdfAvailable } from "./services/device-local-policy"
+import { isOnline } from "./services/context"
 
 
 /** The `/ai/parse` reply: the document's OCR'd markdown + its page count. */
@@ -71,7 +73,17 @@ export const resolveParseClient = (opts: {
   signedIn: boolean
   runId?: string
   byokKey?: string | null
+  deviceLocal?: boolean
 }): ParseClient | null => {
+  if (opts.deviceLocal) {
+    const key = opts.byokKey?.trim()
+    if (!key || !devicePdfAvailable(key)) return null
+    const direct = desktopMistralParse(key)
+    return managedParseClient({ post: async file => {
+      if (!isOnline()) throw Error("PDF parsing is unavailable offline")
+      return direct(file)
+    } })
+  }
   const cred = opts.byokKey ? { provider: "mistral", apiKey: opts.byokKey } : undefined
   const resolution: ServiceResolution = resolveService("parse", {
     signedIn: opts.signedIn,

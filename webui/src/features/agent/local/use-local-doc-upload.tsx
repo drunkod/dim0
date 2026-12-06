@@ -20,6 +20,8 @@ import { getCanvasStoreRef } from "@/features/board/harness/canvas-store-ref"
 import { useBoardAppStore } from "@/features/board/harness/store/board-app-store"
 import { resolveParseClient } from "@/features/agent/engine/doc-parse"
 import { ingestCanvasDocument } from "@/features/agent/local/ingest-canvas-document"
+import { useJazzLocalAgentMode } from "./jazz-local-agent-mode"
+import { useDeviceNetworkOnline } from "../engine/services/use-device-network"
 
 
 // Instant client-side reject (saves the upload); the /ai/parse endpoint enforces
@@ -53,6 +55,8 @@ export type LocalDocUpload = {
  */
 export const useLocalDocUpload = (boardId: string): LocalDocUpload => {
   const signedIn = useIsSignedIn()
+  const localJazz = useJazzLocalAgentMode()
+  const online = useDeviceNetworkOnline()
   // Raw so the button re-enables the moment a signed-out user saves a key.
   const byokKey = useByokStore((s) => s.parseKey).trim() || null
   const inputRef = useRef<HTMLInputElement>(null)
@@ -61,13 +65,13 @@ export const useLocalDocUpload = (boardId: string): LocalDocUpload => {
   const inFlight = useRef(false)
   const [busy, setBusy] = useState(false)
   const [override, setOverride] = useState<{ file: File; expectedId: string } | null>(null)
-  const canParse = resolveParseClient({ signedIn, byokKey }) !== null
+  const canParse = (!localJazz || online) && resolveParseClient({ signedIn, byokKey, deviceLocal:localJazz }) !== null
 
   const ingest = useCallback(
     async (file: File, expectedExistingId: string | null): Promise<void> => {
-      const client = resolveParseClient({ signedIn, runId: generateUuid(), byokKey })
+      const client = resolveParseClient({ signedIn, runId: generateUuid(), byokKey:localJazz?useByokStore.getState().parseKey:byokKey, deviceLocal:localJazz })
       if (!client) {
-        toast.error("Sign in or add a Mistral key to upload documents.")
+        toast.error(localJazz?"PDF parsing is unavailable on this device.":"Sign in or add a Mistral key to upload documents.")
         return
       }
       const store = getCanvasStoreRef()
@@ -76,6 +80,8 @@ export const useLocalDocUpload = (boardId: string): LocalDocUpload => {
       const id = toast(`Reading ${file.name}…`, { icon: <Spinner />, duration: Infinity })
       try {
         const { markdown, pages } = await client.parse(file)
+        if(localJazz&&(!markdown.trim()||markdown.length>200000||!Number.isInteger(pages)||pages<1||pages>30))
+          throw Error("Document must contain readable text and at most 30 pages and 200,000 extracted characters")
         const { docId, chunks, replaced } = await ingestCanvasDocument({ store, boardId, rootId: scope.rootId, title: file.name, markdown, pages, expectedExistingId })
         toast.dismiss(id)
         if (chunks === 0 || !docId) {
@@ -90,12 +96,12 @@ export const useLocalDocUpload = (boardId: string): LocalDocUpload => {
         setBusy(false)
       }
     },
-    [boardId, signedIn, byokKey],
+    [boardId, signedIn, byokKey, localJazz],
   )
 
   const onPickFile = useCallback(
     async (file: File): Promise<void> => {
-      if (busy || inFlight.current) return
+      if (busy || inFlight.current || !canParse) return
       if (file.size > MAX_FILE_BYTES) {
         toast.error(`PDF must be under ${MAX_FILE_BYTES / (1024 * 1024)} MB.`)
         return
@@ -112,7 +118,7 @@ export const useLocalDocUpload = (boardId: string): LocalDocUpload => {
         inFlight.current = false
       }
     },
-    [boardId, busy, ingest],
+    [boardId, busy, ingest, canParse],
   )
 
   const pick = useCallback((): void => {

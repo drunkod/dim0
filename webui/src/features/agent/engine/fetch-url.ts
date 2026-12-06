@@ -35,7 +35,9 @@ export const managedFetchClient = (opts: { runId?: string; post?: FetchPost } = 
 
 
 /** Resolve the fetch service to a client, or null when unavailable. */
-export const resolveFetchClient = (opts: { signedIn: boolean; runId?: string }): FetchClient | null => {
+export const resolveFetchClient = (opts: { signedIn: boolean; runId?: string; deviceLocal?: boolean }): FetchClient | null => {
+  // No local account/turn-bound fetch relay. Do not silently use legacy auth.
+  if (opts.deviceLocal) return null
   const resolution = resolveService("fetch", { signedIn: opts.signedIn, byok: {} })
   return resolution.mode === "managed" ? managedFetchClient({ runId: opts.runId }) : null
 }

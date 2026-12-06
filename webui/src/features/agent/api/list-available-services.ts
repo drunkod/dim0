@@ -6,9 +6,9 @@ import { useEffect } from "react"
 import { useIsSignedIn } from "@/lib/auth"
 import { useByokStore } from "../byok/byok-store"
 import { useJazzLocalAgentMode } from "../local/jazz-local-agent-mode"
-import { agentResolveContext, isOnline } from "../engine/services/context"
-import { resolveAllServices } from "../engine/services/resolve"
-import { isKeylessSearchEngine } from "../engine/services/kinds"
+import { agentResolveContext } from "../engine/services/context"
+import { currentDeviceTransport, deviceSearchMode, resolveDeviceLocalServices } from "../engine/services/device-local-policy"
+import { useDeviceNetworkOnline } from "../engine/services/use-device-network"
 
 
 /**
@@ -111,6 +111,7 @@ export const useListAvailableServices = () => {
   // Subscribe to the actual stored values (not only stable accessor functions).
   // Configuration is not proof of provider reachability.
   const byok = useByokStore()
+  const online = useDeviceNetworkOnline()
 
   const { data: availableServices } = useQuery({
     queryKey: ["listAvailableServices"],
@@ -129,15 +130,16 @@ export const useListAvailableServices = () => {
 
   if (!localJazz) return { availableServices, deviceResolutions: undefined }
   const config = byok.asConfig()
-  const deviceResolutions = resolveAllServices(agentResolveContext({
+  const transport = { ...currentDeviceTransport(), online }
+  const deviceResolutions = resolveDeviceLocalServices(agentResolveContext({
     signedIn: false, llm: config, search: byok.searchByok(), searchEngine: byok.searchEngine,
-    code: byok.codeByok(), parse: byok.parseByok(),
-  }))
+    code: byok.codeByok(), parse: byok.parseByok(), online,
+  }), transport)
   const services = defaultServices()
   services.llm = config ? [{ name: config.model, label: config.model, family: config.provider, provider: config.provider, available: true }] : []
   services.search = [...services.search, {name:"parallel", provider:"parallel", available:false}].map(service => ({
     ...service,
-    available: isKeylessSearchEngine(service.name) ? isOnline() : !!byok.search[service.name as keyof typeof byok.search]?.trim(),
+    available: deviceSearchMode(service.name, byok.search[service.name as keyof typeof byok.search], transport) !== "off",
   }))
   services.code = [{name:"daytona", provider:"daytona", available:deviceResolutions.code.mode !== "off"}]
   // Local configuration must not overwrite legacy catalog/managed tool state.

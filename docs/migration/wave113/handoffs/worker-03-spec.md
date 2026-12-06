@@ -1,0 +1,7 @@
+# Wave 113 exact implementation packet 03
+Pinned base: 1892062be0accc9043ef0e3f5cce0cdaff1b4175. Issue: https://github.com/drunkod/dim0/issues/119
+Contract and acceptance: Wire explicit deviceLocal mode into each off-board client at actual local submit boundary; existing note/doc search, tool confirmation, citation collection, BYOK model and nonlocal behavior unchanged. No tool definition for unavailable clients.
+Source documentation/examples: https://github.com/drunkod/dim0/blob/1892062b/docs/migration/wave112/acceptance.md; webui/src/features/agent/engine/services/parallel-search.ts; webui/src/features/agent/engine/services/desktop-search.ts; webui/src/features/agent/jazz/jazz-web-services.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave113-local-execution-cutover/worker-03/expected/webui/src/features/agent/local/use-local-submit-prompt.ts webui/src/features/agent/local/use-local-submit-prompt.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

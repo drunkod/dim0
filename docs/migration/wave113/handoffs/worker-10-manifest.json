@@ -1,0 +1,28 @@
+{
+  "task_id": "wave113-10",
+  "base_revision": "1892062be0accc9043ef0e3f5cce0cdaff1b4175",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave113-local-execution-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "87b7827936d3795d54f3f20ee16c3a452a120f0ba72de7dfa251ee69fe7c410e",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave111-local-document-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "34ad7e46cf8a795cc72c16ee75107539909d7d4648e72747d7aed462de53d0ad",
+      "expected_sha256": "35e71f6918de538a2af18b851619d61a06ef105dacf1a63b7b9d8ccdef6f4a68",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "352fcf8a41d59d3b172a325807420f09914f2cb7d301bb71abbd145724a47ba8",
+      "expected_sha256": "e6c05de945c3e495a1056561ba1e9f9b26b4f3ae8387e5f6712aa3bd8176feb5",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

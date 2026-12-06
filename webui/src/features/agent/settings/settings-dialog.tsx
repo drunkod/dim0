@@ -22,6 +22,8 @@ import { resolveAllServices, resolveService } from "@/features/agent/engine/serv
 import { isKeylessSearchEngine, type ServiceKind } from "@/features/agent/engine/services/kinds"
 import { useJazzLocalAgentMode } from "../local/jazz-local-agent-mode"
 import type { PublicModel } from "../types/model-catalog"
+import { currentDeviceTransport, deviceSearchMode, devicePdfAvailable } from "../engine/services/device-local-policy"
+import { useDeviceNetworkOnline } from "../engine/services/use-device-network"
 
 
 type SectionId = AgentSettingsSection
@@ -158,7 +160,7 @@ function GeneralPane({ onNavigate, localJazz, catalog, resolutions }: {
 
   return (
     <div>
-      <PaneTitle title="General" hint={localJazz ? "Device configuration only. Provider access is not checked here; relayed tools need a reachable service." : "We use our keys by default. Add your own under each service."} />
+      <PaneTitle title="General" hint={localJazz ? "Device configuration only. Tools require a supported transport; provider access is not checked here." : "We use our keys by default. Add your own under each service."} />
 
       <div className="mb-1 flex items-center gap-2">
         <StatusDot usable={modelUsable} />
@@ -198,13 +200,15 @@ function GeneralPane({ onNavigate, localJazz, catalog, resolutions }: {
                 <Chip tone="managed" label="Our keys" />
               ) : mode === "byok" ? (
                 <Chip tone="byok" label="Your key" />
+              ) : localJazz && (kind === "code" || kind === "fetch") ? (
+                <span className="text-xs text-muted-foreground">Unavailable on this device</span>
               ) : section ? (
                 <button
                   type="button"
                   onClick={() => onNavigate(section)}
                   className="text-xs font-medium text-secondary-foreground underline-offset-2 hover:underline"
                 >
-                  Set a key →
+                  {localJazz ? "Configure →" : "Set a key →"}
                 </button>
               ) : (
                 <span className="text-xs text-muted-foreground">{localJazz ? "Unavailable on this device" : "Needs an account"}</span>
@@ -270,6 +274,8 @@ function TrustToolRow({ tool, title, description }: { tool: ConfirmToolName; tit
  * if none is picked the resolver takes the first available.
  */
 function SearchPane({ signedIn }: { signedIn: boolean }) {
+  const localJazz = useJazzLocalAgentMode()
+  const transport = { ...currentDeviceTransport(), online: useDeviceNetworkOnline() }
   const engine = useByokStore((s) => s.searchEngine)
   const keys = useByokStore((s) => s.search)
   const setSearchEngine = useByokStore((s) => s.setSearchEngine)
@@ -287,11 +293,12 @@ function SearchPane({ signedIn }: { signedIn: boolean }) {
   const managedAvailable = (id: SearchEngine): boolean =>
     signedIn && (managed.find((s) => s.name === id)?.available ?? false)
   const usable = (id: SearchEngine): boolean =>
-    (isKeylessSearchEngine(id) && isOnline()) || managedAvailable(id) || !!keys[id]
+    localJazz ? deviceSearchMode(id, keys[id], transport) !== "off" :
+      (isKeylessSearchEngine(id) && isOnline()) || managedAvailable(id) || !!keys[id]
 
   return (
     <div>
-      <PaneTitle title="Web search" hint="Pick a provider. Available ones use our keys; add your own key to enable another (relayed, never stored)." />
+      <PaneTitle title="Web search" hint={localJazz ? "Parallel works directly online. Keyed search requires a supported desktop provider; URL fetch is unavailable on device-only boards." : "Pick a provider. Available ones use our keys; add your own key to enable another (relayed, never stored)."} />
 
       <TrustToolRow
         tool="web_search"
@@ -324,7 +331,7 @@ function SearchPane({ signedIn }: { signedIn: boolean }) {
               </span>
               {isActive && (
                 <span className="text-[11px] font-medium text-secondary-foreground">
-                  {isUsable ? "Selected" : "Add key ↓"}
+                  {isUsable ? "Selected" : localJazz ? "Unavailable" : "Add key ↓"}
                 </span>
               )}
             </button>
@@ -358,14 +365,15 @@ function SearchPane({ signedIn }: { signedIn: boolean }) {
 
 
 function CodePane({ signedIn }: { signedIn: boolean }) {
+  const localJazz = useJazzLocalAgentMode()
   const savedKey = useByokStore((s) => s.codeKey)
   const setCode = useByokStore((s) => s.setCode)
   const [key, setKey] = useState(savedKey)
-  const usable = resolveService("code", agentResolveContext({ signedIn, code: savedKey.trim() || null })).mode !== "off"
+  const usable = !localJazz && resolveService("code", agentResolveContext({ signedIn, code: savedKey.trim() || null })).mode !== "off"
 
   return (
     <div>
-      <PaneTitle title="Code interpreter" hint="Runs in a Daytona sandbox. Add your Daytona key to run on your own account (relayed, never stored)." />
+      <PaneTitle title="Code interpreter" hint={localJazz ? "Code interpreter is unavailable on device-only boards. No supported sandbox transport is bound to this board. Saved keys remain available to other modes." : "Runs in a Daytona sandbox. Add your Daytona key to run on your own account (relayed, never stored)."} />
       <TrustToolRow
         tool="code_interpreter"
         title="Always allow running code"
@@ -391,14 +399,17 @@ function CodePane({ signedIn }: { signedIn: boolean }) {
 
 
 function DocumentsPane({ signedIn }: { signedIn: boolean }) {
+  const localJazz = useJazzLocalAgentMode()
+  const transport = { ...currentDeviceTransport(), online: useDeviceNetworkOnline() }
   const savedKey = useByokStore((s) => s.parseKey)
   const setParse = useByokStore((s) => s.setParse)
   const [key, setKey] = useState(savedKey)
-  const usable = resolveService("parse", agentResolveContext({ signedIn, parse: savedKey.trim() || null })).mode !== "off"
+  const usable = localJazz ? devicePdfAvailable(savedKey, transport) :
+    resolveService("parse", agentResolveContext({ signedIn, parse: savedKey.trim() || null })).mode !== "off"
 
   return (
     <div>
-      <PaneTitle title="Documents" hint="PDFs are OCR'd to markdown by Mistral. Add your Mistral key to parse on your own account (relayed, never stored) — required to upload documents when signed out." />
+      <PaneTitle title="Documents" hint={localJazz ? "Markdown and text import locally. PDF parsing requires the desktop app, an online connection and your Mistral key; the browser has no device-local PDF relay." : "PDFs are OCR'd to markdown by Mistral. Add your Mistral key to parse on your own account (relayed, never stored) — required to upload documents when signed out."} />
       <div className="mb-2 flex items-center gap-2 text-xs font-medium">
         <StatusDot usable={usable} />
         Mistral

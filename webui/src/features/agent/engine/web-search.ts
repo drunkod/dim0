@@ -23,6 +23,7 @@ import { desktopSearchPost } from "./services/desktop-search"
 import { keylessSearchPost, KeylessUpstreamError } from "./services/parallel-search"
 import { isOnline } from "./services/context"
 import { isTauri } from "@/platform"
+import { currentDeviceTransport, deviceSearchMode } from "./services/device-local-policy"
 
 
 type SearchResponse = { answer: string; results: SearchResult[] }
@@ -95,7 +96,23 @@ export const resolveSearchClient = (opts: {
   /** Defaults to the live `navigator.onLine`; pass it explicitly in tests. */
   online?: boolean
   byok?: { engine: string; apiKey: string } | null
+  deviceLocal?: boolean
 }): SearchClient | null => {
+  if (opts.deviceLocal) {
+    const transport = currentDeviceTransport()
+    const engine = opts.engine
+    const key = opts.byok?.engine === engine ? opts.byok?.apiKey.trim() : undefined
+    const mode = deviceSearchMode(engine, key, { ...transport, online: opts.online ?? transport.online })
+    const post = mode === "keyless" ? keylessSearchPost(engine) :
+      mode === "byok" && key ? desktopSearchPost(engine, key) : null
+    if (!post) return null
+    return managedSearchClient({ engine, post: async body => {
+      // A network change while the confirmation dialog is open must not
+      // dispatch a stale request. No fallback to a legacy relay on any error.
+      if (!isOnline()) throw Error("Web search is unavailable offline")
+      return post(body)
+    } })
+  }
   const cred = opts.byok?.apiKey ? { provider: opts.byok.engine, apiKey: opts.byok.apiKey } : undefined
   const resolution = resolveService("search", {
     signedIn: opts.signedIn,

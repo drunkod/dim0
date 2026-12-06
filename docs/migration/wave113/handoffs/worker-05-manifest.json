@@ -1,0 +1,21 @@
+{
+  "task_id": "wave113-05",
+  "base_revision": "1892062be0accc9043ef0e3f5cce0cdaff1b4175",
+  "files": [
+    {
+      "path": "webui/src/features/agent/engine/code-interpreter.ts",
+      "operation": "replace",
+      "baseline_sha256": "d2c90877bccf4735cd5c998d406c3ac00764714698e7943367eda9fb9c24cbed",
+      "expected_sha256": "49335ee0ed289a7e30de1549e825da356bc04e411c1832b916e6a8009336bbf7",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/settings/settings-dialog.tsx",
+      "operation": "replace",
+      "baseline_sha256": "aec0c04fbd59fd34e66533e1c0d0bc344935fb68d59f5f0976986f493fd49c30",
+      "expected_sha256": "94148f1faccb7967cb1f416f7cdd61f35923a1f324d38506aa823c0efe033fdd",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,21 @@
+{
+  "task_id": "wave113-04",
+  "base_revision": "1892062be0accc9043ef0e3f5cce0cdaff1b4175",
+  "files": [
+    {
+      "path": "webui/src/features/agent/engine/device-local-search.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "df9f027a3708b8073e7a4274381591b636bdc583e3cca04988e8b59fe5c2240c",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/api/jazz-local-discovery.test.tsx",
+      "operation": "replace",
+      "baseline_sha256": "e22fb939929d079bb93bbb729615addc19a8ca1c52de8ca7f301c11ecb083cc3",
+      "expected_sha256": "b4d6572f83e3ff1c7e12b98d182b0f8e3eda4c45f4f3b22011aef712c58eb0f1",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

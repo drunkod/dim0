@@ -1,0 +1,14 @@
+{
+  "task_id": "wave113-11",
+  "base_revision": "1892062be0accc9043ef0e3f5cce0cdaff1b4175",
+  "files": [
+    {
+      "path": "webui/src/features/agent/api/jazz-local-discovery.test.tsx",
+      "operation": "replace",
+      "baseline_sha256": "b4d6572f83e3ff1c7e12b98d182b0f8e3eda4c45f4f3b22011aef712c58eb0f1",
+      "expected_sha256": "49e313a0b992edd062370d1f586cee7329c419217c87a248d45d92b4efd5abe7",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
