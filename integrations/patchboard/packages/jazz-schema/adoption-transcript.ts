@@ -1,5 +1,5 @@
-/** Shared, browser/server-safe wire contract for the first board-local
- * conversation adoption slice. This is not a second thread persistence path. */
+/** Shared, browser/server-safe wire contract for bounded board-local
+ * conversation adoption. This is not a second thread persistence path. */
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const LOCAL_MESSAGE=/^local-[0-9]{1,16}-[0-9]{1,12}$/
 export const adoptedMessageId=(value:unknown):value is string=>typeof value==="string"&&(UUID.test(value)||LOCAL_MESSAGE.test(value))
@@ -39,7 +39,7 @@ const json=(value:unknown,depth=0):boolean=>{
   return object(value)&&Object.entries(value).every(([key,child])=>!(/^(api.?key|provider.?key|authorization|token|access.?token|image_url|images|data.?url)$/i.test(key))&&json(child,depth+1))
 }
 const assetText=/(?:file:\/\/|blob:|data:image\/|data:application\/)/i
-const fail=():never=>{throw new Error("Only one completed, bounded local text conversation can be synced; unsupported assistant transcripts remain on this device.")}
+const fail=():never=>{throw new Error("At most two completed, bounded local text conversations can be synced; unsupported assistant transcripts remain on this device.")}
 export function parseAdoptionTranscript(value:unknown):AdoptionTranscript{
   if(!object(value)||!exactKeys(value,["sourceChatId","threadId","label","createdAtEpochMs","updatedAtEpochMs","messages"]))return fail()
   if(typeof value.sourceChatId!=="string"||typeof value.threadId!=="string"||adoptionThreadId(value.sourceChatId)!==value.threadId||
@@ -73,4 +73,26 @@ export function stableAdoptionTranscript(value:unknown):string{
   const canonical=(item:unknown):unknown=>Array.isArray(item)?item.map(canonical):object(item)?
     Object.fromEntries(Object.entries(item).sort(([a],[b])=>a.localeCompare(b)).map(([key,child])=>[key,canonical(child)])):item
   return JSON.stringify(canonical(value??null))
+}
+
+/** The Wave118 object wire shape remains byte-compatible. Only exactly two
+ * conversations use the new array shape. An absent field means no transcript.
+ * IDs are already normalized lowercase UUIDs; compare by ASCII code unit, not
+ * recency, locale, insertion order, or mutable conversation labels. */
+export type AdoptionTranscriptCapture=AdoptionTranscript|[AdoptionTranscript,AdoptionTranscript]
+export function adoptionTranscripts(value:AdoptionTranscriptCapture|undefined):readonly AdoptionTranscript[]{
+  return value===undefined?[]:Array.isArray(value)?value:[value]
+}
+export function parseAdoptionTranscriptCapture(value:unknown):AdoptionTranscriptCapture{
+  if(!Array.isArray(value))return parseAdoptionTranscript(value)
+  if(value.length!==2)return fail()
+  const first=parseAdoptionTranscript(value[0]),second=parseAdoptionTranscript(value[1])
+  if(first.threadId>=second.threadId||first.messages.length+second.messages.length>500||
+    new TextEncoder().encode(JSON.stringify(value)).byteLength>2*1024*1024)return fail()
+  return [first,second]
+}
+/** No response shape change for Wave118 receipts (including absence). */
+export function adoptionTranscriptVerification(value:AdoptionTranscriptCapture|undefined):{threadId?:string;threadIds?:string[]}{
+  if(value===undefined)return {}
+  return Array.isArray(value)?{threadIds:value.map(row=>row.threadId)}:{threadId:value.threadId}
 }

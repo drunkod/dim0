@@ -1,5 +1,5 @@
 import type { AdoptionDocument } from "../persist/local/adoption-documents"
-import {stableAdoptionTranscript,type AdoptionTranscript} from "../persist/local/adoption-transcript"
+import {stableAdoptionTranscript,type AdoptionTranscriptCapture} from "../persist/local/adoption-transcript"
 import type { BoardContent } from "@/features/board/model"
 import type { NoteNodeData } from "../harness/convert/note-to-node"
 type CanvasPayload=Record<string,unknown>
@@ -15,7 +15,7 @@ export type JazzAdoptionCommand = {
   capturedSeq: number
   entities: Array<{ kind: "node" | "link"; payload: CanvasPayload }>
   documents?: AdoptionDocument[]
-  transcript?:AdoptionTranscript
+  transcript?:AdoptionTranscriptCapture
   image?: AdoptionImage
   images?: AdoptionImage[]
 }
@@ -61,8 +61,8 @@ export type JazzBoardAdoptionDependencies = {
   hasExclusiveWriterFence: () => boolean
   withWriterFence: <T>(run: () => Promise<T>) => Promise<T>
   flushPersistence: () => Promise<void>
-  capture: () => Promise<{ content: BoardContent; seq: number; documents?: AdoptionDocument[]; transcript?:AdoptionTranscript }>
-  current: () => Promise<{ content: BoardContent; seq: number; documents?: AdoptionDocument[]; transcript?:AdoptionTranscript }>
+  capture: () => Promise<{ content: BoardContent; seq: number; documents?: AdoptionDocument[]; transcript?:AdoptionTranscriptCapture }>
+  current: () => Promise<{ content: BoardContent; seq: number; documents?: AdoptionDocument[]; transcript?:AdoptionTranscriptCapture }>
   requestId: () => string
   loadJournal: () => Promise<JazzAdoptionJournal | undefined>
   saveJournal: (journal: JazzAdoptionJournal) => Promise<void>
@@ -318,7 +318,7 @@ export async function serializeCapturedImages(content:BoardContent,boardId:strin
 }
 
 /** Enforce the exact serialized snapshot limit before persisting a command. */
-export function assertAdoptionSnapshotSize(entities:JazzAdoptionCommand["entities"],documents:AdoptionDocument[]=[],images:readonly AdoptionImage[]=[],legacyImage=false,transcript?:AdoptionTranscript){
+export function assertAdoptionSnapshotSize(entities:JazzAdoptionCommand["entities"],documents:AdoptionDocument[]=[],images:readonly AdoptionImage[]=[],legacyImage=false,transcript?:AdoptionTranscriptCapture){
   if(legacyImage&&(images.length!==1||documents.length>0))throw new Error("Invalid legacy image capture")
   const shape=legacyImage?{entities,image:images[0]}:
     images.length&&documents.length?{entities,documents,images}:
