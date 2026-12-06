@@ -1,0 +1,8 @@
+# Wave 133 exact implementation packet 10
+Pinned base: fb25db47e63ab53663c965c98a308d35921e08eb. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: Read-only metadata review of all other worktrees and generated dependency directories. Four observed no-open-handle candidates across three clean main-reachable worktrees, ignored and zero tracked files, unchanged tracked lockfile. Record sizes as estimates, not measured reclaimed space; no deletion/reinstall, active checkout excluded, three biggest still have open handles. Preserve all unverified unique artifacts and process ownership; no worker cleanup.
+Source documentation/examples: https://github.com/drunkod/dim0/blob/fb25db47/docs/migration/wave132/cleanup-review.md; observed Git, lsof and du metadata
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave133-linked-folder-adoption/worker-10/expected/docs/migration/wave133/cleanup-review.json docs/migration/wave133/cleanup-review.json
+cp /Users/test/work/wave133-linked-folder-adoption/worker-10/expected/docs/migration/wave133/cleanup-review.md docs/migration/wave133/cleanup-review.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

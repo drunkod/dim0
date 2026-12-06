@@ -1,0 +1,21 @@
+{
+  "task_id": "wave133-04",
+  "base_revision": "fb25db47e63ab53663c965c98a308d35921e08eb",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave133-linked-folder-fixture.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "abb43b19f3b71ad9775c472f6a7645314dfe76f7bb29df1f7072ecab732ceff8",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave133-linked-folder-verifier.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "139e87a78fd8a26dd3a7495eeeaf8c3023c5f2326bfc95bebec408d79357b873",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

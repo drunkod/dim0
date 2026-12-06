@@ -1,0 +1,107 @@
+{
+  "base": "fb25db47e63ab53663c965c98a308d35921e08eb",
+  "tested_source_tree": "dfce1d09027a239beb159e1947980096a2763350",
+  "workers": {
+    "initial": 10,
+    "corrective_attempts": 5,
+    "accepted_corrections": 2,
+    "rejected": 3,
+    "accepted": 12,
+    "verified_unique_files": 15
+  },
+  "frontend": {
+    "passed": 159,
+    "failed": 0,
+    "files": 25,
+    "corrected_fixture_retest_passed": 5,
+    "corrected_fixture_retest_files": 2,
+    "earlier_frozen_shapes_retained": true,
+    "all_four_canonical_records_fenced": true
+  },
+  "server": {
+    "passed": 106,
+    "failed": 0,
+    "stale_linked_folder_rejections": 13,
+    "participant_fixed_after_original_body_restored": true
+  },
+  "typechecks": {
+    "application_final": 0,
+    "server": 0
+  },
+  "lint_exit": 0,
+  "browser": {
+    "attempts": 1,
+    "exit": 0,
+    "board_id": "d366ce92-65ed-49f3-8c77-f72b1feb0181",
+    "folder_id": "fafff1b091a14dafa7c7f33ae67c368b",
+    "folder_version": 1,
+    "untouched_version": 1,
+    "connector_version": 1,
+    "edited_version": 2,
+    "original_ids": [
+      "fafff1b091a14dafa7c7f33ae67c368b",
+      "e29975462222424685f4212ef43335c1",
+      "26e80fb543b542d595506edace25af6c",
+      "d4ecf96bfe34496ab8635c8fdbd36263"
+    ],
+    "endpoints": [
+      "e29975462222424685f4212ef43335c1",
+      "d4ecf96bfe34496ab8635c8fdbd36263"
+    ],
+    "initial_requests": 3,
+    "tail_requests": 2,
+    "verification_requests": 1,
+    "cold_restarts": 2,
+    "exact_replay": true,
+    "same_board_restored": true,
+    "same_folder_restored": true,
+    "active_child_restored": true,
+    "denied_before_share": true,
+    "read_only_both_notes": true,
+    "independent_mcp_exact_all_four": true,
+    "independent_viewer_reload": true,
+    "unexpected_legacy": 0
+  },
+  "release": {
+    "main": "4331c9e93ddad89e992deef86b1de26ae8578896",
+    "246": {
+      "head": "99434f40cffc1c8677c36b1bf4eb376fa8b11ade",
+      "passed": 71,
+      "total": 72,
+      "attempt": 2,
+      "status": "queued",
+      "policy_changed": false
+    },
+    "247": {
+      "head": "060265764e1397a5cea86f07cb9276b04602eec5",
+      "passed": 72,
+      "total": 72,
+      "base_246": true,
+      "post_retarget_qualified": false
+    },
+    "verified_dependency_order": [
+      246,
+      247,
+      248,
+      249,
+      250,
+      251,
+      252,
+      253,
+      254,
+      255,
+      256,
+      257
+    ]
+  },
+  "disk": {
+    "reviewed_worktrees": 23,
+    "reinstall_candidates": 4,
+    "estimated_candidate_gib": 3.09,
+    "removed": []
+  },
+  "112": {
+    "bounded_linked_folder_capture_qualified": true,
+    "closed": false
+  }
+}

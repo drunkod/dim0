@@ -1,0 +1,122 @@
+import {afterEach,expect,it,vi} from "vitest"
+import {asNodeId} from "@canvas-harness/core"
+import type {BoardContent} from "../model"
+import {BoardPersistence} from "../persist/local/board-persistence"
+import {BoardRegistry,newLocalBoard} from "../persist/local/board-registry"
+import {IndexedDbEngine} from "../persist/local/indexeddb-engine"
+import {createLocalStores,getLocalStores} from "@/features/local-stores"
+import {currentJazzIdentity} from "./jazz-auth-client"
+import {captureEntities,promoteLocalJazzBoard} from "./promote-local-jazz-board"
+import {validateProtectedAdoptionTail,type JazzAdoptionCommand,type JazzAdoptionReconcileCommand} from "./jazz-board-adoption"
+
+vi.mock("@/features/local-stores",async original=>({
+  ...(await original<typeof import("@/features/local-stores")>()),getLocalStores:vi.fn(),
+}))
+vi.mock("./jazz-auth-client",()=>({currentJazzIdentity:vi.fn()}))
+const identity={id:crypto.randomUUID(),accountId:crypto.randomUUID(),name:"Fixture owner"}
+const fixture=()=>{
+  const meta=newLocalBoard("Root folder with two linked notes",1000),boardId=meta.id
+  const folderId=crypto.randomUUID().replace(/-/g,""),rootId=crypto.randomUUID().replace(/-/g,""),childId=crypto.randomUUID().replace(/-/g,""),linkId=crypto.randomUUID().replace(/-/g,"")
+  const make=(id:string,x:number,content:string)=>({
+    id,type:"sheet",x,y:2,w:100,h:80,z:0,angle:0,content,style:{},groups:[],
+    data:{noteType:"note",styleType:"sheet",version:1,graphUid:boardId,properties:{},parentId:folderId,label:{markdown:id}},
+  }) as unknown as BoardContent["nodes"][number]
+  const edge={id:linkId,pathStyle:"straight",z:1,source:{nodeId:rootId,localOffset:{x:100,y:40}},target:{nodeId:childId,localOffset:{x:0,y:40}},content:"Original connector",style:{strokeColor:"#abcdef"},groups:[],data:{version:1,createdAt:"2026-01-01T00:00:00.000Z",graphUid:boardId,parentId:folderId}} as unknown as BoardContent["edges"][number]
+  const content:BoardContent={schemaVersion:1 as BoardContent["schemaVersion"],nodes:[
+    {...make(folderId,1,""),type:"folder",data:{...make(folderId,1,"").data,styleType:"folder",parentId:null,label:{markdown:"Original folder"}}} as BoardContent["nodes"][number],
+    make(rootId,1,"Untouched note body"),
+    make(childId,200,"Original local subpage body"),
+  ],edges:[edge],groups:[]}
+  return {meta,boardId,folderId,rootId,childId,linkId,content}
+}
+
+const versioned=(rows:JazzAdoptionCommand["entities"]):JazzAdoptionReconcileCommand["previous"]=>rows.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))
+const setup=(engine:IndexedDbEngine)=>{
+  vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(engine))
+  vi.mocked(currentJazzIdentity).mockResolvedValue(identity)
+  vi.stubGlobal("navigator",{locks:{request:async(_name:string,_options:unknown,run:(lock:object)=>Promise<unknown>)=>run({})}})
+}
+afterEach(()=>{vi.unstubAllGlobals();vi.clearAllMocks()})
+
+it("admits exact converted connector IDs, rejects dangling endpoint before journal save, keeps source recoverable",async()=>{
+  const dbName="wave133-adoption-linked-folder-admission-"+crypto.randomUUID()
+  let engine=await IndexedDbEngine.open(dbName)
+  const {meta,boardId,folderId,rootId,childId,linkId,content}=fixture()
+  let persistence=new BoardPersistence(boardId,{engine})
+  try{
+    await new BoardRegistry({engine}).createBoard(meta)
+    await engine.put("snapshots",{content,seq:4},boardId)
+    const capture=await persistence.captureForAdoption()
+    const rows=captureEntities(capture.content,boardId,capture.documents)
+    expect(rows.map(row=>row.payload.id)).toEqual([folderId,rootId,childId,linkId])
+    expect(rows[0].payload).toMatchObject({style:{type:"folder"},label:{markdown:"Original folder"},parentId:null})
+    for(const row of rows.slice(1))expect(row.payload.parentId).toBe(folderId)
+    expect(rows[3]).toMatchObject({kind:"link",payload:{id:linkId,source:rootId,target:childId,createdAt:"2026-01-01T00:00:00.000Z",label:{markdown:"Original connector"},properties:{startPoint:{isLocalOffset:true,position:{x:100,y:40}},endPoint:{isLocalOffset:true,position:{x:0,y:40}}}}})
+    expect(rows[2].payload.content).toMatchObject({markdown:"Original local subpage body"})
+    const initial:JazzAdoptionCommand={boardId,actorId:identity.accountId,title:meta.title,requestId:"initial",capturedSeq:capture.seq,entities:rows}
+    const previous=versioned(rows)
+    expect(()=>validateProtectedAdoptionTail(initial,previous,rows)).not.toThrow()
+    expect(()=>validateProtectedAdoptionTail(initial,previous,rows.slice().reverse())).not.toThrow()
+    const bad=structuredClone(content)
+    bad.edges[0]!.target={nodeId:asNodeId(crypto.randomUUID().replace(/-/g,"")),localOffset:{x:0,y:40}}
+    await engine.put("snapshots",{content:bad,seq:5},boardId)
+    setup(engine)
+    const send=vi.fn();vi.stubGlobal("fetch",send)
+    await expect(promoteLocalJazzBoard(boardId,identity)).rejects.toThrow(/reconciliation slice/)
+    expect(send).not.toHaveBeenCalled()
+    expect(await engine.get("sync_meta",boardId)).toBeUndefined()
+    expect((await new BoardRegistry({engine}).getBoard(boardId))?.kind).toBe("local-only")
+    persistence.close();engine.close();engine=await IndexedDbEngine.open(dbName);persistence=new BoardPersistence(boardId,{engine})
+    expect((await persistence.captureForAdoption()).content).toEqual(bad)
+    expect(await engine.get("sync_meta",boardId)).toBeUndefined()
+  }finally{persistence.close();engine.close()}
+})
+
+
+it("replays the exact old frozen three-record root-linked initial request without expanding into a folder",async()=>{
+  const name="wave133-frozen-root-link-"+crypto.randomUUID()
+  let engine=await IndexedDbEngine.open(name)
+  const {meta,boardId,content,folderId}=fixture()
+  const smaller=structuredClone(content)
+  smaller.nodes=smaller.nodes.filter(node=>node.id!==folderId).map(node=>{
+    if(!node.data)throw new Error("Missing fixture note data")
+    return {...node,data:{...node.data,parentId:null}}
+  })
+  const data=smaller.edges[0]!.data
+  if(!data)throw new Error("Missing fixture edge data")
+  delete data.parentId
+  const first:JazzAdoptionCommand={boardId,actorId:identity.accountId,title:meta.title,requestId:"old-frozen-request",capturedSeq:4,entities:captureEntities(smaller,boardId)}
+  expect(first.entities).toHaveLength(3)
+  const journal={initial:first,acknowledgedSeq:4,baseline:versioned(first.entities)}
+  const frozen=JSON.stringify(first)
+  let calls=0
+  const send=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
+    expect(String(input)).toBe("/patchboard-private/api/boards/adopt")
+    expect(init?.body).toBe(frozen);calls++
+    return Response.json({boardId,adopted:true,replayed:true,capturedSeq:4,entityCount:3})
+  })
+  let persistence=new BoardPersistence(boardId,{engine})
+  try{
+    await new BoardRegistry({engine}).createBoard(meta)
+    await engine.put("snapshots",{content:smaller,seq:4},boardId)
+    await engine.put("sync_meta",{boardId,syncedSeq:0,jazzAdoption:journal})
+    await engine.put("snapshots",{content,seq:5},boardId)
+    persistence.close();engine.close();engine=await IndexedDbEngine.open(name);persistence=new BoardPersistence(boardId,{engine})
+    setup(engine);vi.stubGlobal("fetch",send)
+    await expect(promoteLocalJazzBoard(boardId,identity)).rejects.toThrow(/reconciliation slice/)
+    expect(calls).toBe(1)
+    expect(await engine.get("sync_meta",boardId)).toEqual({boardId,syncedSeq:0,jazzAdoption:journal})
+    expect((await new BoardRegistry({engine}).getBoard(boardId))?.kind).toBe("local-only")
+    expect((await persistence.captureForAdoption()).content).toEqual(content)
+  }finally{persistence.close();engine.close()}
+})
+it("preserves folder link parent and an absent stored creation stamp deterministically",()=>{
+  const {boardId,content,linkId,folderId}=fixture()
+  const data=content.edges[0]!.data
+  if(!data)throw new Error("Missing fixture edge data")
+  Reflect.deleteProperty(data,"createdAt")
+  const a=captureEntities(content,boardId),b=captureEntities(content,boardId)
+  expect(a).toEqual(b)
+  expect(a.find(r=>r.payload.id===linkId)?.payload).toMatchObject({parentId:folderId})
+  expect(a.find(r=>r.payload.id===linkId)?.payload.createdAt).toBeUndefined()
+})

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave133-05",
+  "base_revision": "fb25db47e63ab53663c965c98a308d35921e08eb",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-linked-folder-validator.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "1684276befa1e48a6066326b83d60bb16a77c58f4a4650b3aed4eac3a60ca61a",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
