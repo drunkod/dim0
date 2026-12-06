@@ -31,7 +31,7 @@ function classify(raw,method,resourceType,origin,legacyOrigin){
   return null;
 }
 export function legacyAuthorityAudit({origin,legacyOrigin,phase,requiredRoutes}){
-  const failures=[],canonical=new Map(),seenContexts=new WeakSet();
+  const failures=[],canonical=new Map(),transcriptCanonical=new Map(),seenContexts=new WeakSet();
   const started=Date.now();let action=null;
   const add=(request,context,resourceType)=>{
     const u=new URL(request.url,origin),method=request.method;
@@ -49,6 +49,11 @@ export function legacyAuthorityAudit({origin,legacyOrigin,phase,requiredRoutes})
       const key=method+" "+family+(
         ["assistant","account","finance","canvas","billing","records"].includes(family)&&/^[a-z-]+$/.test(route[1]??"")?"/"+route[1]:"");
       canonical.set(key,(canonical.get(key)??0)+1);
+      const exact=route.join("/");
+      if(["boards/adopt","boards/adopt/verify-capture","boards/adopt/verify-documents","assistant/threads","assistant/threads/read","assistant/threads/mutate"].includes(exact)){
+        const requestKey=method+" "+exact;
+        transcriptCanonical.set(requestKey,(transcriptCanonical.get(requestKey)??0)+1);
+      }
     }
     return false;
   };
@@ -59,7 +64,8 @@ export function legacyAuthorityAudit({origin,legacyOrigin,phase,requiredRoutes})
     context.on("page",p=>p.on("websocket",ws=>add({url:ws.url(),method:"GET"},label,"websocket")));
   };
   const report=()=>({cleanDisposableRoot:true,legacyOriginIsFixtureOnly:true,legacyBusinessServicesLaunched:false,
-    firstUnexpected:failures[0]??null,unexpected:failures,canonicalBrowserRequests:Object.fromEntries([...canonical.entries()].sort(([a],[b])=>a.localeCompare(b)))});
+    firstUnexpected:failures[0]??null,unexpected:failures,canonicalBrowserRequests:Object.fromEntries([...canonical.entries()].sort(([a],[b])=>a.localeCompare(b))),
+    transcriptCanonicalRequests:Object.fromEntries([...transcriptCanonical.entries()].sort(([a],[b])=>a.localeCompare(b)))});
   const assertCoverage=()=>{
     for(const key of requiredRoutes??["POST boards","GET canvas","POST assistant/threads","GET assistant/threads","GET finance/trading",
       "POST assets","GET assets","GET account/profile","PATCH account/preferences"])

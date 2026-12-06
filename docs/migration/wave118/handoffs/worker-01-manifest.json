@@ -1,0 +1,35 @@
+{
+  "task_id": "wave118-01",
+  "base_revision": "0878d7781b3baf8e3d8e62041aad35ad8bdd9891",
+  "files": [
+    {
+      "path": "integrations/patchboard/packages/jazz-schema/adoption-transcript.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "41466924eded0f5a955aaa08582cedb4cd98807ee8e287fc580b7e4b17bbaf94",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/packages/jazz-schema/package.json",
+      "operation": "replace",
+      "baseline_sha256": "b4a4e6011a94047627e50ada1dd736d97853c18ccc48f45592762dd26d852820",
+      "expected_sha256": "87852460e9282686c18f7ae86afd8466d7411bf08e8a68d07e9ac102914266d1",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/persist/local/adoption-transcript.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "d042161247c74b8f9d08d2e17782856ba9b26c986d66a472c3b6462e3156ce0a",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/persist/local/board-persistence.ts",
+      "operation": "replace",
+      "baseline_sha256": "64401702f95cf0289a5a66394c997cbe9f49281a22de06d63ac30c67c8a87369",
+      "expected_sha256": "bd7d853644998ca3843dc09e84fb36c2e1e5719b6c0bd0d6482439ab8bc7801c",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -441,14 +441,14 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     }
     // A frozen local snapshot, not an arbitrary account ID, is the adoption command.
     // The local writer fence controls catalogue cutover; Jazz receipts control retries.
-    if(pathname==="/patchboard-private/api/boards/adopt"||pathname==="/patchboard-private/api/boards/adopt/reconcile"||pathname==="/patchboard-private/api/boards/adopt/verify-documents"){
+    if(pathname==="/patchboard-private/api/boards/adopt"||pathname==="/patchboard-private/api/boards/adopt/reconcile"||pathname==="/patchboard-private/api/boards/adopt/verify-documents"||pathname==="/patchboard-private/api/boards/adopt/verify-capture"){
       if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
       if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
       const entity=z.object({kind:z.enum(["node","link"]),payload:canvasPayloadSchema}).strict();
       const seq=z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
       const requestId=z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
       const initial=z.object({boardId:boardIdSchema,actorId:boardIdSchema,title:z.string().trim().min(1).max(80),
-        requestId,capturedSeq:seq,entities:z.array(entity).max(500),documents:adoptionDocumentsSchema.optional(),image:adoptionImageSchema.optional(),images:adoptionImagesSchema.optional()}).strict();
+        requestId,capturedSeq:seq,entities:z.array(entity).max(500),documents:adoptionDocumentsSchema.optional(),image:adoptionImageSchema.optional(),images:adoptionImagesSchema.optional(),transcript:z.unknown().optional()}).strict();
       try{
         if(pathname.endsWith("/reconcile")){
           const command=z.object({initial,previousCapturedSeq:seq,previous:z.array(entity.extend({version:z.number().int().positive()})).max(500),
@@ -458,7 +458,7 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
         }
         const command=initial.parse(await safeJson(request,2300000));
         if(command.actorId!==accountId)return json({error:"ACCOUNT_SCOPE_CHANGED"},403);
-        if(pathname.endsWith("/verify-documents"))
+        if(pathname.endsWith("/verify-documents")||pathname.endsWith("/verify-capture"))
           return json(await verifyAdoptedDocumentCapture(db,{...command,actorId:accountId}));
         // Root-only captures retain the existing admission. A bounded asset-free
         // folder and its one ordinary child use the same reconciliation validator.

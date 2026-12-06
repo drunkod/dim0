@@ -134,6 +134,7 @@ import {wave113LocalExecutionProof} from "./helpers/wave113-local-execution-proo
 import {wave115LocalConfiguredSearchProof} from "./helpers/wave115-local-configured-search-proof.mjs";
 import {wave116LocalPdfProof} from "./helpers/wave116-local-pdf-proof.mjs";
 import {wave117PagedPdfAdoptionProof} from "./helpers/wave117-paged-pdf-adoption-proof.mjs";
+import {wave118TranscriptAuthority} from "./helpers/wave118-transcript-authority.mjs";
 import {folderPairTripleProof} from "./helpers/wave116-folder-pair-triple-proof.mjs";
 import {wave111OcrReadinessProof} from "./helpers/wave111-ocr-readiness-proof.mjs";
 import {folderCaptionResizeProof} from "./helpers/wave111-folder-caption-resize-proof.mjs";
@@ -218,7 +219,8 @@ const wave98All=process.argv.includes("--wave98-closeout");
 const wave98Triple=wave98All||process.argv.includes("--wave98-triple");
 const wave98Code=wave98All||process.argv.includes("--wave98-code-result");
 const wave98=wave98Triple||wave98Code;
-const wave117=process.argv.includes("--wave117-paged-pdf-adoption");
+const wave118=process.argv.includes("--wave118-private-transcript-adoption");
+const wave117=wave118||process.argv.includes("--wave117-paged-pdf-adoption");
 const wave116=process.argv.includes("--wave116-local-pdf-folder-pair");
 const wave115=process.argv.includes("--wave115-local-search");
 const wave114=process.argv.includes("--wave114-folder-caption-triple");
@@ -303,7 +305,7 @@ const hostname=typedAssistant?"localhost":"dim0-persistent.localhost",origin=(ty
 let legacyPort=await freePort();while([uiPort,backendPort,tlsPort].includes(legacyPort))legacyPort=await freePort();
 const legacyOrigin="http://127.0.0.1:"+legacyPort;
 const audit=wave110Audit||wave111||wave113||wave114||wave115||wave116||wave117?legacyAuthorityAudit({origin,legacyOrigin,phase:()=>stage,
-  ...(wave117?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser"]}:wave116?{requiredRoutes:["POST boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser","POST canvas/format","POST canvas/patch"]}:wave115?{requiredRoutes:["POST boards","GET canvas","GET assistant-web","POST assistant-web"]}:wave114?{requiredRoutes:["POST boards","GET canvas","POST canvas/format","POST canvas/patch"]}:wave113?{requiredRoutes:["POST boards","GET canvas","POST assistant/threads","GET assistant/threads","GET assistant-code","POST assistant-code"]}:wave111?{requiredRoutes:["POST boards","GET canvas","GET document-parser","POST document-parser","POST canvas/write-document","POST canvas/doc-search","POST canvas/delete","POST assistant/threads","GET assistant/threads","POST canvas/format","POST canvas/patch"]}:{})}):null;
+  ...(wave117?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads","POST assistant/threads"]}:wave116?{requiredRoutes:["POST boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser","POST canvas/format","POST canvas/patch"]}:wave115?{requiredRoutes:["POST boards","GET canvas","GET assistant-web","POST assistant-web"]}:wave114?{requiredRoutes:["POST boards","GET canvas","POST canvas/format","POST canvas/patch"]}:wave113?{requiredRoutes:["POST boards","GET canvas","POST assistant/threads","GET assistant/threads","GET assistant-code","POST assistant-code"]}:wave111?{requiredRoutes:["POST boards","GET canvas","GET document-parser","POST document-parser","POST canvas/write-document","POST canvas/doc-search","POST canvas/delete","POST assistant/threads","GET assistant/threads","POST canvas/format","POST canvas/patch"]}:{})}):null;
 const host=new URL(origin).host,cert=join(root,"fixture-cert.pem"),key=join(root,"fixture-key.pem");
 execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN="+hostname,
   "-addext","subjectAltName=DNS:"+hostname,"-keyout",key,"-out",cert],{stdio:"ignore"});
@@ -475,7 +477,7 @@ async function account(role,persistent=false){
   const identity=await diagnostics.step(page,role+" signup: verify signed-in identity",null,async()=>{
     const result=(await api(page,"me")).body;assert.ok(result.signedIn);return result;
   });
-  const credential=((threadRetry||wave108Chat||wave109Profile||wave110Trading)&&persistent||globalChat&&role==="Owner"||wave90AccountSwitch&&persistent&&role==="Owner")?(await cdp.send("WebAuthn.getCredentials",authenticator)).credentials[0]:undefined;
+  const credential=((threadRetry||wave108Chat||wave109Profile||wave110Trading||wave117)&&persistent||globalChat&&role==="Owner"||wave90AccountSwitch&&persistent&&role==="Owner")?(await cdp.send("WebAuthn.getCredentials",authenticator)).credentials[0]:undefined;
   return {context,page,identity,userDataDir,credential};
 }
 async function restartOwnerProfile(owner,offline=false,credential){
@@ -1671,12 +1673,24 @@ try{
     };
     if(wave117){
       assert.ok(helium,"Wave117 requires installed Helium");
-      stage="Wave117 paged local raster adoption";
-      await wave117PagedPdfAdoptionProof({owner,viewer:await account("Wave117 independent PDF Viewer"),origin,api,authorize,connect,success,save,
-        restartOwner:()=>restartOwnerProfile(owner),markAction:audit.markAction});
-      stage="Wave117 strict authority audit";
-      const report=audit.report();await save("wave117-authority-result",{...report,legacyCutoverPassed:report.unexpected.length===0});
-      audit.assertClean();console.log("WAVE117_AUTHORITY_PASS");
+      stage="Wave118 paged local raster and retained transcript adoption";
+      const proof=await wave117PagedPdfAdoptionProof({owner,viewer:await account("Wave118 independent Viewer"),browser,origin,api,authorize,connect,success,save,
+        restartOwner:()=>restartOwnerProfile(owner),markAction:audit.markAction,attachAudit:audit.attach});
+      stage="Wave118 actual persisted Jazz transcript authority";
+      let storeProof;
+      await offline(async db=>{storeProof=await wave118TranscriptAuthority(db,proof)});
+      await save("wave118-jazz-transcript-store-result",storeProof);
+      stage="Wave118 strict authority audit";
+      const report=audit.report();
+      const routes=report.transcriptCanonicalRequests;
+      assert.equal(routes["POST boards/adopt"],2);
+      assert.equal(routes["POST boards/adopt/verify-capture"],1);
+      assert.equal(routes["POST assistant/threads"],undefined);
+      assert.equal(routes["POST assistant/threads/mutate"],2);
+      assert.ok(routes["GET assistant/threads/read"]>0);
+      await save("wave118-authority-result",{...report,legacyCutoverPassed:report.unexpected.length===0,canonicalThreadStore:storeProof});
+      await save("wave117-authority-result",{...report,legacyCutoverPassed:report.unexpected.length===0});
+      audit.assertClean();console.log("WAVE117_AUTHORITY_PASS");console.log("WAVE118_AUTHORITY_PASS");
     }else if(wave116){
       assert.ok(helium,"Wave116 requires installed Helium");
       stage="Wave116 local Markdown and model continuity";

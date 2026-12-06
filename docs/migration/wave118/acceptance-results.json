@@ -1,0 +1,1644 @@
+{
+  "candidateBase": "0878d7781b3baf8e3d8e62041aad35ad8bdd9891",
+  "testExitCodes": {
+    "server-typecheck": 0,
+    "lint-retry": 0,
+    "helium-retry2": 0,
+    "focused": 0,
+    "app-typecheck-retry": 0,
+    "focused-final": 0,
+    "server-final": 0,
+    "app-typecheck": 0,
+    "helium-retry": 1,
+    "lint": 0
+  },
+  "frontend": {
+    "passed": 171,
+    "total": 171,
+    "files": 12
+  },
+  "server": {
+    "passed": 29,
+    "total": 29,
+    "zeroMalformedWrites": true,
+    "exactReplay": true,
+    "privateViewerDenied": true,
+    "staleRejected": true
+  },
+  "installedBrowserQualifiedForScopedTranscriptJourney": true,
+  "installedBrowserAttempts": [
+    {
+      "name": "helium",
+      "exit": null,
+      "markers": [
+        "BROWSER_STEP_FAILURE Wave118 paged local raster and retained transcript adoption Error 001-failure.json",
+        "BROWSER_STEP_FAILURE Wave118 paged local raster and retained transcript adoption Error 002-failure.json",
+        "PERSISTENT_TEXT_CATALOG_FAILURE Wave118 paged local raster and retained transcript adoption {\"type\":\"Error\",\"message\":\"expect(received).toBe(expected) // Object.is equality\\n\\nExpected: true\\nReceived: false\\n\\nCall Log:\\n- Timeout 30000ms exceeded while waiting on the predicate\",\"stack\":[\"coreBundle.js:8588:17\",\"expect.js:13310:57\",\"expect.js:13302:23\",\"wave117-paged-pdf-adoption-proof.mjs:71:64\",\"wave115-local-raster-future-proof.mjs:66:16\",\"wave117-paged-pdf-adoption-proof.mjs:108:18\",\"native-persistent-text-catalog-proof.mjs:1677:19\"]}"
+      ],
+      "results": {},
+      "partialAuthority": {
+        "cleanDisposableRoot": true,
+        "legacyOriginIsFixtureOnly": true,
+        "legacyBusinessServicesLaunched": false,
+        "firstUnexpected": null,
+        "unexpected": [],
+        "canonicalBrowserRequests": {
+          "GET account/preferences": 9,
+          "GET assistant-code": 1,
+          "GET assistant-local-document-parser": 15,
+          "GET assistant-model": 1,
+          "GET assistant-web": 5,
+          "GET assistant/threads": 1,
+          "GET billing/summary": 7,
+          "GET board-title": 1,
+          "GET boards": 16,
+          "GET canvas": 5,
+          "GET canvas/stream": 1,
+          "GET me": 90,
+          "GET records/assistant-capabilities": 1,
+          "GET records/views": 1,
+          "POST assistant-local-document-parser": 1,
+          "POST boards": 1,
+          "POST canvas/presence": 10,
+          "POST registration-intent": 2
+        },
+        "transcriptCanonicalRequests": {
+          "GET assistant/threads": 1
+        }
+      }
+    },
+    {
+      "name": "helium-retry",
+      "exit": 1,
+      "markers": [
+        "BROWSER_STEP_FAILURE Wave118 paged local raster and retained transcript adoption Error 001-failure.json",
+        "BROWSER_STEP_FAILURE Wave118 paged local raster and retained transcript adoption Error 002-failure.json",
+        "PERSISTENT_TEXT_CATALOG_FAILURE Wave118 paged local raster and retained transcript adoption {\"type\":\"Error\",\"message\":\"page.evaluate: Execution context was destroyed, most likely because of a navigation\",\"stack\":[\"wave115-local-raster-future-proof.mjs:26:28\",\"wave115-local-raster-future-proof.mjs:34:22\",\"wave117-paged-pdf-adoption-proof.mjs:120:18\",\"native-persistent-text-catalog-proof.mjs:1677:19\"]}"
+      ],
+      "results": {},
+      "partialAuthority": {
+        "cleanDisposableRoot": true,
+        "legacyOriginIsFixtureOnly": true,
+        "legacyBusinessServicesLaunched": false,
+        "firstUnexpected": null,
+        "unexpected": [],
+        "canonicalBrowserRequests": {
+          "GET account/preferences": 7,
+          "GET assistant-code": 1,
+          "GET assistant-local-document-parser": 6,
+          "GET assistant-model": 1,
+          "GET assistant-web": 3,
+          "GET assistant/threads": 1,
+          "GET billing/summary": 4,
+          "GET board-title": 1,
+          "GET boards": 9,
+          "GET canvas": 4,
+          "GET canvas/stream": 1,
+          "GET me": 50,
+          "GET records/assistant-capabilities": 1,
+          "GET records/views": 1,
+          "POST boards": 1,
+          "POST canvas/presence": 8,
+          "POST registration-intent": 2
+        },
+        "transcriptCanonicalRequests": {
+          "GET assistant/threads": 1
+        }
+      }
+    },
+    {
+      "name": "helium-retry2",
+      "exit": 0,
+      "markers": [
+        "WAVE117_PAGED_PDF_ADOPTION_PASS {\"boardId\":\"f6c93d32-1b67-485b-9f95-106d63c9b1e6\",\"docId\":\"e0dc6a5f3cf84094b48e5fc921d074aa\",\"page\":2,\"documentVersion\":1,\"entityVersion\":1,\"exactReplay\":true}",
+        "WAVE118_TRANSCRIPT_ADOPTION_PASS {\"boardId\":\"f6c93d32-1b67-485b-9f95-106d63c9b1e6\",\"threadId\":\"70d21263-53b9-438f-acb3-a701c97cd915\",\"originalMessages\":2,\"canonicalMessages\":4,\"threadVersion\":3,\"exactReplay\":true,\"ownerOnly\":true}",
+        "WAVE117_AUTHORITY_PASS",
+        "WAVE118_AUTHORITY_PASS"
+      ],
+      "results": {
+        "wave117-authority-result": {
+          "cleanDisposableRoot": true,
+          "legacyOriginIsFixtureOnly": true,
+          "legacyBusinessServicesLaunched": false,
+          "firstUnexpected": null,
+          "unexpected": [],
+          "canonicalBrowserRequests": {
+            "GET account/activity": 1,
+            "GET account/connected-apps": 2,
+            "GET account/preferences": 19,
+            "GET account/profile": 1,
+            "GET assistant-code": 8,
+            "GET assistant-local-document-parser": 15,
+            "GET assistant-model": 9,
+            "GET assistant-web": 13,
+            "GET assistant/memory": 2,
+            "GET assistant/threads": 28,
+            "GET billing/summary": 16,
+            "GET board-title": 10,
+            "GET boards": 28,
+            "GET canvas": 33,
+            "GET canvas/board-context": 1,
+            "GET canvas/stream": 10,
+            "GET me": 253,
+            "GET records/assistant-capabilities": 8,
+            "GET records/views": 5,
+            "POST assistant-local-document-parser": 1,
+            "POST assistant/threads": 2,
+            "POST boards": 4,
+            "POST canvas/presence": 41,
+            "POST invite": 1,
+            "POST join": 1,
+            "POST registration-intent": 2
+          },
+          "transcriptCanonicalRequests": {
+            "GET assistant/threads": 12,
+            "GET assistant/threads/read": 16,
+            "POST assistant/threads/mutate": 2,
+            "POST boards/adopt": 2,
+            "POST boards/adopt/verify-capture": 1
+          },
+          "legacyCutoverPassed": true
+        },
+        "wave117-local-raster-result": {
+          "mode": "controlled",
+          "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+          "parsedPages": 2,
+          "exactCitation": {
+            "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#1",
+            "text": "The amber lighthouse is ready.",
+            "page": 2
+          },
+          "rasterBytes": 33007,
+          "reopened": true,
+          "liveProvider": false
+        },
+        "wave117-paged-pdf-adoption-result": {
+          "boardId": "f6c93d32-1b67-485b-9f95-106d63c9b1e6",
+          "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+          "threadId": "70d21263-53b9-438f-acb3-a701c97cd915",
+          "localHit": {
+            "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#1",
+            "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "text": "The amber lighthouse is ready.",
+            "page": 2
+          },
+          "canonical": {
+            "readOnlyMcp": true,
+            "independentViewer": true,
+            "reloaded": true,
+            "exactCitation": {
+              "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#1",
+              "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+              "docTitle": "Wave115 image-only raster.pdf",
+              "text": "The amber lighthouse is ready.",
+              "page": 2,
+              "documentVersion": 1,
+              "entityVersion": 1
+            },
+            "pageOneCitation": {
+              "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#0",
+              "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+              "docTitle": "Wave115 image-only raster.pdf",
+              "text": "PAGE ONE DECOY",
+              "page": 1,
+              "documentVersion": 1,
+              "entityVersion": 1
+            },
+            "entityVersion": 1,
+            "documentCount": 1,
+            "boardCount": 1,
+            "viewerRestMatchesOwner": true
+          },
+          "first": {
+            "boardId": "f6c93d32-1b67-485b-9f95-106d63c9b1e6",
+            "actorId": "f42a2148-58e1-483a-9f8a-79036f249c59",
+            "title": "Wave118 private transcript adoption",
+            "requestId": "72c94079-fe33-452e-b657-9744484fe96e",
+            "capturedSeq": 1,
+            "entities": [
+              {
+                "kind": "node",
+                "payload": {
+                  "id": "e0dc6a5f3cf84094b48e5fc921d074aa",
+                  "type": "document",
+                  "version": 1,
+                  "createdAt": "2026-12-06T03:58:44.585Z",
+                  "graphUid": "f6c93d32-1b67-485b-9f95-106d63c9b1e6",
+                  "minWidth": 320,
+                  "minHeight": 180,
+                  "roughSeed": 3462854669,
+                  "label": {
+                    "markdown": "Wave115 image-only raster.pdf"
+                  },
+                  "content": {
+                    "markdown": "Wave115 image-only raster.pdf"
+                  },
+                  "style": {
+                    "type": "rectangle",
+                    "angle": 0,
+                    "groupIds": [],
+                    "fillStyle": "solid",
+                    "strokeColor": "#00000000",
+                    "strokeWidth": 2,
+                    "strokeStyle": "solid",
+                    "backgroundColor": "#cbeaf3",
+                    "roughness": 0.5,
+                    "roundness": 0,
+                    "opacity": 100,
+                    "fontFamily": "handwriting",
+                    "fontSize": "M",
+                    "textAlign": "center",
+                    "textColor": "#000000",
+                    "textStyle": "normal"
+                  },
+                  "properties": {
+                    "nodePosition": {
+                      "type": "position",
+                      "position": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    "nodeSize": {
+                      "type": "size",
+                      "size": {
+                        "width": 320,
+                        "height": 180
+                      }
+                    },
+                    "nodeZIndex": {
+                      "type": "number",
+                      "number": 0
+                    },
+                    "emoji": {
+                      "type": "icon",
+                      "icon": {
+                        "type": "emoji",
+                        "emoji": ""
+                      }
+                    },
+                    "pinned": {
+                      "type": "boolean",
+                      "boolean": false
+                    },
+                    "listOrder": {
+                      "type": "number",
+                      "number": 0
+                    },
+                    "url": {
+                      "type": "url"
+                    },
+                    "imageUrl": {
+                      "type": "image"
+                    },
+                    "iconData": {
+                      "type": "icon"
+                    },
+                    "slideName": {
+                      "type": "text"
+                    },
+                    "slideNumber": {
+                      "type": "number"
+                    },
+                    "programmingLanguage": {
+                      "type": "text",
+                      "text": "python"
+                    },
+                    "status": {
+                      "type": "keyword",
+                      "value": "completed"
+                    }
+                  }
+                }
+              }
+            ],
+            "documents": [
+              {
+                "id": "e0dc6a5f3cf84094b48e5fc921d074aa",
+                "title": "Wave115 image-only raster.pdf",
+                "pages": 2,
+                "chunks": [
+                  {
+                    "index": 0,
+                    "text": "PAGE ONE DECOY",
+                    "page": 1
+                  },
+                  {
+                    "index": 1,
+                    "text": "The amber lighthouse is ready.",
+                    "page": 2
+                  }
+                ]
+              }
+            ],
+            "transcript": {
+              "sourceChatId": "70d2126353b9438facb3a701c97cd915",
+              "threadId": "70d21263-53b9-438f-acb3-a701c97cd915",
+              "label": "Wave118 local search: find the lighthous\u2026",
+              "createdAtEpochMs": 1796529525272,
+              "updatedAtEpochMs": 1796529525272,
+              "messages": [
+                {
+                  "id": "local-1796529525160-1",
+                  "role": "user",
+                  "content": {
+                    "markdown": "Wave118 local search: find the lighthouse."
+                  },
+                  "properties": {},
+                  "createdAt": "2026-12-06T03:58:45.159Z",
+                  "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+                },
+                {
+                  "id": "local-1796529525160-0",
+                  "role": "assistant",
+                  "content": {
+                    "markdown": "Wave118 verified source page 2."
+                  },
+                  "properties": {
+                    "reasoning": {
+                      "type": "reasoning",
+                      "reasoning": [
+                        {
+                          "type": "tool_call",
+                          "id": "tool-0",
+                          "name": "doc_search",
+                          "thought": "",
+                          "output": {
+                            "type": "doc_search",
+                            "references": [
+                              {
+                                "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#1",
+                                "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+                                "docTitle": "Wave115 image-only raster.pdf",
+                                "text": "The amber lighthouse is ready.",
+                                "page": 2
+                              }
+                            ]
+                          },
+                          "state": "completed",
+                          "eventMessages": [],
+                          "arguments": {
+                            "input": {
+                              "query": "lighthouse"
+                            }
+                          }
+                        },
+                        {
+                          "type": "reasoning_step",
+                          "id": "text-1",
+                          "reasoning": "",
+                          "message": "Wave118 verified source page 2."
+                        }
+                      ]
+                    }
+                  },
+                  "createdAt": "2026-12-06T03:58:45.159Z",
+                  "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+                }
+              ]
+            }
+          },
+          "replayed": {
+            "boardId": "f6c93d32-1b67-485b-9f95-106d63c9b1e6",
+            "adopted": true,
+            "replayed": true,
+            "capturedSeq": 1,
+            "entityCount": 1
+          },
+          "initial": {
+            "thread": {
+              "threadId": "70d21263-53b9-438f-acb3-a701c97cd915",
+              "scopeKey": "f6c93d32-1b67-485b-9f95-106d63c9b1e6",
+              "label": "Wave118 local search: find the lighthous\u2026",
+              "version": 1,
+              "nextOrder": 2,
+              "createdAtEpochMs": 1796529525272,
+              "updatedAtEpochMs": 1796529525272,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796529525160-1",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave118 local search: find the lighthouse."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T03:58:45.159Z",
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              },
+              {
+                "id": "local-1796529525160-0",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave118 verified source page 2."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "tool_call",
+                        "id": "tool-0",
+                        "name": "doc_search",
+                        "thought": "",
+                        "output": {
+                          "type": "doc_search",
+                          "references": [
+                            {
+                              "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#1",
+                              "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+                              "docTitle": "Wave115 image-only raster.pdf",
+                              "text": "The amber lighthouse is ready.",
+                              "page": 2
+                            }
+                          ]
+                        },
+                        "state": "completed",
+                        "eventMessages": [],
+                        "arguments": {
+                          "input": {
+                            "query": "lighthouse"
+                          }
+                        }
+                      },
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-1",
+                        "reasoning": "",
+                        "message": "Wave118 verified source page 2."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T03:58:45.159Z",
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              }
+            ]
+          },
+          "committed": {
+            "thread": {
+              "threadId": "70d21263-53b9-438f-acb3-a701c97cd915",
+              "scopeKey": "f6c93d32-1b67-485b-9f95-106d63c9b1e6",
+              "label": "Wave118 local search: find the lighthous\u2026",
+              "version": 3,
+              "nextOrder": 4,
+              "createdAtEpochMs": 1796529525272,
+              "updatedAtEpochMs": 1796529532940,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796529525160-1",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave118 local search: find the lighthouse."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T03:58:45.159Z",
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              },
+              {
+                "id": "local-1796529525160-0",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave118 verified source page 2."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "tool_call",
+                        "id": "tool-0",
+                        "name": "doc_search",
+                        "thought": "",
+                        "output": {
+                          "type": "doc_search",
+                          "references": [
+                            {
+                              "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#1",
+                              "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+                              "docTitle": "Wave115 image-only raster.pdf",
+                              "text": "The amber lighthouse is ready.",
+                              "page": 2
+                            }
+                          ]
+                        },
+                        "state": "completed",
+                        "eventMessages": [],
+                        "arguments": {
+                          "input": {
+                            "query": "lighthouse"
+                          }
+                        }
+                      },
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-1",
+                        "reasoning": "",
+                        "message": "Wave118 verified source page 2."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T03:58:45.159Z",
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              },
+              {
+                "id": "13a252d7-6352-40fb-ade8-c000b9dee606",
+                "role": "user",
+                "createdAt": "2026-12-06T03:58:52.736Z",
+                "content": {
+                  "markdown": "Wave118 follow-up: remember our lighthouse passage."
+                },
+                "properties": {
+                  "context": {
+                    "type": "text",
+                    "text": "{\"board_id\":\"f6c93d32-1b67-485b-9f95-106d63c9b1e6\",\"board_title\":\"Wave118 private transcript adoption\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave118 private transcript adoption\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                  }
+                },
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              },
+              {
+                "id": "21a884fa-19e8-4dc9-ab73-4df89b5db9a4",
+                "role": "assistant",
+                "createdAt": "2026-12-06T03:58:52.736Z",
+                "content": {
+                  "markdown": "Wave118 retained conversation and lighthouse passage confirmed."
+                },
+                "properties": {},
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              }
+            ]
+          },
+          "writes": [
+            {
+              "path": "/patchboard-private/api/assistant/threads/mutate",
+              "body": {
+                "threadId": "70d21263-53b9-438f-acb3-a701c97cd915",
+                "expectedVersion": 1,
+                "requestId": "d99d3a8c-7573-4a6a-a5b7-6033f748ac3d",
+                "change": {
+                  "kind": "merge",
+                  "messages": [
+                    {
+                      "id": "13a252d7-6352-40fb-ade8-c000b9dee606",
+                      "role": "user",
+                      "createdAt": "2026-12-06T03:58:52.736Z",
+                      "content": {
+                        "markdown": "Wave118 follow-up: remember our lighthouse passage."
+                      },
+                      "properties": {
+                        "context": {
+                          "type": "text",
+                          "text": "{\"board_id\":\"f6c93d32-1b67-485b-9f95-106d63c9b1e6\",\"board_title\":\"Wave118 private transcript adoption\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave118 private transcript adoption\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                        }
+                      },
+                      "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+                    },
+                    {
+                      "id": "21a884fa-19e8-4dc9-ab73-4df89b5db9a4",
+                      "role": "assistant",
+                      "createdAt": "2026-12-06T03:58:52.736Z",
+                      "content": {
+                        "markdown": ""
+                      },
+                      "properties": {},
+                      "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+                    }
+                  ]
+                }
+              },
+              "account": "f42a2148-58e1-483a-9f8a-79036f249c59"
+            },
+            {
+              "path": "/patchboard-private/api/assistant/threads/mutate",
+              "body": {
+                "threadId": "70d21263-53b9-438f-acb3-a701c97cd915",
+                "expectedVersion": 2,
+                "requestId": "3f9cf28f-822e-4751-b851-fb0f5e57a397",
+                "change": {
+                  "kind": "merge",
+                  "messages": [
+                    {
+                      "id": "13a252d7-6352-40fb-ade8-c000b9dee606",
+                      "role": "user",
+                      "createdAt": "2026-12-06T03:58:52.736Z",
+                      "content": {
+                        "markdown": "Wave118 follow-up: remember our lighthouse passage."
+                      },
+                      "properties": {
+                        "context": {
+                          "type": "text",
+                          "text": "{\"board_id\":\"f6c93d32-1b67-485b-9f95-106d63c9b1e6\",\"board_title\":\"Wave118 private transcript adoption\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave118 private transcript adoption\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                        }
+                      },
+                      "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+                    },
+                    {
+                      "id": "21a884fa-19e8-4dc9-ab73-4df89b5db9a4",
+                      "role": "assistant",
+                      "createdAt": "2026-12-06T03:58:52.736Z",
+                      "content": {
+                        "markdown": "Wave118 retained conversation and lighthouse passage confirmed."
+                      },
+                      "properties": {},
+                      "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+                    }
+                  ]
+                }
+              },
+              "account": "f42a2148-58e1-483a-9f8a-79036f249c59"
+            }
+          ],
+          "independent": {
+            "independentPasskeyLogin": true,
+            "independentReadback": true,
+            "independentReload": true,
+            "foreignViewerBoardAccess": true,
+            "foreignThreadStatus": 404,
+            "foreignThreadListEmpty": true,
+            "foreignFullPageDenied": true,
+            "messageIds": [
+              "local-1796529525160-1",
+              "local-1796529525160-0",
+              "13a252d7-6352-40fb-ade8-c000b9dee606",
+              "21a884fa-19e8-4dc9-ab73-4df89b5db9a4"
+            ]
+          },
+          "lostResponseAfterCommit": true,
+          "exactReplay": true,
+          "readOnlyFinalVerification": true,
+          "profileRestart": true,
+          "oneBoard": true,
+          "oneDocument": true,
+          "onePrivateThread": true,
+          "localPages": 2,
+          "controlledUpstream": true,
+          "liveProvider": false,
+          "localTranscriptRetained": true,
+          "followUpUsesOriginalThread": true,
+          "modelReceivedOriginalHistory": true,
+          "sourceRowsUnchanged": true
+        },
+        "wave118-authority-result": {
+          "cleanDisposableRoot": true,
+          "legacyOriginIsFixtureOnly": true,
+          "legacyBusinessServicesLaunched": false,
+          "firstUnexpected": null,
+          "unexpected": [],
+          "canonicalBrowserRequests": {
+            "GET account/activity": 1,
+            "GET account/connected-apps": 2,
+            "GET account/preferences": 19,
+            "GET account/profile": 1,
+            "GET assistant-code": 8,
+            "GET assistant-local-document-parser": 15,
+            "GET assistant-model": 9,
+            "GET assistant-web": 13,
+            "GET assistant/memory": 2,
+            "GET assistant/threads": 28,
+            "GET billing/summary": 16,
+            "GET board-title": 10,
+            "GET boards": 28,
+            "GET canvas": 33,
+            "GET canvas/board-context": 1,
+            "GET canvas/stream": 10,
+            "GET me": 253,
+            "GET records/assistant-capabilities": 8,
+            "GET records/views": 5,
+            "POST assistant-local-document-parser": 1,
+            "POST assistant/threads": 2,
+            "POST boards": 4,
+            "POST canvas/presence": 41,
+            "POST invite": 1,
+            "POST join": 1,
+            "POST registration-intent": 2
+          },
+          "transcriptCanonicalRequests": {
+            "GET assistant/threads": 12,
+            "GET assistant/threads/read": 16,
+            "POST assistant/threads/mutate": 2,
+            "POST boards/adopt": 2,
+            "POST boards/adopt/verify-capture": 1
+          },
+          "legacyCutoverPassed": true,
+          "canonicalThreadStore": {
+            "canonicalJazzStore": true,
+            "boardId": "f6c93d32-1b67-485b-9f95-106d63c9b1e6",
+            "threadId": "70d21263-53b9-438f-acb3-a701c97cd915",
+            "accountId": "f42a2148-58e1-483a-9f8a-79036f249c59",
+            "boardAdoptionRequestId": "72c94079-fe33-452e-b657-9744484fe96e",
+            "boardAdoptionFingerprint": "36fbba868173d4a7e6eb31b41e2ccff312f5e6f1afa4b3a6f45a89c66013ae67",
+            "threadVersion": 3,
+            "nextOrder": 4,
+            "orderedMessageIds": [
+              "local-1796529525160-1",
+              "local-1796529525160-0",
+              "13a252d7-6352-40fb-ade8-c000b9dee606",
+              "21a884fa-19e8-4dc9-ab73-4df89b5db9a4"
+            ],
+            "orderedMessages": [
+              {
+                "id": "local-1796529525160-1",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave118 local search: find the lighthouse."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T03:58:45.159Z",
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              },
+              {
+                "id": "local-1796529525160-0",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave118 verified source page 2."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "tool_call",
+                        "id": "tool-0",
+                        "name": "doc_search",
+                        "thought": "",
+                        "output": {
+                          "type": "doc_search",
+                          "references": [
+                            {
+                              "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#1",
+                              "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+                              "docTitle": "Wave115 image-only raster.pdf",
+                              "text": "The amber lighthouse is ready.",
+                              "page": 2
+                            }
+                          ]
+                        },
+                        "state": "completed",
+                        "eventMessages": [],
+                        "arguments": {
+                          "input": {
+                            "query": "lighthouse"
+                          }
+                        }
+                      },
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-1",
+                        "reasoning": "",
+                        "message": "Wave118 verified source page 2."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T03:58:45.159Z",
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              },
+              {
+                "id": "13a252d7-6352-40fb-ade8-c000b9dee606",
+                "role": "user",
+                "createdAt": "2026-12-06T03:58:52.736Z",
+                "content": {
+                  "markdown": "Wave118 follow-up: remember our lighthouse passage."
+                },
+                "properties": {
+                  "context": {
+                    "type": "text",
+                    "text": "{\"board_id\":\"f6c93d32-1b67-485b-9f95-106d63c9b1e6\",\"board_title\":\"Wave118 private transcript adoption\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave118 private transcript adoption\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                  }
+                },
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              },
+              {
+                "id": "21a884fa-19e8-4dc9-ab73-4df89b5db9a4",
+                "role": "assistant",
+                "createdAt": "2026-12-06T03:58:52.736Z",
+                "content": {
+                  "markdown": "Wave118 retained conversation and lighthouse passage confirmed."
+                },
+                "properties": {},
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              }
+            ],
+            "followUpReceipts": [
+              {
+                "requestId": "d99d3a8c-7573-4a6a-a5b7-6033f748ac3d",
+                "committedVersion": 2,
+                "fingerprint": "38197337a4f961b41aa958ec387a05daa04e18a6f41120f0953e621e8d287ae1"
+              },
+              {
+                "requestId": "3f9cf28f-822e-4751-b851-fb0f5e57a397",
+                "committedVersion": 3,
+                "fingerprint": "44fbf4c974d5c26e47ba15216dea19e112e051c948abc1e22a860b04b8dbbcc6"
+              }
+            ],
+            "documentPages": 2,
+            "originalTranscriptRetained": true
+          }
+        },
+        "wave118-jazz-transcript-store-result": {
+          "canonicalJazzStore": true,
+          "boardId": "f6c93d32-1b67-485b-9f95-106d63c9b1e6",
+          "threadId": "70d21263-53b9-438f-acb3-a701c97cd915",
+          "accountId": "f42a2148-58e1-483a-9f8a-79036f249c59",
+          "boardAdoptionRequestId": "72c94079-fe33-452e-b657-9744484fe96e",
+          "boardAdoptionFingerprint": "36fbba868173d4a7e6eb31b41e2ccff312f5e6f1afa4b3a6f45a89c66013ae67",
+          "threadVersion": 3,
+          "nextOrder": 4,
+          "orderedMessageIds": [
+            "local-1796529525160-1",
+            "local-1796529525160-0",
+            "13a252d7-6352-40fb-ade8-c000b9dee606",
+            "21a884fa-19e8-4dc9-ab73-4df89b5db9a4"
+          ],
+          "orderedMessages": [
+            {
+              "id": "local-1796529525160-1",
+              "role": "user",
+              "content": {
+                "markdown": "Wave118 local search: find the lighthouse."
+              },
+              "properties": {},
+              "createdAt": "2026-12-06T03:58:45.159Z",
+              "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+            },
+            {
+              "id": "local-1796529525160-0",
+              "role": "assistant",
+              "content": {
+                "markdown": "Wave118 verified source page 2."
+              },
+              "properties": {
+                "reasoning": {
+                  "type": "reasoning",
+                  "reasoning": [
+                    {
+                      "type": "tool_call",
+                      "id": "tool-0",
+                      "name": "doc_search",
+                      "thought": "",
+                      "output": {
+                        "type": "doc_search",
+                        "references": [
+                          {
+                            "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#1",
+                            "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+                            "docTitle": "Wave115 image-only raster.pdf",
+                            "text": "The amber lighthouse is ready.",
+                            "page": 2
+                          }
+                        ]
+                      },
+                      "state": "completed",
+                      "eventMessages": [],
+                      "arguments": {
+                        "input": {
+                          "query": "lighthouse"
+                        }
+                      }
+                    },
+                    {
+                      "type": "reasoning_step",
+                      "id": "text-1",
+                      "reasoning": "",
+                      "message": "Wave118 verified source page 2."
+                    }
+                  ]
+                }
+              },
+              "createdAt": "2026-12-06T03:58:45.159Z",
+              "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+            },
+            {
+              "id": "13a252d7-6352-40fb-ade8-c000b9dee606",
+              "role": "user",
+              "createdAt": "2026-12-06T03:58:52.736Z",
+              "content": {
+                "markdown": "Wave118 follow-up: remember our lighthouse passage."
+              },
+              "properties": {
+                "context": {
+                  "type": "text",
+                  "text": "{\"board_id\":\"f6c93d32-1b67-485b-9f95-106d63c9b1e6\",\"board_title\":\"Wave118 private transcript adoption\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave118 private transcript adoption\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                }
+              },
+              "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+            },
+            {
+              "id": "21a884fa-19e8-4dc9-ab73-4df89b5db9a4",
+              "role": "assistant",
+              "createdAt": "2026-12-06T03:58:52.736Z",
+              "content": {
+                "markdown": "Wave118 retained conversation and lighthouse passage confirmed."
+              },
+              "properties": {},
+              "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+            }
+          ],
+          "followUpReceipts": [
+            {
+              "requestId": "d99d3a8c-7573-4a6a-a5b7-6033f748ac3d",
+              "committedVersion": 2,
+              "fingerprint": "38197337a4f961b41aa958ec387a05daa04e18a6f41120f0953e621e8d287ae1"
+            },
+            {
+              "requestId": "3f9cf28f-822e-4751-b851-fb0f5e57a397",
+              "committedVersion": 3,
+              "fingerprint": "44fbf4c974d5c26e47ba15216dea19e112e051c948abc1e22a860b04b8dbbcc6"
+            }
+          ],
+          "documentPages": 2,
+          "originalTranscriptRetained": true
+        },
+        "wave118-local-capture-result": {
+          "boardId": "f6c93d32-1b67-485b-9f95-106d63c9b1e6",
+          "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+          "localHit": {
+            "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#1",
+            "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "text": "The amber lighthouse is ready.",
+            "page": 2
+          },
+          "documents": [
+            {
+              "id": "e0dc6a5f3cf84094b48e5fc921d074aa",
+              "title": "Wave115 image-only raster.pdf",
+              "pages": 2,
+              "chunks": [
+                {
+                  "index": 0,
+                  "text": "PAGE ONE DECOY",
+                  "page": 1
+                },
+                {
+                  "index": 1,
+                  "text": "The amber lighthouse is ready.",
+                  "page": 2
+                }
+              ]
+            }
+          ],
+          "transcript": {
+            "sourceChatId": "70d2126353b9438facb3a701c97cd915",
+            "threadId": "70d21263-53b9-438f-acb3-a701c97cd915",
+            "label": "Wave118 local search: find the lighthous\u2026",
+            "createdAtEpochMs": 1796529525272,
+            "updatedAtEpochMs": 1796529525272,
+            "messages": [
+              {
+                "id": "local-1796529525160-1",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave118 local search: find the lighthouse."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T03:58:45.159Z",
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              },
+              {
+                "id": "local-1796529525160-0",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave118 verified source page 2."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "tool_call",
+                        "id": "tool-0",
+                        "name": "doc_search",
+                        "thought": "",
+                        "output": {
+                          "type": "doc_search",
+                          "references": [
+                            {
+                              "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#1",
+                              "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+                              "docTitle": "Wave115 image-only raster.pdf",
+                              "text": "The amber lighthouse is ready.",
+                              "page": 2
+                            }
+                          ]
+                        },
+                        "state": "completed",
+                        "eventMessages": [],
+                        "arguments": {
+                          "input": {
+                            "query": "lighthouse"
+                          }
+                        }
+                      },
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-1",
+                        "reasoning": "",
+                        "message": "Wave118 verified source page 2."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T03:58:45.159Z",
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              }
+            ]
+          },
+          "actualSourcesPageLabel": true,
+          "originalLocalMessageIds": [
+            "local-1796529525160-1",
+            "local-1796529525160-0"
+          ],
+          "localTranscriptIntact": true
+        },
+        "wave118-transcript-adoption-result": {
+          "boardId": "f6c93d32-1b67-485b-9f95-106d63c9b1e6",
+          "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+          "threadId": "70d21263-53b9-438f-acb3-a701c97cd915",
+          "localHit": {
+            "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#1",
+            "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "text": "The amber lighthouse is ready.",
+            "page": 2
+          },
+          "canonical": {
+            "readOnlyMcp": true,
+            "independentViewer": true,
+            "reloaded": true,
+            "exactCitation": {
+              "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#1",
+              "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+              "docTitle": "Wave115 image-only raster.pdf",
+              "text": "The amber lighthouse is ready.",
+              "page": 2,
+              "documentVersion": 1,
+              "entityVersion": 1
+            },
+            "pageOneCitation": {
+              "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#0",
+              "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+              "docTitle": "Wave115 image-only raster.pdf",
+              "text": "PAGE ONE DECOY",
+              "page": 1,
+              "documentVersion": 1,
+              "entityVersion": 1
+            },
+            "entityVersion": 1,
+            "documentCount": 1,
+            "boardCount": 1,
+            "viewerRestMatchesOwner": true
+          },
+          "first": {
+            "boardId": "f6c93d32-1b67-485b-9f95-106d63c9b1e6",
+            "actorId": "f42a2148-58e1-483a-9f8a-79036f249c59",
+            "title": "Wave118 private transcript adoption",
+            "requestId": "72c94079-fe33-452e-b657-9744484fe96e",
+            "capturedSeq": 1,
+            "entities": [
+              {
+                "kind": "node",
+                "payload": {
+                  "id": "e0dc6a5f3cf84094b48e5fc921d074aa",
+                  "type": "document",
+                  "version": 1,
+                  "createdAt": "2026-12-06T03:58:44.585Z",
+                  "graphUid": "f6c93d32-1b67-485b-9f95-106d63c9b1e6",
+                  "minWidth": 320,
+                  "minHeight": 180,
+                  "roughSeed": 3462854669,
+                  "label": {
+                    "markdown": "Wave115 image-only raster.pdf"
+                  },
+                  "content": {
+                    "markdown": "Wave115 image-only raster.pdf"
+                  },
+                  "style": {
+                    "type": "rectangle",
+                    "angle": 0,
+                    "groupIds": [],
+                    "fillStyle": "solid",
+                    "strokeColor": "#00000000",
+                    "strokeWidth": 2,
+                    "strokeStyle": "solid",
+                    "backgroundColor": "#cbeaf3",
+                    "roughness": 0.5,
+                    "roundness": 0,
+                    "opacity": 100,
+                    "fontFamily": "handwriting",
+                    "fontSize": "M",
+                    "textAlign": "center",
+                    "textColor": "#000000",
+                    "textStyle": "normal"
+                  },
+                  "properties": {
+                    "nodePosition": {
+                      "type": "position",
+                      "position": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    "nodeSize": {
+                      "type": "size",
+                      "size": {
+                        "width": 320,
+                        "height": 180
+                      }
+                    },
+                    "nodeZIndex": {
+                      "type": "number",
+                      "number": 0
+                    },
+                    "emoji": {
+                      "type": "icon",
+                      "icon": {
+                        "type": "emoji",
+                        "emoji": ""
+                      }
+                    },
+                    "pinned": {
+                      "type": "boolean",
+                      "boolean": false
+                    },
+                    "listOrder": {
+                      "type": "number",
+                      "number": 0
+                    },
+                    "url": {
+                      "type": "url"
+                    },
+                    "imageUrl": {
+                      "type": "image"
+                    },
+                    "iconData": {
+                      "type": "icon"
+                    },
+                    "slideName": {
+                      "type": "text"
+                    },
+                    "slideNumber": {
+                      "type": "number"
+                    },
+                    "programmingLanguage": {
+                      "type": "text",
+                      "text": "python"
+                    },
+                    "status": {
+                      "type": "keyword",
+                      "value": "completed"
+                    }
+                  }
+                }
+              }
+            ],
+            "documents": [
+              {
+                "id": "e0dc6a5f3cf84094b48e5fc921d074aa",
+                "title": "Wave115 image-only raster.pdf",
+                "pages": 2,
+                "chunks": [
+                  {
+                    "index": 0,
+                    "text": "PAGE ONE DECOY",
+                    "page": 1
+                  },
+                  {
+                    "index": 1,
+                    "text": "The amber lighthouse is ready.",
+                    "page": 2
+                  }
+                ]
+              }
+            ],
+            "transcript": {
+              "sourceChatId": "70d2126353b9438facb3a701c97cd915",
+              "threadId": "70d21263-53b9-438f-acb3-a701c97cd915",
+              "label": "Wave118 local search: find the lighthous\u2026",
+              "createdAtEpochMs": 1796529525272,
+              "updatedAtEpochMs": 1796529525272,
+              "messages": [
+                {
+                  "id": "local-1796529525160-1",
+                  "role": "user",
+                  "content": {
+                    "markdown": "Wave118 local search: find the lighthouse."
+                  },
+                  "properties": {},
+                  "createdAt": "2026-12-06T03:58:45.159Z",
+                  "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+                },
+                {
+                  "id": "local-1796529525160-0",
+                  "role": "assistant",
+                  "content": {
+                    "markdown": "Wave118 verified source page 2."
+                  },
+                  "properties": {
+                    "reasoning": {
+                      "type": "reasoning",
+                      "reasoning": [
+                        {
+                          "type": "tool_call",
+                          "id": "tool-0",
+                          "name": "doc_search",
+                          "thought": "",
+                          "output": {
+                            "type": "doc_search",
+                            "references": [
+                              {
+                                "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#1",
+                                "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+                                "docTitle": "Wave115 image-only raster.pdf",
+                                "text": "The amber lighthouse is ready.",
+                                "page": 2
+                              }
+                            ]
+                          },
+                          "state": "completed",
+                          "eventMessages": [],
+                          "arguments": {
+                            "input": {
+                              "query": "lighthouse"
+                            }
+                          }
+                        },
+                        {
+                          "type": "reasoning_step",
+                          "id": "text-1",
+                          "reasoning": "",
+                          "message": "Wave118 verified source page 2."
+                        }
+                      ]
+                    }
+                  },
+                  "createdAt": "2026-12-06T03:58:45.159Z",
+                  "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+                }
+              ]
+            }
+          },
+          "replayed": {
+            "boardId": "f6c93d32-1b67-485b-9f95-106d63c9b1e6",
+            "adopted": true,
+            "replayed": true,
+            "capturedSeq": 1,
+            "entityCount": 1
+          },
+          "initial": {
+            "thread": {
+              "threadId": "70d21263-53b9-438f-acb3-a701c97cd915",
+              "scopeKey": "f6c93d32-1b67-485b-9f95-106d63c9b1e6",
+              "label": "Wave118 local search: find the lighthous\u2026",
+              "version": 1,
+              "nextOrder": 2,
+              "createdAtEpochMs": 1796529525272,
+              "updatedAtEpochMs": 1796529525272,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796529525160-1",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave118 local search: find the lighthouse."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T03:58:45.159Z",
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              },
+              {
+                "id": "local-1796529525160-0",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave118 verified source page 2."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "tool_call",
+                        "id": "tool-0",
+                        "name": "doc_search",
+                        "thought": "",
+                        "output": {
+                          "type": "doc_search",
+                          "references": [
+                            {
+                              "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#1",
+                              "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+                              "docTitle": "Wave115 image-only raster.pdf",
+                              "text": "The amber lighthouse is ready.",
+                              "page": 2
+                            }
+                          ]
+                        },
+                        "state": "completed",
+                        "eventMessages": [],
+                        "arguments": {
+                          "input": {
+                            "query": "lighthouse"
+                          }
+                        }
+                      },
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-1",
+                        "reasoning": "",
+                        "message": "Wave118 verified source page 2."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T03:58:45.159Z",
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              }
+            ]
+          },
+          "committed": {
+            "thread": {
+              "threadId": "70d21263-53b9-438f-acb3-a701c97cd915",
+              "scopeKey": "f6c93d32-1b67-485b-9f95-106d63c9b1e6",
+              "label": "Wave118 local search: find the lighthous\u2026",
+              "version": 3,
+              "nextOrder": 4,
+              "createdAtEpochMs": 1796529525272,
+              "updatedAtEpochMs": 1796529532940,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796529525160-1",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave118 local search: find the lighthouse."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T03:58:45.159Z",
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              },
+              {
+                "id": "local-1796529525160-0",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave118 verified source page 2."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "tool_call",
+                        "id": "tool-0",
+                        "name": "doc_search",
+                        "thought": "",
+                        "output": {
+                          "type": "doc_search",
+                          "references": [
+                            {
+                              "chunkId": "e0dc6a5f3cf84094b48e5fc921d074aa#1",
+                              "docId": "e0dc6a5f3cf84094b48e5fc921d074aa",
+                              "docTitle": "Wave115 image-only raster.pdf",
+                              "text": "The amber lighthouse is ready.",
+                              "page": 2
+                            }
+                          ]
+                        },
+                        "state": "completed",
+                        "eventMessages": [],
+                        "arguments": {
+                          "input": {
+                            "query": "lighthouse"
+                          }
+                        }
+                      },
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-1",
+                        "reasoning": "",
+                        "message": "Wave118 verified source page 2."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T03:58:45.159Z",
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              },
+              {
+                "id": "13a252d7-6352-40fb-ade8-c000b9dee606",
+                "role": "user",
+                "createdAt": "2026-12-06T03:58:52.736Z",
+                "content": {
+                  "markdown": "Wave118 follow-up: remember our lighthouse passage."
+                },
+                "properties": {
+                  "context": {
+                    "type": "text",
+                    "text": "{\"board_id\":\"f6c93d32-1b67-485b-9f95-106d63c9b1e6\",\"board_title\":\"Wave118 private transcript adoption\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave118 private transcript adoption\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                  }
+                },
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              },
+              {
+                "id": "21a884fa-19e8-4dc9-ab73-4df89b5db9a4",
+                "role": "assistant",
+                "createdAt": "2026-12-06T03:58:52.736Z",
+                "content": {
+                  "markdown": "Wave118 retained conversation and lighthouse passage confirmed."
+                },
+                "properties": {},
+                "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+              }
+            ]
+          },
+          "writes": [
+            {
+              "path": "/patchboard-private/api/assistant/threads/mutate",
+              "body": {
+                "threadId": "70d21263-53b9-438f-acb3-a701c97cd915",
+                "expectedVersion": 1,
+                "requestId": "d99d3a8c-7573-4a6a-a5b7-6033f748ac3d",
+                "change": {
+                  "kind": "merge",
+                  "messages": [
+                    {
+                      "id": "13a252d7-6352-40fb-ade8-c000b9dee606",
+                      "role": "user",
+                      "createdAt": "2026-12-06T03:58:52.736Z",
+                      "content": {
+                        "markdown": "Wave118 follow-up: remember our lighthouse passage."
+                      },
+                      "properties": {
+                        "context": {
+                          "type": "text",
+                          "text": "{\"board_id\":\"f6c93d32-1b67-485b-9f95-106d63c9b1e6\",\"board_title\":\"Wave118 private transcript adoption\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave118 private transcript adoption\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                        }
+                      },
+                      "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+                    },
+                    {
+                      "id": "21a884fa-19e8-4dc9-ab73-4df89b5db9a4",
+                      "role": "assistant",
+                      "createdAt": "2026-12-06T03:58:52.736Z",
+                      "content": {
+                        "markdown": ""
+                      },
+                      "properties": {},
+                      "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+                    }
+                  ]
+                }
+              },
+              "account": "f42a2148-58e1-483a-9f8a-79036f249c59"
+            },
+            {
+              "path": "/patchboard-private/api/assistant/threads/mutate",
+              "body": {
+                "threadId": "70d21263-53b9-438f-acb3-a701c97cd915",
+                "expectedVersion": 2,
+                "requestId": "3f9cf28f-822e-4751-b851-fb0f5e57a397",
+                "change": {
+                  "kind": "merge",
+                  "messages": [
+                    {
+                      "id": "13a252d7-6352-40fb-ade8-c000b9dee606",
+                      "role": "user",
+                      "createdAt": "2026-12-06T03:58:52.736Z",
+                      "content": {
+                        "markdown": "Wave118 follow-up: remember our lighthouse passage."
+                      },
+                      "properties": {
+                        "context": {
+                          "type": "text",
+                          "text": "{\"board_id\":\"f6c93d32-1b67-485b-9f95-106d63c9b1e6\",\"board_title\":\"Wave118 private transcript adoption\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave118 private transcript adoption\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                        }
+                      },
+                      "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+                    },
+                    {
+                      "id": "21a884fa-19e8-4dc9-ab73-4df89b5db9a4",
+                      "role": "assistant",
+                      "createdAt": "2026-12-06T03:58:52.736Z",
+                      "content": {
+                        "markdown": "Wave118 retained conversation and lighthouse passage confirmed."
+                      },
+                      "properties": {},
+                      "chatUid": "70d21263-53b9-438f-acb3-a701c97cd915"
+                    }
+                  ]
+                }
+              },
+              "account": "f42a2148-58e1-483a-9f8a-79036f249c59"
+            }
+          ],
+          "independent": {
+            "independentPasskeyLogin": true,
+            "independentReadback": true,
+            "independentReload": true,
+            "foreignViewerBoardAccess": true,
+            "foreignThreadStatus": 404,
+            "foreignThreadListEmpty": true,
+            "foreignFullPageDenied": true,
+            "messageIds": [
+              "local-1796529525160-1",
+              "local-1796529525160-0",
+              "13a252d7-6352-40fb-ade8-c000b9dee606",
+              "21a884fa-19e8-4dc9-ab73-4df89b5db9a4"
+            ]
+          },
+          "lostResponseAfterCommit": true,
+          "exactReplay": true,
+          "readOnlyFinalVerification": true,
+          "profileRestart": true,
+          "oneBoard": true,
+          "oneDocument": true,
+          "onePrivateThread": true,
+          "localPages": 2,
+          "controlledUpstream": true,
+          "liveProvider": false,
+          "localTranscriptRetained": true,
+          "followUpUsesOriginalThread": true,
+          "modelReceivedOriginalHistory": true,
+          "sourceRowsUnchanged": true
+        }
+      }
+    }
+  ],
+  "liveOCRExecuted": false,
+  "mistralKeysPresent": false,
+  "mainAtEvidenceCapture": "83010c3cf11ef464c690280cffdbe7344eba9561",
+  "releaseQueueAtEvidenceCapture": [
+    {
+      "baseRefName": "main",
+      "headRefOid": "061f8320d40da729c05d5737870699da87ac7798",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 239,
+      "state": "OPEN",
+      "passed": 66,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "feat/wave113-local-execution-cutover",
+      "headRefOid": "5b97ce58be82438240ea67592f8edb4f6e836e5a",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "CLEAN",
+      "number": 240,
+      "state": "OPEN",
+      "passed": 72,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "feat/wave114-folder-caption-triple",
+      "headRefOid": "8825ba35141182703fef923750adf51d8ab32d0b",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 241,
+      "state": "OPEN",
+      "passed": 22,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "feat/wave115-local-configured-search",
+      "headRefOid": "0d8b1fee7c53e21e851255e4fc7b6430b7458558",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 242,
+      "state": "OPEN",
+      "passed": 1,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "feat/wave116-local-pdf-folder-pair",
+      "headRefOid": "0878d7781b3baf8e3d8e62041aad35ad8bdd9891",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 243,
+      "state": "OPEN",
+      "passed": 1,
+      "total": 72,
+      "failures": 0
+    }
+  ]
+}

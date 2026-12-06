@@ -20,7 +20,7 @@ import { IndexedDbEngine } from "./indexeddb-engine"
 import type { Collection, StorageEngine } from "./engine"
 import { readAdoptionDocuments, type AdoptionDocument } from "./adoption-documents"
 import type { OplogRecord, SnapshotRecord, DocumentRecord } from "./idb"
-import type { LocalChat, LocalMessage } from "@/features/agent/types/chat"
+import {readAdoptionTranscript,stableAdoptionTranscript,type AdoptionTranscript} from "./adoption-transcript"
 
 
 export type BoardRegistryOptions = { engine?: StorageEngine; dbName?: string }
@@ -175,7 +175,7 @@ export class BoardRegistry {
   /** Atomically mark a frozen local board as adopted by its Jazz account. */
   async markJazzAdopted(
     id: string,
-    opts: { actorId: string; title: string; expectedSeq: number; expectedDocuments?: AdoptionDocument[] },
+    opts: { actorId: string; title: string; expectedSeq: number; expectedDocuments?: AdoptionDocument[];expectedTranscript?:AdoptionTranscript },
     now: number = Date.now(),
   ): Promise<BoardMeta> {
     return this.requireEngine().tx(["boards", "snapshots", "oplog", "sync_meta", "chats", "chat_messages", "documents", "chunks"], async (t) => {
@@ -186,11 +186,9 @@ export class BoardRegistry {
       const ops = await t.list<OplogRecord>("oplog", { range: { lower: [id, 0], upper: [id, Number.MAX_SAFE_INTEGER] } })
       const highestSeq = Math.max(snapshot?.seq ?? 0, ...ops.map((op) => op.seq))
       if (highestSeq !== opts.expectedSeq) throw new Error("Board changed during promotion; retry with the latest board contents")
-      const chats = await t.list<LocalChat>("chats", { index: "by-board", range: { lower: id, upper: id } })
-      for (const chat of chats) {
-        const messages = await t.list<LocalMessage>("chat_messages", { range: { lower: [chat.id, ""], upper: [chat.id, "￿"] } })
-        if (messages.length) throw new Error("Boards with existing assistant transcripts cannot be promoted yet")
-      }
+      const transcript=await readAdoptionTranscript(t,id)
+      if(stableAdoptionTranscript(transcript)!==stableAdoptionTranscript(opts.expectedTranscript))
+        throw new Error("Local assistant transcripts changed during promotion; original conversation retained")
       const documents = await t.list<DocumentRecord>("documents", { index: "by-board", range: { lower: id, upper: id } })
       if (opts.expectedDocuments) {
         const captured=await readAdoptionDocuments(t,id)

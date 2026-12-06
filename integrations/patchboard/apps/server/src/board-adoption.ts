@@ -1,3 +1,5 @@
+import {prepareAdoptedAssistantTranscript,stageAdoptedAssistantTranscript} from "./assistant-chat-threads.ts";
+import type {AdoptionTranscript} from "@patchboard/jazz-schema/adoption-transcript";
 import {assertAdoptedNodeCountsWithinQuota} from "./jazz-document-quota.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -36,6 +38,7 @@ export type BoardAdoptionInput = {
   boardId: string; actorId: string; title: string; requestId: string; capturedSeq: number;
   entities: Array<{ kind: "node" | "link"; payload: CanvasPayload }>;
   documents?: z.infer<typeof adoptionDocumentsSchema> | undefined;
+  transcript?: unknown;
   image?: z.infer<typeof adoptionImageSchema> | undefined;
   images?: z.infer<typeof adoptionImagesSchema> | undefined;
 };
@@ -71,8 +74,11 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
     byDoc.set(storageId,doc);titles.add(doc.title);chunkCount+=doc.chunks.length;
   }
   if(chunkCount>10000)throw new CanvasInvalid("Too many document chunks");
-  const json = JSON.stringify(input.images!==undefined?{entities:input.entities,...(input.documents===undefined?{}:{documents}),images:input.images}:input.image!==undefined?{entities:input.entities,...(input.documents===undefined?{}:{documents}),image:input.image}:
-    input.documents===undefined?input.entities:{entities:input.entities,documents});
+  let transcript:AdoptionTranscript|undefined;
+  if(input.transcript!==undefined){try{transcript=prepareAdoptedAssistantTranscript(input.transcript);}catch{throw new CanvasInvalid("Unsupported local assistant transcript");}}
+  const shape = input.images!==undefined?{entities:input.entities,...(input.documents===undefined?{}:{documents}),images:input.images}:input.image!==undefined?{entities:input.entities,...(input.documents===undefined?{}:{documents}),image:input.image}:
+    input.documents===undefined?input.entities:{entities:input.entities,documents};
+  const json=JSON.stringify(transcript?{...(Array.isArray(shape)?{entities:input.entities}:shape),transcript}:shape);
   if (new TextEncoder().encode(json).byteLength > MAX_SNAPSHOT_BYTES) throw new CanvasInvalid("Board snapshot exceeds 2 MiB");
 
   const ids = new Set<string>();
@@ -149,8 +155,8 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
   }
   if(byDoc.size)throw new CanvasInvalid("Captured text is missing its document node");
   const fingerprint = createHash("sha256").update(JSON.stringify({ title, capturedSeq: input.capturedSeq,
-    entities: entities.map(({ kind, payload }) => ({ kind, payload })), ...(input.documents===undefined?{}:{documents}), ...(input.image===undefined?{}:{image:input.image}), ...(input.images===undefined?{}:{images:input.images}) })).digest("hex");
-  return { title, entities, documents, image: input.image, images:preparedImages, fingerprint };
+    entities: entities.map(({ kind, payload }) => ({ kind, payload })), ...(input.documents===undefined?{}:{documents}), ...(input.image===undefined?{}:{image:input.image}), ...(input.images===undefined?{}:{images:input.images}),...(transcript?{transcript}:{}) })).digest("hex");
+  return { title, entities, documents, image: input.image, images:preparedImages, transcript, fingerprint };
 }
 
 /** Commit the final local snapshot and its immutable receipt atomically. */
@@ -301,6 +307,7 @@ export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput, bill
       });
       tx.insert(app.canvasDocumentTexts,{boardId:input.boardId,version:1,pages:doc.pages,chunks,updatedBy:input.actorId},{id:jazzCanvasStorageId(doc.id)});
     }
+    if(prepared.transcript)await stageAdoptedAssistantTranscript(tx,input.actorId,input.boardId,prepared.transcript);
     tx.insert(app.boardAdoptionReceipts, { boardId: input.boardId, actorId: input.actorId,
       requestId: input.requestId, fingerprint: prepared.fingerprint,
       capturedSeq: input.capturedSeq, entityCount: prepared.entities.length }, { id: receiptId });

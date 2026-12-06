@@ -2,7 +2,8 @@
 import { createHash } from "node:crypto";
 import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
-import { checkAccess } from "./canvas-entity-service.ts";
+import { CanvasConflict,checkAccess } from "./canvas-entity-service.ts";
+import {adoptedMessageId,parseAdoptionTranscript,stableAdoptionTranscript,type AdoptionTranscript} from "@patchboard/jazz-schema/adoption-transcript";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const requestPattern=/^[A-Za-z0-9_-]{1,128}$/;
@@ -32,11 +33,11 @@ function json(value:unknown,depth=0):boolean {
   if(record(value))return Object.entries(value).every(([k,v])=>!["apiKey","providerKey","authorization","image_url","images"].includes(k)&&json(v,depth+1));
   return false;
 }
-function validateMessage(input:unknown,threadId:string):SafeMessage {
+function validateMessage(input:unknown,threadId:string,adoption=false):SafeMessage {
   if(!record(input))throw new AssistantThreadInvalid("INVALID_MESSAGE");
   const m=input;
   const allowed=new Set(["id","role","content","chatUid","properties","createdAt","updatedAt","deletedAt","sentAt","isDeepResearch"]);
-  if(Object.keys(m).some(k=>!allowed.has(k))||typeof m.id!=="string"||!uuid.test(m.id)||
+  if(Object.keys(m).some(k=>!allowed.has(k))||typeof m.id!=="string"||!(adoption?adoptedMessageId(m.id):uuid.test(m.id))||
     !["user","assistant","system"].includes(String(m.role))||m.chatUid!==threadId||!record(m.content)||
     Object.keys(m.content).length!==1||typeof m.content.markdown!=="string"||!record(m.properties))
     throw new AssistantThreadInvalid("INVALID_MESSAGE");
@@ -51,6 +52,38 @@ function validateMessage(input:unknown,threadId:string):SafeMessage {
   const safe=structuredClone(m) as SafeMessage;
   if(Buffer.byteLength(JSON.stringify(safe),"utf8")>MAX_MESSAGE)throw new AssistantThreadInvalid("MESSAGE_TOO_LARGE");
   return safe;
+}
+/** Stage a prevalidated, account-private thread inside the board adoption
+ * transaction. The board adoption receipt, not a second thread-create request,
+ * is the exact replay identity for this atomic write. */
+export function prepareAdoptedAssistantTranscript(raw:unknown):AdoptionTranscript{
+  const transcript=parseAdoptionTranscript(raw);
+  for(const message of transcript.messages)validateMessage(message,transcript.threadId,true);
+  return transcript;
+}
+type AdoptionTx=Parameters<Parameters<Db["serializableTransaction"]>[0]>[0];
+export async function stageAdoptedAssistantTranscript(tx:AdoptionTx,accountId:string,boardId:string,transcript:AdoptionTranscript){
+  account(accountId);scope(boardId);
+  const {threadId,label,createdAtEpochMs,updatedAtEpochMs,messages}=transcript;
+  if(await tx.one(app.assistantChatThreads.where({id:threadId})))throw new CanvasConflict();
+  const staged=messages.map((message,order)=>({id:hashId("assistant-chat-message",accountId,threadId,message.id),messageId:message.id,order,message:validateMessage(message,threadId,true) as unknown as JsonValue}));
+  for(const row of staged)if(await tx.one(app.assistantChatMessages.where({id:row.id})))throw new CanvasConflict();
+  tx.insert(app.assistantChatThreads,{accountId,scopeKey:boardId,label,version:1,nextOrder:messages.length,createdAtEpochMs,updatedAtEpochMs,deleted:false,attachedBoardId:""},{id:threadId});
+  for(const {id,...row} of staged)tx.insert(app.assistantChatMessages,{accountId,threadId,...row},{id});
+}
+/** Exact owner thread fence for reconciliation and final cutover, including
+ * page-tagged document captures. Never return another account's transcript. */
+export async function assertAdoptedAssistantTranscript(reader:Pick<Db,"one"|"all">,accountId:string,boardId:string,transcript:AdoptionTranscript){
+  const rows=await reader.all(app.assistantChatThreads.where({accountId,scopeKey:boardId,deleted:false}));
+  const row=rows[0];
+  if(rows.length!==1||!row||row.id!==transcript.threadId||row.accountId!==accountId||row.scopeKey!==boardId||
+    row.version!==1||row.nextOrder!==transcript.messages.length||row.label!==transcript.label||
+    row.createdAtEpochMs!==transcript.createdAtEpochMs||row.updatedAtEpochMs!==transcript.updatedAtEpochMs||row.attachedBoardId)
+    throw new CanvasConflict();
+  const messages=(await reader.all(app.assistantChatMessages.where({accountId,threadId:row.id}))).sort((a,b)=>a.order-b.order);
+  if(messages.length!==transcript.messages.length||messages.some((m,index)=>m.order!==index||m.messageId!==transcript.messages[index]!.id||
+    m.id!==hashId("assistant-chat-message",accountId,row.id,m.messageId)||stableAdoptionTranscript(m.message)!==stableAdoptionTranscript(transcript.messages[index])))
+    throw new CanvasConflict();
 }
 async function authorize(db:Pick<Db,"one">,scopeKey:string,accountId:string){if(scopeKey!=="global")await checkAccess(db,scopeKey,accountId,false);}
 const publicRow=(r:ThreadRow)=>({threadId:r.id,scopeKey:r.scopeKey,label:r.label,version:r.version,nextOrder:r.nextOrder,createdAtEpochMs:r.createdAtEpochMs,updatedAtEpochMs:r.updatedAtEpochMs,deleted:r.deleted,attachedBoardId:r.attachedBoardId||null});

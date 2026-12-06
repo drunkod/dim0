@@ -47,6 +47,7 @@ import { useJazzLocalAgentMode } from "./jazz-local-agent-mode"
 import { jazzPublicModelCatalog } from "../jazz/jazz-model-catalog"
 import { prepareDeviceLocalSearchTurn } from "./device-local-search-relay"
 import { isCurrentJazzLocalPath } from "./jazz-local-agent-mode"
+import { acquireLocalBoardWriter } from "@/features/board/persist/local/local-writer-fence"
 
 
 /** Submit-time inputs forwarded from the composer; backend-only fields are ignored. */
@@ -194,6 +195,7 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
 
   return useCallback(
     async (prompt: string, options: LocalSubmitOptions = {}): Promise<void> => {
+      const submit=async():Promise<void>=>{
       // Selected-node / surface context, captured at submit time by the composer.
       const messageContext = options.messageContext?.trim() || undefined
       const store = getCanvasStoreRef()
@@ -551,6 +553,22 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
         // transient error line that must not enter the durable rolling summary.
         if (savedUid && !turnErrored) void maybeRefreshConversationContext(savedUid, messages, llm)
       }
+      }
+      // A local turn can outlive its mounted canvas. Hold the same shared
+      // writer fence through its durable transcript commit so final promotion
+      // cannot overtake an in-flight turn after a navigation.
+      if(localJazz&&navigator.locks){
+        const writer=await acquireLocalBoardWriter(boardId)
+        if(!writer)throw new Error("Cannot safely open the local conversation writer. Reopen the board before sending.")
+        try{
+          const current=await (await getLocalStores()).boards.getBoard(boardId)
+          if(!current||current.kind!=="local-only"||current.jazzAdoptedAccountId||!isCurrentJazzLocalPath()||
+            useBoardAppStore.getState().boardId!==boardId||useLocalMessagesStore.getState().boardId!==boardId)
+            throw new Error("Local board changed. Reopen it before sending.")
+          return await submit()
+        }finally{writer.release()}
+      }
+      return submit()
     },
     [asConfig, searchByok, searchEngine, codeByok, llmModel, llmCatalog, signedIn, localJazz, syncTranscript, setMessages, setChatUid, persist, boardId, navigate],
   )

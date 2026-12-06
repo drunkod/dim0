@@ -1,0 +1,35 @@
+{
+  "task_id": "wave118-03",
+  "base_revision": "0878d7781b3baf8e3d8e62041aad35ad8bdd9891",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/src/assistant-chat-threads.ts",
+      "operation": "replace",
+      "baseline_sha256": "9331a74abaf21f14e5d2bf840eb1557b449e7aef8960f2883734d4f301e63a9f",
+      "expected_sha256": "66948fcd99e53e6a501bfb44cdbfe27e4580c5b305c90fe86d53878013cea593",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/src/board-adoption.ts",
+      "operation": "replace",
+      "baseline_sha256": "5768c5fd9c95f4e8a96753b9e1b76c90ed73043a5e740b0fad11b101465ada29",
+      "expected_sha256": "c4534e697d76ed8c47cdf1986b0c0ca3b4eefd93a08a4eeb8e538322d466ed29",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/src/board-adoption-reconcile.ts",
+      "operation": "replace",
+      "baseline_sha256": "7d5651c115efdd42252ff816ffacfc0a6f1a3369fe3d2b1ef7660412e7351628",
+      "expected_sha256": "e98eb018fad08a82cc9285c35be4fc23a02452241355478eb00bc2b4fcbe1b38",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/src/private-board-routes.ts",
+      "operation": "replace",
+      "baseline_sha256": "6070baccafb641707974ca66e79a4a3ddb659695ad52ec2af087d56105380345",
+      "expected_sha256": "d50b176e02e10d20c43713b38b6e0f1eb88d4e544861d214a5a6ecc0affebff2",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

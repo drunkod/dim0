@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import {assertAdoptedAssistantTranscript} from "./assistant-chat-threads.ts";
 import { folderNestedAdoptionTailIds } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import { WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
@@ -65,7 +66,7 @@ async function assertCapturedDocumentRows(reader:Pick<Db,"one"|"all">,boardId:st
 }
 export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInput){
   const prepared=prepareBoardAdoptionSnapshot(input);
-  if(!prepared.documents.length)throw new CanvasInvalid("Document capture is required");
+  if(!prepared.documents.length&&!prepared.transcript)throw new CanvasInvalid("Document or transcript capture is required");
   const {boardId,actorId,requestId,capturedSeq}=input;
   const read=await db.serializableTransaction(async tx=>{
     await checkAccess(tx,boardId,actorId,false);
@@ -75,7 +76,8 @@ export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInpu
     if(!receipt||receipt.boardId!==boardId||receipt.actorId!==actorId||receipt.requestId!==requestId||
       receipt.capturedSeq!==capturedSeq||receipt.fingerprint!==prepared.fingerprint)throw new CanvasConflict();
     await assertCapturedDocumentRows(tx,boardId,prepared.documents);
-    return {boardId,verified:true,documentCount:prepared.documents.length};
+    if(prepared.transcript)await assertAdoptedAssistantTranscript(tx,actorId,boardId,prepared.transcript);
+    return {boardId,verified:true,documentCount:prepared.documents.length,...(prepared.transcript?{threadId:prepared.transcript.threadId}:{})};
   });
   return read.value;
 }
@@ -161,6 +163,7 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
       if(!adoption||adoption.boardId!==boardId||adoption.actorId!==actorId||adoption.requestId!==initialRequestId||adoption.capturedSeq!==initialSeq||adoption.fingerprint!==initial.fingerprint)throw new CanvasConflict();
       const prior=await tx.one(app.canvasBatchReceipts.where({id:receiptId}));
       if(prior)return replay(prior);
+      if(initial.transcript)await assertAdoptedAssistantTranscript(tx,actorId,boardId,initial.transcript);
       if(assetBearing){
         await assertCapturedDocumentRows(tx,boardId,initial.documents);
         const sidecars=initial.image?[{...initial.image,...decodeCanvasAssetBase64(initial.image.base64,initial.image.mime)}]:initial.images;

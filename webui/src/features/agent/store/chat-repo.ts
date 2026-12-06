@@ -9,6 +9,7 @@
  */
 import type { ChatMessage, LocalChat, LocalMessage } from "@/features/agent/types/chat"
 import type { StorageEngine } from "@/features/board/persist/local/engine"
+import type {BoardMeta} from "@/features/board/model"
 
 
 // All messages for a chat live under the compound-key prefix [chatUid, *].
@@ -63,7 +64,9 @@ export class ChatRepo {
     label?: string,
     now: number = Date.now(),
   ): Promise<void> {
-    await this.engine.tx(["chat_messages", "chats"], async (t) => {
+    await this.engine.tx(["chat_messages", "chats","boards"], async (t) => {
+      const board=await t.get<BoardMeta>("boards",boardId)
+      if(board?.jazzAdoptedAccountId)throw new Error("Local conversation was promoted; reopen the synced board")
       await t.delete("chat_messages", messageRange(chatUid))
       // Stamp insertion order so reads restore conversation order (not key order).
       for (let i = 0; i < messages.length; i += 1) {
@@ -134,9 +137,10 @@ export class ChatRepo {
     // Read-modify-write in ONE transaction so it serializes against the concurrent
     // `saveTranscript` (also a chats RMW) — otherwise a next-turn save could read
     // `prev` before this write lands and clobber the just-written summary.
-    await this.engine.tx(["chats"], async (t) => {
+    await this.engine.tx(["chats","boards"], async (t) => {
       const prev = await t.get<LocalChat>("chats", chatUid)
       if (!prev) return
+      if((await t.get<BoardMeta>("boards",prev.boardId))?.jazzAdoptedAccountId)return
       await t.put<LocalChat>("chats", {
         ...prev,
         context,
