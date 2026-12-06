@@ -9,6 +9,11 @@ export function localConfiguredSearchAvailable(env:Record<string,string|undefine
   return env.SASH_AI_LOCAL_TAVILY_SEARCH==="1"&&webServiceCapabilities(env).search.includes("tavily");
 }
 
+/** Independent, default-off extraction admission. No local key relay. */
+export function localConfiguredFetchAvailable(env:Record<string,string|undefined>=process.env):boolean{
+  return env.SASH_AI_LOCAL_TAVILY_FETCH==="1"&&webServiceCapabilities(env).fetch;
+}
+
 export function localConfiguredSearchFence(request:Request,scope:{subjectId:string;accountId:string},execution:boolean):400|403|null{
   if(request.headers.get("x-device-local-search")!=="1"||request.headers.has("x-provider-key"))return 400;
   if(request.headers.get("x-expected-account-id")!==scope.accountId||

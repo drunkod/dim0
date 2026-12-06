@@ -2,7 +2,7 @@ import {isTauri} from "@/platform"
 import {currentJazzIdentity,type JazzIdentity} from "@/features/board/jazz/jazz-auth-client"
 import {offlineIdentityEvent,readOfflineIdentity,sameOfflineIdentity} from "@/features/board/jazz/jazz-offline-identity"
 import {createJazzServiceTurnContext} from "../jazz/jazz-service-turn-context"
-import {createJazzLocalConfiguredSearchTool,discoverJazzWebCapabilities,type JazzWebCapabilities} from "../jazz/jazz-web-services"
+import {createJazzLocalConfiguredSearchTool,createJazzLocalConfiguredFetchTool,discoverJazzWebCapabilities,type JazzWebCapabilities} from "../jazz/jazz-web-services"
 import type {Tool} from "../engine/types"
 
 export type DeviceLocalSearchRelay={identity:JazzIdentity;caps:JazzWebCapabilities}
@@ -21,7 +21,7 @@ export async function discoverDeviceLocalSearchRelay(active:()=>boolean=()=>true
     const identity=await currentJazzIdentity()
     if(!identity||!allowed())return null
     const caps=await discoverJazzWebCapabilities(identity.accountId,identity.id)
-    if(!allowed()||!caps.localSearch||!caps.search.includes("tavily"))return null
+    if(!allowed()||!(caps.localSearch&&caps.search.includes("tavily")||caps.localFetch&&caps.fetch))return null
     const confirmed=await currentJazzIdentity()
     return allowed()&&sameActor(confirmed,identity)?{identity,caps}:null
   }catch{return null}
@@ -30,9 +30,8 @@ export async function discoverDeviceLocalSearchRelay(active:()=>boolean=()=>true
 /** Turn origin is local only. It must remain current even during a consent
  * wait; an account/board/chat transition permanently invalidates the turn.
  * The caller owns its board/chat subscription and closes it in finally. */
-export async function prepareDeviceLocalSearchTurn(opts:{
-  boardId:string;conversationId:string;runId:string;active:()=>boolean
-}):Promise<{tool:Tool;close:()=>void}|null>{
+type LocalWebTurnOptions={boardId:string;conversationId:string;runId:string;active:()=>boolean}
+export async function prepareDeviceLocalWebTurn(opts:LocalWebTurnOptions,searchEnabled:boolean,fetchEnabled=true):Promise<{search:Tool|null;fetch:Tool|null;close:()=>void}|null>{
   const relay=await discoverDeviceLocalSearchRelay(opts.active)
   if(!relay)return null
   const {identity,caps}=relay
@@ -44,6 +43,8 @@ export async function prepareDeviceLocalSearchTurn(opts:{
   const storage=(event:StorageEvent)=>{if(event.key===null||event.key==="sashai:offline-board-identity")changed()}
   window.addEventListener(offlineIdentityEvent,changed)
   window.addEventListener("storage",storage)
+  const offline=()=>{invalidated=true}
+  window.addEventListener("offline",offline)
   const check=()=>{
     if(invalidated||!opts.active()||!canDiscoverDeviceLocalSearch()||
       initialPartition!==null&&!sameOfflineIdentity(partition(identity),readOfflineIdentity()))
@@ -56,11 +57,20 @@ export async function prepareDeviceLocalSearchTurn(opts:{
     if(!sameActor(current,identity))throw Error("Local search account changed")
   }
   const turn=createJazzServiceTurnContext({subjectId:identity.id,accountId:identity.accountId,boardId:opts.boardId,conversationId:opts.conversationId},verify,opts.runId)
-  const close=()=>{turn.close();window.removeEventListener(offlineIdentityEvent,changed);window.removeEventListener("storage",storage)}
+  const close=()=>{turn.close();window.removeEventListener(offlineIdentityEvent,changed);window.removeEventListener("storage",storage);window.removeEventListener("offline",offline)}
   try{
     await verify()
-    const tool=createJazzLocalConfiguredSearchTool(caps,turn)
-    if(!tool){close();return null}
-    return {tool,close}
+    const search=searchEnabled?createJazzLocalConfiguredSearchTool(caps,turn):null
+    const fetch=fetchEnabled?createJazzLocalConfiguredFetchTool(caps,turn):null
+    if(!search&&!fetch){close();return null}
+    return {search,fetch,close}
   }catch{close();return null}
+}
+
+/** Retain the single-search API for existing callers and regressions. */
+export async function prepareDeviceLocalSearchTurn(opts:LocalWebTurnOptions):Promise<{tool:Tool;close:()=>void}|null>{
+  const relay=await prepareDeviceLocalWebTurn(opts,true,false)
+  if(!relay)return null
+  if(!relay.search){relay.close();return null}
+  return {tool:relay.search,close:relay.close}
 }

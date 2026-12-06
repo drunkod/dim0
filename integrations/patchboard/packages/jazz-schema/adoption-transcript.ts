@@ -39,7 +39,7 @@ const json=(value:unknown,depth=0):boolean=>{
   return object(value)&&Object.entries(value).every(([key,child])=>!(/^(api.?key|provider.?key|authorization|token|access.?token|image_url|images|data.?url)$/i.test(key))&&json(child,depth+1))
 }
 const assetText=/(?:file:\/\/|blob:|data:image\/|data:application\/)/i
-const fail=():never=>{throw new Error("At most two completed, bounded local text conversations can be synced; unsupported assistant transcripts remain on this device.")}
+const fail=():never=>{throw new Error("Only completed local text conversations within the message and snapshot limits can be synced; unsupported assistant transcripts remain on this device.")}
 export function parseAdoptionTranscript(value:unknown):AdoptionTranscript{
   if(!object(value)||!exactKeys(value,["sourceChatId","threadId","label","createdAtEpochMs","updatedAtEpochMs","messages"]))return fail()
   if(typeof value.sourceChatId!=="string"||typeof value.threadId!=="string"||adoptionThreadId(value.sourceChatId)!==value.threadId||
@@ -75,21 +75,30 @@ export function stableAdoptionTranscript(value:unknown):string{
   return JSON.stringify(canonical(value??null))
 }
 
-/** The Wave118 object wire shape remains byte-compatible. Only exactly two
- * conversations use the new array shape. An absent field means no transcript.
+/** The Wave118 object and Wave119 two-element array wire shapes remain
+ * byte-compatible. Multiple conversations use the same array shape. An absent field means no transcript.
  * IDs are already normalized lowercase UUIDs; compare by ASCII code unit, not
  * recency, locale, insertion order, or mutable conversation labels. */
-export type AdoptionTranscriptCapture=AdoptionTranscript|[AdoptionTranscript,AdoptionTranscript]
+export type AdoptionTranscriptCapture=AdoptionTranscript|AdoptionTranscript[]
 export function adoptionTranscripts(value:AdoptionTranscriptCapture|undefined):readonly AdoptionTranscript[]{
   return value===undefined?[]:Array.isArray(value)?value:[value]
 }
 export function parseAdoptionTranscriptCapture(value:unknown):AdoptionTranscriptCapture{
   if(!Array.isArray(value))return parseAdoptionTranscript(value)
-  if(value.length!==2)return fail()
-  const first=parseAdoptionTranscript(value[0]),second=parseAdoptionTranscript(value[1])
-  if(first.threadId>=second.threadId||first.messages.length+second.messages.length>500||
-    new TextEncoder().encode(JSON.stringify(value)).byteLength>2*1024*1024)return fail()
-  return [first,second]
+  // Every valid conversation contains at least two messages, so 250
+  // is derived from the existing 500-message budget, not a new cap.
+  if(value.length<2||value.length>250)return fail()
+  const parsed:AdoptionTranscript[]=[]
+  let count=0
+  for(const raw of value){
+    const transcript=parseAdoptionTranscript(raw)
+    if(parsed.length&&parsed[parsed.length-1]!.threadId>=transcript.threadId)return fail()
+    count+=transcript.messages.length
+    if(count>500)return fail()
+    parsed.push(transcript)
+  }
+  if(new TextEncoder().encode(JSON.stringify(value)).byteLength>2*1024*1024)return fail()
+  return parsed
 }
 /** No response shape change for Wave118 receipts (including absence). */
 export function adoptionTranscriptVerification(value:AdoptionTranscriptCapture|undefined):{threadId?:string;threadIds?:string[]}{

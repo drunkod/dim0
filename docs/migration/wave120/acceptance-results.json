@@ -1,0 +1,3309 @@
+{
+  "candidateBase": "18ac23f8af0439c05f8f8c82016c33fa317678d1",
+  "testExitCodes": {
+    "server-typecheck": 0,
+    "lint-final": 0,
+    "server": 0,
+    "focused": 0,
+    "focused-final": 0,
+    "transcript-final": 0,
+    "lint-reviewed": 0,
+    "app-typecheck-final": 0,
+    "helium-final": 0,
+    "app-typecheck": 0,
+    "helium": 0,
+    "lint": 1,
+    "app-typecheck-reviewed": 0
+  },
+  "frontend": {
+    "passed": 296,
+    "total": 296,
+    "files": 20,
+    "finalTranscriptRegressionPassed": 25
+  },
+  "server": {
+    "passed": 42,
+    "total": 42,
+    "singleObjectCompatibility": true,
+    "pairCompatibility": true,
+    "thirdThreadCollisionAtomic": true,
+    "exactReplay": true,
+    "privateViewerDenied": true,
+    "staleRejected": true,
+    "missingThirdRejected": true,
+    "firstTwoThreadsUnchanged": true,
+    "fetchDefaultOff": true,
+    "fetchIndependentOptIn": true,
+    "fetchDeniedProviderCalls": 0,
+    "fetchQuotaStatus": 429
+  },
+  "installedBrowserQualifiedForScopedCombinedJourney": true,
+  "installedBrowserAttempts": [
+    {
+      "name": "helium",
+      "exit": 0,
+      "markers": [
+        "WAVE111_LOCAL_DOCUMENT_PASS",
+        "WAVE120_LOCAL_FETCH_PASS {\"search\":1,\"fetch\":1,\"denied\":0,\"sameRun\":true,\"visiblePassage\":true}",
+        "WAVE120_THREE_CONVERSATION_ADOPTION_PASS {\"boardId\":\"47155e27-3304-4793-8abf-d66b5bc81dcc\",\"threadIds\":[\"3ff85b56-cd11-45de-b251-126077f14b34\",\"62c3cf79-afa0-4159-be4c-13b72273e5e7\",\"7d24f736-608f-4c39-adbf-d1fb1cd56132\"],\"originalMessages\":6,\"canonicalMessages\":8,\"firstThreadVersion\":1,\"secondThreadVersion\":1,\"thirdThreadVersion\":3,\"exactReplay\":true,\"ownerOnly\":true}",
+        "WAVE120_AUTHORITY_PASS"
+      ],
+      "results": {
+        "wave111-local-document-result": {
+          "actualLocalPicker": true,
+          "markdownFixture": true,
+          "boardId": "10a18089-4ac1-40f8-ba96-a6c1b3fa2d34",
+          "docId": "58aacdb5fd4e45ac83c09eb13d1a6d67",
+          "chunkId": "58aacdb5fd4e45ac83c09eb13d1a6d67#0",
+          "localOnly": true,
+          "reopened": true,
+          "localToolSearch": true,
+          "noCanonicalDocumentRequests": true,
+          "modelFixture": true,
+          "actualSettings": true,
+          "manualModelPersisted": true,
+          "offlineOnline": true
+        },
+        "wave120-authority-result": {
+          "cleanDisposableRoot": true,
+          "legacyOriginIsFixtureOnly": true,
+          "legacyBusinessServicesLaunched": false,
+          "firstUnexpected": null,
+          "unexpected": [],
+          "canonicalBrowserRequests": {
+            "GET account/activity": 1,
+            "GET account/connected-apps": 2,
+            "GET account/preferences": 32,
+            "GET account/profile": 1,
+            "GET assistant-code": 13,
+            "GET assistant-local-document-parser": 44,
+            "GET assistant-model": 14,
+            "GET assistant-web": 36,
+            "GET assistant/memory": 2,
+            "GET assistant/threads": 51,
+            "GET billing/summary": 23,
+            "GET board-title": 16,
+            "GET boards": 42,
+            "GET canvas": 46,
+            "GET canvas/board-context": 1,
+            "GET canvas/stream": 16,
+            "GET me": 473,
+            "GET records/assistant-capabilities": 13,
+            "GET records/views": 9,
+            "POST assistant-local-document-parser": 1,
+            "POST assistant-web": 2,
+            "POST assistant/threads": 2,
+            "POST boards": 4,
+            "POST canvas/presence": 50,
+            "POST invite": 1,
+            "POST join": 1,
+            "POST registration-intent": 2
+          },
+          "transcriptCanonicalRequests": {
+            "GET assistant/threads": 17,
+            "GET assistant/threads/read": 34,
+            "POST assistant/threads/mutate": 2,
+            "POST boards/adopt": 2,
+            "POST boards/adopt/verify-capture": 1
+          },
+          "legacyCutoverPassed": true,
+          "canonicalThreadStore": {
+            "canonicalJazzStore": true,
+            "boardId": "47155e27-3304-4793-8abf-d66b5bc81dcc",
+            "threadIds": [
+              "3ff85b56-cd11-45de-b251-126077f14b34",
+              "62c3cf79-afa0-4159-be4c-13b72273e5e7",
+              "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+            ],
+            "accountId": "1314e78c-5be1-4383-927a-5fb9d737c086",
+            "boardAdoptionRequestId": "cb00119e-5f69-4af7-9dba-b49052de217b",
+            "boardAdoptionFingerprint": "73e6750c310098d178d606669e5011a23167fb7a78a08fa23494d41941c2601b",
+            "stores": [
+              {
+                "threadId": "62c3cf79-afa0-4159-be4c-13b72273e5e7",
+                "threadVersion": 1,
+                "nextOrder": 2,
+                "orderedMessageIds": [
+                  "local-1796530481152-1",
+                  "local-1796530481152-0"
+                ],
+                "orderedMessages": [
+                  {
+                    "id": "local-1796530481152-1",
+                    "role": "user",
+                    "content": {
+                      "markdown": "Wave120 first conversation: find the lighthouse."
+                    },
+                    "properties": {},
+                    "createdAt": "2026-12-06T04:14:41.152Z",
+                    "chatUid": "62c3cf79-afa0-4159-be4c-13b72273e5e7"
+                  },
+                  {
+                    "id": "local-1796530481152-0",
+                    "role": "assistant",
+                    "content": {
+                      "markdown": "Wave120 first conversation verified source page 2."
+                    },
+                    "properties": {
+                      "reasoning": {
+                        "type": "reasoning",
+                        "reasoning": [
+                          {
+                            "type": "tool_call",
+                            "id": "tool-0",
+                            "name": "doc_search",
+                            "thought": "",
+                            "output": {
+                              "type": "doc_search",
+                              "references": [
+                                {
+                                  "chunkId": "77fac92506d74a138665c91ca51da6e6#1",
+                                  "docId": "77fac92506d74a138665c91ca51da6e6",
+                                  "docTitle": "Wave115 image-only raster.pdf",
+                                  "text": "The amber lighthouse is ready.",
+                                  "page": 2
+                                }
+                              ]
+                            },
+                            "state": "completed",
+                            "eventMessages": [],
+                            "arguments": {
+                              "input": {
+                                "query": "lighthouse"
+                              }
+                            }
+                          },
+                          {
+                            "type": "reasoning_step",
+                            "id": "text-1",
+                            "reasoning": "",
+                            "message": "Wave120 first conversation verified source page 2."
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": "2026-12-06T04:14:41.152Z",
+                    "chatUid": "62c3cf79-afa0-4159-be4c-13b72273e5e7"
+                  }
+                ],
+                "followUpReceipts": []
+              },
+              {
+                "threadId": "3ff85b56-cd11-45de-b251-126077f14b34",
+                "threadVersion": 1,
+                "nextOrder": 2,
+                "orderedMessageIds": [
+                  "local-1796530482968-3",
+                  "local-1796530482968-2"
+                ],
+                "orderedMessages": [
+                  {
+                    "id": "local-1796530482968-3",
+                    "role": "user",
+                    "content": {
+                      "markdown": "Wave120 second conversation: remember the copper telescope."
+                    },
+                    "properties": {},
+                    "createdAt": "2026-12-06T04:14:42.968Z",
+                    "chatUid": "3ff85b56-cd11-45de-b251-126077f14b34"
+                  },
+                  {
+                    "id": "local-1796530482968-2",
+                    "role": "assistant",
+                    "content": {
+                      "markdown": "Wave120 second conversation remembers the copper telescope."
+                    },
+                    "properties": {
+                      "reasoning": {
+                        "type": "reasoning",
+                        "reasoning": [
+                          {
+                            "type": "reasoning_step",
+                            "id": "text-0",
+                            "reasoning": "",
+                            "message": "Wave120 second conversation remembers the copper telescope."
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": "2026-12-06T04:14:42.968Z",
+                    "chatUid": "3ff85b56-cd11-45de-b251-126077f14b34"
+                  }
+                ],
+                "followUpReceipts": []
+              },
+              {
+                "threadId": "7d24f736-608f-4c39-adbf-d1fb1cd56132",
+                "threadVersion": 3,
+                "nextOrder": 4,
+                "orderedMessageIds": [
+                  "local-1796530483718-5",
+                  "local-1796530483718-4",
+                  "c529b969-c2f3-4de7-a3e9-5dd016af22d2",
+                  "55bd79f6-d04c-4001-9003-051817a76d9a"
+                ],
+                "orderedMessages": [
+                  {
+                    "id": "local-1796530483718-5",
+                    "role": "user",
+                    "content": {
+                      "markdown": "Wave120 third conversation: remember the silver compass."
+                    },
+                    "properties": {},
+                    "createdAt": "2026-12-06T04:14:43.718Z",
+                    "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                  },
+                  {
+                    "id": "local-1796530483718-4",
+                    "role": "assistant",
+                    "content": {
+                      "markdown": "Wave120 third conversation remembers the silver compass."
+                    },
+                    "properties": {
+                      "reasoning": {
+                        "type": "reasoning",
+                        "reasoning": [
+                          {
+                            "type": "reasoning_step",
+                            "id": "text-0",
+                            "reasoning": "",
+                            "message": "Wave120 third conversation remembers the silver compass."
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": "2026-12-06T04:14:43.718Z",
+                    "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                  },
+                  {
+                    "id": "c529b969-c2f3-4de7-a3e9-5dd016af22d2",
+                    "role": "user",
+                    "createdAt": "2026-12-06T04:14:49.382Z",
+                    "content": {
+                      "markdown": "Wave120 follow-up: remember our compass."
+                    },
+                    "properties": {
+                      "context": {
+                        "type": "text",
+                        "text": "{\"board_id\":\"47155e27-3304-4793-8abf-d66b5bc81dcc\",\"board_title\":\"Wave120 three private conversations\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave120 three private conversations\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                      }
+                    },
+                    "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                  },
+                  {
+                    "id": "55bd79f6-d04c-4001-9003-051817a76d9a",
+                    "role": "assistant",
+                    "createdAt": "2026-12-06T04:14:49.382Z",
+                    "content": {
+                      "markdown": "Wave120 third conversation continuity confirmed."
+                    },
+                    "properties": {},
+                    "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                  }
+                ],
+                "followUpReceipts": [
+                  {
+                    "requestId": "2715ae13-19a4-4012-8216-3c49b77c9904",
+                    "committedVersion": 2,
+                    "fingerprint": "5c2e7591299735b7a2ebb2cedbe49dcffc0d9e8ca9f7aea16fe30347c3a400d5"
+                  },
+                  {
+                    "requestId": "386ec178-4bf2-4835-8131-4bb51df195e5",
+                    "committedVersion": 3,
+                    "fingerprint": "5b6c3bffe4ef2a340a0776f8eda4ca762e09e5a3de2e4e7e04497f95e23afafb"
+                  }
+                ]
+              }
+            ],
+            "documentPages": 2,
+            "originalTranscriptsRetained": true,
+            "firstTwoThreadsUnchanged": true
+          }
+        },
+        "wave120-jazz-transcript-store-result": {
+          "canonicalJazzStore": true,
+          "boardId": "47155e27-3304-4793-8abf-d66b5bc81dcc",
+          "threadIds": [
+            "3ff85b56-cd11-45de-b251-126077f14b34",
+            "62c3cf79-afa0-4159-be4c-13b72273e5e7",
+            "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+          ],
+          "accountId": "1314e78c-5be1-4383-927a-5fb9d737c086",
+          "boardAdoptionRequestId": "cb00119e-5f69-4af7-9dba-b49052de217b",
+          "boardAdoptionFingerprint": "73e6750c310098d178d606669e5011a23167fb7a78a08fa23494d41941c2601b",
+          "stores": [
+            {
+              "threadId": "62c3cf79-afa0-4159-be4c-13b72273e5e7",
+              "threadVersion": 1,
+              "nextOrder": 2,
+              "orderedMessageIds": [
+                "local-1796530481152-1",
+                "local-1796530481152-0"
+              ],
+              "orderedMessages": [
+                {
+                  "id": "local-1796530481152-1",
+                  "role": "user",
+                  "content": {
+                    "markdown": "Wave120 first conversation: find the lighthouse."
+                  },
+                  "properties": {},
+                  "createdAt": "2026-12-06T04:14:41.152Z",
+                  "chatUid": "62c3cf79-afa0-4159-be4c-13b72273e5e7"
+                },
+                {
+                  "id": "local-1796530481152-0",
+                  "role": "assistant",
+                  "content": {
+                    "markdown": "Wave120 first conversation verified source page 2."
+                  },
+                  "properties": {
+                    "reasoning": {
+                      "type": "reasoning",
+                      "reasoning": [
+                        {
+                          "type": "tool_call",
+                          "id": "tool-0",
+                          "name": "doc_search",
+                          "thought": "",
+                          "output": {
+                            "type": "doc_search",
+                            "references": [
+                              {
+                                "chunkId": "77fac92506d74a138665c91ca51da6e6#1",
+                                "docId": "77fac92506d74a138665c91ca51da6e6",
+                                "docTitle": "Wave115 image-only raster.pdf",
+                                "text": "The amber lighthouse is ready.",
+                                "page": 2
+                              }
+                            ]
+                          },
+                          "state": "completed",
+                          "eventMessages": [],
+                          "arguments": {
+                            "input": {
+                              "query": "lighthouse"
+                            }
+                          }
+                        },
+                        {
+                          "type": "reasoning_step",
+                          "id": "text-1",
+                          "reasoning": "",
+                          "message": "Wave120 first conversation verified source page 2."
+                        }
+                      ]
+                    }
+                  },
+                  "createdAt": "2026-12-06T04:14:41.152Z",
+                  "chatUid": "62c3cf79-afa0-4159-be4c-13b72273e5e7"
+                }
+              ],
+              "followUpReceipts": []
+            },
+            {
+              "threadId": "3ff85b56-cd11-45de-b251-126077f14b34",
+              "threadVersion": 1,
+              "nextOrder": 2,
+              "orderedMessageIds": [
+                "local-1796530482968-3",
+                "local-1796530482968-2"
+              ],
+              "orderedMessages": [
+                {
+                  "id": "local-1796530482968-3",
+                  "role": "user",
+                  "content": {
+                    "markdown": "Wave120 second conversation: remember the copper telescope."
+                  },
+                  "properties": {},
+                  "createdAt": "2026-12-06T04:14:42.968Z",
+                  "chatUid": "3ff85b56-cd11-45de-b251-126077f14b34"
+                },
+                {
+                  "id": "local-1796530482968-2",
+                  "role": "assistant",
+                  "content": {
+                    "markdown": "Wave120 second conversation remembers the copper telescope."
+                  },
+                  "properties": {
+                    "reasoning": {
+                      "type": "reasoning",
+                      "reasoning": [
+                        {
+                          "type": "reasoning_step",
+                          "id": "text-0",
+                          "reasoning": "",
+                          "message": "Wave120 second conversation remembers the copper telescope."
+                        }
+                      ]
+                    }
+                  },
+                  "createdAt": "2026-12-06T04:14:42.968Z",
+                  "chatUid": "3ff85b56-cd11-45de-b251-126077f14b34"
+                }
+              ],
+              "followUpReceipts": []
+            },
+            {
+              "threadId": "7d24f736-608f-4c39-adbf-d1fb1cd56132",
+              "threadVersion": 3,
+              "nextOrder": 4,
+              "orderedMessageIds": [
+                "local-1796530483718-5",
+                "local-1796530483718-4",
+                "c529b969-c2f3-4de7-a3e9-5dd016af22d2",
+                "55bd79f6-d04c-4001-9003-051817a76d9a"
+              ],
+              "orderedMessages": [
+                {
+                  "id": "local-1796530483718-5",
+                  "role": "user",
+                  "content": {
+                    "markdown": "Wave120 third conversation: remember the silver compass."
+                  },
+                  "properties": {},
+                  "createdAt": "2026-12-06T04:14:43.718Z",
+                  "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                },
+                {
+                  "id": "local-1796530483718-4",
+                  "role": "assistant",
+                  "content": {
+                    "markdown": "Wave120 third conversation remembers the silver compass."
+                  },
+                  "properties": {
+                    "reasoning": {
+                      "type": "reasoning",
+                      "reasoning": [
+                        {
+                          "type": "reasoning_step",
+                          "id": "text-0",
+                          "reasoning": "",
+                          "message": "Wave120 third conversation remembers the silver compass."
+                        }
+                      ]
+                    }
+                  },
+                  "createdAt": "2026-12-06T04:14:43.718Z",
+                  "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                },
+                {
+                  "id": "c529b969-c2f3-4de7-a3e9-5dd016af22d2",
+                  "role": "user",
+                  "createdAt": "2026-12-06T04:14:49.382Z",
+                  "content": {
+                    "markdown": "Wave120 follow-up: remember our compass."
+                  },
+                  "properties": {
+                    "context": {
+                      "type": "text",
+                      "text": "{\"board_id\":\"47155e27-3304-4793-8abf-d66b5bc81dcc\",\"board_title\":\"Wave120 three private conversations\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave120 three private conversations\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                    }
+                  },
+                  "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                },
+                {
+                  "id": "55bd79f6-d04c-4001-9003-051817a76d9a",
+                  "role": "assistant",
+                  "createdAt": "2026-12-06T04:14:49.382Z",
+                  "content": {
+                    "markdown": "Wave120 third conversation continuity confirmed."
+                  },
+                  "properties": {},
+                  "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                }
+              ],
+              "followUpReceipts": [
+                {
+                  "requestId": "2715ae13-19a4-4012-8216-3c49b77c9904",
+                  "committedVersion": 2,
+                  "fingerprint": "5c2e7591299735b7a2ebb2cedbe49dcffc0d9e8ca9f7aea16fe30347c3a400d5"
+                },
+                {
+                  "requestId": "386ec178-4bf2-4835-8131-4bb51df195e5",
+                  "committedVersion": 3,
+                  "fingerprint": "5b6c3bffe4ef2a340a0776f8eda4ca762e09e5a3de2e4e7e04497f95e23afafb"
+                }
+              ]
+            }
+          ],
+          "documentPages": 2,
+          "originalTranscriptsRetained": true,
+          "firstTwoThreadsUnchanged": true
+        },
+        "wave120-local-capture-result": {
+          "boardId": "47155e27-3304-4793-8abf-d66b5bc81dcc",
+          "docId": "77fac92506d74a138665c91ca51da6e6",
+          "localHit": {
+            "chunkId": "77fac92506d74a138665c91ca51da6e6#1",
+            "docId": "77fac92506d74a138665c91ca51da6e6",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "text": "The amber lighthouse is ready.",
+            "page": 2
+          },
+          "documents": [
+            {
+              "id": "77fac92506d74a138665c91ca51da6e6",
+              "title": "Wave115 image-only raster.pdf",
+              "pages": 2,
+              "chunks": [
+                {
+                  "index": 0,
+                  "text": "PAGE ONE DECOY",
+                  "page": 1
+                },
+                {
+                  "index": 1,
+                  "text": "The amber lighthouse is ready.",
+                  "page": 2
+                }
+              ]
+            }
+          ],
+          "transcript": [
+            {
+              "sourceChatId": "3ff85b56cd1145deb251126077f14b34",
+              "threadId": "3ff85b56-cd11-45de-b251-126077f14b34",
+              "label": "Wave120 second conversation: remember th\u2026",
+              "createdAtEpochMs": 1796530483022,
+              "updatedAtEpochMs": 1796530483022,
+              "messages": [
+                {
+                  "id": "local-1796530482968-3",
+                  "role": "user",
+                  "content": {
+                    "markdown": "Wave120 second conversation: remember the copper telescope."
+                  },
+                  "properties": {},
+                  "createdAt": "2026-12-06T04:14:42.968Z",
+                  "chatUid": "3ff85b56-cd11-45de-b251-126077f14b34"
+                },
+                {
+                  "id": "local-1796530482968-2",
+                  "role": "assistant",
+                  "content": {
+                    "markdown": "Wave120 second conversation remembers the copper telescope."
+                  },
+                  "properties": {
+                    "reasoning": {
+                      "type": "reasoning",
+                      "reasoning": [
+                        {
+                          "type": "reasoning_step",
+                          "id": "text-0",
+                          "reasoning": "",
+                          "message": "Wave120 second conversation remembers the copper telescope."
+                        }
+                      ]
+                    }
+                  },
+                  "createdAt": "2026-12-06T04:14:42.968Z",
+                  "chatUid": "3ff85b56-cd11-45de-b251-126077f14b34"
+                }
+              ]
+            },
+            {
+              "sourceChatId": "62c3cf79afa04159be4c13b72273e5e7",
+              "threadId": "62c3cf79-afa0-4159-be4c-13b72273e5e7",
+              "label": "Wave120 first conversation: find the lig\u2026",
+              "createdAtEpochMs": 1796530481262,
+              "updatedAtEpochMs": 1796530481262,
+              "messages": [
+                {
+                  "id": "local-1796530481152-1",
+                  "role": "user",
+                  "content": {
+                    "markdown": "Wave120 first conversation: find the lighthouse."
+                  },
+                  "properties": {},
+                  "createdAt": "2026-12-06T04:14:41.152Z",
+                  "chatUid": "62c3cf79-afa0-4159-be4c-13b72273e5e7"
+                },
+                {
+                  "id": "local-1796530481152-0",
+                  "role": "assistant",
+                  "content": {
+                    "markdown": "Wave120 first conversation verified source page 2."
+                  },
+                  "properties": {
+                    "reasoning": {
+                      "type": "reasoning",
+                      "reasoning": [
+                        {
+                          "type": "tool_call",
+                          "id": "tool-0",
+                          "name": "doc_search",
+                          "thought": "",
+                          "output": {
+                            "type": "doc_search",
+                            "references": [
+                              {
+                                "chunkId": "77fac92506d74a138665c91ca51da6e6#1",
+                                "docId": "77fac92506d74a138665c91ca51da6e6",
+                                "docTitle": "Wave115 image-only raster.pdf",
+                                "text": "The amber lighthouse is ready.",
+                                "page": 2
+                              }
+                            ]
+                          },
+                          "state": "completed",
+                          "eventMessages": [],
+                          "arguments": {
+                            "input": {
+                              "query": "lighthouse"
+                            }
+                          }
+                        },
+                        {
+                          "type": "reasoning_step",
+                          "id": "text-1",
+                          "reasoning": "",
+                          "message": "Wave120 first conversation verified source page 2."
+                        }
+                      ]
+                    }
+                  },
+                  "createdAt": "2026-12-06T04:14:41.152Z",
+                  "chatUid": "62c3cf79-afa0-4159-be4c-13b72273e5e7"
+                }
+              ]
+            },
+            {
+              "sourceChatId": "7d24f736608f4c39adbfd1fb1cd56132",
+              "threadId": "7d24f736-608f-4c39-adbf-d1fb1cd56132",
+              "label": "Wave120 third conversation: remember the\u2026",
+              "createdAtEpochMs": 1796530483758,
+              "updatedAtEpochMs": 1796530483758,
+              "messages": [
+                {
+                  "id": "local-1796530483718-5",
+                  "role": "user",
+                  "content": {
+                    "markdown": "Wave120 third conversation: remember the silver compass."
+                  },
+                  "properties": {},
+                  "createdAt": "2026-12-06T04:14:43.718Z",
+                  "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                },
+                {
+                  "id": "local-1796530483718-4",
+                  "role": "assistant",
+                  "content": {
+                    "markdown": "Wave120 third conversation remembers the silver compass."
+                  },
+                  "properties": {
+                    "reasoning": {
+                      "type": "reasoning",
+                      "reasoning": [
+                        {
+                          "type": "reasoning_step",
+                          "id": "text-0",
+                          "reasoning": "",
+                          "message": "Wave120 third conversation remembers the silver compass."
+                        }
+                      ]
+                    }
+                  },
+                  "createdAt": "2026-12-06T04:14:43.718Z",
+                  "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                }
+              ]
+            }
+          ],
+          "actualSourcesPageLabel": true,
+          "originalLocalMessageIds": [
+            "local-1796530482968-3",
+            "local-1796530482968-2",
+            "local-1796530481152-1",
+            "local-1796530481152-0",
+            "local-1796530483718-5",
+            "local-1796530483718-4"
+          ],
+          "localTranscriptIntact": true
+        },
+        "wave120-local-fetch-result": {
+          "actualSettings": true,
+          "offlineOnline": true,
+          "localOnly": true,
+          "docId": "58aacdb5fd4e45ac83c09eb13d1a6d67",
+          "boardId": "10a18089-4ac1-40f8-ba96-a6c1b3fa2d34",
+          "documentPreserved": true,
+          "deniedDispatches": 0,
+          "calls": [
+            {
+              "kind": "search",
+              "runId": "00fec8aa-19dd-4cf0-92a9-e68438f3c78c",
+              "status": 200,
+              "accountScoped": true,
+              "subjectScoped": true
+            },
+            {
+              "kind": "fetch",
+              "runId": "00fec8aa-19dd-4cf0-92a9-e68438f3c78c",
+              "status": 200,
+              "accountScoped": true,
+              "subjectScoped": true
+            }
+          ],
+          "turns": [
+            {
+              "phase": "denied",
+              "result": {
+                "ok": false,
+                "error": "user_declined",
+                "tool": "fetch",
+                "message": "The user declined this \"fetch\" request \u2014 a permission choice, not a failure or a transient error. Don't repeat this exact call. A genuinely different \"fetch\" request may still be allowed if the task needs it; otherwise continue with what you already have and, if it matters, tell the user this request wasn't approved."
+              }
+            },
+            {
+              "phase": "allowed",
+              "kind": "search",
+              "result": {
+                "results": [
+                  {
+                    "url": "https://example.com/wave120-cited-source",
+                    "title": "Wave120 fixture source",
+                    "content": "Search snippet; extraction has a different passage."
+                  }
+                ]
+              }
+            },
+            {
+              "phase": "allowed",
+              "kind": "fetch",
+              "result": {
+                "url": "https://example.com/wave120-cited-source",
+                "title": "Wave120 fixture source",
+                "text": "The cobalt observatory opens only on clear nights."
+              }
+            }
+          ],
+          "source": {
+            "url": "https://example.com/wave120-cited-source",
+            "title": "Wave120 fixture source",
+            "content": "Search snippet; extraction has a different passage."
+          },
+          "fetched": {
+            "url": "https://example.com/wave120-cited-source",
+            "title": "Wave120 fixture source",
+            "text": "The cobalt observatory opens only on clear nights."
+          },
+          "canonicalRoute": true,
+          "controlledUpstream": true,
+          "liveProvider": false,
+          "visibleCitation": true,
+          "visiblePassage": true,
+          "reopened": true,
+          "capabilityReads": 5
+        },
+        "wave120-local-raster-result": {
+          "mode": "controlled",
+          "docId": "77fac92506d74a138665c91ca51da6e6",
+          "parsedPages": 2,
+          "exactCitation": {
+            "docId": "77fac92506d74a138665c91ca51da6e6",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "chunkId": "77fac92506d74a138665c91ca51da6e6#1",
+            "text": "The amber lighthouse is ready.",
+            "page": 2
+          },
+          "rasterBytes": 33489,
+          "reopened": true,
+          "liveProvider": false
+        },
+        "wave120-three-conversation-adoption-result": {
+          "boardId": "47155e27-3304-4793-8abf-d66b5bc81dcc",
+          "docId": "77fac92506d74a138665c91ca51da6e6",
+          "threadId": "7d24f736-608f-4c39-adbf-d1fb1cd56132",
+          "firstThreadId": "62c3cf79-afa0-4159-be4c-13b72273e5e7",
+          "secondThreadId": "3ff85b56-cd11-45de-b251-126077f14b34",
+          "threadIds": [
+            "3ff85b56-cd11-45de-b251-126077f14b34",
+            "62c3cf79-afa0-4159-be4c-13b72273e5e7",
+            "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+          ],
+          "localHit": {
+            "chunkId": "77fac92506d74a138665c91ca51da6e6#1",
+            "docId": "77fac92506d74a138665c91ca51da6e6",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "text": "The amber lighthouse is ready.",
+            "page": 2
+          },
+          "canonical": {
+            "readOnlyMcp": true,
+            "independentViewer": true,
+            "reloaded": true,
+            "exactCitation": {
+              "chunkId": "77fac92506d74a138665c91ca51da6e6#1",
+              "docId": "77fac92506d74a138665c91ca51da6e6",
+              "docTitle": "Wave115 image-only raster.pdf",
+              "text": "The amber lighthouse is ready.",
+              "page": 2,
+              "documentVersion": 1,
+              "entityVersion": 1
+            },
+            "pageOneCitation": {
+              "chunkId": "77fac92506d74a138665c91ca51da6e6#0",
+              "docId": "77fac92506d74a138665c91ca51da6e6",
+              "docTitle": "Wave115 image-only raster.pdf",
+              "text": "PAGE ONE DECOY",
+              "page": 1,
+              "documentVersion": 1,
+              "entityVersion": 1
+            },
+            "entityVersion": 1,
+            "documentCount": 1,
+            "boardCount": 1,
+            "viewerRestMatchesOwner": true
+          },
+          "first": {
+            "boardId": "47155e27-3304-4793-8abf-d66b5bc81dcc",
+            "actorId": "1314e78c-5be1-4383-927a-5fb9d737c086",
+            "title": "Wave120 three private conversations",
+            "requestId": "cb00119e-5f69-4af7-9dba-b49052de217b",
+            "capturedSeq": 1,
+            "entities": [
+              {
+                "kind": "node",
+                "payload": {
+                  "id": "77fac92506d74a138665c91ca51da6e6",
+                  "type": "document",
+                  "version": 1,
+                  "createdAt": "2026-12-06T04:14:40.860Z",
+                  "graphUid": "47155e27-3304-4793-8abf-d66b5bc81dcc",
+                  "minWidth": 320,
+                  "minHeight": 180,
+                  "roughSeed": 996925208,
+                  "label": {
+                    "markdown": "Wave115 image-only raster.pdf"
+                  },
+                  "content": {
+                    "markdown": "Wave115 image-only raster.pdf"
+                  },
+                  "style": {
+                    "type": "rectangle",
+                    "angle": 0,
+                    "groupIds": [],
+                    "fillStyle": "solid",
+                    "strokeColor": "#00000000",
+                    "strokeWidth": 2,
+                    "strokeStyle": "solid",
+                    "backgroundColor": "#cbeaf3",
+                    "roughness": 0.5,
+                    "roundness": 0,
+                    "opacity": 100,
+                    "fontFamily": "handwriting",
+                    "fontSize": "M",
+                    "textAlign": "center",
+                    "textColor": "#000000",
+                    "textStyle": "normal"
+                  },
+                  "properties": {
+                    "nodePosition": {
+                      "type": "position",
+                      "position": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    "nodeSize": {
+                      "type": "size",
+                      "size": {
+                        "width": 320,
+                        "height": 180
+                      }
+                    },
+                    "nodeZIndex": {
+                      "type": "number",
+                      "number": 0
+                    },
+                    "emoji": {
+                      "type": "icon",
+                      "icon": {
+                        "type": "emoji",
+                        "emoji": ""
+                      }
+                    },
+                    "pinned": {
+                      "type": "boolean",
+                      "boolean": false
+                    },
+                    "listOrder": {
+                      "type": "number",
+                      "number": 0
+                    },
+                    "url": {
+                      "type": "url"
+                    },
+                    "imageUrl": {
+                      "type": "image"
+                    },
+                    "iconData": {
+                      "type": "icon"
+                    },
+                    "slideName": {
+                      "type": "text"
+                    },
+                    "slideNumber": {
+                      "type": "number"
+                    },
+                    "programmingLanguage": {
+                      "type": "text",
+                      "text": "python"
+                    },
+                    "status": {
+                      "type": "keyword",
+                      "value": "completed"
+                    }
+                  }
+                }
+              }
+            ],
+            "documents": [
+              {
+                "id": "77fac92506d74a138665c91ca51da6e6",
+                "title": "Wave115 image-only raster.pdf",
+                "pages": 2,
+                "chunks": [
+                  {
+                    "index": 0,
+                    "text": "PAGE ONE DECOY",
+                    "page": 1
+                  },
+                  {
+                    "index": 1,
+                    "text": "The amber lighthouse is ready.",
+                    "page": 2
+                  }
+                ]
+              }
+            ],
+            "transcript": [
+              {
+                "sourceChatId": "3ff85b56cd1145deb251126077f14b34",
+                "threadId": "3ff85b56-cd11-45de-b251-126077f14b34",
+                "label": "Wave120 second conversation: remember th\u2026",
+                "createdAtEpochMs": 1796530483022,
+                "updatedAtEpochMs": 1796530483022,
+                "messages": [
+                  {
+                    "id": "local-1796530482968-3",
+                    "role": "user",
+                    "content": {
+                      "markdown": "Wave120 second conversation: remember the copper telescope."
+                    },
+                    "properties": {},
+                    "createdAt": "2026-12-06T04:14:42.968Z",
+                    "chatUid": "3ff85b56-cd11-45de-b251-126077f14b34"
+                  },
+                  {
+                    "id": "local-1796530482968-2",
+                    "role": "assistant",
+                    "content": {
+                      "markdown": "Wave120 second conversation remembers the copper telescope."
+                    },
+                    "properties": {
+                      "reasoning": {
+                        "type": "reasoning",
+                        "reasoning": [
+                          {
+                            "type": "reasoning_step",
+                            "id": "text-0",
+                            "reasoning": "",
+                            "message": "Wave120 second conversation remembers the copper telescope."
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": "2026-12-06T04:14:42.968Z",
+                    "chatUid": "3ff85b56-cd11-45de-b251-126077f14b34"
+                  }
+                ]
+              },
+              {
+                "sourceChatId": "62c3cf79afa04159be4c13b72273e5e7",
+                "threadId": "62c3cf79-afa0-4159-be4c-13b72273e5e7",
+                "label": "Wave120 first conversation: find the lig\u2026",
+                "createdAtEpochMs": 1796530481262,
+                "updatedAtEpochMs": 1796530481262,
+                "messages": [
+                  {
+                    "id": "local-1796530481152-1",
+                    "role": "user",
+                    "content": {
+                      "markdown": "Wave120 first conversation: find the lighthouse."
+                    },
+                    "properties": {},
+                    "createdAt": "2026-12-06T04:14:41.152Z",
+                    "chatUid": "62c3cf79-afa0-4159-be4c-13b72273e5e7"
+                  },
+                  {
+                    "id": "local-1796530481152-0",
+                    "role": "assistant",
+                    "content": {
+                      "markdown": "Wave120 first conversation verified source page 2."
+                    },
+                    "properties": {
+                      "reasoning": {
+                        "type": "reasoning",
+                        "reasoning": [
+                          {
+                            "type": "tool_call",
+                            "id": "tool-0",
+                            "name": "doc_search",
+                            "thought": "",
+                            "output": {
+                              "type": "doc_search",
+                              "references": [
+                                {
+                                  "chunkId": "77fac92506d74a138665c91ca51da6e6#1",
+                                  "docId": "77fac92506d74a138665c91ca51da6e6",
+                                  "docTitle": "Wave115 image-only raster.pdf",
+                                  "text": "The amber lighthouse is ready.",
+                                  "page": 2
+                                }
+                              ]
+                            },
+                            "state": "completed",
+                            "eventMessages": [],
+                            "arguments": {
+                              "input": {
+                                "query": "lighthouse"
+                              }
+                            }
+                          },
+                          {
+                            "type": "reasoning_step",
+                            "id": "text-1",
+                            "reasoning": "",
+                            "message": "Wave120 first conversation verified source page 2."
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": "2026-12-06T04:14:41.152Z",
+                    "chatUid": "62c3cf79-afa0-4159-be4c-13b72273e5e7"
+                  }
+                ]
+              },
+              {
+                "sourceChatId": "7d24f736608f4c39adbfd1fb1cd56132",
+                "threadId": "7d24f736-608f-4c39-adbf-d1fb1cd56132",
+                "label": "Wave120 third conversation: remember the\u2026",
+                "createdAtEpochMs": 1796530483758,
+                "updatedAtEpochMs": 1796530483758,
+                "messages": [
+                  {
+                    "id": "local-1796530483718-5",
+                    "role": "user",
+                    "content": {
+                      "markdown": "Wave120 third conversation: remember the silver compass."
+                    },
+                    "properties": {},
+                    "createdAt": "2026-12-06T04:14:43.718Z",
+                    "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                  },
+                  {
+                    "id": "local-1796530483718-4",
+                    "role": "assistant",
+                    "content": {
+                      "markdown": "Wave120 third conversation remembers the silver compass."
+                    },
+                    "properties": {
+                      "reasoning": {
+                        "type": "reasoning",
+                        "reasoning": [
+                          {
+                            "type": "reasoning_step",
+                            "id": "text-0",
+                            "reasoning": "",
+                            "message": "Wave120 third conversation remembers the silver compass."
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": "2026-12-06T04:14:43.718Z",
+                    "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                  }
+                ]
+              }
+            ]
+          },
+          "replayed": {
+            "boardId": "47155e27-3304-4793-8abf-d66b5bc81dcc",
+            "adopted": true,
+            "replayed": true,
+            "capturedSeq": 1,
+            "entityCount": 1
+          },
+          "initial": {
+            "thread": {
+              "threadId": "7d24f736-608f-4c39-adbf-d1fb1cd56132",
+              "scopeKey": "47155e27-3304-4793-8abf-d66b5bc81dcc",
+              "label": "Wave120 third conversation: remember the\u2026",
+              "version": 1,
+              "nextOrder": 2,
+              "createdAtEpochMs": 1796530483758,
+              "updatedAtEpochMs": 1796530483758,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796530483718-5",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave120 third conversation: remember the silver compass."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T04:14:43.718Z",
+                "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+              },
+              {
+                "id": "local-1796530483718-4",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave120 third conversation remembers the silver compass."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-0",
+                        "reasoning": "",
+                        "message": "Wave120 third conversation remembers the silver compass."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T04:14:43.718Z",
+                "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+              }
+            ]
+          },
+          "committed": {
+            "thread": {
+              "threadId": "7d24f736-608f-4c39-adbf-d1fb1cd56132",
+              "scopeKey": "47155e27-3304-4793-8abf-d66b5bc81dcc",
+              "label": "Wave120 third conversation: remember the\u2026",
+              "version": 3,
+              "nextOrder": 4,
+              "createdAtEpochMs": 1796530483758,
+              "updatedAtEpochMs": 1796530489564,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796530483718-5",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave120 third conversation: remember the silver compass."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T04:14:43.718Z",
+                "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+              },
+              {
+                "id": "local-1796530483718-4",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave120 third conversation remembers the silver compass."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-0",
+                        "reasoning": "",
+                        "message": "Wave120 third conversation remembers the silver compass."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T04:14:43.718Z",
+                "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+              },
+              {
+                "id": "c529b969-c2f3-4de7-a3e9-5dd016af22d2",
+                "role": "user",
+                "createdAt": "2026-12-06T04:14:49.382Z",
+                "content": {
+                  "markdown": "Wave120 follow-up: remember our compass."
+                },
+                "properties": {
+                  "context": {
+                    "type": "text",
+                    "text": "{\"board_id\":\"47155e27-3304-4793-8abf-d66b5bc81dcc\",\"board_title\":\"Wave120 three private conversations\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave120 three private conversations\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                  }
+                },
+                "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+              },
+              {
+                "id": "55bd79f6-d04c-4001-9003-051817a76d9a",
+                "role": "assistant",
+                "createdAt": "2026-12-06T04:14:49.382Z",
+                "content": {
+                  "markdown": "Wave120 third conversation continuity confirmed."
+                },
+                "properties": {},
+                "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+              }
+            ]
+          },
+          "firstInitial": {
+            "thread": {
+              "threadId": "62c3cf79-afa0-4159-be4c-13b72273e5e7",
+              "scopeKey": "47155e27-3304-4793-8abf-d66b5bc81dcc",
+              "label": "Wave120 first conversation: find the lig\u2026",
+              "version": 1,
+              "nextOrder": 2,
+              "createdAtEpochMs": 1796530481262,
+              "updatedAtEpochMs": 1796530481262,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796530481152-1",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave120 first conversation: find the lighthouse."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T04:14:41.152Z",
+                "chatUid": "62c3cf79-afa0-4159-be4c-13b72273e5e7"
+              },
+              {
+                "id": "local-1796530481152-0",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave120 first conversation verified source page 2."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "tool_call",
+                        "id": "tool-0",
+                        "name": "doc_search",
+                        "thought": "",
+                        "output": {
+                          "type": "doc_search",
+                          "references": [
+                            {
+                              "chunkId": "77fac92506d74a138665c91ca51da6e6#1",
+                              "docId": "77fac92506d74a138665c91ca51da6e6",
+                              "docTitle": "Wave115 image-only raster.pdf",
+                              "text": "The amber lighthouse is ready.",
+                              "page": 2
+                            }
+                          ]
+                        },
+                        "state": "completed",
+                        "eventMessages": [],
+                        "arguments": {
+                          "input": {
+                            "query": "lighthouse"
+                          }
+                        }
+                      },
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-1",
+                        "reasoning": "",
+                        "message": "Wave120 first conversation verified source page 2."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T04:14:41.152Z",
+                "chatUid": "62c3cf79-afa0-4159-be4c-13b72273e5e7"
+              }
+            ]
+          },
+          "firstCommitted": {
+            "thread": {
+              "threadId": "62c3cf79-afa0-4159-be4c-13b72273e5e7",
+              "scopeKey": "47155e27-3304-4793-8abf-d66b5bc81dcc",
+              "label": "Wave120 first conversation: find the lig\u2026",
+              "version": 1,
+              "nextOrder": 2,
+              "createdAtEpochMs": 1796530481262,
+              "updatedAtEpochMs": 1796530481262,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796530481152-1",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave120 first conversation: find the lighthouse."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T04:14:41.152Z",
+                "chatUid": "62c3cf79-afa0-4159-be4c-13b72273e5e7"
+              },
+              {
+                "id": "local-1796530481152-0",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave120 first conversation verified source page 2."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "tool_call",
+                        "id": "tool-0",
+                        "name": "doc_search",
+                        "thought": "",
+                        "output": {
+                          "type": "doc_search",
+                          "references": [
+                            {
+                              "chunkId": "77fac92506d74a138665c91ca51da6e6#1",
+                              "docId": "77fac92506d74a138665c91ca51da6e6",
+                              "docTitle": "Wave115 image-only raster.pdf",
+                              "text": "The amber lighthouse is ready.",
+                              "page": 2
+                            }
+                          ]
+                        },
+                        "state": "completed",
+                        "eventMessages": [],
+                        "arguments": {
+                          "input": {
+                            "query": "lighthouse"
+                          }
+                        }
+                      },
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-1",
+                        "reasoning": "",
+                        "message": "Wave120 first conversation verified source page 2."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T04:14:41.152Z",
+                "chatUid": "62c3cf79-afa0-4159-be4c-13b72273e5e7"
+              }
+            ]
+          },
+          "secondInitial": {
+            "thread": {
+              "threadId": "3ff85b56-cd11-45de-b251-126077f14b34",
+              "scopeKey": "47155e27-3304-4793-8abf-d66b5bc81dcc",
+              "label": "Wave120 second conversation: remember th\u2026",
+              "version": 1,
+              "nextOrder": 2,
+              "createdAtEpochMs": 1796530483022,
+              "updatedAtEpochMs": 1796530483022,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796530482968-3",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave120 second conversation: remember the copper telescope."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T04:14:42.968Z",
+                "chatUid": "3ff85b56-cd11-45de-b251-126077f14b34"
+              },
+              {
+                "id": "local-1796530482968-2",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave120 second conversation remembers the copper telescope."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-0",
+                        "reasoning": "",
+                        "message": "Wave120 second conversation remembers the copper telescope."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T04:14:42.968Z",
+                "chatUid": "3ff85b56-cd11-45de-b251-126077f14b34"
+              }
+            ]
+          },
+          "secondCommitted": {
+            "thread": {
+              "threadId": "3ff85b56-cd11-45de-b251-126077f14b34",
+              "scopeKey": "47155e27-3304-4793-8abf-d66b5bc81dcc",
+              "label": "Wave120 second conversation: remember th\u2026",
+              "version": 1,
+              "nextOrder": 2,
+              "createdAtEpochMs": 1796530483022,
+              "updatedAtEpochMs": 1796530483022,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796530482968-3",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave120 second conversation: remember the copper telescope."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T04:14:42.968Z",
+                "chatUid": "3ff85b56-cd11-45de-b251-126077f14b34"
+              },
+              {
+                "id": "local-1796530482968-2",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave120 second conversation remembers the copper telescope."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-0",
+                        "reasoning": "",
+                        "message": "Wave120 second conversation remembers the copper telescope."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T04:14:42.968Z",
+                "chatUid": "3ff85b56-cd11-45de-b251-126077f14b34"
+              }
+            ]
+          },
+          "writes": [
+            {
+              "path": "/patchboard-private/api/assistant/threads/mutate",
+              "body": {
+                "threadId": "7d24f736-608f-4c39-adbf-d1fb1cd56132",
+                "expectedVersion": 1,
+                "requestId": "2715ae13-19a4-4012-8216-3c49b77c9904",
+                "change": {
+                  "kind": "merge",
+                  "messages": [
+                    {
+                      "id": "c529b969-c2f3-4de7-a3e9-5dd016af22d2",
+                      "role": "user",
+                      "createdAt": "2026-12-06T04:14:49.382Z",
+                      "content": {
+                        "markdown": "Wave120 follow-up: remember our compass."
+                      },
+                      "properties": {
+                        "context": {
+                          "type": "text",
+                          "text": "{\"board_id\":\"47155e27-3304-4793-8abf-d66b5bc81dcc\",\"board_title\":\"Wave120 three private conversations\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave120 three private conversations\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                        }
+                      },
+                      "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                    },
+                    {
+                      "id": "55bd79f6-d04c-4001-9003-051817a76d9a",
+                      "role": "assistant",
+                      "createdAt": "2026-12-06T04:14:49.382Z",
+                      "content": {
+                        "markdown": ""
+                      },
+                      "properties": {},
+                      "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                    }
+                  ]
+                }
+              },
+              "account": "1314e78c-5be1-4383-927a-5fb9d737c086"
+            },
+            {
+              "path": "/patchboard-private/api/assistant/threads/mutate",
+              "body": {
+                "threadId": "7d24f736-608f-4c39-adbf-d1fb1cd56132",
+                "expectedVersion": 2,
+                "requestId": "386ec178-4bf2-4835-8131-4bb51df195e5",
+                "change": {
+                  "kind": "merge",
+                  "messages": [
+                    {
+                      "id": "c529b969-c2f3-4de7-a3e9-5dd016af22d2",
+                      "role": "user",
+                      "createdAt": "2026-12-06T04:14:49.382Z",
+                      "content": {
+                        "markdown": "Wave120 follow-up: remember our compass."
+                      },
+                      "properties": {
+                        "context": {
+                          "type": "text",
+                          "text": "{\"board_id\":\"47155e27-3304-4793-8abf-d66b5bc81dcc\",\"board_title\":\"Wave120 three private conversations\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave120 three private conversations\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                        }
+                      },
+                      "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                    },
+                    {
+                      "id": "55bd79f6-d04c-4001-9003-051817a76d9a",
+                      "role": "assistant",
+                      "createdAt": "2026-12-06T04:14:49.382Z",
+                      "content": {
+                        "markdown": "Wave120 third conversation continuity confirmed."
+                      },
+                      "properties": {},
+                      "chatUid": "7d24f736-608f-4c39-adbf-d1fb1cd56132"
+                    }
+                  ]
+                }
+              },
+              "account": "1314e78c-5be1-4383-927a-5fb9d737c086"
+            }
+          ],
+          "independent": {
+            "independentPasskeyLogin": true,
+            "independentReadback": true,
+            "independentReload": true,
+            "foreignViewerBoardAccess": true,
+            "foreignThreadListEmpty": true,
+            "perThread": [
+              {
+                "threadId": "62c3cf79-afa0-4159-be4c-13b72273e5e7",
+                "version": 1,
+                "ownerReadback": true,
+                "ownerReload": true,
+                "foreignThreadStatus": 404,
+                "foreignFullPageDenied": true,
+                "messageIds": [
+                  "local-1796530481152-1",
+                  "local-1796530481152-0"
+                ]
+              },
+              {
+                "threadId": "3ff85b56-cd11-45de-b251-126077f14b34",
+                "version": 1,
+                "ownerReadback": true,
+                "ownerReload": true,
+                "foreignThreadStatus": 404,
+                "foreignFullPageDenied": true,
+                "messageIds": [
+                  "local-1796530482968-3",
+                  "local-1796530482968-2"
+                ]
+              },
+              {
+                "threadId": "7d24f736-608f-4c39-adbf-d1fb1cd56132",
+                "version": 3,
+                "ownerReadback": true,
+                "ownerReload": true,
+                "foreignThreadStatus": 404,
+                "foreignFullPageDenied": true,
+                "messageIds": [
+                  "local-1796530483718-5",
+                  "local-1796530483718-4",
+                  "c529b969-c2f3-4de7-a3e9-5dd016af22d2",
+                  "55bd79f6-d04c-4001-9003-051817a76d9a"
+                ]
+              }
+            ]
+          },
+          "lostResponseAfterCommit": true,
+          "exactReplay": true,
+          "readOnlyFinalVerification": true,
+          "profileRestart": true,
+          "oneBoard": true,
+          "oneDocument": true,
+          "threePrivateThreads": true,
+          "firstTwoThreadsUnchanged": true,
+          "localPages": 2,
+          "controlledUpstream": true,
+          "liveProvider": false,
+          "localTranscriptRetained": true,
+          "followUpUsesOriginalThread": true,
+          "modelReceivedOriginalHistory": true,
+          "sourceRowsUnchanged": true
+        }
+      }
+    },
+    {
+      "name": "helium-final",
+      "exit": 0,
+      "markers": [
+        "WAVE111_LOCAL_DOCUMENT_PASS",
+        "WAVE120_LOCAL_FETCH_PASS {\"search\":1,\"fetch\":1,\"denied\":0,\"sameRun\":true,\"visiblePassage\":true}",
+        "WAVE120_THREE_CONVERSATION_ADOPTION_PASS {\"boardId\":\"dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6\",\"threadIds\":[\"be4f29d3-f97e-4729-986b-5c82d7254e2c\",\"ccab1455-629c-4ee6-bdb7-59540ddded7d\",\"fc5583e4-4e47-4001-941d-b5607156cd6c\"],\"originalMessages\":6,\"canonicalMessages\":8,\"firstThreadVersion\":1,\"secondThreadVersion\":1,\"thirdThreadVersion\":3,\"exactReplay\":true,\"ownerOnly\":true}",
+        "WAVE120_AUTHORITY_PASS"
+      ],
+      "results": {
+        "wave111-local-document-result": {
+          "actualLocalPicker": true,
+          "markdownFixture": true,
+          "boardId": "81e6b9f9-a7c7-49d1-a58c-519a805a76e7",
+          "docId": "749afbe3a69b431fb44416005b5153c8",
+          "chunkId": "749afbe3a69b431fb44416005b5153c8#0",
+          "localOnly": true,
+          "reopened": true,
+          "localToolSearch": true,
+          "noCanonicalDocumentRequests": true,
+          "modelFixture": true,
+          "actualSettings": true,
+          "manualModelPersisted": true,
+          "offlineOnline": true
+        },
+        "wave120-authority-result": {
+          "cleanDisposableRoot": true,
+          "legacyOriginIsFixtureOnly": true,
+          "legacyBusinessServicesLaunched": false,
+          "firstUnexpected": null,
+          "unexpected": [],
+          "canonicalBrowserRequests": {
+            "GET account/activity": 1,
+            "GET account/connected-apps": 2,
+            "GET account/preferences": 32,
+            "GET account/profile": 1,
+            "GET assistant-code": 13,
+            "GET assistant-local-document-parser": 44,
+            "GET assistant-model": 14,
+            "GET assistant-web": 36,
+            "GET assistant/memory": 2,
+            "GET assistant/threads": 51,
+            "GET billing/summary": 22,
+            "GET board-title": 16,
+            "GET boards": 41,
+            "GET canvas": 40,
+            "GET canvas/board-context": 1,
+            "GET canvas/stream": 16,
+            "GET me": 472,
+            "GET records/assistant-capabilities": 13,
+            "GET records/views": 9,
+            "POST assistant-local-document-parser": 1,
+            "POST assistant-web": 2,
+            "POST assistant/threads": 2,
+            "POST boards": 4,
+            "POST canvas/presence": 43,
+            "POST invite": 1,
+            "POST join": 1,
+            "POST registration-intent": 2
+          },
+          "transcriptCanonicalRequests": {
+            "GET assistant/threads": 17,
+            "GET assistant/threads/read": 34,
+            "POST assistant/threads/mutate": 2,
+            "POST boards/adopt": 2,
+            "POST boards/adopt/verify-capture": 1
+          },
+          "legacyCutoverPassed": true,
+          "canonicalThreadStore": {
+            "canonicalJazzStore": true,
+            "boardId": "dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6",
+            "threadIds": [
+              "be4f29d3-f97e-4729-986b-5c82d7254e2c",
+              "ccab1455-629c-4ee6-bdb7-59540ddded7d",
+              "fc5583e4-4e47-4001-941d-b5607156cd6c"
+            ],
+            "accountId": "e06e2523-324c-4585-974e-b5fc351d9f74",
+            "boardAdoptionRequestId": "c3e55f1f-82e0-460e-a3c5-6f725c8727bc",
+            "boardAdoptionFingerprint": "f1358dba332946698c5d71202ed921649a02f9f188ca077d1ca1716293452bb7",
+            "stores": [
+              {
+                "threadId": "ccab1455-629c-4ee6-bdb7-59540ddded7d",
+                "threadVersion": 1,
+                "nextOrder": 2,
+                "orderedMessageIds": [
+                  "local-1796530607463-1",
+                  "local-1796530607463-0"
+                ],
+                "orderedMessages": [
+                  {
+                    "id": "local-1796530607463-1",
+                    "role": "user",
+                    "content": {
+                      "markdown": "Wave120 first conversation: find the lighthouse."
+                    },
+                    "properties": {},
+                    "createdAt": "2026-12-06T04:16:47.463Z",
+                    "chatUid": "ccab1455-629c-4ee6-bdb7-59540ddded7d"
+                  },
+                  {
+                    "id": "local-1796530607463-0",
+                    "role": "assistant",
+                    "content": {
+                      "markdown": "Wave120 first conversation verified source page 2."
+                    },
+                    "properties": {
+                      "reasoning": {
+                        "type": "reasoning",
+                        "reasoning": [
+                          {
+                            "type": "tool_call",
+                            "id": "tool-0",
+                            "name": "doc_search",
+                            "thought": "",
+                            "output": {
+                              "type": "doc_search",
+                              "references": [
+                                {
+                                  "chunkId": "47d311c6d8b54e929734587a3f26f580#1",
+                                  "docId": "47d311c6d8b54e929734587a3f26f580",
+                                  "docTitle": "Wave115 image-only raster.pdf",
+                                  "text": "The amber lighthouse is ready.",
+                                  "page": 2
+                                }
+                              ]
+                            },
+                            "state": "completed",
+                            "eventMessages": [],
+                            "arguments": {
+                              "input": {
+                                "query": "lighthouse"
+                              }
+                            }
+                          },
+                          {
+                            "type": "reasoning_step",
+                            "id": "text-1",
+                            "reasoning": "",
+                            "message": "Wave120 first conversation verified source page 2."
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": "2026-12-06T04:16:47.463Z",
+                    "chatUid": "ccab1455-629c-4ee6-bdb7-59540ddded7d"
+                  }
+                ],
+                "followUpReceipts": []
+              },
+              {
+                "threadId": "be4f29d3-f97e-4729-986b-5c82d7254e2c",
+                "threadVersion": 1,
+                "nextOrder": 2,
+                "orderedMessageIds": [
+                  "local-1796530609025-3",
+                  "local-1796530609025-2"
+                ],
+                "orderedMessages": [
+                  {
+                    "id": "local-1796530609025-3",
+                    "role": "user",
+                    "content": {
+                      "markdown": "Wave120 second conversation: remember the copper telescope."
+                    },
+                    "properties": {},
+                    "createdAt": "2026-12-06T04:16:49.025Z",
+                    "chatUid": "be4f29d3-f97e-4729-986b-5c82d7254e2c"
+                  },
+                  {
+                    "id": "local-1796530609025-2",
+                    "role": "assistant",
+                    "content": {
+                      "markdown": "Wave120 second conversation remembers the copper telescope."
+                    },
+                    "properties": {
+                      "reasoning": {
+                        "type": "reasoning",
+                        "reasoning": [
+                          {
+                            "type": "reasoning_step",
+                            "id": "text-0",
+                            "reasoning": "",
+                            "message": "Wave120 second conversation remembers the copper telescope."
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": "2026-12-06T04:16:49.025Z",
+                    "chatUid": "be4f29d3-f97e-4729-986b-5c82d7254e2c"
+                  }
+                ],
+                "followUpReceipts": []
+              },
+              {
+                "threadId": "fc5583e4-4e47-4001-941d-b5607156cd6c",
+                "threadVersion": 3,
+                "nextOrder": 4,
+                "orderedMessageIds": [
+                  "local-1796530609758-5",
+                  "local-1796530609758-4",
+                  "18f11974-dd73-499f-a159-1a7dc2bef710",
+                  "f208a59b-36bb-4ecf-b83d-1e7977296852"
+                ],
+                "orderedMessages": [
+                  {
+                    "id": "local-1796530609758-5",
+                    "role": "user",
+                    "content": {
+                      "markdown": "Wave120 third conversation: remember the silver compass."
+                    },
+                    "properties": {},
+                    "createdAt": "2026-12-06T04:16:49.758Z",
+                    "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                  },
+                  {
+                    "id": "local-1796530609758-4",
+                    "role": "assistant",
+                    "content": {
+                      "markdown": "Wave120 third conversation remembers the silver compass."
+                    },
+                    "properties": {
+                      "reasoning": {
+                        "type": "reasoning",
+                        "reasoning": [
+                          {
+                            "type": "reasoning_step",
+                            "id": "text-0",
+                            "reasoning": "",
+                            "message": "Wave120 third conversation remembers the silver compass."
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": "2026-12-06T04:16:49.758Z",
+                    "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                  },
+                  {
+                    "id": "18f11974-dd73-499f-a159-1a7dc2bef710",
+                    "role": "user",
+                    "createdAt": "2026-12-06T04:16:55.268Z",
+                    "content": {
+                      "markdown": "Wave120 follow-up: remember our compass."
+                    },
+                    "properties": {
+                      "context": {
+                        "type": "text",
+                        "text": "{\"board_id\":\"dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6\",\"board_title\":\"Wave120 three private conversations\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave120 three private conversations\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                      }
+                    },
+                    "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                  },
+                  {
+                    "id": "f208a59b-36bb-4ecf-b83d-1e7977296852",
+                    "role": "assistant",
+                    "createdAt": "2026-12-06T04:16:55.268Z",
+                    "content": {
+                      "markdown": "Wave120 third conversation continuity confirmed."
+                    },
+                    "properties": {},
+                    "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                  }
+                ],
+                "followUpReceipts": [
+                  {
+                    "requestId": "7defad24-57da-40fc-b09c-8d8dea4755de",
+                    "committedVersion": 2,
+                    "fingerprint": "9d101761952637b0db7e4f2a2377162345d2b9a99574f4e530de506ac1f9d1f8"
+                  },
+                  {
+                    "requestId": "95a752f1-19d3-46dd-b87c-bf91f74997c9",
+                    "committedVersion": 3,
+                    "fingerprint": "f6c7a439797bccfa47da517559c904873238d9e518f9c3b288d0c43ae0d1c7b4"
+                  }
+                ]
+              }
+            ],
+            "documentPages": 2,
+            "originalTranscriptsRetained": true,
+            "firstTwoThreadsUnchanged": true
+          }
+        },
+        "wave120-jazz-transcript-store-result": {
+          "canonicalJazzStore": true,
+          "boardId": "dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6",
+          "threadIds": [
+            "be4f29d3-f97e-4729-986b-5c82d7254e2c",
+            "ccab1455-629c-4ee6-bdb7-59540ddded7d",
+            "fc5583e4-4e47-4001-941d-b5607156cd6c"
+          ],
+          "accountId": "e06e2523-324c-4585-974e-b5fc351d9f74",
+          "boardAdoptionRequestId": "c3e55f1f-82e0-460e-a3c5-6f725c8727bc",
+          "boardAdoptionFingerprint": "f1358dba332946698c5d71202ed921649a02f9f188ca077d1ca1716293452bb7",
+          "stores": [
+            {
+              "threadId": "ccab1455-629c-4ee6-bdb7-59540ddded7d",
+              "threadVersion": 1,
+              "nextOrder": 2,
+              "orderedMessageIds": [
+                "local-1796530607463-1",
+                "local-1796530607463-0"
+              ],
+              "orderedMessages": [
+                {
+                  "id": "local-1796530607463-1",
+                  "role": "user",
+                  "content": {
+                    "markdown": "Wave120 first conversation: find the lighthouse."
+                  },
+                  "properties": {},
+                  "createdAt": "2026-12-06T04:16:47.463Z",
+                  "chatUid": "ccab1455-629c-4ee6-bdb7-59540ddded7d"
+                },
+                {
+                  "id": "local-1796530607463-0",
+                  "role": "assistant",
+                  "content": {
+                    "markdown": "Wave120 first conversation verified source page 2."
+                  },
+                  "properties": {
+                    "reasoning": {
+                      "type": "reasoning",
+                      "reasoning": [
+                        {
+                          "type": "tool_call",
+                          "id": "tool-0",
+                          "name": "doc_search",
+                          "thought": "",
+                          "output": {
+                            "type": "doc_search",
+                            "references": [
+                              {
+                                "chunkId": "47d311c6d8b54e929734587a3f26f580#1",
+                                "docId": "47d311c6d8b54e929734587a3f26f580",
+                                "docTitle": "Wave115 image-only raster.pdf",
+                                "text": "The amber lighthouse is ready.",
+                                "page": 2
+                              }
+                            ]
+                          },
+                          "state": "completed",
+                          "eventMessages": [],
+                          "arguments": {
+                            "input": {
+                              "query": "lighthouse"
+                            }
+                          }
+                        },
+                        {
+                          "type": "reasoning_step",
+                          "id": "text-1",
+                          "reasoning": "",
+                          "message": "Wave120 first conversation verified source page 2."
+                        }
+                      ]
+                    }
+                  },
+                  "createdAt": "2026-12-06T04:16:47.463Z",
+                  "chatUid": "ccab1455-629c-4ee6-bdb7-59540ddded7d"
+                }
+              ],
+              "followUpReceipts": []
+            },
+            {
+              "threadId": "be4f29d3-f97e-4729-986b-5c82d7254e2c",
+              "threadVersion": 1,
+              "nextOrder": 2,
+              "orderedMessageIds": [
+                "local-1796530609025-3",
+                "local-1796530609025-2"
+              ],
+              "orderedMessages": [
+                {
+                  "id": "local-1796530609025-3",
+                  "role": "user",
+                  "content": {
+                    "markdown": "Wave120 second conversation: remember the copper telescope."
+                  },
+                  "properties": {},
+                  "createdAt": "2026-12-06T04:16:49.025Z",
+                  "chatUid": "be4f29d3-f97e-4729-986b-5c82d7254e2c"
+                },
+                {
+                  "id": "local-1796530609025-2",
+                  "role": "assistant",
+                  "content": {
+                    "markdown": "Wave120 second conversation remembers the copper telescope."
+                  },
+                  "properties": {
+                    "reasoning": {
+                      "type": "reasoning",
+                      "reasoning": [
+                        {
+                          "type": "reasoning_step",
+                          "id": "text-0",
+                          "reasoning": "",
+                          "message": "Wave120 second conversation remembers the copper telescope."
+                        }
+                      ]
+                    }
+                  },
+                  "createdAt": "2026-12-06T04:16:49.025Z",
+                  "chatUid": "be4f29d3-f97e-4729-986b-5c82d7254e2c"
+                }
+              ],
+              "followUpReceipts": []
+            },
+            {
+              "threadId": "fc5583e4-4e47-4001-941d-b5607156cd6c",
+              "threadVersion": 3,
+              "nextOrder": 4,
+              "orderedMessageIds": [
+                "local-1796530609758-5",
+                "local-1796530609758-4",
+                "18f11974-dd73-499f-a159-1a7dc2bef710",
+                "f208a59b-36bb-4ecf-b83d-1e7977296852"
+              ],
+              "orderedMessages": [
+                {
+                  "id": "local-1796530609758-5",
+                  "role": "user",
+                  "content": {
+                    "markdown": "Wave120 third conversation: remember the silver compass."
+                  },
+                  "properties": {},
+                  "createdAt": "2026-12-06T04:16:49.758Z",
+                  "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                },
+                {
+                  "id": "local-1796530609758-4",
+                  "role": "assistant",
+                  "content": {
+                    "markdown": "Wave120 third conversation remembers the silver compass."
+                  },
+                  "properties": {
+                    "reasoning": {
+                      "type": "reasoning",
+                      "reasoning": [
+                        {
+                          "type": "reasoning_step",
+                          "id": "text-0",
+                          "reasoning": "",
+                          "message": "Wave120 third conversation remembers the silver compass."
+                        }
+                      ]
+                    }
+                  },
+                  "createdAt": "2026-12-06T04:16:49.758Z",
+                  "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                },
+                {
+                  "id": "18f11974-dd73-499f-a159-1a7dc2bef710",
+                  "role": "user",
+                  "createdAt": "2026-12-06T04:16:55.268Z",
+                  "content": {
+                    "markdown": "Wave120 follow-up: remember our compass."
+                  },
+                  "properties": {
+                    "context": {
+                      "type": "text",
+                      "text": "{\"board_id\":\"dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6\",\"board_title\":\"Wave120 three private conversations\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave120 three private conversations\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                    }
+                  },
+                  "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                },
+                {
+                  "id": "f208a59b-36bb-4ecf-b83d-1e7977296852",
+                  "role": "assistant",
+                  "createdAt": "2026-12-06T04:16:55.268Z",
+                  "content": {
+                    "markdown": "Wave120 third conversation continuity confirmed."
+                  },
+                  "properties": {},
+                  "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                }
+              ],
+              "followUpReceipts": [
+                {
+                  "requestId": "7defad24-57da-40fc-b09c-8d8dea4755de",
+                  "committedVersion": 2,
+                  "fingerprint": "9d101761952637b0db7e4f2a2377162345d2b9a99574f4e530de506ac1f9d1f8"
+                },
+                {
+                  "requestId": "95a752f1-19d3-46dd-b87c-bf91f74997c9",
+                  "committedVersion": 3,
+                  "fingerprint": "f6c7a439797bccfa47da517559c904873238d9e518f9c3b288d0c43ae0d1c7b4"
+                }
+              ]
+            }
+          ],
+          "documentPages": 2,
+          "originalTranscriptsRetained": true,
+          "firstTwoThreadsUnchanged": true
+        },
+        "wave120-local-capture-result": {
+          "boardId": "dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6",
+          "docId": "47d311c6d8b54e929734587a3f26f580",
+          "localHit": {
+            "chunkId": "47d311c6d8b54e929734587a3f26f580#1",
+            "docId": "47d311c6d8b54e929734587a3f26f580",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "text": "The amber lighthouse is ready.",
+            "page": 2
+          },
+          "documents": [
+            {
+              "id": "47d311c6d8b54e929734587a3f26f580",
+              "title": "Wave115 image-only raster.pdf",
+              "pages": 2,
+              "chunks": [
+                {
+                  "index": 0,
+                  "text": "PAGE ONE DECOY",
+                  "page": 1
+                },
+                {
+                  "index": 1,
+                  "text": "The amber lighthouse is ready.",
+                  "page": 2
+                }
+              ]
+            }
+          ],
+          "transcript": [
+            {
+              "sourceChatId": "be4f29d3f97e4729986b5c82d7254e2c",
+              "threadId": "be4f29d3-f97e-4729-986b-5c82d7254e2c",
+              "label": "Wave120 second conversation: remember th\u2026",
+              "createdAtEpochMs": 1796530609076,
+              "updatedAtEpochMs": 1796530609076,
+              "messages": [
+                {
+                  "id": "local-1796530609025-3",
+                  "role": "user",
+                  "content": {
+                    "markdown": "Wave120 second conversation: remember the copper telescope."
+                  },
+                  "properties": {},
+                  "createdAt": "2026-12-06T04:16:49.025Z",
+                  "chatUid": "be4f29d3-f97e-4729-986b-5c82d7254e2c"
+                },
+                {
+                  "id": "local-1796530609025-2",
+                  "role": "assistant",
+                  "content": {
+                    "markdown": "Wave120 second conversation remembers the copper telescope."
+                  },
+                  "properties": {
+                    "reasoning": {
+                      "type": "reasoning",
+                      "reasoning": [
+                        {
+                          "type": "reasoning_step",
+                          "id": "text-0",
+                          "reasoning": "",
+                          "message": "Wave120 second conversation remembers the copper telescope."
+                        }
+                      ]
+                    }
+                  },
+                  "createdAt": "2026-12-06T04:16:49.025Z",
+                  "chatUid": "be4f29d3-f97e-4729-986b-5c82d7254e2c"
+                }
+              ]
+            },
+            {
+              "sourceChatId": "ccab1455629c4ee6bdb759540ddded7d",
+              "threadId": "ccab1455-629c-4ee6-bdb7-59540ddded7d",
+              "label": "Wave120 first conversation: find the lig\u2026",
+              "createdAtEpochMs": 1796530607538,
+              "updatedAtEpochMs": 1796530607538,
+              "messages": [
+                {
+                  "id": "local-1796530607463-1",
+                  "role": "user",
+                  "content": {
+                    "markdown": "Wave120 first conversation: find the lighthouse."
+                  },
+                  "properties": {},
+                  "createdAt": "2026-12-06T04:16:47.463Z",
+                  "chatUid": "ccab1455-629c-4ee6-bdb7-59540ddded7d"
+                },
+                {
+                  "id": "local-1796530607463-0",
+                  "role": "assistant",
+                  "content": {
+                    "markdown": "Wave120 first conversation verified source page 2."
+                  },
+                  "properties": {
+                    "reasoning": {
+                      "type": "reasoning",
+                      "reasoning": [
+                        {
+                          "type": "tool_call",
+                          "id": "tool-0",
+                          "name": "doc_search",
+                          "thought": "",
+                          "output": {
+                            "type": "doc_search",
+                            "references": [
+                              {
+                                "chunkId": "47d311c6d8b54e929734587a3f26f580#1",
+                                "docId": "47d311c6d8b54e929734587a3f26f580",
+                                "docTitle": "Wave115 image-only raster.pdf",
+                                "text": "The amber lighthouse is ready.",
+                                "page": 2
+                              }
+                            ]
+                          },
+                          "state": "completed",
+                          "eventMessages": [],
+                          "arguments": {
+                            "input": {
+                              "query": "lighthouse"
+                            }
+                          }
+                        },
+                        {
+                          "type": "reasoning_step",
+                          "id": "text-1",
+                          "reasoning": "",
+                          "message": "Wave120 first conversation verified source page 2."
+                        }
+                      ]
+                    }
+                  },
+                  "createdAt": "2026-12-06T04:16:47.463Z",
+                  "chatUid": "ccab1455-629c-4ee6-bdb7-59540ddded7d"
+                }
+              ]
+            },
+            {
+              "sourceChatId": "fc5583e44e474001941db5607156cd6c",
+              "threadId": "fc5583e4-4e47-4001-941d-b5607156cd6c",
+              "label": "Wave120 third conversation: remember the\u2026",
+              "createdAtEpochMs": 1796530609799,
+              "updatedAtEpochMs": 1796530609799,
+              "messages": [
+                {
+                  "id": "local-1796530609758-5",
+                  "role": "user",
+                  "content": {
+                    "markdown": "Wave120 third conversation: remember the silver compass."
+                  },
+                  "properties": {},
+                  "createdAt": "2026-12-06T04:16:49.758Z",
+                  "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                },
+                {
+                  "id": "local-1796530609758-4",
+                  "role": "assistant",
+                  "content": {
+                    "markdown": "Wave120 third conversation remembers the silver compass."
+                  },
+                  "properties": {
+                    "reasoning": {
+                      "type": "reasoning",
+                      "reasoning": [
+                        {
+                          "type": "reasoning_step",
+                          "id": "text-0",
+                          "reasoning": "",
+                          "message": "Wave120 third conversation remembers the silver compass."
+                        }
+                      ]
+                    }
+                  },
+                  "createdAt": "2026-12-06T04:16:49.758Z",
+                  "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                }
+              ]
+            }
+          ],
+          "actualSourcesPageLabel": true,
+          "originalLocalMessageIds": [
+            "local-1796530609025-3",
+            "local-1796530609025-2",
+            "local-1796530607463-1",
+            "local-1796530607463-0",
+            "local-1796530609758-5",
+            "local-1796530609758-4"
+          ],
+          "localTranscriptIntact": true
+        },
+        "wave120-local-fetch-result": {
+          "actualSettings": true,
+          "offlineOnline": true,
+          "localOnly": true,
+          "docId": "749afbe3a69b431fb44416005b5153c8",
+          "boardId": "81e6b9f9-a7c7-49d1-a58c-519a805a76e7",
+          "documentPreserved": true,
+          "deniedDispatches": 0,
+          "calls": [
+            {
+              "kind": "search",
+              "runId": "92146cf1-5112-4701-80b8-20647df4e19d",
+              "status": 200,
+              "accountScoped": true,
+              "subjectScoped": true
+            },
+            {
+              "kind": "fetch",
+              "runId": "92146cf1-5112-4701-80b8-20647df4e19d",
+              "status": 200,
+              "accountScoped": true,
+              "subjectScoped": true
+            }
+          ],
+          "turns": [
+            {
+              "phase": "denied",
+              "result": {
+                "ok": false,
+                "error": "user_declined",
+                "tool": "fetch",
+                "message": "The user declined this \"fetch\" request \u2014 a permission choice, not a failure or a transient error. Don't repeat this exact call. A genuinely different \"fetch\" request may still be allowed if the task needs it; otherwise continue with what you already have and, if it matters, tell the user this request wasn't approved."
+              }
+            },
+            {
+              "phase": "allowed",
+              "kind": "search",
+              "result": {
+                "results": [
+                  {
+                    "url": "https://example.com/wave120-cited-source",
+                    "title": "Wave120 fixture source",
+                    "content": "Search snippet; extraction has a different passage."
+                  }
+                ]
+              }
+            },
+            {
+              "phase": "allowed",
+              "kind": "fetch",
+              "result": {
+                "url": "https://example.com/wave120-cited-source",
+                "title": "Wave120 fixture source",
+                "text": "The cobalt observatory opens only on clear nights."
+              }
+            }
+          ],
+          "source": {
+            "url": "https://example.com/wave120-cited-source",
+            "title": "Wave120 fixture source",
+            "content": "Search snippet; extraction has a different passage."
+          },
+          "fetched": {
+            "url": "https://example.com/wave120-cited-source",
+            "title": "Wave120 fixture source",
+            "text": "The cobalt observatory opens only on clear nights."
+          },
+          "canonicalRoute": true,
+          "controlledUpstream": true,
+          "liveProvider": false,
+          "visibleCitation": true,
+          "visiblePassage": true,
+          "reopened": true,
+          "capabilityReads": 5
+        },
+        "wave120-local-raster-result": {
+          "mode": "controlled",
+          "docId": "47d311c6d8b54e929734587a3f26f580",
+          "parsedPages": 2,
+          "exactCitation": {
+            "docId": "47d311c6d8b54e929734587a3f26f580",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "chunkId": "47d311c6d8b54e929734587a3f26f580#1",
+            "text": "The amber lighthouse is ready.",
+            "page": 2
+          },
+          "rasterBytes": 33026,
+          "reopened": true,
+          "liveProvider": false
+        },
+        "wave120-three-conversation-adoption-result": {
+          "boardId": "dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6",
+          "docId": "47d311c6d8b54e929734587a3f26f580",
+          "threadId": "fc5583e4-4e47-4001-941d-b5607156cd6c",
+          "firstThreadId": "ccab1455-629c-4ee6-bdb7-59540ddded7d",
+          "secondThreadId": "be4f29d3-f97e-4729-986b-5c82d7254e2c",
+          "threadIds": [
+            "be4f29d3-f97e-4729-986b-5c82d7254e2c",
+            "ccab1455-629c-4ee6-bdb7-59540ddded7d",
+            "fc5583e4-4e47-4001-941d-b5607156cd6c"
+          ],
+          "localHit": {
+            "chunkId": "47d311c6d8b54e929734587a3f26f580#1",
+            "docId": "47d311c6d8b54e929734587a3f26f580",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "text": "The amber lighthouse is ready.",
+            "page": 2
+          },
+          "canonical": {
+            "readOnlyMcp": true,
+            "independentViewer": true,
+            "reloaded": true,
+            "exactCitation": {
+              "chunkId": "47d311c6d8b54e929734587a3f26f580#1",
+              "docId": "47d311c6d8b54e929734587a3f26f580",
+              "docTitle": "Wave115 image-only raster.pdf",
+              "text": "The amber lighthouse is ready.",
+              "page": 2,
+              "documentVersion": 1,
+              "entityVersion": 1
+            },
+            "pageOneCitation": {
+              "chunkId": "47d311c6d8b54e929734587a3f26f580#0",
+              "docId": "47d311c6d8b54e929734587a3f26f580",
+              "docTitle": "Wave115 image-only raster.pdf",
+              "text": "PAGE ONE DECOY",
+              "page": 1,
+              "documentVersion": 1,
+              "entityVersion": 1
+            },
+            "entityVersion": 1,
+            "documentCount": 1,
+            "boardCount": 1,
+            "viewerRestMatchesOwner": true
+          },
+          "first": {
+            "boardId": "dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6",
+            "actorId": "e06e2523-324c-4585-974e-b5fc351d9f74",
+            "title": "Wave120 three private conversations",
+            "requestId": "c3e55f1f-82e0-460e-a3c5-6f725c8727bc",
+            "capturedSeq": 1,
+            "entities": [
+              {
+                "kind": "node",
+                "payload": {
+                  "id": "47d311c6d8b54e929734587a3f26f580",
+                  "type": "document",
+                  "version": 1,
+                  "createdAt": "2026-12-06T04:16:47.178Z",
+                  "graphUid": "dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6",
+                  "minWidth": 320,
+                  "minHeight": 180,
+                  "roughSeed": 3265008292,
+                  "label": {
+                    "markdown": "Wave115 image-only raster.pdf"
+                  },
+                  "content": {
+                    "markdown": "Wave115 image-only raster.pdf"
+                  },
+                  "style": {
+                    "type": "rectangle",
+                    "angle": 0,
+                    "groupIds": [],
+                    "fillStyle": "solid",
+                    "strokeColor": "#00000000",
+                    "strokeWidth": 2,
+                    "strokeStyle": "solid",
+                    "backgroundColor": "#cbeaf3",
+                    "roughness": 0.5,
+                    "roundness": 0,
+                    "opacity": 100,
+                    "fontFamily": "handwriting",
+                    "fontSize": "M",
+                    "textAlign": "center",
+                    "textColor": "#000000",
+                    "textStyle": "normal"
+                  },
+                  "properties": {
+                    "nodePosition": {
+                      "type": "position",
+                      "position": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    "nodeSize": {
+                      "type": "size",
+                      "size": {
+                        "width": 320,
+                        "height": 180
+                      }
+                    },
+                    "nodeZIndex": {
+                      "type": "number",
+                      "number": 0
+                    },
+                    "emoji": {
+                      "type": "icon",
+                      "icon": {
+                        "type": "emoji",
+                        "emoji": ""
+                      }
+                    },
+                    "pinned": {
+                      "type": "boolean",
+                      "boolean": false
+                    },
+                    "listOrder": {
+                      "type": "number",
+                      "number": 0
+                    },
+                    "url": {
+                      "type": "url"
+                    },
+                    "imageUrl": {
+                      "type": "image"
+                    },
+                    "iconData": {
+                      "type": "icon"
+                    },
+                    "slideName": {
+                      "type": "text"
+                    },
+                    "slideNumber": {
+                      "type": "number"
+                    },
+                    "programmingLanguage": {
+                      "type": "text",
+                      "text": "python"
+                    },
+                    "status": {
+                      "type": "keyword",
+                      "value": "completed"
+                    }
+                  }
+                }
+              }
+            ],
+            "documents": [
+              {
+                "id": "47d311c6d8b54e929734587a3f26f580",
+                "title": "Wave115 image-only raster.pdf",
+                "pages": 2,
+                "chunks": [
+                  {
+                    "index": 0,
+                    "text": "PAGE ONE DECOY",
+                    "page": 1
+                  },
+                  {
+                    "index": 1,
+                    "text": "The amber lighthouse is ready.",
+                    "page": 2
+                  }
+                ]
+              }
+            ],
+            "transcript": [
+              {
+                "sourceChatId": "be4f29d3f97e4729986b5c82d7254e2c",
+                "threadId": "be4f29d3-f97e-4729-986b-5c82d7254e2c",
+                "label": "Wave120 second conversation: remember th\u2026",
+                "createdAtEpochMs": 1796530609076,
+                "updatedAtEpochMs": 1796530609076,
+                "messages": [
+                  {
+                    "id": "local-1796530609025-3",
+                    "role": "user",
+                    "content": {
+                      "markdown": "Wave120 second conversation: remember the copper telescope."
+                    },
+                    "properties": {},
+                    "createdAt": "2026-12-06T04:16:49.025Z",
+                    "chatUid": "be4f29d3-f97e-4729-986b-5c82d7254e2c"
+                  },
+                  {
+                    "id": "local-1796530609025-2",
+                    "role": "assistant",
+                    "content": {
+                      "markdown": "Wave120 second conversation remembers the copper telescope."
+                    },
+                    "properties": {
+                      "reasoning": {
+                        "type": "reasoning",
+                        "reasoning": [
+                          {
+                            "type": "reasoning_step",
+                            "id": "text-0",
+                            "reasoning": "",
+                            "message": "Wave120 second conversation remembers the copper telescope."
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": "2026-12-06T04:16:49.025Z",
+                    "chatUid": "be4f29d3-f97e-4729-986b-5c82d7254e2c"
+                  }
+                ]
+              },
+              {
+                "sourceChatId": "ccab1455629c4ee6bdb759540ddded7d",
+                "threadId": "ccab1455-629c-4ee6-bdb7-59540ddded7d",
+                "label": "Wave120 first conversation: find the lig\u2026",
+                "createdAtEpochMs": 1796530607538,
+                "updatedAtEpochMs": 1796530607538,
+                "messages": [
+                  {
+                    "id": "local-1796530607463-1",
+                    "role": "user",
+                    "content": {
+                      "markdown": "Wave120 first conversation: find the lighthouse."
+                    },
+                    "properties": {},
+                    "createdAt": "2026-12-06T04:16:47.463Z",
+                    "chatUid": "ccab1455-629c-4ee6-bdb7-59540ddded7d"
+                  },
+                  {
+                    "id": "local-1796530607463-0",
+                    "role": "assistant",
+                    "content": {
+                      "markdown": "Wave120 first conversation verified source page 2."
+                    },
+                    "properties": {
+                      "reasoning": {
+                        "type": "reasoning",
+                        "reasoning": [
+                          {
+                            "type": "tool_call",
+                            "id": "tool-0",
+                            "name": "doc_search",
+                            "thought": "",
+                            "output": {
+                              "type": "doc_search",
+                              "references": [
+                                {
+                                  "chunkId": "47d311c6d8b54e929734587a3f26f580#1",
+                                  "docId": "47d311c6d8b54e929734587a3f26f580",
+                                  "docTitle": "Wave115 image-only raster.pdf",
+                                  "text": "The amber lighthouse is ready.",
+                                  "page": 2
+                                }
+                              ]
+                            },
+                            "state": "completed",
+                            "eventMessages": [],
+                            "arguments": {
+                              "input": {
+                                "query": "lighthouse"
+                              }
+                            }
+                          },
+                          {
+                            "type": "reasoning_step",
+                            "id": "text-1",
+                            "reasoning": "",
+                            "message": "Wave120 first conversation verified source page 2."
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": "2026-12-06T04:16:47.463Z",
+                    "chatUid": "ccab1455-629c-4ee6-bdb7-59540ddded7d"
+                  }
+                ]
+              },
+              {
+                "sourceChatId": "fc5583e44e474001941db5607156cd6c",
+                "threadId": "fc5583e4-4e47-4001-941d-b5607156cd6c",
+                "label": "Wave120 third conversation: remember the\u2026",
+                "createdAtEpochMs": 1796530609799,
+                "updatedAtEpochMs": 1796530609799,
+                "messages": [
+                  {
+                    "id": "local-1796530609758-5",
+                    "role": "user",
+                    "content": {
+                      "markdown": "Wave120 third conversation: remember the silver compass."
+                    },
+                    "properties": {},
+                    "createdAt": "2026-12-06T04:16:49.758Z",
+                    "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                  },
+                  {
+                    "id": "local-1796530609758-4",
+                    "role": "assistant",
+                    "content": {
+                      "markdown": "Wave120 third conversation remembers the silver compass."
+                    },
+                    "properties": {
+                      "reasoning": {
+                        "type": "reasoning",
+                        "reasoning": [
+                          {
+                            "type": "reasoning_step",
+                            "id": "text-0",
+                            "reasoning": "",
+                            "message": "Wave120 third conversation remembers the silver compass."
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": "2026-12-06T04:16:49.758Z",
+                    "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                  }
+                ]
+              }
+            ]
+          },
+          "replayed": {
+            "boardId": "dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6",
+            "adopted": true,
+            "replayed": true,
+            "capturedSeq": 1,
+            "entityCount": 1
+          },
+          "initial": {
+            "thread": {
+              "threadId": "fc5583e4-4e47-4001-941d-b5607156cd6c",
+              "scopeKey": "dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6",
+              "label": "Wave120 third conversation: remember the\u2026",
+              "version": 1,
+              "nextOrder": 2,
+              "createdAtEpochMs": 1796530609799,
+              "updatedAtEpochMs": 1796530609799,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796530609758-5",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave120 third conversation: remember the silver compass."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T04:16:49.758Z",
+                "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+              },
+              {
+                "id": "local-1796530609758-4",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave120 third conversation remembers the silver compass."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-0",
+                        "reasoning": "",
+                        "message": "Wave120 third conversation remembers the silver compass."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T04:16:49.758Z",
+                "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+              }
+            ]
+          },
+          "committed": {
+            "thread": {
+              "threadId": "fc5583e4-4e47-4001-941d-b5607156cd6c",
+              "scopeKey": "dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6",
+              "label": "Wave120 third conversation: remember the\u2026",
+              "version": 3,
+              "nextOrder": 4,
+              "createdAtEpochMs": 1796530609799,
+              "updatedAtEpochMs": 1796530615465,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796530609758-5",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave120 third conversation: remember the silver compass."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T04:16:49.758Z",
+                "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+              },
+              {
+                "id": "local-1796530609758-4",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave120 third conversation remembers the silver compass."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-0",
+                        "reasoning": "",
+                        "message": "Wave120 third conversation remembers the silver compass."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T04:16:49.758Z",
+                "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+              },
+              {
+                "id": "18f11974-dd73-499f-a159-1a7dc2bef710",
+                "role": "user",
+                "createdAt": "2026-12-06T04:16:55.268Z",
+                "content": {
+                  "markdown": "Wave120 follow-up: remember our compass."
+                },
+                "properties": {
+                  "context": {
+                    "type": "text",
+                    "text": "{\"board_id\":\"dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6\",\"board_title\":\"Wave120 three private conversations\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave120 three private conversations\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                  }
+                },
+                "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+              },
+              {
+                "id": "f208a59b-36bb-4ecf-b83d-1e7977296852",
+                "role": "assistant",
+                "createdAt": "2026-12-06T04:16:55.268Z",
+                "content": {
+                  "markdown": "Wave120 third conversation continuity confirmed."
+                },
+                "properties": {},
+                "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+              }
+            ]
+          },
+          "firstInitial": {
+            "thread": {
+              "threadId": "ccab1455-629c-4ee6-bdb7-59540ddded7d",
+              "scopeKey": "dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6",
+              "label": "Wave120 first conversation: find the lig\u2026",
+              "version": 1,
+              "nextOrder": 2,
+              "createdAtEpochMs": 1796530607538,
+              "updatedAtEpochMs": 1796530607538,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796530607463-1",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave120 first conversation: find the lighthouse."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T04:16:47.463Z",
+                "chatUid": "ccab1455-629c-4ee6-bdb7-59540ddded7d"
+              },
+              {
+                "id": "local-1796530607463-0",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave120 first conversation verified source page 2."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "tool_call",
+                        "id": "tool-0",
+                        "name": "doc_search",
+                        "thought": "",
+                        "output": {
+                          "type": "doc_search",
+                          "references": [
+                            {
+                              "chunkId": "47d311c6d8b54e929734587a3f26f580#1",
+                              "docId": "47d311c6d8b54e929734587a3f26f580",
+                              "docTitle": "Wave115 image-only raster.pdf",
+                              "text": "The amber lighthouse is ready.",
+                              "page": 2
+                            }
+                          ]
+                        },
+                        "state": "completed",
+                        "eventMessages": [],
+                        "arguments": {
+                          "input": {
+                            "query": "lighthouse"
+                          }
+                        }
+                      },
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-1",
+                        "reasoning": "",
+                        "message": "Wave120 first conversation verified source page 2."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T04:16:47.463Z",
+                "chatUid": "ccab1455-629c-4ee6-bdb7-59540ddded7d"
+              }
+            ]
+          },
+          "firstCommitted": {
+            "thread": {
+              "threadId": "ccab1455-629c-4ee6-bdb7-59540ddded7d",
+              "scopeKey": "dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6",
+              "label": "Wave120 first conversation: find the lig\u2026",
+              "version": 1,
+              "nextOrder": 2,
+              "createdAtEpochMs": 1796530607538,
+              "updatedAtEpochMs": 1796530607538,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796530607463-1",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave120 first conversation: find the lighthouse."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T04:16:47.463Z",
+                "chatUid": "ccab1455-629c-4ee6-bdb7-59540ddded7d"
+              },
+              {
+                "id": "local-1796530607463-0",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave120 first conversation verified source page 2."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "tool_call",
+                        "id": "tool-0",
+                        "name": "doc_search",
+                        "thought": "",
+                        "output": {
+                          "type": "doc_search",
+                          "references": [
+                            {
+                              "chunkId": "47d311c6d8b54e929734587a3f26f580#1",
+                              "docId": "47d311c6d8b54e929734587a3f26f580",
+                              "docTitle": "Wave115 image-only raster.pdf",
+                              "text": "The amber lighthouse is ready.",
+                              "page": 2
+                            }
+                          ]
+                        },
+                        "state": "completed",
+                        "eventMessages": [],
+                        "arguments": {
+                          "input": {
+                            "query": "lighthouse"
+                          }
+                        }
+                      },
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-1",
+                        "reasoning": "",
+                        "message": "Wave120 first conversation verified source page 2."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T04:16:47.463Z",
+                "chatUid": "ccab1455-629c-4ee6-bdb7-59540ddded7d"
+              }
+            ]
+          },
+          "secondInitial": {
+            "thread": {
+              "threadId": "be4f29d3-f97e-4729-986b-5c82d7254e2c",
+              "scopeKey": "dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6",
+              "label": "Wave120 second conversation: remember th\u2026",
+              "version": 1,
+              "nextOrder": 2,
+              "createdAtEpochMs": 1796530609076,
+              "updatedAtEpochMs": 1796530609076,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796530609025-3",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave120 second conversation: remember the copper telescope."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T04:16:49.025Z",
+                "chatUid": "be4f29d3-f97e-4729-986b-5c82d7254e2c"
+              },
+              {
+                "id": "local-1796530609025-2",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave120 second conversation remembers the copper telescope."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-0",
+                        "reasoning": "",
+                        "message": "Wave120 second conversation remembers the copper telescope."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T04:16:49.025Z",
+                "chatUid": "be4f29d3-f97e-4729-986b-5c82d7254e2c"
+              }
+            ]
+          },
+          "secondCommitted": {
+            "thread": {
+              "threadId": "be4f29d3-f97e-4729-986b-5c82d7254e2c",
+              "scopeKey": "dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6",
+              "label": "Wave120 second conversation: remember th\u2026",
+              "version": 1,
+              "nextOrder": 2,
+              "createdAtEpochMs": 1796530609076,
+              "updatedAtEpochMs": 1796530609076,
+              "deleted": false,
+              "attachedBoardId": null
+            },
+            "messages": [
+              {
+                "id": "local-1796530609025-3",
+                "role": "user",
+                "content": {
+                  "markdown": "Wave120 second conversation: remember the copper telescope."
+                },
+                "properties": {},
+                "createdAt": "2026-12-06T04:16:49.025Z",
+                "chatUid": "be4f29d3-f97e-4729-986b-5c82d7254e2c"
+              },
+              {
+                "id": "local-1796530609025-2",
+                "role": "assistant",
+                "content": {
+                  "markdown": "Wave120 second conversation remembers the copper telescope."
+                },
+                "properties": {
+                  "reasoning": {
+                    "type": "reasoning",
+                    "reasoning": [
+                      {
+                        "type": "reasoning_step",
+                        "id": "text-0",
+                        "reasoning": "",
+                        "message": "Wave120 second conversation remembers the copper telescope."
+                      }
+                    ]
+                  }
+                },
+                "createdAt": "2026-12-06T04:16:49.025Z",
+                "chatUid": "be4f29d3-f97e-4729-986b-5c82d7254e2c"
+              }
+            ]
+          },
+          "writes": [
+            {
+              "path": "/patchboard-private/api/assistant/threads/mutate",
+              "body": {
+                "threadId": "fc5583e4-4e47-4001-941d-b5607156cd6c",
+                "expectedVersion": 1,
+                "requestId": "7defad24-57da-40fc-b09c-8d8dea4755de",
+                "change": {
+                  "kind": "merge",
+                  "messages": [
+                    {
+                      "id": "18f11974-dd73-499f-a159-1a7dc2bef710",
+                      "role": "user",
+                      "createdAt": "2026-12-06T04:16:55.268Z",
+                      "content": {
+                        "markdown": "Wave120 follow-up: remember our compass."
+                      },
+                      "properties": {
+                        "context": {
+                          "type": "text",
+                          "text": "{\"board_id\":\"dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6\",\"board_title\":\"Wave120 three private conversations\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave120 three private conversations\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                        }
+                      },
+                      "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                    },
+                    {
+                      "id": "f208a59b-36bb-4ecf-b83d-1e7977296852",
+                      "role": "assistant",
+                      "createdAt": "2026-12-06T04:16:55.268Z",
+                      "content": {
+                        "markdown": ""
+                      },
+                      "properties": {},
+                      "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                    }
+                  ]
+                }
+              },
+              "account": "e06e2523-324c-4585-974e-b5fc351d9f74"
+            },
+            {
+              "path": "/patchboard-private/api/assistant/threads/mutate",
+              "body": {
+                "threadId": "fc5583e4-4e47-4001-941d-b5607156cd6c",
+                "expectedVersion": 2,
+                "requestId": "95a752f1-19d3-46dd-b87c-bf91f74997c9",
+                "change": {
+                  "kind": "merge",
+                  "messages": [
+                    {
+                      "id": "18f11974-dd73-499f-a159-1a7dc2bef710",
+                      "role": "user",
+                      "createdAt": "2026-12-06T04:16:55.268Z",
+                      "content": {
+                        "markdown": "Wave120 follow-up: remember our compass."
+                      },
+                      "properties": {
+                        "context": {
+                          "type": "text",
+                          "text": "{\"board_id\":\"dbd2bdf0-ba21-42df-99c6-ab2566d8d5e6\",\"board_title\":\"Wave120 three private conversations\",\"current_folder\":null,\"active_page\":null,\"selected_entity_ids\":[],\"board_snapshot\":\"Board snapshot (point-in-time \u2014 re-check with tools before acting on it):\\n- Title: Wave120 three private conversations\\n- 1 node: 1 document \u2014 all at root (flat)\\n- Nodes: Wave115 image-only raster.pdf\"}"
+                        }
+                      },
+                      "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                    },
+                    {
+                      "id": "f208a59b-36bb-4ecf-b83d-1e7977296852",
+                      "role": "assistant",
+                      "createdAt": "2026-12-06T04:16:55.268Z",
+                      "content": {
+                        "markdown": "Wave120 third conversation continuity confirmed."
+                      },
+                      "properties": {},
+                      "chatUid": "fc5583e4-4e47-4001-941d-b5607156cd6c"
+                    }
+                  ]
+                }
+              },
+              "account": "e06e2523-324c-4585-974e-b5fc351d9f74"
+            }
+          ],
+          "independent": {
+            "independentPasskeyLogin": true,
+            "independentReadback": true,
+            "independentReload": true,
+            "foreignViewerBoardAccess": true,
+            "foreignThreadListEmpty": true,
+            "perThread": [
+              {
+                "threadId": "ccab1455-629c-4ee6-bdb7-59540ddded7d",
+                "version": 1,
+                "ownerReadback": true,
+                "ownerReload": true,
+                "foreignThreadStatus": 404,
+                "foreignFullPageDenied": true,
+                "messageIds": [
+                  "local-1796530607463-1",
+                  "local-1796530607463-0"
+                ]
+              },
+              {
+                "threadId": "be4f29d3-f97e-4729-986b-5c82d7254e2c",
+                "version": 1,
+                "ownerReadback": true,
+                "ownerReload": true,
+                "foreignThreadStatus": 404,
+                "foreignFullPageDenied": true,
+                "messageIds": [
+                  "local-1796530609025-3",
+                  "local-1796530609025-2"
+                ]
+              },
+              {
+                "threadId": "fc5583e4-4e47-4001-941d-b5607156cd6c",
+                "version": 3,
+                "ownerReadback": true,
+                "ownerReload": true,
+                "foreignThreadStatus": 404,
+                "foreignFullPageDenied": true,
+                "messageIds": [
+                  "local-1796530609758-5",
+                  "local-1796530609758-4",
+                  "18f11974-dd73-499f-a159-1a7dc2bef710",
+                  "f208a59b-36bb-4ecf-b83d-1e7977296852"
+                ]
+              }
+            ]
+          },
+          "lostResponseAfterCommit": true,
+          "exactReplay": true,
+          "readOnlyFinalVerification": true,
+          "profileRestart": true,
+          "oneBoard": true,
+          "oneDocument": true,
+          "threePrivateThreads": true,
+          "firstTwoThreadsUnchanged": true,
+          "localPages": 2,
+          "controlledUpstream": true,
+          "liveProvider": false,
+          "localTranscriptRetained": true,
+          "followUpUsesOriginalThread": true,
+          "modelReceivedOriginalHistory": true,
+          "sourceRowsUnchanged": true
+        }
+      }
+    }
+  ],
+  "liveOCRExecuted": false,
+  "mistralKeysPresent": false,
+  "liveTavilyExecuted": false,
+  "mainAtEvidenceCapture": "e4192560ba489b8cb325103ac8f71c61aa212ce0",
+  "releaseQueueAtEvidenceCapture": [
+    {
+      "baseRefName": "main",
+      "headRefOid": "8825ba35141182703fef923750adf51d8ab32d0b",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 241,
+      "state": "OPEN",
+      "passed": 64,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "feat/wave115-local-configured-search",
+      "headRefOid": "0d8b1fee7c53e21e851255e4fc7b6430b7458558",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 242,
+      "state": "OPEN",
+      "passed": 13,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "feat/wave116-local-pdf-folder-pair",
+      "headRefOid": "0878d7781b3baf8e3d8e62041aad35ad8bdd9891",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 243,
+      "state": "OPEN",
+      "passed": 1,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "feat/wave117-paged-pdf-adoption",
+      "headRefOid": "95f9476f912fedeb4365b845c91fa23ae79fd260",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 244,
+      "state": "OPEN",
+      "passed": 1,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "feat/wave118-private-transcript-adoption",
+      "headRefOid": "18ac23f8af0439c05f8f8c82016c33fa317678d1",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 245,
+      "state": "OPEN",
+      "passed": 1,
+      "total": 72,
+      "failures": 0
+    }
+  ]
+}

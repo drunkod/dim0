@@ -45,7 +45,7 @@ import { buildBoardSnapshot, readRecentOps, renderBoardSnapshot } from "./board-
 import { wrapWithMessageContext } from "./message-context"
 import { useJazzLocalAgentMode } from "./jazz-local-agent-mode"
 import { jazzPublicModelCatalog } from "../jazz/jazz-model-catalog"
-import { prepareDeviceLocalSearchTurn } from "./device-local-search-relay"
+import { prepareDeviceLocalWebTurn } from "./device-local-search-relay"
 import { isCurrentJazzLocalPath } from "./jazz-local-agent-mode"
 import { acquireLocalBoardWriter } from "@/features/board/persist/local/local-writer-fence"
 
@@ -294,21 +294,23 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
       let turnErrored = false
       let closeLocalSearch: (()=>void)|undefined
       let stopOriginWatch: (()=>void)|undefined
-      let localConfiguredSearch: Awaited<ReturnType<typeof prepareDeviceLocalSearchTurn>> = null
+      let localConfiguredWeb: Awaited<ReturnType<typeof prepareDeviceLocalWebTurn>> = null
+      let originInvalidated=false
+      const sameOrigin=()=>{
+        const messages=useLocalMessagesStore.getState()
+        return isCurrentJazzLocalPath()&&useBoardAppStore.getState().boardId===boardId&&
+          getCanvasStoreRef()===store&&messages.boardId===boardId&&messages.chatUid===chatUid&&
+          messages.messages.at(-1)?.id===assistantId
+      }
+      const originCurrent=()=>!localJazz||!originInvalidated&&sameOrigin()
       try {
-        if(localJazz&&searchEngine==="tavily"){
-          let invalidated=false
-          const current=()=>{
-            const messages=useLocalMessagesStore.getState()
-            return isCurrentJazzLocalPath()&&useBoardAppStore.getState().boardId===boardId&&
-              getCanvasStoreRef()===store&&messages.boardId===boardId&&messages.chatUid===chatUid&&
-              messages.messages.at(-1)?.id===assistantId&&messages.messages.at(-1)?.streaming===true
-          }
-          const watch=()=>{if(!current())invalidated=true}
+        if(localJazz){
+          const watch=()=>{if(!sameOrigin())originInvalidated=true}
           const offBoard=useBoardAppStore.subscribe(watch),offChat=useLocalMessagesStore.subscribe(watch)
-          stopOriginWatch=()=>{invalidated=true;offBoard();offChat()}
-          localConfiguredSearch=await prepareDeviceLocalSearchTurn({boardId,conversationId:chatUid,runId,active:()=>!invalidated&&current()})
-          closeLocalSearch=localConfiguredSearch?.close
+          stopOriginWatch=()=>{offBoard();offChat()}
+          localConfiguredWeb=await prepareDeviceLocalWebTurn({boardId,conversationId:chatUid,runId,active:()=>originCurrent()&&
+            useLocalMessagesStore.getState().messages.at(-1)?.streaming===true},searchEngine==="tavily")
+          closeLocalSearch=localConfiguredWeb?.close
         }
         const system = planSystemPrompt(new Date().toLocaleString())
         // Multimodal board context (flagged, off by default): a PNG of the current
@@ -401,9 +403,9 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
         }
         const tools = [
           ...AGENT_TOOLS,
-          ...(localConfiguredSearch ? [localConfiguredSearch.tool] : webSearch ? [makeWebSearchTool(webSearch)] : []),
+          ...(localConfiguredWeb?.search ? [localConfiguredWeb.search] : webSearch ? [makeWebSearchTool(webSearch)] : []),
           ...(code ? [makeCodeInterpreterTool(code)] : []),
-          ...(fetchUrl ? [makeFetchTool(fetchUrl)] : []),
+          ...(localConfiguredWeb?.fetch ? [localConfiguredWeb.fetch] : fetchUrl ? [makeFetchTool(fetchUrl)] : []),
           ...(hasDocs && docIndex ? [makeDocSearchTool(docIndex)] : []),
         ]
         // When documents are attached, steer grounding + citation-by-title (titles
@@ -443,6 +445,7 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
           sessions: new Map<string, HeadlessMutator>(),
         }
         for await (const ev of runAgent({ system: systemWithDocs, userMessage: userMessageForAgent, history, tools, llm, ctx, images })) {
+          if(!originCurrent())break
           // Streaming yields cumulative assistant_text / reasoning per token —
           // replace the previous snapshot in place instead of appending one event
           // per token. (assistant_text renders live; reasoning is shown at turn-end.)
@@ -495,6 +498,7 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
         // Release every off-scene session cached this turn (writes are already
         // recorded + pumped; this just detaches the throwaway stores' subscriptions).
         for (const session of ctx.sessions.values()) session.dispose()
+        if(!originCurrent())return
         render(false)
         // Post-turn arrange (frontend analog of backend rearrange_created_notes).
         // Only auto-placed notes — pinned (near/explicit) ones keep their spot.
@@ -519,39 +523,46 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
           ? "⚠️ You've reached your daily AI limit. Upgrade your plan, or add your own API key in settings to keep going."
           : `⚠️ Agent error: ${e instanceof Error ? e.message : String(e)}`
         events.push({ type: "assistant_text", text })
-        render(false)
+        if(originCurrent())render(false)
       } finally {
         closeLocalSearch?.()
         stopOriginWatch?.()
-        await persist(label)
-        const { chatUid: savedUid, messages } = useLocalMessagesStore.getState()
-        agentLog.turnDone(savedUid, messages.length)
-        // Back up the finished transcript to the server (Phase 2 cross-device),
-        // mirroring the local persist. Fire-and-forget and gated on sign-in: a
-        // failed or unauthenticated backup must never surface as a turn error.
-        if (syncTranscript && signedIn && savedUid) {
-          void putChatTranscript(savedUid, boardId, messages, label).catch((e) =>
-            agentLog.error("putChatTranscript", e),
-          )
+        // A replaced local chat must not receive the old turn or be persisted
+        // under the old label. Its existing durable transcript remains intact.
+        if(originCurrent()){
+          // Snapshot the completed origin before the asynchronous save.
+          // A subsequent chat selection must not supply a different thread
+          // to the old turn's logging, board derives or rolling summary.
+          const { chatUid: savedUid, messages } = useLocalMessagesStore.getState()
+          await persist(label)
+          agentLog.turnDone(savedUid, messages.length)
+          // Back up the finished transcript to the server (Phase 2 cross-device),
+          // mirroring the local persist. Fire-and-forget and gated on sign-in: a
+          // failed or unauthenticated backup must never surface as a turn error.
+          if (syncTranscript && signedIn && savedUid) {
+            void putChatTranscript(savedUid, boardId, messages, label).catch((e) =>
+              agentLog.error("putChatTranscript", e),
+            )
+          }
+          // Mark everything up to now (incl. the agent's own writes this turn) as
+          // "seen", so next turn's snapshot reports only what the USER changed. Runs
+          // FIRST because it flushes the board's debounced writes — the turn-end
+          // derives below then read a fresh oplog (not a stale tail). Awaited: the
+          // cursor must commit before the callback resolves, so a fast back-to-back
+          // prompt can't read the stale cursor and re-report the agent's own writes.
+          await advanceBoardSnapshotCursor(boardId).catch((e) => agentLog.error("advanceBoardSnapshotCursor", e))
+          // Turn-end derives (Phase 4), fire-and-forget — never block the reply, each
+          // internally gated + best-effort. Reuse the turn's client (same runId).
+          // Auto-label THEN purpose derive are chained (not parallel): both do a
+          // read-modify-write on the same `boards` row, so running them concurrently
+          // would let one's put clobber the other's field (title vs context).
+          void maybeAutoLabelBoard(boardId, messages, llm)
+            .then(() => maybeDeriveBoardPurpose(boardId, store, rootId, llm))
+            .catch((e) => agentLog.error("boardDerive", e))
+          // Skip the conversation summary on a failed turn — its transcript ends in a
+          // transient error line that must not enter the durable rolling summary.
+          if (savedUid && !turnErrored) void maybeRefreshConversationContext(savedUid, messages, llm)
         }
-        // Mark everything up to now (incl. the agent's own writes this turn) as
-        // "seen", so next turn's snapshot reports only what the USER changed. Runs
-        // FIRST because it flushes the board's debounced writes — the turn-end
-        // derives below then read a fresh oplog (not a stale tail). Awaited: the
-        // cursor must commit before the callback resolves, so a fast back-to-back
-        // prompt can't read the stale cursor and re-report the agent's own writes.
-        await advanceBoardSnapshotCursor(boardId).catch((e) => agentLog.error("advanceBoardSnapshotCursor", e))
-        // Turn-end derives (Phase 4), fire-and-forget — never block the reply, each
-        // internally gated + best-effort. Reuse the turn's client (same runId).
-        // Auto-label THEN purpose derive are chained (not parallel): both do a
-        // read-modify-write on the same `boards` row, so running them concurrently
-        // would let one's put clobber the other's field (title vs context).
-        void maybeAutoLabelBoard(boardId, messages, llm)
-          .then(() => maybeDeriveBoardPurpose(boardId, store, rootId, llm))
-          .catch((e) => agentLog.error("boardDerive", e))
-        // Skip the conversation summary on a failed turn — its transcript ends in a
-        // transient error line that must not enter the durable rolling summary.
-        if (savedUid && !turnErrored) void maybeRefreshConversationContext(savedUid, messages, llm)
       }
       }
       // A local turn can outlive its mounted canvas. Hold the same shared

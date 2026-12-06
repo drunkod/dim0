@@ -1,0 +1,21 @@
+{
+  "task_id": "wave120-08",
+  "base_revision": "18ac23f8af0439c05f8f8c82016c33fa317678d1",
+  "files": [
+    {
+      "path": "webui/src/features/board/persist/local/adoption-transcript.ts",
+      "operation": "replace",
+      "baseline_sha256": "15cccd8c4b0bf1fe0cb85d4022c38f3d5c9c0783348d3f5cb807150eea541f77",
+      "expected_sha256": "f9b1cdb021d0e80d3e34daad4e92d8145cec884c67747aee2b2fb29cb0a42ead",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/persist/local/adoption-transcript.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "98a7419cf63ac473368dc528aa117d1c82f61a3ccdb5f5fbe6c41688806f07c0",
+      "expected_sha256": "223ef032e12963fef647e0cdefe4234ab81c8ae60d0c5d53ed19157666359419",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

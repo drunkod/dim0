@@ -31,7 +31,7 @@ import {documentParserCapabilities,parseConfiguredDocument,readBoundedPdf,Docume
 import {localDocumentParserRequest} from "./assistant-local-document-parser-route.ts";
 import { checkAccess, canvasPageQuery, queryCanvasEntityPage } from "./canvas-entity-service.ts";
 import { webServiceCapabilities, searchConfiguredWeb, fetchConfiguredWeb, previewConfiguredWeb, WebServiceError } from "./assistant-web-services.ts";
-import {localConfiguredSearchAvailable,localConfiguredSearchFence} from "./assistant-local-search-policy.ts";
+import {localConfiguredSearchAvailable,localConfiguredFetchAvailable,localConfiguredSearchFence} from "./assistant-local-search-policy.ts";
 import { readBoardVisibility,setBoardVisibility,readNativeBoardContext,readNativeCanvasSnapshot } from "./board-visibility.ts";
 import { readBoardTitle, renameBoardTitle, BoardTitleConflict } from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
@@ -185,15 +185,19 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
   const localSearch=request.headers.has("x-device-local-search");
   if(localSearch&&pathname.startsWith("/patchboard-private/api/assistant-web/")){
     const capability=pathname==="/patchboard-private/api/assistant-web/capabilities"&&request.method==="GET";
-    const execution=pathname==="/patchboard-private/api/assistant-web/search"&&request.method==="POST";
+    const search=pathname==="/patchboard-private/api/assistant-web/search"&&request.method==="POST";
+    const extract=pathname==="/patchboard-private/api/assistant-web/fetch"&&request.method==="POST";
+    const execution=search||extract;
     if(!capability&&!execution)return json({error:"LOCAL_SEARCH_UNSUPPORTED"},400);
     const rejected=localConfiguredSearchFence(request,{subjectId:session.user.id,accountId:await jazzAccountFor(session.user.id)},execution);
     if(rejected)return json({error:rejected===403?"ACCOUNT_CHANGED":"INVALID_LOCAL_SEARCH_REQUEST"},rejected);
     if(capability){
       const available=localConfiguredSearchAvailable();
-      return json({search:available?["tavily"]:[],fetch:false,preview:false,localSearch:available});
+      const fetchAvailable=localConfiguredFetchAvailable();
+      return json({search:available?["tavily"]:[],fetch:fetchAvailable,preview:false,localSearch:available,...(fetchAvailable?{localFetch:true}:{})});
     }
-    if(!localConfiguredSearchAvailable())return json({error:"LOCAL_SEARCH_UNAVAILABLE"},503);
+    if(search&&!localConfiguredSearchAvailable())return json({error:"LOCAL_SEARCH_UNAVAILABLE"},503);
+    if(extract&&!localConfiguredFetchAvailable())return json({error:"LOCAL_FETCH_UNAVAILABLE"},503);
   }
   if (pathname === "/patchboard-private/api/assistant-web/capabilities" && request.method === "GET")
     return json(webServiceCapabilities());

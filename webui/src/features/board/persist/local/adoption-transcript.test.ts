@@ -51,13 +51,11 @@ for(const {label,make} of engineCases)describe("Wave118 transcript adoption "+la
     expect(changed.map(m=>m.id)).toEqual(append.map(m=>m.id))
     expect(await f.p.captureForAdoption()).toMatchObject({transcript:{messages:append.map(({streaming,...m})=>{void streaming;return{...m,chatUid:threadId}})}})
   })
-  it("rejects three, streaming, incomplete, untrusted or corrupt conversations and preserves local source",async()=>{
+  it("rejects unsupported, streaming, incomplete, untrusted or corrupt conversations and preserves local source",async()=>{
     const other=crypto.randomUUID()
-    const third=crypto.randomUUID()
-    await f.repo.saveTranscript(other,f.board.id,messages.map(m=>({...m,chatUid:other})))
-    await f.repo.saveTranscript(third,f.board.id,messages.map(m=>({...m,chatUid:third})))
+    await f.repo.saveTranscript(other,f.board.id,[{...messages[0],chatUid:other}])
     await expect(f.p.captureForAdoption()).rejects.toThrow("transcripts")
-    await f.repo.deleteChat(other);await f.repo.deleteChat(third)
+    await f.repo.deleteChat(other)
     const invalid=[
       [{...messages[0]}, {...messages[1],streaming:true}],
       [messages[0]],
@@ -167,6 +165,56 @@ it("Wave119 real IndexedDB reopen retains the exact UUID-sorted pair and its ori
     const p=new BoardPersistence(f.board.id,{engine:reopened}),again=await p.captureForAdoption(),repo=new ChatRepo(reopened)
     expect(JSON.stringify(again.transcript)).toBe(JSON.stringify(captured.transcript))
     expect(await Promise.all([repo.getMessages(lowerSource),repo.getMessages(sourceChatId)])).toEqual(original)
+    p.close()
+  }finally{reopened.close()}
+})
+
+const upper="f6dff07d-51d9-4c93-b192-1196e8688098",upperSource=upper.replace(/-/g,"")
+const upperMessages=messages.map((m,i)=>({...m,chatUid:upperSource,content:{markdown:i===0?"Third conversation question":"Third conversation answer"},properties:{}}))
+for(const {label,make} of engineCases)describe("Wave120 full transcript batch "+label,()=>{
+  let engine:StorageEngine,f:Awaited<ReturnType<typeof setup>>
+  beforeEach(async()=>{engine=await make();f=await setup(engine);await addLower(f);await f.repo.saveTranscript(upperSource,f.board.id,upperMessages,"Third",3000)})
+  afterEach(()=>{f.p.close();engine.close()})
+  it("captures three in normalized order; late append to last blocks cutover and preserves all original rows",async()=>{
+    const capture=await f.p.captureForAdoption(),all=adoptionTranscripts(capture.transcript)
+    expect(all.map(t=>t.threadId)).toEqual([lower,threadId,upper])
+    expect(adoptionTranscriptVerification(capture.transcript)).toEqual({threadIds:[lower,threadId,upper]})
+    expect(parseAdoptionTranscriptCapture(capture.transcript)).toEqual(capture.transcript)
+    const changed=[...upperMessages,...append.slice(2).map(m=>({...m,chatUid:upperSource}))]
+    await f.repo.saveTranscript(upperSource,f.board.id,changed,"Third",4000)
+    const before=await Promise.all([lowerSource,sourceChatId,upperSource].map(id=>f.repo.getMessages(id)))
+    await expect(f.reg.markJazzAdopted(f.board.id,{actorId:"owner",title:f.board.title,expectedSeq:capture.seq,expectedDocuments:[],expectedTranscript:capture.transcript})).rejects.toThrow("transcripts changed")
+    expect(await f.reg.getBoard(f.board.id)).toMatchObject({kind:"local-only"})
+    expect(await Promise.all([lowerSource,sourceChatId,upperSource].map(id=>f.repo.getMessages(id)))).toEqual(before)
+    expect(before.map(m=>m.length)).toEqual([2,2,4])
+    const final=await f.p.captureForAdoption()
+    await expect(f.reg.markJazzAdopted(f.board.id,{actorId:"owner",title:f.board.title,expectedSeq:final.seq,expectedDocuments:[],expectedTranscript:final.transcript})).resolves.toMatchObject({kind:"synced"})
+    expect(await Promise.all([lowerSource,sourceChatId,upperSource].map(id=>f.repo.getMessages(id)))).toEqual(before)
+  })
+  it("admits 250 two-message conversations but rejects 251 and third-thread alias or overflow",async()=>{
+    const one=adoptionTranscripts((await f.p.captureForAdoption()).transcript)[0]
+    const create=(i:number)=>{
+      const id="a6dff07d-51d9-4c93-b192-"+i.toString(16).padStart(12,"0")
+      return {...one,threadId:id,sourceChatId:id.replace(/-/g,""),messages:one.messages.map(m=>({...m,chatUid:id}))}
+    }
+    const rows=Array.from({length:250},(_,i)=>create(i))
+    expect(adoptionTranscripts(parseAdoptionTranscriptCapture(rows))).toHaveLength(250)
+    expect(()=>parseAdoptionTranscriptCapture([...rows,create(250)])).toThrow()
+    expect(()=>parseAdoptionTranscriptCapture([...rows.slice(0,249),{...rows[249],messages:[...rows[249].messages,...rows[249].messages.map((m,i)=>({...m,id:"local-1800000000002-"+i}))]}])).toThrow()
+    expect(()=>parseAdoptionTranscriptCapture([rows[0],rows[1],rows[1]])).toThrow()
+  })
+})
+it("Wave120 actual IndexedDB reopen retains all three transcripts",async()=>{
+  const name="wave120-transcript-"+crypto.randomUUID(),engine=await IndexedDbEngine.open(name)
+  const f=await setup(engine);await addLower(f);await f.repo.saveTranscript(upperSource,f.board.id,upperMessages,"Third",3000)
+  const captured=await f.p.captureForAdoption()
+  f.p.close();engine.close()
+  const reopened=await IndexedDbEngine.open(name)
+  try{
+    const p=new BoardPersistence(f.board.id,{engine:reopened})
+    const again=await p.captureForAdoption()
+    expect(JSON.stringify(again.transcript)).toBe(JSON.stringify(captured.transcript))
+    expect(adoptionTranscripts(again.transcript).map(t=>t.threadId)).toEqual([lower,threadId,upper])
     p.close()
   }finally{reopened.close()}
 })

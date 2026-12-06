@@ -137,6 +137,9 @@ import {wave117PagedPdfAdoptionProof} from "./helpers/wave117-paged-pdf-adoption
 import {wave118TranscriptAuthority} from "./helpers/wave118-transcript-authority.mjs";
 import {wave119TwoConversationAdoptionProof} from "./helpers/wave119-two-conversation-adoption-proof.mjs";
 import {wave119TranscriptAuthority} from "./helpers/wave119-transcript-authority.mjs";
+import {wave120LocalFetchProof} from "./helpers/wave120-local-fetch-proof.mjs";
+import {wave120ThreeConversationAdoptionProof} from "./helpers/wave120-three-conversation-adoption-proof.mjs";
+import {wave120TranscriptAuthority} from "./helpers/wave120-transcript-authority.mjs";
 import {folderPairTripleProof} from "./helpers/wave116-folder-pair-triple-proof.mjs";
 import {wave111OcrReadinessProof} from "./helpers/wave111-ocr-readiness-proof.mjs";
 import {folderCaptionResizeProof} from "./helpers/wave111-folder-caption-resize-proof.mjs";
@@ -221,7 +224,8 @@ const wave98All=process.argv.includes("--wave98-closeout");
 const wave98Triple=wave98All||process.argv.includes("--wave98-triple");
 const wave98Code=wave98All||process.argv.includes("--wave98-code-result");
 const wave98=wave98Triple||wave98Code;
-const wave119=process.argv.includes("--wave119-two-conversation-adoption");
+const wave120=process.argv.includes("--wave120-local-fetch-transcript-batch");
+const wave119=wave120||process.argv.includes("--wave119-two-conversation-adoption");
 const wave118=wave119||process.argv.includes("--wave118-private-transcript-adoption");
 const wave117=wave118||process.argv.includes("--wave117-paged-pdf-adoption");
 const wave116=process.argv.includes("--wave116-local-pdf-folder-pair");
@@ -308,7 +312,7 @@ const hostname=typedAssistant?"localhost":"dim0-persistent.localhost",origin=(ty
 let legacyPort=await freePort();while([uiPort,backendPort,tlsPort].includes(legacyPort))legacyPort=await freePort();
 const legacyOrigin="http://127.0.0.1:"+legacyPort;
 const audit=wave110Audit||wave111||wave113||wave114||wave115||wave116||wave117?legacyAuthorityAudit({origin,legacyOrigin,phase:()=>stage,
-  ...(wave117?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads","POST assistant/threads"]}:wave116?{requiredRoutes:["POST boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser","POST canvas/format","POST canvas/patch"]}:wave115?{requiredRoutes:["POST boards","GET canvas","GET assistant-web","POST assistant-web"]}:wave114?{requiredRoutes:["POST boards","GET canvas","POST canvas/format","POST canvas/patch"]}:wave113?{requiredRoutes:["POST boards","GET canvas","POST assistant/threads","GET assistant/threads","GET assistant-code","POST assistant-code"]}:wave111?{requiredRoutes:["POST boards","GET canvas","GET document-parser","POST document-parser","POST canvas/write-document","POST canvas/doc-search","POST canvas/delete","POST assistant/threads","GET assistant/threads","POST canvas/format","POST canvas/patch"]}:{})}):null;
+  ...(wave120?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-web","POST assistant-web","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads","POST assistant/threads"]}:wave117?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads","POST assistant/threads"]}:wave116?{requiredRoutes:["POST boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser","POST canvas/format","POST canvas/patch"]}:wave115?{requiredRoutes:["POST boards","GET canvas","GET assistant-web","POST assistant-web"]}:wave114?{requiredRoutes:["POST boards","GET canvas","POST canvas/format","POST canvas/patch"]}:wave113?{requiredRoutes:["POST boards","GET canvas","POST assistant/threads","GET assistant/threads","GET assistant-code","POST assistant-code"]}:wave111?{requiredRoutes:["POST boards","GET canvas","GET document-parser","POST document-parser","POST canvas/write-document","POST canvas/doc-search","POST canvas/delete","POST assistant/threads","GET assistant/threads","POST canvas/format","POST canvas/patch"]}:{})}):null;
 const host=new URL(origin).host,cert=join(root,"fixture-cert.pem"),key=join(root,"fixture-key.pem");
 execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN="+hostname,
   "-addext","subjectAltName=DNS:"+hostname,"-keyout",key,"-out",cert],{stdio:"ignore"});
@@ -340,8 +344,9 @@ if(wave110||wave111||wave113||wave114||wave115||wave116||wave117){
   if(wave113)for(const key of Object.keys(env))if(/DAYTONA/i.test(key))delete env[key];
 }
 delete env.SASH_AI_LOCAL_TAVILY_SEARCH;
+delete env.SASH_AI_LOCAL_TAVILY_FETCH;
 delete env.SASH_AI_LOCAL_MISTRAL_OCR;
-if(wave115){delete env.SASH_AI_MISTRAL_OCR_KEY;for(const key of ["LINKUP_API_KEY","TAVILY_API_KEY","PERPLEXITY_API_KEY","EXA_API_KEY"])delete env[key]}
+if(wave115||wave120){delete env.SASH_AI_MISTRAL_OCR_KEY;for(const key of ["LINKUP_API_KEY","TAVILY_API_KEY","PERPLEXITY_API_KEY","EXA_API_KEY"])delete env[key]}
 Object.assign(env,{CI:"1",PATCHBOARD_PRIVATE_ROOT:storeRoot,PATCHBOARD_PRIVATE_DEV:typedAssistant?"1":"0",PATCHBOARD_PRIVATE_ORIGIN:origin,
   PATCHBOARD_PRIVATE_PORT:String(backendPort),PATCHBOARD_OAUTH_CI_RESTART:typedAssistant?"1":"0",PATCHBOARD_QA_TYPED_RECORD:typedAssistant?"1":"0",PATCHBOARD_QA_HTTPS_TEXT_TABLE:"0",PATCHBOARD_PERSISTENT_TEXT_CATALOG:"0",PATCHBOARD_PERSISTENT_FILTERED_SHARING:"0",PATCHBOARD_PERSISTENT_MCP_TABLE_CREATE:"0",PATCHBOARD_PERSISTENT_NATIVE_ROW_EDITING:"0",PATCHBOARD_ACC051_INFLIGHT_QA:"0",
   PATCHBOARD_PRIVATE_DIM0_ONLY:"1",VITE_DIM0_JAZZ_CANVAS:"1",VITE_DIM0_QA_NATIVE_SAVED_VIEW:"0",VITE_DIM0_QA_NATIVE_CATALOG_READONLY:"0",VITE_DIM0_PERSISTENT_TEXT_CATALOG:"1",VITE_DIM0_PERSISTENT_FILTERED_SHARING:"0",VITE_DIM0_PERSISTENT_NATIVE_ROW_EDITING:rowEditing?"1":"0",...(wave80Observation||wave81Activity||wave94Activity||wave99Activity||wave100Revoke?{VITE_SASHAI_MCP_OBSERVE:"1"}:{}),...(wave81Activity||wave94Activity||wave99Activity||wave100Revoke?{VITE_SASHAI_MCP_ACTIVITY:"1",PATCHBOARD_MCP_OBSERVE:"1"}:{}),DIM0_JAZZ_PUBLIC_HOST:hostname,APP_PORT:String(uiPort),NODE_EXTRA_CA_CERTS:cert});
@@ -396,7 +401,9 @@ function rawBackend(path,requestHost){
 async function startBackend(enabled=backendMode,sharing=sharingMode,mcp=mcpMode){
   backendMode=enabled;sharingMode=sharing;mcpMode=mcp;
   const profile={PATCHBOARD_PRIVATE_ROOT:storeRoot,PATCHBOARD_PERSISTENT_TEXT_CATALOG:enabled,PATCHBOARD_PERSISTENT_FILTERED_SHARING:sharing,PATCHBOARD_PERSISTENT_MCP_TABLE_CREATE:mcp,PATCHBOARD_PERSISTENT_NATIVE_ROW_EDITING:rowEditing&&enabled==="1"?"1":"0"};
-  backend=wave116||wave117
+  backend=wave120
+    ?launch(process.execPath,["--import","tsx","--import","./test/helpers/wave120-web-ocr-preload.mjs","src/private-demo.ts"],join(patchboard,"apps/server"),{...profile,DIM0_WAVE120_WEB_FIXTURE:"1",DIM0_WAVE116_LOCAL_OCR_FIXTURE:"1",SASH_AI_LOCAL_MISTRAL_OCR:"1",SASH_AI_MISTRAL_OCR_KEY:"synthetic-wave116-server",SASH_AI_LOCAL_TAVILY_SEARCH:"1",SASH_AI_LOCAL_TAVILY_FETCH:"1",TAVILY_API_KEY:"synthetic-wave120-server"})
+    :wave116||wave117
     ?launch(process.execPath,["--import","tsx","--import","./test/helpers/wave116-local-ocr-preload.mjs","src/private-demo.ts"],join(patchboard,"apps/server"),{...profile,DIM0_WAVE116_LOCAL_OCR_FIXTURE:"1",SASH_AI_LOCAL_MISTRAL_OCR:"1",SASH_AI_MISTRAL_OCR_KEY:"synthetic-wave116-server"})
     :wave115
     ?launch(process.execPath,["--import","tsx","--import","./test/helpers/wave115-search-preload.mjs","src/private-demo.ts"],join(patchboard,"apps/server"),{...profile,DIM0_WAVE115_SEARCH_FIXTURE:"1",SASH_AI_LOCAL_TAVILY_SEARCH:"1",TAVILY_API_KEY:"synthetic-wave115-server"})
@@ -1674,7 +1681,30 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave119){
+    if(wave120){
+      assert.ok(helium,"Wave120 requires installed Helium");
+      stage="Wave120 local Markdown and model continuity";
+      const local=await wave111LocalDocumentProof({owner,origin,save,markAction:audit.markAction,settingsProof:true});
+      stage="Wave120 configured search and consent-gated extraction";
+      await wave120LocalFetchProof({owner,origin,save,markAction:audit.markAction,...local});
+      stage="Wave120 three retained local conversations";
+      const proof=await wave120ThreeConversationAdoptionProof({owner,viewer:await account("Wave120 independent Viewer"),browser,origin,api,authorize,connect,success,save,
+        restartOwner:()=>restartOwnerProfile(owner),markAction:audit.markAction,attachAudit:audit.attach});
+      stage="Wave120 actual persisted Jazz thread authority";
+      let storeProof;
+      await offline(async db=>{storeProof=await wave120TranscriptAuthority(db,proof)});
+      await save("wave120-jazz-transcript-store-result",storeProof);
+      stage="Wave120 strict authority audit";
+      const report=audit.report(),routes=report.transcriptCanonicalRequests;
+      assert.equal(routes["POST boards/adopt"],2);
+      assert.equal(routes["POST boards/adopt/verify-capture"],1);
+      assert.equal(routes["POST assistant/threads"],undefined);
+      assert.equal(routes["POST assistant/threads/mutate"],2);
+      assert.ok(routes["GET assistant/threads/read"]>0);
+      assert.equal(report.canonicalBrowserRequests["POST assistant-web"],2);
+      await save("wave120-authority-result",{...report,legacyCutoverPassed:report.unexpected.length===0,canonicalThreadStore:storeProof});
+      audit.assertClean();console.log("WAVE120_AUTHORITY_PASS");
+    }else if(wave119){
       assert.ok(helium,"Wave119 requires installed Helium");
       stage="Wave119 two retained local conversations";
       const proof=await wave119TwoConversationAdoptionProof({owner,viewer:await account("Wave119 independent Viewer"),browser,origin,api,authorize,connect,success,save,
