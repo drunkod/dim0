@@ -14,6 +14,10 @@ import { IndexedDbEngine } from "@/features/board/persist/local/indexeddb-engine
 import type { Collection,StorageEngine,Txn } from "@/features/board/persist/local/engine"
 import { jazzAdoptionPayload } from "@/features/board/jazz/jazz-board-adoption"
 import { ingestDocument } from "./ingest-doc"
+import {DocChunkIndex} from "@/features/board/search/doc-index"
+import {rebuildDocIndex} from "@/features/board/search/use-doc-index"
+import {makeDocSearchTool} from "../engine/doc-search"
+import type {ToolContext} from "../engine/types"
 import { ingestCanvasDocument } from "./ingest-canvas-document"
 import {prepareDevicePdfImport,discoverDeviceLocalPdf} from "./device-local-pdf"
 import {currentJazzIdentity} from "@/features/board/jazz/jazz-auth-client"
@@ -180,14 +184,15 @@ for(const {label,make} of engineCases)describe("Wave116 authenticated local PDF 
     expect(headers.get("x-provider-key")).toBeNull()
     await handle.verify()
     const result=await ingestCanvasDocument({...f.input,...parsed,title:file.name,beforeCommit:handle.assertCurrent})
-    // captureWithDocuments is intentionally an adoption-only, single-page
-    // text/Markdown contract. Read the actual local document/chunk collections
-    // and materialized canvas instead; do not broaden the sync contract here.
-    const capture=await f.p.capture()
+    const capture=await f.p.captureWithDocuments()
     expect(await f.local.docs.listDocuments(f.board.id)).toMatchObject([{id:result.docId,title:file.name,pages:2}])
-    expect(await f.local.docs.chunksForDoc(result.docId!)).toMatchObject([{index:0,text:parsedPdf.markdown,docId:result.docId,chunkId:result.docId+"#0"}])
+    const parts=[{index:0,text:firstPage,page:1},{index:1,text:secondPage,page:2}]
+    expect((await f.local.docs.chunksForDoc(result.docId!)).sort((a,b)=>a.index-b.index)).toMatchObject(parts.map(part=>({...part,docId:result.docId,chunkId:result.docId+"#"+part.index})))
     expect(capture.content.nodes.map(node=>node.id)).toEqual([result.docId])
-    await expect(f.p.captureWithDocuments()).rejects.toThrow("Only single-page text or Markdown documents can be synced")
+    expect(capture.documents).toEqual([{id:result.docId,title:file.name,pages:2,chunks:parts}])
+    const index=new DocChunkIndex()
+    await rebuildDocIndex(index,f.board.id)
+    expect(await makeDocSearchTool(index).run({query:"lighthouse"},{} as ToolContext)).toEqual({results:[{chunkId:result.docId+"#1",docId:result.docId,docTitle:file.name,text:secondPage,page:2}]})
   })
   it("stale verified actor and board before dispatch send no PDF bytes",async()=>{
     const handle=await ready()
@@ -234,4 +239,48 @@ for(const {label,make} of engineCases)describe("Wave116 authenticated local PDF 
     expect((await f.p.captureWithDocuments()).documents).toEqual([])
     expect(f.store.getAllNodes()).toHaveLength(0)
   })
+})
+
+it("Wave117 actual IndexedDB restart preserves page-two chunk and replacement removes obsolete page/chunks",async()=>{
+  const name="wave117-page-index-"+crypto.randomUUID(),engine=await IndexedDbEngine.open(name)
+  const f=await prepare(engine)
+  const pdfTitle="Paged.pdf",pageTwo="Unique lighthouse beacon passage",pageThree="Obsolete narwhal specimen"
+  const pageText=["",pageTwo,pageThree]
+  const added=await ingestCanvasDocument({...f.input,title:pdfTitle,markdown:pageText.join("\n\n"),pages:3,page_markdown:pageText})
+  const docId=added.docId!
+  const original=await f.p.captureWithDocuments()
+  expect(original.documents).toEqual([{id:docId,title:pdfTitle,pages:3,chunks:[{index:0,text:pageTwo,page:2},{index:1,text:pageThree,page:3}]}])
+  f.close();engine.close()
+  const reopened=await IndexedDbEngine.open(name)
+  try{
+    const stores=createLocalStores(reopened);vi.mocked(getLocalStores).mockResolvedValue(stores)
+    const p=new BoardPersistence(f.board.id,{engine:reopened})
+    const content=await p.captureWithDocuments()
+    expect(content.documents).toEqual(original.documents)
+    expect(content.content.nodes.map(n=>n.id)).toEqual([docId])
+    const index=new DocChunkIndex(),tool=makeDocSearchTool(index)
+    await rebuildDocIndex(index,f.board.id)
+    expect(await tool.run({query:"lighthouse"},{} as ToolContext)).toEqual({results:[{chunkId:docId+"#0",docId,docTitle:pdfTitle,text:pageTwo,page:2}]})
+    // Malformed page count, text mismatch and empty replacement cannot erase the prior document.
+    await expect(ingestDocument({boardId:f.board.id,title:pdfTitle,pages:2,markdown:pageTwo,page_markdown:[pageTwo],expectedExistingId:docId})).rejects.toThrow("Page text")
+    await expect(ingestDocument({boardId:f.board.id,title:pdfTitle,pages:1,markdown:"different",page_markdown:[pageTwo],expectedExistingId:docId})).rejects.toThrow("Page text")
+    expect(await ingestDocument({boardId:f.board.id,title:pdfTitle,pages:2,markdown:"\n\n",page_markdown:["",""],expectedExistingId:docId})).toMatchObject({docId:null,chunks:0})
+    expect((await p.captureWithDocuments()).documents).toEqual(original.documents)
+    // Use the same persisted atomic import command without creating a second node.
+    const replacement="Replacement sequoia passage"
+    const result=await ingestDocument({boardId:f.board.id,title:pdfTitle,pages:1,markdown:replacement,page_markdown:[replacement],expectedExistingId:docId,
+      commit:(doc,chunks,existingId)=>p.commitDocumentImport(doc,chunks,existingId,null)})
+    expect(result).toEqual({docId,chunks:1,replaced:true})
+    expect((await p.captureWithDocuments()).documents).toEqual([{id:docId,title:pdfTitle,pages:1,chunks:[{index:0,text:replacement,page:1}]}])
+    expect((await p.capture()).content.nodes.map(n=>n.id)).toEqual([docId])
+    await rebuildDocIndex(index,f.board.id)
+    expect(await tool.run({query:"narwhal"},{} as ToolContext)).toEqual({results:[]})
+    expect(await tool.run({query:"lighthouse"},{} as ToolContext)).toEqual({results:[]})
+    expect(await tool.run({query:"sequoia"},{} as ToolContext)).toEqual({results:[{chunkId:docId+"#0",docId,docTitle:pdfTitle,text:replacement,page:1}]})
+    // Historical joined Markdown has no provenance, even if pages is 2.
+    const older=await ingestDocument({boardId:f.board.id,title:"Older.pdf",markdown:"Legacy heliograph",pages:2})
+    await rebuildDocIndex(index,f.board.id)
+    expect(await tool.run({query:"heliograph"},{} as ToolContext)).toEqual({results:[{chunkId:older.docId+"#0",docId:older.docId,docTitle:"Older.pdf",text:"Legacy heliograph"}]})
+    p.close()
+  }finally{reopened.close()}
 })

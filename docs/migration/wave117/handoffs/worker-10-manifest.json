@@ -1,0 +1,14 @@
+{
+  "task_id": "wave117-10",
+  "base_revision": "0d8b1fee7c53e21e851255e4fc7b6430b7458558",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave117-paged-pdf-reader.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "75154798f3007eaffe2ffb569bb6154e7e062824ac6f041d6b9a92104023a13b",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

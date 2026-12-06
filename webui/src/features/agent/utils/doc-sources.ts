@@ -28,7 +28,8 @@ export const extractDocSources = (answer: AgentResponse): DocSource[] => {
     for (const ref of step.output.references) {
       if (!ref.docId) continue
       const existing = byId.get(ref.docId)
-      const passage = ref.text.trim()
+      const text = ref.text.trim()
+      const passage = text&&ref.page!==undefined ? "Page "+ref.page+": "+text : text
       if (existing) {
         if (passage && !existing.passages.includes(passage)) existing.passages.push(passage)
       } else {

@@ -1,0 +1,14 @@
+# Wave 117 exact implementation packet 03
+Pinned base: 0d8b1fee7c53e21e851255e4fc7b6430b7458558. Issue: https://github.com/drunkod/dim0/issues/124
+Contract and acceptance: Propagate optional stored page through rebuildDocIndex, shared BM25 index stored fields, raw doc_search results, structured DocRef and displayed passage labels (Page N: text). Untagged chunks retain identical output and no guessed page; valid bounds 1..30. Keep searchable field text only. Update generated server bundle to match native source; integrator verifies deterministic generator, no new search implementation. Cite exact document title and page only when provided.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/124; https://github.com/drunkod/dim0/pull/242; https://github.com/drunkod/dim0/blob/0d8b1fee/docs/migration/wave116/acceptance.md; integrations/patchboard/apps/server/src/canvas-document.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave117-paged-pdf-adoption/worker-03/expected/webui/src/features/board/search/doc-index.ts webui/src/features/board/search/doc-index.ts
+cp /Users/test/work/wave117-paged-pdf-adoption/worker-03/expected/webui/src/features/board/search/use-doc-index.ts webui/src/features/board/search/use-doc-index.ts
+cp /Users/test/work/wave117-paged-pdf-adoption/worker-03/expected/webui/src/features/agent/types/tool-outputs.ts webui/src/features/agent/types/tool-outputs.ts
+cp /Users/test/work/wave117-paged-pdf-adoption/worker-03/expected/webui/src/features/agent/local/agent-event-to-step.ts webui/src/features/agent/local/agent-event-to-step.ts
+cp /Users/test/work/wave117-paged-pdf-adoption/worker-03/expected/webui/src/features/agent/utils/doc-sources.ts webui/src/features/agent/utils/doc-sources.ts
+cp /Users/test/work/wave117-paged-pdf-adoption/worker-03/expected/webui/src/features/agent/engine/doc-search.ts webui/src/features/agent/engine/doc-search.ts
+cp /Users/test/work/wave117-paged-pdf-adoption/worker-03/expected/webui/src/features/agent/local/use-local-submit-prompt.ts webui/src/features/agent/local/use-local-submit-prompt.ts
+cp /Users/test/work/wave117-paged-pdf-adoption/worker-03/expected/integrations/patchboard/apps/server/src/generated/document-search.mjs integrations/patchboard/apps/server/src/generated/document-search.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

@@ -34,7 +34,7 @@ describe("device-only PDF parser",()=>{
     mocks.native.mockResolvedValueOnce(new Response(JSON.stringify({pages:[{index:0,markdown:"Page one"},{index:1,markdown:"Page two"}]})))
     expect(devicePdfAvailable("synthetic")).toBe(true)
     const parser=resolveParseClient({signedIn:true,byokKey:" synthetic ",deviceLocal:true})
-    expect(await parser?.parse(pdf())).toEqual({markdown:"Page one\n\nPage two",pages:2})
+    expect(await parser?.parse(pdf())).toEqual({markdown:"Page one\n\nPage two",pages:2,page_markdown:["Page one","Page two"]})
     const [url,request]=mocks.native.mock.calls[0] as [string,RequestInit]
     expect(url).toBe("https://api.mistral.ai/v1/ocr")
     expect(new Headers(request.headers).get("Authorization")).toBe("Bearer synthetic")

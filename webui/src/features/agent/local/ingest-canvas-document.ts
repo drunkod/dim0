@@ -13,6 +13,7 @@ export const ingestCanvasDocument = async (opts: {
   title: string
   markdown: string
   pages: number
+  page_markdown?: string[]
   expectedExistingId: string | null
   beforeCommit?: () => void
 }): Promise<IngestResult> => {

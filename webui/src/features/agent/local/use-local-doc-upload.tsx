@@ -85,11 +85,11 @@ export const useLocalDocUpload = (boardId: string): LocalDocUpload => {
       try{
         if(!client||localJazz&&!localImport)throw Error("PDF parsing is unavailable on this device")
         if(!store||scope.boardId!==boardId||!scope.canEdit)throw Error("Board context changed")
-        const {markdown,pages}=await client.parse(file)
+        const {markdown,pages,page_markdown}=await client.parse(file)
         if(localJazz&&(!markdown.trim()||markdown.length>200000||!Number.isInteger(pages)||pages<1||pages>30))
           throw Error("Document must contain readable text and at most 30 pages and 200,000 extracted characters")
         await localImport?.verify()
-        const {docId,chunks,replaced}=await ingestCanvasDocument({store,boardId,rootId:scope.rootId,title:file.name,markdown,pages,expectedExistingId,beforeCommit:localImport?.assertCurrent})
+        const {docId,chunks,replaced}=await ingestCanvasDocument({store,boardId,rootId:scope.rootId,title:file.name,markdown,pages,...(page_markdown===undefined?{}:{page_markdown}),expectedExistingId,beforeCommit:localImport?.assertCurrent})
         toast.dismiss(id)
         if(chunks===0||!docId){toast.error("No readable text found in that PDF.");return}
         toast.success(`${replaced?"Replaced":"Added"} ${file.name} — ${chunks} passages ready to ask about.`)

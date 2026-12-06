@@ -237,6 +237,36 @@ for (const { label, make } of engineCases) describe(`BoardRegistry (${label})`, 
   })
 
 
+  it("Wave117 captures exact PDF pages and rejects a changed page at registry cutover", async () => {
+    const reg=new BoardRegistry({engine}),board=newLocalBoard("Paged document",1000)
+    await reg.createBoard(board)
+    const doc={id:"doc",boardId:board.id,title:"fixture.pdf",pages:3,createdAt:1}
+    const first={chunkId:"doc#0",docId:"doc",boardId:board.id,index:0,text:"Page two",page:2}
+    const second={...first,chunkId:"doc#1",index:1,text:"Page three",page:3}
+    await engine.put("documents",doc)
+    await engine.put("chunks",second);await engine.put("chunks",first)
+    const persistence=new BoardPersistence(board.id,{engine})
+    try{
+      const capture=await persistence.captureWithDocuments()
+      expect(capture.documents).toEqual([{id:"doc",title:"fixture.pdf",pages:3,chunks:[{index:0,text:"Page two",page:2},{index:1,text:"Page three",page:3}]}])
+      const opts={actorId:"acct",title:board.title,expectedSeq:0,expectedDocuments:capture.documents}
+      await engine.put("chunks",{...first,page:1})
+      await expect(reg.markJazzAdopted(board.id,opts)).rejects.toThrow(/documents changed/)
+      expect((await reg.getBoard(board.id))?.kind).toBe("local-only")
+      for(const page of [0,4,1.5,NaN]){
+        await engine.put("chunks",{...first,page})
+        await expect(persistence.captureWithDocuments()).rejects.toThrow(/chunk page/)
+      }
+      await engine.put("chunks",first);await engine.put("chunks",{...second,page:1})
+      await expect(persistence.captureWithDocuments()).rejects.toThrow(/chunk page/)
+      await engine.put("chunks",second)
+      await engine.put("documents",{...doc,pages:31})
+      await expect(persistence.captureWithDocuments()).rejects.toThrow(/bounded PDF/)
+      await engine.put("documents",doc)
+      await expect(reg.markJazzAdopted(board.id,opts)).resolves.toMatchObject({kind:"synced"})
+    }finally{persistence.close()}
+  })
+
   it("view state round-trips and is separate from content", async () => {
     const reg = new BoardRegistry({ engine })
     const board = newLocalBoard("Viewed", 1000)

@@ -11,7 +11,7 @@ import {listAssistantMemory,mutateAssistantMemory,memoryCommandSchema,AssistantM
 import {assistantCodeRequest} from "./assistant-code-route.ts";
 import {assistantManagedModelRequest} from "./assistant-managed-model-route.ts";
 import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoptionImagesSchema,BoardAdoptionConflict} from "./board-adoption.ts";
-import {reconcileBoardAdoptionTail} from "./board-adoption-reconcile.ts";
+import {reconcileBoardAdoptionTail,verifyAdoptedDocumentCapture} from "./board-adoption-reconcile.ts";
 import {folderNestedAdoptionTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {deletePrivateBoard} from "./board-deletion.ts";
 import {jazzBillingRequest} from "./jazz-billing.ts";
@@ -441,7 +441,7 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     }
     // A frozen local snapshot, not an arbitrary account ID, is the adoption command.
     // The local writer fence controls catalogue cutover; Jazz receipts control retries.
-    if(pathname==="/patchboard-private/api/boards/adopt"||pathname==="/patchboard-private/api/boards/adopt/reconcile"){
+    if(pathname==="/patchboard-private/api/boards/adopt"||pathname==="/patchboard-private/api/boards/adopt/reconcile"||pathname==="/patchboard-private/api/boards/adopt/verify-documents"){
       if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
       if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
       const entity=z.object({kind:z.enum(["node","link"]),payload:canvasPayloadSchema}).strict();
@@ -458,6 +458,8 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
         }
         const command=initial.parse(await safeJson(request,2300000));
         if(command.actorId!==accountId)return json({error:"ACCOUNT_SCOPE_CHANGED"},403);
+        if(pathname.endsWith("/verify-documents"))
+          return json(await verifyAdoptedDocumentCapture(db,{...command,actorId:accountId}));
         // Root-only captures retain the existing admission. A bounded asset-free
         // folder and its one ordinary child use the same reconciliation validator.
         // Refuse all other shapes before creating any Jazz board.

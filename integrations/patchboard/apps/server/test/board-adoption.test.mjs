@@ -8,8 +8,8 @@ import { createJazz, sqlite } from "jazz-tools/backend";
 import { app } from "@patchboard/jazz-schema";
 import permissions from "@patchboard/jazz-schema/private.permissions.json" with { type: "json" };
 import { adoptCapturedBoard, BoardAdoptionConflict, prepareBoardAdoptionSnapshot } from "../src/board-adoption.ts";
-import { searchCanvasDocuments } from "../src/canvas-document.ts";
-import { reconcileBoardAdoptionTail } from "../src/board-adoption-reconcile.ts";
+import { searchCanvasDocuments,writeCanvasDocument } from "../src/canvas-document.ts";
+import { reconcileBoardAdoptionTail,verifyAdoptedDocumentCapture } from "../src/board-adoption-reconcile.ts";
 import { readCanvasAsset } from "../src/canvas-assets.ts";
 import { CanvasConflict, CanvasInvalid, CanvasPermissionDenied, listCanvasEntities, updateCanvasEntity } from "../src/canvas-entity-service.ts";
 
@@ -578,4 +578,74 @@ for(const stale of [false,true])test("one folder three children: exact body edit
     assert.deepEqual(await reconcileBoardAdoptionTail(server.db,command),{...result,replayed:true});
     assert.deepEqual(await snapshot(),after);assert.deepEqual(await listCanvasEntities(server.db,boardId,viewer),rows);
   }finally{await server.close();await rm(path,{recursive:true,force:true})}
+});
+
+test("Wave117 paged PDF adoption preserves exact page citations, immutable replay and stale canonical fences",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"jazz-wave117-pdf-adoption-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  let server=await open();
+  const boardId=uid(),actorId=uid(),viewerId=uid(),docId=uid(),ordinary=uid(),title="Scanned evidence.pdf",passage="The amber lighthouse is ready.";
+  const documents=[{id:docId,title,pages:3,chunks:[{index:0,text:passage,page:2},{index:1,text:"Third page context",page:3}]}];
+  const entities=[{kind:"node",payload:note(boardId,ordinary)},{kind:"node",payload:note(boardId,docId,{type:"document",
+    label:{markdown:title},properties:{nodePosition:{type:"position",position:{x:2,y:3}},status:{type:"keyword",value:"completed"}}})}];
+  const input={boardId,actorId,title:"Paged PDF board",requestId:"adopt-paged-pdf",capturedSeq:5,entities,documents};
+  try{
+    for(const doc of [
+      {...documents[0],pages:0},{...documents[0],pages:31},{...documents[0],pages:1.5},
+      {...documents[0],chunks:[{index:0,text:passage,page:0}]},
+      {...documents[0],chunks:[{index:0,text:passage,page:4}]},
+      {...documents[0],chunks:[{index:0,text:passage,page:1.5}]},
+      {...documents[0],chunks:[{index:0,text:passage,page:3},{index:1,text:"x",page:2}]},
+      {...documents[0],chunks:[{index:1,text:passage,page:2}]},
+      {...documents[0],chunks:[{index:0,text:" ",page:2}]},
+      {...documents[0],title:"bad.md",pages:1,chunks:[{index:0,text:passage,page:1}]},
+    ])await assert.rejects(()=>adoptCapturedBoard(server.db,{...input,documents:[doc]}),CanvasInvalid);
+    assert.equal(await server.db.one(app.boards.where({id:boardId})),null);
+    assert.equal((await server.db.all(app.canvasEntities.where({boardId}))).length,0);
+    assert.equal((await server.db.all(app.canvasDocumentTexts.where({boardId}))).length,0);
+    assert.equal(await server.db.one(app.boardAdoptionReceipts.where({id:boardId})),null);
+    const receipt=await adoptCapturedBoard(server.db,input);assert.equal(receipt.entityCount,2);
+    const read=()=>server.db.one(app.canvasDocumentTexts.where({id:docId}));
+    const original=await read();assert.equal(original.pages,3);assert.equal(original.version,1);assert.deepEqual(original.chunks,documents[0].chunks);
+    assert.deepEqual(await verifyAdoptedDocumentCapture(server.db,input),{boardId,verified:true,documentCount:1});
+    await server.db.insert(app.boardMembers,{boardId,userId:viewerId,role:"viewer"},{id:uid()}).wait({tier:"global"});
+    const hit=await searchCanvasDocuments(server.db,boardId,viewerId,{query:"lighthouse"});
+    assert.deepEqual(hit,{results:[{chunkId:docId+"#0",docId,docTitle:title,text:passage,page:2,documentVersion:1,entityVersion:1}]});
+    await assert.rejects(()=>verifyAdoptedDocumentCapture(server.db,{...input,actorId:viewerId}),CanvasPermissionDenied);
+    const changed={...input,documents:[{...documents[0],chunks:[{...documents[0].chunks[0],page:1},documents[0].chunks[1]]}]};
+    await assert.rejects(()=>adoptCapturedBoard(server.db,changed),BoardAdoptionConflict);
+    await assert.rejects(()=>verifyAdoptedDocumentCapture(server.db,changed),CanvasConflict);
+    await server.close();server=await open();
+    assert.deepEqual(await adoptCapturedBoard(server.db,input),{...receipt,replayed:true});
+    assert.deepEqual(await searchCanvasDocuments(server.db,boardId,viewerId,{query:"lighthouse"}),hit);
+    assert.deepEqual(await read(),original);
+    const rows=await listCanvasEntities(server.db,boardId,actorId),previous=rows.map(({kind,version,payload})=>({kind,version,payload}));
+    const desired=entities.map(row=>row.payload.id===ordinary?{...row,payload:{...row.payload,content:{markdown:"Saved tail"}}}:row);
+    const tail={initial:input,previousCapturedSeq:5,previous,capturedSeq:6,requestId:"pdf-tail",entities:desired};
+    // Simulate sidecar-only corruption independently of the entity row: exact
+    // canonical count, page count and page metadata must be checked, not just
+    // entity version or searchability. Restore fixture before the real tail.
+    await server.db.update(app.canvasDocumentTexts,docId,{pages:2}).wait({tier:"global"});
+    await assert.rejects(()=>verifyAdoptedDocumentCapture(server.db,input),CanvasConflict);
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,tail),CanvasConflict);
+    await server.db.update(app.canvasDocumentTexts,docId,{pages:3,chunks:changed.documents[0].chunks}).wait({tier:"global"});
+    await assert.rejects(()=>verifyAdoptedDocumentCapture(server.db,input),CanvasConflict);
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,tail),CanvasConflict);
+    assert.equal((await server.db.all(app.canvasBatchReceipts.where({boardId}))).length,0);
+    await server.db.update(app.canvasDocumentTexts,docId,{chunks:original.chunks}).wait({tier:"global"});
+    const reconciled=await reconcileBoardAdoptionTail(server.db,tail);assert.equal(reconciled.capturedSeq,6);
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,tail),{...reconciled,replayed:true});
+    assert.deepEqual(await read(),original);
+    const next=await writeCanvasDocument(server.db,boardId,actorId,{id:docId,expected_version:1,request_id:"peer-pdf-replacement",title,
+      pages:2,markdown:"New canonical text\n\nNew second page",page_markdown:["New canonical text","New second page"]});
+    assert.equal(next.documentVersion,2);
+    const changedCanonical=await read();
+    // Exact receipt remains replayable; the separate read-only final fence
+    // refuses cutover after a real canonical edit and never overwrites it.
+    assert.deepEqual(await adoptCapturedBoard(server.db,input),{...receipt,replayed:true});
+    await assert.rejects(()=>verifyAdoptedDocumentCapture(server.db,input),CanvasConflict);
+    assert.deepEqual(await read(),changedCanonical);
+    assert.equal((await listCanvasEntities(server.db,boardId,viewerId)).filter(row=>row.payload.type==="document").length,1);
+    console.log("WAVE117_PAGED_ADOPTION_PASS",{page:2,exactReplay:true,stalePageRejected:true,zeroMalformedWrites:true});
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
 });

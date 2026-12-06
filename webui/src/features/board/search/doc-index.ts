@@ -15,7 +15,7 @@ const SCHEMA = { text: "string" } as const
 
 
 /** A chunk as fed to the index (title joined from its document by the caller). */
-export type ChunkDoc = { chunkId: string; docId: string; docTitle: string; text: string }
+export type ChunkDoc = { chunkId: string; docId: string; docTitle: string; text: string; page?: number }
 
 
 /** A ranked search hit — the chunk plus the doc it belongs to (for citations). */
@@ -33,7 +33,7 @@ export class DocChunkIndex {
   async rebuild(chunks: ChunkDoc[]): Promise<void> {
     this.db = create({ schema: SCHEMA })
     for (const c of chunks) {
-      await insert(this.db, { id: c.chunkId, text: c.text, docId: c.docId, docTitle: c.docTitle })
+      await insert(this.db, { id: c.chunkId, text: c.text, docId: c.docId, docTitle: c.docTitle, ...(c.page===undefined?{}:{page:c.page}) })
     }
   }
 
@@ -47,6 +47,7 @@ export class DocChunkIndex {
       docId: asText(h.document.docId),
       docTitle: asText(h.document.docTitle),
       text: asText(h.document.text),
+      ...(typeof h.document.page==="number"&&Number.isInteger(h.document.page)&&h.document.page>=1&&h.document.page<=30?{page:h.document.page}:{}),
     }))
   }
 

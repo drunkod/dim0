@@ -7,7 +7,7 @@ import {navigateStyled} from "./styled-navigation.mjs";
  * browser parser must be bound before calling this. The caller supplies the
  * actual controlled OCR backend, not a browser response mock. For live OCR
  * authorize the provider independently and compare its observed page text. */
-export async function futureLocalRasterProof({page,origin,boardId,save,mode,readParsedResult,searchLocalDocument}){
+export async function futureLocalRasterProof({page,origin,boardId,save,mode,readParsedResult,searchLocalDocument,resultName="wave116-local-raster-result"}){
   assert.ok(mode==="controlled"||mode==="authorized-live");
   assert.equal(typeof readParsedResult,"function");
   assert.equal(typeof searchLocalDocument,"function");
@@ -55,12 +55,16 @@ export async function futureLocalRasterProof({page,origin,boardId,save,mode,read
   assert.equal(after.documents.find(d=>d.id===docId)?.pages,2);
   const chunks=after.chunks.filter(c=>c.docId===docId);
   const match=chunks.find(c=>/amber lighthouse is ready/i.test(c.text));
-  assert.ok(match);assert.ok(parsed.markdown.includes(parsed.page_markdown[1]));
+  assert.ok(match);assert.equal(match.page,2);
+  assert.ok(parsed.page_markdown[1].includes(match.text));
+  if(mode==="controlled")assert.deepEqual(chunks.sort((a,b)=>a.index-b.index).map(({index,text,page,chunkId})=>({index,text,page,chunkId})),[
+    {index:0,text:decoy,page:1,chunkId:docId+"#0"},{index:1,text:passage,page:2,chunkId:docId+"#1"},
+  ]);
   // Caller must exercise the actual local assistant doc_search turn after
   // reopening, not reconstruct a result from this expected object.
-  const expected={docId,docTitle:title,chunkId:match.chunkId,text:match.text};
+  const expected={docId,docTitle:title,chunkId:match.chunkId,text:match.text,page:2};
   const actual=await searchLocalDocument({query:"lighthouse",docId,title});
-  assert.ok(actual.results.some(hit=>JSON.stringify(hit)===JSON.stringify(expected)||hit.docId===expected.docId&&hit.docTitle===expected.docTitle&&hit.chunkId===expected.chunkId&&hit.text===expected.text));
-  await save("wave116-local-raster-result",{mode,docId,parsedPages:2,exactCitation:expected,rasterBytes:pdf.length,reopened:true,liveProvider:mode==="authorized-live"});
+  assert.ok(actual.results.some(hit=>hit.docId===expected.docId&&hit.docTitle===expected.docTitle&&hit.chunkId===expected.chunkId&&hit.text===expected.text&&hit.page===expected.page));
+  await save(resultName,{mode,docId,parsedPages:2,exactCitation:expected,rasterBytes:pdf.length,reopened:true,liveProvider:mode==="authorized-live"});
   return {pdf,title,docId,expected};
 }

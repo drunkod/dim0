@@ -16,7 +16,7 @@ describe("desktopMistralParse", () => {
     const file = new File([new Uint8Array([1, 2, 3, 4])], "doc.pdf", { type: "application/pdf" })
     const res = await desktopMistralParse("sk-mistral", fakeFetch)(file)
 
-    expect(res).toEqual({ markdown: "# One\n\nTwo", pages: 2 })
+    expect(res).toEqual({ markdown: "# One\n\nTwo", pages: 2, page_markdown:["# One","Two"] })
     expect(calls[0].url).toBe("https://api.mistral.ai/v1/ocr")
     expect(new Headers(calls[0].init?.headers).get("Authorization")).toBe("Bearer sk-mistral")
     const body = JSON.parse(calls[0].init?.body as string)

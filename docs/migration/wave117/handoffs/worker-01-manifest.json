@@ -1,0 +1,28 @@
+{
+  "task_id": "wave117-01",
+  "base_revision": "0d8b1fee7c53e21e851255e4fc7b6430b7458558",
+  "files": [
+    {
+      "path": "webui/src/features/board/persist/local/idb.ts",
+      "operation": "replace",
+      "baseline_sha256": "a6283097536c083c12a4405925149d4fdaa23a48af8b108a04537ef539a72893",
+      "expected_sha256": "4c8db68e0d6439f053c91359f4effdb221b9a06ec68940339c51280924873974",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/ingest-doc.ts",
+      "operation": "replace",
+      "baseline_sha256": "439eaec28bfc6f1b91d11d3c704fa059e434e460456bfe2b3d98ef824b6b35dd",
+      "expected_sha256": "6894f9eff0f055c9423b3e4a9ba53e3ad11fa37e2721dd7b79921d1987c0f64b",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/ingest-canvas-document.ts",
+      "operation": "replace",
+      "baseline_sha256": "4ce7058030729e99727faececa7affa988bab38550a28592bb208b2646bac4ae",
+      "expected_sha256": "991ef2ce276e3da7da15d6ef19ad1f2f6f315f9ad4ad9816485eedf92037f713",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,28 @@
+{
+  "task_id": "wave117-07",
+  "base_revision": "0d8b1fee7c53e21e851255e4fc7b6430b7458558",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/src/board-adoption-reconcile.ts",
+      "operation": "replace",
+      "baseline_sha256": "176b36aa16023e9a66937775411c06a7c29b8ace61f2cc25b3bfb6126db44003",
+      "expected_sha256": "7d5651c115efdd42252ff816ffacfc0a6f1a3369fe3d2b1ef7660412e7351628",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/src/private-board-routes.ts",
+      "operation": "replace",
+      "baseline_sha256": "6586b5890d118de9d9c08a52abccc476661ad15310a3e924f0d976711f0ad2e6",
+      "expected_sha256": "6070baccafb641707974ca66e79a4a3ddb659695ad52ec2af087d56105380345",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/promote-local-jazz-board.ts",
+      "operation": "replace",
+      "baseline_sha256": "795bc3c116acd57eee8c910cc8f00a73005f3e06b4c1a6911172c83585c2cc43",
+      "expected_sha256": "8f9510b09ee620ede4c3396d4bb367b4ad8ae3d16dd1d92f73a8feac6d6cc32a",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

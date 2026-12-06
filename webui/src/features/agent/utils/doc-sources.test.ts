@@ -53,6 +53,12 @@ describe("extractDocSources", () => {
     expect(out.map((s) => s.docId)).toEqual(["A", "B"])
   })
 
+  it("renders explicit pages and preserves untagged passages without invented page labels",()=>{
+    const tagged={...ref("A#1","A","R.pdf","same passage"),page:2}
+    const out=extractDocSources(answer([docStep([tagged,{...tagged,chunkId:"A#2",page:3},ref("A#3","A","R.pdf","untagged"),tagged])]))
+    expect(out).toEqual([{docId:"A",docTitle:"R.pdf",passages:["Page 2: same passage","Page 3: same passage","untagged"]}])
+  })
+
   it("ignores non-doc_search steps, string outputs, and refs with no docId", () => {
     const webStep = {
       type: "tool_call",

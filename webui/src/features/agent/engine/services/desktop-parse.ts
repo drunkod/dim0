@@ -10,7 +10,7 @@
 import { providerPostJson, type FetchFn } from "./desktop-http"
 
 
-type ParseResponse = { markdown: string; pages: number }
+type ParseResponse = { markdown: string; pages: number; page_markdown?: string[] }
 type ParsePost = (file: File) => Promise<ParseResponse>
 
 type OcrPage = { index?: number; markdown?: string }
@@ -45,8 +45,11 @@ export const desktopMistralParse =
       fetchImpl,
     )
     const pages = res.pages ?? []
+    const text=pages.map((p) => p.markdown ?? "")
+    const ordered=pages.every((p,index)=>p.index===index&&typeof p.markdown==="string")
     return {
-      markdown: pages.map((p) => p.markdown ?? "").join("\n\n"),
+      markdown: text.join("\n\n"),
       pages: pages.length,
+      ...(ordered?{page_markdown:text}:{}),
     }
   }

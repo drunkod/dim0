@@ -1,0 +1,14 @@
+{
+  "task_id": "wave117-08",
+  "base_revision": "0d8b1fee7c53e21e851255e4fc7b6430b7458558",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/board-adoption.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "9b3fd0eb9ce7835caaa9609c5b389b5a026bad9ee85aebd7eb207178b6e0a746",
+      "expected_sha256": "8a565a408e63d7003fab3eb6715ff65ddb3995a59566bde14b2815a6660c4a60",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
