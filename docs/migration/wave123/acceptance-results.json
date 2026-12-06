@@ -1,0 +1,98 @@
+{
+  "base": "5690a8855900a15e33c9102f977a42b53f38d670",
+  "testedTreeBeforeEvidence": "339fa2e98b147cb99569e37a7b3377e2f6b01246",
+  "previousWave122FocusedEvidence": {
+    "frontend": 275,
+    "server": 35,
+    "unchangedProductionAndDependencySources": true
+  },
+  "installedCommand": "node test/native-persistent-text-catalog-proof.mjs --narrow-chrome --helium --wave123-browser-qualification",
+  "attempts": [
+    {
+      "exit": 1,
+      "stage": "backend startup",
+      "cause": "test fixture OCR key variable typo, before frontend build"
+    },
+    {
+      "exit": 0,
+      "markers": [
+        "WAVE111_LOCAL_DOCUMENT_PASS",
+        "WAVE123_LOCAL_PREVIEW_PASS {\"approved\":1,\"denied\":0,\"reopenedTitle\":true,\"reopenedDescription\":true}",
+        "WAVE123_FOLDER_PDF_BODY_PASS {\"boardId\":\"4f8b9000-2e4d-4368-b167-d4559e7bca18\",\"docId\":\"56bd65723db04c84bc31b81182b2aded\",\"parentId\":\"35301a5d7f2f4c8e87bf514d0982cd17\",\"page\":2,\"entities\":4,\"exactReplay\":true,\"noteVersion\":2,\"documentVersion\":1}",
+        "WAVE123_AUTHORITY_PASS"
+      ]
+    }
+  ],
+  "installedBrowserQualifiedForScopedCombinedJourney": true,
+  "preview": {
+    "passed": true,
+    "deniedDispatches": 0,
+    "canonicalPosts": 1,
+    "reopenedTitleAndDescription": true
+  },
+  "folderPdf": {
+    "passed": true,
+    "profileRestarts": 2,
+    "initialRequests": 3,
+    "tailRequests": 2,
+    "exactReplay": true,
+    "noteVersion": 2,
+    "documentVersion": 1,
+    "page": 2,
+    "originalHierarchyAndPrivateTranscriptRetained": true,
+    "viewerThreadDenied": true
+  },
+  "authority": {
+    "cleanDisposableRoot": true,
+    "legacyOriginIsFixtureOnly": true,
+    "legacyBusinessServicesLaunched": false,
+    "firstUnexpected": null,
+    "unexpected": [],
+    "canonicalBrowserRequests": {
+      "GET account/activity": 1,
+      "GET account/connected-apps": 2,
+      "GET account/preferences": 27,
+      "GET account/profile": 1,
+      "GET assistant-code": 24,
+      "GET assistant-local-document-parser": 51,
+      "GET assistant-model": 2,
+      "GET assistant-web": 24,
+      "GET assistant/threads": 6,
+      "GET billing/summary": 15,
+      "GET board-title": 4,
+      "GET boards": 39,
+      "GET canvas": 16,
+      "GET canvas/stream": 5,
+      "GET me": 324,
+      "GET records/assistant-capabilities": 2,
+      "GET records/views": 2,
+      "POST assistant-local-document-parser": 1,
+      "POST assistant-web": 1,
+      "POST boards": 7,
+      "POST canvas/presence": 6,
+      "POST invite": 1,
+      "POST join": 1,
+      "POST registration-intent": 2
+    },
+    "transcriptCanonicalRequests": {
+      "GET assistant/threads": 3,
+      "GET assistant/threads/read": 3,
+      "POST boards/adopt": 3,
+      "POST boards/adopt/reconcile": 2,
+      "POST boards/adopt/verify-capture": 1
+    },
+    "legacyCutoverPassed": true
+  },
+  "liveTavilyExecuted": false,
+  "liveOCRExecuted": false,
+  "evidenceSha256": {
+    "wave111-local-document-result.json": "e1ed74320f0f9b71f7a36ccb01f1d654cd900f797d3f7b0052c3a746a4caa40b",
+    "wave123-authority-result.json": "98c703d88ee657131250ab913a64d03cc3e8b87d9fafcde39f37ac5f6666cad4",
+    "wave123-folder-pdf-body-result.json": "017d66f7ee47833839e519003149de5fdf00381e32d67d59b7aad41b988fb139",
+    "wave123-held-edit-result.json": "5b7ce89ee791f753d567674f403d72c847e10b587cc19c9234e02ab428a0e645",
+    "wave123-local-capture-result.json": "36b5ee1bc1604b47f7d92162d9020bbf82abbd45c2e9b651bd3a9a4c60e9c61d",
+    "wave123-local-preview-result.json": "6f80079ebe5937f6e3cca5cdedc709d05545b30f66ad034a126d10310892b7dd",
+    "wave123-local-raster-result.json": "c29b5ca2115143607417663696e7599f73917445ef04b3409143f463128f87d9",
+    "initial-startup-failure.json": "1a59a3e571bf05ec78fe192d11ae39b28513870ef200bb53035676d060af6f5d"
+  }
+}

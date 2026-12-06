@@ -1,0 +1,13 @@
+{
+  "step": "startup",
+  "error": "AssertionError",
+  "exception": {
+    "type": "AssertionError",
+    "message": "QA backend exited\n\n1 !== null\n",
+    "stack": [
+      "native-persistent-text-catalog-proof.mjs:437:12",
+      "native-persistent-text-catalog-proof.mjs:1591:3"
+    ]
+  },
+  "callLog": "Browser interaction failed"
+}

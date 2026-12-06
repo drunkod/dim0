@@ -1,0 +1,14 @@
+{
+  "task_id": "wave123-03",
+  "base_revision": "5690a8855900a15e33c9102f977a42b53f38d670",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave123-folder-pdf-reader.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "9c4b20ac44cad1d068607fabc80c5e4980ab067eea395332efd3d6c59e76baf7",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

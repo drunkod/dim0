@@ -1,0 +1,14 @@
+{
+  "task_id": "wave123-06",
+  "base_revision": "5690a8855900a15e33c9102f977a42b53f38d670",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave123-local-preview-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "f7474eb32ec636f57dc6fbfd1bcf115515cdffd3bbe076d158b23a84ab9295bf",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
