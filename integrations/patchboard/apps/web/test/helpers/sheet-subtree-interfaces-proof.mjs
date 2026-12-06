@@ -41,7 +41,7 @@ export async function sheetSubtreeInterfacesProof({owner,viewer,board,origin,api
       const names=body.tools.map(t=>t.function.name);assert.ok(names.includes("get_canvas_entity")&&names.includes("delete_sheet_subtree"));
       const tool=(name,args,id)=>({tool_calls:[{index:0,id,type:"function",function:{name,arguments:JSON.stringify(args)}}]});let delta;
       if(turn===0)delta=tool("get_canvas_entity",{entity_id:first.root},"mcp-delete-readback");
-      else if(turn===1){assert.deepEqual(JSON.parse(body.messages.at(-1).content),{ok:false,error:"tool_rejected",tool:"get_canvas_entity",message:"Entity not found"});delta=tool("delete_sheet_subtree",second.command,"native-fresh-subtree-delete")}
+      else if(turn===1){assert.deepEqual(JSON.parse(body.messages.at(-1).content),null);delta=tool("delete_sheet_subtree",second.command,"native-fresh-subtree-delete")}
       else if(turn===2){chatReceipt=JSON.parse(body.messages.at(-1).content);assert.equal(chatReceipt.replayed,false);assert.equal(chatReceipt.entities.length,3);delta={content:"Both Sheet subtree deletions verified."}}
       else throw new Error("Unexpected subtree fixture model turn "+turn);
       turn++;await route.fulfill({contentType:"text/event-stream",body:"data: "+JSON.stringify({choices:[{delta}]})+"\n\ndata: [DONE]\n\n"});

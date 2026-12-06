@@ -1,5 +1,6 @@
 import { fulfillContextSummary } from "./context-summary-fixture.mjs"
 import {sheetChildParityProof} from "./sheet-child-parity-proof.mjs"
+import {nativeReadNavigationParityProof} from "./wave142-native-read-navigation-proof.mjs"
 import {atomicEditParityProof} from "./atomic-edit-parity-proof.mjs"
 import {shapeFormatParityProof} from "./shape-format-parity-proof.mjs"
 import {wave49CompactResponseProof} from "./wave49-compact-response-proof.mjs"
@@ -907,6 +908,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await sheetChildParityProof({page,viewer,board,origin,reader:titleReader,success,call,nativeTools});
   await atomicEditParityProof({page,viewer,board,origin,reader:titleReader,success,call,nativeTools,client});
   await shapeFormatParityProof({page,board,reader:titleReader,success,call,nativeTools,client});
+  await nativeReadNavigationParityProof({page,viewer,board,origin,reader:titleReader,success,call,nativeTools,client,api});
   // Historical widget and compact UI are separate review checkpoints. Keep
   // them opt-in so the parity gate remains focused on shared board commands.
   if(process.env.DIM0_WAVE49_INTERFACE_REVIEW==="1"){

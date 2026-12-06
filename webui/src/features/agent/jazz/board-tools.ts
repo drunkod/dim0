@@ -101,14 +101,21 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name: "navigate",
-      description: "Inspect root, a folder UUID, or up. Returns breadcrumb, direct canvas children and child_count (also on each child folder). Counts exclude off-scene Sheet pages. Sets your working folder for subsequent writes during this turn without moving the user's view.",
-      parameters: z.object({ target: z.union([z.literal("root"), z.literal("up"), entityId]) }).strict(),
-      run: async ({ target }) => {
+      description: "Inspect root, a folder UUID, or up. For up, supply current_folder explicitly (null means root), or omit it to use the current working folder. Returns breadcrumb, direct canvas children and child_count. Sheet pages are separate: read their exact IDs with get_canvas_entity and create children with explicit sheet_parent_id. Successful navigation sets your working folder for subsequent writes in this turn, without moving the user's view.",
+      parameters: z.object({ target: z.union([z.literal("root"), z.literal("up"), entityId]), current_folder: entityId.nullable().optional() }).strict(),
+      run: async ({ target, current_folder }) => {
         checkScope()
-        const result = await navigateJazzFolder(boardId, target, workingFolder)
-        checkScope()
-        workingFolder = result.folder_id
-        return result
+        try {
+          const result = await navigateJazzFolder(boardId, target, current_folder === undefined ? workingFolder : current_folder)
+          checkScope()
+          workingFolder = result.folder_id
+          return result
+        } catch (error) {
+          checkScope()
+          if (error instanceof JazzCanvasApiError && error.status === 403) return {error:"BOARD_ACCESS_DENIED"}
+          if (error instanceof JazzCanvasApiError && error.status === 400) return {error:"INVALID_ENTITY"}
+          throw error
+        }
       },
     }),
     defineTool({
@@ -142,11 +149,19 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name: "get_canvas_entity",
-      description: "Read a board entity by ID, including its content, writer and authoritative version.",
+      description: "Read a board entity by ID, including its content, writer and authoritative version. Returns null when no live entity with that ID is visible in this board (missing, deleted, or outside this board). A denied board read is an error, not absence.",
       parameters: z.object({ entity_id: entityId }).strict(),
       run: async ({ entity_id }) => {
         checkScope()
-        return await getJazzCanvasEntity(boardId, entity_id) ?? { error: "Entity not found" }
+        try {
+          const result = await getJazzCanvasEntity(boardId, entity_id)
+          checkScope()
+          return result
+        } catch (error) {
+          checkScope()
+          if (error instanceof JazzCanvasApiError && error.status === 403) return {error:"BOARD_ACCESS_DENIED"}
+          throw error
+        }
       },
     }),
   ]
