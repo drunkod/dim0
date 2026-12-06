@@ -348,6 +348,7 @@ const LiveSheetPanel = memo(function LiveSheetPanel({
         key={nodeId}
         value={noteContent}
         editable={!jazz||canEdit}
+        imageStorageMode={localBoard?"local":jazz?"jazz":"legacy"}
         onSave={handleNoteChange}
         pageProvider={pageProvider}
         parentNoteId={nodeId}
@@ -439,7 +440,7 @@ function JazzOffScenePanel({boardId,nodeId,onClose}:SheetPanelProps&{boardId:str
       {off.failure!=="conflict"&&<Button size="sm" onClick={()=>void off.retry()}>Retry</Button>}
     </div>}
     {off.saving&&<span className="px-4 text-xs">Saving…</span>}
-    <SheetEditor key={nodeId} value={body} onSave={value=>off.save("body",value)} editable={off.canEdit&&!off.failure} parentNoteId={nodeId} pageProvider={provider}
+    <SheetEditor key={nodeId} imageStorageMode="jazz" value={body} onSave={value=>off.save("body",value)} editable={off.canEdit&&!off.failure} parentNoteId={nodeId} pageProvider={provider}
       className="min-h-0 flex-1" bodyHeader={<div className="group mx-auto max-w-[720px] pb-8">
         {off.canEdit&&!off.failure&&!off.saving&&<NoteIconControl icon={off.loaded.note.properties?.iconData?.icon??null} onChange={next=>void off.saveIcon(next?{type:"icon",icon:next}:{type:"icon"})}/>}
         {editing?<input aria-label="Sheet title" autoFocus value={titleDraft} onChange={e=>setTitleDraft(e.target.value)} onBlur={finish} onKeyDown={e=>{

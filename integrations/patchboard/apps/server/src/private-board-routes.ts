@@ -237,9 +237,13 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
   // Account business preferences use canonical Jazz. Identity/grant routes
   // retain Better Auth SQL and do not require Jazz availability for revocation.
   if(pathname.startsWith("/patchboard-private/api/account/")){
+    const expectedSubject=request.headers.get("x-expected-subject-id");
+    if(expectedSubject!==null&&expectedSubject!==session.user.id)return json({error:"ACCOUNT_CHANGED"},403);
     const sql=privateAuthDatabase();
     const preferences=createProductionProfilePreferences(db,sql,session.user.id,jazzAccountFor);
     try{
+      const expectedAccount=request.headers.get("x-expected-account-id");
+      if(expectedAccount!==null&&expectedAccount!==await jazzAccountFor(session.user.id))return json({error:"ACCOUNT_CHANGED"},403);
       const response=await privateAccountProfileRequest(
         request,{id:session.user.id,name:session.user.name},sql,async(name,headers)=>{
           const updated=await auth.api.updateUser({headers,body:{name}});
@@ -340,6 +344,12 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
       return json({error:"METHOD_NOT_ALLOWED"},405);
     }
     if(pathname==="/patchboard-private/api/assets"){
+      // The generic expected-account fence above precedes body parsing and
+      // import. Also bind a supplied initiating subject before any upload.
+      if(request.method==="POST"){
+        const expectedSubject=request.headers.get("x-expected-subject-id");
+        if(expectedSubject!==null&&expectedSubject!==session.user.id)return json({error:"ACCOUNT_CHANGED"},403);
+      }
       const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
       if(request.method==="POST"){
         if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);

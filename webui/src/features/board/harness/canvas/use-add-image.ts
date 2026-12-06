@@ -68,7 +68,8 @@ export const useHarnessAddImage = (
   return useCallback(
     async (file: File, options: AddImageOptions = {}): Promise<boolean> => {
       if (!boardId) return false
-      const local = window.location.pathname.startsWith("/local/")
+      const path=window.location.pathname
+      const local = path.startsWith("/local/")
       const jazz = !local && import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1"
       if (!local && !canEdit) return false
       const captured = { boardId, rootId, userId }
@@ -76,16 +77,22 @@ export const useHarnessAddImage = (
         const identity=jazz?await currentJazzIdentity():null
         if(jazz&&!identity)return false
         const { blob, width, height, mimeType } = await downscaleImage(file)
+        const prepared=jazz?await currentJazzIdentity():null
+        if(jazz&&(!prepared||prepared.id!==identity?.id||prepared.accountId!==identity.accountId))return false
+        const beforeUpload=useBoardAppStore.getState()
+        if(window.location.pathname!==path||beforeUpload.boardId!==captured.boardId||beforeUpload.rootId!==captured.rootId||
+            (!local&&(!beforeUpload.canEdit||(!jazz&&useAppStore.getState().userId!==captured.userId))))return false
         const ext = mimeType === "image/png" ? "png" : "jpg"
         const base = file.name?.replace(/\.[^.]+$/, "") || "image"
         const { dataUrl } = await uploadImage(blob, `${base}.${ext}`, {
           mode: local ? "local" : jazz ? "jazz" : "legacy",
           boardId: jazz ? boardId : undefined,
+          ...(identity?{identity:{id:identity.id,accountId:identity.accountId}}:{}),
         })
         const actual=jazz?await currentJazzIdentity():null
         if(jazz&&(!actual||actual.id!==identity?.id||actual.accountId!==identity.accountId))return false
         const current = useBoardAppStore.getState()
-        if (current.boardId !== captured.boardId || current.rootId !== captured.rootId ||
+        if (window.location.pathname!==path || current.boardId !== captured.boardId || current.rootId !== captured.rootId ||
             (!local && (!current.canEdit || (!jazz&&useAppStore.getState().userId !== captured.userId)))) return false
         const size = nodeSizeFromImage(width, height)
 

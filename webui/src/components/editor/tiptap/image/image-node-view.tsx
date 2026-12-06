@@ -1,57 +1,42 @@
-import { useEffect, useState } from "react"
+import { useContext, useEffect, useState } from "react"
 import { NodeViewWrapper } from "@tiptap/react"
 import type { NodeViewProps } from "@tiptap/react"
+import { useCopy } from "@/i18n"
 import { resolveImageSrc, isDirectImageSrc } from "./image-cache"
+import { ImageStorageModeContext } from "./image-storage-mode"
 
-
-/**
- * Image NodeView: renders an `<img>` whose `src` may be either a directly
- * usable URL (data:, http://, https://, blob:) or a server-side filePath
- * that has to be resolved to a base64 data URL via GET /files.
- *
- * Persisting the short filePath in the doc keeps markdown small enough to
- * survive backend embedding limits; this component handles the round trip.
- */
-export function ImageNodeView({ node }: NodeViewProps) {
-  const src = (node.attrs.src as string | undefined) ?? ""
-  const alt = (node.attrs.alt as string | undefined) ?? ""
-
-  const [resolved, setResolved] = useState<string | null>(
-    isDirectImageSrc(src) ? src : null,
-  )
+/** Legacy lookup is mounted only for non-direct sources in non-Jazz editors.
+ * Its key includes source and mode, so a change cannot display an old result
+ * even before an effect's cleanup runs. The shared legacy cache is never
+ * consulted in Jazz mode. Direct URLs preserve existing rendering behavior. */
+function LegacyImage({ src, alt }: { src: string; alt: string }) {
+  const { t } = useCopy()
+  const [resolved, setResolved] = useState<string | null>(null)
   const [error, setError] = useState(false)
-
   useEffect(() => {
-    if (!src) return
-    if (isDirectImageSrc(src)) {
-      setResolved(src)
-      setError(false)
-      return
-    }
-
     let cancelled = false
-    setResolved(null)
-    setError(false)
-    resolveImageSrc(src)
-      .then((url) => {
-        if (!cancelled) setResolved(url)
-      })
-      .catch((err) => {
+    resolveImageSrc(src).then(url => {
+      if (!cancelled) setResolved(url)
+    }).catch(err => {
+      if (!cancelled) {
         console.error("[ImageNodeView] resolve failed", src, err)
-        if (!cancelled) setError(true)
-      })
+        setError(true)
+      }
+    })
     return () => { cancelled = true }
   }, [src])
+  return resolved ? <img src={resolved} alt={alt} className="editor-image" draggable={false} /> :
+    <span className="editor-image-fallback">{t(error ? "Failed to load image" : "Loading image…")}</span>
+}
 
-  return (
-    <NodeViewWrapper as="span" className="editor-image-wrap">
-      {resolved ? (
-        <img src={resolved} alt={alt} className="editor-image" draggable={false} />
-      ) : error ? (
-        <span className="editor-image-fallback">Failed to load image</span>
-      ) : (
-        <span className="editor-image-fallback">Loading image…</span>
-      )}
-    </NodeViewWrapper>
-  )
+export function ImageNodeView({ node }: NodeViewProps) {
+  const mode = useContext(ImageStorageModeContext)
+  const { t } = useCopy()
+  const src = (node.attrs.src as string | undefined) ?? ""
+  const alt = (node.attrs.alt as string | undefined) ?? ""
+  return <NodeViewWrapper as="span" className="editor-image-wrap">
+    {isDirectImageSrc(src) ? <img src={src} alt={alt} className="editor-image" draggable={false} /> :
+      !src || mode === "jazz" ? <span className="editor-image-fallback">{t("Image unavailable")}</span> :
+        <LegacyImage key={mode+":"+src} src={src} alt={alt} />}
+  </NodeViewWrapper>
 }

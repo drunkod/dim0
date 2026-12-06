@@ -27,7 +27,7 @@ import {wave55GlobalEditProof} from "./helpers/wave55-global-edit-proof.mjs";
 import {wave58GlobalDocumentProof} from "./helpers/wave58-global-document-proof.mjs";
 import {wave56GlobalSearchProof} from "./helpers/wave56-global-search-proof.mjs";
 import {wave53SelectionProof} from "./helpers/wave53-selection-proof.mjs";
-import {profileCutoverProof} from "./helpers/profile-cutover-proof.mjs";
+import {profileCutoverProof,profileSessionSwitchProof} from "./helpers/profile-cutover-proof.mjs";
 import {canvasLayoutGeometryProof} from "./helpers/canvas-layout-geometry-proof.mjs";
 import {presentationCameraProof} from "./helpers/presentation-camera-proof.mjs";
 import {canvasGenerationProof} from "./helpers/canvas-generation-proof.mjs";
@@ -204,6 +204,10 @@ const wave98All=process.argv.includes("--wave98-closeout");
 const wave98Triple=wave98All||process.argv.includes("--wave98-triple");
 const wave98Code=wave98All||process.argv.includes("--wave98-code-result");
 const wave98=wave98Triple||wave98Code;
+const wave109All=process.argv.includes("--wave109-closeout");
+const wave109Image=wave109All||process.argv.includes("--wave109-image-authority");
+const wave109Profile=wave109All||process.argv.includes("--wave109-profile-authority");
+const wave109=wave109Image||wave109Profile;
 const wave108All=process.argv.includes("--wave108-closeout");
 const wave108Chat=wave108All||process.argv.includes("--wave108-chat-authority");
 const wave108Nested=wave108All||process.argv.includes("--wave108-nested-caption");
@@ -242,7 +246,7 @@ const wave99Adoption=wave99All||process.argv.includes("--wave99-move-body");
 const wave99Recovery=wave99All||process.argv.includes("--wave99-cross-note");
 const wave99Activity=wave99All||process.argv.includes("--wave99-overlap");
 const wave99=wave99Adoption||wave99Recovery||wave99Activity;
-const wave89Continuity=wave108||wave107||wave106||wave105||wave104||wave103||wave102||wave101||wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
+const wave89Continuity=wave109||wave108||wave107||wave106||wave105||wave104||wave103||wave102||wave101||wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -422,7 +426,7 @@ async function account(role,persistent=false){
   const identity=await diagnostics.step(page,role+" signup: verify signed-in identity",null,async()=>{
     const result=(await api(page,"me")).body;assert.ok(result.signedIn);return result;
   });
-  const credential=((threadRetry||wave108Chat)&&persistent||globalChat&&role==="Owner"||wave90AccountSwitch&&persistent&&role==="Owner")?(await cdp.send("WebAuthn.getCredentials",authenticator)).credentials[0]:undefined;
+  const credential=((threadRetry||wave108Chat||wave109Profile)&&persistent||globalChat&&role==="Owner"||wave90AccountSwitch&&persistent&&role==="Owner")?(await cdp.send("WebAuthn.getCredentials",authenticator)).credentials[0]:undefined;
   return {context,page,identity,userDataDir,credential};
 }
 async function restartOwnerProfile(owner,offline=false,credential){
@@ -1615,7 +1619,17 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave108){
+    if(wave109){
+      assert.ok(helium,"Wave109 requires installed Helium");
+      if(wave109Image){
+        stage="Wave109 canonical asset insertion and rendering";
+        await imageAssetProof({owner,viewer:await account("Wave109 Image Viewer"),board,origin,api,authorize,connect,success,save,evidence,authority:true});
+      }
+      if(wave109Profile){
+        stage="Wave109 account profile session transition";
+        await profileSessionSwitchProof({owner,origin,api,save});
+      }
+    }else if(wave108){
       assert.ok(helium,"Wave108 requires installed Helium");
       if(wave108Chat){
         stage="Wave108 canonical board conversation authority";

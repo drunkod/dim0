@@ -1,5 +1,6 @@
 import { apiFetch } from "@/api"
 
+import type { JazzIdentity } from "../jazz/jazz-auth-client"
 import { uploadJazzCanvasAsset } from "../jazz/jazz-asset-api"
 
 
@@ -25,7 +26,7 @@ type GetFileResponse = {
 export async function uploadImage(
   blob: Blob,
   filename: string,
-  scope?: { mode: "local" | "jazz" | "legacy"; boardId?: string },
+  scope?: { mode: "local" | "jazz" | "legacy"; boardId?: string; identity?: Pick<JazzIdentity,"id"|"accountId"> },
 ): Promise<{ dataUrl: string; filePath: string }> {
   if(scope?.mode==="local"){
     const dataUrl=await new Promise<string>((resolve,reject)=>{
@@ -38,7 +39,8 @@ export async function uploadImage(
   }
   if (scope?.mode === "jazz") {
     if (!scope.boardId) throw new Error("Jazz image upload requires a board ID")
-    return uploadJazzCanvasAsset(blob, scope.boardId)
+    if (!scope.identity) throw new Error("Jazz image upload requires a verified account")
+    return uploadJazzCanvasAsset(blob, scope.boardId, scope.identity)
   }
   const form = new FormData()
   form.append("file", blob, filename)

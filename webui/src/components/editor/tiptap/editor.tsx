@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useEditor, EditorContent } from "@tiptap/react"
 import { useDebouncedCallback } from "use-debounce"
 import { getExtensions } from "./extensions"
+import { ImageStorageModeContext, type ImageStorageMode } from "./image/image-storage-mode"
 import { EditorBubbleMenu } from "./bubble-menu"
 import { TableMenu } from "./table-menu"
 import { BlockHandle } from "./block-handle"
@@ -35,6 +36,7 @@ export interface MdEditorProps {
    */
   bodyHeader?: React.ReactNode
   editable?: boolean
+  imageStorageMode?: ImageStorageMode
 }
 
 export function TipTapEditor({
@@ -46,6 +48,7 @@ export function TipTapEditor({
   parentNoteId,
   bodyHeader,
   editable = true,
+  imageStorageMode = "legacy",
 }: MdEditorProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const onSaveRef = useRef(onSave)
@@ -138,7 +141,7 @@ export function TipTapEditor({
           <MathEditPopover editor={editor} /></>}
           {bodyHeader}
           <TagPanel tags={tags} />
-          <EditorContent editor={editor} />
+          <ImageStorageModeContext.Provider value={imageStorageMode}><EditorContent editor={editor} /></ImageStorageModeContext.Provider>
         </div>
         {/* Floating TOC: overlays the right gutter without taking layout
             space; subtle by default, full on hover; hidden below 900px so

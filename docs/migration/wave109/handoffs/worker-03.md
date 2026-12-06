@@ -1,0 +1,10 @@
+# Wave 109 exact implementation packet 03
+Pinned base: 2646a652cf19d4724411de10464c7d78d717c142. Issue: https://github.com/drunkod/dim0/issues/110
+Contract and acceptance: Captured verified subject/account plus board is mandatory for Jazz upload client. Both native insertion callers reverify after downscale, check board/root/path/editability before dispatch, pass immutable original subject/account, recheck after receipt before inserting. Upload sends expected-account/subject and rejects response board mismatch; canonical URL computed rather than accepting arbitrary returned URL. Local path retains data URL and zero auth calls; legacy mode unchanged.
+Source documentation/examples: https://github.com/drunkod/dim0/blob/2646a652/docs/migration/wave108/asset-authority.md; https://github.com/drunkod/dim0/issues/123; jazz-billing.ts account fence; existing uploadImage
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave109-authority/worker-03/expected/webui/src/features/board/jazz/jazz-asset-api.ts webui/src/features/board/jazz/jazz-asset-api.ts
+cp /Users/test/work/wave109-authority/worker-03/expected/webui/src/features/board/api/upload-image.ts webui/src/features/board/api/upload-image.ts
+cp /Users/test/work/wave109-authority/worker-03/expected/webui/src/components/editor/tiptap/image/insert-image.ts webui/src/components/editor/tiptap/image/insert-image.ts
+cp /Users/test/work/wave109-authority/worker-03/expected/webui/src/features/board/harness/canvas/use-add-image.ts webui/src/features/board/harness/canvas/use-add-image.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

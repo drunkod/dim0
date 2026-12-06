@@ -1,0 +1,4 @@
+# Wave109 exact corrective implementation packet 12
+Pinned base: 2646a652cf19d4724411de10464c7d78d717c142. Issue https://github.com/drunkod/dim0/issues/110. The architect already authored the complete final bytes and hashes. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. Execute the following literal copy command NOW from your output directory:
+cp /Users/test/work/wave109-authority/worker-12/expected/webui/src/components/editor/tiptap/image/image-node-view.test.tsx webui/src/components/editor/tiptap/image/image-node-view.test.tsx
+After the copy completes, stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If the copy fails, report the exact error. All verification and tests are the architect's responsibility.

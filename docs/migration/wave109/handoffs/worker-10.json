@@ -1,0 +1,21 @@
+{
+  "task_id": "wave109-10",
+  "base_revision": "2646a652cf19d4724411de10464c7d78d717c142",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/profile-cutover-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "f0903178a318dd02338725ef3a0d360fa4ae98d5970468beabf4e67f0d4641b5",
+      "expected_sha256": "a06927b41bdf9bd8357a8422aec8e8e5fb523f57eaf40761cd174328212c3307",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "08a7da29efa072a28816348a492710db412b16eaf8c0ec9afbd64f54cba5fc03",
+      "expected_sha256": "aee04ed728d5163b2c676c23a956c7a04854119f26b3a0ae8b7bb8ef17169964",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

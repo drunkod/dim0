@@ -1,7 +1,15 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { afterEach, expect, it, vi } from "vitest"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { JazzAccountProfile } from "./jazz-account-profile"
+import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
+import { offlineIdentityEvent } from "@/features/board/jazz/jazz-offline-identity"
+import { clearAccountLocale } from "@/i18n"
+
+vi.mock("@/features/board/jazz/jazz-auth-client",()=>({currentJazzIdentity:vi.fn()}))
+const alice={id:"alice-subject",accountId:"alice-account",name:"Alice"}
+const bob={id:"bob-subject",accountId:"bob-account",name:"Bob"}
+beforeEach(()=>{clearAccountLocale();vi.mocked(currentJazzIdentity).mockResolvedValue(alice)})
 
 const profile = { display_name: "Alice", locale: "en", version: 0,
   email_required: false, backup_passkey_enrollment_available: false }
@@ -12,6 +20,7 @@ const independent = { ...grant, id: "550e8400-e29b-41d4-a716-446655440001", clie
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  clearAccountLocale()
 })
 
 it("preserves a confirmed disconnection even if the subsequent grant list refresh fails", async () => {
@@ -221,4 +230,78 @@ it("switches language only after the saved locale response and switches back", a
     expect(document.documentElement.lang).toBe("en")
     expect(requests[1]).toMatchObject({ locale: "en", expected_version: 1 })
   } finally { cleanup(); clearAccountLocale() }
+})
+
+for(const resource of ["profile","preferences","activity"])it("fences an old "+resource+" response across a verified session transition",async()=>{
+  let finish!:(response:Response)=>void,held=false
+  const rows={A:{...profile,display_name:"Alice",version:2},B:{...profile,display_name:"Bob",version:2}}
+  const patches:Array<{who:string;resource:string;body:Record<string,unknown>}>=[]
+  vi.stubGlobal("fetch",vi.fn(async(url:string,options?:RequestInit)=>{
+    const h=new Headers(options?.headers)
+    const who=h.get("x-expected-subject-id")===alice.id?"A":"B"
+    expect(h.get("x-expected-subject-id")).toBe(who==="A"?alice.id:bob.id)
+    const endpoint=url.split("/api/account/")[1]
+    if(!endpoint.startsWith("connected-apps"))expect(h.get("x-expected-account-id")).toBe(who==="A"?alice.accountId:bob.accountId)
+    if(endpoint==="connected-apps")return Response.json({grants:[],hasMore:false})
+    if(options?.method==="PATCH"){
+      const body=JSON.parse(String(options.body)) as Record<string,unknown>
+      patches.push({who,resource:endpoint,body})
+      if(endpoint==="profile")rows[who].display_name=String(body.display_name)
+      else {expect(body.expected_version).toBe(rows[who].version);rows[who].locale=String(body.locale);rows[who].version++}
+      const payload=endpoint==="profile"?{display_name:rows[who].display_name,updated:true}:{locale:rows[who].locale,version:rows[who].version,changed:true}
+      if(who==="A"&&endpoint===resource){held=true;return new Promise<Response>(resolve=>{finish=resolve})}
+      return Response.json(payload)
+    }
+    if(endpoint==="activity"){
+      if(who==="A"&&resource==="activity"){held=true;return new Promise<Response>(resolve=>{finish=resolve})}
+      return Response.json({events:who==="A"?[]:[{type:"account.locale.changed",at:1234,detail:{}}]})
+    }
+    return Response.json(rows[who])
+  }))
+  render(<JazzAccountProfile/>)
+  if(resource!=="activity"){
+    await screen.findByDisplayValue("Alice")
+    if(resource==="profile"){
+      fireEvent.change(screen.getByLabelText("Display name"),{target:{value:"A saved name"}})
+      fireEvent.click(screen.getByRole("button",{name:"Save display name"}))
+    }else{
+      fireEvent.change(screen.getByLabelText("Preferred locale (BCP 47)"),{target:{value:"ru-RU"}})
+      fireEvent.click(screen.getByRole("button",{name:"Save locale preference"}))
+    }
+  }
+  await waitFor(()=>expect(held).toBe(true))
+  vi.mocked(currentJazzIdentity).mockResolvedValue(bob)
+  await act(async()=>window.dispatchEvent(new Event(offlineIdentityEvent)))
+  await screen.findByDisplayValue("Bob")
+  expect((screen.getByLabelText("Preferred locale (BCP 47)") as HTMLInputElement).value).toBe("en")
+  expect(document.documentElement.lang).toBe("en")
+  await act(async()=>finish(Response.json(resource==="profile"?{display_name:"A saved name",updated:true}:
+    resource==="preferences"?{locale:"ru-RU",version:3,changed:true}:{events:[{type:"account.locale.changed",at:5678,detail:{}}]})))
+  expect((screen.getByLabelText("Display name") as HTMLInputElement).value).toBe("Bob")
+  expect((screen.getByLabelText("Preferred locale (BCP 47)") as HTMLInputElement).value).toBe("en")
+  expect(screen.queryByDisplayValue("A saved name")).toBeNull()
+  expect(screen.getAllByText(/Locale preference changed/)).toHaveLength(1)
+  expect(document.documentElement.lang).toBe("en")
+  fireEvent.change(screen.getByLabelText("Preferred locale (BCP 47)"),{target:{value:"nl-NL"}})
+  fireEvent.click(screen.getByRole("button",{name:"Save locale preference"}))
+  await screen.findByText("Locale preference saved.")
+  expect(patches.at(-1)).toMatchObject({who:"B",resource:"preferences",body:{locale:"nl-NL",expected_version:2}})
+  expect(rows.B).toMatchObject({display_name:"Bob",locale:"nl-NL",version:3})
+})
+it("rechecks before dispatch even without a session event; old draft cannot write the new account",async()=>{
+  const mutations:unknown[]=[]
+  vi.stubGlobal("fetch",vi.fn(async(url:string,options?:RequestInit)=>{
+    const h=new Headers(options?.headers)
+    if(options?.method==="PATCH")mutations.push(options.body)
+    return Response.json(url.endsWith("/profile")?{...profile,display_name:h.get("x-expected-subject-id")===alice.id?"Alice":"Bob"}:
+      url.endsWith("/connected-apps")?{grants:[],hasMore:false}:{events:[]})
+  }))
+  render(<JazzAccountProfile/>)
+  await screen.findByDisplayValue("Alice")
+  fireEvent.change(screen.getByLabelText("Display name"),{target:{value:"Unsent A draft"}})
+  vi.mocked(currentJazzIdentity).mockResolvedValue(bob)
+  fireEvent.click(screen.getByRole("button",{name:"Save display name"}))
+  await screen.findByDisplayValue("Bob")
+  expect(mutations).toEqual([])
+  expect(screen.queryByDisplayValue("Unsent A draft")).toBeNull()
 })

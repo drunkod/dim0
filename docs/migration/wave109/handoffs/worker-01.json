@@ -1,0 +1,63 @@
+{
+  "task_id": "wave109-01",
+  "base_revision": "2646a652cf19d4724411de10464c7d78d717c142",
+  "files": [
+    {
+      "path": "webui/src/components/editor/tiptap/image/image-storage-mode.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "84c2ccf711228d42dfeef0e7571bbd908e14f58045715a8f23e177a5aa93788e",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/components/editor/tiptap/image/image-node-view.tsx",
+      "operation": "replace",
+      "baseline_sha256": "f4fc6dab620a8ef7702aa7c2df151417f0e717cb34d32c6b92ea56f61e1e0a2a",
+      "expected_sha256": "9661ba63911b451125a724d8192499ba301ed1431631c3cb0cb60c90bd73e912",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/components/editor/tiptap/editor.tsx",
+      "operation": "replace",
+      "baseline_sha256": "9e0812f43cc8492745b8505ff9e2fd1a362c06f258a6a7cd459539130113af8f",
+      "expected_sha256": "a0e74220f7522d0762b26d146e9b6aa21b774865811b440589a680d50878fa68",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/components/sheet/sheet-editor.tsx",
+      "operation": "replace",
+      "baseline_sha256": "4d8624fae57986c7fcf451b2ce4c64e197da4456736f894c7556de6ec46c73e0",
+      "expected_sha256": "f62069b3b0a8ce444be15963cc6f242a33b1237938564f5b41c5459e8349ccd8",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/harness/chrome/node-surface-host/sheet-panel.tsx",
+      "operation": "replace",
+      "baseline_sha256": "b7e1250526131b8796fc7ba0a8ab619de057502cde6e0eb9a14d0b8cb3f6d264",
+      "expected_sha256": "8f50b35ba307b2a76178dc4cdbedca4a814b2a6ee4f3fd0001e91e3e4f6591fa",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/harness/node-types/sheet/sheet-inline-editor.tsx",
+      "operation": "replace",
+      "baseline_sha256": "d358ccdca7632cbfc96ba8630518443b5eef5afe43b16a8714ed931f72e44868",
+      "expected_sha256": "47e1402971fa0e1c8c9240d0734ce91da26396ee9627d3d6e1ee39e9293a4c65",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/harness/node-types/sheet/view.tsx",
+      "operation": "replace",
+      "baseline_sha256": "4da9b92295cbb05611d19a31905b5b6800f66cb6b2b20825a57270fe5cb0139b",
+      "expected_sha256": "dac4788055d3b29b341c02d574c8fd413837573c11da00b319a27111277e1518",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/i18n/locales/ru.json",
+      "operation": "replace",
+      "baseline_sha256": "173a1cca60cfd84353a2cf1f317709dd69daea90488840876f65e63d1e0a1e8b",
+      "expected_sha256": "f8f2b842f8a38d460ff7bca88fb99fb6c08971259be725841df691258899e721",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
