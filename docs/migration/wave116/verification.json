@@ -1,0 +1,458 @@
+{
+  "base": "8825ba35141182703fef923750adf51d8ab32d0b",
+  "initialWorkers": [
+    {
+      "worker": "worker-01",
+      "exit": 0,
+      "files": 2,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave116-01",
+        "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/server/src/assistant-local-document-parser-route.ts",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "05ee92ac90e9e71199c8f83bcb810ece3740466ea8a09d3e875ae864905dbd4c",
+            "mode": "0644"
+          },
+          {
+            "path": "integrations/patchboard/apps/server/src/private-board-routes.ts",
+            "operation": "replace",
+            "baseline_sha256": "7461b0588acbf22799c8f3163a5fb0040e9c624dc6fa3c1ea0698f37d5e5bc68",
+            "expected_sha256": "6586b5890d118de9d9c08a52abccc476661ad15310a3e924f0d976711f0ad2e6",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-02",
+      "exit": 0,
+      "files": 7,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave116-02",
+        "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+        "files": [
+          {
+            "path": "webui/src/features/agent/local/device-local-pdf.ts",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "cf6d2001603837fa02f269701c9dd58039728876f9129e7c85f0563d337af0fe",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/agent/local/use-device-local-pdf.ts",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "9c154fbb6fc9b9fb297aae046059648ce3be4e0e6bb133bf16e2f6789f46b570",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/agent/local/ingest-canvas-document.ts",
+            "operation": "replace",
+            "baseline_sha256": "78a283683e4bd180deb3125b02484d17b0e14ab6289c0e2b36f8b3ab7d939205",
+            "expected_sha256": "4ce7058030729e99727faececa7affa988bab38550a28592bb208b2646bac4ae",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/board/persist/local/board-persistence.ts",
+            "operation": "replace",
+            "baseline_sha256": "db5ed5ceca76082c8451ebf8059c63a1b7420e951f1d11db3554aec39c59013d",
+            "expected_sha256": "64401702f95cf0289a5a66394c997cbe9f49281a22de06d63ac30c67c8a87369",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/agent/engine/services/device-local-policy.ts",
+            "operation": "replace",
+            "baseline_sha256": "727a12562e7d266eb4891d887b6ab16603a5067ad78fc9f7bdfcb48e60143210",
+            "expected_sha256": "efef467f7fe5ba694705ef165dce1f3846448fce202f504ea43104c62e732113",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/agent/api/list-available-services.ts",
+            "operation": "replace",
+            "baseline_sha256": "eb5fdea11aa459b8a1781cd5972a7180a270bf5f78251d5279b3e8ba6d5f7b2d",
+            "expected_sha256": "a0426ccdadb7e93694424ede764d685af80ac14e861471a5b3ba69d8f6281e18",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/agent/settings/settings-dialog.tsx",
+            "operation": "replace",
+            "baseline_sha256": "e589cc1f4b5666f748367f69072b7cc0ac680ec52823472230a16d67592ec29e",
+            "expected_sha256": "782c5cef48b04e80be33c2039a638d7301877669df6e061ace5d18153a399173",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-03",
+      "exit": 0,
+      "files": 2,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave116-03",
+        "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+        "files": [
+          {
+            "path": "webui/src/features/board/harness/canvas/use-parse-document.ts",
+            "operation": "replace",
+            "baseline_sha256": "7415f6815b79f88a49fee0eb502e5eacd7f7ae66892a0f60fc82be052c7e2525",
+            "expected_sha256": "5d3b0bcc144d479a735f8d27324875a6f7ae00edd448d9be5a5f30c32990fa5a",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/board/harness/chrome/document-upload-dialog.tsx",
+            "operation": "replace",
+            "baseline_sha256": "72f776207831c369bbb4d62f60f8e6739ed6c04ce8d961b38512a3e00f9a39dc",
+            "expected_sha256": "9b46bf2b9e743ee738efd1ece793465d78ab7b5a5804be7cd60fa6184d923812",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-04",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave116-04",
+        "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+        "files": [
+          {
+            "path": "webui/src/features/agent/local/use-local-doc-upload.tsx",
+            "operation": "replace",
+            "baseline_sha256": "2f3f7bad8ef73eba1235daea6508a967bb144d44421803343381f196d0f4e73f",
+            "expected_sha256": "f9fc799f0580286b30006f516f091c54330fb5a92bd61f81e95e2c5cbe186687",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-05",
+      "exit": 0,
+      "files": 2,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave116-05",
+        "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/server/test/wave116-local-document-parser-route.test.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "8272d085244eb432c722b3459b7102c22b2025f04e4076fef130b9dd290ab1ec",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/agent/local/ingest-canvas-document.test.ts",
+            "operation": "replace",
+            "baseline_sha256": "5889b09004908c0630ad825a462be6e87f0323750b3ccf252aef0ef552525a4a",
+            "expected_sha256": "3e0716abc77ee30591cdc60a13265d468b9bf2ce7eb536a9e23646228ab8039e",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-06",
+      "exit": 0,
+      "files": 4,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave116-06",
+        "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/server/test/helpers/wave116-local-ocr-preload.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "32f57aa6161b99470bedd78c239b11d816c534495722551a6fbe15f9c50fa620",
+            "mode": "0644"
+          },
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave115-local-raster-future-proof.mjs",
+            "operation": "replace",
+            "baseline_sha256": "592b14c9867e00eba00af229d1e5377496b49a22df72985b5f63440aa071f3b1",
+            "expected_sha256": "3fd1be9dbc5c6b5aa82d7a906bcd705126a947b0de2611c2a271e5f2d169cd2d",
+            "mode": "0644"
+          },
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave116-local-pdf-proof.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "e0d66eccfa994aa07d48dc8a0ea9d10d0f26dd556b76c977695b6ced73a922d2",
+            "mode": "0644"
+          },
+          {
+            "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+            "operation": "replace",
+            "baseline_sha256": "fb4b74098334b05689de5bbb2da3989be79462e0295df6a69f99dadc39c4a623",
+            "expected_sha256": "4f2bdf847e98ac859e03b29362f1340c2a8c00e062736e52b8c0aae17e610b1d",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-07",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave116-07",
+        "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+        "files": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-note-outbox.ts",
+            "operation": "replace",
+            "baseline_sha256": "63a9c99aff8d3c070c9036693627bc18a71edbcd0eb077b9ba7be475857343ea",
+            "expected_sha256": "f66eb72ec71c07fd7fd8ec4e85498ed8c1542087474ae55c1fb7791ac45a6814",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-08",
+      "exit": 0,
+      "files": 2,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave116-08",
+        "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+        "files": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-offline-markdown.ts",
+            "operation": "replace",
+            "baseline_sha256": "87cf30fdcda612b6934e2c0dff0829561be525c0d4163d7a71369fa80d7dd059",
+            "expected_sha256": "e02948bc747b3bfcd7189caeef7b37c96c3a97b9aa367ea9f489e1d38730715c",
+            "mode": "0644"
+          },
+          {
+            "path": "webui/src/features/board/jazz/jazz-offline-reader.tsx",
+            "operation": "replace",
+            "baseline_sha256": "37bf0802df7f88a3e5ee1e7308b3720cbd30095da4ba4b25b13ded5aee017e86",
+            "expected_sha256": "75fbfa859df8b6e829f4713dcdfd67b4d9ce0517b0a239d6058556986bec2af7",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-09",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave116-09",
+        "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+        "files": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-offline-folder-geometry.test.ts",
+            "operation": "replace",
+            "baseline_sha256": "ad7e751307a5069ec1c5812899abc20564611fdf58cdaf338247d3d482ae9fbd",
+            "expected_sha256": "07bb55262d66691b71022ca6185561c1159b2fe37a570ee58194b03a386c17c6",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-10",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave116-10",
+        "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave116-folder-pair-triple-proof.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "8ee3fd8fb65f5838fadffe02b9565729438a3cb1f5f006eb3d1ccc84c0a8a149",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    }
+  ],
+  "corrections": [
+    {
+      "worker": "worker-11",
+      "task_id": "wave116-11",
+      "byte_exact": true,
+      "exit": 0,
+      "files": 1,
+      "manifest": {
+        "task_id": "wave116-11",
+        "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+        "files": [
+          {
+            "path": "webui/src/features/agent/local/use-local-doc-upload.tsx",
+            "operation": "replace",
+            "baseline_sha256": "f9fc799f0580286b30006f516f091c54330fb5a92bd61f81e95e2c5cbe186687",
+            "expected_sha256": "f9d434e17371f40a664780cc5b8065db221364d324724ab4b27d31251b5d8060",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-12",
+      "task_id": "wave116-12",
+      "byte_exact": true,
+      "exit": 0,
+      "files": 1,
+      "manifest": {
+        "task_id": "wave116-12",
+        "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+        "files": [
+          {
+            "path": "webui/src/features/agent/local/ingest-canvas-document.test.ts",
+            "operation": "replace",
+            "baseline_sha256": "3e0716abc77ee30591cdc60a13265d468b9bf2ce7eb536a9e23646228ab8039e",
+            "expected_sha256": "7d6e895c186f2fcfd3d4c457df5b5d76d0c4d8cd068dc94d892621c8ac93165d",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-13",
+      "task_id": "wave116-13",
+      "byte_exact": true,
+      "exit": 0,
+      "files": 1,
+      "manifest": {
+        "task_id": "wave116-13",
+        "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+        "files": [
+          {
+            "path": "webui/src/features/agent/local/ingest-canvas-document.test.ts",
+            "operation": "replace",
+            "baseline_sha256": "7d6e895c186f2fcfd3d4c457df5b5d76d0c4d8cd068dc94d892621c8ac93165d",
+            "expected_sha256": "fcbe90d2e85ffd61a918f5f3599e08cb3bfcb6b43d8e717d664d2f4dbcc09860",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-14",
+      "task_id": "wave116-14",
+      "byte_exact": true,
+      "exit": 0,
+      "files": 1,
+      "manifest": {
+        "task_id": "wave116-14",
+        "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave116-local-pdf-proof.mjs",
+            "operation": "replace",
+            "baseline_sha256": "e0d66eccfa994aa07d48dc8a0ea9d10d0f26dd556b76c977695b6ced73a922d2",
+            "expected_sha256": "16de9c9b1b75114008c4646a6835be7ae07620fee93167760c6ced7a7adba36a",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    },
+    {
+      "worker": "worker-15",
+      "task_id": "wave116-15",
+      "byte_exact": true,
+      "exit": 0,
+      "files": 1,
+      "manifest": {
+        "task_id": "wave116-15",
+        "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave116-folder-pair-triple-proof.mjs",
+            "operation": "replace",
+            "baseline_sha256": "8ee3fd8fb65f5838fadffe02b9565729438a3cb1f5f006eb3d1ccc84c0a8a149",
+            "expected_sha256": "91ae37c8758912470e1b6abf77e3797d55670ba9120d25e30b2b5bf4eb6afb12",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    }
+  ],
+  "files": {
+    "integrations/patchboard/apps/server/src/assistant-local-document-parser-route.ts": "05ee92ac90e9e71199c8f83bcb810ece3740466ea8a09d3e875ae864905dbd4c",
+    "integrations/patchboard/apps/server/src/private-board-routes.ts": "6586b5890d118de9d9c08a52abccc476661ad15310a3e924f0d976711f0ad2e6",
+    "webui/src/features/agent/local/device-local-pdf.ts": "cf6d2001603837fa02f269701c9dd58039728876f9129e7c85f0563d337af0fe",
+    "webui/src/features/agent/local/use-device-local-pdf.ts": "9c154fbb6fc9b9fb297aae046059648ce3be4e0e6bb133bf16e2f6789f46b570",
+    "webui/src/features/agent/local/ingest-canvas-document.ts": "4ce7058030729e99727faececa7affa988bab38550a28592bb208b2646bac4ae",
+    "webui/src/features/board/persist/local/board-persistence.ts": "64401702f95cf0289a5a66394c997cbe9f49281a22de06d63ac30c67c8a87369",
+    "webui/src/features/agent/engine/services/device-local-policy.ts": "efef467f7fe5ba694705ef165dce1f3846448fce202f504ea43104c62e732113",
+    "webui/src/features/agent/api/list-available-services.ts": "a0426ccdadb7e93694424ede764d685af80ac14e861471a5b3ba69d8f6281e18",
+    "webui/src/features/agent/settings/settings-dialog.tsx": "782c5cef48b04e80be33c2039a638d7301877669df6e061ace5d18153a399173",
+    "webui/src/features/board/harness/canvas/use-parse-document.ts": "5d3b0bcc144d479a735f8d27324875a6f7ae00edd448d9be5a5f30c32990fa5a",
+    "webui/src/features/board/harness/chrome/document-upload-dialog.tsx": "9b46bf2b9e743ee738efd1ece793465d78ab7b5a5804be7cd60fa6184d923812",
+    "webui/src/features/agent/local/use-local-doc-upload.tsx": "f9d434e17371f40a664780cc5b8065db221364d324724ab4b27d31251b5d8060",
+    "integrations/patchboard/apps/server/test/wave116-local-document-parser-route.test.mjs": "8272d085244eb432c722b3459b7102c22b2025f04e4076fef130b9dd290ab1ec",
+    "webui/src/features/agent/local/ingest-canvas-document.test.ts": "fcbe90d2e85ffd61a918f5f3599e08cb3bfcb6b43d8e717d664d2f4dbcc09860",
+    "integrations/patchboard/apps/server/test/helpers/wave116-local-ocr-preload.mjs": "32f57aa6161b99470bedd78c239b11d816c534495722551a6fbe15f9c50fa620",
+    "integrations/patchboard/apps/web/test/helpers/wave115-local-raster-future-proof.mjs": "3fd1be9dbc5c6b5aa82d7a906bcd705126a947b0de2611c2a271e5f2d169cd2d",
+    "integrations/patchboard/apps/web/test/helpers/wave116-local-pdf-proof.mjs": "16de9c9b1b75114008c4646a6835be7ae07620fee93167760c6ced7a7adba36a",
+    "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "4f2bdf847e98ac859e03b29362f1340c2a8c00e062736e52b8c0aae17e610b1d",
+    "webui/src/features/board/jazz/jazz-note-outbox.ts": "f66eb72ec71c07fd7fd8ec4e85498ed8c1542087474ae55c1fb7791ac45a6814",
+    "webui/src/features/board/jazz/jazz-offline-markdown.ts": "e02948bc747b3bfcd7189caeef7b37c96c3a97b9aa367ea9f489e1d38730715c",
+    "webui/src/features/board/jazz/jazz-offline-reader.tsx": "75fbfa859df8b6e829f4713dcdfd67b4d9ce0517b0a239d6058556986bec2af7",
+    "webui/src/features/board/jazz/jazz-offline-folder-geometry.test.ts": "07bb55262d66691b71022ca6185561c1159b2fe37a570ee58194b03a386c17c6",
+    "integrations/patchboard/apps/web/test/helpers/wave116-folder-pair-triple-proof.mjs": "91ae37c8758912470e1b6abf77e3797d55670ba9120d25e30b2b5bf4eb6afb12"
+  }
+}

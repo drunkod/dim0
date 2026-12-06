@@ -4,6 +4,7 @@ import { useCopy } from "@/i18n"
 import { useByokStore } from "@/features/agent/byok/byok-store"
 import { currentDeviceTransport, devicePdfAvailable } from "@/features/agent/engine/services/device-local-policy"
 import { useDeviceNetworkOnline } from "@/features/agent/engine/services/use-device-network"
+import {useDeviceLocalPdfRelay} from "@/features/agent/local/use-device-local-pdf"
 import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog"
 import { toast } from "sonner"
 import { useCanvasStore } from "@canvas-harness/react"
@@ -61,7 +62,9 @@ const DocumentUploadDialogBody = ({
   const jazz=!local&&jazzProfile
   const localJazz=local&&jazzProfile
   const savedParseKey=useByokStore(s=>s.parseKey)
-  const localPdfAvailable=devicePdfAvailable(savedParseKey,{...currentDeviceTransport(),online:useDeviceNetworkOnline()})
+  const online=useDeviceNetworkOnline()
+  const localPdfRelay=useDeviceLocalPdfRelay(localJazz,online)
+  const localPdfAvailable=devicePdfAvailable(savedParseKey,{...currentDeviceTransport(),online},localPdfRelay)
   const [file, setFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [capabilities, setCapabilities] = useState<JazzDocumentParserCapabilities | null>(null)
@@ -145,14 +148,14 @@ const DocumentUploadDialogBody = ({
           accept={jazzProfile?"application/pdf,.pdf,.md,.markdown,.txt":"application/pdf"}
           onChange={(event) => setFile(event.target.files?.[0] ?? null)}
         />
-        <p className="text-xs text-muted-foreground">{localJazz?(localPdfAvailable?"PDF (your desktop Mistral key), Markdown and text files.":"Markdown and text files. PDF parsing is unavailable on this device."):jazzProfile?"PDF (configured parser), Markdown and text files.":"PDF files only."}</p>
+        <p className="text-xs text-muted-foreground">{localJazz?(localPdfAvailable?(localPdfRelay?"PDF (server-configured Mistral), Markdown and text files.":"PDF (your desktop Mistral key), Markdown and text files."):"Markdown and text files. PDF parsing is unavailable on this device."):jazzProfile?"PDF (configured parser), Markdown and text files.":"PDF files only."}</p>
         <p className="text-xs text-muted-foreground">
           Document must stay within both limits: 30 pages max and 5 MB max.
         </p>
         {localJazz && file && !/\.(md|markdown|txt)$/i.test(file.name) && !localPdfAvailable &&
-          <p role="status" className="text-xs text-muted-foreground">PDF parsing requires the desktop app, an online connection and a configured Mistral key. Markdown and text can still be imported.</p>}
+          <p role="status" className="text-xs text-muted-foreground">PDF parsing requires the desktop app with a configured Mistral key, or an online signed-in account with a configured browser parser. Markdown and text can still be imported.</p>}
         {localJazz && file && /\.pdf$/i.test(file.name) && localPdfAvailable &&
-          <p className="text-xs text-muted-foreground">PDF pages are sent directly to Mistral using your saved key.</p>}
+          <p className="text-xs text-muted-foreground">{localPdfRelay?"PDF pages are sent through the configured server to Mistral OCR. Searchable text stays on this device.":"PDF pages are sent directly to Mistral using your saved key."}</p>}
         {jazz && file && /\.pdf$/i.test(file.name) && <>
           <p className="text-xs text-muted-foreground">PDF pages are sent to Mistral OCR to extract searchable text. No OCR text is generated locally.</p>
           {!capabilities?.managed && <Input type="password" autoComplete="off" value={providerKey} onChange={event => setProviderKey(event.target.value)} placeholder="Mistral API key for this upload" aria-label="Mistral API key for this upload" />}

@@ -1,0 +1,21 @@
+{
+  "task_id": "wave116-01",
+  "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/src/assistant-local-document-parser-route.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "05ee92ac90e9e71199c8f83bcb810ece3740466ea8a09d3e875ae864905dbd4c",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/src/private-board-routes.ts",
+      "operation": "replace",
+      "baseline_sha256": "7461b0588acbf22799c8f3163a5fb0040e9c624dc6fa3c1ea0698f37d5e5bc68",
+      "expected_sha256": "6586b5890d118de9d9c08a52abccc476661ad15310a3e924f0d976711f0ad2e6",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,21 @@
+{
+  "task_id": "wave116-05",
+  "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave116-local-document-parser-route.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "8272d085244eb432c722b3459b7102c22b2025f04e4076fef130b9dd290ab1ec",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/ingest-canvas-document.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "5889b09004908c0630ad825a462be6e87f0323750b3ccf252aef0ef552525a4a",
+      "expected_sha256": "3e0716abc77ee30591cdc60a13265d468b9bf2ce7eb536a9e23646228ab8039e",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

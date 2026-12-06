@@ -14,6 +14,7 @@ export const ingestCanvasDocument = async (opts: {
   markdown: string
   pages: number
   expectedExistingId: string | null
+  beforeCommit?: () => void
 }): Promise<IngestResult> => {
   const persistence = getBoardPersistenceRef()
   const inScope = (): boolean => getBoardPersistenceRef() === persistence && getCanvasStoreRef() === opts.store &&
@@ -24,9 +25,10 @@ export const ingestCanvasDocument = async (opts: {
     ...opts,
     shouldRefresh: inScope,
     commit: async (doc, chunks, existingId) => {
+      opts.beforeCommit?.()
       if (!inScope()) throw new Error("Board context changed")
       const batch: OpBatch | null = existingId === null ? buildDocumentNodeBatch(opts.store, { docId: doc.id, title: doc.title, boardId: opts.boardId, rootId: opts.rootId }) : null
-      await persistence.commitDocumentImport(doc, chunks, existingId, batch)
+      await persistence.commitDocumentImport(doc, chunks, existingId, batch, opts.beforeCommit)
       // Already durable: hydrate without emitting another history write. The
       // history-id subscriber deliberately rewrites IDs for undo/redo.
       if (batch && inScope()) opts.store.applyBatch({ ...batch, origin: "remote" })

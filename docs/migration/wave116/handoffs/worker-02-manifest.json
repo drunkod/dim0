@@ -1,0 +1,56 @@
+{
+  "task_id": "wave116-02",
+  "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+  "files": [
+    {
+      "path": "webui/src/features/agent/local/device-local-pdf.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "cf6d2001603837fa02f269701c9dd58039728876f9129e7c85f0563d337af0fe",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/use-device-local-pdf.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "9c154fbb6fc9b9fb297aae046059648ce3be4e0e6bb133bf16e2f6789f46b570",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/ingest-canvas-document.ts",
+      "operation": "replace",
+      "baseline_sha256": "78a283683e4bd180deb3125b02484d17b0e14ab6289c0e2b36f8b3ab7d939205",
+      "expected_sha256": "4ce7058030729e99727faececa7affa988bab38550a28592bb208b2646bac4ae",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/persist/local/board-persistence.ts",
+      "operation": "replace",
+      "baseline_sha256": "db5ed5ceca76082c8451ebf8059c63a1b7420e951f1d11db3554aec39c59013d",
+      "expected_sha256": "64401702f95cf0289a5a66394c997cbe9f49281a22de06d63ac30c67c8a87369",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/engine/services/device-local-policy.ts",
+      "operation": "replace",
+      "baseline_sha256": "727a12562e7d266eb4891d887b6ab16603a5067ad78fc9f7bdfcb48e60143210",
+      "expected_sha256": "efef467f7fe5ba694705ef165dce1f3846448fce202f504ea43104c62e732113",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/api/list-available-services.ts",
+      "operation": "replace",
+      "baseline_sha256": "eb5fdea11aa459b8a1781cd5972a7180a270bf5f78251d5279b3e8ba6d5f7b2d",
+      "expected_sha256": "a0426ccdadb7e93694424ede764d685af80ac14e861471a5b3ba69d8f6281e18",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/settings/settings-dialog.tsx",
+      "operation": "replace",
+      "baseline_sha256": "e589cc1f4b5666f748367f69072b7cc0ac680ec52823472230a16d67592ec29e",
+      "expected_sha256": "782c5cef48b04e80be33c2039a638d7301877669df6e061ace5d18153a399173",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

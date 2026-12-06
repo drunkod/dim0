@@ -10,6 +10,7 @@ import { agentResolveContext } from "../engine/services/context"
 import { currentDeviceTransport, deviceSearchMode, resolveDeviceLocalServices } from "../engine/services/device-local-policy"
 import { useDeviceNetworkOnline } from "../engine/services/use-device-network"
 import { useDeviceLocalSearchRelay } from "../local/use-device-local-search-relay"
+import {useDeviceLocalPdfRelay} from "../local/use-device-local-pdf"
 
 
 /**
@@ -114,6 +115,7 @@ export const useListAvailableServices = () => {
   const byok = useByokStore()
   const online = useDeviceNetworkOnline()
   const deviceRelayAvailable=useDeviceLocalSearchRelay(localJazz,online)
+  const devicePdfRelayAvailable=useDeviceLocalPdfRelay(localJazz,online)
 
   const { data: availableServices } = useQuery({
     queryKey: ["listAvailableServices"],
@@ -130,13 +132,13 @@ export const useListAvailableServices = () => {
     }
   }, [availableServices, localJazz, syncDefaults])
 
-  if (!localJazz) return { availableServices, deviceResolutions: undefined,deviceRelayAvailable:false }
+  if (!localJazz) return { availableServices, deviceResolutions: undefined,deviceRelayAvailable:false,devicePdfRelayAvailable:false }
   const config = byok.asConfig()
   const transport = { ...currentDeviceTransport(), online }
   const deviceResolutions = resolveDeviceLocalServices(agentResolveContext({
     signedIn: false, llm: config, search: byok.searchByok(), searchEngine: byok.searchEngine,
     code: byok.codeByok(), parse: byok.parseByok(), online,
-  }), transport,deviceRelayAvailable)
+  }), transport,deviceRelayAvailable,devicePdfRelayAvailable)
   const services = defaultServices()
   services.llm = config ? [{ name: config.model, label: config.model, family: config.provider, provider: config.provider, available: true }] : []
   services.search = [...services.search, {name:"parallel", provider:"parallel", available:false}].map(service => ({
@@ -145,5 +147,5 @@ export const useListAvailableServices = () => {
   }))
   services.code = [{name:"daytona", provider:"daytona", available:deviceResolutions.code.mode !== "off"}]
   // Local configuration must not overwrite legacy catalog/managed tool state.
-  return { availableServices: services, deviceResolutions,deviceRelayAvailable }
+  return { availableServices: services, deviceResolutions,deviceRelayAvailable,devicePdfRelayAvailable }
 }

@@ -151,13 +151,16 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
         eligibleOfflineSize(entity)&&canAppendBodyAfterSize(scope,entity.id,entity.version,noteEntries))))
   const title=effective.title
   const folderTitle=typeof geometryParent==="string"&&eligibleOfflinePosition(entity,record.snapshot)
-  const canRenamePair=offlineWritable&&eligibleOfflineTitle(entity)&&title!==null&&
+  const legacyRenamePair=offlineWritable&&eligibleOfflineTitle(entity)&&title!==null&&
     (!entry||canAppendTitleDrafts(scope,entity.id,entity.version,noteEntries)||
       eligibleOfflinePosition(entity)&&(!sizeEntry||eligibleOfflineSize(entity))&&canAppendTitleAfterPosition(scope,entity.id,entity.version,noteEntries)||
       eligibleOfflineSize(entity)&&(!positionEntry||eligibleOfflinePosition(entity))&&canAppendTitleAfterSize(scope,entity.id,entity.version,noteEntries))
+  const canRenamePair=folderTitle?offlineWritable&&eligibleOfflineTitle(entity)&&title!==null&&
+    (!entry||(!sizeEntry||eligibleOfflineSize(entity,record.snapshot))&&canAppendFolderGeometry(scope,entity.id,entity.version,geometryParent,noteEntries,"title-body")||
+      legacyRenamePair&&!noteEntries.some(row=>row.geometryParentId!==undefined)):legacyRenamePair
   const canRename=folderTitle?offlineWritable&&eligibleOfflineTitle(entity)&&title!==null&&
     (!entry||(!sizeEntry||eligibleOfflineSize(entity,record.snapshot))&&canAppendFolderGeometry(scope,entity.id,entity.version,geometryParent,noteEntries,"title")||
-      canRenamePair&&!noteEntries.some(row=>row.geometryParentId!==undefined)):canRenamePair
+      legacyRenamePair&&!noteEntries.some(row=>row.geometryParentId!==undefined)):legacyRenamePair
   const validRename=validOfflineTitle(draft)&&draft!==title
   const validPair=validOfflineTitleBody(draft,bodyDraft)&&(draft!==title||bodyDraft!==effective.body)
   const canMove=offlineWritable&&eligibleOfflinePosition(entity,record.snapshot)&&!!position&&
@@ -196,7 +199,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
     {sizeEntry&&"size" in sizeEntry.patch&&<p className="select-text">{t("Draft size: {{width}}, {{height}}",{width:String(sizeEntry.patch.size.width),height:String(sizeEntry.patch.size.height)})}</p>}
     {!editing&&<div className="flex flex-wrap gap-2">
       {canRename&&title!==null&&<Button variant="outline" onClick={()=>{setPredecessor(entry?structuredClone(noteEntries):folderTitle?[]:undefined);setDraft(title);setEditing("title");setError(false)}}>{t("Rename")}</Button>}
-      {canRenamePair&&title!==null&&<Button variant="outline" onClick={()=>{setPredecessor(entry?structuredClone(noteEntries):undefined);setDraft(title);setBodyDraft(effective.body);setEditing("title-body");setError(false)}}>{t("Edit title and body")}</Button>}
+      {canRenamePair&&title!==null&&<Button variant="outline" onClick={()=>{setPredecessor(entry?structuredClone(noteEntries):folderTitle?[]:undefined);setDraft(title);setBodyDraft(effective.body);setEditing("title-body");setError(false)}}>{t("Edit title and body")}</Button>}
       {canMarkdown&&<Button variant="outline" onClick={()=>{setPredecessor(bodyMixedEligible?structuredClone(noteEntries):undefined);setDraft(body);setEditing("markdown");setError(false)}}>{t("Edit offline Markdown")}</Button>}
       {canMove&&position&&<Button variant="outline" onClick={()=>{setPredecessor(structuredClone(noteEntries));setX(String(position.x));setY(String(position.y));setEditing("position");setError(false)}}>{t("Move offline note")}</Button>}
       {canResize&&size&&<Button variant="outline" onClick={()=>{setPredecessor(structuredClone(noteEntries));setWidth(String(size.width));setHeight(String(size.height));setEditing("size");setError(false)}}>{t("Resize offline note")}</Button>}

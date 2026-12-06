@@ -1,0 +1,799 @@
+{
+  "candidateBase": "8825ba35141182703fef923750adf51d8ab32d0b",
+  "testExitCodes": {
+    "server-typecheck": 0,
+    "pdf-focused-final": 0,
+    "server": 0,
+    "app-typecheck-final": 0,
+    "helium-final": 0,
+    "app-typecheck": 0,
+    "helium-retry": 1,
+    "helium": 1,
+    "lint": 0,
+    "offline": 0,
+    "ingest-diagnosis": 1
+  },
+  "frontend": {
+    "offline": {
+      "passed": 454,
+      "total": 454,
+      "files": 4,
+      "folderGeometry": 345
+    },
+    "pdf": {
+      "passed": 71,
+      "total": 71,
+      "files": 7
+    }
+  },
+  "server": {
+    "passed": 2,
+    "total": 2,
+    "deniedDispatches": 0
+  },
+  "installedBrowserQualified": true,
+  "installedBrowserAttempts": [
+    {
+      "name": "helium",
+      "exit": 1,
+      "markers": [
+        "WAVE111_LOCAL_DOCUMENT_PASS",
+        "LOCAL_BROWSER_HTTP 502 /patchboard-private/api/[redacted]",
+        "BROWSER_STEP_FAILURE Wave116 local raster upload and search Error 001-failure.json",
+        "PERSISTENT_TEXT_CATALOG_FAILURE Wave116 local raster upload and search {\"type\":\"Error\",\"message\":\"response.json: Target page, context or browser has been closed\",\"stack\":[\"wave116-local-pdf-proof.mjs:78:21\"]}"
+      ],
+      "results": {
+        "wave111-local-document-result": {
+          "actualLocalPicker": true,
+          "markdownFixture": true,
+          "boardId": "a5e3702e-462f-4cdc-9d03-9b27ea171c0e",
+          "docId": "4ea5b74d74f741678603f57a9552cada",
+          "chunkId": "4ea5b74d74f741678603f57a9552cada#0",
+          "localOnly": true,
+          "reopened": true,
+          "localToolSearch": true,
+          "noCanonicalDocumentRequests": true,
+          "modelFixture": true,
+          "actualSettings": true,
+          "manualModelPersisted": true,
+          "offlineOnline": true
+        },
+        "wave116-local-raster-result": {
+          "mode": "controlled",
+          "docId": "59599e4e86ce4bb993d903be5b53adaf",
+          "parsedPages": 2,
+          "exactCitation": {
+            "docId": "59599e4e86ce4bb993d903be5b53adaf",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "chunkId": "59599e4e86ce4bb993d903be5b53adaf#0",
+            "text": "PAGE ONE DECOY\n\nThe amber lighthouse is ready."
+          },
+          "rasterBytes": 33496,
+          "reopened": true,
+          "liveProvider": false
+        },
+        "authorityPartial": {
+          "cleanDisposableRoot": true,
+          "legacyOriginIsFixtureOnly": true,
+          "legacyBusinessServicesLaunched": false,
+          "firstUnexpected": null,
+          "unexpected": [],
+          "canonicalBrowserRequests": {
+            "GET account/preferences": 11,
+            "GET assistant-local-document-parser": 30,
+            "GET assistant-web": 7,
+            "GET billing/summary": 3,
+            "GET board-title": 1,
+            "GET boards": 33,
+            "GET canvas": 1,
+            "GET canvas/stream": 1,
+            "GET me": 132,
+            "GET records/views": 1,
+            "POST assistant-local-document-parser": 2,
+            "POST boards": 1,
+            "POST canvas/presence": 1,
+            "POST registration-intent": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "helium-retry",
+      "exit": 1,
+      "markers": [
+        "WAVE111_LOCAL_DOCUMENT_PASS",
+        "LOCAL_BROWSER_HTTP 502 /patchboard-private/api/[redacted]",
+        "WAVE116_LOCAL_PDF_REPLACEMENT_502",
+        "WAVE116_LOCAL_PDF_REPLACEMENT_PRESERVED",
+        "WAVE116_LOCAL_PDF_ATTACHMENT_CHOOSER",
+        "WAVE116_LOCAL_PDF_PASS",
+        "BROWSER_STEP_FAILURE Wave116 installed folder atomic title/body triple Error 001-failure.json",
+        "BROWSER_STEP_FAILURE Wave116 installed folder atomic title/body triple Error 002-failure.json",
+        "BROWSER_STEP_FAILURE Wave116 installed folder atomic title/body triple Error 003-failure.json",
+        "PERSISTENT_TEXT_CATALOG_FAILURE Wave116 installed folder atomic title/body triple {\"type\":\"Error\",\"message\":\"expect(locator).toBeVisible() failed\\n\\nLocator: locator([value]).getByText([value], { exact: true })\\nExpected: visible\\nError: strict mode violation: locator([value]).getByText([value], { exact: true }) resolved to 2 elements:\\n    1) [element] aka getByText([value]).first()\\n    2) [element] aka getByRole([value], { name: [value] }).getByText([value])\\n\",\"stack\":[\"coreBundle.js:8588:17\",\"expect.js:13310:57\",\"expect.js:13302:23\",\"wave116-folder-pair-triple-proof.mjs:86:73\",\"wave116-folder-pair-triple-proof.mjs:152:137\",\"native-persistent-text-catalog-proof.mjs:1681:7\"]}"
+      ],
+      "results": {
+        "wave111-local-document-result": {
+          "actualLocalPicker": true,
+          "markdownFixture": true,
+          "boardId": "12c1c8b2-e15a-476f-9154-3ac4ddff7dbd",
+          "docId": "c637ba51d2664838a62914a7255bccc3",
+          "chunkId": "c637ba51d2664838a62914a7255bccc3#0",
+          "localOnly": true,
+          "reopened": true,
+          "localToolSearch": true,
+          "noCanonicalDocumentRequests": true,
+          "modelFixture": true,
+          "actualSettings": true,
+          "manualModelPersisted": true,
+          "offlineOnline": true
+        },
+        "wave116-local-pdf-result": {
+          "localOnly": true,
+          "controlledUpstream": true,
+          "liveProvider": false,
+          "actualSettings": true,
+          "actualToolbar": true,
+          "actualAttachment": true,
+          "parsedPages": 2,
+          "toolbar": {
+            "docId": "af8a17a305894767842f47fe1eb0f915",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "chunkId": "af8a17a305894767842f47fe1eb0f915#0",
+            "text": "PAGE ONE DECOY\n\nThe amber lighthouse is ready."
+          },
+          "attachment": {
+            "docId": "854dd460e5b345beb94b2322d77a22c3",
+            "docTitle": "Wave116 attached raster.pdf",
+            "chunkId": "854dd460e5b345beb94b2322d77a22c3#0",
+            "text": "PAGE ONE DECOY\n\nThe amber lighthouse is ready."
+          },
+          "cancelDispatchedZero": true,
+          "failedReplacementPreserved": true,
+          "originalMarkdownPreserved": true,
+          "reopened": true,
+          "postCount": 3,
+          "importIds": [
+            "2e1dd230-5b0c-4a79-8d1e-028e1594c6e7",
+            "3d027d57-9b18-4f3d-80fb-eeb992a28f3d",
+            "9e997e93-a0c5-49fa-8bd5-4480bea67997"
+          ],
+          "turns": [
+            {
+              "results": [
+                {
+                  "chunkId": "af8a17a305894767842f47fe1eb0f915#0",
+                  "docId": "af8a17a305894767842f47fe1eb0f915",
+                  "docTitle": "Wave115 image-only raster.pdf",
+                  "text": "PAGE ONE DECOY\n\nThe amber lighthouse is ready."
+                }
+              ]
+            },
+            {
+              "results": [
+                {
+                  "chunkId": "854dd460e5b345beb94b2322d77a22c3#0",
+                  "docId": "854dd460e5b345beb94b2322d77a22c3",
+                  "docTitle": "Wave116 attached raster.pdf",
+                  "text": "PAGE ONE DECOY\n\nThe amber lighthouse is ready."
+                },
+                {
+                  "chunkId": "af8a17a305894767842f47fe1eb0f915#0",
+                  "docId": "af8a17a305894767842f47fe1eb0f915",
+                  "docTitle": "Wave115 image-only raster.pdf",
+                  "text": "PAGE ONE DECOY\n\nThe amber lighthouse is ready."
+                }
+              ]
+            }
+          ],
+          "unexpected": []
+        },
+        "wave116-local-raster-result": {
+          "mode": "controlled",
+          "docId": "af8a17a305894767842f47fe1eb0f915",
+          "parsedPages": 2,
+          "exactCitation": {
+            "docId": "af8a17a305894767842f47fe1eb0f915",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "chunkId": "af8a17a305894767842f47fe1eb0f915#0",
+            "text": "PAGE ONE DECOY\n\nThe amber lighthouse is ready."
+          },
+          "rasterBytes": 33032,
+          "reopened": true,
+          "liveProvider": false
+        },
+        "authorityPartial": {
+          "cleanDisposableRoot": true,
+          "legacyOriginIsFixtureOnly": true,
+          "legacyBusinessServicesLaunched": false,
+          "firstUnexpected": null,
+          "unexpected": [],
+          "canonicalBrowserRequests": {
+            "GET account/activity": 1,
+            "GET account/connected-apps": 2,
+            "GET account/preferences": 17,
+            "GET account/profile": 1,
+            "GET assistant-code": 1,
+            "GET assistant-local-document-parser": 35,
+            "GET assistant-model": 1,
+            "GET assistant-web": 9,
+            "GET assistant/threads": 1,
+            "GET billing/summary": 8,
+            "GET board-title": 3,
+            "GET boards": 21,
+            "GET canvas": 11,
+            "GET canvas/stream": 2,
+            "GET me": 179,
+            "GET records/assistant-capabilities": 1,
+            "GET records/views": 2,
+            "POST assistant-local-document-parser": 3,
+            "POST boards": 2,
+            "POST canvas/create": 2,
+            "POST canvas/create-folder": 3,
+            "POST canvas/presence": 3,
+            "POST invite": 2,
+            "POST join": 2,
+            "POST registration-intent": 3
+          }
+        }
+      }
+    },
+    {
+      "name": "helium-final",
+      "exit": 0,
+      "markers": [
+        "WAVE111_LOCAL_DOCUMENT_PASS",
+        "LOCAL_BROWSER_HTTP 502 /patchboard-private/api/[redacted]",
+        "WAVE116_LOCAL_PDF_REPLACEMENT_502",
+        "WAVE116_LOCAL_PDF_REPLACEMENT_PRESERVED",
+        "WAVE116_LOCAL_PDF_ATTACHMENT_CHOOSER",
+        "WAVE116_LOCAL_PDF_PASS",
+        "LOCAL_BROWSER_HTTP 409 /patchboard-private/api/canvas/patch",
+        "WAVE116_FOLDER_PAIR_TRIPLE_PASS {\"version\":5,\"sameParent\":true,\"atomicTitleBodyApplied\":true,\"captionPreserved\":true,\"movePreserved\":true,\"sizePreserved\":true,\"exactReplay\":true,\"queueEmpty\":true}",
+        "WAVE116_AUTHORITY_PASS"
+      ],
+      "results": {
+        "diagnostics/wave116-folder-pair-triple-result": {
+          "boardId": "01a2496a-1320-7d73-8485-6df9a6c31890",
+          "folder": "e1f896e7-c041-4976-b012-5cc43a1e4b4d",
+          "noteId": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+          "sibling": "280303cf-4f89-4149-a15f-3eda9249529b",
+          "rows": [
+            {
+              "id": "[\"f1f54217-bb9e-46f5-9ffd-4579978c01b9\",\"01a2496a-1320-7d73-8485-6df9a6c31890\",\"47fb3c51-3167-42a1-9c60-74a2b58f22f3\",\"2d14a30d-4c8d-43e5-9c30-fe49009b48ef\"]",
+              "accountBoard": "[\"f1f54217-bb9e-46f5-9ffd-4579978c01b9\",\"01a2496a-1320-7d73-8485-6df9a6c31890\"]",
+              "accountId": "f1f54217-bb9e-46f5-9ffd-4579978c01b9",
+              "subjectId": "ac2a5ac6-77ac-4cae-a0df-3440e4ff90f0",
+              "geometryParentId": "e1f896e7-c041-4976-b012-5cc43a1e4b4d",
+              "boardId": "01a2496a-1320-7d73-8485-6df9a6c31890",
+              "entityId": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+              "expectedVersion": 1,
+              "requestId": "2d14a30d-4c8d-43e5-9c30-fe49009b48ef",
+              "patch": {
+                "position": {
+                  "x": 140,
+                  "y": 160
+                }
+              },
+              "state": "pending",
+              "createdAt": 1796528026784
+            },
+            {
+              "id": "[\"f1f54217-bb9e-46f5-9ffd-4579978c01b9\",\"01a2496a-1320-7d73-8485-6df9a6c31890\",\"47fb3c51-3167-42a1-9c60-74a2b58f22f3\",\"d5238119-ddde-49e3-b8dc-70a3c770e84f\"]",
+              "accountBoard": "[\"f1f54217-bb9e-46f5-9ffd-4579978c01b9\",\"01a2496a-1320-7d73-8485-6df9a6c31890\"]",
+              "accountId": "f1f54217-bb9e-46f5-9ffd-4579978c01b9",
+              "subjectId": "ac2a5ac6-77ac-4cae-a0df-3440e4ff90f0",
+              "geometryParentId": "e1f896e7-c041-4976-b012-5cc43a1e4b4d",
+              "mixedAfter": "2d14a30d-4c8d-43e5-9c30-fe49009b48ef",
+              "mixedSize": true,
+              "boardId": "01a2496a-1320-7d73-8485-6df9a6c31890",
+              "entityId": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+              "expectedVersion": 2,
+              "requestId": "d5238119-ddde-49e3-b8dc-70a3c770e84f",
+              "patch": {
+                "size": {
+                  "width": 480,
+                  "height": 240
+                }
+              },
+              "state": "pending",
+              "createdAt": 1796528026901
+            },
+            {
+              "id": "[\"f1f54217-bb9e-46f5-9ffd-4579978c01b9\",\"01a2496a-1320-7d73-8485-6df9a6c31890\",\"47fb3c51-3167-42a1-9c60-74a2b58f22f3\",\"f5d9a4e1-629d-4455-865a-eafa093e1c3b\"]",
+              "accountBoard": "[\"f1f54217-bb9e-46f5-9ffd-4579978c01b9\",\"01a2496a-1320-7d73-8485-6df9a6c31890\"]",
+              "accountId": "f1f54217-bb9e-46f5-9ffd-4579978c01b9",
+              "subjectId": "ac2a5ac6-77ac-4cae-a0df-3440e4ff90f0",
+              "geometryParentId": "e1f896e7-c041-4976-b012-5cc43a1e4b4d",
+              "mixedAfter": "d5238119-ddde-49e3-b8dc-70a3c770e84f",
+              "mixedSize": true,
+              "mixedThird": true,
+              "boardId": "01a2496a-1320-7d73-8485-6df9a6c31890",
+              "entityId": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+              "expectedVersion": 3,
+              "requestId": "f5d9a4e1-629d-4455-865a-eafa093e1c3b",
+              "patch": {
+                "label_markdown": "Wave116 saved nested caption",
+                "content_markdown": "Wave116 saved nested body"
+              },
+              "state": "pending",
+              "createdAt": 1796528027052
+            }
+          ],
+          "trace": [
+            {
+              "path": "/patchboard-private/api/canvas/format",
+              "input": {
+                "board_id": "01a2496a-1320-7d73-8485-6df9a6c31890",
+                "entity_id": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+                "expected_version": 1,
+                "request_id": "2d14a30d-4c8d-43e5-9c30-fe49009b48ef",
+                "patch": {
+                  "position": {
+                    "x": 140,
+                    "y": 160
+                  }
+                }
+              },
+              "account": "f1f54217-bb9e-46f5-9ffd-4579978c01b9"
+            },
+            {
+              "path": "/patchboard-private/api/canvas/format",
+              "input": {
+                "board_id": "01a2496a-1320-7d73-8485-6df9a6c31890",
+                "entity_id": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+                "expected_version": 2,
+                "request_id": "d5238119-ddde-49e3-b8dc-70a3c770e84f",
+                "patch": {
+                  "size": {
+                    "width": 480,
+                    "height": 240
+                  }
+                }
+              },
+              "account": "f1f54217-bb9e-46f5-9ffd-4579978c01b9"
+            },
+            {
+              "path": "/patchboard-private/api/canvas/format",
+              "input": {
+                "board_id": "01a2496a-1320-7d73-8485-6df9a6c31890",
+                "entity_id": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+                "expected_version": 2,
+                "request_id": "d5238119-ddde-49e3-b8dc-70a3c770e84f",
+                "patch": {
+                  "size": {
+                    "width": 480,
+                    "height": 240
+                  }
+                }
+              },
+              "account": "f1f54217-bb9e-46f5-9ffd-4579978c01b9"
+            },
+            {
+              "path": "/patchboard-private/api/canvas/patch",
+              "input": {
+                "board_id": "01a2496a-1320-7d73-8485-6df9a6c31890",
+                "entity_id": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+                "expected_version": 3,
+                "request_id": "f5d9a4e1-629d-4455-865a-eafa093e1c3b",
+                "field_patch": {
+                  "label_markdown": "Wave116 saved nested caption",
+                  "content_markdown": "Wave116 saved nested body"
+                }
+              },
+              "account": "f1f54217-bb9e-46f5-9ffd-4579978c01b9"
+            },
+            {
+              "path": "/patchboard-private/api/canvas/patch",
+              "input": {
+                "board_id": "01a2496a-1320-7d73-8485-6df9a6c31890",
+                "entity_id": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+                "expected_version": 4,
+                "request_id": "cdc4437e-4ac3-4370-9dfd-df84ffe15d20",
+                "field_patch": {
+                  "label_markdown": "Wave116 saved nested caption",
+                  "content_markdown": "Wave116 saved nested body"
+                }
+              },
+              "account": "f1f54217-bb9e-46f5-9ffd-4579978c01b9"
+            },
+            {
+              "path": "/patchboard-private/api/canvas/patch",
+              "input": {
+                "board_id": "01a2496a-1320-7d73-8485-6df9a6c31890",
+                "entity_id": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+                "expected_version": 4,
+                "request_id": "cdc4437e-4ac3-4370-9dfd-df84ffe15d20",
+                "field_patch": {
+                  "label_markdown": "Wave116 saved nested caption",
+                  "content_markdown": "Wave116 saved nested body"
+                }
+              },
+              "account": "f1f54217-bb9e-46f5-9ffd-4579978c01b9"
+            }
+          ],
+          "moveReceipt": {
+            "receiptId": "d4589b72-c11a-5c20-a19a-a2eea0792984",
+            "entities": [
+              {
+                "id": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+                "version": 2,
+                "updatedBy": "f1f54217-bb9e-46f5-9ffd-4579978c01b9"
+              }
+            ],
+            "replayed": false
+          },
+          "firstReceipt": {
+            "receiptId": "9537faf0-b7e0-5fcf-9b61-fac626ad9423",
+            "entities": [
+              {
+                "id": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+                "version": 3,
+                "updatedBy": "f1f54217-bb9e-46f5-9ffd-4579978c01b9"
+              }
+            ],
+            "replayed": false
+          },
+          "firstReplay": {
+            "receiptId": "9537faf0-b7e0-5fcf-9b61-fac626ad9423",
+            "entities": [
+              {
+                "id": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+                "version": 3,
+                "updatedBy": "f1f54217-bb9e-46f5-9ffd-4579978c01b9"
+              }
+            ],
+            "replayed": true
+          },
+          "conflictStatus": 409,
+          "suffix": [
+            {
+              "id": "[\"f1f54217-bb9e-46f5-9ffd-4579978c01b9\",\"01a2496a-1320-7d73-8485-6df9a6c31890\",\"47fb3c51-3167-42a1-9c60-74a2b58f22f3\",\"f5d9a4e1-629d-4455-865a-eafa093e1c3b\"]",
+              "accountBoard": "[\"f1f54217-bb9e-46f5-9ffd-4579978c01b9\",\"01a2496a-1320-7d73-8485-6df9a6c31890\"]",
+              "accountId": "f1f54217-bb9e-46f5-9ffd-4579978c01b9",
+              "subjectId": "ac2a5ac6-77ac-4cae-a0df-3440e4ff90f0",
+              "geometryParentId": "e1f896e7-c041-4976-b012-5cc43a1e4b4d",
+              "mixedAfter": "d5238119-ddde-49e3-b8dc-70a3c770e84f",
+              "mixedSize": true,
+              "mixedThird": true,
+              "boardId": "01a2496a-1320-7d73-8485-6df9a6c31890",
+              "entityId": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+              "expectedVersion": 3,
+              "requestId": "f5d9a4e1-629d-4455-865a-eafa093e1c3b",
+              "patch": {
+                "label_markdown": "Wave116 saved nested caption",
+                "content_markdown": "Wave116 saved nested body"
+              },
+              "state": "conflict",
+              "createdAt": 1796528027052,
+              "geometryStale": true,
+              "mixedStale": true
+            }
+          ],
+          "replacement": {
+            "id": "[\"f1f54217-bb9e-46f5-9ffd-4579978c01b9\",\"01a2496a-1320-7d73-8485-6df9a6c31890\",\"47fb3c51-3167-42a1-9c60-74a2b58f22f3\",\"cdc4437e-4ac3-4370-9dfd-df84ffe15d20\"]",
+            "accountBoard": "[\"f1f54217-bb9e-46f5-9ffd-4579978c01b9\",\"01a2496a-1320-7d73-8485-6df9a6c31890\"]",
+            "accountId": "f1f54217-bb9e-46f5-9ffd-4579978c01b9",
+            "subjectId": "ac2a5ac6-77ac-4cae-a0df-3440e4ff90f0",
+            "boardId": "01a2496a-1320-7d73-8485-6df9a6c31890",
+            "entityId": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+            "requestId": "cdc4437e-4ac3-4370-9dfd-df84ffe15d20",
+            "expectedVersion": 4,
+            "patch": {
+              "label_markdown": "Wave116 saved nested caption",
+              "content_markdown": "Wave116 saved nested body"
+            },
+            "state": "pending",
+            "createdAt": 1796528038159,
+            "reviewedFrom": "f5d9a4e1-629d-4455-865a-eafa093e1c3b",
+            "mixedAfter": "d5238119-ddde-49e3-b8dc-70a3c770e84f",
+            "geometryParentId": "e1f896e7-c041-4976-b012-5cc43a1e4b4d",
+            "mixedSize": true,
+            "mixedThird": true
+          },
+          "lost": {
+            "id": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+            "boardId": "01a2496a-1320-7d73-8485-6df9a6c31890",
+            "kind": "node",
+            "payload": {
+              "id": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+              "graphUid": "01a2496a-1320-7d73-8485-6df9a6c31890",
+              "type": "note",
+              "version": 5,
+              "parentId": "e1f896e7-c041-4976-b012-5cc43a1e4b4d",
+              "label": {
+                "markdown": "Wave116 saved nested caption",
+                "color": "#abcdef"
+              },
+              "content": {
+                "markdown": "Wave116 saved nested body"
+              },
+              "style": {
+                "type": "sheet"
+              },
+              "properties": {
+                "nodePosition": {
+                  "type": "position",
+                  "position": {
+                    "x": 140,
+                    "y": 160
+                  }
+                },
+                "nodeSize": {
+                  "type": "size",
+                  "size": {
+                    "width": 480,
+                    "height": 240
+                  }
+                }
+              }
+            },
+            "version": 5,
+            "updatedBy": "f1f54217-bb9e-46f5-9ffd-4579978c01b9",
+            "previousVersion": 4,
+            "receiptId": "4b6863fd-debf-5689-9c4d-567ea9dd9c82",
+            "eventId": "21f39b60-9301-5b2a-8325-a63fd0bfed6f",
+            "replayed": false
+          },
+          "replayed": {
+            "id": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+            "boardId": "01a2496a-1320-7d73-8485-6df9a6c31890",
+            "kind": "node",
+            "payload": {
+              "id": "47fb3c51-3167-42a1-9c60-74a2b58f22f3",
+              "graphUid": "01a2496a-1320-7d73-8485-6df9a6c31890",
+              "type": "note",
+              "version": 5,
+              "parentId": "e1f896e7-c041-4976-b012-5cc43a1e4b4d",
+              "label": {
+                "markdown": "Wave116 saved nested caption",
+                "color": "#abcdef"
+              },
+              "content": {
+                "markdown": "Wave116 saved nested body"
+              },
+              "style": {
+                "type": "sheet"
+              },
+              "properties": {
+                "nodePosition": {
+                  "type": "position",
+                  "position": {
+                    "x": 140,
+                    "y": 160
+                  }
+                },
+                "nodeSize": {
+                  "type": "size",
+                  "size": {
+                    "width": 480,
+                    "height": 240
+                  }
+                }
+              }
+            },
+            "version": 5,
+            "updatedBy": "f1f54217-bb9e-46f5-9ffd-4579978c01b9",
+            "previousVersion": 4,
+            "receiptId": "4b6863fd-debf-5689-9c4d-567ea9dd9c82",
+            "eventId": "21f39b60-9301-5b2a-8325-a63fd0bfed6f",
+            "replayed": true
+          },
+          "canonicalSize": {
+            "width": 480,
+            "height": 240
+          },
+          "canonicalPosition": {
+            "x": 140,
+            "y": 160
+          },
+          "canonicalParent": "e1f896e7-c041-4976-b012-5cc43a1e4b4d",
+          "canonicalBody": "Wave116 saved nested body",
+          "canonicalTitle": "Wave116 saved nested caption",
+          "canonicalLabel": {
+            "markdown": "Wave116 saved nested caption",
+            "color": "#abcdef"
+          },
+          "versions": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "cancelPreserved": true,
+          "onlyRemainingOperation": true,
+          "exactReplay": true,
+          "queueEmpty": true,
+          "profileRestarts": 4,
+          "independentViewer": true,
+          "independentEditor": true,
+          "readOnlyMcp": true,
+          "unchangedSiblingAndFolders": true
+        },
+        "wave111-local-document-result": {
+          "actualLocalPicker": true,
+          "markdownFixture": true,
+          "boardId": "1a8a22d5-b26a-4981-b281-cfbfcf6f635e",
+          "docId": "20b22d37d33649eb9a1809d9ea26f576",
+          "chunkId": "20b22d37d33649eb9a1809d9ea26f576#0",
+          "localOnly": true,
+          "reopened": true,
+          "localToolSearch": true,
+          "noCanonicalDocumentRequests": true,
+          "modelFixture": true,
+          "actualSettings": true,
+          "manualModelPersisted": true,
+          "offlineOnline": true
+        },
+        "wave116-authority-result": {
+          "cleanDisposableRoot": true,
+          "legacyOriginIsFixtureOnly": true,
+          "legacyBusinessServicesLaunched": false,
+          "firstUnexpected": null,
+          "unexpected": [],
+          "canonicalBrowserRequests": {
+            "GET account/activity": 1,
+            "GET account/connected-apps": 2,
+            "GET account/preferences": 19,
+            "GET account/profile": 1,
+            "GET assistant-code": 3,
+            "GET assistant-local-document-parser": 35,
+            "GET assistant-model": 3,
+            "GET assistant-web": 11,
+            "GET assistant/threads": 3,
+            "GET billing/summary": 13,
+            "GET board-title": 5,
+            "GET boards": 27,
+            "GET canvas": 42,
+            "GET canvas/stream": 4,
+            "GET me": 259,
+            "GET records/assistant-capabilities": 3,
+            "GET records/views": 2,
+            "POST assistant-local-document-parser": 3,
+            "POST boards": 2,
+            "POST canvas/create": 2,
+            "POST canvas/create-folder": 3,
+            "POST canvas/format": 3,
+            "POST canvas/patch": 4,
+            "POST canvas/presence": 6,
+            "POST invite": 2,
+            "POST join": 2,
+            "POST registration-intent": 3
+          },
+          "legacyCutoverPassed": true
+        },
+        "wave116-local-pdf-result": {
+          "localOnly": true,
+          "controlledUpstream": true,
+          "liveProvider": false,
+          "actualSettings": true,
+          "actualToolbar": true,
+          "actualAttachment": true,
+          "parsedPages": 2,
+          "toolbar": {
+            "docId": "cbddd06791dd4803b5818b4b47764e75",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "chunkId": "cbddd06791dd4803b5818b4b47764e75#0",
+            "text": "PAGE ONE DECOY\n\nThe amber lighthouse is ready."
+          },
+          "attachment": {
+            "docId": "f8a5bca38f814b1dac17df53d1ad5eae",
+            "docTitle": "Wave116 attached raster.pdf",
+            "chunkId": "f8a5bca38f814b1dac17df53d1ad5eae#0",
+            "text": "PAGE ONE DECOY\n\nThe amber lighthouse is ready."
+          },
+          "cancelDispatchedZero": true,
+          "failedReplacementPreserved": true,
+          "originalMarkdownPreserved": true,
+          "reopened": true,
+          "postCount": 3,
+          "importIds": [
+            "810c679e-54b7-4d66-8691-c071ca176ea9",
+            "4e8c064a-c7ef-413c-895a-d6be03ee943b",
+            "e265a1c2-e8d0-4aba-8960-2f40cd4b0f48"
+          ],
+          "turns": [
+            {
+              "results": [
+                {
+                  "chunkId": "cbddd06791dd4803b5818b4b47764e75#0",
+                  "docId": "cbddd06791dd4803b5818b4b47764e75",
+                  "docTitle": "Wave115 image-only raster.pdf",
+                  "text": "PAGE ONE DECOY\n\nThe amber lighthouse is ready."
+                }
+              ]
+            },
+            {
+              "results": [
+                {
+                  "chunkId": "cbddd06791dd4803b5818b4b47764e75#0",
+                  "docId": "cbddd06791dd4803b5818b4b47764e75",
+                  "docTitle": "Wave115 image-only raster.pdf",
+                  "text": "PAGE ONE DECOY\n\nThe amber lighthouse is ready."
+                },
+                {
+                  "chunkId": "f8a5bca38f814b1dac17df53d1ad5eae#0",
+                  "docId": "f8a5bca38f814b1dac17df53d1ad5eae",
+                  "docTitle": "Wave116 attached raster.pdf",
+                  "text": "PAGE ONE DECOY\n\nThe amber lighthouse is ready."
+                }
+              ]
+            }
+          ],
+          "unexpected": []
+        },
+        "wave116-local-raster-result": {
+          "mode": "controlled",
+          "docId": "cbddd06791dd4803b5818b4b47764e75",
+          "parsedPages": 2,
+          "exactCitation": {
+            "docId": "cbddd06791dd4803b5818b4b47764e75",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "chunkId": "cbddd06791dd4803b5818b4b47764e75#0",
+            "text": "PAGE ONE DECOY\n\nThe amber lighthouse is ready."
+          },
+          "rasterBytes": 33505,
+          "reopened": true,
+          "liveProvider": false
+        }
+      }
+    }
+  ],
+  "liveOCRExecuted": false,
+  "mistralKeysPresent": false,
+  "multiPagePromotionSupported": false,
+  "mainAtEvidenceCapture": "83010c3cf11ef464c690280cffdbe7344eba9561",
+  "releaseQueueAtEvidenceCapture": [
+    {
+      "baseRefName": "main",
+      "headRefOid": "1892062be0accc9043ef0e3f5cce0cdaff1b4175",
+      "isDraft": false,
+      "mergeCommit": {
+        "oid": "83010c3cf11ef464c690280cffdbe7344eba9561"
+      },
+      "mergeStateStatus": "UNKNOWN",
+      "number": 238,
+      "state": "MERGED",
+      "passed": 72,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "main",
+      "headRefOid": "061f8320d40da729c05d5737870699da87ac7798",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 239,
+      "state": "OPEN",
+      "passed": 18,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "feat/wave113-local-execution-cutover",
+      "headRefOid": "5b97ce58be82438240ea67592f8edb4f6e836e5a",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 240,
+      "state": "OPEN",
+      "passed": 31,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "feat/wave114-folder-caption-triple",
+      "headRefOid": "8825ba35141182703fef923750adf51d8ab32d0b",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 241,
+      "state": "OPEN",
+      "passed": 1,
+      "total": 72,
+      "failures": 0
+    }
+  ]
+}

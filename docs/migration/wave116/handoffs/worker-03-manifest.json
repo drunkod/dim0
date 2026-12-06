@@ -1,0 +1,21 @@
+{
+  "task_id": "wave116-03",
+  "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+  "files": [
+    {
+      "path": "webui/src/features/board/harness/canvas/use-parse-document.ts",
+      "operation": "replace",
+      "baseline_sha256": "7415f6815b79f88a49fee0eb502e5eacd7f7ae66892a0f60fc82be052c7e2525",
+      "expected_sha256": "5d3b0bcc144d479a735f8d27324875a6f7ae00edd448d9be5a5f30c32990fa5a",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/harness/chrome/document-upload-dialog.tsx",
+      "operation": "replace",
+      "baseline_sha256": "72f776207831c369bbb4d62f60f8e6739ed6c04ce8d961b38512a3e00f9a39dc",
+      "expected_sha256": "9b46bf2b9e743ee738efd1ece793465d78ab7b5a5804be7cd60fa6184d923812",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

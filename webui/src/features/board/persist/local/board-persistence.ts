@@ -107,7 +107,7 @@ export class BoardPersistence {
   }
 
   /** Atomically commit imported document data and its validated canvas op. */
-  async commitDocumentImport(doc: DocumentRecord, chunks: ChunkRecord[], expectedExistingId: string | null, batch: OpBatch | null): Promise<void> {
+  async commitDocumentImport(doc: DocumentRecord, chunks: ChunkRecord[], expectedExistingId: string | null, batch: OpBatch | null, beforeCommit?: () => void): Promise<void> {
     const engine = this.requireEngine()
     if (doc.boardId !== this.boardId) throw new Error("Document board mismatch")
     if (chunks.length === 0 || chunks.some((c,index) => c.docId !== doc.id || c.boardId !== this.boardId || c.index!==index || c.chunkId!==doc.id+"#"+index || !c.text.trim())) throw new Error("Invalid document chunks")
@@ -137,6 +137,7 @@ export class BoardPersistence {
         if (expectedExistingId === null ? !!durable || namedNodes.length!==0 :
           !durable || namedNodes.length!==1 || namedNodes[0].id!==durable.id)
           throw new Error("Document canvas node is missing or mismatched")
+        beforeCommit?.()
         let nextSeq: number | undefined
         if (batch) {
           const op = batch.ops.length === 1 ? batch.ops[0] : undefined
@@ -148,6 +149,7 @@ export class BoardPersistence {
         for (const chunk of old) await t.delete("chunks", chunk.chunkId)
         await t.put("documents", doc)
         for (const chunk of chunks) await t.put("chunks", chunk)
+        beforeCommit?.()
         return nextSeq
       })
       if (seq !== undefined && batch) { this.seq = Math.max(this.seq, seq); this.seen.add(batch.id) }

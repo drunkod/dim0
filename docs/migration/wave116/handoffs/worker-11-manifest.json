@@ -1,0 +1,14 @@
+{
+  "task_id": "wave116-11",
+  "base_revision": "8825ba35141182703fef923750adf51d8ab32d0b",
+  "files": [
+    {
+      "path": "webui/src/features/agent/local/use-local-doc-upload.tsx",
+      "operation": "replace",
+      "baseline_sha256": "f9fc799f0580286b30006f516f091c54330fb5a92bd61f81e95e2c5cbe186687",
+      "expected_sha256": "f9d434e17371f40a664780cc5b8065db221364d324724ab4b27d31251b5d8060",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
