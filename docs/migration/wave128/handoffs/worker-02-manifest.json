@@ -1,0 +1,14 @@
+{
+  "task_id": "wave128-02",
+  "base_revision": "0a2a02b0ae9d70e86eac52e91b23846dfabf4d26",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/promote-local-jazz-board.ts",
+      "operation": "replace",
+      "baseline_sha256": "bb0def1552f293a2d72ca1ee35ea683d6416a750a3194266168ea4e66c7229cb",
+      "expected_sha256": "5a94805cb59a2f6a213eb26c5d7796e298c17603bffa387e8720caba1d7c5942",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

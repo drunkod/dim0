@@ -1,0 +1,14 @@
+{
+  "task_id": "wave128-11",
+  "base_revision": "0a2a02b0ae9d70e86eac52e91b23846dfabf4d26",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-sheet-subpage-gap.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "104a0d71847791f9921f0d5b8476e8be2b02432357b81c129e204fa43ece54a7",
+      "expected_sha256": "45cff7fad03e65768791145c8de39c1787dd1efc3f981c158a82360910c993b0",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave128-09",
+  "base_revision": "0a2a02b0ae9d70e86eac52e91b23846dfabf4d26",
+  "files": [
+    {
+      "path": "docs/migration/wave128/246-release-handoff.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "2b32e67b9c33349a03b314e4bc8a8a985fad000b37c0bd5b77cfa6affea88359",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

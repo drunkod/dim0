@@ -20,6 +20,7 @@ import { useBoardAppStore } from "../../store/board-app-store"
 import { useOffSceneNote } from "./use-off-scene-note"
 import { useIsLocalBoard } from "@/features/board/lib/use-is-local-board"
 import { useJazzOffSceneSheet } from "./use-jazz-off-scene-sheet"
+import { LocalSheetSyncAction } from "./local-sheet-sync-action"
 
 
 export type SheetPanelProps = {
@@ -322,6 +323,8 @@ const LiveSheetPanel = memo(function LiveSheetPanel({
           document title itself sits in the body below. */}
       <div className="flex w-full items-center justify-end gap-2 px-3 py-1.5">
         <div className="flex shrink-0 items-center gap-1">
+          {localBoard&&import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"&&activeBoardId&&canEdit&&isLocalNote&&
+            <LocalSheetSyncAction key={activeBoardId+":"+nodeId} boardId={activeBoardId} noteId={nodeId}/>}
           <Button
             variant="ghost"
             size="icon-sm"

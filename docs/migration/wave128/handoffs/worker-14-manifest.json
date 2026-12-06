@@ -1,0 +1,14 @@
+{
+  "task_id": "wave128-14",
+  "base_revision": "0a2a02b0ae9d70e86eac52e91b23846dfabf4d26",
+  "files": [
+    {
+      "path": "webui/src/features/board/harness/chrome/node-surface-host/local-sheet-sync-action.tsx",
+      "operation": "replace",
+      "baseline_sha256": "fb7da5037ea3a611e0735e995b2f5607f22e75f2fab72c81a959556daf2a2994",
+      "expected_sha256": "2c99a2af2b36c5a5e884253773c91ec7f43634d10ea3acefb35fdaec8fe6043c",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
