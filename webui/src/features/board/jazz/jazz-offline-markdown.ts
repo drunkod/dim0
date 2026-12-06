@@ -295,12 +295,19 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
   const result=async(synced=false)=>({entries:await listOfflineMarkdown(scope),synced:bound(scope)&&synced})
   const pending=entries.filter(entry=>entry.state==="pending")
   if(!pending.length)return result()
+  // Only immutable subject-bound protocol entries can be automatically
+  // retried after re-invitation. Legacy unbound single saves retain their
+  // existing conflict behavior. Each actual dispatch still validates the
+  // exact sequence, identity, live role and receipt.
+  const recoverableAfterAccessLoss=(entry:JazzNoteOutboxRecord)=>
+    entry.subjectId===scope.subjectId&&
+    (isFolderGeometryDraft(entry)||strictTextDraft(entry)||isBoundGeometryDraft(entry)||isReviewedDraft(entry))
   let board
   const deny=async(accessLost=false,synced=false)=>{
     if(!await verifiedOnline(scope))return empty()
     if(accessLost){
       // A confirmed board-level denial invalidates the historical replica,
-      // but does not decide the outcome of an immutable folder request.
+      // but does not decide the outcome of an immutable subject-bound request.
       // Keep that sequence retryable if the same account is invited again.
       const replica=new JazzOfflineReplica(engine)
       const cached=await replica.read(scope)
@@ -310,7 +317,7 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
     }
     for(const entry of await outbox.list(scope)){
       if(!bound(scope)||!navigator.onLine)return empty()
-      if(entry.state==="pending"&&!(accessLost&&isFolderGeometryDraft(entry)))await outbox.markConflict(entry)
+      if(entry.state==="pending"&&!(accessLost&&recoverableAfterAccessLoss(entry)))await outbox.markConflict(entry)
     }
     return result(synced)
   }
@@ -357,7 +364,7 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
       if(!bound(scope))break
       if(error instanceof JazzCanvasApiError&&[403,404,409].includes(error.status)){
         if(!await verifiedOnline(scope))break
-        if(error.status!==409&&pending.some(isFolderGeometryDraft)){
+        if(error.status!==409&&pending.some(recoverableAfterAccessLoss)){
           // Access can disappear between the board check and a later
           // operation. Distinguish loss of the board from entity-level
           // refusal; an unavailable recheck must not dispatch the suffix.

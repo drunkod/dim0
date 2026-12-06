@@ -215,8 +215,8 @@ export function folderNestedAdoptionTailIds(
       stable(normalize(next.payload))!==stable(normalize(folder.payload)))return invalid()
   }
   // Every folder is checked byte-for-byte modulo version; canonical versions stay 1.
-  // The new structural slice permits one ordinary child moving between two
-  // existing nested folders under the same root. maxDepth is currently 2, so
+  // The structural slice permits up to two ordinary children moving between
+  // existing nested sibling folders under one root. maxDepth is currently 2, so
   // both direct parents must be siblings. No text/geometry/metadata changes,
   // additions, folder changes or new acknowledged participants.
   if(nested&&children.some(child=>
@@ -224,6 +224,8 @@ export function folderNestedAdoptionTailIds(
     desiredById.get(child.payload.id)?.payload.parentId!==previousById.get(child.payload.id)?.payload.parentId)){
     const withoutParent=(payload:Payload)=>{const copy:Payload=normalize(payload);delete copy.parentId;return copy}
     const participantIds=new Set<string>()
+    const hasAcknowledgedParticipant=children.some(child=>(previousById.get(child.payload.id)?.version??0)>1)
+    let commonRoot:string|undefined
     let changed=false
     for(const child of children){
       const base=previousById.get(child.payload.id),next=desiredById.get(child.payload.id)
@@ -239,12 +241,18 @@ export function folderNestedAdoptionTailIds(
         const root=parents[0]?.payload.parentId
         if(typeof root!=="string"||!byFolder.has(root)||byFolder.get(root)?.payload.parentId!=null||
           parents.some(parent=>!parent||parent.payload.parentId!==root))return invalid()
+        // An acknowledged participant is identified by its canonical version,
+        // even after returning home. Do not recruit another child after any
+        // structural acknowledgement. All participants share one top-level root.
+        if(hasAcknowledgedParticipant&&base.version===1)return invalid()
+        if(commonRoot!==undefined&&commonRoot!==root)return invalid()
+        commonRoot=root
         participantIds.add(String(child.payload.id))
       }
       if(base.payload.parentId!==next.payload.parentId)changed=true
     }
-    if(participantIds.size!==1||!allowUnchanged&&!changed)return invalid()
-    return [...participantIds]
+    if(participantIds.size<1||participantIds.size>2||!allowUnchanged&&!changed)return invalid()
+    return [...participantIds].sort()
   }
   if(children.length===0)return []
   let changed=false

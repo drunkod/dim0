@@ -1,0 +1,21 @@
+{
+  "task_id": "wave107-02",
+  "base_revision": "5466a5bd255508105ecd60c92632fd710b1ac147",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-nested-hierarchy.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "348834dbc016d495650ea69ef273dc3c61d88a3d021dd79ebc695a83f68e6874",
+      "expected_sha256": "bdf0f128d2acfbd387770f482102184764c1b06f64bcb4d42d829316911baa13",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/persist/local/local-note-move.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "f7fd8356762f67c712346297206332ca215a7e1fffa88660a5907aa2499ad74f",
+      "expected_sha256": "f05e77701d8642319af7f5400300afe8f178e1d0e807305114cec942e60271ae",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

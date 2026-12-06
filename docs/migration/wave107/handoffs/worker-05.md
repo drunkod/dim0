@@ -1,0 +1,7 @@
+# Wave 107 exact implementation packet 05
+Pinned base: 5466a5bd255508105ecd60c92632fd710b1ac147. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: Independent actual signed-in OAuth Viewer on worker04's same promotion. Preserve pre-join denial at three checkpoints. Compare both exact moved records v2 to original payloads plus parent/version and all five untouched records exactly; real REST/MCP list/get, all layers, reload and original seven IDs.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/112; Wave106 independent nested reader; Wave99 Viewer OAuth helper
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave107-m5l_jict/worker-05/expected/integrations/patchboard/apps/web/test/helpers/wave107-two-nested-move-reader.mjs integrations/patchboard/apps/web/test/helpers/wave107-two-nested-move-reader.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

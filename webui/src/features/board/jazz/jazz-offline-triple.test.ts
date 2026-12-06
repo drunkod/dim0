@@ -7,7 +7,7 @@ import type { JazzBoardReplicaRecord,JazzNoteOutboxRecord } from "../persist/loc
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { JazzCanvasApiError,loadJazzCanvas,patchJazzCanvasMarkdown,formatJazzCanvasEntity,type JazzCanvasRecord,type JazzCanvasSnapshot } from "./jazz-canvas-api"
 import { rememberVerifiedOfflineIdentity,forgetOfflineIdentity } from "./jazz-offline-identity"
-import { JazzOfflineReplica } from "./jazz-offline-replica"
+import { JazzOfflineReplica, offlineReplicaAccessLostEvent } from "./jazz-offline-replica"
 import { JazzNoteOutbox,reviewedGeometryReceiptId,isMixedConflictSuffix } from "./jazz-note-outbox"
 import { reviewOfflineMixedConflict,resolveOfflineMixedConflict,reviewOfflineTextConflict,reviewOfflineGeometryConflict } from "./jazz-offline-conflicts"
 import { listOfflineMarkdown,replayOfflineMarkdown,saveOfflineTitle,saveOfflineMarkdown,saveOfflinePosition,saveOfflineSize,readOfflineNotePosition,readOfflineNoteSize,readOfflineNoteTitle,readOfflineNoteBody } from "./jazz-offline-markdown"
@@ -61,7 +61,7 @@ async function saveTriple(record:JazzBoardReplicaRecord,order:Op[]){
   }
   return rows
 }
-function backend(rows:JazzNoteOutboxRecord[],options:{conflictAt?:number}={}){
+function backend(rows:JazzNoteOutboxRecord[],options:{conflictAt?:number;afterCommit?:(row:JazzNoteOutboxRecord)=>void}={}){
   let current=structuredClone(note),loseId:string|undefined
   if(options.conflictAt===0)current={...current,version:2,updatedBy:"other-writer",payload:{...current.payload,version:2,label:{...current.payload.label as object,markdown:"Remote title"}}}
   const receipts=new Map<string,JazzCanvasRecord>(),calls:string[]=[]
@@ -82,6 +82,7 @@ function backend(rows:JazzNoteOutboxRecord[],options:{conflictAt?:number}={}){
       current={...current,version:current.version+1,updatedBy:"other-writer",payload:{...current.payload,version:current.version+1,
         label:{...current.payload.label as object,markdown:"Remote title"}}}
     }
+    options.afterCommit?.(row)
     if(loseId===requestId){loseId=undefined;throw Error("lost replacement acknowledgement after commit")}
     return {row,saved,replayed:false}
   }
@@ -191,4 +192,115 @@ for(const order of orders)it("Wave98 "+order.join("/")+" survives every IDB ackn
     expect(readOfflineNotePosition(server.current().payload)).toEqual(move)
     expect(readOfflineNoteSize(server.current().payload)).toEqual(resize)
   }finally{engine.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
+})
+
+for(const code of [403,404])for(const order of [orders[0],orders[4]])it("Wave107 root "+order.join("/")+" access removal "+code+" and exact recovery",async()=>{
+  const name="wave107-root-access-"+crypto.randomUUID()
+  let engine=await IndexedDbEngine.open(name)
+  vi.clearAllMocks();setup(engine)
+  const lost=vi.fn()
+  window.addEventListener(offlineReplicaAccessLostEvent,lost)
+  const reopen=async()=>{engine.close();engine=await IndexedDbEngine.open(name);vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(engine))}
+  try{
+    const rows=await saveTriple(await prepare(engine),order),server=backend(rows)
+    const allowed=vi.mocked(loadJazzCanvas).getMockImplementation()!
+    server.loseOnce(rows[0].requestId);setOnline(true)
+    await replayOfflineMarkdown(scope)
+    expect(server.current().version).toBe(2)
+    expect(server.calls).toEqual([rows[0].requestId])
+    expect(await listOfflineMarkdown(scope)).toEqual(rows)
+    vi.mocked(loadJazzCanvas).mockRejectedValue(new JazzCanvasApiError(code,"load"))
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+    expect(server.calls).toEqual([rows[0].requestId])
+    expect(await listOfflineMarkdown(scope)).toEqual(rows)
+    expect(await new JazzOfflineReplica(engine).read(scope)).toBeNull()
+    expect(lost).toHaveBeenCalledTimes(1)
+    expect((lost.mock.calls[0][0] as CustomEvent).detail).toEqual(scope)
+    await reopen()
+    expect(await listOfflineMarkdown(scope)).toEqual(rows)
+    expect(await new JazzOfflineReplica(engine).read(scope)).toBeNull()
+    await replayOfflineMarkdown(scope)
+    expect(server.calls).toEqual([rows[0].requestId])
+    expect(lost).toHaveBeenCalledTimes(1)
+    rememberVerifiedOfflineIdentity({subjectId:"foreign",accountId:"foreign"})
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+    expect((await replayOfflineMarkdown(scope)).entries).toEqual([])
+    rememberVerifiedOfflineIdentity(scope)
+    vi.mocked(loadJazzCanvas).mockImplementation(allowed)
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(server.calls).toEqual([rows[0].requestId,...rows.map(r=>r.requestId)])
+    expect(server.current().version).toBe(4)
+    expect(server.receipts.size).toBe(3)
+    expect(readOfflineNoteTitle(server.current().payload)).toBe(title)
+    expect(readOfflineNoteBody(server.current().payload)).toBe(body)
+    expect(readOfflineNotePosition(server.current().payload)).toEqual(move)
+    expect(readOfflineNoteSize(server.current().payload)).toEqual(resize)
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+    expect(await new JazzOfflineReplica(engine).read(scope)).toBeNull()
+  }finally{window.removeEventListener(offlineReplicaAccessLostEvent,lost);engine.close();forgetOfflineIdentity();vi.restoreAllMocks();vi.unstubAllGlobals()}
+})
+for(const {label,make} of engineCases)describe("Wave107 root access loss "+label,()=>{
+  let engine:StorageEngine,record:JazzBoardReplicaRecord
+  beforeEach(async()=>{vi.clearAllMocks();engine=await make();setup(engine);record=await prepare(engine)})
+  afterEach(()=>{forgetOfflineIdentity();engine.close();vi.restoreAllMocks();vi.unstubAllGlobals()})
+  it("removal after first ack preserves only the outstanding suffix and stops dispatch",async()=>{
+    const rows=await saveTriple(record,orders[0]),server=backend(rows,{afterCommit:row=>{
+      if(row.requestId===rows[0].requestId)vi.mocked(loadJazzCanvas).mockRejectedValue(new JazzCanvasApiError(403,"load"))
+    }})
+    setOnline(true)
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(server.calls).toEqual([rows[0].requestId])
+    expect(await listOfflineMarkdown(scope)).toEqual(rows.slice(1))
+    expect(await new JazzOfflineReplica(engine).read(scope)).toBeNull()
+    vi.mocked(loadJazzCanvas).mockImplementation(async()=>({...snapshot,entities:[server.current()]}))
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(server.calls).toEqual(rows.map(r=>r.requestId))
+    expect(server.current().version).toBe(4);expect(server.receipts.size).toBe(3)
+    expect(await listOfflineMarkdown(scope)).toEqual([])
+  })
+  it("public-only access is loss; authorized Viewer downgrade remains conflict",async()=>{
+    const rows=await saveTriple(record,orders[0]),server=backend(rows)
+    setOnline(true)
+    vi.mocked(loadJazzCanvas).mockResolvedValue({...snapshot,role:"viewer",public_read:true})
+    await replayOfflineMarkdown(scope)
+    expect(await listOfflineMarkdown(scope)).toEqual(rows)
+    expect(await new JazzOfflineReplica(engine).read(scope)).toBeNull()
+    expect(server.calls).toEqual([])
+    vi.mocked(loadJazzCanvas).mockResolvedValue({...snapshot,role:"viewer"})
+    await replayOfflineMarkdown(scope)
+    expect(await listOfflineMarkdown(scope)).toEqual(rows.map(row=>({...row,state:"conflict"})))
+    expect(server.calls).toEqual([])
+  })
+  it("re-invited same subject still faces exact canonical CAS",async()=>{
+    const rows=await saveTriple(record,orders[0]),server=backend(rows,{conflictAt:1})
+    const allowed=vi.mocked(loadJazzCanvas).getMockImplementation()!
+    setOnline(true);server.loseOnce(rows[0].requestId);await replayOfflineMarkdown(scope)
+    expect(server.current().version).toBe(3)
+    vi.mocked(loadJazzCanvas).mockRejectedValue(new JazzCanvasApiError(403,"load"))
+    await replayOfflineMarkdown(scope)
+    expect(await listOfflineMarkdown(scope)).toEqual(rows)
+    expect(server.calls).toEqual([rows[0].requestId])
+    vi.mocked(loadJazzCanvas).mockImplementation(allowed)
+    await replayOfflineMarkdown(scope)
+    expect(server.calls).toEqual([rows[0].requestId,rows[0].requestId,rows[1].requestId])
+    const suffix=[{...rows[1],state:"conflict" as const,mixedStale:true as const},rows[2]]
+    expect(await listOfflineMarkdown(scope)).toEqual(suffix)
+    expect(server.current().version).toBe(3)
+    expect(server.receipts.size).toBe(1)
+    expect((await reviewOfflineMixedConflict(scope,suffix)).canApply).toBe(true)
+  })
+  it("unknown authorization recheck after refusal retains pending requests and stops suffix",async()=>{
+    const rows=await saveTriple(record,orders[0]),server=backend(rows)
+    vi.mocked(patchJazzCanvasMarkdown).mockImplementationOnce(async()=>{
+      vi.mocked(loadJazzCanvas).mockRejectedValue(Error("unavailable"))
+      throw new JazzCanvasApiError(403,"patch")
+    })
+    setOnline(true);await replayOfflineMarkdown(scope)
+    expect(await listOfflineMarkdown(scope)).toEqual(rows)
+    expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
+    expect(server.calls).toEqual([])
+    vi.mocked(loadJazzCanvas).mockImplementation(async()=>({...snapshot,entities:[server.current()]}))
+    await replayOfflineMarkdown(scope)
+    expect(server.calls).toEqual(rows.map(r=>r.requestId));expect(await listOfflineMarkdown(scope)).toEqual([])
+  })
 })

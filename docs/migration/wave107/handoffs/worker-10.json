@@ -1,0 +1,14 @@
+{
+  "task_id": "wave107-10",
+  "base_revision": "5466a5bd255508105ecd60c92632fd710b1ac147",
+  "files": [
+    {
+      "path": "docs/migration/wave107/newsfeed-authority.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "3888913d4dfeb6963b60d994cf4bdf5d89e2f9e6a2d4a254eb185065fc5f37a3",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
