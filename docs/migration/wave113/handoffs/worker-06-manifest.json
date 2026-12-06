@@ -1,0 +1,14 @@
+{
+  "task_id": "wave113-06",
+  "base_revision": "1892062be0accc9043ef0e3f5cce0cdaff1b4175",
+  "files": [
+    {
+      "path": "webui/src/features/agent/engine/code-interpreter.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "4e20c36786da167f3427d832b414a1dde5fea7940505ffdb14be5246515b5c35",
+      "expected_sha256": "ac559403c0e3b8119750cb3496477a04e5fa9cddd011e298800bb0dcc8742a7e",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest"
 import type { CodeClient } from "./services/clients"
 import type { ToolContext } from "./types"
+import { executeToolCall, newConfirmGate } from "./agent-loop"
+import { freshStore } from "@/test/canvas"
 import { makeCodeInterpreterTool, managedCodeClient, resolveCodeClient, type CodePost } from "./code-interpreter"
 
 
@@ -59,4 +61,15 @@ describe("resolveCodeClient", () => {
     expect(resolveCodeClient({ signedIn: true })).not.toBeNull()
     expect(resolveCodeClient({ signedIn: false })).toBeNull()
   })
+})
+
+it("does not register or dispatch a device-local sandbox with a saved key or stale auth",async()=>{
+  for(const signedIn of [false,true]){
+    expect(resolveCodeClient({signedIn,deviceLocal:true,byokKey:"synthetic"})).toBeNull()
+  }
+  expect(resolveCodeClient({signedIn:false,byokKey:"synthetic"})).not.toBeNull()
+  const confirm=vi.fn(async()=>"once" as const)
+  const result=await executeToolCall("code_interpreter",{code:"print(2+2)",language:"python"},[],{store:freshStore("local-code"),confirmTool:confirm},newConfirmGate())
+  expect(result).toMatchObject({ok:false,tool:"code_interpreter"})
+  expect(confirm).not.toHaveBeenCalled()
 })

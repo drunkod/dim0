@@ -73,7 +73,11 @@ export const resolveCodeClient = (opts: {
   signedIn: boolean
   runId?: string
   byokKey?: string | null
+  deviceLocal?: boolean
 }): CodeClient | null => {
+  // The supported Jazz sandbox route is scoped to a synced board or global
+  // conversation. A local board has neither; never fall back to /ai/code.
+  if (opts.deviceLocal) return null
   const cred = opts.byokKey ? { provider: "daytona", apiKey: opts.byokKey } : undefined
   const resolution = resolveService("code", {
     signedIn: opts.signedIn,

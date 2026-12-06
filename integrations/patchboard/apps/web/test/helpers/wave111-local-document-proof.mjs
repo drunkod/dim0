@@ -121,5 +121,6 @@ export async function wave111LocalDocumentProof({owner,origin,save,markAction=()
     assert.deepEqual(requests,[]);
     await save("wave111-local-document-result",{actualLocalPicker:true,markdownFixture:true,boardId,docId,chunkId:hit.chunkId,localOnly:true,reopened:true,localToolSearch:true,noCanonicalDocumentRequests:true,modelFixture:true,...(settingsProof?{actualSettings:true,manualModelPersisted:true,offlineOnline:true}:{})});
     console.log("WAVE111_LOCAL_DOCUMENT_PASS");
+    return {boardId,docId,chunkId:hit.chunkId};
   }finally{page.off("request",observed);if(handler)await page.unroute(provider,handler).catch(()=>{})}
 }

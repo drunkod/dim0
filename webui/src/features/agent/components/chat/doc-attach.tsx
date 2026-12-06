@@ -1,4 +1,5 @@
 import { DocumentFileIcon } from "@/components/icons"
+import { useJazzLocalAgentMode } from "@/features/agent/local/jazz-local-agent-mode"
 import { useLocalDocUpload, Spinner } from "@/features/agent/local/use-local-doc-upload"
 
 
@@ -12,6 +13,7 @@ import { useLocalDocUpload, Spinner } from "@/features/agent/local/use-local-doc
  * unavailable (no managed access and no BYOK Mistral key).
  */
 export const DocAttachButton = ({ boardId }: { boardId: string }) => {
+  const localJazz = useJazzLocalAgentMode()
   const { canParse, busy, pick, elements } = useLocalDocUpload(boardId)
 
   return (
@@ -21,7 +23,7 @@ export const DocAttachButton = ({ boardId }: { boardId: string }) => {
         disabled={!canParse || busy}
         onClick={pick}
         aria-label="Attach a PDF"
-        title={canParse ? "Attach a PDF to ask about it" : "Sign in or add a Mistral key to attach documents"}
+        title={canParse ? "Attach a PDF to ask about it" : localJazz ? "PDF parsing is unavailable on this device" : "Sign in or add a Mistral key to attach documents"}
         className="flex items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-secondary-foreground disabled:opacity-40 disabled:pointer-events-none"
       >
         {busy ? <Spinner /> : <DocumentFileIcon className="size-4" strokeWidth={2} />}

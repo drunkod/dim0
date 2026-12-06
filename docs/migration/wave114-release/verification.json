@@ -1,0 +1,30 @@
+{
+  "base": "3c0799f176ae3f88e8a19163a2641cb932ddfaa4",
+  "workers": [
+    {
+      "worker": "worker-01",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave114-01",
+        "base_revision": "3c0799f176ae3f88e8a19163a2641cb932ddfaa4",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave113-local-execution-proof.mjs",
+            "operation": "replace",
+            "baseline_sha256": "07425cad985e913bb1477ea9a20c01b17294d06dc8092f308907cc51f918460e",
+            "expected_sha256": "bb6b34f5d8d1e670f31a737eb678df609f08fa0e5e6312d402867716887cfee7",
+            "mode": "0644"
+          }
+        ],
+        "deletions": []
+      }
+    }
+  ],
+  "priorRejectedPacket": "Wave113 worker-13",
+  "recovery": "Fresh independent exact-byte packet; unchanged workspace-write sandbox"
+}

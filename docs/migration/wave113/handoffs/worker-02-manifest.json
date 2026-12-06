@@ -1,0 +1,28 @@
+{
+  "task_id": "wave113-02",
+  "base_revision": "1892062be0accc9043ef0e3f5cce0cdaff1b4175",
+  "files": [
+    {
+      "path": "webui/src/features/agent/engine/services/use-device-network.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "e34cf263d9ac9d08cd910f9bb5e2d3f9088c49642d38fee701fe0cfa6b752ff6",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/engine/fetch-url.ts",
+      "operation": "replace",
+      "baseline_sha256": "cb23a169f898c1252e8e8f8f372477fe13a03b71fdc80dcad583bdf5cba4f16b",
+      "expected_sha256": "1b520e8fb142f7e72221edbb25bbcc285e933ed7267225ac0130ce8f614583ab",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/api/list-available-services.ts",
+      "operation": "replace",
+      "baseline_sha256": "ec576c528be1edb44669d13f17038fd3bee11f1e1752c664652ffe8fbf157784",
+      "expected_sha256": "5667454c3888e9ba230c0e01ae8a07ac86d37d642eb28d6997f50f9a15727afe",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

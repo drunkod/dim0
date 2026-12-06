@@ -1,0 +1,7 @@
+# Wave 113 exact implementation packet 06
+Pinned base: 1892062be0accc9043ef0e3f5cce0cdaff1b4175. Issue: https://github.com/drunkod/dim0/issues/120
+Contract and acceptance: Assert unavailable local interpreter cannot register even with a stored key and stale auth; hallucinated tool call is rejected by engine before consent/transport. Original non-Jazz BYOK remains constructible. Central run includes unchanged Jazz managed/global sandbox controlled tests.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/119; https://github.com/drunkod/dim0/issues/120; https://github.com/drunkod/dim0/issues/124; webui/src/features/agent/engine/parallel-search.test.ts; webui/src/features/agent/jazz/jazz-code-services.test.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave113-local-execution-cutover/worker-06/expected/webui/src/features/agent/engine/code-interpreter.test.ts webui/src/features/agent/engine/code-interpreter.test.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave113-12",
+  "base_revision": "1892062be0accc9043ef0e3f5cce0cdaff1b4175",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave113-local-execution-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "87b7827936d3795d54f3f20ee16c3a452a120f0ba72de7dfa251ee69fe7c410e",
+      "expected_sha256": "07425cad985e913bb1477ea9a20c01b17294d06dc8092f308907cc51f918460e",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

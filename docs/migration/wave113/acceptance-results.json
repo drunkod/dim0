@@ -1,0 +1,127 @@
+{
+  "base": "1892062be0accc9043ef0e3f5cce0cdaff1b4175",
+  "verifiedPartial": {
+    "native-code-result": {
+      "passed": true,
+      "controlledService": true,
+      "liveProvider": false,
+      "realSession": true,
+      "accountFence": true,
+      "unconfiguredService": true,
+      "requests": [
+        {
+          "phase": "success",
+          "byok": false
+        },
+        {
+          "phase": "timeout",
+          "byok": false
+        },
+        {
+          "phase": "fallback",
+          "byok": false
+        },
+        {
+          "phase": "fallback",
+          "byok": true
+        }
+      ],
+      "results": [
+        {
+          "phase": "denied",
+          "result": {
+            "ok": false,
+            "error": "user_declined",
+            "tool": "code_interpreter",
+            "message": "The user declined this \"code_interpreter\" request \u2014 a permission choice, not a failure or a transient error. Don't repeat this exact call. A genuinely different \"code_interpreter\" request may still be allowed if the task needs it; otherwise continue with what you already have and, if it matters, tell the user this request wasn't approved."
+          }
+        },
+        {
+          "phase": "success",
+          "result": {
+            "ok": true,
+            "stdout": "4\n",
+            "stderr": ""
+          }
+        },
+        {
+          "phase": "timeout",
+          "result": {
+            "ok": false,
+            "stdout": "",
+            "stderr": "Code execution exceeded its time limit",
+            "error": "Code execution exceeded its time limit"
+          }
+        },
+        {
+          "phase": "fallback",
+          "result": {
+            "ok": true,
+            "stdout": "4\n",
+            "stderr": ""
+          }
+        }
+      ],
+      "reload": true,
+      "forgotKey": true
+    },
+    "wave111-local-document-result": {
+      "actualLocalPicker": true,
+      "markdownFixture": true,
+      "boardId": "b13c5c1f-7108-4bd3-8d9d-eaedb3c4aa83",
+      "docId": "5176b2733b764150ad034bd6df563ddc",
+      "chunkId": "5176b2733b764150ad034bd6df563ddc#0",
+      "localOnly": true,
+      "reopened": true,
+      "localToolSearch": true,
+      "noCanonicalDocumentRequests": true,
+      "modelFixture": true,
+      "actualSettings": true,
+      "manualModelPersisted": true,
+      "offlineOnline": true
+    }
+  },
+  "browserFailures": [
+    {
+      "run": "helium",
+      "step": "Wave113 local tool execution and PDF readiness",
+      "exception": {
+        "type": "TimeoutError",
+        "message": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole([value], { name: [value] }).getByRole([value], { name: /^Tavily/ })\n",
+        "stack": [
+          "wave113-local-execution-proof.mjs:114:57",
+          "native-persistent-text-catalog-proof.mjs:1664:7"
+        ]
+      }
+    },
+    {
+      "run": "helium-recheck",
+      "step": "Wave113 local tool execution and PDF readiness",
+      "exception": {
+        "type": "AssertionError",
+        "message": "Unexpected tool-free local model request",
+        "stack": [
+          "wave113-local-execution-proof.mjs:66:16",
+          "coreBundle.js:60184:27",
+          "coreBundle.js:60153:18"
+        ]
+      }
+    }
+  ],
+  "fullLocalExecutionPassed": false,
+  "fullCutoverPassed": false,
+  "tests": {
+    "focusedPassed": 463,
+    "focusedFiles": 44,
+    "correctedSuitePassed": 5,
+    "appTypecheckExit": 0,
+    "lintExit": 0,
+    "firstHeliumExit": 1,
+    "secondHeliumExit": 1,
+    "nodeCompatibility": "NODE_OPTIONS=--no-experimental-webstorage"
+  },
+  "liveOcr": {
+    "status": "blocked-no-configured-parser",
+    "attempted": false
+  }
+}

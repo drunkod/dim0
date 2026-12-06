@@ -1,0 +1,28 @@
+{
+  "task_id": "wave113-07",
+  "base_revision": "1892062be0accc9043ef0e3f5cce0cdaff1b4175",
+  "files": [
+    {
+      "path": "webui/src/features/agent/engine/doc-parse.ts",
+      "operation": "replace",
+      "baseline_sha256": "6a710f69e8c9a683274514ed87c2254716128be8acacf438a768f377e648e0e1",
+      "expected_sha256": "d668dea5ba1c2eb6a3190464ac8f3da053070e20daa1ba683774d438f4c09fc3",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/harness/canvas/use-parse-document.ts",
+      "operation": "replace",
+      "baseline_sha256": "41fbaa0c848f6f38cf5e2911f635b5a24fc99cd196058c218499e591742bca9d",
+      "expected_sha256": "7415f6815b79f88a49fee0eb502e5eacd7f7ae66892a0f60fc82be052c7e2525",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/use-local-doc-upload.tsx",
+      "operation": "replace",
+      "baseline_sha256": "e2de8723d8b8284f7a97551122b25e329af901676984c37095e00917c1a20da1",
+      "expected_sha256": "2f3f7bad8ef73eba1235daea6508a967bb144d44421803343381f196d0f4e73f",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

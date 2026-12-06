@@ -1,0 +1,14 @@
+{
+  "task_id": "wave113-03",
+  "base_revision": "1892062be0accc9043ef0e3f5cce0cdaff1b4175",
+  "files": [
+    {
+      "path": "webui/src/features/agent/local/use-local-submit-prompt.ts",
+      "operation": "replace",
+      "baseline_sha256": "1e13e46c1ec834c47d813cab788548fb6a9e145fd6bc5feeea81e78ed5f31e6e",
+      "expected_sha256": "c8f7762699ea058103c06997360cba744bc0a633e6d9dd68e764e4c7a2a3d2b6",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave113-09",
+  "base_revision": "1892062be0accc9043ef0e3f5cce0cdaff1b4175",
+  "files": [
+    {
+      "path": "webui/src/features/agent/engine/device-local-pdf.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "66b485659b99b41f081fc8d5ef524dc0867f2879d5053379bea178c162a53db8",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

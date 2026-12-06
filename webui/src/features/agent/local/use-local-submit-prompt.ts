@@ -362,9 +362,9 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
         const boardNotes = wholeBoard?.notes
         // External services are managed (signed in); include each tool only when
         // resolvable, so a signed-out user isn't offered an unavailable capability.
-        const webSearch = resolveSearchClient({ signedIn, runId, engine: searchEngine, byok: searchByok() })
-        const code = resolveCodeClient({ signedIn, runId, byokKey: codeByok() })
-        const fetchUrl = resolveFetchClient({ signedIn, runId })
+        const webSearch = resolveSearchClient({ signedIn, runId, engine: searchEngine, byok: searchByok(), deviceLocal: localJazz })
+        const code = resolveCodeClient({ signedIn, runId, byokKey: codeByok(), deviceLocal: localJazz })
+        const fetchUrl = resolveFetchClient({ signedIn, runId, deviceLocal: localJazz })
         // Offer doc_search only when the board actually has indexed document chunks.
         // The index rebuilds asynchronously on board load, so a question asked
         // before that resolves would see count() === 0; fall back to the persisted

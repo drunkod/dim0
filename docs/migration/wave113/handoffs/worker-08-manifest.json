@@ -1,0 +1,21 @@
+{
+  "task_id": "wave113-08",
+  "base_revision": "1892062be0accc9043ef0e3f5cce0cdaff1b4175",
+  "files": [
+    {
+      "path": "webui/src/features/board/harness/chrome/document-upload-dialog.tsx",
+      "operation": "replace",
+      "baseline_sha256": "5438985f5d8c2775b8917a9a96d9fac2b075fc5f8c6c59cc7e5b19e34189aef3",
+      "expected_sha256": "72f776207831c369bbb4d62f60f8e6739ed6c04ce8d961b38512a3e00f9a39dc",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/components/chat/doc-attach.tsx",
+      "operation": "replace",
+      "baseline_sha256": "fd9d34f9527be82c77cbf7b9b0b93124dd4a12426cc81e8b6209bbe991210f68",
+      "expected_sha256": "4e340fe381d59d34cb5ccdde96427981161addb4da8cbe5ccd5550979c018f60",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
