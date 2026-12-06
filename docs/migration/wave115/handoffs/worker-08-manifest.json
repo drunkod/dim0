@@ -1,0 +1,14 @@
+{
+  "task_id": "wave115-08",
+  "base_revision": "5b97ce58be82438240ea67592f8edb4f6e836e5a",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave115-local-raster-future-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "592b14c9867e00eba00af229d1e5377496b49a22df72985b5f63440aa071f3b1",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

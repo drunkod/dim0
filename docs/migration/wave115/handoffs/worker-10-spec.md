@@ -1,0 +1,7 @@
+# Wave 115 exact implementation packet 10
+Pinned base: 5b97ce58be82438240ea67592f8edb4f6e836e5a. Issue: https://github.com/drunkod/dim0/issues/110
+Contract and acceptance: Record verified actual first main merge SHA and exact predecessor/descendant heads; state no later merge without current hosted qualification/tree proof; link strict local audit evidence, identify remaining provider and billing gaps. Integrator updates final queue separately.
+Source documentation/examples: https://github.com/drunkod/dim0/pull/237; https://github.com/drunkod/dim0/pull/238; https://github.com/drunkod/dim0/pull/239; https://github.com/drunkod/dim0/pull/240; https://github.com/drunkod/dim0/commit/584bb1d58986f2d7618d1a8fe2f2d4833d265dae
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave115-local-configured-search/worker-10/expected/docs/migration/wave115/release-ancestry.md docs/migration/wave115/release-ancestry.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

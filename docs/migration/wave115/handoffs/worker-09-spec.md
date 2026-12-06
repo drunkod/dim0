@@ -1,0 +1,7 @@
+# Wave 115 exact implementation packet 09
+Pinned base: 5b97ce58be82438240ea67592f8edb4f6e836e5a. Issue: https://github.com/drunkod/dim0/issues/113
+Contract and acceptance: Map #240 tests and browser evidence to issue criteria, cite exact remaining atomic title/body + folder geometry gap, preserve source-visible vs observed distinction, identify broad offline canvas gaps; no further journal mutation.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/113; https://github.com/drunkod/dim0/pull/240; https://github.com/drunkod/dim0/blob/5b97ce58/webui/src/features/board/jazz/jazz-offline-reader.tsx
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave115-local-configured-search/worker-09/expected/docs/migration/wave115/offline-closeout-review.md docs/migration/wave115/offline-closeout-review.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

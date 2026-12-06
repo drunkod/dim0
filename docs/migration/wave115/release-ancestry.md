@@ -1,0 +1,7 @@
+# Wave115 release ancestry — initial verified integration
+
+[PR #237](https://github.com/drunkod/dim0/pull/237) exact head 32a5963eaf88b914253bdaa0db5fb9e8be04869c: 78/78 hosted checks passed, CLEAN. Promoted and merged with exact-head match. Verified merge [584bb1d58986f2d7618d1a8fe2f2d4833d265dae](https://github.com/drunkod/dim0/commit/584bb1d58986f2d7618d1a8fe2f2d4833d265dae), tree equals qualified head. This is the first main commit containing Wave111. Retargeted #238 from predecessor branch to main without rewriting head or deleting branches.
+
+Remaining dependency order #238 (1892062be0accc9043ef0e3f5cce0cdaff1b4175) → #239 (061f8320d40da729c05d5737870699da87ac7798) → #240 (5b97ce58be82438240ea67592f8edb4f6e836e5a). These are prequalification heads, not main merge SHAs. Do not claim a later merge until exact head check rollup, clean state and main tree comparison verified. Preserve descendant branch refs; retarget only the immediate successor after verified tree-equal parent merge. No forced update or skipped checks.
+
+Evidence links: [Wave112 strict clean-start](../wave112/acceptance-results.json), [Wave114 release #239](../wave114-release/acceptance-results.json), [Wave114 folder #240](../wave114-folder/acceptance-results.json). #239 and #240 local installed Helium qualified, zero unexpected legacy requests; historical proof is bounded and not a substitute for hosted checks. Wave115 final queue status belongs in integrator-owned acceptance results. Live OCR and managed billing admission remain blocked; no issue closure on source-only evidence.

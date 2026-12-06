@@ -30,6 +30,7 @@ import {importCanvasAsset,readCanvasAsset,readBoundedAssetBytes} from "./canvas-
 import {documentParserCapabilities,parseConfiguredDocument,readBoundedPdf,DocumentParserError} from "./assistant-document-parser.ts";
 import { checkAccess, canvasPageQuery, queryCanvasEntityPage } from "./canvas-entity-service.ts";
 import { webServiceCapabilities, searchConfiguredWeb, fetchConfiguredWeb, previewConfiguredWeb, WebServiceError } from "./assistant-web-services.ts";
+import {localConfiguredSearchAvailable,localConfiguredSearchFence} from "./assistant-local-search-policy.ts";
 import { readBoardVisibility,setBoardVisibility,readNativeBoardContext,readNativeCanvasSnapshot } from "./board-visibility.ts";
 import { readBoardTitle, renameBoardTitle, BoardTitleConflict } from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
@@ -170,6 +171,19 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     const expected=request.headers.get("x-expected-account-id");
     if(expected!==null&&expected!==await jazzAccountFor(session.user.id))return json({error:"ACCOUNT_CHANGED"},403);
   }
+  const localSearch=request.headers.has("x-device-local-search");
+  if(localSearch&&pathname.startsWith("/patchboard-private/api/assistant-web/")){
+    const capability=pathname==="/patchboard-private/api/assistant-web/capabilities"&&request.method==="GET";
+    const execution=pathname==="/patchboard-private/api/assistant-web/search"&&request.method==="POST";
+    if(!capability&&!execution)return json({error:"LOCAL_SEARCH_UNSUPPORTED"},400);
+    const rejected=localConfiguredSearchFence(request,{subjectId:session.user.id,accountId:await jazzAccountFor(session.user.id)},execution);
+    if(rejected)return json({error:rejected===403?"ACCOUNT_CHANGED":"INVALID_LOCAL_SEARCH_REQUEST"},rejected);
+    if(capability){
+      const available=localConfiguredSearchAvailable();
+      return json({search:available?["tavily"]:[],fetch:false,preview:false,localSearch:available});
+    }
+    if(!localConfiguredSearchAvailable())return json({error:"LOCAL_SEARCH_UNAVAILABLE"},503);
+  }
   if (pathname === "/patchboard-private/api/assistant-web/capabilities" && request.method === "GET")
     return json(webServiceCapabilities());
   if (pathname === "/patchboard-private/api/assistant-web/search" || pathname === "/patchboard-private/api/assistant-web/fetch" || pathname === "/patchboard-private/api/assistant-web/preview") {
@@ -179,6 +193,7 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
       const body=await safeJson(request,8192);
       if(pathname.endsWith("/search")){
         const parsed=z.object({query:z.string().trim().min(1).max(2000),engine:z.enum(["linkup","tavily","perplexity","exa"])}).strict().parse(body);
+        if(localSearch&&parsed.engine!=="tavily")return json({error:"LOCAL_SEARCH_UNSUPPORTED"},400);
         return json(await searchConfiguredWeb(parsed.query,parsed.engine));
       }
       const parsed=z.object({url:z.string().max(2048)}).strict().parse(body);

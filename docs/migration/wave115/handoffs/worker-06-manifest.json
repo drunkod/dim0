@@ -1,0 +1,35 @@
+{
+  "task_id": "wave115-06",
+  "base_revision": "5b97ce58be82438240ea67592f8edb4f6e836e5a",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave115-search-preload.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "6b7131f2bc28bc82e5c98f668c9d77ed966704d42b9a0fd2766b9ec86f064a5e",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave115-local-configured-search-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "d6ef89cb85c2ead8b7cdb8047301fca3bda996b5fbffe5f916b9bb4ca1221764",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "442ef62b5dbbe853a95e83caf8e1c599dee7fb9f08335f6f5d9774b2f3bcba72",
+      "expected_sha256": "fb4b74098334b05689de5bbb2da3989be79462e0295df6a69f99dadc39c4a623",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave113-local-execution-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "bb6b34f5d8d1e670f31a737eb678df609f08fa0e5e6312d402867716887cfee7",
+      "expected_sha256": "9560060c5595e9d89982c4739bce8c00de84325df76a9d399ed9dc8e482b80f7",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

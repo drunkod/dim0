@@ -1,0 +1,14 @@
+{
+  "task_id": "wave115-07",
+  "base_revision": "5b97ce58be82438240ea67592f8edb4f6e836e5a",
+  "files": [
+    {
+      "path": "docs/migration/wave115/local-pdf-contract.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "29fbdd69b5fe8a29a6f5158fdd47ecf8cc863e2f7b923b7ef49d5db931a19b21",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

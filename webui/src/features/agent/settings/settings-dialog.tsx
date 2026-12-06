@@ -60,7 +60,7 @@ export function SettingsDialog({ trigger }: { trigger: React.ReactNode }) {
   const [section, setSection] = useState<SectionId>("general")
   const localJazz = useJazzLocalAgentMode()
   const catalog = useModelCatalog()
-  const { deviceResolutions } = useListAvailableServices()
+  const { deviceResolutions,deviceRelayAvailable } = useListAvailableServices()
   const signedIn = useIsSignedIn() && !localJazz
   const byok = useByokStore()
   const resolutions = deviceResolutions ?? resolveAllServices(
@@ -87,7 +87,7 @@ export function SettingsDialog({ trigger }: { trigger: React.ReactNode }) {
           <div className="flex-1 overflow-y-auto p-5 scrollbar-thin">
             {section === "general" && <GeneralPane onNavigate={setSection} localJazz={localJazz} catalog={catalog} resolutions={resolutions} />}
             {section === "models" && <ProvidersPane />}
-            {section === "search" && <SearchPane signedIn={signedIn} />}
+            {section === "search" && <SearchPane signedIn={signedIn} deviceRelayAvailable={deviceRelayAvailable} />}
             {section === "code" && <CodePane signedIn={signedIn} />}
             {section === "documents" && <DocumentsPane signedIn={signedIn} />}
           </div>
@@ -160,7 +160,7 @@ function GeneralPane({ onNavigate, localJazz, catalog, resolutions }: {
 
   return (
     <div>
-      <PaneTitle title="General" hint={localJazz ? "Device configuration only. Tools require a supported transport; provider access is not checked here." : "We use our keys by default. Add your own under each service."} />
+      <PaneTitle title="General" hint={localJazz ? "Tools require a supported transport. A configured server search is discovered for the current account; provider health is not checked here." : "We use our keys by default. Add your own under each service."} />
 
       <div className="mb-1 flex items-center gap-2">
         <StatusDot usable={modelUsable} />
@@ -197,7 +197,7 @@ function GeneralPane({ onNavigate, localJazz, catalog, resolutions }: {
               {mode === "keyless" ? (
                 <Chip tone="byok" label="No key needed" />
               ) : mode === "managed" ? (
-                <Chip tone="managed" label="Our keys" />
+                <Chip tone="managed" label={localJazz ? "Server configured" : "Our keys"} />
               ) : mode === "byok" ? (
                 <Chip tone="byok" label="Your key" />
               ) : localJazz && (kind === "code" || kind === "fetch") ? (
@@ -273,7 +273,7 @@ function TrustToolRow({ tool, title, description }: { tool: ConfirmToolName; tit
  * greyed until you add a key below. The picked engine is the one the agent uses;
  * if none is picked the resolver takes the first available.
  */
-function SearchPane({ signedIn }: { signedIn: boolean }) {
+function SearchPane({ signedIn,deviceRelayAvailable }: { signedIn: boolean;deviceRelayAvailable:boolean }) {
   const localJazz = useJazzLocalAgentMode()
   const transport = { ...currentDeviceTransport(), online: useDeviceNetworkOnline() }
   const engine = useByokStore((s) => s.searchEngine)
@@ -293,12 +293,12 @@ function SearchPane({ signedIn }: { signedIn: boolean }) {
   const managedAvailable = (id: SearchEngine): boolean =>
     signedIn && (managed.find((s) => s.name === id)?.available ?? false)
   const usable = (id: SearchEngine): boolean =>
-    localJazz ? deviceSearchMode(id, keys[id], transport) !== "off" :
+    localJazz ? deviceSearchMode(id, keys[id], transport,deviceRelayAvailable) !== "off" :
       (isKeylessSearchEngine(id) && isOnline()) || managedAvailable(id) || !!keys[id]
 
   return (
     <div>
-      <PaneTitle title="Web search" hint={localJazz ? "Parallel works directly online. Keyed search requires a supported desktop provider; URL fetch is unavailable on device-only boards." : "Pick a provider. Available ones use our keys; add your own key to enable another (relayed, never stored)."} />
+      <PaneTitle title="Web search" hint={localJazz ? "Parallel works directly online. Tavily can use an explicitly enabled server-configured provider when signed in. Other keyed browser search and URL fetch are unavailable." : "Pick a provider. Available ones use our keys; add your own key to enable another (relayed, never stored)."} />
 
       <TrustToolRow
         tool="web_search"
@@ -346,6 +346,7 @@ function SearchPane({ signedIn }: { signedIn: boolean }) {
         </p>
       ) : (
         <>
+          {localJazz&&engine==="tavily"&&deviceRelayAvailable&&<p role="status" className="mb-3 text-xs text-muted-foreground">Server-configured Tavily is available for this account. Your saved personal key is not sent by the browser.</p>}
           <label className="mb-1 block text-xs font-medium text-muted-foreground">Your {active.label} key</label>
           <div className="flex gap-2">
             <input

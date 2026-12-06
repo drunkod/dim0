@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import {expect} from "@playwright/test";
+import {rasterCitationPdf} from "./pdf-document-proof.mjs";
+import {navigateStyled} from "./styled-navigation.mjs";
+
+/** Prepared, intentionally not invoked by Wave115. The future authenticated
+ * browser parser must be bound before calling this. The caller supplies the
+ * actual controlled OCR backend, not a browser response mock. For live OCR
+ * authorize the provider independently and compare its observed page text. */
+export async function futureLocalRasterProof({page,origin,boardId,save,mode,readParsedResult,searchLocalDocument}){
+  assert.ok(mode==="controlled"||mode==="authorized-live");
+  assert.equal(typeof readParsedResult,"function");
+  assert.equal(typeof searchLocalDocument,"function");
+  const title="Wave115 image-only raster.pdf",passage="The amber lighthouse is ready.",decoy="PAGE ONE DECOY";
+  const opt={timeout:60000},url=origin+"/local/"+boardId;
+  await navigateStyled(page,url);
+  const bytes=await page.evaluate(texts=>texts.map(text=>{
+    const canvas=document.createElement("canvas");canvas.width=900;canvas.height=600;
+    const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,900,600);
+    ctx.fillStyle="#000";ctx.font="44px sans-serif";ctx.fillText(text,45,140);
+    return canvas.toDataURL("image/jpeg",.95).split(",")[1];
+  }),[decoy,passage]);
+  const pdf=rasterCitationPdf(bytes.map(b=>Buffer.from(b,"base64")));
+  assert.ok(!pdf.includes(Buffer.from(passage)));
+  assert.ok(!pdf.includes(Buffer.from(decoy)));
+  const inventory=()=>page.evaluate(async boardId=>{
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("dim0");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    try{
+      const tx=db.transaction(["documents","chunks"],"readonly");
+      const get=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+      return {documents:await get(tx.objectStore("documents").index("by-board").getAll(IDBKeyRange.only(boardId))),chunks:await get(tx.objectStore("chunks").index("by-board").getAll(IDBKeyRange.only(boardId)))};
+    }finally{db.close()}
+  },boardId);
+  const before=await inventory();assert.ok(!before.documents.some(d=>d.title===title));
+  await page.getByRole("button",{name:"More actions",exact:true}).click();
+  await page.getByRole("menuitem",{name:/^Document/}).click();
+  const dialog=page.getByRole("dialog",{name:"Upload a document"});
+  await dialog.locator('input[type="file"]').setInputFiles({name:title,mimeType:"application/pdf",buffer:pdf});
+  const upload=dialog.getByRole("button",{name:"Upload & Parse"});
+  await expect(upload).toBeEnabled(opt); // do not manufacture readiness
+  const parsedPromise=readParsedResult(); // attach observer before click
+  await upload.click();
+  const parsed=await parsedPromise;
+  assert.equal(parsed.pages,2);assert.equal(parsed.page_markdown.length,2);
+  assert.match(parsed.page_markdown[0],/PAGE ONE DECOY/i);
+  assert.match(parsed.page_markdown[1],/amber lighthouse is ready/i);
+  if(mode==="controlled")assert.deepEqual(parsed.page_markdown,[decoy,passage]);
+  assert.equal(parsed.markdown,parsed.page_markdown.join("\n\n"));
+  const root=page.locator("[data-document-id]").filter({has:page.getByText(title,{exact:true})});
+  await expect(root).toHaveCount(1,opt);
+  const docId=await root.getAttribute("data-document-id");assert.ok(docId);
+  await navigateStyled(page,url);await expect(root).toHaveCount(1,opt);
+  const after=await inventory();
+  assert.equal(after.documents.length,before.documents.length+1);
+  assert.equal(after.documents.find(d=>d.id===docId)?.pages,2);
+  const chunks=after.chunks.filter(c=>c.docId===docId);
+  const match=chunks.find(c=>/amber lighthouse is ready/i.test(c.text));
+  assert.ok(match);assert.ok(parsed.markdown.includes(parsed.page_markdown[1]));
+  // Caller must exercise the actual local assistant doc_search turn after
+  // reopening, not reconstruct a result from this expected object.
+  const expected={docId,docTitle:title,chunkId:match.chunkId,text:match.text};
+  const actual=await searchLocalDocument({query:"lighthouse",docId,title});
+  assert.ok(actual.results.some(hit=>JSON.stringify(hit)===JSON.stringify(expected)||hit.docId===expected.docId&&hit.docTitle===expected.docTitle&&hit.chunkId===expected.chunkId&&hit.text===expected.text));
+  await save("wave115-local-raster-result",{mode,docId,parsedPages:2,exactCitation:expected,rasterBytes:pdf.length,reopened:true,liveProvider:mode==="authorized-live"});
+}

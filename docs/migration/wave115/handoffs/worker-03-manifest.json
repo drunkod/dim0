@@ -1,0 +1,21 @@
+{
+  "task_id": "wave115-03",
+  "base_revision": "5b97ce58be82438240ea67592f8edb4f6e836e5a",
+  "files": [
+    {
+      "path": "webui/src/features/agent/local/device-local-search-relay.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "9cc7239f1f9a53803f74edb74328b20f6bf274ebca02792b0e5c7ca56aca4b7b",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/use-local-submit-prompt.ts",
+      "operation": "replace",
+      "baseline_sha256": "c8f7762699ea058103c06997360cba744bc0a633e6d9dd68e764e4c7a2a3d2b6",
+      "expected_sha256": "7e859b85bfb5462050e64b9c377ee47a84c48bc62d76d5ec0732ebed7740b9b2",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
