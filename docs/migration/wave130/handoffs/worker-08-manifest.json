@@ -1,0 +1,28 @@
+{
+  "task_id": "wave130-08",
+  "base_revision": "a6211beef3443a272503334893272a3f5786d909",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave130-sibling-sheet-viewer.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "65e0b94677d9d304ec59492b9c388b73583306ceeedae09d91ef7cf4feab298c",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave130-sibling-sheet-adoption-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "27f9b85039eea52782f8ded3f719ffde4177c385fe9de7ed638ad3fae34feaf7",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "0ea7805315e2d99456e69f86df7736df942a5d4559055ca62da7c35f8b9649b4",
+      "expected_sha256": "aa7a35c35b3327ac010232e37a01e9c546fc194bbbefec4dd6fd67cf4351ff8e",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

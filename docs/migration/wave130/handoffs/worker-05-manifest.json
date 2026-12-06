@@ -1,0 +1,21 @@
+{
+  "task_id": "wave130-05",
+  "base_revision": "a6211beef3443a272503334893272a3f5786d909",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave130-sibling-sheet-fixture.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "9c64c588044ab5a78e9c915495952973ab441eabd47878d1d19eef3ba0e7f62d",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave130-sibling-sheet-verifier.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "0052e4093b01d0f62e2fe65ef96f2dd3dc129163d8cb0f3b7e075370ef108932",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

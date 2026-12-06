@@ -54,7 +54,9 @@ it("admits exact converted Sheet IDs, rejects missing parent and extra participa
     expect(()=>validateProtectedAdoptionTail(initial,previous,rows)).not.toThrow()
     expect(()=>validateProtectedAdoptionTail(initial,previous,rows.slice().reverse())).not.toThrow()
     const bad=structuredClone(content)
-    bad.nodes.push({...bad.nodes[1]!,id:asNodeId(crypto.randomUUID().replace(/-/g,""))})
+    // A second direct sibling is now supported; a third sibling remains
+    // outside the bounded initial admission, and must fail before journaling.
+    for(let i=0;i<2;i++)bad.nodes.push({...bad.nodes[1]!,id:asNodeId(crypto.randomUUID().replace(/-/g,""))})
     await engine.put("snapshots",{content:bad,seq:5},boardId)
     setup(engine)
     const send=vi.fn();vi.stubGlobal("fetch",send)

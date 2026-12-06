@@ -1,0 +1,21 @@
+{
+  "task_id": "wave130-12",
+  "base_revision": "a6211beef3443a272503334893272a3f5786d909",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-sheet-subpage-gap.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "45cff7fad03e65768791145c8de39c1787dd1efc3f981c158a82360910c993b0",
+      "expected_sha256": "5ce7b3098c32100bc7c3a0d3bd0fbc5dc49c0595b5ec14b3361f2d024d312c76",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-sheet-chain-validator.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "472a9b0ddf888ad5951d202898902dd7568d2a875c6b9baf1780cc440ab0c957",
+      "expected_sha256": "b3963e3fb2701bd606fd974f8624a120d8ec90a340474c9c378fd4407bcf850d",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
