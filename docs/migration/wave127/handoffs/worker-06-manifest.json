@@ -1,0 +1,28 @@
+{
+  "task_id": "wave127-06",
+  "base_revision": "adb3a33f1d92ed38ca99bc27ef325486db341303",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave127-sheet-patch-guard.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "67a8efad05c43acc0a3d8aeb29c57c5165e8cebdc367b294f92c8f481e4f8769",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-canvas-api.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "0ea72296040bb9c371e0eb6b6f5a62a00a3b158330e0e23351e45d5ea53ee319",
+      "expected_sha256": "d99d2b21fe80750a54b521c806e63d0543ed694397812c3de03bd3389e599a0b",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/jazz/board-tools.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "cfb48b3458d3c2140de20cc629a3dff9f8e7fac309fb1ba5c8788aba092c9f63",
+      "expected_sha256": "44303143038413793d793dcca82e46ce327396e44b1b4607e3cdf5411b06d2ca",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

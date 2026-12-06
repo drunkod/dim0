@@ -1,0 +1,28 @@
+{
+  "task_id": "wave127-04",
+  "base_revision": "adb3a33f1d92ed38ca99bc27ef325486db341303",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/src/canvas-versioned-patch.ts",
+      "operation": "replace",
+      "baseline_sha256": "9112c4cf6611afd939f980aed080d1e7eae1fdcc8f7f5571c8fbba9c76e95df2",
+      "expected_sha256": "c5962068543f5a77236938a6692c0f63ac63acc294cfd809369d4f97da6a35d1",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/src/private-board-routes.ts",
+      "operation": "replace",
+      "baseline_sha256": "c8b142a0ed882f8c18db9af86d8495df0f9824306adeffcf00dd83ce82e024f5",
+      "expected_sha256": "9d88e9bf62e79c5edbfa15c5fa1b46948ddfe4a531cbb28ebbf5c17ef0f23335",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/src/private-mcp.ts",
+      "operation": "replace",
+      "baseline_sha256": "2f3dade8de35ab707d1460f9522d2afa7d001b1466fefe1bb6f7f63367da19fb",
+      "expected_sha256": "f459d51fd0d721752e9dc0052f1f2d71dcd341c61355a07187c4227d81ffcae2",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

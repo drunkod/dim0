@@ -130,6 +130,9 @@ export type JazzNoteOutboxRecord = {
   /** Nested leaf only: immediate parent then root, with captured versions.
    * Absent for historical/direct root-child drafts. */
   sheetAncestry?: {id:string;version:number}[]
+  /** Frozen wire contract: new nested requests carry ancestry to the server.
+   * Older pending Wave126 requests must retry without adding a field. */
+  sheetAncestryGuard?: true
   /** Confirmed canonical version rejection; absent for uncertain Sheet outcomes. */
   sheetStale?: true
   /** Only a confirmed 409 on a folder geometry request permits explicit replacement. */

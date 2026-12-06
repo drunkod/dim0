@@ -1,0 +1,78 @@
+{
+  "base": "adb3a33f1d92ed38ca99bc27ef325486db341303",
+  "tested_source_tree": "5bafcd2ea997bb71f81543a5518bf6a271f7098a",
+  "workers": {
+    "initial": 10,
+    "corrective": 1,
+    "completed": 11,
+    "verified_files": 22
+  },
+  "frontend": {
+    "passed": 820,
+    "skipped": 1,
+    "failed": 0,
+    "files": 24,
+    "subpage_gap_passed": 1
+  },
+  "transport": {
+    "passed": 11,
+    "failed": 0
+  },
+  "server": {
+    "passed": 51,
+    "failed": 0
+  },
+  "typechecks": {
+    "application_final": 0,
+    "server_final": 0
+  },
+  "lint_exit": 0,
+  "helium_exit": 0,
+  "shared_helium_builds": 1,
+  "offline_sheet": {
+    "version": 2,
+    "ancestors": [
+      {
+        "id": "e58ab796-edd6-493e-9bdb-19b679825bdf",
+        "version": 1
+      },
+      {
+        "id": "c97a4f39-aed5-48b6-beb4-5028052d4d22",
+        "version": 1
+      }
+    ],
+    "canonical_rest_requests": 2,
+    "committed_writes": 1,
+    "cold_restarts": 2,
+    "viewer_reload": true,
+    "exact_mcp_replay": true,
+    "ancestor_race_rejected": true,
+    "zero_partial_writes_on_guard_rejection": true
+  },
+  "authority": {
+    "unexpected_legacy": 0,
+    "canonical_patches": 2
+  },
+  "release": {
+    "next_pr": 245,
+    "246": {
+      "head": "99434f40cffc1c8677c36b1bf4eb376fa8b11ade",
+      "failed_job": 145949327542,
+      "guest_timeout_ms": 5003,
+      "local_exact_tests": 2,
+      "local_timed_tests": 2,
+      "local_full_suite": 18,
+      "root_cause_confirmed": false,
+      "targeted_rerun_accepted": false,
+      "policy_changed": false
+    }
+  },
+  "112": {
+    "two_pdf_evidence_reused": true,
+    "subpage_admission_gap_reproduced": true,
+    "closed": false
+  },
+  "live_ocr": false,
+  "live_tavily": false,
+  "live_daytona": false
+}

@@ -33,7 +33,7 @@ export class CanvasInvalid extends Error {
 
 /** Stable, caller-actionable hierarchy denials, identical across adapters. */
 export class CanvasHierarchyConflict extends Error {
-  constructor(readonly code: "USE_MOVE_CANVAS_ENTITIES" | "FOLDER_NOT_EMPTY" | "FOLDER_TYPE_IMMUTABLE" | "ENTITY_HAS_LINKS") {
+  constructor(readonly code: "USE_MOVE_CANVAS_ENTITIES" | "FOLDER_NOT_EMPTY" | "FOLDER_TYPE_IMMUTABLE" | "ENTITY_HAS_LINKS" | "SHEET_ANCESTRY_CHANGED") {
     super(code); this.name = "CanvasHierarchyConflict";
   }
 }

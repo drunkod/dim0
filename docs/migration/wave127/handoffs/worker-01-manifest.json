@@ -1,0 +1,14 @@
+{
+  "task_id": "wave127-01",
+  "base_revision": "adb3a33f1d92ed38ca99bc27ef325486db341303",
+  "files": [
+    {
+      "path": "docs/migration/wave127/246-policy-reproduction.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "0fa552ebe56e09cb1a3627c36b00f54c064ff335cb25c5a12f5d8149deb7e515",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
