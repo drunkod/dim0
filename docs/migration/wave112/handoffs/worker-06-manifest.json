@@ -1,0 +1,21 @@
+{
+  "task_id": "wave112-06",
+  "base_revision": "32a5963eaf88b914253bdaa0db5fb9e8be04869c",
+  "files": [
+    {
+      "path": "webui/src/features/connection/ping-client.ts",
+      "operation": "replace",
+      "baseline_sha256": "07337cac5470aa4bb3603e262e9782697b1f2a184cda10e1754f7a8f4cd56ee4",
+      "expected_sha256": "d86dd8a74379990c7d8a5d961a6ea9c05e71ada0da40dd8e89c341507e429303",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/connection/connection-state.ts",
+      "operation": "replace",
+      "baseline_sha256": "5bf3aeb49fbc962957cda7933760e3ec1ac8b3fe0ba292977ada7840d8ea782f",
+      "expected_sha256": "218369601ced210f1010cc2bfccff1d9d69bca401a698e4f753308c37f52442c",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

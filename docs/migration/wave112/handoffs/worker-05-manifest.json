@@ -1,0 +1,14 @@
+{
+  "task_id": "wave112-05",
+  "base_revision": "32a5963eaf88b914253bdaa0db5fb9e8be04869c",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave110-authority-audit.mjs",
+      "operation": "replace",
+      "baseline_sha256": "1007906f8deddf8115f87048e6783dfe6ff2a02e21528b07e385eed018427f89",
+      "expected_sha256": "e33f8bd6b2deaf9b69b7d005dea83bd22308682e2798a2b71b07dada4b77935d",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

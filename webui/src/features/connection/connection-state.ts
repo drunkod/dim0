@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react"
 import { ConnectionDetector, type ConnectionStatus } from "./connection-detector"
 import { pingServer } from "./ping-client"
+import { isCurrentJazzLocalPath } from "@/features/agent/local/jazz-local-agent-mode"
 
 
 /**
@@ -36,17 +37,30 @@ export const initConnectionState = (): void => {
 
 
 /** Reactive subscription for components. */
-export const useConnectionStatus = (): ConnectionStatus => {
-  return useSyncExternalStore(
-    (cb) => detector.subscribe(cb),
-    () => detector.getStatus(),
-    () => "online",
-  )
+const subscribe = (cb: () => void): (() => void) => {
+  const unsubscribe = detector.subscribe(cb)
+  // Device-local status is network reachability, not legacy API liveness.
+  // Subscribe directly so the Jazz shell need not initialize legacy polling.
+  if (typeof window !== "undefined") {
+    window.addEventListener("offline", cb)
+    window.addEventListener("online", cb)
+  }
+  return () => {
+    unsubscribe()
+    if (typeof window !== "undefined") {
+      window.removeEventListener("offline", cb)
+      window.removeEventListener("online", cb)
+    }
+  }
 }
+
+export const useConnectionStatus = (): ConnectionStatus =>
+  useSyncExternalStore(subscribe, getConnectionStatus, () => "online")
 
 
 /** Non-React access — current status. */
-export const getConnectionStatus = (): ConnectionStatus => detector.getStatus()
+export const getConnectionStatus = (): ConnectionStatus =>
+  isCurrentJazzLocalPath() ? (window.navigator.onLine ? "online" : "offline") : detector.getStatus()
 
 
 /**
@@ -54,6 +68,7 @@ export const getConnectionStatus = (): ConnectionStatus => detector.getStatus()
  * Idempotent under burst — the detector single-flights its probe.
  */
 export const notifyHttpFailure = (): void => {
+  if (isCurrentJazzLocalPath()) return
   detector.noteFailure()
 }
 
@@ -62,7 +77,7 @@ export const notifyHttpFailure = (): void => {
  * Report a WebSocket unexpected close (any code other than 1000/1001).
  */
 export const notifyWsClose = (code: number): void => {
-  if (code === 1000 || code === 1001) return
+  if (isCurrentJazzLocalPath() || code === 1000 || code === 1001) return
   detector.noteFailure()
 }
 
@@ -71,4 +86,4 @@ export const notifyWsClose = (code: number): void => {
  * Predicate used by mutation paths to short-circuit when the app is
  * frozen. Mutations issued while offline must reject (no queue).
  */
-export const isFrozen = (): boolean => detector.getStatus() === "offline"
+export const isFrozen = (): boolean => getConnectionStatus() === "offline"

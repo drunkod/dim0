@@ -13,13 +13,15 @@ import { useByokStore, type SearchEngine } from "@/features/agent/byok/byok-stor
 import { useToolTrustStore, type ConfirmToolName } from "@/features/agent/settings/tool-trust-store"
 import { Switch } from "@/components/ui/switch"
 import { ByokKeyForm } from "@/features/agent/byok/byok-key-form"
-import { ModelChoiceMenu } from "@/features/agent/components/chat/input-settings/model-card"
+import { DeviceLocalModelMenu, ModelChoiceMenu } from "@/features/agent/components/chat/input-settings/model-card"
 import { useChatStore } from "@/features/agent/store/chat-store"
 import { useListAvailableServices } from "@/features/agent/api/list-available-services"
 import { useModelCatalog } from "@/features/agent/api/use-model-catalog"
 import { agentResolveContext, isOnline } from "@/features/agent/engine/services/context"
 import { resolveAllServices, resolveService } from "@/features/agent/engine/services/resolve"
 import { isKeylessSearchEngine, type ServiceKind } from "@/features/agent/engine/services/kinds"
+import { useJazzLocalAgentMode } from "../local/jazz-local-agent-mode"
+import type { PublicModel } from "../types/model-catalog"
 
 
 type SectionId = AgentSettingsSection
@@ -54,25 +56,19 @@ const NAV_KIND: Partial<Record<SectionId, ServiceKind>> = {
  */
 export function SettingsDialog({ trigger }: { trigger: React.ReactNode }) {
   const [section, setSection] = useState<SectionId>("general")
-  useModelCatalog() // public model list — populates the picker for everyone
-  useListAvailableServices() // signed-in: search/code/tool availability
-
-  // Per-service usable/not status, so the left nav doubles as a status overview.
-  const signedIn = useIsSignedIn()
-  const configured = useByokStore((s) => s.configured)
-  const asConfig = useByokStore((s) => s.asConfig)
-  const searchByok = useByokStore((s) => s.searchByok)
-  const searchEngine = useByokStore((s) => s.searchEngine)
-  const codeByok = useByokStore((s) => s.codeByok)
-  const parseByok = useByokStore((s) => s.parseByok)
-  const resolutions = resolveAllServices(
+  const localJazz = useJazzLocalAgentMode()
+  const catalog = useModelCatalog()
+  const { deviceResolutions } = useListAvailableServices()
+  const signedIn = useIsSignedIn() && !localJazz
+  const byok = useByokStore()
+  const resolutions = deviceResolutions ?? resolveAllServices(
     agentResolveContext({
       signedIn,
-      llm: configured ? asConfig() : null,
-      search: searchByok(),
-      searchEngine,
-      code: codeByok(),
-      parse: parseByok(),
+      llm: byok.asConfig(),
+      search: byok.searchByok(),
+      searchEngine: byok.searchEngine,
+      code: byok.codeByok(),
+      parse: byok.parseByok(),
     }),
   )
 
@@ -87,11 +83,11 @@ export function SettingsDialog({ trigger }: { trigger: React.ReactNode }) {
             code:resolutions[NAV_KIND.code!].mode!=="off",documents:resolutions[NAV_KIND.documents!].mode!=="off"
           }}><ForgetKeysButton /></AgentSettingsNavigation>
           <div className="flex-1 overflow-y-auto p-5 scrollbar-thin">
-            {section === "general" && <GeneralPane onNavigate={setSection} />}
+            {section === "general" && <GeneralPane onNavigate={setSection} localJazz={localJazz} catalog={catalog} resolutions={resolutions} />}
             {section === "models" && <ProvidersPane />}
-            {section === "search" && <SearchPane />}
-            {section === "code" && <CodePane />}
-            {section === "documents" && <DocumentsPane />}
+            {section === "search" && <SearchPane signedIn={signedIn} />}
+            {section === "code" && <CodePane signedIn={signedIn} />}
+            {section === "documents" && <DocumentsPane signedIn={signedIn} />}
           </div>
         </div>
       </DialogContent>
@@ -145,25 +141,12 @@ function PaneTitle({ title, hint }: { title: string; hint?: string }) {
 
 
 /** General: the active model + a per-tool usable marker with a shortcut to keys. */
-function GeneralPane({ onNavigate }: { onNavigate: (s: SectionId) => void }) {
-  const signedIn = useIsSignedIn()
-  const configured = useByokStore((s) => s.configured)
-  const asConfig = useByokStore((s) => s.asConfig)
-  const searchByok = useByokStore((s) => s.searchByok)
-  const searchEngine = useByokStore((s) => s.searchEngine)
-  const codeByok = useByokStore((s) => s.codeByok)
-  const parseByok = useByokStore((s) => s.parseByok)
-  const resolutions = resolveAllServices(
-    agentResolveContext({
-      signedIn,
-      llm: configured ? asConfig() : null,
-      search: searchByok(),
-      searchEngine,
-      code: codeByok(),
-      parse: parseByok(),
-    }),
-  )
-
+function GeneralPane({ onNavigate, localJazz, catalog, resolutions }: {
+  onNavigate: (s: SectionId) => void
+  localJazz: boolean
+  catalog: PublicModel[] | undefined
+  resolutions: ReturnType<typeof resolveAllServices>
+}) {
   const tools: { kind: ServiceKind; label: string; icon: ComponentType<{ className?: string }>; section?: SectionId }[] = [
     { kind: "search", label: "Web search", icon: GlobeIcon, section: "search" },
     { kind: "code", label: "Code interpreter", icon: CodeInterpreterIcon, section: "code" },
@@ -175,18 +158,18 @@ function GeneralPane({ onNavigate }: { onNavigate: (s: SectionId) => void }) {
 
   return (
     <div>
-      <PaneTitle title="General" hint="We use our keys by default. Add your own under each service." />
+      <PaneTitle title="General" hint={localJazz ? "Device configuration only. Provider access is not checked here; relayed tools need a reachable service." : "We use our keys by default. Add your own under each service."} />
 
       <div className="mb-1 flex items-center gap-2">
         <StatusDot usable={modelUsable} />
         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Model</span>
       </div>
       <div className="rounded-lg border border-border">
-        <ModelChoiceMenu display="row" />
+        {localJazz ? <DeviceLocalModelMenu catalog={catalog ?? []} /> : <ModelChoiceMenu display="row" />}
       </div>
       {modelUsable ? (
         <p className="mb-5 mt-1.5 text-[11px] text-muted-foreground">
-          Auto picks a model per task. Signed-in models come from our catalog; a BYOK key adds your own.
+          {localJazz ? "Choose a provider model from the pinned suggestions or enter your own in Model providers." : "Auto picks a model per task. Signed-in models come from our catalog; a BYOK key adds your own."}
         </p>
       ) : (
         <button
@@ -224,7 +207,7 @@ function GeneralPane({ onNavigate }: { onNavigate: (s: SectionId) => void }) {
                   Set a key →
                 </button>
               ) : (
-                <span className="text-xs text-muted-foreground">Needs an account</span>
+                <span className="text-xs text-muted-foreground">{localJazz ? "Unavailable on this device" : "Needs an account"}</span>
               )}
             </div>
           )
@@ -286,8 +269,7 @@ function TrustToolRow({ tool, title, description }: { tool: ConfirmToolName; tit
  * greyed until you add a key below. The picked engine is the one the agent uses;
  * if none is picked the resolver takes the first available.
  */
-function SearchPane() {
-  const signedIn = useIsSignedIn()
+function SearchPane({ signedIn }: { signedIn: boolean }) {
   const engine = useByokStore((s) => s.searchEngine)
   const keys = useByokStore((s) => s.search)
   const setSearchEngine = useByokStore((s) => s.setSearchEngine)
@@ -375,8 +357,7 @@ function SearchPane() {
 }
 
 
-function CodePane() {
-  const signedIn = useIsSignedIn()
+function CodePane({ signedIn }: { signedIn: boolean }) {
   const savedKey = useByokStore((s) => s.codeKey)
   const setCode = useByokStore((s) => s.setCode)
   const [key, setKey] = useState(savedKey)
@@ -409,8 +390,7 @@ function CodePane() {
 }
 
 
-function DocumentsPane() {
-  const signedIn = useIsSignedIn()
+function DocumentsPane({ signedIn }: { signedIn: boolean }) {
   const savedKey = useByokStore((s) => s.parseKey)
   const setParse = useByokStore((s) => s.setParse)
   const [key, setKey] = useState(savedKey)

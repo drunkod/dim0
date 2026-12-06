@@ -1,0 +1,8 @@
+# Wave 112 exact implementation packet 04
+Pinned base: 32a5963eaf88b914253bdaa0db5fb9e8be04869c. Issue: https://github.com/drunkod/dim0/issues/118
+Contract and acceptance: Focused local discovery, stale auth/cache isolation, BYOK key/model persistence and manual selection, original non-Jazz signed-in/signed-out request behavior, synced Jazz shared suggestion input. Connectivity tests cover real native events and no legacy fetch; preserve original probe. No mocked production output.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/118; https://github.com/drunkod/dim0/issues/110; webui/src/features/agent/jazz/jazz-model-id-input.test.tsx; webui/src/features/agent/jazz/jazz-managed-model.test.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave112-local-service-cutover/worker-04/expected/webui/src/features/agent/api/jazz-local-discovery.test.tsx webui/src/features/agent/api/jazz-local-discovery.test.tsx
+cp /Users/test/work/wave112-local-service-cutover/worker-04/expected/webui/src/features/connection/jazz-local-connection.test.tsx webui/src/features/connection/jazz-local-connection.test.tsx
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

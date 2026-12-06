@@ -15,6 +15,7 @@ import { byokModelForId } from "@/features/agent/types/model-catalog"
 import { useBoardAppStore } from "@/features/board/harness/store/board-app-store"
 import { useIsSignedIn } from "@/lib/auth"
 import { transformSystemPrompt, type MindmapTransformKind } from "./transforms"
+import { useJazzLocalAgentMode } from "./jazz-local-agent-mode"
 
 
 /** Kinds a local transform can run: a verbatim note, or an agent-built mindmap. */
@@ -36,7 +37,8 @@ export function useLocalTransform() {
   const asConfig = useByokStore((s) => s.asConfig)
   const llmModel = useChatStore((s) => s.llmModel)
   const llmCatalog = useChatStore((s) => s.llmCatalog)
-  const signedIn = useIsSignedIn()
+  const localJazz = useJazzLocalAgentMode()
+  const signedIn = useIsSignedIn() && !localJazz
   const navigate = useNavigate()
 
   return useCallback(
@@ -71,7 +73,7 @@ export function useLocalTransform() {
       const config = asConfig()
       const runId = generateUuid()
       const byokModel =
-        config && llmModel && llmModel !== "auto"
+        !localJazz && config && llmModel && llmModel !== "auto"
           ? byokModelForId(llmCatalog, llmModel, config.provider)
           : undefined
       const llm = resolveAgentLlm(config, { signedIn, runId, model: llmModel, byokModel })
@@ -106,6 +108,6 @@ export function useLocalTransform() {
       recenter(createdIds)
       return { ok: createdIds.length > 0, createdIds }
     },
-    [asConfig, llmModel, llmCatalog, signedIn, navigate],
+    [asConfig, llmModel, llmCatalog, signedIn, localJazz, navigate],
   )
 }

@@ -1,0 +1,21 @@
+{
+  "task_id": "wave112-04",
+  "base_revision": "32a5963eaf88b914253bdaa0db5fb9e8be04869c",
+  "files": [
+    {
+      "path": "webui/src/features/agent/api/jazz-local-discovery.test.tsx",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "0e71472b87486f92c27548523d8ff224e182db72880f92dc025cd7b509253bd4",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/connection/jazz-local-connection.test.tsx",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "2a96ff931f627f48f68fcf508d4381110aa03a4d557e70127997925d7b7231c0",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

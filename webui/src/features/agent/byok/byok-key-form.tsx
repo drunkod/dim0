@@ -2,6 +2,8 @@ import { useState } from "react"
 import { cn } from "@/lib/utils"
 import type { ByokProvider } from "@/features/agent/engine/byok-client"
 import { useByokStore } from "./byok-store"
+import { JazzModelIdInput } from "../jazz/jazz-model-id-input"
+import { useJazzLocalAgentMode } from "../local/jazz-local-agent-mode"
 
 
 const PROVIDERS: { id: ByokProvider; label: string }[] = [
@@ -22,6 +24,7 @@ const fieldClass =
  */
 export function ByokKeyForm({ onSaved }: { onSaved?: () => void }) {
   const store = useByokStore()
+  const localJazz = useJazzLocalAgentMode()
   const [provider, setProvider] = useState<ByokProvider>(store.provider)
   const [apiKey, setApiKey] = useState(store.llm[store.provider]?.apiKey ?? "")
   const [model, setModel] = useState(store.llm[store.provider]?.model ?? "")
@@ -74,12 +77,14 @@ export function ByokKeyForm({ onSaved }: { onSaved?: () => void }) {
 
       <label className="flex flex-col gap-1">
         <span className="text-xs text-muted-foreground">Model</span>
-        <input
-          value={model}
-          onChange={(e) => setModel(e.target.value)}
-          placeholder={provider === "openai" ? "gpt-5.4" : "openai/gpt-5.4"}
-          className={fieldClass}
-        />
+        {localJazz ? <JazzModelIdInput provider={provider} value={model} onChange={setModel}
+          label="Model" placeholder={provider === "openai" ? "gpt-5.4" : "openai/gpt-5.4"} className={fieldClass} /> :
+          <input
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
+            placeholder={provider === "openai" ? "gpt-5.4" : "openai/gpt-5.4"}
+            className={fieldClass}
+          />}
       </label>
 
       <button

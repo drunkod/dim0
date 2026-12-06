@@ -4,6 +4,11 @@ import { AUTO_LLM_OPTION, defaultServices, type Services } from "../types/servic
 import { useChatStore } from "../store/chat-store"
 import { useEffect } from "react"
 import { useIsSignedIn } from "@/lib/auth"
+import { useByokStore } from "../byok/byok-store"
+import { useJazzLocalAgentMode } from "../local/jazz-local-agent-mode"
+import { agentResolveContext, isOnline } from "../engine/services/context"
+import { resolveAllServices } from "../engine/services/resolve"
+import { isKeylessSearchEngine } from "../engine/services/kinds"
 
 
 /**
@@ -102,21 +107,39 @@ export async function listAvailableServices(): Promise<Services> {
 export const useListAvailableServices = () => {
   const syncDefaults = useChatStore((state) => state.syncDefaults)
   const signedIn = useIsSignedIn()
+  const localJazz = useJazzLocalAgentMode()
+  // Subscribe to the actual stored values (not only stable accessor functions).
+  // Configuration is not proof of provider reachability.
+  const byok = useByokStore()
 
   const { data: availableServices } = useQuery({
     queryKey: ["listAvailableServices"],
     queryFn: () => listAvailableServices(),
     // Server-side MCP connectors: never needed logged-out or on a device-only
     // board (the local agent runs via BYOK), and firing it logged-out 401s.
-    enabled: signedIn,
+    enabled: signedIn && !localJazz,
     staleTime: Infinity,
   })
 
   useEffect(() => {
-    if (availableServices) {
+    if (!localJazz && availableServices) {
       syncDefaults(availableServices)
     }
-  }, [availableServices, syncDefaults])
+  }, [availableServices, localJazz, syncDefaults])
 
-  return { availableServices }
+  if (!localJazz) return { availableServices, deviceResolutions: undefined }
+  const config = byok.asConfig()
+  const deviceResolutions = resolveAllServices(agentResolveContext({
+    signedIn: false, llm: config, search: byok.searchByok(), searchEngine: byok.searchEngine,
+    code: byok.codeByok(), parse: byok.parseByok(),
+  }))
+  const services = defaultServices()
+  services.llm = config ? [{ name: config.model, label: config.model, family: config.provider, provider: config.provider, available: true }] : []
+  services.search = [...services.search, {name:"parallel", provider:"parallel", available:false}].map(service => ({
+    ...service,
+    available: isKeylessSearchEngine(service.name) ? isOnline() : !!byok.search[service.name as keyof typeof byok.search]?.trim(),
+  }))
+  services.code = [{name:"daytona", provider:"daytona", available:deviceResolutions.code.mode !== "off"}]
+  // Local configuration must not overwrite legacy catalog/managed tool state.
+  return { availableServices: services, deviceResolutions }
 }

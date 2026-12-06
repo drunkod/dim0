@@ -212,7 +212,9 @@ const wave98All=process.argv.includes("--wave98-closeout");
 const wave98Triple=wave98All||process.argv.includes("--wave98-triple");
 const wave98Code=wave98All||process.argv.includes("--wave98-code-result");
 const wave98=wave98Triple||wave98Code;
-const wave111=process.argv.includes("--wave111-closeout");
+const wave112=process.argv.includes("--wave112-closeout");
+const wave112Observe=process.argv.includes("--wave112-observe-local");
+const wave111=wave112||wave112Observe||process.argv.includes("--wave111-closeout");
 const wave110All=process.argv.includes("--wave110-closeout");
 const wave110Caption=wave110All||process.argv.includes("--wave110-caption-move");
 const wave110Trading=wave110All||process.argv.includes("--wave110-trading")||process.argv.includes("--wave110-authority");
@@ -1648,8 +1650,14 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave111){
-      assert.ok(helium,"Wave111 requires installed Helium");
+    if(wave112Observe){
+      assert.ok(helium,"Wave112 observation requires installed Helium");
+      stage="Wave112 baseline local document and discovery observation";
+      await wave111LocalDocumentProof({owner,origin,save,markAction:audit.markAction});
+      await save("wave112-baseline-attribution",audit.report());
+      console.log("WAVE112_BASELINE_ATTRIBUTION_COMPLETE");
+    }else if(wave111){
+      assert.ok(helium,"Wave111/112 requires installed Helium");
       stage="Wave111 raster readiness";
       await wave111OcrReadinessProof({owner,board,origin,api,save});
       stage="Wave111 PDF picker and actual parser";
@@ -1667,9 +1675,14 @@ try{
       await save("wave111-canonical-authority-result",canonicalAudit);
       audit.assertClean();
       stage="Wave111 local document picker and reopen";
-      await wave111LocalDocumentProof({owner,origin,save});
+      await wave111LocalDocumentProof({owner,origin,save,markAction:audit.markAction,settingsProof:wave112});
       stage="Wave111 full legacy request audit";
       const all=audit.report();
+      if(wave112){
+        await save("wave112-authority-result",{...all,canonicalJazzJourneyPassed:true,legacyCutoverPassed:all.unexpected.length===0,independentMcpDocumentSearchVerified:true,mcpEvidence:"wave111-pdf-citation-result.json"});
+        audit.assertClean();
+        console.log("WAVE112_AUTHORITY_PASS");
+      }else{
       const metadata=all.unexpected.filter(row=>row.phase==="Wave111 local document picker and reopen"&&row.method==="GET"&&["/ai/models","/utils/services"].includes(row.serviceMetadataRoute));
       const otherLegacy=all.unexpected.filter(row=>!metadata.includes(row));
       await save("wave111-authority-result",{...all,canonicalJazzJourneyPassed:true,legacyCutoverPassed:all.unexpected.length===0,localLegacyServiceMetadata:metadata,otherLegacyRequests:otherLegacy,independentMcpDocumentSearchVerified:true,mcpEvidence:"wave111-pdf-citation-result.json"});
@@ -1677,6 +1690,7 @@ try{
       assert.deepEqual(otherLegacy,[],"Unexpected legacy requests beyond the known local service metadata gap");
       if(all.unexpected.length===0){audit.assertClean();console.log("WAVE111_AUTHORITY_PASS");}
       else console.log("WAVE111_AUTHORITY_PARTIAL_LOCAL_SERVICE_METADATA",JSON.stringify(metadata));
+      }
     }else if(wave110){
       assert.ok(helium,"Wave110 requires installed Helium");
       if(wave110Trading){

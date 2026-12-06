@@ -1,4 +1,5 @@
 import { API_URL } from "@/config/api"
+import { isCurrentJazzLocalPath } from "@/features/agent/local/jazz-local-agent-mode"
 
 
 /**
@@ -11,6 +12,9 @@ import { API_URL } from "@/config/api"
  * probe.
  */
 export const pingServer = async (timeoutMs = 4000): Promise<boolean> => {
+  // A device-only Jazz board does not depend on the old API. A queued
+  // detector probe may outlive the failing call; resolve from current mode.
+  if (isCurrentJazzLocalPath()) return window.navigator.onLine
   const url = new URL("/utils/ping", API_URL).toString()
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)
