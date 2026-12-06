@@ -1,0 +1,21 @@
+{
+  "task_id": "wave133-10",
+  "base_revision": "fb25db47e63ab53663c965c98a308d35921e08eb",
+  "files": [
+    {
+      "path": "docs/migration/wave133/cleanup-review.json",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "857239b057de5a2d617d982db8cbe8efdc547f078e890cd7f5eca2688ab5b031",
+      "mode": "0644"
+    },
+    {
+      "path": "docs/migration/wave133/cleanup-review.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "d0b7a12dfc8b96e50585ca6507a92c4f23cc09c05d8251602bdb94293c75a4e6",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

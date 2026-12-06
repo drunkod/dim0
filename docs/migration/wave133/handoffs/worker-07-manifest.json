@@ -1,0 +1,35 @@
+{
+  "task_id": "wave133-07",
+  "base_revision": "fb25db47e63ab53663c965c98a308d35921e08eb",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave133-linked-folder-entry.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "9e6d2f66186c6076aa55a26077f66c111fa9dd79419a13a760a93cd13e5e549c",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave133-linked-folder-viewer.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "f9d47319c5c49885a092b3cc6db445534790188e2f9574f89c9769b98a980f44",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave133-linked-folder-adoption-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "20061718082d184185e8c516a6c42052e9b4211404a8a94580f01c3cb674c135",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "a83983a78012f7017e12985d0362d088f38efdc77f6aaf14b81208548fa10536",
+      "expected_sha256": "10cb2ffba11a6413f4bb488506444321cec381e562c4e6893457def893eb0cab",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

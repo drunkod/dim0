@@ -485,26 +485,38 @@ export function sheetSubpageAdoptionTailIds(
 export function hasLinkedAdoptionCapture(rows:readonly Entry[]):boolean{
   return rows.some(row=>row.kind==="link"||row.payload.type==="link")
 }
-const linkedInvalid=():never=>{throw new Error("Only two existing asset-free root notes and one unchanged attached connector, with body-only edits to one note, are supported by this reconciliation slice")}
+const linkedInvalid=():never=>{throw new Error("Only two existing asset-free notes and one unchanged attached connector, at root or in the same single immutable root folder, with body-only edits to one note, are supported by this reconciliation slice")}
 export function linkedAdoptionTailIds(initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],boardId:string):string[]{
-  if(initial.length!==3||previous.length!==3||desired.length!==3)return linkedInvalid()
+  const count=initial.length
+  if((count!==3&&count!==4)||previous.length!==count||desired.length!==count)return linkedInvalid()
+  const folderRow=(row:Entry)=>row.kind==="node"&&row.payload.type==="note"&&style(row.payload).type==="folder"
   const validate=<T extends Entry>(rows:readonly T[])=>{
     const ids=new Set<string>()
     for(const row of rows){
       const p=row.payload,id=p.id
       if(typeof id!=="string"||!sheetId.test(id)||ids.has(normalizedSheetId(id))||
-        p.graphUid!==boardId||p.deletedAt!=null||p.parentId!=null||Object.hasOwn(p,"sheetParentId")||
+        p.graphUid!==boardId||p.deletedAt!=null||Object.hasOwn(p,"sheetParentId")||
         !p.style||typeof p.style!=="object"||Array.isArray(p.style)||
         !(style(p).groupIds===undefined||Array.isArray(style(p).groupIds)&&(style(p).groupIds as unknown[]).length===0)||
         hasAsset(p)||!validLabel(p))return linkedInvalid()
       ids.add(normalizedSheetId(id))
     }
+    const folders=rows.filter(folderRow)
     const notes=rows.filter(row=>ordinary(row)&&validSheetContent(row.payload,true))
     const links=rows.filter(row=>row.kind==="link"&&row.payload.type==="link")
-    if(notes.length!==2||links.length!==1)return linkedInvalid()
+    if(notes.length!==2||links.length!==1||folders.length!==count-3)return linkedInvalid()
     const link=links[0]!.payload,noteIds=new Set(notes.map(row=>row.payload.id))
-    if(!noteIds.has(link.source)||!noteIds.has(link.target)||link.source===link.target||
-      Object.hasOwn(link,"parentId"))return linkedInvalid()
+    if(!noteIds.has(link.source)||!noteIds.has(link.target)||link.source===link.target)return linkedInvalid()
+    if(folders.length===0){
+      // Preserve the exact existing three-record wire contract.
+      if(notes.some(row=>row.payload.parentId!=null)||Object.hasOwn(link,"parentId"))return linkedInvalid()
+    }else{
+      const folder=folders[0]!.payload
+      // Canonical initial adoption normalizes aliases; this bounded capture
+      // requires exact original raw IDs instead, including all parent links.
+      if(folder.parentId!=null||link.parentId!==folder.id||
+        notes.some(row=>row.payload.parentId!==folder.id))return linkedInvalid()
+    }
     // Both endpoints must be actual attached offsets, not floating points.
     for(const name of ["startPoint","endPoint"]){
       const anchor=object(object(link.properties)[name]),position=object(anchor.position)
@@ -519,7 +531,7 @@ export function linkedAdoptionTailIds(initial:readonly Entry[],previous:readonly
   for(const [id,original] of first){
     const old=base.get(id),updated=next.get(id)
     if(!old||!updated||old.kind!==original.kind||updated.kind!==original.kind)return linkedInvalid()
-    if(original.kind==="link"){
+    if(original.kind==="link"||folderRow(original)){
       if(old.version!==1||old.payload.version!==1||
         stable(normalize(original.payload))!==stable(normalize(old.payload))||
         stable(normalize(original.payload))!==stable(normalize(updated.payload)))return linkedInvalid()
