@@ -1,0 +1,65 @@
+{
+  "base": "2cadcf3b3bd0fd9cd1fde9cbef826b745ab638f0",
+  "tested_source_tree": "73229d505bffc977eadc1679f4183433bae6302e",
+  "workers": {
+    "initial": 10,
+    "corrective": 1,
+    "completed": 11,
+    "verified_files": 21
+  },
+  "frontend": {
+    "passed": 859,
+    "skipped": 1,
+    "failed": 0,
+    "files": 33,
+    "correction_rerun": 113,
+    "transport_passed": 10
+  },
+  "server": {
+    "passed": 63,
+    "failed": 0
+  },
+  "typechecks": {
+    "application_final": 0,
+    "server": 0
+  },
+  "lint_exit": 0,
+  "helium_exit": 0,
+  "shared_helium_builds": 2,
+  "first_helium_exit": 1,
+  "offline_sheet": {
+    "version": 3,
+    "initial_rejected": true,
+    "recovery_writes": 1,
+    "cold_restart": true,
+    "conflict_restart": true,
+    "viewer_reload": true
+  },
+  "folder_pdf": {
+    "note_versions": [
+      2,
+      2
+    ],
+    "document_version": 1,
+    "page": 2,
+    "exact_replay": true,
+    "stale_second_atomic": true
+  },
+  "authority": {
+    "unexpected_legacy": 0,
+    "canonical_patches": 3,
+    "initial_adoption_requests": 3,
+    "tail_requests": 2,
+    "final_verification_requests": 1
+  },
+  "release": {
+    "merged_prs": [
+      243,
+      244
+    ],
+    "main": "b0cbfd58187ba73de30152ec6bc97e02d75f5545",
+    "next_pr": 245
+  },
+  "live_ocr": false,
+  "live_tavily": false
+}

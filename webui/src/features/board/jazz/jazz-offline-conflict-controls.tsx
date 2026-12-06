@@ -108,6 +108,12 @@ export function OfflineConflictControls({scope,row,chain,mixed,onResolved}:{scop
         {review.value.current.parentId!==review.value.entry.geometryParentId?<p>{t("Folder changed. Apply is unavailable.")}</p>:
           review.value.entry.geometryStale!==true&&<p>{t("The outcome of this draft is uncertain. Apply is unavailable.")}</p>}
       </>}
+      {review.kind==="text"&&review.value.entry.sheetParentId!==undefined&&<>
+        <p>{t("Proposed draft")}: {t("Parent Sheet")} {review.value.entry.sheetParentId}</p>
+        <p>{t("Current Jazz version {{version}}",{version:review.value.current.version})}: {review.value.current.sheetParentId===null?t("Sheet relationship unavailable"):t("Parent Sheet")+" "+review.value.current.sheetParentId}</p>
+        {review.value.current.sheetParentId!==review.value.entry.sheetParentId?<p>{t("Sheet changed. Apply is unavailable.")}</p>:
+          review.value.entry.sheetStale!==true&&<p>{t("The outcome of this draft is uncertain. Apply is unavailable.")}</p>}
+      </>}
       {review.kind==="geometry"&&review.value.entry.geometryParentId!==undefined&&<>
         <p>{t("Proposed draft")}: {t("Parent folder")} {review.value.entry.geometryParentId}</p>
         <p>{t("Current Jazz version {{version}}",{version:review.value.current.version})}: {review.value.current.parentId===null?t("Board root"):t("Parent folder")+" "+review.value.current.parentId}</p>

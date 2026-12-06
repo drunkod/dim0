@@ -1,0 +1,15 @@
+{
+  "exit": 1,
+  "stage": "Wave125 offline Sheet conflict recovery",
+  "exception": {
+    "type": "AssertionError",
+    "message": "Expected values to be strictly deep-equal:\n+ actual - expected\n... Skipped lines\n\n  [\n    {\n      accountBoard: [value],\n      accountId: [value],",
+    "stack": [
+      "wave125-offline-sheet-page-proof.mjs:135:12",
+      "native-persistent-text-catalog-proof.mjs:1709:7"
+    ]
+  },
+  "rootCause": "Canonical patch 409 Canvas version conflict was sanitized by client transport; stale provenance was not persisted.",
+  "correctiveWorker": 11,
+  "transportCasesPassed": 10
+}

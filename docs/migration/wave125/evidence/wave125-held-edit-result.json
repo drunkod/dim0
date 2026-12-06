@@ -1,0 +1,16 @@
+{
+  "boardId": "d497d4d6-fbd4-4bcd-94f2-03e54442f55e",
+  "noteId": "f7e43edf273241e48c69111512113c18",
+  "editedBody": "Wave125 edited during Enable Sync",
+  "editedCaption": "Wave125 updated caption",
+  "secondEdit": {
+    "id": "57d29a50291d44d592afcb31402cd7a8",
+    "parentId": "1e6992d1f8424e739358b925513338f4",
+    "body": "Wave125 outer note edited during Enable Sync",
+    "caption": "Wave125 outer original caption"
+  },
+  "rendered": true,
+  "exactOplogEdit": true,
+  "exactCaptionOplogEdit": true,
+  "exactSecondOplogEdit": true
+}

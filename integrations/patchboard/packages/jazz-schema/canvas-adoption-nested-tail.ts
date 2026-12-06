@@ -337,22 +337,23 @@ export function assertFrozenFolderDocumentCapture(
   if(matched!==1)return fail()
 }
 
-/** A single participating existing folder-nested ordinary note may change
- * its Markdown caption and/or body. An acknowledged participant is fixed by its version
- * even if its text returns to the original values. The caller must fence the
+/** Up to two existing folder-nested ordinary notes may change their caption
+ * and/or body in the first text-bearing tail. Once acknowledged, the participant
+ * set is fixed by versions even if text returns to its original values. The caller must fence the
  * baseline with the latest immutable receipt and compare every canonical row.
  * Initial capture admission continues to use the unchanged frozen validator. */
 export function folderDocumentTextTailIds(
   initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],
   documents:readonly {id:string;title:string}[],hasImages:boolean,
 ):string[]{
-  const fail=():never=>{throw Error("A folder PDF tail may change only the caption and/or body of one existing folder-nested ordinary note; all other records must remain unchanged")}
+  const fail=():never=>{throw Error("A folder PDF tail may change only the caption and/or body of up to two existing folder-nested ordinary notes; all other records must remain unchanged")}
   const first=initial.map(row=>({...row,version:1,payload:normalize(row.payload)}))
   assertFrozenFolderDocumentCapture(initial,first,initial,documents,hasImages)
   const prior=new Map(previous.map(row=>[row.payload.id,row])),next=new Map(desired.map(row=>[row.payload.id,row]))
   if(previous.length!==initial.length||desired.length!==initial.length||
     prior.size!==initial.length||next.size!==initial.length)return fail()
   const participants=new Set<string>()
+  const acknowledged=new Set(previous.filter(row=>row.version>1).map(row=>row.payload.id))
   const body=(p:Payload)=>object(p.content).markdown
   const validContent=(p:Payload)=>p.content===undefined||
     (p.content!==null&&typeof p.content==="object"&&!Array.isArray(p.content)&&
@@ -376,7 +377,7 @@ export function folderDocumentTextTailIds(
     if(previousBody!==desiredBody&&(typeof desiredBody!=="string"||desiredBody.length>16000))return fail()
     if(updated!==old&&desiredBody===previousBody&&labelMarkdown(dest.payload)===labelMarkdown(base.payload))return fail()
     participants.add(id)
-    if(participants.size>1)return fail()
+    if(participants.size>2||acknowledged.size>0&&!acknowledged.has(id))return fail()
   }
   return [...participants]
 }

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave125-08",
+  "base_revision": "2cadcf3b3bd0fd9cd1fde9cbef826b745ab638f0",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave121-folder-pdf-adoption.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "ce707f9362eea8c56c498a8d99d27442dac7b4453c5f9ed3faf2c91769563739",
+      "expected_sha256": "2e6c5cf91737da021c7bac590132f596bc8631e3d78ce9d6832d1540147d196d",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
