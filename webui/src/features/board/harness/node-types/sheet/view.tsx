@@ -68,7 +68,8 @@ export function SheetView({ id }: SheetViewProps) {
   const { resolvedTheme } = useTheme()
   const openNodeSurface = useBoardAppStore((s) => s.openNodeSurface)
   const canEdit = useBoardAppStore((s) => s.canEdit)
-  const jazz=!useIsLocalBoard()&&import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"
+  const localBoard=useIsLocalBoard()
+  const jazz=!localBoard&&import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"
   const [editing, setEditing] = useState(false)
   // The inline editor reports its TipTap instance up so the card can render the
   // formatting toolbar as its own bottom flex child (flush at the card edge).
@@ -222,6 +223,7 @@ export function SheetView({ id }: SheetViewProps) {
           {editing || (body && shouldMount) ? (
             <div className={editing ? "pointer-events-auto" : "pointer-events-none"}>
               <SheetInlineEditor
+                imageStorageMode={localBoard?"local":jazz?"jazz":"legacy"}
                 markdown={node.content ?? ""}
                 editable={editing}
                 onEditor={setToolbarEditor}

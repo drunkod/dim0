@@ -1,0 +1,14 @@
+{
+  "task_id": "wave109-14",
+  "base_revision": "2646a652cf19d4724411de10464c7d78d717c142",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/profile-cutover-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "a06927b41bdf9bd8357a8422aec8e8e5fb523f57eaf40761cd174328212c3307",
+      "expected_sha256": "324be32503d6ca0fd147a1a5502d9b40273267d2d9a926e85015e89bb9ac1c86",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

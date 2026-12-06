@@ -1,0 +1,28 @@
+{
+  "task_id": "wave109-05",
+  "base_revision": "2646a652cf19d4724411de10464c7d78d717c142",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-asset-api.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "d31ba34762bb9dd6af91f81bdfe3794dbdfb8fcae848d820abef6b2a63ccf5a2",
+      "expected_sha256": "3828020832f27c58c9d0d9276f26506dd924d1425a136089c938052f5fc4a5b4",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/components/editor/tiptap/image/insert-image.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "17ef082d2c00eb4049736ff5e0e0ebab7cc3bcd91623d1eb10cafdb234882b88",
+      "expected_sha256": "c405d3a526e5473d02171c05d986520a1ca3921565e9f8764991e40d0f16d365",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/harness/canvas/use-add-image.test.tsx",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "055fbca819cbac0bd760b8f63a50eb67e231363287f96d57ccf03c54c8004184",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

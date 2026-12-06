@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react"
 import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import { useDebouncedCallback } from "use-debounce"
+import { ImageStorageModeContext, type ImageStorageMode } from "@/components/editor/tiptap/image/image-storage-mode"
 import { getExtensions } from "@/components/editor/tiptap/extensions"
 import type { PageProvider } from "@/components/editor/tiptap/page/types"
 import { sanitizeMathDelimiters } from "@/components/markdown/sanitize-math"
@@ -14,6 +15,7 @@ type SheetInlineEditorProps = {
   markdown: string
   /** When true, the card is an editable editor; when false, a read-only render. */
   editable: boolean
+  imageStorageMode?: ImageStorageMode
   /**
    * Reports the TipTap instance to the parent (null on unmount) so the card
    * can mount the formatting toolbar as its own bottom flex child.
@@ -46,6 +48,7 @@ type SheetInlineEditorProps = {
 export function SheetInlineEditor({
   markdown,
   editable,
+  imageStorageMode = "legacy",
   onEditor,
   caretCoords,
   pageProvider,
@@ -163,7 +166,7 @@ export function SheetInlineEditor({
         onRequestExit?.()
       }}
     >
-      <EditorContent editor={editor} />
+      <ImageStorageModeContext.Provider value={imageStorageMode}><EditorContent editor={editor} /></ImageStorageModeContext.Provider>
     </div>
   )
 }

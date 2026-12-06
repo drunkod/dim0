@@ -1,0 +1,14 @@
+{
+  "task_id": "wave109-09",
+  "base_revision": "2646a652cf19d4724411de10464c7d78d717c142",
+  "files": [
+    {
+      "path": "webui/src/features/user-settings/components/jazz-account-profile.test.tsx",
+      "operation": "replace",
+      "baseline_sha256": "6612115400029783e3f81c1a91467547564caf9371ac13c252aa379cdb72d561",
+      "expected_sha256": "18480653657fc67dd69dc7bae054270fdc07d9a82df9949b36c6bd89e103f790",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

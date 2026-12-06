@@ -4,8 +4,18 @@ import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
 import {join} from "node:path";
 
-export async function imageAssetProof({owner,viewer,board,origin,api,authorize,connect,success,save,evidence}){
+export async function imageAssetProof({owner,viewer,board,origin,api,authorize,connect,success,save,evidence,authority=false}){
   const page=owner.page,other=viewer.page,url=origin+"/boards/"+board,opt={timeout:30000};
+  const legacyRequests=[],uploads=[];
+  const capture=r=>{
+    const u=new URL(r.url());
+    if(/\/files(?:\/|$)/.test(u.pathname))legacyRequests.push({path:u.pathname,method:r.method()});
+    if(u.pathname==="/patchboard-private/api/assets"&&r.method()==="POST"){
+      const headers=r.headers();
+      uploads.push({board:u.searchParams.get("board_id"),account:headers["x-expected-account-id"],subject:headers["x-expected-subject-id"]});
+    }
+  };
+  if(authority){page.on("request",capture);other.on("request",capture)}
   const client=await connect(await authorize(owner,board,"board:read board:write","Image asset rehearsal"));
   const call=(name,args)=>client.callTool({name,arguments:{board_id:board,...args}}).then(success);
   const transfer=async(p)=>p.evaluateHandle(async()=>{
@@ -38,12 +48,12 @@ export async function imageAssetProof({owner,viewer,board,origin,api,authorize,c
   const canvasBytes=await bytesOf(page,asset);
   assert.equal(canvasBytes.status,200);assert.equal(canvasBytes.width,1920);assert.equal(canvasBytes.height,1080);
   assert.equal(canvasBytes.mime,"image/png");assert.ok(canvasBytes.size>0);
-  const replay=await page.evaluate(async asset=>{
+  const replay=await page.evaluate(async ({asset,identity})=>{
     const response=await fetch(asset,{cache:"no-store"});
     const bytes=await response.blob();
-    const repeat=await fetch(asset.split("&asset_id=")[0],{method:"POST",headers:{"content-type":bytes.type},body:bytes});
+    const repeat=await fetch(asset.split("&asset_id=")[0],{method:"POST",headers:{"content-type":bytes.type,...(identity?{"X-Expected-Account-Id":identity.accountId,"X-Expected-Subject-Id":identity.id}:{})},body:bytes});
     return {read:response.status,repeat:repeat.status,asset:await repeat.json()};
-  },asset);
+  },{asset,identity:authority?owner.identity:null});
   assert.equal(replay.read,200);assert.equal(replay.repeat,200);assert.equal(replay.asset.url,asset);assert.deepEqual(await bytesOf(page,asset),canvasBytes);
   const sheet=randomUUID();
   await call("write_note",{id:sheet,title:"Image Sheet",markdown:"Paste here",note_type:"sheet",x:600,y:100});
@@ -82,6 +92,40 @@ export async function imageAssetProof({owner,viewer,board,origin,api,authorize,c
   assert.deepEqual(read,stored);
   assert.deepEqual(await bytesOf(other,asset),canvasBytes);
   assert.deepEqual(await bytesOf(other,sheetAsset),sheetBytes);
+  let legacyProof=null;
+  if(authority){
+    assert.equal(uploads.length,3);
+    assert.ok(uploads.every(r=>r.board===board&&r.account===owner.identity.accountId&&r.subject===owner.identity.id));
+    const legacySheet=randomUUID(),legacyPath="file:///wave109-obsolete-fixture.png";
+    const mixedMarkdown="![Legacy fixture]("+legacyPath+")\n\n![Canonical fixture]("+sheetAsset+")";
+    await call("write_note",{id:legacySheet,title:"Wave109 mixed image references",markdown:mixedMarkdown,note_type:"sheet",x:100,y:140});
+    const mixed=await call("get_canvas_entity",{entity_id:legacySheet});
+    assert.equal(mixed.payload.content.markdown,mixedMarkdown);
+    const mixedUrl=url+"/sheets/"+legacySheet;
+    for(const p of [page,other]){
+      await navigateStyled(p,url);
+      const preview=p.locator(".sheet-inline-tiptap").filter({has:p.getByText("Image unavailable",{exact:true})});
+      await expect(preview).toHaveCount(1,opt);
+      await expect(preview.locator("img")).toHaveCount(1,opt);
+      await expect(preview.locator("img")).toHaveAttribute("src",sheetAsset,opt);
+      await navigateStyled(p,mixedUrl);
+      const panel=p.locator(".tiptap-editor:not(.sheet-inline-tiptap)");
+      await expect(panel.getByText("Image unavailable",{exact:true})).toBeVisible(opt);
+      await expect(panel.locator("img")).toHaveCount(1,opt);
+      await expect(panel.locator("img")).toHaveAttribute("src",sheetAsset,opt);
+      await expect.poll(()=>panel.locator("img").evaluate(el=>el.complete&&el.naturalWidth===1920),opt).toBe(true);
+      await p.reload({waitUntil:"load"});
+      await expect(panel.getByText("Image unavailable",{exact:true})).toBeVisible(opt);
+      await expect.poll(()=>panel.locator("img").evaluate(el=>el.complete&&el.naturalWidth===1920),opt).toBe(true);
+    }
+    const independent=await reader.callTool({name:"get_canvas_entity",arguments:{board_id:board,entity_id:legacySheet}}).then(success);
+    const independentCanvas=await reader.callTool({name:"get_canvas_entity",arguments:{board_id:board,entity_id:record.id}}).then(success);
+    assert.deepEqual(independent,mixed);assert.deepEqual(independentCanvas,record);
+    assert.deepEqual(await call("get_canvas_entity",{entity_id:legacySheet}),mixed);
+    assert.deepEqual(legacyRequests,[]);
+    await other.screenshot({path:join(evidence,"diagnostics/wave109-legacy-image-placeholder.png"),animations:"disabled"});
+    legacyProof={legacyReferenceRetained:true,legacyRequests:[],inlinePlaceholder:true,fullPlaceholder:true,canonicalImageLoaded:true,independentViewer:true,independentMcp:true,uploads};
+  }
   const beforeRevocation=await imageRecords();
   const removal=await api(page,"members/remove",{board_id:board,user_id:viewer.identity.accountId});
   assert.equal(removal.status,200);assert.equal(removal.body.removed,true);
@@ -101,6 +145,7 @@ export async function imageAssetProof({owner,viewer,board,origin,api,authorize,c
   await reader.close();await client.close();
   await save("image-assets-result",{canvasDrop:true,sheetPaste:true,reload:true,independentViewer:true,independentMcp:true,deniedOutsider:true,assetReplay:true,
     downscaledFrom:{width:2560,height:1440},canvasNodeDimensions:dimensions,canvasBytes,sheetBytes,revokedPreviouslyAuthorizedViewer:true,
-    revokedCanvasReadStatus:403,revokedSheetReadStatus:403,revokedMcpDenied:true,ownerAssetsUnchanged:true});
+    revokedCanvasReadStatus:403,revokedSheetReadStatus:403,revokedMcpDenied:true,ownerAssetsUnchanged:true,...(authority?{authority:legacyProof}:{})});
   console.log("IMAGE_ASSET_PASS");
+  if(authority){assert.deepEqual(legacyRequests,[]);page.off("request",capture);other.off("request",capture);console.log("WAVE109_IMAGE_AUTHORITY_PASS")}
 }

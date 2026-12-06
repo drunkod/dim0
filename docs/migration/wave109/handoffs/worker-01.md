@@ -1,0 +1,14 @@
+# Wave 109 exact implementation packet 01
+Pinned base: 2646a652cf19d4724411de10464c7d78d717c142. Issue: https://github.com/drunkod/dim0/issues/110
+Contract and acceptance: Supply host-owned image storage mode to full, off-scene and inline Sheet editors via React context across the NodeView portal. Direct canonical/HTTP/data/blob images stay direct. Jazz mode renders a localized unavailable placeholder before any legacy resolution/cache lookup; non-Jazz legacy resolution remains. Key legacy resolver by mode and src, unmount cancel, no stale result or loading placeholder replacing current direct image. No Markdown rewrite or old data cleanup.
+Source documentation/examples: https://github.com/drunkod/dim0/blob/2646a652/docs/migration/wave108/asset-authority.md; https://github.com/drunkod/dim0/issues/123; image-extension.ts; sheet-inline-editor.tsx
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave109-authority/worker-01/expected/webui/src/components/editor/tiptap/image/image-storage-mode.ts webui/src/components/editor/tiptap/image/image-storage-mode.ts
+cp /Users/test/work/wave109-authority/worker-01/expected/webui/src/components/editor/tiptap/image/image-node-view.tsx webui/src/components/editor/tiptap/image/image-node-view.tsx
+cp /Users/test/work/wave109-authority/worker-01/expected/webui/src/components/editor/tiptap/editor.tsx webui/src/components/editor/tiptap/editor.tsx
+cp /Users/test/work/wave109-authority/worker-01/expected/webui/src/features/board/components/sheet/sheet-editor.tsx webui/src/features/board/components/sheet/sheet-editor.tsx
+cp /Users/test/work/wave109-authority/worker-01/expected/webui/src/features/board/harness/chrome/node-surface-host/sheet-panel.tsx webui/src/features/board/harness/chrome/node-surface-host/sheet-panel.tsx
+cp /Users/test/work/wave109-authority/worker-01/expected/webui/src/features/board/harness/node-types/sheet/sheet-inline-editor.tsx webui/src/features/board/harness/node-types/sheet/sheet-inline-editor.tsx
+cp /Users/test/work/wave109-authority/worker-01/expected/webui/src/features/board/harness/node-types/sheet/view.tsx webui/src/features/board/harness/node-types/sheet/view.tsx
+cp /Users/test/work/wave109-authority/worker-01/expected/webui/src/i18n/locales/ru.json webui/src/i18n/locales/ru.json
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

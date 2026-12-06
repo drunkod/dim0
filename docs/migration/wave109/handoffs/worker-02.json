@@ -1,0 +1,14 @@
+{
+  "task_id": "wave109-02",
+  "base_revision": "2646a652cf19d4724411de10464c7d78d717c142",
+  "files": [
+    {
+      "path": "webui/src/components/editor/tiptap/image/image-node-view.test.tsx",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "a6c88338bb5b0c4b434168c08f6ab515c54097bdc40bd1c88615e21265de099b",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

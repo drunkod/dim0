@@ -1,0 +1,14 @@
+{
+  "task_id": "wave109-06",
+  "base_revision": "2646a652cf19d4724411de10464c7d78d717c142",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/image-asset-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "9003bc6142ecc3d0165e18de5f67b441ae80e1b659b5def5d095980dfb709141",
+      "expected_sha256": "cf3ffd4eee5d428baabae8163c8c48645b3d3544afd98db63180b52602645276",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

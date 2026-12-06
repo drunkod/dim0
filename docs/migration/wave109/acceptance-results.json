@@ -1,0 +1,219 @@
+{
+  "base": "2646a652cf19d4724411de10464c7d78d717c142",
+  "frontend": {
+    "passed": 45,
+    "files": 10,
+    "newCases": 16
+  },
+  "server": {
+    "passed": 17,
+    "failed": 0,
+    "newCases": 1
+  },
+  "typecheck": "pass",
+  "lint": {
+    "errors": 0,
+    "preexistingWarnings": 1
+  },
+  "browserImage": {
+    "canvasDrop": true,
+    "sheetPaste": true,
+    "reload": true,
+    "independentViewer": true,
+    "independentMcp": true,
+    "deniedOutsider": true,
+    "assetReplay": true,
+    "downscaledFrom": {
+      "width": 2560,
+      "height": 1440
+    },
+    "canvasNodeDimensions": {
+      "width": 420,
+      "height": 236
+    },
+    "canvasBytes": {
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "size": 1956521,
+      "sha256": "5871eec1c474f0fd5a4a7d7fcdff7d1b02f7d3a4d178ca02648050719ab3f316",
+      "mime": "image/png"
+    },
+    "sheetBytes": {
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "size": 1956521,
+      "sha256": "5871eec1c474f0fd5a4a7d7fcdff7d1b02f7d3a4d178ca02648050719ab3f316",
+      "mime": "image/png"
+    },
+    "revokedPreviouslyAuthorizedViewer": true,
+    "revokedCanvasReadStatus": 403,
+    "revokedSheetReadStatus": 403,
+    "revokedMcpDenied": true,
+    "ownerAssetsUnchanged": true,
+    "authority": {
+      "legacyReferenceRetained": true,
+      "legacyRequests": [],
+      "inlinePlaceholder": true,
+      "fullPlaceholder": true,
+      "canonicalImageLoaded": true,
+      "independentViewer": true,
+      "independentMcp": true,
+      "uploads": [
+        {
+          "board": "01a248a4-139f-7132-9c6a-ec091de1c9ef",
+          "account": "ba3a994d-8491-4a11-a31a-684577ed1681",
+          "subject": "6d295150-b356-4228-b11b-b4014047e27d"
+        },
+        {
+          "board": "01a248a4-139f-7132-9c6a-ec091de1c9ef",
+          "account": "ba3a994d-8491-4a11-a31a-684577ed1681",
+          "subject": "6d295150-b356-4228-b11b-b4014047e27d"
+        },
+        {
+          "board": "01a248a4-139f-7132-9c6a-ec091de1c9ef",
+          "account": "ba3a994d-8491-4a11-a31a-684577ed1681",
+          "subject": "6d295150-b356-4228-b11b-b4014047e27d"
+        }
+      ]
+    }
+  },
+  "browserProfile": {
+    "sameMountedTab": true,
+    "originalPasskeyRestored": true,
+    "aBefore": {
+      "display_name": "Wave109 account A",
+      "locale": "en",
+      "version": 0,
+      "email_required": false,
+      "backup_passkey_enrollment_available": false
+    },
+    "aCommitted": {
+      "display_name": "Wave109 account A",
+      "locale": "nl-NL",
+      "version": 1,
+      "email_required": false,
+      "backup_passkey_enrollment_available": false
+    },
+    "bBefore": {
+      "display_name": "SashAI f1bb55ab",
+      "locale": "en",
+      "version": 0,
+      "email_required": false,
+      "backup_passkey_enrollment_available": false
+    },
+    "bCommitted": {
+      "display_name": "Wave109 account B",
+      "locale": "de-DE",
+      "version": 1,
+      "email_required": false,
+      "backup_passkey_enrollment_available": false
+    },
+    "aActivity": {
+      "events": [
+        {
+          "type": "account.locale.changed",
+          "at": 1796515288075,
+          "detail": {
+            "from": "en",
+            "to": "nl-NL",
+            "version": 1
+          }
+        }
+      ]
+    },
+    "held": {
+      "body": {
+        "locale": "nl-NL",
+        "expected_version": 0,
+        "request_id": "bcb763f8-2640-4cd4-8132-b193023c5180"
+      },
+      "value": {
+        "locale": "nl-NL",
+        "version": 1,
+        "changed": true
+      }
+    },
+    "rejected": [
+      {
+        "status": 403,
+        "body": {
+          "error": "ACCOUNT_CHANGED"
+        }
+      },
+      {
+        "status": 403,
+        "body": {
+          "error": "ACCOUNT_CHANGED"
+        }
+      }
+    ],
+    "mutations": [
+      {
+        "resource": "/patchboard-private/api/account/profile",
+        "subject": "21614366-16ff-43bf-90ab-88c83ea1947e",
+        "account": "09606310-6d93-4dde-a544-3c904f496990",
+        "body": {
+          "display_name": "Wave109 account A"
+        }
+      },
+      {
+        "resource": "/patchboard-private/api/account/preferences",
+        "subject": "21614366-16ff-43bf-90ab-88c83ea1947e",
+        "account": "09606310-6d93-4dde-a544-3c904f496990",
+        "body": {
+          "locale": "nl-NL",
+          "expected_version": 0,
+          "request_id": "bcb763f8-2640-4cd4-8132-b193023c5180"
+        }
+      },
+      {
+        "resource": "/patchboard-private/api/account/profile",
+        "subject": "21614366-16ff-43bf-90ab-88c83ea1947e",
+        "account": "09606310-6d93-4dde-a544-3c904f496990",
+        "body": {
+          "display_name": "Obsolete A draft"
+        }
+      },
+      {
+        "resource": "/patchboard-private/api/account/preferences",
+        "subject": "21614366-16ff-43bf-90ab-88c83ea1947e",
+        "account": "09606310-6d93-4dde-a544-3c904f496990",
+        "body": {
+          "locale": "fr",
+          "expected_version": 0,
+          "request_id": "wave109-obsolete-draft"
+        }
+      },
+      {
+        "resource": "/patchboard-private/api/account/profile",
+        "subject": "f1bb55ab-5125-4a8c-a4fb-c9ebb51441d8",
+        "account": "53284529-4c2e-4049-bf07-f79cf0506181",
+        "body": {
+          "display_name": "Wave109 account B"
+        }
+      },
+      {
+        "resource": "/patchboard-private/api/account/preferences",
+        "subject": "f1bb55ab-5125-4a8c-a4fb-c9ebb51441d8",
+        "account": "53284529-4c2e-4049-bf07-f79cf0506181",
+        "body": {
+          "locale": "de-DE",
+          "expected_version": 0,
+          "request_id": "08be32fd-27fb-4cc9-b33c-ea71113f3e0f"
+        }
+      }
+    ],
+    "oldResponseIgnored": true,
+    "independentReadback": true,
+    "reload": true,
+    "canonicalLocaleVersion": 1
+  },
+  "localEvidenceRoot": "/Users/test/work/wave109-authority",
+  "workspaceSchemaResolvedToCandidate": true,
+  "freshDependencyInstall": false,
+  "firstCombinedExit": 1,
+  "profileIsolatedExit": 0,
+  "firstBrowserFailure": "First tab loaded B before a later second-tab display-name update; initial test required a same-account concurrent refresh not promised by the form. Revised setup checks B's canonical name at the switch and then saves name/locale through original tab."
+}

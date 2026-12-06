@@ -1,0 +1,9 @@
+# Wave 109 exact implementation packet 05
+Pinned base: 2646a652cf19d4724411de10464c7d78d717c142. Issue: https://github.com/drunkod/dim0/issues/110
+Contract and acceptance: Regression for actual upload client: both headers, correct board response, malformed/foreign/missing board rejected, invalid account zero dispatch. Both actual insertion functions tested through controlled downscale and upload identity transitions: no upload after preparation switch, no reference on late receipt, canonical success and local mode unchanged. No production changes.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/123; Wave108 asset-authority.md; insert-image.test.ts; jazz-asset-api.test.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave109-authority/worker-05/expected/webui/src/features/board/jazz/jazz-asset-api.test.ts webui/src/features/board/jazz/jazz-asset-api.test.ts
+cp /Users/test/work/wave109-authority/worker-05/expected/webui/src/components/editor/tiptap/image/insert-image.test.ts webui/src/components/editor/tiptap/image/insert-image.test.ts
+cp /Users/test/work/wave109-authority/worker-05/expected/webui/src/features/board/harness/canvas/use-add-image.test.tsx webui/src/features/board/harness/canvas/use-add-image.test.tsx
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

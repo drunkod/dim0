@@ -36,17 +36,23 @@ export async function insertImageFromFile(
     const identity=jazz?await currentJazzIdentity():null
     if(jazz&&!identity)return false
     const { blob, mimeType } = await downscaleImage(file)
+    const prepared=jazz?await currentJazzIdentity():null
+    if(jazz&&(!prepared||prepared.id!==identity?.id||prepared.accountId!==identity.accountId))return false
+    const beforeUpload=useBoardAppStore.getState()
+    if(window.location.pathname!==path||editor.isDestroyed||!editor.isEditable||beforeUpload.boardId!==boardId||beforeUpload.rootId!==rootId||
+        (!local&&(!beforeUpload.canEdit||(!jazz&&useAppStore.getState().userId!==userId))))return false
     const ext = mimeType === "image/png" ? "png" : "jpg"
     const base = file.name?.replace(/\.[^.]+$/, "") || "image"
     const { dataUrl, filePath } = await uploadImage(blob, `${base}.${ext}`, {
       mode: local ? "local" : jazz ? "jazz" : "legacy",
       boardId: jazz ? boardId ?? undefined : undefined,
+      ...(identity?{identity:{id:identity.id,accountId:identity.accountId}}:{}),
     })
 
     const actual=jazz?await currentJazzIdentity():null
     if(jazz&&(!actual||actual.id!==identity?.id||actual.accountId!==identity.accountId))return false
     const current = useBoardAppStore.getState()
-    if (editor.isDestroyed || !editor.isEditable || current.boardId !== boardId || current.rootId !== rootId ||
+    if (window.location.pathname!==path || editor.isDestroyed || !editor.isEditable || current.boardId !== boardId || current.rootId !== rootId ||
         (!local && (!current.canEdit || (!jazz&&useAppStore.getState().userId !== userId)))) return false
 
     // Persist the short server `filePath` as `src` so the markdown stays

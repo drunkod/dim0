@@ -1,0 +1,14 @@
+{
+  "task_id": "wave109-04",
+  "base_revision": "2646a652cf19d4724411de10464c7d78d717c142",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave109-asset-profile-ingress.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "ed029a79d0107d4f8538d4705737b1387e936b99ef94e26b45b1b3bad9a6b735",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

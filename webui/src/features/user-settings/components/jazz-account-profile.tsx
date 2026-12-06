@@ -1,7 +1,9 @@
-import { useCopy, applyAccountLocale, localeSessionEpoch, supportedLanguage } from "@/i18n"
+import { useCopy, applyAccountLocale, clearAccountLocale, localeSessionEpoch, supportedLanguage } from "@/i18n"
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { currentJazzIdentity, type JazzIdentity } from "@/features/board/jazz/jazz-auth-client"
+import { offlineIdentityEvent, offlineIdentityKey } from "@/features/board/jazz/jazz-offline-identity"
 
 type Profile = {
   display_name: string
@@ -31,17 +33,27 @@ class AccountRequestError extends Error {
     this.retrySameRequest = retrySameRequest
   }
 }
-async function accountFetch<T>(resource: string, body?: object, method: "PATCH" | "POST" = "PATCH"): Promise<T> {
+const sameIdentity=(a:JazzIdentity|null,b:JazzIdentity|null)=>!!a&&!!b&&a.id===b.id&&a.accountId===b.accountId
+type ProfileSession={identity:JazzIdentity;generation:number;active:()=>boolean;verify:()=>Promise<void>}
+const changedAccount=()=>new AccountRequestError("ACCOUNT_CHANGED",403,false)
+
+async function accountFetch<T>(scope:ProfileSession, resource: string, body?: object, method: "PATCH" | "POST" = "PATCH"): Promise<T> {
+  await scope.verify()
+  if(!scope.active())throw changedAccount()
+  // Connected-app grant operations remain in the authenticated subject layer;
+  // do not introduce a Jazz account lookup in their server dispatch.
+  const headers:Record<string,string>={"X-Expected-Subject-Id":scope.identity.id}
+  if(!resource.startsWith("connected-apps"))headers["X-Expected-Account-Id"]=scope.identity.accountId
+  if(body)headers["content-type"]="application/json"
   const response = await fetch(path + resource, {
     credentials: "same-origin",
     cache: "no-store",
-    ...(body ? {
-      method,
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    } : {}),
+    headers,
+    ...(body ? {method,body:JSON.stringify(body)} : {}),
   })
   const payload = await response.json() as T & { error?: string; retry_same_request?: boolean }
+  await scope.verify()
+  if(!scope.active())throw changedAccount()
   if (!response.ok) throw new AccountRequestError(
     payload.error ?? "Account settings unavailable", response.status, payload.retry_same_request === true,
   )
@@ -54,6 +66,62 @@ async function accountFetch<T>(resource: string, body?: object, method: "PATCH" 
  */
 export function JazzAccountProfile() {
   const { t } = useCopy()
+  const [scope,setScope]=useState<ProfileSession|null>(null)
+  const [status,setStatus]=useState("Loading your passkey account…")
+  useEffect(()=>{
+    let alive=true,run=0,generation=0,current:ProfileSession|null=null
+    const clear=()=>{
+      if(current)clearAccountLocale()
+      current=null
+      setScope(null)
+    }
+    const refresh=async(invalidate=false)=>{
+      const request=++run
+      if(invalidate){clear();setStatus("Loading your passkey account…")}
+      try{
+        const identity=await currentJazzIdentity()
+        if(!alive||request!==run)return
+        if(!identity){clear();setStatus("Account settings unavailable");return}
+        if(sameIdentity(current?.identity??null,identity))return
+        clear()
+        const next:ProfileSession={
+          identity,generation:++generation,
+          active:()=>alive&&current===next,
+          verify:async()=>{
+            if(!next.active())throw changedAccount()
+            const actual=await currentJazzIdentity()
+            if(!next.active())throw changedAccount()
+            if(!sameIdentity(identity,actual)){void refresh(true);throw changedAccount()}
+          },
+        }
+        current=next
+        setScope(next)
+      }catch{if(alive&&request===run){clear();setStatus("Account settings unavailable")}}
+    }
+    // Local partition changes are invalidation hints only. Every replacement
+    // form comes from a verified online identity, never local storage.
+    const invalidate=()=>void refresh(true)
+    const storage=(event:StorageEvent)=>{if(event.key===offlineIdentityKey||event.key===null)invalidate()}
+    const visible=()=>{if(document.visibilityState==="visible")void refresh()}
+    window.addEventListener(offlineIdentityEvent,invalidate)
+    window.addEventListener("storage",storage)
+    window.addEventListener("focus",visible)
+    document.addEventListener("visibilitychange",visible)
+    const timer=window.setInterval(visible,10000)
+    void refresh()
+    return ()=>{
+      alive=false;run++;current=null;window.clearInterval(timer)
+      window.removeEventListener(offlineIdentityEvent,invalidate)
+      window.removeEventListener("storage",storage)
+      window.removeEventListener("focus",visible)
+      document.removeEventListener("visibilitychange",visible)
+    }
+  },[])
+  return scope?<ScopedJazzAccountProfile key={scope.generation} scope={scope}/>:<p role="status" className="text-sm text-muted-foreground">{t(status)}</p>
+}
+
+function ScopedJazzAccountProfile({scope}:{scope:ProfileSession}) {
+  const { t } = useCopy()
   const [profile, setProfile] = useState<Profile | null>(null)
   const [name, setName] = useState("")
   const [locale, setLocale] = useState("")
@@ -65,75 +133,84 @@ export function JazzAccountProfile() {
   const disconnectIntents = useRef(new Map<string, DisconnectIntent>())
   useEffect(() => {
     let mounted = true
+    const epoch=localeSessionEpoch()
     void Promise.all([
-      accountFetch<Profile>("profile"),
-      accountFetch<{ events: AccountEvent[] }>("activity"),
+      accountFetch<Profile>(scope, "profile"),
+      accountFetch<{ events: AccountEvent[] }>(scope, "activity"),
     ]).then(([p, activity]) => {
-      if (!mounted) return
+      if (!mounted||!scope.active()) return
       setProfile(p)
       setName(p.display_name)
       setLocale(p.locale)
+      applyAccountLocale(p.locale,p.version,epoch)
       setEvents(activity.events)
       setStatus("")
     }).catch(error => {
-      if (mounted) setStatus(error instanceof Error ? error.message : "Profile unavailable")
+      if (mounted&&scope.active()) setStatus(error instanceof Error ? error.message : "Profile unavailable")
     })
-    void accountFetch<GrantList>("connected-apps").then(grants => {
-      if (!mounted) return
+    void accountFetch<GrantList>(scope, "connected-apps").then(grants => {
+      if (!mounted||!scope.active()) return
       setConnected(grants)
       setConnectedState("ready")
     }).catch(() => {
-      if (mounted) setConnectedState("unavailable")
+      if (mounted&&scope.active()) setConnectedState("unavailable")
     })
     return () => { mounted = false }
-  }, [])
+  }, [scope])
   async function saveName() {
-    if (!profile || busy) return
+    if (!scope.active() || !profile || busy) return
     setBusy(true)
     setStatus("")
     try {
-      const updated = await accountFetch<{ display_name: string }>("profile", { display_name: name })
+      const updated = await accountFetch<{ display_name: string }>(scope, "profile", { display_name: name })
+      if(!scope.active())return
       setProfile({ ...profile, display_name: updated.display_name })
       setName(updated.display_name)
       setStatus("Display name saved.")
     } catch (error) {
+      if(!scope.active())return
       setStatus(error instanceof Error ? error.message : "Name could not be saved")
-    } finally { setBusy(false) }
+    } finally { if(scope.active())setBusy(false) }
   }
   async function saveLocale() {
-    if (!profile || busy) return
+    if (!scope.active() || !profile || busy) return
     setBusy(true)
     setStatus("")
     try {
       const epoch = localeSessionEpoch()
-      const updated = await accountFetch<{ locale: string; version: number }>("preferences", {
+      const updated = await accountFetch<{ locale: string; version: number }>(scope, "preferences", {
         locale, expected_version: profile.version, request_id: crypto.randomUUID(),
       })
+      if(!scope.active())return
       setProfile({ ...profile, locale: updated.locale, version: updated.version })
       setLocale(updated.locale)
       applyAccountLocale(updated.locale, updated.version, epoch)
-      const activity = await accountFetch<{ events: AccountEvent[] }>("activity")
+      const activity = await accountFetch<{ events: AccountEvent[] }>(scope, "activity")
+      if(!scope.active())return
       setEvents(activity.events)
       setStatus("Locale preference saved.")
     } catch (error) {
+      if(!scope.active())return
       setStatus(error instanceof Error ? error.message : "Preference could not be saved; reload to see current version")
-    } finally { setBusy(false) }
+    } finally { if(scope.active())setBusy(false) }
   }
   /** Refresh optional grant metadata without changing the confirmed mutation status. */
   async function refreshConnectedApps() {
-    if (busy) return
+    if (!scope.active()||busy) return
     setBusy(true)
     try {
-      setConnected(await accountFetch<GrantList>("connected-apps"))
+      const list=await accountFetch<GrantList>(scope, "connected-apps")
+      if(!scope.active())return
+      setConnected(list)
       setConnectedState("ready")
     } catch {
-      setConnectedState("unavailable")
-    } finally { setBusy(false) }
+      if(scope.active())setConnectedState("unavailable")
+    } finally { if(scope.active())setBusy(false) }
   }
 
   /** Revoke exactly one grant, and distinguish confirmation from a list refresh. */
   async function disconnectGrant(grant: ConnectedGrant) {
-    if (busy || connectedState !== "ready" || grant.revokedAtMs !== null) return
+    if (!scope.active()||busy || connectedState !== "ready" || grant.revokedAtMs !== null) return
     const pending = grant.pendingDisconnect ?? disconnectIntents.current.get(grant.id)
     if (!pending && !window.confirm(t("Disconnect this client's board access? New MCP writes will be blocked. Disconnection is confirmed only after earlier writes have resolved."))) return
     const intent = pending ?? { requestId: crypto.randomUUID(), expectedVersion: grant.grantVersion }
@@ -141,10 +218,11 @@ export function JazzAccountProfile() {
     setBusy(true)
     setStatus("")
     try {
-      const receipt = await accountFetch<GrantRevocation>("connected-apps/revoke", {
+      const receipt = await accountFetch<GrantRevocation>(scope, "connected-apps/revoke", {
         grant_id: grant.id, client_id: grant.clientId,
         expected_version: intent.expectedVersion, request_id: intent.requestId,
       }, "POST")
+      if(!scope.active())return
       if (receipt.grant_id !== grant.id || !Number.isSafeInteger(receipt.version) ||
           receipt.version < intent.expectedVersion + 1 || !Number.isFinite(receipt.revoked_at_ms)) {
         throw new Error("Revocation could not be confirmed; refresh before retrying.")
@@ -157,14 +235,18 @@ export function JazzAccountProfile() {
         } : item),
       }))
       try {
-        setConnected(await accountFetch<GrantList>("connected-apps"))
+        const list=await accountFetch<GrantList>(scope, "connected-apps")
+        if(!scope.active())return
+        setConnected(list)
         setConnectedState("ready")
         setStatus("Connected app grant revoked. Browser sessions and other clients are unaffected.")
       } catch {
+        if(!scope.active())return
         setConnectedState("unavailable")
         setStatus("Connected app grant revoked. Grant list temporarily unavailable; refresh to verify current state.")
       }
     } catch (error) {
+      if(!scope.active())return
       if (error instanceof AccountRequestError && !error.retrySameRequest &&
           error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429) {
         disconnectIntents.current.delete(grant.id)
@@ -180,7 +262,7 @@ export function JazzAccountProfile() {
       } else {
         setStatus("Disconnection could not be confirmed. Retry disconnect to check the same request.")
       }
-    } finally { setBusy(false) }
+    } finally { if(scope.active())setBusy(false) }
   }
 
   if (!profile) return <p role="status" className="text-sm text-muted-foreground">{t(status)}</p>
