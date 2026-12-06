@@ -1,0 +1,22 @@
+{
+  "task_id": "wave135-01",
+  "base_revision": "93bf907d63afc3a1f4939a7fd9473aa599e680e3",
+  "files": [
+    {
+      "path": "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts",
+      "operation": "replace",
+      "baseline_sha256": "5eb638658fef60782595916875ef362089bcccaf0d120a37a53639f1148e1733",
+      "expected_sha256": "81bf9a69c611463d3733fafa2d26530f30d62481cea1596ba7a89c8810399949",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts",
+      "sha256": "5eb638658fef60782595916875ef362089bcccaf0d120a37a53639f1148e1733",
+      "mode": "0644",
+      "origin": "git:93bf907d63afc3a1f4939a7fd9473aa599e680e3:integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts"
+    }
+  ]
+}

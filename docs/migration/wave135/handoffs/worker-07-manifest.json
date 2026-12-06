@@ -1,0 +1,48 @@
+{
+  "task_id": "wave135-07",
+  "base_revision": "93bf907d63afc3a1f4939a7fd9473aa599e680e3",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave135-linked-two-note-adoption-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "38b4ebb199910f934b97ff26be3700db2fb73719d3b8ab7b29172eb81b3c9b42",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave135-linked-two-note-viewer.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "5515b1c623f58f7288b9b2fe97d2f6749731a4cdfa8b2a28d496a23541f37ef2",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "f5c1ab8e499d2624b180aa60ca49b57e69d3783e3bf76ebf03d975a8ff63b9d3",
+      "expected_sha256": "f107a875b0cf8c1c439775ed68c68e16d1c0fcb36c3db05ad2c1b9d0ecc61880",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave135-linked-two-note-adoption-proof.mjs",
+      "sha256": "6d5127ae1a90969d4d93ca9a607f4dd9c046ced24701c9a09731ac059f05d1dd",
+      "mode": "0644",
+      "origin": "git:93bf907d63afc3a1f4939a7fd9473aa599e680e3:integrations/patchboard/apps/web/test/helpers/wave134-multi-connector-adoption-proof.mjs"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave135-linked-two-note-viewer.mjs",
+      "sha256": "ba0887362d7e1e05223d33898be5bd6a38d44427bdde563d3480e8e32b84d66c",
+      "mode": "0644",
+      "origin": "git:93bf907d63afc3a1f4939a7fd9473aa599e680e3:integrations/patchboard/apps/web/test/helpers/wave134-multi-connector-viewer.mjs"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "sha256": "f5c1ab8e499d2624b180aa60ca49b57e69d3783e3bf76ebf03d975a8ff63b9d3",
+      "mode": "0644",
+      "origin": "git:93bf907d63afc3a1f4939a7fd9473aa599e680e3:integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs"
+    }
+  ]
+}

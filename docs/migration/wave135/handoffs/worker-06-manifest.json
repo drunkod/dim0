@@ -1,0 +1,35 @@
+{
+  "task_id": "wave135-06",
+  "base_revision": "93bf907d63afc3a1f4939a7fd9473aa599e680e3",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave134-multi-connector-verifier.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "6fc72601103eed8561018ce26812fe9a5eb7a8613e1f4c3ed98ea2957a2688be",
+      "expected_sha256": "4636c87c4a2c3bfa4c35ba1027e0af49a3274a97522834364916cf557c2342d3",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave135-linked-two-note-verifier.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "aad2ebe5b481a2d7c2659a36c6ba6d7bd8b4001262f1f28384a778b9984c49c5",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave134-multi-connector-verifier.test.mjs",
+      "sha256": "6fc72601103eed8561018ce26812fe9a5eb7a8613e1f4c3ed98ea2957a2688be",
+      "mode": "0644",
+      "origin": "git:93bf907d63afc3a1f4939a7fd9473aa599e680e3:integrations/patchboard/apps/server/test/wave134-multi-connector-verifier.test.mjs"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave135-linked-two-note-verifier.test.mjs",
+      "sha256": "6fc72601103eed8561018ce26812fe9a5eb7a8613e1f4c3ed98ea2957a2688be",
+      "mode": "0644",
+      "origin": "git:93bf907d63afc3a1f4939a7fd9473aa599e680e3:integrations/patchboard/apps/server/test/wave134-multi-connector-verifier.test.mjs"
+    }
+  ]
+}

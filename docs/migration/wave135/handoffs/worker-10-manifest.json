@@ -1,0 +1,35 @@
+{
+  "task_id": "wave135-10",
+  "base_revision": "93bf907d63afc3a1f4939a7fd9473aa599e680e3",
+  "files": [
+    {
+      "path": "docs/migration/wave135/cleanup-recheck.json",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "ac383172ff4968bd25eb023298cfe1567c59a846abbe53e7d594c55ba54a7b5c",
+      "mode": "0644"
+    },
+    {
+      "path": "docs/migration/wave135/cleanup-recheck.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "720438a4132c34626792887620974f2272b374bea65b5b0aa9e33650328b6537",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "docs/migration/wave135/cleanup-recheck.json",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mode": "0644",
+      "origin": "empty placeholder"
+    },
+    {
+      "path": "docs/migration/wave135/cleanup-recheck.md",
+      "sha256": "94f8739acbdc0e45eca6eefc2229abfda2a66c5f0b9b065aad65882b0d078687",
+      "mode": "0644",
+      "origin": "git:93bf907d63afc3a1f4939a7fd9473aa599e680e3:docs/migration/wave134/cleanup-verification.md"
+    }
+  ]
+}
