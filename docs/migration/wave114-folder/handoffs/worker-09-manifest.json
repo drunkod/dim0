@@ -1,0 +1,21 @@
+{
+  "task_id": "wave114-09",
+  "base_revision": "061f8320d40da729c05d5737870699da87ac7798",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave114-folder-caption-triple-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "36b793836af0fcc746c8dc4c4ccffe47de4ec3eec98de45d3d855ae2d70353ab",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "e6c05de945c3e495a1056561ba1e9f9b26b4f3ae8387e5f6712aa3bd8176feb5",
+      "expected_sha256": "442ef62b5dbbe853a95e83caf8e1c599dee7fb9f08335f6f5d9774b2f3bcba72",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
