@@ -1,0 +1,28 @@
+{
+  "task_id": "wave132-06",
+  "base_revision": "d74c25f974416693ac2dad7d3ee83157ec876cc1",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave132-linked-board-fixture.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "a07b141b25fc8b8c8956a4d16465611e0b0f116705f8ee217c16c4dbeefbf3c4",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave132-linked-board-verifier.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "16d2ce2764027b09f7db1f9920d6ec37e3ace96c0958bd41c7f9ef6353f72be3",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave132-linked-board-stale.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "a114b6a4e745b3bb18eb1f6857774cf86b2f3b9c193b5eb39c113b668afa4eb2",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

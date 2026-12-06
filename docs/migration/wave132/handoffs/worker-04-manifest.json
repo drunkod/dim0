@@ -1,0 +1,21 @@
+{
+  "task_id": "wave132-04",
+  "base_revision": "d74c25f974416693ac2dad7d3ee83157ec876cc1",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/promote-local-jazz-board.ts",
+      "operation": "replace",
+      "baseline_sha256": "5a94805cb59a2f6a213eb26c5d7796e298c17603bffa387e8720caba1d7c5942",
+      "expected_sha256": "acaa842a0126e287e29778c9d609901a9d46ca94122d7420fca4c788be843d15",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/src/private-board-routes.ts",
+      "operation": "replace",
+      "baseline_sha256": "bccfc2b08b6fdb7fd17054fb5ab85d2665323899ad347f1c2c22d6ae6a524e9c",
+      "expected_sha256": "fc9b60a15346411ad22cb653cbd848d809f769eb78479be2c57188d660359b10",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

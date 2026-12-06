@@ -1,0 +1,4 @@
+# Wave132 exact corrective packet 12
+Pinned base d74c25f974416693ac2dad7d3ee83157ec876cc1. Issue https://github.com/drunkod/dim0/issues/112. Retry of rejected packet 11, identical expected content. Fix the fixture's required pathStyle and z fields. The absolute SOURCE is architect-owned READ-ONLY input. cp reads it, never modifies it. The relative DESTINATION is inside your current isolated output workspace; only that destination is written. Respect all current permissions; if the read or destination write is actually denied, stop and report. Execute these literal copy commands only:
+cp /Users/test/work/wave132-linked-board-adoption/worker-12/expected/webui/src/features/board/jazz/jazz-adoption-linked-board.test.ts webui/src/features/board/jazz/jazz-adoption-linked-board.test.ts
+No other files, tests, builds, dependencies, git, or delegation. No permission changes.

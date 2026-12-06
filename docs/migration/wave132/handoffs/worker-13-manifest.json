@@ -1,0 +1,14 @@
+{
+  "task_id": "wave132-13",
+  "base_revision": "d74c25f974416693ac2dad7d3ee83157ec876cc1",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave132-linked-board-entry.mjs",
+      "operation": "replace",
+      "baseline_sha256": "45dce9fbd801819cac972a08e719a7a77b554def5454ab11c0ef68d93cf20b62",
+      "expected_sha256": "ae11bc587ee62ac6c19a12c5f62f17fc6c138132cacee8cd235830f68699e0ea",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

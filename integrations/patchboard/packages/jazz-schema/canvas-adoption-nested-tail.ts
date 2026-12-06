@@ -479,3 +479,60 @@ export function sheetSubpageAdoptionTailIds(
   }
   return changedIds
 }
+
+/** Select even malformed link-bearing captures, so they cannot fall through
+ * to the root-note or folder-tail admission paths. */
+export function hasLinkedAdoptionCapture(rows:readonly Entry[]):boolean{
+  return rows.some(row=>row.kind==="link"||row.payload.type==="link")
+}
+const linkedInvalid=():never=>{throw new Error("Only two existing asset-free root notes and one unchanged attached connector, with body-only edits to one note, are supported by this reconciliation slice")}
+export function linkedAdoptionTailIds(initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],boardId:string):string[]{
+  if(initial.length!==3||previous.length!==3||desired.length!==3)return linkedInvalid()
+  const validate=<T extends Entry>(rows:readonly T[])=>{
+    const ids=new Set<string>()
+    for(const row of rows){
+      const p=row.payload,id=p.id
+      if(typeof id!=="string"||!sheetId.test(id)||ids.has(normalizedSheetId(id))||
+        p.graphUid!==boardId||p.deletedAt!=null||p.parentId!=null||Object.hasOwn(p,"sheetParentId")||
+        !p.style||typeof p.style!=="object"||Array.isArray(p.style)||
+        !(style(p).groupIds===undefined||Array.isArray(style(p).groupIds)&&(style(p).groupIds as unknown[]).length===0)||
+        hasAsset(p)||!validLabel(p))return linkedInvalid()
+      ids.add(normalizedSheetId(id))
+    }
+    const notes=rows.filter(row=>ordinary(row)&&validSheetContent(row.payload,true))
+    const links=rows.filter(row=>row.kind==="link"&&row.payload.type==="link")
+    if(notes.length!==2||links.length!==1)return linkedInvalid()
+    const link=links[0]!.payload,noteIds=new Set(notes.map(row=>row.payload.id))
+    if(!noteIds.has(link.source)||!noteIds.has(link.target)||link.source===link.target||
+      Object.hasOwn(link,"parentId"))return linkedInvalid()
+    // Both endpoints must be actual attached offsets, not floating points.
+    for(const name of ["startPoint","endPoint"]){
+      const anchor=object(object(link.properties)[name]),position=object(anchor.position)
+      if(anchor.type!=="position"||anchor.isLocalOffset!==true||
+        typeof position.x!=="number"||!Number.isFinite(position.x)||
+        typeof position.y!=="number"||!Number.isFinite(position.y))return linkedInvalid()
+    }
+    return new Map(rows.map(row=>[String(row.payload.id),row]))
+  }
+  const first=validate(initial),base=validate(previous),next=validate(desired)
+  const participants=new Set<string>(),changed:string[]=[]
+  for(const [id,original] of first){
+    const old=base.get(id),updated=next.get(id)
+    if(!old||!updated||old.kind!==original.kind||updated.kind!==original.kind)return linkedInvalid()
+    if(original.kind==="link"){
+      if(old.version!==1||old.payload.version!==1||
+        stable(normalize(original.payload))!==stable(normalize(old.payload))||
+        stable(normalize(original.payload))!==stable(normalize(updated.payload)))return linkedInvalid()
+    }else{
+      if(!Number.isSafeInteger(old.version)||old.version<1||old.version>=Number.MAX_SAFE_INTEGER||old.payload.version!==old.version||
+        stable(stripBody(old.payload))!==stable(stripBody(original.payload))||
+        stable(stripBody(updated.payload))!==stable(stripBody(original.payload))||
+        old.version===1&&stable(normalize(old.payload))!==stable(normalize(original.payload)))return linkedInvalid()
+      const edit=stable(normalize(updated.payload))!==stable(normalize(old.payload))
+      if(edit)changed.push(id)
+      if(old.version>1||edit)participants.add(id)
+      if(participants.size>1)return linkedInvalid()
+    }
+  }
+  return changed
+}

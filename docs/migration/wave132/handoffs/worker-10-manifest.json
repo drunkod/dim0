@@ -1,0 +1,21 @@
+{
+  "task_id": "wave132-10",
+  "base_revision": "d74c25f974416693ac2dad7d3ee83157ec876cc1",
+  "files": [
+    {
+      "path": "docs/migration/wave132/cleanup-review.json",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "d9c865c47e840e8409b7885391c4cba7b759a8d59839b08df92a47c849bb47cf",
+      "mode": "0644"
+    },
+    {
+      "path": "docs/migration/wave132/cleanup-review.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "f45febab7e95cb22f1450d10bec1743e057e96ae34fdc903245287596ce4586a",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

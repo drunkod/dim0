@@ -8,7 +8,7 @@ import { adoptionCommandImages, assertAdoptionSnapshotSize, jazzAdoptionPayload,
 import type { AdoptionDocument } from "../persist/local/adoption-documents"
 import {stableAdoptionTranscript,adoptionTranscriptVerification,type AdoptionTranscriptCapture} from "../persist/local/adoption-transcript"
 import { loadJazzCanvas } from "./jazz-canvas-api"
-import {folderNestedAdoptionTailIds,isFolderDocumentCapture,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds} from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
+import {folderNestedAdoptionTailIds,isFolderDocumentCapture,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionTailIds} from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
 
 type Entry = JazzAdoptionReconcileCommand["previous"][number]
 type PromotionJournal = {
@@ -63,7 +63,10 @@ async function post<T>(path:string,command:unknown,headers:Record<string,string>
 export function captureEntities(content:Awaited<ReturnType<BoardPersistence["capture"]>>["content"],id:string,documents:AdoptionDocument[]=[],images:readonly AdoptionImage[]=[],legacyImage=false,transcript?:AdoptionTranscriptCapture){
   const entities=jazzAdoptionPayload(content,id,documents,images)
   const imageIds=new Set(images.map(image=>image.entityId))
-  if(hasSheetSubpageCapture(entities)){
+  if(hasLinkedAdoptionCapture(entities)){
+    if(documents.length||images.length)throw new Error("Linked board promotion must be asset-free. Your board is still local.")
+    linkedAdoptionTailIds(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,id)
+  }else if(hasSheetSubpageCapture(entities)){
     if(documents.length||images.length)throw new Error("Sheet subpage promotion must be asset-free. Your board is still local.")
     sheetSubpageAdoptionTailIds(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,id)
   }else if(!isFolderDocumentCapture(entities,documents)&&entities.some(entry=>!ordinaryNote(entry)&&!(entry.kind==="node"&&entry.payload.type==="document"&&documents.some(doc=>doc.id===entry.payload.id))&&!(entry.kind==="node"&&entry.payload.type==="note"&&imageIds.has(String(entry.payload.id))))){
@@ -160,19 +163,19 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
         // An immutable adoption receipt can be replayed after an independent
         // document edit. Compare exact canonical sidecars even without a tail;
         // never switch local authority merely because the old receipt matches.
-        const sheetCapture=hasSheetSubpageCapture(active.initial.entities)
-        if(active.initial.documents?.length||active.initial.transcript||sheetCapture){
+        const sheetCapture=hasSheetSubpageCapture(active.initial.entities),linkedCapture=hasLinkedAdoptionCapture(active.initial.entities)
+        if(active.initial.documents?.length||active.initial.transcript||sheetCapture||linkedCapture){
           // A folder PDF tail has an authenticated canonical baseline different
           // from its initial receipt. Bind the read-only verifier to the exact
           // acknowledged sequence/hash; no-tail and existing root PDF wire
           // requests remain byte-for-byte unchanged.
-          const tailHeaders:Record<string,string>=(sheetCapture||isFolderDocumentCapture(active.initial.entities,active.initial.documents??[]))&&active.acknowledgedSeq>active.initial.capturedSeq?
+          const tailHeaders:Record<string,string>=(sheetCapture||linkedCapture||isFolderDocumentCapture(active.initial.entities,active.initial.documents??[]))&&active.acknowledgedSeq>active.initial.capturedSeq?
             {"x-adoption-captured-seq":String(active.acknowledgedSeq),"x-adoption-snapshot-hash":await adoptionSnapshotHash(active.baseline)}:{}
-          const verified=await post<{boardId:string;verified:boolean;documentCount:number;threadId?:string;threadIds?:string[]}>(active.initial.transcript||sheetCapture?"/verify-capture":"/verify-documents",active.initial,tailHeaders)
+          const verified=await post<{boardId:string;verified:boolean;documentCount:number;threadId?:string;threadIds?:string[]}>(active.initial.transcript||sheetCapture||linkedCapture?"/verify-capture":"/verify-documents",active.initial,tailHeaders)
           const expected=adoptionTranscriptVerification(active.initial.transcript)
           if(verified.boardId!==boardId||verified.verified!==true||verified.documentCount!==(active.initial.documents?.length??0)||verified.threadId!==expected.threadId||
             stableAdoptionTranscript(verified.threadIds)!==stableAdoptionTranscript(expected.threadIds))
-            throw new Error(sheetCapture?"The Jazz Sheet hierarchy changed independently. Local data was not switched.":"The Jazz documents or conversation changed independently. Local data was not switched.")
+            throw new Error(linkedCapture?"The Jazz linked board changed independently. Local data was not switched.":sheetCapture?"The Jazz Sheet hierarchy changed independently. Local data was not switched.":"The Jazz documents or conversation changed independently. Local data was not switched.")
           await assertAccount(identity)
         }
         const canonicalSnapshot=await loadJazzCanvas(boardId)
