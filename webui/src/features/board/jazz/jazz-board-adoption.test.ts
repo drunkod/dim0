@@ -564,3 +564,37 @@ describe("bounded empty-folder and three-child promotion",()=>{
     expect(sent[0].entities).toEqual(desired);expect(saved?.state).toBe("confirmed")
   })
 })
+
+describe("Wave121 frozen folder PDF promotion",()=>{
+  const outer=node("outer",{styleType:"folder"});outer.type="folder"
+  const inner=node("inner",{styleType:"folder",parentId:"outer"});inner.type="folder"
+  const ordinary=node("ordinary",{parentId:"inner"})
+  const title="Nested scan.pdf",doc=node("pdf",{noteType:"document",parentId:"inner",label:{markdown:title},properties:{status:{type:"keyword",value:"completed"}}})
+  const documents=[{id:"pdf",title,pages:2,chunks:[{index:0,text:"first page",page:1},{index:1,text:"second page",page:2}]}]
+  const entities=jazzAdoptionPayload(board([outer,inner,ordinary,doc]),"board-id",documents)
+  const initial:JazzAdoptionCommand={boardId:"board-id",actorId:"actor-id",title:"Nested PDF",requestId:"initial",capturedSeq:4,entities,documents}
+  const previous=entities.map(row=>({...row,version:1,payload:{...row.payload,version:1} as typeof row.payload}))
+  it("admits exact folder parent graph and only immutable metadata/sidecars",()=>{
+    expect(entities.find(row=>row.payload.id==="pdf")?.payload.parentId).toBe("inner")
+    expect(()=>validateProtectedAdoptionTail(initial,previous,entities)).not.toThrow()
+    const changed=(id:string,patch:Record<string,unknown>)=>entities.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...patch}}:row)
+    for(const bad of [changed("pdf",{parentId:"outer"}),changed("inner",{parentId:null}),changed("ordinary",{content:{markdown:"changed"}}),changed("outer",{label:{markdown:"changed"}}),entities.slice(1),[...entities,entities[0]]])
+      expect(()=>validateProtectedAdoptionTail(initial,previous,bad)).toThrow(/folder PDF/)
+    expect(()=>validateProtectedAdoptionTail(initial,previous.map(row=>row.payload.id==="pdf"?{...row,version:2,payload:{...row.payload,version:2}}:row),entities)).toThrow(/folder PDF/)
+    expect(()=>jazzAdoptionPayload(board([outer,inner,ordinary,{...doc,data:{...doc.data!,parentId:"missing"}}]),"board-id",documents)).toThrow()
+    expect(()=>jazzAdoptionPayload(board([outer,inner,ordinary,doc,imageNode("img","image/png","iVBORw0KGgo=")]),"board-id",documents)).toThrow()
+  })
+  it("keeps frozen request and refuses stale local PDF sidecars before cutover",async()=>{
+    const capture={content:board([outer,inner,ordinary,doc]),seq:4,documents}
+    const changed={...capture,documents:[{...documents[0],chunks:[documents[0].chunks[0],{...documents[0].chunks[1],text:"changed"}]}]}
+    const send=vi.fn(async(command:JazzAdoptionCommand)=>({boardId:command.boardId,adopted:true as const,capturedSeq:command.capturedSeq,entityCount:command.entities.length}))
+    const {deps,getJournal}=makeDeps({capture:async()=>capture,current:async()=>changed,send})
+    expect(await adoptCapturedJazzBoard(deps)).toMatchObject({status:"blocked",reason:"newer-local-edits"})
+    const frozen=structuredClone(getJournal()?.command)
+    expect(frozen?.documents).toEqual(documents)
+    expect(deps.confirmRegistryFlip).not.toHaveBeenCalled()
+    deps.current=async()=>capture
+    expect(await adoptCapturedJazzBoard(deps)).toMatchObject({status:"adopted"})
+    expect(send.mock.calls.map(([command])=>command)).toEqual([frozen,frozen])
+  })
+})

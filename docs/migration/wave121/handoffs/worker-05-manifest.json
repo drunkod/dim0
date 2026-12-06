@@ -1,0 +1,14 @@
+{
+  "task_id": "wave121-05",
+  "base_revision": "99434f40cffc1c8677c36b1bf4eb376fa8b11ade",
+  "files": [
+    {
+      "path": "webui/src/features/agent/local/device-local-code-relay.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "bd7fdb161e3f9781eb91831b5609caefdf8c2c215950b7cff3b98dcb6d511941",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

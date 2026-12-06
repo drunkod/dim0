@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import {assertAdoptedAssistantTranscript} from "./assistant-chat-threads.ts";
 import {adoptionTranscriptVerification} from "@patchboard/jazz-schema/adoption-transcript";
-import { folderNestedAdoptionTailIds } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
+import { folderNestedAdoptionTailIds,isFolderDocumentCapture,assertFrozenFolderDocumentCapture } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import { WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { recordNoteRevision } from "./canvas-note-revisions.ts";
@@ -77,6 +77,12 @@ export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInpu
     if(!receipt||receipt.boardId!==boardId||receipt.actorId!==actorId||receipt.requestId!==requestId||
       receipt.capturedSeq!==capturedSeq||receipt.fingerprint!==prepared.fingerprint)throw new CanvasConflict();
     await assertCapturedDocumentRows(tx,boardId,prepared.documents);
+    if(isFolderDocumentCapture(prepared.entities,prepared.documents)){
+      const rows=(await tx.all(app.canvasEntities.where({boardId,deleted:false}))).map(projectCanvasEntity);
+      const expected=prepared.entities.map(row=>({kind:row.kind,version:1,payload:normalize(row.payload,1)}));
+      const actual=rows.map(row=>({kind:row.kind,version:row.version,payload:row.payload}));
+      if(snapshotDigest(actual)!==snapshotDigest(expected))throw new CanvasConflict();
+    }
     if(prepared.transcript)await assertAdoptedAssistantTranscript(tx,actorId,boardId,prepared.transcript);
     return {boardId,verified:true,documentCount:prepared.documents.length,...adoptionTranscriptVerification(prepared.transcript)};
   });
@@ -107,7 +113,10 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
   if(baselineById.size!==baseline.length)throw new CanvasInvalid("Duplicate baseline entity ID");
   if(baseline.some(entry=>!desiredById.has(entry.storageId)))throw new CanvasInvalid("Deletion is outside this reconciliation slice");
   let nestedNoteIds:string[]=[];
-  if(!assetBearing){
+  if(isFolderDocumentCapture(initial.entities,initial.documents)){
+    try{assertFrozenFolderDocumentCapture(initial.entities,baseline,desired,initial.documents,input.initial.image!==undefined||input.initial.images!==undefined);}
+    catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid folder PDF capture");}
+  }else if(!assetBearing){
     if([...initial.entities,...desired,...baseline].some(entry=>!isSafeNote(entry))){
       try{nestedNoteIds=folderNestedAdoptionTailIds(initial.entities,baseline,desired);}
       catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid folder-nested adoption tail");}

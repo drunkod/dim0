@@ -1,5 +1,7 @@
 import { afterEach,beforeEach,describe,expect,it,vi } from "vitest"
 import { asNodeId } from "@canvas-harness/core"
+import { createDefaultNote } from "@/features/board/types/note"
+import { noteToNode } from "@/features/board/harness/convert/note-to-node"
 import { engineCases } from "@/test/engines"
 import { freshStore } from "@/test/canvas"
 import { createLocalStores,getLocalStores } from "@/features/local-stores"
@@ -281,6 +283,37 @@ it("Wave117 actual IndexedDB restart preserves page-two chunk and replacement re
     const older=await ingestDocument({boardId:f.board.id,title:"Older.pdf",markdown:"Legacy heliograph",pages:2})
     await rebuildDocIndex(index,f.board.id)
     expect(await tool.run({query:"heliograph"},{} as ToolContext)).toEqual({results:[{chunkId:older.docId+"#0",docId:older.docId,docTitle:"Older.pdf",text:"Legacy heliograph"}]})
+    p.close()
+  }finally{reopened.close()}
+})
+
+it("Wave121 actual IndexedDB reopen captures nested PDF and rejects a stale page without switching registry",async()=>{
+  const name="nested-pdf-"+crypto.randomUUID(),engine=await IndexedDbEngine.open(name),f=await prepare(engine)
+  const folder=createDefaultNote({boardId:f.board.id,nodeType:"folder"})
+  f.store.addNode(noteToNode(folder))
+  const child=createDefaultNote({boardId:f.board.id,nodeType:"rectangle"});child.parentId=folder.id;child.content={markdown:"Nested ordinary note"}
+  f.store.addNode(noteToNode(child))
+  await f.p.flush()
+  useBoardAppStore.getState().setBoardScope({boardId:f.board.id,rootId:folder.id})
+  const result=await ingestCanvasDocument({...f.input,rootId:folder.id,title:"Nested.pdf",markdown:"PAGE ONE DECOY\n\nThe amber lighthouse is ready.",pages:2,page_markdown:["PAGE ONE DECOY","The amber lighthouse is ready."]})
+  const captured=await f.p.captureForAdoption()
+  const frozen=jazzAdoptionPayload(captured.content,f.board.id,captured.documents)
+  expect(frozen.find(row=>row.payload.id===result.docId)?.payload.parentId).toBe(folder.id)
+  f.close();engine.close()
+  const reopened=await IndexedDbEngine.open(name)
+  try{
+    const p=new BoardPersistence(f.board.id,{engine:reopened}),again=await p.captureForAdoption(),local=createLocalStores(reopened)
+    expect(again.documents).toEqual(captured.documents)
+    expect(jazzAdoptionPayload(again.content,f.board.id,again.documents)).toEqual(frozen)
+    const parts=await local.docs.chunksForBoard(f.board.id),pageTwo=parts.find(row=>row.page===2)!
+    expect(pageTwo.chunkId).toBe(result.docId+"#1")
+    await reopened.put("chunks",{...pageTwo,text:"Independent late edit"})
+    const opts={actorId:"acct",title:f.board.title,expectedSeq:again.seq,expectedDocuments:again.documents}
+    await expect(local.boards.markJazzAdopted(f.board.id,opts)).rejects.toThrow(/documents changed/)
+    expect(await local.boards.getBoard(f.board.id)).toMatchObject({kind:"local-only"})
+    expect((await local.docs.chunksForBoard(f.board.id)).find(row=>row.chunkId===pageTwo.chunkId)?.text).toBe("Independent late edit")
+    await reopened.put("chunks",pageTwo)
+    await expect(local.boards.markJazzAdopted(f.board.id,opts)).resolves.toMatchObject({kind:"synced"})
     p.close()
   }finally{reopened.close()}
 })
