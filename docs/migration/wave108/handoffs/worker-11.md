@@ -1,0 +1,6 @@
+# Wave108 corrective exact packet 11
+Base 74fb080f13d829023c4c09593d858ee09bb568d0; authorized integrated worker01/02 expected hashes are the correction baseline. First focused tests passed 19/19. Typecheck TS2345 in persist closure (mutable optional property), TS2769 test-only exact flag, ESLint no-base-to-string. Architect authored correction: use already narrowed immutable threadId throughout persist; test fetch input explicit type narrowing, string body only, exact role name via default Testing Library semantics. No functionality/test assertion weakening or unrelated changes. https://github.com/drunkod/dim0/issues/110
+From your isolated output directory, execute only these exact copies:
+cp /Users/test/work/wave108-jk5wymg9/worker-11/expected/webui/src/features/agent/jazz/jazz-board-assistant.tsx webui/src/features/agent/jazz/jazz-board-assistant.tsx
+cp /Users/test/work/wave108-jk5wymg9/worker-11/expected/webui/src/features/agent/jazz/jazz-board-authority.test.tsx webui/src/features/agent/jazz/jazz-board-authority.test.tsx
+Then stop. No other commands, tests, builds, git, agents, independent edits or changes to inputs. Report exact error if copy fails. Architect verifies and tests.

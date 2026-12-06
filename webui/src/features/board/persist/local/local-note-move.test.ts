@@ -405,3 +405,57 @@ it("Wave107 both moves survive IndexedDB reopen and one frozen reconciliation",a
     expect(jazzAdoptionPayload((await writer.capture()).content,boardId)).toEqual(nestedTwoExpected)
   }finally{writer.close();engine.close()}
 })
+
+for(const {label,make} of engineCases)describe("Wave108 nested caption and parent plan CAS "+label,()=>{
+  it("stale move cannot overwrite a newer caption; fresh plan freezes exact title/body and move tail",async()=>{
+    const engine=await make(),writer=new BoardPersistence(boardId,{engine})
+    try{
+      const styled:BoardContent={...nestedMoveContent,nodes:nestedMoveContent.nodes.map(n=>String(n.id)==="child"?
+        {...n,data:{...n.data,label:{markdown:"Original caption",color:"#abcdef"}}}:n)} as BoardContent
+      const first:JazzAdoptionCommand={...nestedInitial,entities:jazzAdoptionPayload(styled,boardId)}
+      const original=structuredClone(first),base={...nestedJournal,initial:first,baseline:first.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))}
+      await seed(engine)
+      await engine.put("snapshots",{content:styled,seq:4},boardId)
+      await engine.put("sync_meta",{boardId,syncedSeq:0,jazzAdoption:base})
+      const stale=await writer.previewLocalNoteMove("from","child","to")
+      const child=styled.nodes.find(n=>String(n.id)==="child")!
+      const peer=new BoardPersistence(boardId,{engine})
+      const data={...child.data,label:{markdown:"New caption",color:"#abcdef"}}
+      peer.record({id:asBatchId("caption"),clientId:asClientId("peer"),ts:1,origin:"history",ops:[
+        {type:"node.update",id:asNodeId("child"),patch:{data,content:"New body"},prev:{data:child.data,content:child.content}}]})
+      await peer.flush();peer.close()
+      const before=await oplog(engine)
+      expect(before).toHaveLength(1)
+      await expect(writer.commitLocalNoteMove(stale,asClientId("client"),()=>{})).rejects.toThrow()
+      expect(await oplog(engine)).toEqual(before)
+      const fresh=await writer.previewLocalNoteMove("from","child","to")
+      expect(fresh).toMatchObject({seq:5,noteTitle:"New caption"})
+      await writer.commitLocalNoteMove(fresh,asClientId("client"),()=>{})
+      const second=await writer.previewLocalNoteMove("to","untouched","from")
+      await writer.commitLocalNoteMove(second,asClientId("client"),()=>{})
+      const captured=await writer.capture()
+      expect(captured.seq).toBe(7)
+      const expected=first.entities.map(r=>r.payload.id==="child"?
+        {...r,payload:{...r.payload,parentId:"to",label:{markdown:"New caption",color:"#abcdef"},content:{markdown:"New body"}}}:
+        r.payload.id==="untouched"?{...r,payload:{...r.payload,parentId:"from"}}:r)
+      expect(jazzAdoptionPayload(captured.content,boardId)).toEqual(expected)
+      type Meta={boardId:string;syncedSeq:number;jazzAdoption:typeof base&{pending?:JazzAdoptionReconcileJournal}}
+      const sent:JazzAdoptionReconcileJournal["command"][]=[]
+      const deps:JazzBoardReconcileDependencies={boardId,actorId,initial:first,previous:base.baseline,previousCapturedSeq:4,
+        hasExclusiveWriterFence:()=>true,withWriterFence:async run=>run(),flushPersistence:()=>writer.flush(),
+        capture:()=>writer.capture(),requestId:()=>"wave108-caption-move",
+        loadReconcileJournal:async()=> (await engine.get<Meta>("sync_meta",boardId))?.jazzAdoption.pending,
+        saveReconcileJournal:async pending=>{await engine.put("sync_meta",{boardId,syncedSeq:0,jazzAdoption:{...base,pending}})},
+        sendReconcile:async command=>{sent.push(structuredClone(command));if(sent.length===1)throw Error("lost acknowledgement");return {receiptId:"caption-move-receipt",capturedSeq:7,replayed:true,snapshotHash:"a".repeat(64)}}}
+      expect((await reconcileCapturedJazzBoardTail(deps)).status).toBe("failed")
+      const pending=await deps.loadReconcileJournal?.()
+      expect(pending?.command).toMatchObject({initial:original,entities:expected,requestId:"wave108-caption-move",capturedSeq:7})
+      const frozen=await oplog(engine)
+      await expect(writer.previewLocalNoteMove("to","child","from")).rejects.toThrow()
+      expect(await oplog(engine)).toEqual(frozen)
+      expect((await reconcileCapturedJazzBoardTail({...deps,capture:async()=>{throw Error("must replay frozen tail")}})).status).toBe("reconciled")
+      expect(sent).toHaveLength(2);expect(sent[0]).toEqual(sent[1])
+      expect(first).toEqual(original)
+    }finally{writer.close();engine.close()}
+  })
+})

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave108-04",
+  "base_revision": "74fb080f13d829023c4c09593d858ee09bb568d0",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave108-board-authority-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "fe966ad0d1bc1660914c4bc38ee956b72e40f773961605eb6b6e48f1db67ec27",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

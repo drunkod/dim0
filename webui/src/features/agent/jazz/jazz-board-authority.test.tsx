@@ -1,0 +1,206 @@
+import {act} from "react"
+import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react"
+import {afterEach,describe,expect,it,vi} from "vitest"
+import {JazzBoardAssistant} from "./jazz-board-assistant"
+import {clearAccountLocale} from "@/i18n"
+import {useBoardAppStore} from "@/features/board/harness/store/board-app-store"
+import {resolveJazzModel} from "./jazz-model-config"
+import {createLocalStores,getLocalStores} from "@/features/local-stores"
+import {IndexedDbEngine} from "@/features/board/persist/local/indexeddb-engine"
+import {IDBFactory} from "fake-indexeddb"
+import {jazzChatKey,jazzMessage} from "./jazz-chat-history"
+import {listPendingJazzCommands,type JazzThreadCommand} from "./jazz-thread-command-journal"
+import type {ChatMessage} from "../types/chat"
+import type {LlmTurn} from "../engine/types"
+import {type StorageEngine} from "@/features/board/persist/local/engine"
+
+const fixtures=vi.hoisted(()=>({
+  identity:{id:"123e4567-e89b-42d3-a456-426614174001",accountId:"123e4567-e89b-42d3-a456-426614174002",name:"Fixture"},
+  boardId:"123e4567-e89b-42d3-a456-426614174003",model:{provider:"openai",models:{openai:"fixture-model"},keys:{openai:"fixture-key"},rememberKey:false,visionEnabled:false},
+  store:{subscribe:()=>()=>{},getSelection:()=>[]},
+  caps:{auto:false,models:[]},navigate:vi.fn(),
+}))
+vi.mock("@/features/board/harness/store/board-app-store",async()=>{
+  const {create}=await import("zustand")
+  const useBoardAppStore=create<{
+    boardId:string;boardRole:string;canEdit:boolean;chatSheetOpen:boolean;activeNodeSurface:null;rootId:null;
+    setChatSheetOpen:(open:boolean)=>void;setChromeDialog:()=>void
+  }>(set=>({boardId:fixtures.boardId,boardRole:"owner",canEdit:true,chatSheetOpen:false,activeNodeSurface:null,rootId:null,
+    setChatSheetOpen:open=>set({chatSheetOpen:open}),setChromeDialog:()=>{}}))
+  return {useBoardAppStore}
+})
+vi.mock("@/features/board/harness/canvas-store-ref",()=>({getCanvasStoreRef:()=>fixtures.store}))
+vi.mock("@/features/board/jazz/jazz-auth-client",()=>({currentJazzIdentity:vi.fn(async()=>fixtures.identity)}))
+vi.mock("@tanstack/react-router",async orig=>({...await orig<typeof import("@tanstack/react-router")>(),useNavigate:()=>fixtures.navigate,useRouterState:({select}:{select:(state:{location:{pathname:string;searchStr:string}})=>unknown})=>select({location:{pathname:"/boards/"+fixtures.boardId,searchStr:""}})}))
+vi.mock("@/features/local-stores",async orig=>({...await orig<typeof import("@/features/local-stores")>(),getLocalStores:vi.fn()}))
+vi.mock("./jazz-model-config",async orig=>({...await orig<typeof import("./jazz-model-config")>(),loadJazzModelSettings:()=>fixtures.model,resolveJazzModel:vi.fn(()=>null)}))
+vi.mock("./use-jazz-managed-models",()=>({useJazzManagedModels:()=>fixtures.caps}))
+vi.mock("./use-jazz-managed-turn-recovery",()=>({useJazzManagedTurnRecovery:()=>""}))
+vi.mock("./typed-data-tools",async orig=>({...await orig<typeof import("./typed-data-tools")>(),discoverTypedData:vi.fn(async()=>({}))}))
+vi.mock("./jazz-web-services",async orig=>({...await orig<typeof import("./jazz-web-services")>(),discoverJazzWebCapabilities:vi.fn(async()=>({search:[],fetch:false,preview:false}))}))
+vi.mock("./jazz-code-services",async orig=>({...await orig<typeof import("./jazz-code-services")>(),discoverJazzCodeCapabilities:vi.fn(async()=>({managed:false,byok:false}))}))
+vi.mock("./jazz-selection-actions",()=>({registerJazzSelectionRunner:()=>()=>{},runJazzSelectionAction:vi.fn()}))
+vi.mock("@/components/markdown/markdown-view",()=>({MarkdownView:({content}:{content:string})=><span>{content}</span>}))
+vi.mock("@/features/board/components/flow/copilot-sheet",()=>({CopilotSheetFrame:({open,children}:{open:boolean;children:React.ReactNode})=>open?<div>{children}</div>:null}))
+vi.mock("../components/chat/user-message",()=>({UserMessage:()=>null}))
+vi.mock("../components/chat/memory-button",()=>({MemoryButton:()=>null}))
+vi.mock("../components/chat/input-settings/message-board-context",()=>({MessageBoardContextChoiceMenu:()=>null}))
+vi.mock("../components/chat/actions/copy-answer",()=>({CopyAnswer:()=>null}))
+vi.mock("./jazz-trading-attachment",()=>({JazzTradingAttachment:()=>null}))
+vi.mock("@/features/board/jazz/jazz-board-title",()=>({maybeAutoLabelJazzBoard:vi.fn()}))
+vi.mock("@/features/board/jazz/jazz-canvas-api",async orig=>({...await orig<typeof import("@/features/board/jazz/jazz-canvas-api")>(),
+  describeJazzBoard:vi.fn(async()=>({board_id:fixtures.boardId,title:"Fixture board"})),
+  loadJazzCanvas:vi.fn(async()=>({board_id:fixtures.boardId,role:"owner",entities:[]}))}))
+vi.mock("./jazz-memory",async orig=>({...await orig<typeof import("./jazz-memory")>(),buildJazzMemoryBlock:vi.fn(async()=>"")}))
+
+const ask=()=>screen.getByRole<HTMLTextAreaElement>("textbox",{name:"Ask this board"})
+const send=()=>screen.getByRole<HTMLButtonElement>("button",{name:/^Send$/})
+const openDrawer=()=>act(()=>useBoardAppStore.getState().setChatSheetOpen(true))
+const ready=()=>waitFor(()=>expect(ask().disabled).toBe(false))
+
+type WireThread={threadId:string;scopeKey:string;label:string;version:number;nextOrder:number;createdAtEpochMs:number;updatedAtEpochMs:number;deleted:boolean}
+const scope={subjectId:fixtures.identity.id,accountId:fixtures.identity.accountId,boardId:fixtures.boardId}
+const legacyKey=jazzChatKey(scope)
+const sentinel="Historical local-only transcript"
+const question="New canonical question",answer="New canonical answer"
+let engine:StorageEngine
+const complete=vi.fn(async():Promise<LlmTurn>=>({kind:"text",text:answer}))
+const inspectLegacy=async()=>({chat:await engine.get("chats",legacyKey),messages:await engine.list("chat_messages",{range:{lower:[legacyKey,""],upper:[legacyKey,"\uffff"]}})})
+async function prepare(){
+  vi.clearAllMocks();clearAccountLocale();vi.stubEnv("VITE_SASHAI_MCP_OBSERVE","0")
+  useBoardAppStore.getState().setChatSheetOpen(false)
+  globalThis.indexedDB=new IDBFactory()
+  engine=await IndexedDbEngine.open()
+  const stores=createLocalStores(engine)
+  vi.mocked(getLocalStores).mockResolvedValue(stores)
+  vi.mocked(resolveJazzModel).mockReturnValue({complete})
+  await stores.chats.saveTranscript(legacyKey,legacyKey,[jazzMessage(scope,"user",sentinel),jazzMessage(scope,"assistant",sentinel+" answer")],"Legacy fixture",1234)
+  return inspectLegacy()
+}
+function transport(){
+  const records=new Map<string,{thread:WireThread;messages:ChatMessage[]}>()
+  const receipts=new Map<string,{thread:WireThread;body:string}>()
+  const creates:string[]=[],mutations:string[]=[]
+  let refuseCreate=false,loseCreate=false
+  const fetcher=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
+    const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url,"https://fixture.invalid")
+    const root="/patchboard-private/api/assistant/threads"
+    if(url.pathname===root&&init?.method!=="POST")return Response.json({threads:[...records.values()].map(row=>row.thread).filter(row=>!row.deleted),nextOffset:null})
+    if(url.pathname===root+"/read"){
+      const row=records.get(url.searchParams.get("thread_id")??"")
+      return row?Response.json(row):Response.json({error:"THREAD_NOT_FOUND"},{status:404})
+    }
+    const body=typeof init?.body==="string"?init.body:""
+    if(url.pathname===root&&init?.method==="POST"){
+      creates.push(body)
+      const command=JSON.parse(body) as {threadId:string;scopeKey:string;label:string;requestId:string}
+      const headers=new Headers(init.headers);expect(headers.get("x-expected-account-id")).toBe(scope.accountId)
+      expect((await listPendingJazzCommands(scope)).some(row=>row.body===body)).toBe(true)
+      if(refuseCreate)return Response.json({error:"COMMIT_OUTCOME_UNKNOWN"},{status:503})
+      const prior=receipts.get(command.requestId)
+      if(prior){expect(body).toBe(prior.body);return Response.json({thread:prior.thread,replayed:true})}
+      const thread={threadId:command.threadId,scopeKey:command.scopeKey,label:command.label,version:1,nextOrder:0,createdAtEpochMs:1,updatedAtEpochMs:1,deleted:false}
+      expect(records.has(thread.threadId)).toBe(false)
+      records.set(thread.threadId,{thread,messages:[]});receipts.set(command.requestId,{thread,body})
+      if(loseCreate){loseCreate=false;throw new TypeError("lost create acknowledgement")}
+      return Response.json({thread,replayed:false})
+    }
+    if(url.pathname===root+"/mutate"&&init?.method==="POST"){
+      mutations.push(body)
+      const command=JSON.parse(body) as Exclude<JazzThreadCommand,{change:{kind:"create"}}>
+      const row=records.get(command.threadId)!
+      expect(row).toBeDefined()
+      expect("expectedVersion" in command&&command.expectedVersion).toBe(row.thread.version)
+      const next={...row.thread,version:row.thread.version+1,updatedAtEpochMs:row.thread.updatedAtEpochMs+1}
+      if(command.change.kind==="merge"){
+        const messages=command.change.messages as ChatMessage[]
+        const byId=new Map(row.messages.map(m=>[m.id,m]))
+        for(const m of messages){expect(m.chatUid).toBe(row.thread.threadId);byId.set(m.id,m)}
+        row.messages=[...byId.values()];next.nextOrder=row.messages.length
+      }else if(command.change.kind==="delete"){next.deleted=true;row.messages=[]}
+      else throw Error("Unexpected mutation")
+      row.thread=next
+      return Response.json({thread:next,replayed:false})
+    }
+    return Response.json({error:"unexpected fixture path"},{status:404})
+  })
+  vi.stubGlobal("fetch",fetcher)
+  return {records,creates,mutations,refuse:(value:boolean)=>{refuseCreate=value},lose:()=>{loseCreate=true}}
+}
+async function submit(text=question){
+  await ready();fireEvent.change(ask(),{target:{value:text}})
+  expect(send().disabled).toBe(false);fireEvent.click(send())
+}
+const picker=()=>screen.getByRole<HTMLSelectElement>("combobox",{name:"Conversation"})
+describe("Wave108 Jazz-only board conversation authority",()=>{
+  afterEach(()=>{cleanup();engine?.close();vi.unstubAllEnvs();vi.unstubAllGlobals();clearAccountLocale()})
+  it("seeded legacy rows cannot select, supply model history, or receive new turns; last-delete returns to empty canonical scope",async()=>{
+    const historical=await prepare(),service=transport()
+    render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
+    await ready();openDrawer()
+    expect(picker().value).toBe("")
+    expect([...picker().options].map(option=>option.value)).toEqual(["","new"])
+    expect(screen.queryByText(sentinel+" answer")).toBeNull()
+    await submit()
+    await waitFor(()=>expect([...service.records.values()][0]?.thread.version).toBe(3))
+    await waitFor(()=>expect(ask().disabled).toBe(false))
+    expect(service.creates).toHaveLength(1)
+    expect(service.mutations).toHaveLength(2)
+    expect(complete).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(complete.mock.calls)).not.toContain(sentinel)
+    const first=[...service.records.values()][0]
+    expect(first.messages.map(m=>m.content.markdown)).toEqual([question,answer])
+    expect(picker().value).toBe(first.thread.threadId)
+    expect(await inspectLegacy()).toEqual(historical)
+    expect(await listPendingJazzCommands(scope)).toEqual([])
+    vi.spyOn(window,"confirm").mockReturnValue(true)
+    fireEvent.click(screen.getByRole("button",{name:"Delete"}))
+    await waitFor(()=>expect(picker().value).toBe(""))
+    expect(first.thread.deleted).toBe(true)
+    expect(screen.queryByText(sentinel+" answer")).toBeNull()
+    expect(await inspectLegacy()).toEqual(historical)
+    await submit("After last delete")
+    await waitFor(()=>expect([...service.records.values()].find(r=>!r.thread.deleted)?.thread.version).toBe(3))
+    await waitFor(()=>expect(ask().disabled).toBe(false))
+    expect(service.creates).toHaveLength(2)
+    expect([...service.records.values()].filter(r=>!r.thread.deleted)).toHaveLength(1)
+    expect(await inspectLegacy()).toEqual(historical)
+    expect(await listPendingJazzCommands(scope)).toEqual([])
+    vi.restoreAllMocks()
+  })
+  it("failed first create has no model or transcript write; reload retries one frozen identity including lost acknowledgement",async()=>{
+    const historical=await prepare(),service=transport()
+    service.refuse(true)
+    const mounted=render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
+    await submit()
+    await waitFor(()=>expect(send().disabled).toBe(true))
+    await waitFor(()=>expect(screen.getByText(/Turn interrupted/)).toBeTruthy())
+    expect(service.creates).toHaveLength(1);expect(service.records.size).toBe(0)
+    expect(service.mutations).toEqual([]);expect(complete).not.toHaveBeenCalled()
+    expect(await inspectLegacy()).toEqual(historical)
+    expect(ask().value).toBe(question)
+    expect((await listPendingJazzCommands(scope)).map(row=>row.body)).toEqual(service.creates)
+    fireEvent.click(send());fireEvent.keyDown(ask(),{key:"Enter",code:"Enter"})
+    expect(service.creates).toHaveLength(1)
+    mounted.unmount()
+    // Close/reopen actual storage while retaining the command DB and account.
+    engine.close();engine=await IndexedDbEngine.open()
+    vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(engine))
+    service.refuse(false);service.lose()
+    render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
+    await ready();openDrawer()
+    await waitFor(()=>expect(service.creates).toHaveLength(3))
+    expect(service.creates).toEqual([service.creates[0],service.creates[0],service.creates[0]])
+    expect(service.records.size).toBe(1)
+    const first=[...service.records.values()][0]
+    expect(first.thread.version).toBe(1);expect(first.messages).toEqual([])
+    expect(picker().value).toBe(first.thread.threadId)
+    expect(await listPendingJazzCommands(scope)).toEqual([])
+    await submit();await waitFor(()=>expect(first.thread.version).toBe(3))
+    await waitFor(()=>expect(ask().disabled).toBe(false))
+    expect(first.messages.map(m=>m.content.markdown)).toEqual([question,answer])
+    expect(await inspectLegacy()).toEqual(historical)
+    expect(await listPendingJazzCommands(scope)).toEqual([])
+    expect(service.creates).toHaveLength(3)
+  })
+})

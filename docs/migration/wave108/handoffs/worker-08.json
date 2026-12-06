@@ -1,0 +1,28 @@
+{
+  "task_id": "wave108-08",
+  "base_revision": "74fb080f13d829023c4c09593d858ee09bb568d0",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave108-nested-caption-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "e286561009378f018b5831417419c69a20c1a4c77d3e0c2ae913b80e0e8139da",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave108-nested-caption-reader.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "f13c9653a8e159e0eb8188df5078d58dcb1842e54047ae6bd3716e1f664b90e9",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "edc3e9d991d6de0c5efc61c69402a81a9b6e77dbe24ac65e1a4329d94a53721a",
+      "expected_sha256": "08a7da29efa072a28816348a492710db412b16eaf8c0ec9afbd64f54cba5fc03",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

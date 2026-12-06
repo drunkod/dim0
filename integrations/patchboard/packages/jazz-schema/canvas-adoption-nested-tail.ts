@@ -3,7 +3,7 @@ import folderLimits from "./canvas-folder-limits.json" with {type:"json"}
 /** Shared client/server admission for a bounded folder-nested promotion tail.
  * One root folder and one ordinary child may change title/body Markdown. A second
  * bounded slice admits multiple root folders and ordinary children, and
- * allows existing ordinary child parents to change together, with title/body edits on moved children in the initial tail. One root
+ * allows existing ordinary child parents to change together, with title/body edits on moved children in the initial tail. Two existing nested sibling children under one root have the same initial moved-child text restriction. One root
  * or multiple immutable folders (including existing nested folders) with ordinary children admit
  * title and/or body Markdown edits up to the existing 500-entity snapshot limit.
  * Empty immutable folders admit a sequence-only acknowledgement. All
@@ -203,7 +203,7 @@ export function folderNestedAdoptionTailIds(
   // The only structural command is existing ordinary children moving
   // among existing root folders. All other records are immutable.
   // Any initially moved root-folder child may edit only its Markdown title and/or body.
-  // Nested folders have a separate, deliberately parent-only contract below.
+  // Nested siblings have a separate, two-participant contract below.
   if(!nested&&folders.length>=2&&children.length>0&&children.some(child=>
     previousById.get(child.payload.id)?.payload.parentId!==child.payload.parentId||
     desiredById.get(child.payload.id)?.payload.parentId!==previousById.get(child.payload.id)?.payload.parentId))
@@ -217,12 +217,13 @@ export function folderNestedAdoptionTailIds(
   // Every folder is checked byte-for-byte modulo version; canonical versions stay 1.
   // The structural slice permits up to two ordinary children moving between
   // existing nested sibling folders under one root. maxDepth is currently 2, so
-  // both direct parents must be siblings. No text/geometry/metadata changes,
-  // additions, folder changes or new acknowledged participants.
+  // both direct parents must be siblings. Only initially moved children may
+  // also edit Markdown title/body. No geometry/metadata/additions/folder
+  // changes or new acknowledged participants.
   if(nested&&children.some(child=>
     previousById.get(child.payload.id)?.payload.parentId!==child.payload.parentId||
     desiredById.get(child.payload.id)?.payload.parentId!==previousById.get(child.payload.id)?.payload.parentId)){
-    const withoutParent=(payload:Payload)=>{const copy:Payload=normalize(payload);delete copy.parentId;return copy}
+    const withoutParentText=(payload:Payload)=>{const copy:Payload=stripText(payload);delete copy.parentId;return copy}
     const participantIds=new Set<string>()
     const hasAcknowledgedParticipant=children.some(child=>(previousById.get(child.payload.id)?.version??0)>1)
     let commonRoot:string|undefined
@@ -233,9 +234,14 @@ export function folderNestedAdoptionTailIds(
         (style(row.payload).groupIds===undefined||Array.isArray(style(row.payload).groupIds)&&(style(row.payload).groupIds as unknown[]).length===0)&&
         typeof object(row.payload.content).markdown==="string"&&String(object(row.payload.content).markdown).length<=16000&&validLabel(row.payload))||
         !Number.isSafeInteger(base.version)||base.version<1||base.version>=Number.MAX_SAFE_INTEGER||base.payload.version!==base.version||
-        stable(withoutParent(child.payload))!==stable(withoutParent(base.payload))||
-        stable(withoutParent(base.payload))!==stable(withoutParent(next.payload)))return invalid()
-      if(base.version===1&&child.payload.parentId!==base.payload.parentId)return invalid()
+        !validTitleChange(child.payload,base.payload,next.payload)||
+        stable(withoutParentText(child.payload))!==stable(withoutParentText(base.payload))||
+        stable(withoutParentText(base.payload))!==stable(withoutParentText(next.payload)))return invalid()
+      const firstBody=object(child.payload.content).markdown,oldBody=object(base.payload.content).markdown,body=object(next.payload.content).markdown
+      if(base.version===1&&(child.payload.parentId!==base.payload.parentId||firstBody!==oldBody||
+        labelMarkdown(child.payload)!==labelMarkdown(base.payload)))return invalid()
+      const textChanged=oldBody!==body||labelMarkdown(base.payload)!==labelMarkdown(next.payload)
+      if(textChanged&&(hasAcknowledgedParticipant||base.payload.parentId===next.payload.parentId))return invalid()
       if(base.version>1||child.payload.parentId!==base.payload.parentId||base.payload.parentId!==next.payload.parentId){
         const parents=[child,base,next].map(row=>byFolder.get(row.payload.parentId))
         const root=parents[0]?.payload.parentId
