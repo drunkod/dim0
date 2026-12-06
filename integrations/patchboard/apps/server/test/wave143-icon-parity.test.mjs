@@ -1,0 +1,72 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {mkdtemp,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {createJazz,sqlite} from "jazz-tools/backend";
+import {app} from "@patchboard/jazz-schema";
+import permissions from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
+import {createCanvasArtifact,writeArtifactInput} from "../src/canvas-artifact.ts";
+import {createCanvasFolder,createTypedCanvasNote} from "../src/canvas-note-create.ts";
+import {formatCanvasEntity,formatCanvasInput} from "../src/canvas-format.ts";
+import {CanvasPermissionDenied,CanvasConflict,CanvasInvalid,createCanvasEntity,updateCanvasEntity,getCanvasEntity,listCanvasEntities} from "../src/canvas-entity-service.ts";
+import {CanvasPatchRequestConflict} from "../src/canvas-versioned-patch.ts";
+
+process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
+test("typed Iconify creation and receipt-backed glyph editing match the canonical raw outcome",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"wave143-icon-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  let server=await open();
+  const board=randomUUID(),other=randomUUID(),owner=randomUUID(),viewer=randomUUID(),outsider=randomUUID(),id=randomUUID(),rawId=randomUUID();
+  const command={id,title:"Icon",artifact:{type:"icon",icon_name:"lucide:home",position:{x:10,y:15},size:{width:220,height:220},color:"#123456"}};
+  const get=(db,entityId=id,actor=viewer)=>getCanvasEntity(db,board,actor,entityId);
+  try{
+    let db=server.db;
+    for(const key of [board,other])await db.insert(app.boards,{title:"Icon parity",ownerId:owner},{id:key}).wait({tier:"global"});
+    await db.insert(app.boardMembers,{boardId:board,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    for(const icon_name of ["https://example.test/x.svg","lucide:../../secret","<svg>", "lucide:home?x=1","lucide:home/next", "x".repeat(129)])
+      assert.equal(writeArtifactInput.safeParse({...command,artifact:{...command.artifact,icon_name}}).success,false);
+    assert.equal(writeArtifactInput.safeParse({...command,artifact:{...command.artifact,svg:"<svg/>"}}).success,false);
+    const folder=await createCanvasFolder(db,board,owner,{id:randomUUID(),title:"Icons",x:0,y:0});
+    const foreign=await createCanvasFolder(db,other,owner,{id:randomUUID(),title:"Other",x:0,y:0});
+    await assert.rejects(()=>createCanvasArtifact(db,board,viewer,command),CanvasPermissionDenied);
+    await assert.rejects(()=>createCanvasArtifact(db,board,owner,{...command,parent_id:foreign.id}),CanvasPermissionDenied);
+    const typed=await createCanvasArtifact(db,board,owner,{...command,parent_id:folder.id});
+    assert.equal(typed.version,1);assert.equal(typed.payload.style.type,"icon");
+    assert.equal(typed.payload.style.textColor,"#123456");
+    assert.deepEqual(typed.payload.properties.iconData,{type:"icon",icon:{type:"icon",icon:"lucide:home"}});
+    assert.deepEqual(typed.payload.properties.nodeSize.size,command.artifact.size);
+    assert.equal(typed.payload.parentId,folder.id);
+    assert.equal(Object.hasOwn(typed.payload,"src"),false);
+    assert.deepEqual(await get(db),typed);
+    // Compare the exact existing raw record shape, not an alternative store.
+    const raw=await createCanvasEntity(db,{boardId:board,actorId:owner,kind:"node",payload:{...typed.payload,id:rawId}});
+    const nextIcon={type:"icon",icon:{type:"icon",icon:"lucide:star"}};
+    const rawNext=await updateCanvasEntity(db,{boardId:board,actorId:owner,id:rawId,expectedVersion:1,payload:{...raw.payload,properties:{...raw.payload.properties,iconData:nextIcon}}});
+    const edit={entity_id:id,expected_version:1,request_id:randomUUID(),patch:{icon_name:"lucide:star"}};
+    assert.equal(formatCanvasInput.safeParse({...edit,patch:{icon_name:"https://bad.test"}}).success,false);
+    const run=(input,actor=owner)=>formatCanvasEntity(db,board,actor,input);
+    const before=await listCanvasEntities(db,board,owner);
+    await assert.rejects(()=>run(edit,viewer),CanvasPermissionDenied);
+    await assert.rejects(()=>run({...edit,entity_id:foreign.id}),CanvasPermissionDenied);
+    await assert.rejects(()=>run({...edit,entity_id:folder.id}),CanvasInvalid);
+    await assert.rejects(()=>createCanvasArtifact(db,board,owner,command),CanvasConflict);
+    assert.deepEqual(await listCanvasEntities(db,board,owner),before);
+    const receipt=await run(edit);
+    const next=await get(db);
+    assert.deepEqual(next.payload,{...typed.payload,version:2,properties:{...typed.payload.properties,iconData:nextIcon}});
+    assert.deepEqual(rawNext.payload.properties.iconData,next.payload.properties.iconData);
+    assert.deepEqual(await run(edit),{...receipt,replayed:true});
+    await assert.rejects(()=>run({...edit,request_id:randomUUID()}),CanvasConflict);
+    await assert.rejects(()=>run({...edit,patch:{icon_name:"lucide:circle"}}),CanvasPatchRequestConflict);
+    await assert.rejects(()=>get(db,id,outsider),CanvasPermissionDenied);
+    const note=await createTypedCanvasNote(db,board,owner,{id:randomUUID(),title:"Not an icon",markdown:"Keep",x:0,y:0});
+    await assert.rejects(()=>run({...edit,entity_id:note.id,request_id:randomUUID()}),CanvasInvalid);
+    assert.deepEqual(await get(db,note.id),note);
+    await server.close();server=await open();db=server.db;
+    assert.deepEqual(await get(db),next);
+    assert.deepEqual(await run(edit),{...receipt,replayed:true});
+    console.log("WAVE143_TYPED_ICON_SERVICE_PASS",JSON.stringify({create:true,edit:true,rawOutcome:true,readback:true,replay:true,staleDenied:true,changedRequestDenied:true,viewerDenied:true,foreignDenied:true,nonIconDenied:true,restart:true}));
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
+});

@@ -1,7 +1,7 @@
 import { readJazzAppletState, writeJazzAppletState } from "@/features/applet/render/jazz-applet-state-client"
 import { z } from "zod"
 import { getJazzBoardTitle, renameJazzBoardTitle, announceJazzBoardTitleChanged } from "@/features/board/jazz/jazz-board-title"
-import {writeArtifactInput,connectorAnchorsInput,imageReferenceInput,inkStrokeInput} from "./artifact-tool-schemas"
+import {writeArtifactInput,connectorAnchorsInput,imageReferenceInput,inkStrokeInput,iconNameInput} from "./artifact-tool-schemas"
 import { defineTool } from "../engine/types"
 import { jazzAnswerDiagramToolSchema, jazzAnswerDiagramCommandSchema, createJazzAnswerDiagram, createJazzArtifact, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, createJazzSheetChild, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, deleteJazzSheetSubtree, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, jazzCanvasPageQuery, searchJazzCanvasNotes, patchJazzCanvasMarkdown, restoreJazzLatestNoteRevision } from "@/features/board/jazz/jazz-canvas-api"
 
@@ -36,7 +36,7 @@ export const canvasFormatPatch=z.object({
   shape_type:z.enum(["rectangle","ellipse","diamond","soft-diamond","tag","layered-circle","layered-rectangle","thought-cloud","capsule","layered-diamond"]).optional(),
   z_index:z.number().int().safe().optional(),pinned:z.boolean().optional(),
   link_label:z.string().max(2000).optional(),slide_name:z.string().max(2000).optional(),
-  image_reference:imageReferenceInput.optional(),ink_stroke:inkStrokeInput.optional(),connector_anchors:connectorAnchorsInput.optional(),
+  image_reference:imageReferenceInput.optional(),icon_name:iconNameInput.optional(),ink_stroke:inkStrokeInput.optional(),connector_anchors:connectorAnchorsInput.optional(),
   endpoints:z.object({source_id:entityId,target_id:entityId}).strict().optional(),
 }).strict().refine(value=>Object.keys(value).length>0,"Provide at least one formatting field");
 export const formatCanvasInput=z.object({
@@ -44,6 +44,12 @@ export const formatCanvasInput=z.object({
   request_id:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),patch:canvasFormatPatch,
 }).strict();
 
+
+const artifactDomainErrors=new Set(["BOARD_ACCESS_DENIED","INVALID_ENTITY","VERSION_CONFLICT","REQUEST_ID_CONFLICT","COMMIT_OUTCOME_UNKNOWN: retry same request_id"])
+function artifactFailure(error:unknown){
+  if(error instanceof JazzCanvasApiError&&error.code&&artifactDomainErrors.has(error.code))return {error:error.code}
+  throw error
+}
 
 /** Bind the turn to one verified board/layer. Every write awaits a server commit. */
 export function jazzBoardTools(boardId: string, rootId: string | null, writable: boolean, checkScope: () => void) {
@@ -181,11 +187,11 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name:"format_canvas_entity",
-      description:"Versioned node position, size, z-index, pinning, slide name, visual style and shape_type (ordinary drawn shapes only); or connector label, visual style and same-folder endpoints. Preserves content, groups and state. Read current version, use stable request_id, Use endpoints for node centers or connector_anchors for free points/local offsets/control point; image_reference replaces an image reference, ink_stroke replaces normalized ink geometry.",
+      description:"Versioned node position, size, z-index, pinning, slide name, visual style and shape_type (ordinary drawn shapes only); or connector label, visual style and same-folder endpoints. Preserves content, groups and state. Read current version, use stable request_id, Use endpoints for node centers or connector_anchors for free points/local offsets/control point; image_reference replaces an image reference, icon_name replaces an Iconify glyph on an icon node, ink_stroke replaces normalized ink geometry.",
       parameters:formatCanvasInput,
       run:async input=>{
         checkScope()
-        return formatJazzCanvasEntity(boardId,input)
+        try{return await formatJazzCanvasEntity(boardId,input)}catch(error){return artifactFailure(error)}
       },
     }),
     defineTool({
@@ -243,11 +249,11 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name:"write_canvas_artifact",
-      description:"Create an image reference or pressure-aware ink node with a fresh UUID and title. Supply approved HTTPS or small raster data URL; no upload or server fetch. Ink accepts world samples and stroke size. Omit parent_id for the working folder. Read UUID before retrying uncertain creation.",
+      description:"Create an image reference, Iconify icon, or pressure-aware ink node with a fresh UUID and title. Images accept approved HTTPS or small raster data URL; icons accept a collection:name reference, position, size and optional color. No upload or server fetch. Ink accepts world samples and stroke size. Omit parent_id for the working folder. Read UUID before retrying uncertain creation.",
       parameters:writeArtifactInput,
       run:async({parent_id,...input})=>{
         checkScope()
-        return createJazzArtifact(boardId,{...input,parent_id:parent_id===undefined?workingFolder:parent_id})
+        try{return await createJazzArtifact(boardId,{...input,parent_id:parent_id===undefined?workingFolder:parent_id})}catch(error){return artifactFailure(error)}
       },
     }),
     defineTool({

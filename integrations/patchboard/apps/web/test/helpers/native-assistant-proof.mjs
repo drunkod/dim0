@@ -856,11 +856,17 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   assert.equal(formatTurn,5)
   console.log("NATIVE_FORMAT_PARITY_PASS",JSON.stringify({boardDiscoveryMapped:true,slideFrame:true,slideVersion:2,version:3,exactReadback:true,replay:true,staleDenied:true,unrelatedContentPreserved:true}))
   const pixel="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jDKsAAAAASUVORK5CYII="
-  const imageId=randomUUID(),inkId=randomUUID(),anchorId=randomUUID()
+  const imageId=randomUUID(),inkId=randomUUID(),anchorId=randomUUID(),iconId=randomUUID()
+  // Controlled Iconify transport, not a model or network dependency.
+  const iconRoute="https://api.iconify.design/lucide/*.svg";
+  const iconHandler=route=>route.fulfill({contentType:"image/svg+xml",body:route.request().url().endsWith("/home.svg")?'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 12 L12 2 L22 12 V22 H2 Z"/></svg>':'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>'});
+  await page.route(iconRoute,iconHandler);await viewer.page.route(iconRoute,iconHandler);
   const stroke={samples:[{x:2100,y:1800,pressure:0.4},{x:2140,y:1840,pressure:0.8},{x:2180,y:1800,pressure:0.6}],size:5}
   const artifactCases=[
     {label:"Image",id:imageId,tool:"write_canvas_artifact",args:{id:imageId,title:"Image parity",artifact:{type:"image",image:{url:pixel,caption:"Before"},position:{x:1900,y:1800},size:{width:120,height:120}}},
       patch:{image_reference:{url:pixel,caption:"After"}},check:(record)=>assert.equal(record.payload.properties.imageUrl.image.caption,"After")},
+    {label:"Icon",id:iconId,tool:"write_canvas_artifact",args:{id:iconId,title:"Icon parity",artifact:{type:"icon",icon_name:"lucide:home",position:{x:1880,y:1500},size:{width:220,height:220},color:"#123456"}},
+      patch:{icon_name:"lucide:star"},check:(record)=>{assert.equal(record.payload.style.type,"icon");assert.equal(record.payload.style.textColor,"#123456");assert.deepEqual(record.payload.properties.iconData,{type:"icon",icon:{type:"icon",icon:"lucide:star"}});assert.deepEqual(record.payload.properties.nodeSize.size,{width:220,height:220})}},
     {label:"Ink",id:inkId,tool:"write_canvas_artifact",args:{id:inkId,title:"Ink parity",artifact:{type:"ink",stroke,stroke_color:"#2468ac"}},
       patch:{ink_stroke:{...stroke,size:8}},check:(record)=>assert.equal(record.payload.properties.inkData.size,8)},
     {label:"Anchor",id:anchorId,tool:"link_notes",args:{id:anchorId,label:"Anchor parity",anchors:{source:{world_point:{x:2000,y:1600}},target:{node_id:imageId,local_offset:{x:12,y:15}},control_point:{x:2010,y:1700}}},
@@ -901,7 +907,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
     const independent=await api(viewer.page,"canvas/entity?board_id="+board+"&entity_id="+entry.id)
     assert.equal(independent.status,200);assert.deepEqual(independent.body,committed)
   }
-  console.log("NATIVE_ARTIFACT_PARITY_PASS",JSON.stringify({image:true,ink:true,anchors:true,exactReadback:true,independentViewer:true,replay:true,version:2}))
+  console.log("NATIVE_ARTIFACT_PARITY_PASS",JSON.stringify({image:true,icon:true,ink:true,anchors:true,exactReadback:true,independentViewer:true,replay:true,version:2}))
   // Reuse one independently authorized Viewer grant for all three proofs.
   // Dynamic registration is rate limited; no change to production limits.
   const titleReader=await connect(await authorize(viewer,board,"board:read","Independent native parity readback"));

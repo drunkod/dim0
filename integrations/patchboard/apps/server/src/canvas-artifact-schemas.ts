@@ -10,6 +10,7 @@ const imageUrl=z.string().min(1).max(80000).refine(value=>{
   try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password;}
   catch{return false;}
 },"Use a public/approved HTTPS image URL or small raster data URL");
+export const iconNameInput=z.string().max(128).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*:[a-z0-9]+(?:-[a-z0-9]+)*$/);
 export const imageReferenceInput=z.object({
   url:imageUrl,caption:z.string().max(2000).nullable().optional(),
 }).strict();
@@ -29,6 +30,7 @@ export const writeArtifactInput=z.object({
   id,title:z.string().max(2000),parent_id:id.nullable().optional(),
   artifact:z.discriminatedUnion("type",[
     z.object({type:z.literal("image"),image:imageReferenceInput,position:point,size}).strict(),
+    z.object({type:z.literal("icon"),icon_name:iconNameInput,position:point,size,color:color.optional()}).strict(),
     z.object({type:z.literal("ink"),stroke:inkStrokeInput,stroke_color:color.optional(),opacity:z.number().min(0).max(100).optional()}).strict(),
   ]),
 }).strict();

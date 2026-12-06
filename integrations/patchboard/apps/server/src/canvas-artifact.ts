@@ -47,10 +47,14 @@ export function flattenCanvasAnchor(input:z.infer<typeof connectorAnchorInput>){
 export function createCanvasArtifact(db:Db,boardId:string,actorId:string,raw:z.infer<typeof writeArtifactInput>,
   options:{beforeWriteSubmit?:()=>void}={}){
   const {id,title,parent_id,artifact}=writeArtifactInput.parse(raw);
-  const template=structuredClone(templates[artifact.type]);
+  // Native icon defaults match image defaults except the semantic style type.
+  const template=structuredClone(templates[artifact.type==="icon"?"image":artifact.type]);
   const properties=artifact.type==="image"?{
     nodePosition:{type:"position",position:artifact.position},nodeSize:{type:"size",size:artifact.size},
     imageUrl:imageProperty(artifact.image),
+  }:artifact.type==="icon"?{
+    nodePosition:{type:"position",position:artifact.position},nodeSize:{type:"size",size:artifact.size},
+    iconData:{type:"icon",icon:{type:"icon",icon:artifact.icon_name}},
   }:inkProperties(artifact.stroke);
   const {width,height}=properties.nodeSize.size;
   const payload:CanvasPayload={...template,id,graphUid:boardId,createdAt:new Date().toISOString(),
@@ -61,7 +65,7 @@ export function createCanvasArtifact(db:Db,boardId:string,actorId:string,raw:z.i
     style:{...template.style,...(artifact.type==="ink"?{
       ...(artifact.stroke_color!==undefined?{strokeColor:artifact.stroke_color}:{}),
       ...(artifact.opacity!==undefined?{opacity:artifact.opacity}:{}),
-    }:{})},
+    }:artifact.type==="icon"?{type:"icon",...(artifact.color!==undefined?{textColor:artifact.color}:{})}:{})},
     ...(parent_id?{parentId:parent_id}:{}),
   };
   return createCanvasEntity(db,{boardId,actorId,kind:"node",payload,...options});

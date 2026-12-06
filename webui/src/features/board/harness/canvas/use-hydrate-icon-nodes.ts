@@ -1,53 +1,23 @@
 import { useEffect } from "react"
-import {
-  type CanvasStore,
-  type Node,
-  type NodeId,
-  type Op,
-} from "@canvas-harness/core"
+import { type CanvasStore, type Node, type NodeId, type Op } from "@canvas-harness/core"
 import { makeBatch } from "@/features/board/harness/make-batch"
 import { fetchIconSvg } from "./use-add-icon"
-
 
 type IconNodeData = {
   src?: string
   alt?: string
-  properties?: {
-    iconData?: {
-      icon?: {
-        type?: "icon" | "emoji"
-        icon?: string
-        emoji?: string
-      }
-    }
-  }
+  properties?: { iconData?: { icon?: { type?: "icon" | "emoji"; icon?: string; emoji?: string } } }
 }
 
-
-/**
- * Read the Iconify name from an icon-type Node. We don't persist the
- * raw SVG markup on save (`node-to-note.ts` strips it), so on reload
- * the node arrives with `data.properties.iconData.icon.icon` but no
- * `data.src` — this picks the Iconify name out.
- */
 const iconNameOf = (node: Node): string | null => {
   if (node.type !== "icon") return null
-  const data = node.data as IconNodeData | undefined
-  if (!data) return null
-  if (data.src) return null
-  const icon = data.properties?.iconData?.icon
-  if (!icon || icon.type !== "icon" || !icon.icon) return null
-  return icon.icon
+  const icon = (node.data as IconNodeData | undefined)?.properties?.iconData?.icon
+  return icon?.type === "icon" && icon.icon ? icon.icon : null
 }
 
-
-/**
- * On board hydrate, scans for icon-type Nodes that arrived without
- * `data.src` (the SVG markup paintIconNode needs) and re-fetches the
- * Iconify SVG for each. Applied as a `remote`-origin batch so the
- * debounced save loop skips it — the SVG stays client-side, the
- * server only stores the Iconify name.
- */
+/** Resolve persisted Iconify names after initial hydration and canonical scene
+ * changes. SVG markup is a client-only cache; never write it back to Jazz.
+ * A later name, deletion or scope change invalidates outstanding fetches. */
 export const useHydrateIconNodes = (
   store: CanvasStore,
   boardId: string | null,
@@ -57,50 +27,60 @@ export const useHydrateIconNodes = (
   useEffect(() => {
     if (!ready || !boardId) return
     let cancelled = false
+    let queued = false
+    const requests = new Map<string, Promise<string | null>>()
+    const failed = new Set<string>()
+    const pending = new Map<NodeId, string>()
 
-    const run = async (): Promise<void> => {
-      const targets: { id: NodeId; iconName: string; node: Node }[] = []
-      for (const node of store.getAllNodes()) {
-        const iconName = iconNameOf(node)
-        if (iconName) targets.push({ id: node.id, iconName, node })
-      }
-      if (targets.length === 0) return
-
-      const results = await Promise.all(
-        targets.map(async (t) => {
-          const svg = await fetchIconSvg(t.iconName)
-          return { ...t, svg }
-        }),
-      )
+    const scan = (): void => {
+      queued = false
       if (cancelled) return
-
-      const ops: Op[] = []
-      for (const r of results) {
-        if (!r.svg) continue
-        const fresh = store.getNode(r.id)
-        if (!fresh) continue
-        const prev = fresh
-        const nextData = {
-          ...(fresh.data as object),
-          src: r.svg,
-          alt: r.iconName,
+      const clear: Op[] = []
+      const live = new Set<NodeId>()
+      for (const node of store.getAllNodes()) {
+        const name = iconNameOf(node)
+        if (!name) continue
+        live.add(node.id)
+        const data = node.data as IconNodeData
+        if (data.src && data.alt === name) continue
+        // Never paint a cached SVG for a different canonical name.
+        if (data.src) {
+          const rest = {...data}
+          delete rest.src
+          delete rest.alt
+          clear.push({type:"node.update",id:node.id,patch:{data:rest} as Partial<Node>,prev:node})
         }
-        ops.push({
-          type: "node.update",
-          id: r.id,
-          patch: { data: nextData } as Partial<Node>,
-          prev,
+        if (pending.get(node.id) === name || failed.has(name)) continue
+        pending.set(node.id, name)
+        let request = requests.get(name)
+        if (!request) {
+          request = fetchIconSvg(name).catch(() => null)
+          requests.set(name, request)
+        }
+        const id = node.id
+        void request.then(svg => {
+          if (cancelled || pending.get(id) !== name) return
+          pending.delete(id)
+          if (!svg) { failed.add(name); return }
+          const fresh = store.getNode(id)
+          if (!fresh || iconNameOf(fresh) !== name) return
+          const latest = fresh.data as IconNodeData
+          if (latest.src && latest.alt === name) return
+          store.applyBatch(makeBatch(store, "remote", [{
+            type:"node.update",id,patch:{data:{...latest,src:svg,alt:name}} as Partial<Node>,prev:fresh,
+          }]))
         })
       }
-      if (ops.length === 0) return
-
-      store.applyBatch(makeBatch(store, "remote", ops))
+      for (const id of pending.keys()) if (!live.has(id)) pending.delete(id)
+      if (clear.length) store.applyBatch(makeBatch(store, "remote", clear))
     }
-
-    void run()
-
-    return () => {
-      cancelled = true
+    const schedule = (): void => {
+      if (queued || cancelled) return
+      queued = true
+      queueMicrotask(scan)
     }
+    const unsubscribe = store.subscribe("change", schedule)
+    schedule()
+    return () => { cancelled = true; unsubscribe(); pending.clear() }
   }, [store, boardId, rootId, ready])
 }

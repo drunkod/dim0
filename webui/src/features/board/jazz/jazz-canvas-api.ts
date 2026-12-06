@@ -96,6 +96,15 @@ async function jsonRequest<T>(
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { error?: string; detail?:string } | null
     const code = body?.error
+    // Typed artifact/format tools need the same precise domain outcomes as MCP.
+    if(operation==="create artifact"||operation==="format entity"){
+      const mapped=code==="Canvas access denied"&&response.status===403?"BOARD_ACCESS_DENIED":
+        code==="Invalid canvas payload"&&response.status===400?"INVALID_ENTITY":
+        code==="Canvas version conflict"&&response.status===409?"VERSION_CONFLICT":
+        code==="Request ID conflict"&&response.status===409?"REQUEST_ID_CONFLICT":
+        code==="Commit outcome unknown"&&response.status===503?"COMMIT_OUTCOME_UNKNOWN: retry same request_id":undefined
+      if(mapped)throw new JazzCanvasApiError(response.status,operation,mapped)
+    }
     if (code === "NOTE_REVISION_NOT_FOUND" || code === "DOCUMENT_LIMIT_REACHED" || code === "APPLET_LIMIT_REACHED" || code === "MINI_APP_LIMIT_REACHED" || code === "CODE_SANDBOX_LIMIT_REACHED") throw new JazzCanvasApiError(response.status, operation, code)
     if(code==="APPLET_SOURCE_INVALID")throw new JazzCanvasApiError(response.status,operation,code,typeof body?.detail==="string"?body.detail.slice(0,600):undefined)
     // Surface only documented domain errors, never arbitrary server content.
@@ -310,7 +319,7 @@ export function moveJazzCanvasEntities(boardId: string, input: {
   return jsonRequest("move entities", "/move", { method: "POST", data: { board_id: boardId, ...input } })
 }
 
-/** Create a canonical image or ink node. */
+/** Create a canonical image, icon or ink node. */
 export function createJazzArtifact(boardId:string,input:z.infer<typeof writeArtifactInput>):Promise<JazzCanvasRecord>{
   return jsonRequest("create artifact","/create-artifact",{method:"POST",data:{board_id:boardId,...input}})
 }

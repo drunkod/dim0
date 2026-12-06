@@ -453,7 +453,7 @@ async function executePrivateMcp(
   }));
 
   if(canWrite())mcpServer.registerTool("format_canvas_entity",{
-    description:"Versioned node position, size, z-index, pinning, slide name, visual style and shape_type (ordinary drawn shapes only); or connector label, visual style and same-folder endpoints. Preserves unrelated payload, group, content and runtime state. Read the current entity first; supply stable request_id. Use endpoints for node centers or connector_anchors for free points/local offsets/control point; image_reference replaces an image reference, ink_stroke replaces normalized ink geometry.",
+    description:"Versioned node position, size, z-index, pinning, slide name, visual style and shape_type (ordinary drawn shapes only); or connector label, visual style and same-folder endpoints. Preserves unrelated payload, group, content and runtime state. Read the current entity first; supply stable request_id. Use endpoints for node centers or connector_anchors for free points/local offsets/control point; image_reference replaces an image reference, icon_name replaces an Iconify glyph on an icon node, ink_stroke replaces normalized ink geometry.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:formatCanvasInput.extend({board_id:boardId}),
   },async({board_id,...input})=>withWriteLease(async()=>{
@@ -501,7 +501,7 @@ async function executePrivateMcp(
   }));
 
   if(canWrite())mcpServer.registerTool("write_canvas_artifact",{
-    description:"Create an image reference or pressure-aware ink node with a fresh UUID, title and optional parent folder. Use approved HTTPS or small raster data URL; no upload or server fetch. Ink accepts world samples and stroke size. Read the UUID before retrying an uncertain creation.",
+    description:"Create an image reference, Iconify icon, or pressure-aware ink node with a fresh UUID, title and optional parent folder. Use approved HTTPS or small raster data URL for images; icons accept a collection:name reference, position, size and optional color. No upload or server fetch. Ink accepts world samples and stroke size. Read the UUID before retrying an uncertain creation.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:writeArtifactInput.extend({board_id:boardId}),
   },async({board_id,...input})=>withWriteLease(async()=>{

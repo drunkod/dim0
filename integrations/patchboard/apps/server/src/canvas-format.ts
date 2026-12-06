@@ -2,7 +2,7 @@ import {z} from "zod";
 import type {Db,JsonValue} from "jazz-tools";
 import {canvasEntityIdPattern,jazzCanvasStorageId,CanvasInvalid,CanvasPermissionDenied,type CanvasPayload,type CanvasEntity} from "./canvas-entity-service.ts";
 import {canvasBatchIdentity,canonicalBatchTargets,batchEntityMetadata,executeCanvasBatch} from "./canvas-batch-command.ts";
-import {connectorAnchorsInput,imageReferenceInput,inkStrokeInput} from "./canvas-artifact-schemas.ts";
+import {connectorAnchorsInput,imageReferenceInput,inkStrokeInput,iconNameInput} from "./canvas-artifact-schemas.ts";
 import {flattenCanvasAnchor,imageProperty,inkProperties} from "./canvas-artifact.ts";
 const entityId=z.string().regex(canvasEntityIdPattern);
 const color=z.string().regex(/^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i);
@@ -32,7 +32,7 @@ export const canvasFormatPatch=z.object({
   position:point.optional(),size:size.optional(),style:formatStyle.optional(),shape_type:z.enum(ordinaryShapeTypes).optional(),
   z_index:z.number().int().safe().optional(),pinned:z.boolean().optional(),
   link_label:z.string().max(2000).optional(),slide_name:z.string().max(2000).optional(),
-  image_reference:imageReferenceInput.optional(),ink_stroke:inkStrokeInput.optional(),connector_anchors:connectorAnchorsInput.optional(),
+  image_reference:imageReferenceInput.optional(),icon_name:iconNameInput.optional(),ink_stroke:inkStrokeInput.optional(),connector_anchors:connectorAnchorsInput.optional(),
   endpoints:z.object({source_id:entityId,target_id:entityId}).strict().optional(),
 }).strict().refine(value=>Object.keys(value).length>0,"Provide at least one formatting field");
 export const formatCanvasInput=z.object({
@@ -61,6 +61,7 @@ function planFormat(rows:ReadonlyMap<string,CanvasEntity>,selected:CanvasEntity[
   if(patch.slide_name!==undefined&&(isLink||obj(old.style).type!=="slide"))throw new CanvasInvalid("Slide name applies only to slide frames");
   if(patch.endpoints&&patch.connector_anchors)throw new CanvasInvalid("Choose endpoints or connector_anchors, not both");
   if(patch.image_reference&&(isLink||obj(old.style).type!=="image"))throw new CanvasInvalid("Image reference applies only to image nodes");
+  if(patch.icon_name!==undefined&&(isLink||old.type!=="note"||obj(old.style).type!=="icon"))throw new CanvasInvalid("Icon name applies only to icon nodes");
   if(patch.ink_stroke&&(isLink||obj(old.style).type!=="ink"||patch.position||patch.size))throw new CanvasInvalid("Ink stroke applies only to ink nodes and determines position and size");
   if(patch.shape_type!==undefined){
     const from=obj(old.style).type;
@@ -77,6 +78,7 @@ function planFormat(rows:ReadonlyMap<string,CanvasEntity>,selected:CanvasEntity[
   }
   const properties={...obj(old.properties)};
   if(patch.image_reference)properties.imageUrl=imageProperty(patch.image_reference,properties.imageUrl);
+  if(patch.icon_name!==undefined)properties.iconData={type:"icon",icon:{type:"icon",icon:patch.icon_name}};
   if(patch.ink_stroke){
     const geometry=inkProperties(patch.ink_stroke);
     Object.assign(properties,geometry);
@@ -117,7 +119,7 @@ function planFormat(rows:ReadonlyMap<string,CanvasEntity>,selected:CanvasEntity[
     if(target.id!==old.target){next.target=target.id;delete properties.endPoint;}
     if(next.source!==old.source||next.target!==old.target)properties.edgeControlPoint={type:"position"};
   }
-  if(patch.position||patch.size||patch.z_index!==undefined||patch.pinned!==undefined||patch.endpoints||patch.slide_name!==undefined||patch.image_reference||patch.ink_stroke||patch.connector_anchors)
+  if(patch.position||patch.size||patch.z_index!==undefined||patch.pinned!==undefined||patch.endpoints||patch.slide_name!==undefined||patch.image_reference||patch.icon_name!==undefined||patch.ink_stroke||patch.connector_anchors)
     next.properties=properties;
   const payloads=new Map<string,CanvasPayload>();
   if(JSON.stringify(next)!==JSON.stringify(old))payloads.set(jazzCanvasStorageId(entity.id),next);
