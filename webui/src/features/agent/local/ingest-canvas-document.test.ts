@@ -14,7 +14,8 @@ import { BoardPersistence } from "@/features/board/persist/local/board-persisten
 import { setBoardPersistenceRef } from "@/features/board/persist/local/board-persistence-ref"
 import { IndexedDbEngine } from "@/features/board/persist/local/indexeddb-engine"
 import type { Collection,StorageEngine,Txn } from "@/features/board/persist/local/engine"
-import { jazzAdoptionPayload } from "@/features/board/jazz/jazz-board-adoption"
+import { jazzAdoptionPayload,reconcileCapturedJazzBoardTail,type JazzAdoptionCommand,type JazzAdoptionReconcileJournal,type JazzBoardReconcileDependencies } from "@/features/board/jazz/jazz-board-adoption"
+import {adoptionSnapshotHash,expectedAdoptionTail} from "@/features/board/jazz/promote-local-jazz-board"
 import { ingestDocument } from "./ingest-doc"
 import {DocChunkIndex} from "@/features/board/search/doc-index"
 import {rebuildDocIndex} from "@/features/board/search/use-doc-index"
@@ -314,6 +315,52 @@ it("Wave121 actual IndexedDB reopen captures nested PDF and rejects a stale page
     expect((await local.docs.chunksForBoard(f.board.id)).find(row=>row.chunkId===pageTwo.chunkId)?.text).toBe("Independent late edit")
     await reopened.put("chunks",pageTwo)
     await expect(local.boards.markJazzAdopted(f.board.id,opts)).resolves.toMatchObject({kind:"synced"})
+    p.close()
+  }finally{reopened.close()}
+})
+
+it("Wave122 IndexedDB freezes a nested body tail, exact retry survives reopen and a later edit defeats stale registry cutover",async()=>{
+  const name="nested-pdf-body-"+crypto.randomUUID(),engine=await IndexedDbEngine.open(name),f=await prepare(engine)
+  const folder=createDefaultNote({boardId:f.board.id,nodeType:"folder"});f.store.addNode(noteToNode(folder))
+  const child=createDefaultNote({boardId:f.board.id,nodeType:"rectangle"});child.parentId=folder.id;child.content={markdown:"original body"}
+  f.store.addNode(noteToNode(child));await f.p.flush()
+  useBoardAppStore.getState().setBoardScope({boardId:f.board.id,rootId:folder.id})
+  const pdf=await ingestCanvasDocument({...f.input,rootId:folder.id,title:"Nested.pdf",markdown:"first page\n\nsecond page",pages:2,page_markdown:["first page","second page"]})
+  const first=await f.p.captureForAdoption()
+  const initial:JazzAdoptionCommand={boardId:f.board.id,actorId:"acct",title:f.board.title,capturedSeq:first.seq,requestId:"initial",entities:jazzAdoptionPayload(first.content,f.board.id,first.documents),documents:first.documents}
+  const previous=expectedAdoptionTail([],initial.entities)
+  f.store.updateNode(asNodeId(child.id),{content:"edited while acknowledgement held"});await f.p.flush()
+  const frozen=await f.p.captureForAdoption()
+  const sent:JazzAdoptionReconcileJournal["command"][]=[]
+  const deps=(e:StorageEngine,p:BoardPersistence):JazzBoardReconcileDependencies=>({
+    boardId:f.board.id,actorId:"acct",hasExclusiveWriterFence:()=>true,withWriterFence:async run=>run(),flushPersistence:()=>p.flush(),capture:()=>p.captureForAdoption(),
+    initial,previousCapturedSeq:first.seq,previous,requestId:()=>"frozen-tail",
+    loadReconcileJournal:async()=> (await e.get<{pending:JazzAdoptionReconcileJournal}>("sync_meta",f.board.id))?.pending,
+    saveReconcileJournal:async pending=>{await e.put("sync_meta",{boardId:f.board.id,syncedSeq:0,pending})},
+    sendReconcile:async command=>{sent.push(structuredClone(command));if(sent.length===1)throw Error("response lost");return {receiptId:"receipt",capturedSeq:command.capturedSeq,replayed:true,snapshotHash:await adoptionSnapshotHash(expectedAdoptionTail(previous,command.entities))}},
+  })
+  expect((await reconcileCapturedJazzBoardTail(deps(engine,f.p))).status).toBe("failed")
+  expect(sent[0].entities.find(row=>row.payload.id===child.id)?.payload.content).toEqual({markdown:"edited while acknowledgement held"})
+  expect(sent[0].initial.documents).toEqual(first.documents)
+  f.store.updateNode(asNodeId(child.id),{content:"newer saved body"});await f.p.flush()
+  f.close();engine.close()
+  const reopened=await IndexedDbEngine.open(name)
+  try{
+    const p=new BoardPersistence(f.board.id,{engine:reopened}),local=createLocalStores(reopened)
+    const capture=vi.fn(async()=>{throw Error("Must replay frozen bytes, not recapture")})
+    const after=await p.captureForAdoption()
+    expect(after.seq).toBeGreaterThan(frozen.seq);expect(after.documents).toEqual(first.documents)
+    expect(after.content.nodes.find(row=>row.id===child.id)?.content).toBe("newer saved body")
+    expect((await reconcileCapturedJazzBoardTail({...deps(reopened,p),capture})).status).toBe("reconciled")
+    expect(capture).not.toHaveBeenCalled();expect(sent).toEqual([sent[0],sent[0]])
+    await expect(local.boards.markJazzAdopted(f.board.id,{actorId:"acct",title:f.board.title,expectedSeq:frozen.seq,expectedDocuments:first.documents})).rejects.toThrow(/changed during promotion/)
+    expect(await local.boards.getBoard(f.board.id)).toMatchObject({kind:"local-only"})
+    expect((await p.captureForAdoption()).content.nodes.find(row=>row.id===child.id)?.content).toBe("newer saved body")
+    expect((await local.docs.chunksForBoard(f.board.id)).find(c=>c.page===2)?.chunkId).toBe(pdf.docId+"#1")
+    const acknowledged=expectedAdoptionTail(previous,sent[0].entities)
+    expect(acknowledged.find(row=>row.payload.id===child.id)?.version).toBe(2)
+    const later=expectedAdoptionTail(acknowledged,jazzAdoptionPayload(after.content,f.board.id,after.documents))
+    expect(later.find(row=>row.payload.id===child.id)?.version).toBe(3)
     p.close()
   }finally{reopened.close()}
 })

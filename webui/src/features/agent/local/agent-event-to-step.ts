@@ -33,6 +33,7 @@ const toToolName = (name: string): ToolName => {
   if (name === "code_interpreter") return "code_interpreter"
   if (name === "search_notes") return "memory_search"
   if (name === "fetch") return "fetch"
+  if (name === "preview_link") return "preview_link"
   if (name === "doc_search") return "doc_search"
   return name as ToolName
 }
@@ -87,6 +88,12 @@ const toOutput = (name: string, args: unknown, result: unknown, boardId: string)
     // output so a fetched link surfaces alongside search sources.
     const ann = toUrlAnnotation(result)
     return ann ? { type: "web_search", answer: "", searchResults: [ann] } : JSON.stringify(result)
+  }
+  if (name === "preview_link") {
+    const url=asStr(field(result,"url"))
+    if(!url)return JSON.stringify(result)
+    const title=asStr(field(result,"title")),description=asStr(field(result,"description"))
+    return {type:"web_search",answer:"",searchResults:[{type:"url",url,...(title?{title}:{}),...(description?{content:description}:{})}]}
   }
   if (name === "code_interpreter" && typeof field(result, "ok") === "boolean") {
     const ok = field(result, "ok") === true

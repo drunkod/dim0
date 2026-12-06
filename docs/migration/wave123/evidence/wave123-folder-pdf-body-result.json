@@ -1,0 +1,1988 @@
+{
+  "boardId": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+  "docId": "56bd65723db04c84bc31b81182b2aded",
+  "threadId": "39df6b86-ca43-4176-9cf8-9801c0225527",
+  "parentId": "35301a5d7f2f4c8e87bf514d0982cd17",
+  "expectedParents": {
+    "dd2d1f0ac69c4f4d8fe730088638a644": null,
+    "35301a5d7f2f4c8e87bf514d0982cd17": "dd2d1f0ac69c4f4d8fe730088638a644",
+    "89513ac6c4494d50a021da06f2424691": "35301a5d7f2f4c8e87bf514d0982cd17",
+    "56bd65723db04c84bc31b81182b2aded": "35301a5d7f2f4c8e87bf514d0982cd17"
+  },
+  "localHit": {
+    "chunkId": "56bd65723db04c84bc31b81182b2aded#1",
+    "docId": "56bd65723db04c84bc31b81182b2aded",
+    "docTitle": "Wave115 image-only raster.pdf",
+    "text": "The amber lighthouse is ready.",
+    "page": 2
+  },
+  "canonical": {
+    "parentId": "35301a5d7f2f4c8e87bf514d0982cd17",
+    "expectedParents": {
+      "dd2d1f0ac69c4f4d8fe730088638a644": null,
+      "35301a5d7f2f4c8e87bf514d0982cd17": "dd2d1f0ac69c4f4d8fe730088638a644",
+      "89513ac6c4494d50a021da06f2424691": "35301a5d7f2f4c8e87bf514d0982cd17",
+      "56bd65723db04c84bc31b81182b2aded": "35301a5d7f2f4c8e87bf514d0982cd17"
+    },
+    "nestedHierarchyVerified": true,
+    "readOnlyMcp": true,
+    "independentViewer": true,
+    "reloaded": true,
+    "exactCitation": {
+      "chunkId": "56bd65723db04c84bc31b81182b2aded#1",
+      "docId": "56bd65723db04c84bc31b81182b2aded",
+      "docTitle": "Wave115 image-only raster.pdf",
+      "text": "The amber lighthouse is ready.",
+      "page": 2,
+      "documentVersion": 1,
+      "entityVersion": 1
+    },
+    "pageOneCitation": {
+      "chunkId": "56bd65723db04c84bc31b81182b2aded#0",
+      "docId": "56bd65723db04c84bc31b81182b2aded",
+      "docTitle": "Wave115 image-only raster.pdf",
+      "text": "PAGE ONE DECOY",
+      "page": 1,
+      "documentVersion": 1,
+      "entityVersion": 1
+    },
+    "entityVersion": 1,
+    "documentCount": 1,
+    "boardCount": 1,
+    "noteVersion": 2,
+    "noteBody": "Wave123 edited during Enable Sync",
+    "viewerRestMatchesOwner": true
+  },
+  "first": {
+    "boardId": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+    "actorId": "0ad3237b-a487-4490-9fd1-27fb17b174d0",
+    "title": "Wave123 nested PDF adoption",
+    "requestId": "f257bbb9-bcb0-4d77-9b53-26f259986efc",
+    "capturedSeq": 5,
+    "entities": [
+      {
+        "kind": "node",
+        "payload": {
+          "id": "dd2d1f0ac69c4f4d8fe730088638a644",
+          "type": "note",
+          "version": 1,
+          "createdAt": "2026-12-06T04:43:12.943Z",
+          "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+          "minWidth": 150,
+          "minHeight": 150,
+          "roughSeed": 3370733108,
+          "style": {
+            "type": "folder",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#cbeaf3",
+            "roughness": 0.5,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "center",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 580,
+                "y": 310
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 270,
+                "height": 270
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            }
+          }
+        }
+      },
+      {
+        "kind": "node",
+        "payload": {
+          "id": "35301a5d7f2f4c8e87bf514d0982cd17",
+          "type": "note",
+          "version": 1,
+          "createdAt": "2026-12-06T04:43:13.942Z",
+          "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+          "parentId": "dd2d1f0ac69c4f4d8fe730088638a644",
+          "minWidth": 150,
+          "minHeight": 150,
+          "roughSeed": 4260737302,
+          "style": {
+            "type": "folder",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#cbeaf3",
+            "roughness": 0.5,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "center",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 270,
+                "y": 310
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 250,
+                "height": 270
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            }
+          }
+        }
+      },
+      {
+        "kind": "node",
+        "payload": {
+          "id": "89513ac6c4494d50a021da06f2424691",
+          "type": "note",
+          "version": 1,
+          "createdAt": "2026-12-06T04:43:14.576Z",
+          "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+          "parentId": "35301a5d7f2f4c8e87bf514d0982cd17",
+          "minWidth": 440,
+          "minHeight": 440,
+          "roughSeed": 1354315956,
+          "content": {
+            "markdown": "Wave123 nested ordinary note"
+          },
+          "style": {
+            "type": "sheet",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#00000000",
+            "roughness": 0,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "left",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 580,
+                "y": 310
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 340,
+                "height": 230
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            }
+          }
+        }
+      },
+      {
+        "kind": "node",
+        "payload": {
+          "id": "56bd65723db04c84bc31b81182b2aded",
+          "type": "document",
+          "version": 1,
+          "createdAt": "2026-12-06T04:43:16.557Z",
+          "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+          "parentId": "35301a5d7f2f4c8e87bf514d0982cd17",
+          "minWidth": 320,
+          "minHeight": 180,
+          "roughSeed": 1370982092,
+          "label": {
+            "markdown": "Wave115 image-only raster.pdf"
+          },
+          "content": {
+            "markdown": "Wave115 image-only raster.pdf"
+          },
+          "style": {
+            "type": "rectangle",
+            "angle": 0,
+            "groupIds": [],
+            "fillStyle": "solid",
+            "strokeColor": "#00000000",
+            "strokeWidth": 2,
+            "strokeStyle": "solid",
+            "backgroundColor": "#cbeaf3",
+            "roughness": 0.5,
+            "roundness": 0,
+            "opacity": 100,
+            "fontFamily": "handwriting",
+            "fontSize": "M",
+            "textAlign": "center",
+            "textColor": "#000000",
+            "textStyle": "normal"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 580,
+                "y": 620
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 320,
+                "height": 180
+              }
+            },
+            "nodeZIndex": {
+              "type": "number",
+              "number": 0
+            },
+            "emoji": {
+              "type": "icon",
+              "icon": {
+                "type": "emoji",
+                "emoji": ""
+              }
+            },
+            "pinned": {
+              "type": "boolean",
+              "boolean": false
+            },
+            "listOrder": {
+              "type": "number",
+              "number": 0
+            },
+            "url": {
+              "type": "url"
+            },
+            "imageUrl": {
+              "type": "image"
+            },
+            "iconData": {
+              "type": "icon"
+            },
+            "slideName": {
+              "type": "text"
+            },
+            "slideNumber": {
+              "type": "number"
+            },
+            "programmingLanguage": {
+              "type": "text",
+              "text": "python"
+            },
+            "status": {
+              "type": "keyword",
+              "value": "completed"
+            }
+          }
+        }
+      }
+    ],
+    "documents": [
+      {
+        "id": "56bd65723db04c84bc31b81182b2aded",
+        "title": "Wave115 image-only raster.pdf",
+        "pages": 2,
+        "chunks": [
+          {
+            "index": 0,
+            "text": "PAGE ONE DECOY",
+            "page": 1
+          },
+          {
+            "index": 1,
+            "text": "The amber lighthouse is ready.",
+            "page": 2
+          }
+        ]
+      }
+    ],
+    "transcript": {
+      "sourceChatId": "39df6b86ca4341769cf89801c0225527",
+      "threadId": "39df6b86-ca43-4176-9cf8-9801c0225527",
+      "label": "Wave123 local search: find the lighthous…",
+      "createdAtEpochMs": 1796532196923,
+      "updatedAtEpochMs": 1796532196923,
+      "messages": [
+        {
+          "id": "local-1796532196842-1",
+          "role": "user",
+          "content": {
+            "markdown": "Wave123 local search: find the lighthouse."
+          },
+          "properties": {},
+          "createdAt": "2026-12-06T04:43:16.842Z",
+          "chatUid": "39df6b86-ca43-4176-9cf8-9801c0225527"
+        },
+        {
+          "id": "local-1796532196842-0",
+          "role": "assistant",
+          "content": {
+            "markdown": "Wave123 verified source page 2."
+          },
+          "properties": {
+            "reasoning": {
+              "type": "reasoning",
+              "reasoning": [
+                {
+                  "type": "tool_call",
+                  "id": "tool-0",
+                  "name": "doc_search",
+                  "thought": "",
+                  "output": {
+                    "type": "doc_search",
+                    "references": [
+                      {
+                        "chunkId": "56bd65723db04c84bc31b81182b2aded#1",
+                        "docId": "56bd65723db04c84bc31b81182b2aded",
+                        "docTitle": "Wave115 image-only raster.pdf",
+                        "text": "The amber lighthouse is ready.",
+                        "page": 2
+                      }
+                    ]
+                  },
+                  "state": "completed",
+                  "eventMessages": [],
+                  "arguments": {
+                    "input": {
+                      "query": "lighthouse"
+                    }
+                  }
+                },
+                {
+                  "type": "reasoning_step",
+                  "id": "text-1",
+                  "reasoning": "",
+                  "message": "Wave123 verified source page 2."
+                }
+              ]
+            }
+          },
+          "createdAt": "2026-12-06T04:43:16.842Z",
+          "chatUid": "39df6b86-ca43-4176-9cf8-9801c0225527"
+        }
+      ]
+    }
+  },
+  "replay": {
+    "tail": {
+      "initial": {
+        "boardId": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+        "actorId": "0ad3237b-a487-4490-9fd1-27fb17b174d0",
+        "title": "Wave123 nested PDF adoption",
+        "requestId": "f257bbb9-bcb0-4d77-9b53-26f259986efc",
+        "capturedSeq": 5,
+        "entities": [
+          {
+            "kind": "node",
+            "payload": {
+              "id": "dd2d1f0ac69c4f4d8fe730088638a644",
+              "type": "note",
+              "version": 1,
+              "createdAt": "2026-12-06T04:43:12.943Z",
+              "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+              "minWidth": 150,
+              "minHeight": 150,
+              "roughSeed": 3370733108,
+              "style": {
+                "type": "folder",
+                "angle": 0,
+                "groupIds": [],
+                "fillStyle": "solid",
+                "strokeColor": "#00000000",
+                "strokeWidth": 2,
+                "strokeStyle": "solid",
+                "backgroundColor": "#cbeaf3",
+                "roughness": 0.5,
+                "roundness": 0,
+                "opacity": 100,
+                "fontFamily": "handwriting",
+                "fontSize": "M",
+                "textAlign": "center",
+                "textColor": "#000000",
+                "textStyle": "normal"
+              },
+              "properties": {
+                "nodePosition": {
+                  "type": "position",
+                  "position": {
+                    "x": 580,
+                    "y": 310
+                  }
+                },
+                "nodeSize": {
+                  "type": "size",
+                  "size": {
+                    "width": 270,
+                    "height": 270
+                  }
+                },
+                "nodeZIndex": {
+                  "type": "number",
+                  "number": 0
+                },
+                "emoji": {
+                  "type": "icon",
+                  "icon": {
+                    "type": "emoji",
+                    "emoji": ""
+                  }
+                },
+                "pinned": {
+                  "type": "boolean",
+                  "boolean": false
+                },
+                "listOrder": {
+                  "type": "number",
+                  "number": 0
+                },
+                "url": {
+                  "type": "url"
+                },
+                "imageUrl": {
+                  "type": "image"
+                },
+                "iconData": {
+                  "type": "icon"
+                },
+                "slideName": {
+                  "type": "text"
+                },
+                "slideNumber": {
+                  "type": "number"
+                },
+                "programmingLanguage": {
+                  "type": "text",
+                  "text": "python"
+                }
+              }
+            }
+          },
+          {
+            "kind": "node",
+            "payload": {
+              "id": "35301a5d7f2f4c8e87bf514d0982cd17",
+              "type": "note",
+              "version": 1,
+              "createdAt": "2026-12-06T04:43:13.942Z",
+              "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+              "parentId": "dd2d1f0ac69c4f4d8fe730088638a644",
+              "minWidth": 150,
+              "minHeight": 150,
+              "roughSeed": 4260737302,
+              "style": {
+                "type": "folder",
+                "angle": 0,
+                "groupIds": [],
+                "fillStyle": "solid",
+                "strokeColor": "#00000000",
+                "strokeWidth": 2,
+                "strokeStyle": "solid",
+                "backgroundColor": "#cbeaf3",
+                "roughness": 0.5,
+                "roundness": 0,
+                "opacity": 100,
+                "fontFamily": "handwriting",
+                "fontSize": "M",
+                "textAlign": "center",
+                "textColor": "#000000",
+                "textStyle": "normal"
+              },
+              "properties": {
+                "nodePosition": {
+                  "type": "position",
+                  "position": {
+                    "x": 270,
+                    "y": 310
+                  }
+                },
+                "nodeSize": {
+                  "type": "size",
+                  "size": {
+                    "width": 250,
+                    "height": 270
+                  }
+                },
+                "nodeZIndex": {
+                  "type": "number",
+                  "number": 0
+                },
+                "emoji": {
+                  "type": "icon",
+                  "icon": {
+                    "type": "emoji",
+                    "emoji": ""
+                  }
+                },
+                "pinned": {
+                  "type": "boolean",
+                  "boolean": false
+                },
+                "listOrder": {
+                  "type": "number",
+                  "number": 0
+                },
+                "url": {
+                  "type": "url"
+                },
+                "imageUrl": {
+                  "type": "image"
+                },
+                "iconData": {
+                  "type": "icon"
+                },
+                "slideName": {
+                  "type": "text"
+                },
+                "slideNumber": {
+                  "type": "number"
+                },
+                "programmingLanguage": {
+                  "type": "text",
+                  "text": "python"
+                }
+              }
+            }
+          },
+          {
+            "kind": "node",
+            "payload": {
+              "id": "89513ac6c4494d50a021da06f2424691",
+              "type": "note",
+              "version": 1,
+              "createdAt": "2026-12-06T04:43:14.576Z",
+              "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+              "parentId": "35301a5d7f2f4c8e87bf514d0982cd17",
+              "minWidth": 440,
+              "minHeight": 440,
+              "roughSeed": 1354315956,
+              "content": {
+                "markdown": "Wave123 nested ordinary note"
+              },
+              "style": {
+                "type": "sheet",
+                "angle": 0,
+                "groupIds": [],
+                "fillStyle": "solid",
+                "strokeColor": "#00000000",
+                "strokeWidth": 2,
+                "strokeStyle": "solid",
+                "backgroundColor": "#00000000",
+                "roughness": 0,
+                "roundness": 0,
+                "opacity": 100,
+                "fontFamily": "handwriting",
+                "fontSize": "M",
+                "textAlign": "left",
+                "textColor": "#000000",
+                "textStyle": "normal"
+              },
+              "properties": {
+                "nodePosition": {
+                  "type": "position",
+                  "position": {
+                    "x": 580,
+                    "y": 310
+                  }
+                },
+                "nodeSize": {
+                  "type": "size",
+                  "size": {
+                    "width": 340,
+                    "height": 230
+                  }
+                },
+                "nodeZIndex": {
+                  "type": "number",
+                  "number": 0
+                },
+                "emoji": {
+                  "type": "icon",
+                  "icon": {
+                    "type": "emoji",
+                    "emoji": ""
+                  }
+                },
+                "pinned": {
+                  "type": "boolean",
+                  "boolean": false
+                },
+                "listOrder": {
+                  "type": "number",
+                  "number": 0
+                },
+                "url": {
+                  "type": "url"
+                },
+                "imageUrl": {
+                  "type": "image"
+                },
+                "iconData": {
+                  "type": "icon"
+                },
+                "slideName": {
+                  "type": "text"
+                },
+                "slideNumber": {
+                  "type": "number"
+                },
+                "programmingLanguage": {
+                  "type": "text",
+                  "text": "python"
+                }
+              }
+            }
+          },
+          {
+            "kind": "node",
+            "payload": {
+              "id": "56bd65723db04c84bc31b81182b2aded",
+              "type": "document",
+              "version": 1,
+              "createdAt": "2026-12-06T04:43:16.557Z",
+              "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+              "parentId": "35301a5d7f2f4c8e87bf514d0982cd17",
+              "minWidth": 320,
+              "minHeight": 180,
+              "roughSeed": 1370982092,
+              "label": {
+                "markdown": "Wave115 image-only raster.pdf"
+              },
+              "content": {
+                "markdown": "Wave115 image-only raster.pdf"
+              },
+              "style": {
+                "type": "rectangle",
+                "angle": 0,
+                "groupIds": [],
+                "fillStyle": "solid",
+                "strokeColor": "#00000000",
+                "strokeWidth": 2,
+                "strokeStyle": "solid",
+                "backgroundColor": "#cbeaf3",
+                "roughness": 0.5,
+                "roundness": 0,
+                "opacity": 100,
+                "fontFamily": "handwriting",
+                "fontSize": "M",
+                "textAlign": "center",
+                "textColor": "#000000",
+                "textStyle": "normal"
+              },
+              "properties": {
+                "nodePosition": {
+                  "type": "position",
+                  "position": {
+                    "x": 580,
+                    "y": 620
+                  }
+                },
+                "nodeSize": {
+                  "type": "size",
+                  "size": {
+                    "width": 320,
+                    "height": 180
+                  }
+                },
+                "nodeZIndex": {
+                  "type": "number",
+                  "number": 0
+                },
+                "emoji": {
+                  "type": "icon",
+                  "icon": {
+                    "type": "emoji",
+                    "emoji": ""
+                  }
+                },
+                "pinned": {
+                  "type": "boolean",
+                  "boolean": false
+                },
+                "listOrder": {
+                  "type": "number",
+                  "number": 0
+                },
+                "url": {
+                  "type": "url"
+                },
+                "imageUrl": {
+                  "type": "image"
+                },
+                "iconData": {
+                  "type": "icon"
+                },
+                "slideName": {
+                  "type": "text"
+                },
+                "slideNumber": {
+                  "type": "number"
+                },
+                "programmingLanguage": {
+                  "type": "text",
+                  "text": "python"
+                },
+                "status": {
+                  "type": "keyword",
+                  "value": "completed"
+                }
+              }
+            }
+          }
+        ],
+        "documents": [
+          {
+            "id": "56bd65723db04c84bc31b81182b2aded",
+            "title": "Wave115 image-only raster.pdf",
+            "pages": 2,
+            "chunks": [
+              {
+                "index": 0,
+                "text": "PAGE ONE DECOY",
+                "page": 1
+              },
+              {
+                "index": 1,
+                "text": "The amber lighthouse is ready.",
+                "page": 2
+              }
+            ]
+          }
+        ],
+        "transcript": {
+          "sourceChatId": "39df6b86ca4341769cf89801c0225527",
+          "threadId": "39df6b86-ca43-4176-9cf8-9801c0225527",
+          "label": "Wave123 local search: find the lighthous…",
+          "createdAtEpochMs": 1796532196923,
+          "updatedAtEpochMs": 1796532196923,
+          "messages": [
+            {
+              "id": "local-1796532196842-1",
+              "role": "user",
+              "content": {
+                "markdown": "Wave123 local search: find the lighthouse."
+              },
+              "properties": {},
+              "createdAt": "2026-12-06T04:43:16.842Z",
+              "chatUid": "39df6b86-ca43-4176-9cf8-9801c0225527"
+            },
+            {
+              "id": "local-1796532196842-0",
+              "role": "assistant",
+              "content": {
+                "markdown": "Wave123 verified source page 2."
+              },
+              "properties": {
+                "reasoning": {
+                  "type": "reasoning",
+                  "reasoning": [
+                    {
+                      "type": "tool_call",
+                      "id": "tool-0",
+                      "name": "doc_search",
+                      "thought": "",
+                      "output": {
+                        "type": "doc_search",
+                        "references": [
+                          {
+                            "chunkId": "56bd65723db04c84bc31b81182b2aded#1",
+                            "docId": "56bd65723db04c84bc31b81182b2aded",
+                            "docTitle": "Wave115 image-only raster.pdf",
+                            "text": "The amber lighthouse is ready.",
+                            "page": 2
+                          }
+                        ]
+                      },
+                      "state": "completed",
+                      "eventMessages": [],
+                      "arguments": {
+                        "input": {
+                          "query": "lighthouse"
+                        }
+                      }
+                    },
+                    {
+                      "type": "reasoning_step",
+                      "id": "text-1",
+                      "reasoning": "",
+                      "message": "Wave123 verified source page 2."
+                    }
+                  ]
+                }
+              },
+              "createdAt": "2026-12-06T04:43:16.842Z",
+              "chatUid": "39df6b86-ca43-4176-9cf8-9801c0225527"
+            }
+          ]
+        }
+      },
+      "previousCapturedSeq": 5,
+      "previous": [
+        {
+          "kind": "node",
+          "payload": {
+            "id": "dd2d1f0ac69c4f4d8fe730088638a644",
+            "type": "note",
+            "version": 1,
+            "createdAt": "2026-12-06T04:43:12.943Z",
+            "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+            "minWidth": 150,
+            "minHeight": 150,
+            "roughSeed": 3370733108,
+            "style": {
+              "type": "folder",
+              "angle": 0,
+              "groupIds": [],
+              "fillStyle": "solid",
+              "strokeColor": "#00000000",
+              "strokeWidth": 2,
+              "strokeStyle": "solid",
+              "backgroundColor": "#cbeaf3",
+              "roughness": 0.5,
+              "roundness": 0,
+              "opacity": 100,
+              "fontFamily": "handwriting",
+              "fontSize": "M",
+              "textAlign": "center",
+              "textColor": "#000000",
+              "textStyle": "normal"
+            },
+            "properties": {
+              "nodePosition": {
+                "type": "position",
+                "position": {
+                  "x": 580,
+                  "y": 310
+                }
+              },
+              "nodeSize": {
+                "type": "size",
+                "size": {
+                  "width": 270,
+                  "height": 270
+                }
+              },
+              "nodeZIndex": {
+                "type": "number",
+                "number": 0
+              },
+              "emoji": {
+                "type": "icon",
+                "icon": {
+                  "type": "emoji",
+                  "emoji": ""
+                }
+              },
+              "pinned": {
+                "type": "boolean",
+                "boolean": false
+              },
+              "listOrder": {
+                "type": "number",
+                "number": 0
+              },
+              "url": {
+                "type": "url"
+              },
+              "imageUrl": {
+                "type": "image"
+              },
+              "iconData": {
+                "type": "icon"
+              },
+              "slideName": {
+                "type": "text"
+              },
+              "slideNumber": {
+                "type": "number"
+              },
+              "programmingLanguage": {
+                "type": "text",
+                "text": "python"
+              }
+            }
+          },
+          "version": 1
+        },
+        {
+          "kind": "node",
+          "payload": {
+            "id": "35301a5d7f2f4c8e87bf514d0982cd17",
+            "type": "note",
+            "version": 1,
+            "createdAt": "2026-12-06T04:43:13.942Z",
+            "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+            "parentId": "dd2d1f0ac69c4f4d8fe730088638a644",
+            "minWidth": 150,
+            "minHeight": 150,
+            "roughSeed": 4260737302,
+            "style": {
+              "type": "folder",
+              "angle": 0,
+              "groupIds": [],
+              "fillStyle": "solid",
+              "strokeColor": "#00000000",
+              "strokeWidth": 2,
+              "strokeStyle": "solid",
+              "backgroundColor": "#cbeaf3",
+              "roughness": 0.5,
+              "roundness": 0,
+              "opacity": 100,
+              "fontFamily": "handwriting",
+              "fontSize": "M",
+              "textAlign": "center",
+              "textColor": "#000000",
+              "textStyle": "normal"
+            },
+            "properties": {
+              "nodePosition": {
+                "type": "position",
+                "position": {
+                  "x": 270,
+                  "y": 310
+                }
+              },
+              "nodeSize": {
+                "type": "size",
+                "size": {
+                  "width": 250,
+                  "height": 270
+                }
+              },
+              "nodeZIndex": {
+                "type": "number",
+                "number": 0
+              },
+              "emoji": {
+                "type": "icon",
+                "icon": {
+                  "type": "emoji",
+                  "emoji": ""
+                }
+              },
+              "pinned": {
+                "type": "boolean",
+                "boolean": false
+              },
+              "listOrder": {
+                "type": "number",
+                "number": 0
+              },
+              "url": {
+                "type": "url"
+              },
+              "imageUrl": {
+                "type": "image"
+              },
+              "iconData": {
+                "type": "icon"
+              },
+              "slideName": {
+                "type": "text"
+              },
+              "slideNumber": {
+                "type": "number"
+              },
+              "programmingLanguage": {
+                "type": "text",
+                "text": "python"
+              }
+            }
+          },
+          "version": 1
+        },
+        {
+          "kind": "node",
+          "payload": {
+            "id": "89513ac6c4494d50a021da06f2424691",
+            "type": "note",
+            "version": 1,
+            "createdAt": "2026-12-06T04:43:14.576Z",
+            "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+            "parentId": "35301a5d7f2f4c8e87bf514d0982cd17",
+            "minWidth": 440,
+            "minHeight": 440,
+            "roughSeed": 1354315956,
+            "content": {
+              "markdown": "Wave123 nested ordinary note"
+            },
+            "style": {
+              "type": "sheet",
+              "angle": 0,
+              "groupIds": [],
+              "fillStyle": "solid",
+              "strokeColor": "#00000000",
+              "strokeWidth": 2,
+              "strokeStyle": "solid",
+              "backgroundColor": "#00000000",
+              "roughness": 0,
+              "roundness": 0,
+              "opacity": 100,
+              "fontFamily": "handwriting",
+              "fontSize": "M",
+              "textAlign": "left",
+              "textColor": "#000000",
+              "textStyle": "normal"
+            },
+            "properties": {
+              "nodePosition": {
+                "type": "position",
+                "position": {
+                  "x": 580,
+                  "y": 310
+                }
+              },
+              "nodeSize": {
+                "type": "size",
+                "size": {
+                  "width": 340,
+                  "height": 230
+                }
+              },
+              "nodeZIndex": {
+                "type": "number",
+                "number": 0
+              },
+              "emoji": {
+                "type": "icon",
+                "icon": {
+                  "type": "emoji",
+                  "emoji": ""
+                }
+              },
+              "pinned": {
+                "type": "boolean",
+                "boolean": false
+              },
+              "listOrder": {
+                "type": "number",
+                "number": 0
+              },
+              "url": {
+                "type": "url"
+              },
+              "imageUrl": {
+                "type": "image"
+              },
+              "iconData": {
+                "type": "icon"
+              },
+              "slideName": {
+                "type": "text"
+              },
+              "slideNumber": {
+                "type": "number"
+              },
+              "programmingLanguage": {
+                "type": "text",
+                "text": "python"
+              }
+            }
+          },
+          "version": 1
+        },
+        {
+          "kind": "node",
+          "payload": {
+            "id": "56bd65723db04c84bc31b81182b2aded",
+            "type": "document",
+            "version": 1,
+            "createdAt": "2026-12-06T04:43:16.557Z",
+            "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+            "parentId": "35301a5d7f2f4c8e87bf514d0982cd17",
+            "minWidth": 320,
+            "minHeight": 180,
+            "roughSeed": 1370982092,
+            "label": {
+              "markdown": "Wave115 image-only raster.pdf"
+            },
+            "content": {
+              "markdown": "Wave115 image-only raster.pdf"
+            },
+            "style": {
+              "type": "rectangle",
+              "angle": 0,
+              "groupIds": [],
+              "fillStyle": "solid",
+              "strokeColor": "#00000000",
+              "strokeWidth": 2,
+              "strokeStyle": "solid",
+              "backgroundColor": "#cbeaf3",
+              "roughness": 0.5,
+              "roundness": 0,
+              "opacity": 100,
+              "fontFamily": "handwriting",
+              "fontSize": "M",
+              "textAlign": "center",
+              "textColor": "#000000",
+              "textStyle": "normal"
+            },
+            "properties": {
+              "nodePosition": {
+                "type": "position",
+                "position": {
+                  "x": 580,
+                  "y": 620
+                }
+              },
+              "nodeSize": {
+                "type": "size",
+                "size": {
+                  "width": 320,
+                  "height": 180
+                }
+              },
+              "nodeZIndex": {
+                "type": "number",
+                "number": 0
+              },
+              "emoji": {
+                "type": "icon",
+                "icon": {
+                  "type": "emoji",
+                  "emoji": ""
+                }
+              },
+              "pinned": {
+                "type": "boolean",
+                "boolean": false
+              },
+              "listOrder": {
+                "type": "number",
+                "number": 0
+              },
+              "url": {
+                "type": "url"
+              },
+              "imageUrl": {
+                "type": "image"
+              },
+              "iconData": {
+                "type": "icon"
+              },
+              "slideName": {
+                "type": "text"
+              },
+              "slideNumber": {
+                "type": "number"
+              },
+              "programmingLanguage": {
+                "type": "text",
+                "text": "python"
+              },
+              "status": {
+                "type": "keyword",
+                "value": "completed"
+              }
+            }
+          },
+          "version": 1
+        }
+      ],
+      "capturedSeq": 6,
+      "requestId": "d89d9557-ab27-4881-91d9-d61f124cd039",
+      "entities": [
+        {
+          "kind": "node",
+          "payload": {
+            "id": "dd2d1f0ac69c4f4d8fe730088638a644",
+            "type": "note",
+            "version": 1,
+            "createdAt": "2026-12-06T04:43:12.943Z",
+            "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+            "minWidth": 150,
+            "minHeight": 150,
+            "roughSeed": 3370733108,
+            "style": {
+              "type": "folder",
+              "angle": 0,
+              "groupIds": [],
+              "fillStyle": "solid",
+              "strokeColor": "#00000000",
+              "strokeWidth": 2,
+              "strokeStyle": "solid",
+              "backgroundColor": "#cbeaf3",
+              "roughness": 0.5,
+              "roundness": 0,
+              "opacity": 100,
+              "fontFamily": "handwriting",
+              "fontSize": "M",
+              "textAlign": "center",
+              "textColor": "#000000",
+              "textStyle": "normal"
+            },
+            "properties": {
+              "nodePosition": {
+                "type": "position",
+                "position": {
+                  "x": 580,
+                  "y": 310
+                }
+              },
+              "nodeSize": {
+                "type": "size",
+                "size": {
+                  "width": 270,
+                  "height": 270
+                }
+              },
+              "nodeZIndex": {
+                "type": "number",
+                "number": 0
+              },
+              "emoji": {
+                "type": "icon",
+                "icon": {
+                  "type": "emoji",
+                  "emoji": ""
+                }
+              },
+              "pinned": {
+                "type": "boolean",
+                "boolean": false
+              },
+              "listOrder": {
+                "type": "number",
+                "number": 0
+              },
+              "url": {
+                "type": "url"
+              },
+              "imageUrl": {
+                "type": "image"
+              },
+              "iconData": {
+                "type": "icon"
+              },
+              "slideName": {
+                "type": "text"
+              },
+              "slideNumber": {
+                "type": "number"
+              },
+              "programmingLanguage": {
+                "type": "text",
+                "text": "python"
+              }
+            }
+          }
+        },
+        {
+          "kind": "node",
+          "payload": {
+            "id": "35301a5d7f2f4c8e87bf514d0982cd17",
+            "type": "note",
+            "version": 1,
+            "createdAt": "2026-12-06T04:43:13.942Z",
+            "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+            "parentId": "dd2d1f0ac69c4f4d8fe730088638a644",
+            "minWidth": 150,
+            "minHeight": 150,
+            "roughSeed": 4260737302,
+            "style": {
+              "type": "folder",
+              "angle": 0,
+              "groupIds": [],
+              "fillStyle": "solid",
+              "strokeColor": "#00000000",
+              "strokeWidth": 2,
+              "strokeStyle": "solid",
+              "backgroundColor": "#cbeaf3",
+              "roughness": 0.5,
+              "roundness": 0,
+              "opacity": 100,
+              "fontFamily": "handwriting",
+              "fontSize": "M",
+              "textAlign": "center",
+              "textColor": "#000000",
+              "textStyle": "normal"
+            },
+            "properties": {
+              "nodePosition": {
+                "type": "position",
+                "position": {
+                  "x": 270,
+                  "y": 310
+                }
+              },
+              "nodeSize": {
+                "type": "size",
+                "size": {
+                  "width": 250,
+                  "height": 270
+                }
+              },
+              "nodeZIndex": {
+                "type": "number",
+                "number": 0
+              },
+              "emoji": {
+                "type": "icon",
+                "icon": {
+                  "type": "emoji",
+                  "emoji": ""
+                }
+              },
+              "pinned": {
+                "type": "boolean",
+                "boolean": false
+              },
+              "listOrder": {
+                "type": "number",
+                "number": 0
+              },
+              "url": {
+                "type": "url"
+              },
+              "imageUrl": {
+                "type": "image"
+              },
+              "iconData": {
+                "type": "icon"
+              },
+              "slideName": {
+                "type": "text"
+              },
+              "slideNumber": {
+                "type": "number"
+              },
+              "programmingLanguage": {
+                "type": "text",
+                "text": "python"
+              }
+            }
+          }
+        },
+        {
+          "kind": "node",
+          "payload": {
+            "id": "89513ac6c4494d50a021da06f2424691",
+            "type": "note",
+            "version": 1,
+            "createdAt": "2026-12-06T04:43:14.576Z",
+            "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+            "parentId": "35301a5d7f2f4c8e87bf514d0982cd17",
+            "minWidth": 440,
+            "minHeight": 440,
+            "roughSeed": 1354315956,
+            "content": {
+              "markdown": "Wave123 edited during Enable Sync"
+            },
+            "style": {
+              "type": "sheet",
+              "angle": 0,
+              "groupIds": [],
+              "fillStyle": "solid",
+              "strokeColor": "#00000000",
+              "strokeWidth": 2,
+              "strokeStyle": "solid",
+              "backgroundColor": "#00000000",
+              "roughness": 0,
+              "roundness": 0,
+              "opacity": 100,
+              "fontFamily": "handwriting",
+              "fontSize": "M",
+              "textAlign": "left",
+              "textColor": "#000000",
+              "textStyle": "normal"
+            },
+            "properties": {
+              "nodePosition": {
+                "type": "position",
+                "position": {
+                  "x": 580,
+                  "y": 310
+                }
+              },
+              "nodeSize": {
+                "type": "size",
+                "size": {
+                  "width": 340,
+                  "height": 230
+                }
+              },
+              "nodeZIndex": {
+                "type": "number",
+                "number": 0
+              },
+              "emoji": {
+                "type": "icon",
+                "icon": {
+                  "type": "emoji",
+                  "emoji": ""
+                }
+              },
+              "pinned": {
+                "type": "boolean",
+                "boolean": false
+              },
+              "listOrder": {
+                "type": "number",
+                "number": 0
+              },
+              "url": {
+                "type": "url"
+              },
+              "imageUrl": {
+                "type": "image"
+              },
+              "iconData": {
+                "type": "icon"
+              },
+              "slideName": {
+                "type": "text"
+              },
+              "slideNumber": {
+                "type": "number"
+              },
+              "programmingLanguage": {
+                "type": "text",
+                "text": "python"
+              }
+            }
+          }
+        },
+        {
+          "kind": "node",
+          "payload": {
+            "id": "56bd65723db04c84bc31b81182b2aded",
+            "type": "document",
+            "version": 1,
+            "createdAt": "2026-12-06T04:43:16.557Z",
+            "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+            "parentId": "35301a5d7f2f4c8e87bf514d0982cd17",
+            "minWidth": 320,
+            "minHeight": 180,
+            "roughSeed": 1370982092,
+            "label": {
+              "markdown": "Wave115 image-only raster.pdf"
+            },
+            "content": {
+              "markdown": "Wave115 image-only raster.pdf"
+            },
+            "style": {
+              "type": "rectangle",
+              "angle": 0,
+              "groupIds": [],
+              "fillStyle": "solid",
+              "strokeColor": "#00000000",
+              "strokeWidth": 2,
+              "strokeStyle": "solid",
+              "backgroundColor": "#cbeaf3",
+              "roughness": 0.5,
+              "roundness": 0,
+              "opacity": 100,
+              "fontFamily": "handwriting",
+              "fontSize": "M",
+              "textAlign": "center",
+              "textColor": "#000000",
+              "textStyle": "normal"
+            },
+            "properties": {
+              "nodePosition": {
+                "type": "position",
+                "position": {
+                  "x": 580,
+                  "y": 620
+                }
+              },
+              "nodeSize": {
+                "type": "size",
+                "size": {
+                  "width": 320,
+                  "height": 180
+                }
+              },
+              "nodeZIndex": {
+                "type": "number",
+                "number": 0
+              },
+              "emoji": {
+                "type": "icon",
+                "icon": {
+                  "type": "emoji",
+                  "emoji": ""
+                }
+              },
+              "pinned": {
+                "type": "boolean",
+                "boolean": false
+              },
+              "listOrder": {
+                "type": "number",
+                "number": 0
+              },
+              "url": {
+                "type": "url"
+              },
+              "imageUrl": {
+                "type": "image"
+              },
+              "iconData": {
+                "type": "icon"
+              },
+              "slideName": {
+                "type": "text"
+              },
+              "slideNumber": {
+                "type": "number"
+              },
+              "programmingLanguage": {
+                "type": "text",
+                "text": "python"
+              },
+              "status": {
+                "type": "keyword",
+                "value": "completed"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "lostReceipt": {
+      "replayed": false,
+      "receiptId": "2d477255-bc79-54dd-be33-c27d10152721",
+      "capturedSeq": 6,
+      "snapshotHash": "fc84fd894144256e44db99b5b9178f861d363f983b2be210a7c403448faa9521"
+    },
+    "tailReplay": {
+      "replayed": true,
+      "receiptId": "2d477255-bc79-54dd-be33-c27d10152721",
+      "capturedSeq": 6,
+      "snapshotHash": "fc84fd894144256e44db99b5b9178f861d363f983b2be210a7c403448faa9521"
+    },
+    "verified": {
+      "boardId": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+      "verified": true,
+      "documentCount": 1,
+      "threadId": "39df6b86-ca43-4176-9cf8-9801c0225527"
+    },
+    "verifications": [
+      {
+        "seq": "6",
+        "hash": "fc84fd894144256e44db99b5b9178f861d363f983b2be210a7c403448faa9521"
+      }
+    ],
+    "initialRequests": 3,
+    "tailRequests": 2,
+    "exactInitialBytes": true,
+    "exactTailBytes": true,
+    "profileRestarts": 2
+  },
+  "comparison": {
+    "original": {
+      "id": "89513ac6c4494d50a021da06f2424691",
+      "boardId": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+      "kind": "node",
+      "payload": {
+        "id": "89513ac6c4494d50a021da06f2424691",
+        "type": "note",
+        "version": 1,
+        "createdAt": "2026-12-06T04:43:14.576Z",
+        "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+        "parentId": "35301a5d7f2f4c8e87bf514d0982cd17",
+        "minWidth": 440,
+        "minHeight": 440,
+        "roughSeed": 1354315956,
+        "content": {
+          "markdown": "Wave123 nested ordinary note"
+        },
+        "style": {
+          "type": "sheet",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#00000000",
+          "strokeWidth": 2,
+          "strokeStyle": "solid",
+          "backgroundColor": "#00000000",
+          "roughness": 0,
+          "roundness": 0,
+          "opacity": 100,
+          "fontFamily": "handwriting",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#000000",
+          "textStyle": "normal"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 580,
+              "y": 310
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 340,
+              "height": 230
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          },
+          "emoji": {
+            "type": "icon",
+            "icon": {
+              "type": "emoji",
+              "emoji": ""
+            }
+          },
+          "pinned": {
+            "type": "boolean",
+            "boolean": false
+          },
+          "listOrder": {
+            "type": "number",
+            "number": 0
+          },
+          "url": {
+            "type": "url"
+          },
+          "imageUrl": {
+            "type": "image"
+          },
+          "iconData": {
+            "type": "icon"
+          },
+          "slideName": {
+            "type": "text"
+          },
+          "slideNumber": {
+            "type": "number"
+          },
+          "programmingLanguage": {
+            "type": "text",
+            "text": "python"
+          }
+        }
+      },
+      "version": 1,
+      "updatedBy": "0ad3237b-a487-4490-9fd1-27fb17b174d0"
+    },
+    "committed": {
+      "id": "89513ac6c4494d50a021da06f2424691",
+      "boardId": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+      "kind": "node",
+      "payload": {
+        "id": "89513ac6c4494d50a021da06f2424691",
+        "type": "note",
+        "version": 2,
+        "createdAt": "2026-12-06T04:43:14.576Z",
+        "graphUid": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+        "parentId": "35301a5d7f2f4c8e87bf514d0982cd17",
+        "minWidth": 440,
+        "minHeight": 440,
+        "roughSeed": 1354315956,
+        "content": {
+          "markdown": "Wave123 edited during Enable Sync"
+        },
+        "style": {
+          "type": "sheet",
+          "angle": 0,
+          "groupIds": [],
+          "fillStyle": "solid",
+          "strokeColor": "#00000000",
+          "strokeWidth": 2,
+          "strokeStyle": "solid",
+          "backgroundColor": "#00000000",
+          "roughness": 0,
+          "roundness": 0,
+          "opacity": 100,
+          "fontFamily": "handwriting",
+          "fontSize": "M",
+          "textAlign": "left",
+          "textColor": "#000000",
+          "textStyle": "normal"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 580,
+              "y": 310
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 340,
+              "height": 230
+            }
+          },
+          "nodeZIndex": {
+            "type": "number",
+            "number": 0
+          },
+          "emoji": {
+            "type": "icon",
+            "icon": {
+              "type": "emoji",
+              "emoji": ""
+            }
+          },
+          "pinned": {
+            "type": "boolean",
+            "boolean": false
+          },
+          "listOrder": {
+            "type": "number",
+            "number": 0
+          },
+          "url": {
+            "type": "url"
+          },
+          "imageUrl": {
+            "type": "image"
+          },
+          "iconData": {
+            "type": "icon"
+          },
+          "slideName": {
+            "type": "text"
+          },
+          "slideNumber": {
+            "type": "number"
+          },
+          "programmingLanguage": {
+            "type": "text",
+            "text": "python"
+          }
+        }
+      },
+      "version": 2,
+      "updatedBy": "0ad3237b-a487-4490-9fd1-27fb17b174d0"
+    },
+    "otherRowsUnchanged": true,
+    "noteOnlyBodyChanged": true,
+    "versionAdvancedOnce": true
+  },
+  "initial": {
+    "thread": {
+      "threadId": "39df6b86-ca43-4176-9cf8-9801c0225527",
+      "scopeKey": "4f8b9000-2e4d-4368-b167-d4559e7bca18",
+      "label": "Wave123 local search: find the lighthous…",
+      "version": 1,
+      "nextOrder": 2,
+      "createdAtEpochMs": 1796532196923,
+      "updatedAtEpochMs": 1796532196923,
+      "deleted": false,
+      "attachedBoardId": null
+    },
+    "messages": [
+      {
+        "id": "local-1796532196842-1",
+        "role": "user",
+        "content": {
+          "markdown": "Wave123 local search: find the lighthouse."
+        },
+        "properties": {},
+        "createdAt": "2026-12-06T04:43:16.842Z",
+        "chatUid": "39df6b86-ca43-4176-9cf8-9801c0225527"
+      },
+      {
+        "id": "local-1796532196842-0",
+        "role": "assistant",
+        "content": {
+          "markdown": "Wave123 verified source page 2."
+        },
+        "properties": {
+          "reasoning": {
+            "type": "reasoning",
+            "reasoning": [
+              {
+                "type": "tool_call",
+                "id": "tool-0",
+                "name": "doc_search",
+                "thought": "",
+                "output": {
+                  "type": "doc_search",
+                  "references": [
+                    {
+                      "chunkId": "56bd65723db04c84bc31b81182b2aded#1",
+                      "docId": "56bd65723db04c84bc31b81182b2aded",
+                      "docTitle": "Wave115 image-only raster.pdf",
+                      "text": "The amber lighthouse is ready.",
+                      "page": 2
+                    }
+                  ]
+                },
+                "state": "completed",
+                "eventMessages": [],
+                "arguments": {
+                  "input": {
+                    "query": "lighthouse"
+                  }
+                }
+              },
+              {
+                "type": "reasoning_step",
+                "id": "text-1",
+                "reasoning": "",
+                "message": "Wave123 verified source page 2."
+              }
+            ]
+          }
+        },
+        "createdAt": "2026-12-06T04:43:16.842Z",
+        "chatUid": "39df6b86-ca43-4176-9cf8-9801c0225527"
+      }
+    ]
+  },
+  "lostResponseAfterCommit": true,
+  "exactReplay": true,
+  "readOnlyFinalVerification": true,
+  "profileRestart": true,
+  "oneBoard": true,
+  "oneDocument": true,
+  "localPages": 2,
+  "controlledUpstream": true,
+  "liveProvider": false,
+  "localTranscriptRetained": true,
+  "sourceSidecarsAndTranscriptUnchanged": true,
+  "editedWhileInitialHeld": true,
+  "viewerThreadDenied": true
+}

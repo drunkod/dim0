@@ -1,0 +1,14 @@
+{
+  "task_id": "wave123-10",
+  "base_revision": "5690a8855900a15e33c9102f977a42b53f38d670",
+  "files": [
+    {
+      "path": "docs/migration/wave123/evidence-contract.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "c047665a9fdfc527d6636a7f32c3c01c79cda655b1cc736e3e4dee1fe87b5eae",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

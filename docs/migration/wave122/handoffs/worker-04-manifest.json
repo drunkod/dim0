@@ -1,0 +1,21 @@
+{
+  "task_id": "wave122-04",
+  "base_revision": "060265764e1397a5cea86f07cb9276b04602eec5",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-board-adoption.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "9837dcf5a5a9468a96741aecdf262ae585f78585593a6f0d0ed2e7b92bc61895",
+      "expected_sha256": "2ef91b275dba65089bece013e377a3f12387cbe6d34bb3ad187d4ad9e5314351",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/ingest-canvas-document.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "7abef76a69465896af1c799ab53ba46e045cae7fcf770c0c1916515c903722aa",
+      "expected_sha256": "dd72275e5a57707df3bc315ce0999765efe333a1c39ed96470c1407c920eb9c7",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,21 @@
+{
+  "task_id": "wave123-05",
+  "base_revision": "5690a8855900a15e33c9102f977a42b53f38d670",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave123-preview-ocr-preload.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "d788583b34c631775e6e6deb9c3ece279bdb334848f838013539584d7a37b04b",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave123-preview-settings.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "0a7dc87b856525f48a599e8934c133e6177fe259754c290311b34dc0fd8af9b1",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

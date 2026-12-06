@@ -1,0 +1,7 @@
+# Wave 123 exact implementation packet 10
+Pinned base: 5690a8855900a15e33c9102f977a42b53f38d670. Issue: https://github.com/drunkod/dim0/issues/110
+Contract and acceptance: Print the exact release-evidence contract, with tested SHA/tree, final byte hashes, installed exit and separate result artifacts required. No fabricated result counts or release claims; the integrator fills actual acceptance report only after the combined run and current hosted inspection.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/110; https://github.com/drunkod/dim0/issues/112; https://github.com/drunkod/dim0/issues/119; https://github.com/drunkod/dim0/blob/5690a885/docs/migration/wave122/browser-acceptance-plan.md; Wave121 and Wave120 installed authority audits
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave123-browser-qualification/worker-10/expected/docs/migration/wave123/evidence-contract.md docs/migration/wave123/evidence-contract.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

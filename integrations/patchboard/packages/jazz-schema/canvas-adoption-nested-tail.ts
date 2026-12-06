@@ -336,3 +336,43 @@ export function assertFrozenFolderDocumentCapture(
   }
   if(matched!==1)return fail()
 }
+
+/** A single participating existing folder-nested ordinary note may change
+ * only its Markdown body. An acknowledged participant is fixed by its version
+ * even if its body returns to the original text. The caller must fence the
+ * baseline with the latest immutable receipt and compare every canonical row.
+ * Initial capture admission continues to use the unchanged frozen validator. */
+export function folderDocumentBodyTailIds(
+  initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],
+  documents:readonly {id:string;title:string}[],hasImages:boolean,
+):string[]{
+  const fail=():never=>{throw Error("A folder PDF tail may change only one existing folder-nested ordinary note body; all other records must remain unchanged")}
+  const first=initial.map(row=>({...row,version:1,payload:normalize(row.payload)}))
+  assertFrozenFolderDocumentCapture(initial,first,initial,documents,hasImages)
+  const prior=new Map(previous.map(row=>[row.payload.id,row])),next=new Map(desired.map(row=>[row.payload.id,row]))
+  if(previous.length!==initial.length||desired.length!==initial.length||
+    prior.size!==initial.length||next.size!==initial.length)return fail()
+  const participants=new Set<string>()
+  const body=(p:Payload)=>object(p.content).markdown
+  const validContent=(p:Payload)=>p.content===undefined||
+    (p.content!==null&&typeof p.content==="object"&&!Array.isArray(p.content)&&
+      (body(p)===undefined||typeof body(p)==="string"))
+  const groupFree=(p:Payload)=>style(p).groupIds===undefined||Array.isArray(style(p).groupIds)&&(style(p).groupIds as unknown[]).length===0
+  for(const row of initial){
+    const p=row.payload,id=p.id,base=prior.get(id),dest=next.get(id)
+    if(typeof id!=="string"||!base||!dest||base.kind!==row.kind||dest.kind!==row.kind||
+      !Number.isSafeInteger(base.version)||base.version<1||base.version>=Number.MAX_SAFE_INTEGER||base.payload.version!==base.version)return fail()
+    const original=stable(normalize(p)),old=stable(normalize(base.payload)),updated=stable(normalize(dest.payload))
+    if(base.version===1&&old!==original)return fail()
+    if(base.version===1&&updated===original)continue
+    // Frozen folders, document and root notes can never be participants.
+    if(p.parentId==null||![row,base,dest].every(entry=>ordinary(entry)&&groupFree(entry.payload)&&validContent(entry.payload))||
+      stable(stripBody(p))!==stable(stripBody(base.payload))||stable(stripBody(p))!==stable(stripBody(dest.payload)))return fail()
+    const previousBody=body(base.payload),desiredBody=body(dest.payload)
+    if(base.version>1&&(typeof previousBody!=="string"||previousBody.length>16000))return fail()
+    if(updated!==old&&(typeof desiredBody!=="string"||desiredBody===previousBody||desiredBody.length>16000))return fail()
+    participants.add(id)
+    if(participants.size>1)return fail()
+  }
+  return [...participants]
+}
