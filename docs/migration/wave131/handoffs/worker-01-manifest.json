@@ -1,0 +1,14 @@
+{
+  "task_id": "wave131-01",
+  "base_revision": "adfbe91827337a9724be7754ce306ffcb98983ff",
+  "files": [
+    {
+      "path": "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts",
+      "operation": "replace",
+      "baseline_sha256": "c178340dbc6e79ff64c2772a4715ac1655925085922aad57dd792340b0fef35a",
+      "expected_sha256": "5e667285bb7b05eba68af9a6b8c096624a12553cebc282f270c6bdc7d3f5ce97",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

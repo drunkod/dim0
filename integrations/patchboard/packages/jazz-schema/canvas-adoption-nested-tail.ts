@@ -399,15 +399,15 @@ const validSheetContent=(payload:Payload,leaf:boolean)=>{
   const markdown=object(body).markdown
   return typeof markdown==="string"&&(!leaf||markdown.length<=16000&&!pageDirective.test(markdown))
 }
-const sheetSubpageInvalid=():never=>{throw new Error("Only an unchanged asset-free Sheet chain or root with two direct leaf subpages and body-only edits to one leaf is supported by this reconciliation slice")}
+const sheetSubpageInvalid=():never=>{throw new Error("Only a connected unchanged asset-free Sheet tree of two to four existing records and body-only edits to one leaf is supported by this reconciliation slice")}
 
-/** Exact two- or three-record initial admission and reconciliation contract.
- * Admit a straight chain or one root with two direct leaf siblings.
+/** Exact two- to four-record initial admission and reconciliation contract.
+ * Admit one connected rooted Sheet tree, independent of record order.
  * All ancestors (including original page references) stay at version 1.
  * One leaf's standalone Markdown body may change; its acknowledged version
  * permanently identifies the participant, even after restoring its old body.
  * Existing straight-chain wire bytes, fingerprints and accepted operations
- * stay unchanged. No aliases, additions, reparent, other branches or cycles.
+ * stay unchanged. No aliases, additions, reparent or cycles.
  * Empty editor content is represented by absent content by nodeToNote.
  * Callers fence the authoritative baseline with receipt digests and compare
  * all live rows inside the Jazz transaction. */
@@ -415,8 +415,8 @@ export function sheetSubpageAdoptionTailIds(
   initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],boardId:string,
 ):string[]{
   const count=initial.length
-  if((count!==2&&count!==3)||previous.length!==count||desired.length!==count)return sheetSubpageInvalid()
-  const chain=<T extends Entry>(rows:readonly T[]):T[]=>{
+  if(count<2||count>4||previous.length!==count||desired.length!==count)return sheetSubpageInvalid()
+  const tree=<T extends Entry>(rows:readonly T[]):T[]=>{
     const ids=new Set<string>()
     for(const row of rows){
       const p=row.payload,id=p.id,st=p.style
@@ -429,28 +429,33 @@ export function sheetSubpageAdoptionTailIds(
     }
     const roots=rows.filter(row=>!Object.hasOwn(row.payload,"sheetParentId"))
     if(roots.length!==1||roots[0]!.payload.parentId!=null)return sheetSubpageInvalid()
-    const ordered:T[]=[roots[0]!]
-    const remaining=rows.filter(row=>row!==roots[0])
-    // Canonical traversal order only for validation; never reorder the actual
-    // frozen request. Siblings must both point to the exact original root.
-    if(count===3&&remaining.every(row=>row.payload.sheetParentId===roots[0]!.payload.id)){
-      if(remaining.some(row=>Object.hasOwn(row.payload,"parentId")||!validSheetContent(row.payload,true))||
-        !validSheetContent(roots[0]!.payload,false))return sheetSubpageInvalid()
-      remaining.sort((a,b)=>String(a.payload.id)<String(b.payload.id)?-1:1)
-      return [...ordered,...remaining]
+    const root=roots[0]!,ordered:T[]=[]
+    const byId=new Map(rows.map(row=>[String(row.payload.id),row]))
+    const children=new Map<string,T[]>()
+    for(const row of rows){
+      if(row===root)continue
+      const parent=row.payload.sheetParentId
+      if(typeof parent!=="string"||!byId.has(parent)||parent===row.payload.id||
+        Object.hasOwn(row.payload,"parentId"))return sheetSubpageInvalid()
+      const siblings=children.get(parent)??[]
+      siblings.push(row);children.set(parent,siblings)
     }
-    while(remaining.length){
-      const parent=ordered[ordered.length-1]!
-      const children=remaining.filter(row=>row.payload.sheetParentId===parent.payload.id)
-      if(children.length!==1||Object.hasOwn(children[0]!.payload,"parentId"))return sheetSubpageInvalid()
-      const child=children[0]!
-      ordered.push(child)
-      remaining.splice(remaining.indexOf(child),1)
+    const visited=new Set<string>()
+    const visit=(row:T)=>{
+      const id=String(row.payload.id)
+      if(visited.has(id))return sheetSubpageInvalid()
+      visited.add(id);ordered.push(row)
+      const descendants=children.get(id)??[]
+      if(!validSheetContent(row.payload,descendants.length===0))return sheetSubpageInvalid()
+      // Only a validation traversal. Never reorder or rewrite the wire bytes.
+      descendants.sort((a,b)=>String(a.payload.id)<String(b.payload.id)?-1:1)
+      for(const child of descendants)visit(child)
     }
-    if(!ordered.every((row,index)=>validSheetContent(row.payload,index===count-1)))return sheetSubpageInvalid()
+    visit(root)
+    if(visited.size!==count)return sheetSubpageInvalid()
     return ordered
   }
-  const first=chain(initial),base=chain(previous),next=chain(desired)
+  const first=tree(initial),base=tree(previous),next=tree(desired)
   const participants=new Set<string>(),changedIds:string[]=[]
   for(let i=0;i<count;i++){
     const original=first[i]!,old=base[i]!,updated=next[i]!

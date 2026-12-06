@@ -1,0 +1,14 @@
+{
+  "task_id": "wave131-06",
+  "base_revision": "adfbe91827337a9724be7754ce306ffcb98983ff",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave131-sheet-tree-verifier.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "ac48b9fcc5f6004e9067f2d0f8641411e8009656874ea7eb22a995c29cb8fd54",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,21 @@
+{
+  "task_id": "wave131-10",
+  "base_revision": "adfbe91827337a9724be7754ce306ffcb98983ff",
+  "files": [
+    {
+      "path": "docs/migration/wave131/disk-triage.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "cdd28fa51d3a03bb236c83ae37e53f4fd0e744f1c74f6a9868083e08a4ca6efc",
+      "mode": "0644"
+    },
+    {
+      "path": "docs/migration/wave131/disk-inventory.json",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "1d9684eeb49866a10d623e198a8c9554c3d96d9c53953c1453953a58fb6a425d",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

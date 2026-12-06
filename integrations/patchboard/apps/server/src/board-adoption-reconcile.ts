@@ -104,8 +104,8 @@ export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInpu
         }else if(latest)throw new CanvasConflict();
       }
       if(sheetCapture){
-        // Recheck the exact two- or three-record chain or sibling hierarchy
-        // inside the same read transaction, including all untouched records.
+        // Recheck the exact two- to four-record rooted Sheet hierarchy
+        // inside the same read transaction, including every untouched record.
         if(actual.length!==prepared.entities.length)throw new CanvasConflict();
         try{sheetSubpageAdoptionTailIds(prepared.entities,actual,actual,boardId);}
         catch{throw new CanvasConflict();}

@@ -1,0 +1,101 @@
+{
+  "base": "adfbe91827337a9724be7754ce306ffcb98983ff",
+  "tested_source_tree": "f9c0668939b65e454d88643e3363d41bbbb6b46f",
+  "workers": {
+    "initial": 10,
+    "corrective": 0,
+    "accepted": 10,
+    "verified_unique_files": 20
+  },
+  "frontend": {
+    "passed": 107,
+    "failed": 0,
+    "files": 19,
+    "earlier_frozen_shapes_retained": true,
+    "all_four_canonical_records_fenced": true
+  },
+  "server": {
+    "passed": 84,
+    "failed": 0,
+    "stale_tree_rejections": 11,
+    "participant_fixed_after_original_body_restored": true
+  },
+  "typechecks": {
+    "application": 0,
+    "server": 0
+  },
+  "lint_exit": 0,
+  "browser": {
+    "exit": 0,
+    "shared_builds": 1,
+    "board_id": "890898da-f59a-4026-aa11-722c836b467c",
+    "root_version": 1,
+    "untouched_version": 1,
+    "branch_version": 1,
+    "edited_version": 2,
+    "original_ids": [
+      "4ff38f2495f44acea39acc21f4a320dd",
+      "01e72d78d260494787d28142ba68ed4f",
+      "7cffc61b3a7741b4972a2176092bf2a3",
+      "c2e3f8d894454c5aa2ec2d8294b8e7ef"
+    ],
+    "parent_links": [
+      [
+        "01e72d78d260494787d28142ba68ed4f",
+        "4ff38f2495f44acea39acc21f4a320dd"
+      ],
+      [
+        "7cffc61b3a7741b4972a2176092bf2a3",
+        "4ff38f2495f44acea39acc21f4a320dd"
+      ],
+      [
+        "c2e3f8d894454c5aa2ec2d8294b8e7ef",
+        "7cffc61b3a7741b4972a2176092bf2a3"
+      ]
+    ],
+    "initial_requests": 3,
+    "tail_requests": 2,
+    "verification_requests": 1,
+    "cold_restarts": 2,
+    "exact_replay": true,
+    "same_nested_leaf_restored": true,
+    "denied_before_share": true,
+    "read_only_all_four": true,
+    "independent_mcp_exact_all_four": true,
+    "independent_viewer_reload": true,
+    "unexpected_legacy": 0
+  },
+  "release": {
+    "main": "4331c9e93ddad89e992deef86b1de26ae8578896",
+    "246": {
+      "head": "99434f40cffc1c8677c36b1bf4eb376fa8b11ade",
+      "passed": 71,
+      "total": 72,
+      "attempt": 2,
+      "status": "queued",
+      "policy_changed": false
+    },
+    "verified_dependency_order": [
+      246,
+      247,
+      248,
+      249,
+      250,
+      251,
+      252,
+      253,
+      254,
+      255
+    ]
+  },
+  "disk": {
+    "registered_worktrees": 24,
+    "manual_review_candidates": 13,
+    "reported_candidate_generated_gib": 14.04,
+    "removed": []
+  },
+  "112": {
+    "bounded_four_record_tree_qualified": true,
+    "closed": false
+  }
+}

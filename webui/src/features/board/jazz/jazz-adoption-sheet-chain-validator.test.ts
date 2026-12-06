@@ -58,9 +58,10 @@ for(const count of [2,3])describe("exact Sheet promotion chain "+count,()=>{
     ]
     for(const next of invalid)expect(()=>check(next)).toThrow(/reconciliation slice/)
     // Initial admission now supports two siblings; preserve the frozen
-    // pair expansion rejection above, and use an unsupported fourth
-    // record for the malformed fresh capture.
-    const extra=count===2?[...initial,node(other,parent),node(middle,parent)]:[...initial,node(other,parent)]
+    // pair expansion rejection above, and use five records for the
+    // over-limit fresh capture.
+    const fifth="55555555555545558555555555555555"
+    const extra=count===2?[...initial,node(other,parent),node(middle,parent),node(fifth,parent)]:[...initial,node(other,parent),node(fifth,parent)]
     for(const malformed of [change(initial,leaf,{sheetParentId:alias(parent)}),change(initial,leaf,{id:alias(parent)}),extra]){
       expect(()=>check(malformed,versions(malformed),malformed)).toThrow(/reconciliation slice/)
     }
