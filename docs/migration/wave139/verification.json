@@ -1,0 +1,21 @@
+{
+  "base_revision": "e3266f4054f976414bbbbcbf5ba75716fb425767",
+  "verified": [
+    {
+      "worker": "worker-01",
+      "path": "integrations/patchboard/apps/web/test/helpers/image-asset-proof.mjs",
+      "sha256": "1dbc0ba3d889a06d879bf09a33f643c4c5c5f9dbcceccbd8d6b8be325e4a6b04",
+      "bytes": 14712,
+      "mode": "0644",
+      "operation": "replace"
+    },
+    {
+      "worker": "worker-02",
+      "path": "integrations/patchboard/apps/server/test/wave139-adoption-endpoint.test.mjs",
+      "sha256": "94d7f88030cf5234cb07f27cdfb2be8e106a64e250675b484bd7f68501bea2e0",
+      "bytes": 12048,
+      "mode": "0644",
+      "operation": "create"
+    }
+  ]
+}

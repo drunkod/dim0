@@ -1,0 +1,356 @@
+{
+  "image-drop-acknowledgement": {
+    "beforeHydration": {
+      "withinCanvas": true,
+      "files": [
+        {
+          "type": "image/png",
+          "size": 1891665
+        }
+      ],
+      "dragoverAccepted": false,
+      "dropAccepted": false
+    },
+    "accepted": {
+      "withinCanvas": true,
+      "files": [
+        {
+          "type": "image/png",
+          "size": 1891665
+        }
+      ],
+      "dragoverAccepted": true,
+      "dropAccepted": true
+    },
+    "uploadStatus": 200,
+    "createStatus": 201,
+    "entityId": "9a974e6f8f1a40788721a3f9bb0eda3f",
+    "version": 1,
+    "exactMcpReadback": true
+  },
+  "wave110-authority-result": {
+    "cleanDisposableRoot": true,
+    "legacyOriginIsFixtureOnly": true,
+    "legacyBusinessServicesLaunched": false,
+    "firstUnexpected": null,
+    "unexpected": [],
+    "canonicalBrowserRequests": {
+      "GET account/activity": 6,
+      "GET account/connected-apps": 10,
+      "GET account/preferences": 30,
+      "GET account/profile": 11,
+      "GET assets": 20,
+      "GET assistant-code": 18,
+      "GET assistant-model": 17,
+      "GET assistant-web": 18,
+      "GET assistant/memory": 4,
+      "GET assistant/threads": 37,
+      "GET billing/summary": 29,
+      "GET board-title": 20,
+      "GET boards": 34,
+      "GET canvas": 68,
+      "GET canvas/board-context": 2,
+      "GET canvas/stream": 16,
+      "GET finance/trading": 8,
+      "GET me": 436,
+      "GET records/assistant-capabilities": 18,
+      "GET records/views": 11,
+      "PATCH account/preferences": 2,
+      "POST assets": 3,
+      "POST assistant/threads": 7,
+      "POST boards": 2,
+      "POST canvas/create": 1,
+      "POST canvas/patch": 1,
+      "POST canvas/presence": 82,
+      "POST invite": 3,
+      "POST join": 3,
+      "POST members": 1,
+      "POST registration-intent": 4
+    },
+    "transcriptCanonicalRequests": {
+      "GET assistant/threads": 16,
+      "GET assistant/threads/read": 21,
+      "POST assistant/threads": 1,
+      "POST assistant/threads/mutate": 6
+    }
+  },
+  "image-assets-result": {
+    "canvasDrop": true,
+    "sheetPaste": true,
+    "reload": true,
+    "independentViewer": true,
+    "independentMcp": true,
+    "deniedOutsider": true,
+    "assetReplay": true,
+    "downscaledFrom": {
+      "width": 2560,
+      "height": 1440
+    },
+    "canvasNodeDimensions": {
+      "width": 420,
+      "height": 236
+    },
+    "canvasBytes": {
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "size": 2173028,
+      "sha256": "fabe03604892d5c752931944e998b51a99c5679f53fba9a5d9e03dd5f81d296d",
+      "mime": "image/png"
+    },
+    "sheetBytes": {
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "size": 2173028,
+      "sha256": "fabe03604892d5c752931944e998b51a99c5679f53fba9a5d9e03dd5f81d296d",
+      "mime": "image/png"
+    },
+    "revokedPreviouslyAuthorizedViewer": true,
+    "revokedCanvasReadStatus": 403,
+    "revokedSheetReadStatus": 403,
+    "revokedMcpDenied": true,
+    "ownerAssetsUnchanged": true,
+    "authority": {
+      "legacyReferenceRetained": true,
+      "legacyRequests": [],
+      "inlinePlaceholder": true,
+      "fullPlaceholder": true,
+      "canonicalImageLoaded": true,
+      "independentViewer": true,
+      "independentMcp": true,
+      "uploads": [
+        {
+          "board": "01a24a7d-c772-7410-b897-5ea07305229f",
+          "account": "f90137be-ba58-4610-b152-8ef6e155c7b6",
+          "subject": "78341e62-c116-4ef9-a16b-c2e0fae9fde4"
+        },
+        {
+          "board": "01a24a7d-c772-7410-b897-5ea07305229f",
+          "account": "f90137be-ba58-4610-b152-8ef6e155c7b6",
+          "subject": "78341e62-c116-4ef9-a16b-c2e0fae9fde4"
+        },
+        {
+          "board": "01a24a7d-c772-7410-b897-5ea07305229f",
+          "account": "f90137be-ba58-4610-b152-8ef6e155c7b6",
+          "subject": "78341e62-c116-4ef9-a16b-c2e0fae9fde4"
+        }
+      ]
+    }
+  },
+  "profile-cutover-result": {
+    "freshAccounts": true,
+    "replay": true,
+    "version": 1,
+    "ownerRussian": true,
+    "viewerEnglish": true,
+    "reload": true,
+    "independentOAuthConsent": true
+  },
+  "wave110-trading-result": {
+    "controlledUpstream": true,
+    "actualFinanceRoute": true,
+    "liveProvider": false,
+    "existingPersistedAttachment": true,
+    "newAttachment": true,
+    "requests": [
+      {
+        "symbol": "AAPL",
+        "range": "1d"
+      },
+      {
+        "symbol": "AAPL",
+        "range": "5d"
+      },
+      {
+        "symbol": "MSFT",
+        "range": "1d"
+      },
+      {
+        "symbol": "MSFT",
+        "range": "5d"
+      },
+      {
+        "symbol": "AAPL",
+        "range": "1d"
+      },
+      {
+        "symbol": "AAPL",
+        "range": "1d"
+      },
+      {
+        "symbol": "AAPL",
+        "range": "5d"
+      },
+      {
+        "symbol": "MSFT",
+        "range": "1d"
+      }
+    ],
+    "results": [
+      {
+        "type": "display_stock_widget",
+        "symbol": "AAPL"
+      },
+      {
+        "type": "display_stock_widget",
+        "symbol": "MSFT"
+      }
+    ],
+    "exactSeries": true,
+    "rangeChanged": true,
+    "reloadResetToDefault": true,
+    "collapsedNoRequest": true,
+    "independentPasskeyReadback": true,
+    "foreignViewerStatus": 404,
+    "threadId": "2d7f8190-f8a6-4155-bc09-3bf5c9381bc3",
+    "threadVersion": 7,
+    "descriptorSettings": [
+      {
+        "type": "display_stock_widget",
+        "symbol": "AAPL"
+      },
+      {
+        "type": "display_stock_widget",
+        "symbol": "MSFT"
+      }
+    ],
+    "noQuoteOrRangePersistence": true
+  },
+  "adoption-endpoint": {
+    "validPng": true,
+    "nearLimitAssetBytes": 1513303,
+    "snapshotBytes": 2018508,
+    "nearLimitChunks": 47,
+    "sharedAssetDeduplicated": true,
+    "privateTranscriptViewerDenied": true,
+    "exactColdReplay": true,
+    "rejected": [
+      {
+        "name": "anonymous",
+        "status": 401,
+        "wireBytes": 26602,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "actor scope mismatch",
+        "status": 403,
+        "wireBytes": 26602,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "second sidecar digest mismatch",
+        "status": 400,
+        "wireBytes": 27054,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "V1 nested image unsupported",
+        "status": 400,
+        "wireBytes": 13710,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "17 sidecars",
+        "status": 400,
+        "wireBytes": 224448,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "per-sidecar base64 limit",
+        "status": 400,
+        "wireBytes": 2192774,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "2 MiB aggregate snapshot limit",
+        "status": 400,
+        "wireBytes": 2166794,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "HTTP request cap",
+        "status": 413,
+        "wireBytes": 2436062,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "private transcript collision rolls back new image graph",
+        "status": 409,
+        "wireBytes": 14920,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      }
+    ],
+    "scope": "V1 authenticated Request handler and actual persisted local Jazz; not V2 or desktop qualification"
+  },
+  "adoption-endpoint-node24": {
+    "validPng": true,
+    "nearLimitAssetBytes": 1513303,
+    "snapshotBytes": 2018508,
+    "nearLimitChunks": 47,
+    "sharedAssetDeduplicated": true,
+    "privateTranscriptViewerDenied": true,
+    "exactColdReplay": true,
+    "rejected": [
+      {
+        "name": "anonymous",
+        "status": 401,
+        "wireBytes": 26602,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "actor scope mismatch",
+        "status": 403,
+        "wireBytes": 26602,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "second sidecar digest mismatch",
+        "status": 400,
+        "wireBytes": 27054,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "V1 nested image unsupported",
+        "status": 400,
+        "wireBytes": 13710,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "17 sidecars",
+        "status": 400,
+        "wireBytes": 224448,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "per-sidecar base64 limit",
+        "status": 400,
+        "wireBytes": 2192774,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "2 MiB aggregate snapshot limit",
+        "status": 400,
+        "wireBytes": 2166794,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "HTTP request cap",
+        "status": 413,
+        "wireBytes": 2436062,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      },
+      {
+        "name": "private transcript collision rolls back new image graph",
+        "status": 409,
+        "wireBytes": 14920,
+        "zeroBoardGraphAssetReceiptThreadRows": true
+      }
+    ],
+    "scope": "V1 authenticated Request handler and actual persisted local Jazz; not V2 or desktop qualification"
+  },
+  "frontendFocusedTests": {
+    "passed": 12,
+    "exit": 0
+  }
+}
