@@ -5,7 +5,7 @@ import type { NoteNodeData } from "../harness/convert/note-to-node"
 type CanvasPayload=Record<string,unknown>
 import { nodeToNote } from "../harness/convert/node-to-note"
 import { edgeToLink } from "../harness/convert/edge-to-link"
-import { folderNestedAdoptionTailIds } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
+import { folderNestedAdoptionTailIds,isFolderDocumentCapture,assertFrozenFolderDocumentCapture } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
 
 export type JazzAdoptionCommand = {
   boardId: string
@@ -106,6 +106,10 @@ export function validateProtectedAdoptionTail(
   entities: JazzAdoptionCommand["entities"],
 ): void {
   const images = adoptionCommandImages(initial)
+  if(isFolderDocumentCapture(initial.entities,initial.documents??[])){
+    assertFrozenFolderDocumentCapture(initial.entities,previous,entities,initial.documents??[],images.length>0)
+    return
+  }
   if (initial.documents === undefined && images.length === 0) {
     // Match server admission for hierarchical asset-free tails. Root-only
     // creation/reconciliation keeps the existing behavior. A valid empty
@@ -196,7 +200,7 @@ export function jazzAdoptionPayload(content: BoardContent, boardId: string, docu
     }
     if (note.type === "document") {
       const doc=docs.get(String(note.id))
-      if(!doc||note.parentId!=null||Object.hasOwn(payload,"sheetParentId")||note.style.type!=="rectangle"||
+      if(!doc||(note.parentId!=null&&(!parent||nodeToNote(parent).style.type!=="folder"))||Object.hasOwn(payload,"sheetParentId")||note.style.type!=="rectangle"||
           note.label?.markdown!==doc.title||note.properties?.status?.value!=="completed")
         throw new Error("Document node and local text do not match")
       docs.delete(String(note.id))
@@ -228,6 +232,8 @@ export function jazzAdoptionPayload(content: BoardContent, boardId: string, docu
   }
   if (entities.length !== content.nodes.length + content.edges.length)
     throw new Error("The canvas snapshot contains entities that could not be adopted")
+  if(isFolderDocumentCapture(entities,documents))
+    assertFrozenFolderDocumentCapture(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,documents,images.length>0)
   return entities
 }
 

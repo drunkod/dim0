@@ -281,3 +281,58 @@ export function folderNestedAdoptionTailIds(
   if(!allowUnchanged&&!changed)return invalid()
   return children.map(row=>String(row.payload.id)).sort()
 }
+
+/** A separate deliberately immutable initial folder+PDF slice. Preserve
+ * existing root document/image and asset-free folder reconciliation rules. */
+export function isFolderDocumentCapture(entities:readonly Entry[],documents:readonly {id:string}[]):boolean{
+  return documents.length>0&&entities.some(row=>style(row.payload).type==="folder"||row.payload.parentId!=null||Object.hasOwn(row.payload,"sheetParentId"))
+}
+export function assertFrozenFolderDocumentCapture(
+  initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],
+  documents:readonly {id:string;title:string}[],hasImages:boolean,
+):void{
+  const fail=():never=>{throw Error("A folder PDF capture must retain one existing hierarchy, one PDF and ordinary notes unchanged")}
+  if(hasImages||documents.length!==1||! /\.pdf$/i.test(documents[0]!.title)||initial.length>500)return fail()
+  const byId=new Map(initial.map(row=>[row.payload.id,row]))
+  const prior=new Map(previous.map(row=>[row.payload.id,row])),next=new Map(desired.map(row=>[row.payload.id,row]))
+  if(byId.size!==initial.length||previous.length!==initial.length||desired.length!==initial.length||
+    prior.size!==initial.length||next.size!==initial.length)return fail()
+  const folder=(row:Entry)=>row.kind==="node"&&row.payload.type==="note"&&style(row.payload).type==="folder"
+  const folders=initial.filter(folder),roots=folders.filter(row=>row.payload.parentId==null)
+  if(roots.length!==1)return fail()
+  const layers=new Map<unknown,number>(),depths=new Map<unknown,number>(),visiting=new Set<unknown>()
+  const depthOf=(id:unknown):number=>{
+    const cached=depths.get(id);if(cached!==undefined)return cached
+    const row=byId.get(id)
+    if(!row||!folder(row)||visiting.has(id))return fail()
+    visiting.add(id)
+    const parent=row.payload.parentId,depth=parent==null?0:depthOf(parent)+1
+    if(depth>=folderLimits.maxDepth)return fail()
+    visiting.delete(id);depths.set(id,depth);return depth
+  }
+  for(const row of folders){
+    depthOf(row.payload.id)
+    const parent=row.payload.parentId??null,count=(layers.get(parent)??0)+1
+    if(count>folderLimits.maxFoldersPerLayer)return fail()
+    layers.set(parent,count)
+  }
+  let matched=0
+  for(const row of initial){
+    const p=row.payload,id=p.id,base=prior.get(id),dest=next.get(id),s=style(p)
+    if(typeof id!=="string"||!id||row.kind!=="node"||Object.hasOwn(p,"sheetParentId")||hasAsset(p)||
+      s.groupIds!==undefined&&(!Array.isArray(s.groupIds)||s.groupIds.length>0)||
+      !base||!dest||base.kind!==row.kind||dest.kind!==row.kind||base.version!==1||base.payload.version!==1||
+      stable(normalize(p))!==stable(normalize(base.payload))||stable(normalize(p))!==stable(normalize(dest.payload)))return fail()
+    if(p.parentId!=null){
+      if(typeof p.parentId!=="string"||depthOf(p.parentId)+1>folderLimits.maxDepth)return fail()
+    }
+    if(folder(row))continue
+    if(p.type==="document"){
+      const doc=documents[0]!
+      if(id!==doc.id||s.type!=="rectangle"||object(p.label).markdown!==doc.title||
+        object(object(p.properties).status).value!=="completed")return fail()
+      matched++
+    }else if(!ordinary(row))return fail()
+  }
+  if(matched!==1)return fail()
+}

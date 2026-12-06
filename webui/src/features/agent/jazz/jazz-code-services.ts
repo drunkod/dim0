@@ -82,3 +82,34 @@ export function createJazzCodeTools(caps:JazzCodeCapabilities,settings:JazzCodeS
     return tool.run(args,ctx)
   }}]
 }
+
+const localCodePath=(kind:"capabilities"|"run")=>"/patchboard-private/api/assistant-code/"+kind+"?scope=device-local"
+const localCapabilitySchema=z.object({provider:z.literal("daytona"),available:z.boolean()}).strict()
+const localCodeHeaders=(scope:{subjectId:string;accountId:string})=>({"X-Expected-Account-Id":scope.accountId,"X-Expected-Subject-Id":scope.subjectId})
+
+export async function discoverJazzLocalCode(scope:{subjectId:string;accountId:string}):Promise<boolean>{
+  try{
+    const response=await fetch(localCodePath("capabilities"),{credentials:"same-origin",cache:"no-store",redirect:"error",headers:localCodeHeaders(scope)})
+    return response.ok&&localCapabilitySchema.parse(await response.json()).available
+  }catch{return false}
+}
+
+/** Same original interpreter tool/renderer, no legacy or personal-key fallback.
+ * The verified turn's board and conversation stay entirely on the device. */
+export function createJazzLocalCodeTool(turn:JazzServiceTurnContext):Tool{
+  const post:CodePost=async body=>{
+    await turn.verifyOrigin()
+    const response=await fetch(localCodePath("run"),{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
+      headers:{"Content-Type":"application/json",...localCodeHeaders(turn.scope),...jazzServiceRunHeaders(turn,turn.scope.accountId)},body:JSON.stringify(body)})
+    await turn.verifyOrigin()
+    if(!response.ok)throw Error("Code service request failed ("+response.status+")")
+    const parsed=responseSchema.parse(await response.json())
+    await turn.verifyOrigin()
+    return parsed
+  }
+  const tool=makeCodeInterpreterTool(managedCodeClient({post}))
+  return {...tool,run:async(args:unknown,ctx:ToolContext)=>{
+    if(!ctx.confirmTool)return {error:"Confirmation is required before running code."}
+    return tool.run(args,ctx)
+  }}
+}

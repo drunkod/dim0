@@ -1,3 +1,4 @@
+import {assertFrozenFolderDocumentCapture,isFolderDocumentCapture} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {prepareAdoptedAssistantTranscript,stageAdoptedAssistantTranscript} from "./assistant-chat-threads.ts";
 import type {AdoptionTranscriptCapture} from "@patchboard/jazz-schema/adoption-transcript";
 import {assertAdoptedNodeCountsWithinQuota} from "./jazz-document-quota.ts";
@@ -64,6 +65,11 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
   const parsed=input.documents===undefined?undefined:adoptionDocumentsSchema.safeParse(input.documents);
   if(parsed&&!parsed.success)throw new CanvasInvalid("Invalid adoption document text");
   const documents=parsed?.data?.sort((a,b)=>a.id.localeCompare(b.id))??[];
+  const folderDocument=isFolderDocumentCapture(input.entities,documents);
+  if(folderDocument){
+    try{assertFrozenFolderDocumentCapture(input.entities,input.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),input.entities,documents,input.image!==undefined||input.images!==undefined);}
+    catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid folder PDF capture");}
+  }
   const byDoc=new Map<string,(typeof documents)[number]>();
   const titles=new Set<string>();
   let chunkCount=0;
@@ -96,7 +102,7 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
       const label=payload.label as CanvasPayload|undefined;
       const properties=payload.properties as CanvasPayload|undefined;
       const status=properties?.status as CanvasPayload|undefined;
-      if(!doc||doc.id!==rawId||payload.parentId!=null||Object.hasOwn(payload,"sheetParentId")||
+      if(!doc||doc.id!==rawId||(!folderDocument&&payload.parentId!=null)||Object.hasOwn(payload,"sheetParentId")||
         style?.type!=="rectangle"||label?.markdown!==doc.title||status?.value!=="completed"||
         (Array.isArray(style.groupIds)&&style.groupIds.length))
         throw new CanvasInvalid("Document metadata and captured text must match");

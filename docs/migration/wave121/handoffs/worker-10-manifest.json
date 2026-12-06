@@ -1,0 +1,35 @@
+{
+  "task_id": "wave121-10",
+  "base_revision": "99434f40cffc1c8677c36b1bf4eb376fa8b11ade",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave121-folder-raster-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "81c6be79a9e284b711b0672daa165611c1286e641de41f8a5ad46c5c44c06148",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave121-folder-pdf-reader.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "c94bc4be28b8bd10e74c1c8191331671a32c278d07ce8c555a418c36dd8de9f3",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave121-folder-pdf-adoption-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "c6074a9903afa503544cf299e117e07fc3b221a88db7def89864d16f1e86aacf",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "c4e0a6559cdb21f5a1b8a9403a639cffa9c978f4c19605bfa07eeeca2f5d7e60",
+      "expected_sha256": "af0ab0aefc0353a1de4d397abdbe852872b94e7a1a51aeb0d32674af6a648d96",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

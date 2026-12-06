@@ -8,7 +8,7 @@ import { adoptionCommandImages, assertAdoptionSnapshotSize, jazzAdoptionPayload,
 import type { AdoptionDocument } from "../persist/local/adoption-documents"
 import {stableAdoptionTranscript,adoptionTranscriptVerification,type AdoptionTranscriptCapture} from "../persist/local/adoption-transcript"
 import { loadJazzCanvas } from "./jazz-canvas-api"
-import {folderNestedAdoptionTailIds} from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
+import {folderNestedAdoptionTailIds,isFolderDocumentCapture} from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
 
 type Entry = JazzAdoptionReconcileCommand["previous"][number]
 type PromotionJournal = {
@@ -63,7 +63,7 @@ async function post<T>(path:string,command:unknown):Promise<T>{
 function captureEntities(content:Awaited<ReturnType<BoardPersistence["capture"]>>["content"],id:string,documents:AdoptionDocument[]=[],images:readonly AdoptionImage[]=[],legacyImage=false,transcript?:AdoptionTranscriptCapture){
   const entities=jazzAdoptionPayload(content,id,documents,images)
   const imageIds=new Set(images.map(image=>image.entityId))
-  if(entities.some(entry=>!ordinaryNote(entry)&&!(entry.kind==="node"&&entry.payload.type==="document"&&documents.some(doc=>doc.id===entry.payload.id))&&!(entry.kind==="node"&&entry.payload.type==="note"&&imageIds.has(String(entry.payload.id))))){
+  if(!isFolderDocumentCapture(entities,documents)&&entities.some(entry=>!ordinaryNote(entry)&&!(entry.kind==="node"&&entry.payload.type==="document"&&documents.some(doc=>doc.id===entry.payload.id))&&!(entry.kind==="node"&&entry.payload.type==="note"&&imageIds.has(String(entry.payload.id))))){
     if(documents.length||images.length)throw new Error("Only ordinary root notes can be synced in this version. Your board is still local.")
     // Validation is the admission result, not a nonempty writable-child list.
     // An immutable empty folder is valid and must keep its own identity.
