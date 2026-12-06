@@ -23,7 +23,7 @@ import { pruneDanglingEdges } from "./integrity"
 import { IndexedDbEngine } from "./indexeddb-engine"
 import type { StorageEngine, Collection, Txn } from "./engine"
 import { readAdoptionDocuments, type AdoptionDocument } from "./adoption-documents"
-import {readAdoptionTranscript,type AdoptionTranscript} from "./adoption-transcript"
+import {readAdoptionTranscript,type AdoptionTranscriptCapture} from "./adoption-transcript"
 import type { SnapshotRecord, OplogRecord } from "./idb"
 import type { ChunkRecord, DocumentRecord } from "./idb"
 import { asNodeId, asBatchId } from "@canvas-harness/core"
@@ -289,9 +289,9 @@ export class BoardPersistence {
   }
 
 
-  /** Freeze the canvas, document sidecars and one supported local transcript
+  /** Freeze the canvas, document sidecars and up to two supported local transcripts
    * together. Do not change captureWithDocuments for existing callers. */
-  async captureForAdoption():Promise<{content:BoardContent;seq:number;documents:AdoptionDocument[];transcript?:AdoptionTranscript}>{
+  async captureForAdoption():Promise<{content:BoardContent;seq:number;documents:AdoptionDocument[];transcript?:AdoptionTranscriptCapture}>{
     const result=await this.materialize(true,true)
     return {...result,documents:result.documents??[]}
   }
@@ -370,7 +370,7 @@ export class BoardPersistence {
    * Materialize current full content (snapshot + replayed oplog tail) and the
    * highest seq it reflects. Also seeds the dedupe set with replayed batch ids.
    */
-  private async materialize(includeDocuments = false,includeTranscript=false): Promise<{ content: BoardContent; seq: number; documents?: AdoptionDocument[]; transcript?:AdoptionTranscript }> {
+  private async materialize(includeDocuments = false,includeTranscript=false): Promise<{ content: BoardContent; seq: number; documents?: AdoptionDocument[]; transcript?:AdoptionTranscriptCapture }> {
     const engine = this.requireEngine()
     const collections: Collection[] = ["snapshots", "oplog"]
     if (includeDocuments) collections.push("documents", "chunks")

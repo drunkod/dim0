@@ -1,21 +1,21 @@
 import type {Txn} from "./engine"
 import type {LocalChat,LocalMessage} from "@/features/agent/types/chat"
-import {adoptionThreadId,parseAdoptionTranscript,type AdoptionTranscript} from "../../../../../../integrations/patchboard/packages/jazz-schema/adoption-transcript"
-export type {AdoptionTranscript} from "../../../../../../integrations/patchboard/packages/jazz-schema/adoption-transcript"
-export {stableAdoptionTranscript} from "../../../../../../integrations/patchboard/packages/jazz-schema/adoption-transcript"
+import {adoptionThreadId,parseAdoptionTranscript,parseAdoptionTranscriptCapture,type AdoptionTranscript,type AdoptionTranscriptCapture} from "../../../../../../integrations/patchboard/packages/jazz-schema/adoption-transcript"
+export type {AdoptionTranscript,AdoptionTranscriptCapture} from "../../../../../../integrations/patchboard/packages/jazz-schema/adoption-transcript"
+export {stableAdoptionTranscript,adoptionTranscripts,adoptionTranscriptVerification} from "../../../../../../integrations/patchboard/packages/jazz-schema/adoption-transcript"
 
-const unsupported=()=>new Error("Only one completed, bounded local text conversation can be synced; unsupported assistant transcripts remain on this device.")
+const unsupported=()=>new Error("At most two completed, bounded local text conversations can be synced; unsupported assistant transcripts remain on this device.")
 
 /** Read the original local messages in persisted insertion order. Do not copy
  * rolling summaries or caches into the canonical message stream. The original
  * records remain recoverable and untouched by this capture or registry flip. */
-export async function readAdoptionTranscript(tx:Txn,boardId:string):Promise<AdoptionTranscript|undefined>{
+export async function readAdoptionTranscript(tx:Txn,boardId:string):Promise<AdoptionTranscriptCapture|undefined>{
   const chats=await tx.list<LocalChat>("chats",{index:"by-board",range:{lower:boardId,upper:boardId}})
-  let captured:AdoptionTranscript|undefined
+  const captured:AdoptionTranscript[]=[]
   for(const chat of chats){
     const messages=(await tx.list<LocalMessage>("chat_messages",{range:{lower:[chat.id,""],upper:[chat.id,"\uffff"]}})).sort((a,b)=>a.order-b.order)
     if(!messages.length)continue
-    if(captured||chat.boardId!==boardId||chat.deletedAt!==undefined||typeof chat.id!=="string")throw unsupported()
+    if(captured.length===2||chat.boardId!==boardId||chat.deletedAt!==undefined||typeof chat.id!=="string")throw unsupported()
     let threadId:string
     try{threadId=adoptionThreadId(chat.id)}catch{throw unsupported()}
     const wire=messages.map((m,index)=>{
@@ -27,9 +27,12 @@ export async function readAdoptionTranscript(tx:Txn,boardId:string):Promise<Adop
       return JSON.parse(JSON.stringify({...rest,chatUid:threadId})) as unknown
     })
     try{
-      captured=parseAdoptionTranscript({sourceChatId:chat.id,threadId,label:chat.label??"",
-        createdAtEpochMs:chat.createdAt,updatedAtEpochMs:chat.updatedAt,messages:wire})
+      captured.push(parseAdoptionTranscript({sourceChatId:chat.id,threadId,label:chat.label??"",
+        createdAtEpochMs:chat.createdAt,updatedAtEpochMs:chat.updatedAt,messages:wire}))
     }catch{throw unsupported()}
   }
-  return captured
+  if(!captured.length)return undefined
+  if(captured.length===1)return captured[0]
+  captured.sort((a,b)=>a.threadId<b.threadId?-1:a.threadId>b.threadId?1:0)
+  try{return parseAdoptionTranscriptCapture(captured)}catch{throw unsupported()}
 }

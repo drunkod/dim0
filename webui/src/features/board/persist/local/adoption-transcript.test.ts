@@ -6,7 +6,8 @@ import type {StorageEngine} from "./engine"
 import {BoardPersistence} from "./board-persistence"
 import {BoardRegistry,newLocalBoard} from "./board-registry"
 import {IndexedDbEngine} from "./indexeddb-engine"
-import {stableAdoptionTranscript} from "./adoption-transcript"
+import {adoptionTranscripts,stableAdoptionTranscript} from "./adoption-transcript"
+import {parseAdoptionTranscriptCapture,adoptionTranscriptVerification} from "../../../../../../integrations/patchboard/packages/jazz-schema/adoption-transcript"
 
 const threadId="b6dff07d-51d9-4c93-b192-1196e8688098",sourceChatId=threadId.replace(/-/g,"")
 const messages:ChatMessage[]=[
@@ -50,11 +51,13 @@ for(const {label,make} of engineCases)describe("Wave118 transcript adoption "+la
     expect(changed.map(m=>m.id)).toEqual(append.map(m=>m.id))
     expect(await f.p.captureForAdoption()).toMatchObject({transcript:{messages:append.map(({streaming,...m})=>{void streaming;return{...m,chatUid:threadId}})}})
   })
-  it("rejects multiple, streaming, incomplete, untrusted or corrupt conversations and preserves local source",async()=>{
+  it("rejects three, streaming, incomplete, untrusted or corrupt conversations and preserves local source",async()=>{
     const other=crypto.randomUUID()
+    const third=crypto.randomUUID()
     await f.repo.saveTranscript(other,f.board.id,messages.map(m=>({...m,chatUid:other})))
+    await f.repo.saveTranscript(third,f.board.id,messages.map(m=>({...m,chatUid:third})))
     await expect(f.p.captureForAdoption()).rejects.toThrow("transcripts")
-    await f.repo.deleteChat(other)
+    await f.repo.deleteChat(other);await f.repo.deleteChat(third)
     const invalid=[
       [{...messages[0]}, {...messages[1],streaming:true}],
       [messages[0]],
@@ -92,8 +95,78 @@ it("actual IndexedDB reopen preserves exact frozen source and message order",asy
     const p=new BoardPersistence(f.board.id,{engine:reopened})
     const again=await p.captureForAdoption()
     expect(stableAdoptionTranscript(again.transcript)).toBe(stableAdoptionTranscript(capture.transcript))
-    expect(again.transcript?.messages.map(m=>m.id)).toEqual(messages.map(m=>m.id))
+    expect(adoptionTranscripts(again.transcript)[0]?.messages.map(m=>m.id)).toEqual(messages.map(m=>m.id))
     expect((await new ChatRepo(reopened).getMessages(sourceChatId)).map(m=>m.chatUid)).toEqual([sourceChatId,sourceChatId])
+    p.close()
+  }finally{reopened.close()}
+})
+
+const lower="a6dff07d-51d9-4c93-b192-1196e8688098",lowerSource=lower.replace(/-/g,"")
+const lowerMessages=messages.map((m,i)=>({...m,chatUid:lowerSource,content:{markdown:i===0?"Other conversation question":"Other conversation answer"},properties:{}}))
+async function addLower(f:Awaited<ReturnType<typeof setup>>){
+  await f.repo.saveTranscript(lowerSource,f.board.id,lowerMessages,"Other chat",2000)
+}
+for(const {label,make} of engineCases)describe("Wave119 two-conversation capture "+label,()=>{
+  let engine:StorageEngine,f:Awaited<ReturnType<typeof setup>>
+  beforeEach(async()=>{engine=await make();f=await setup(engine);await addLower(f)})
+  afterEach(()=>{f.p.close();engine.close()})
+  it("uses a stable UUID-ordered pair, keeping per-thread IDs, order and metadata",async()=>{
+    const capture=await f.p.captureForAdoption(),pair=adoptionTranscripts(capture.transcript)
+    expect(Array.isArray(capture.transcript)).toBe(true)
+    expect(pair.map(t=>t.threadId)).toEqual([lower,threadId])
+    expect(pair[0]).toEqual({sourceChatId:lowerSource,threadId:lower,label:"Other chat",createdAtEpochMs:2000,updatedAtEpochMs:2000,
+      messages:lowerMessages.map(({streaming,...m})=>{void streaming;return{...m,chatUid:lower}})})
+    expect(pair[1]).toEqual({sourceChatId,threadId,label:"Research",createdAtEpochMs:1000,updatedAtEpochMs:1000,messages:expected})
+    expect(pair[0].messages.map(m=>m.id)).toEqual(pair[1].messages.map(m=>m.id))
+    expect(parseAdoptionTranscriptCapture(capture.transcript)).toEqual(capture.transcript)
+    expect(adoptionTranscriptVerification(capture.transcript)).toEqual({threadIds:[lower,threadId]})
+    expect(adoptionTranscriptVerification(pair[1])).toEqual({threadId})
+    const before=await Promise.all([f.repo.getMessages(lowerSource),f.repo.getMessages(sourceChatId)])
+    await expect(f.reg.markJazzAdopted(f.board.id,{actorId:"owner",title:f.board.title,expectedSeq:capture.seq,expectedDocuments:[],expectedTranscript:capture.transcript})).resolves.toMatchObject({kind:"synced"})
+    expect(await Promise.all([f.repo.getMessages(lowerSource),f.repo.getMessages(sourceChatId)])).toEqual(before)
+  })
+  for(const [name,id,rows] of [["first",lowerSource,lowerMessages],["second",sourceChatId,messages]] as const)it("late append to "+name+" blocks cutover without changing either source",async()=>{
+    const capture=await f.p.captureForAdoption()
+    const changed=[...rows,...append.slice(2).map(m=>({...m,chatUid:id}))]
+    await f.repo.saveTranscript(id,f.board.id,changed,undefined,3000)
+    const before=await Promise.all([f.repo.getMessages(lowerSource),f.repo.getMessages(sourceChatId)])
+    await expect(f.reg.markJazzAdopted(f.board.id,{actorId:"owner",title:f.board.title,expectedSeq:capture.seq,expectedDocuments:[],expectedTranscript:capture.transcript})).rejects.toThrow("transcripts changed")
+    expect(await f.reg.getBoard(f.board.id)).toMatchObject({kind:"local-only"})
+    expect(await Promise.all([f.repo.getMessages(lowerSource),f.repo.getMessages(sourceChatId)])).toEqual(before)
+  })
+  it("rejects normalization aliases and a single-object frozen request when a second chat exists",async()=>{
+    const capture=await f.p.captureForAdoption(),pair=adoptionTranscripts(capture.transcript)
+    await expect(f.reg.markJazzAdopted(f.board.id,{actorId:"owner",title:f.board.title,expectedSeq:capture.seq,expectedDocuments:[],expectedTranscript:pair[1]})).rejects.toThrow("transcripts changed")
+    await f.repo.deleteChat(lowerSource)
+    await f.repo.saveTranscript(threadId,f.board.id,messages.map(m=>({...m,chatUid:threadId})))
+    await expect(f.p.captureForAdoption()).rejects.toThrow("transcripts")
+    expect(await f.reg.getBoard(f.board.id)).toMatchObject({kind:"local-only"})
+    expect(await f.repo.getMessages(sourceChatId)).toHaveLength(2)
+    expect(await f.repo.getMessages(threadId)).toHaveLength(2)
+  })
+  it("rejects noncanonical pair shape, duplicates and aggregate limit",async()=>{
+    const pair=adoptionTranscripts((await f.p.captureForAdoption()).transcript)
+    for(const invalid of [[pair[0]],[pair[1],pair[0]],[pair[0],pair[0]],[...pair,pair[0]],null]){
+      expect(()=>parseAdoptionTranscriptCapture(invalid)).toThrow()
+    }
+    const many=pair.map(t=>({...t,messages:Array.from({length:252},(_,i)=>({...t.messages[i%2],id:"local-1800000000000-"+i}))}))
+    expect(()=>parseAdoptionTranscriptCapture(many)).toThrow()
+    const huge=pair.map(t=>({...t,messages:t.messages.map(m=>({...m,content:{markdown:"x".repeat(600000)}}))}))
+    expect(()=>parseAdoptionTranscriptCapture(huge)).toThrow()
+    expect(parseAdoptionTranscriptCapture(pair[1])).toEqual(pair[1])
+    expect(adoptionTranscriptVerification(undefined)).toEqual({})
+  })
+})
+it("Wave119 real IndexedDB reopen retains the exact UUID-sorted pair and its original source rows",async()=>{
+  const name="wave119-transcript-"+crypto.randomUUID(),engine=await IndexedDbEngine.open(name)
+  const f=await setup(engine);await addLower(f);const captured=await f.p.captureForAdoption()
+  const original=await Promise.all([f.repo.getMessages(lowerSource),f.repo.getMessages(sourceChatId)])
+  f.p.close();engine.close()
+  const reopened=await IndexedDbEngine.open(name)
+  try{
+    const p=new BoardPersistence(f.board.id,{engine:reopened}),again=await p.captureForAdoption(),repo=new ChatRepo(reopened)
+    expect(JSON.stringify(again.transcript)).toBe(JSON.stringify(captured.transcript))
+    expect(await Promise.all([repo.getMessages(lowerSource),repo.getMessages(sourceChatId)])).toEqual(original)
     p.close()
   }finally{reopened.close()}
 })

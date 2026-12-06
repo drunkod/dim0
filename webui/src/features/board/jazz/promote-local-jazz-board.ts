@@ -6,7 +6,7 @@ import { currentJazzIdentity, type JazzIdentity } from "./jazz-auth-client"
 import { adoptionCommandImages, assertAdoptionSnapshotSize, jazzAdoptionPayload, serializeCapturedImages, validateProtectedAdoptionTail, reconcileCapturedJazzBoardTail, type AdoptionImage, type JazzAdoptionCommand,
   type JazzAdoptionReceipt, type JazzAdoptionReconcileJournal, type JazzAdoptionReconcileCommand } from "./jazz-board-adoption"
 import type { AdoptionDocument } from "../persist/local/adoption-documents"
-import {stableAdoptionTranscript,type AdoptionTranscript} from "../persist/local/adoption-transcript"
+import {stableAdoptionTranscript,adoptionTranscriptVerification,type AdoptionTranscriptCapture} from "../persist/local/adoption-transcript"
 import { loadJazzCanvas } from "./jazz-canvas-api"
 import {folderNestedAdoptionTailIds} from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
 
@@ -60,7 +60,7 @@ async function post<T>(path:string,command:unknown):Promise<T>{
   }
   return response.json() as Promise<T>
 }
-function captureEntities(content:Awaited<ReturnType<BoardPersistence["capture"]>>["content"],id:string,documents:AdoptionDocument[]=[],images:readonly AdoptionImage[]=[],legacyImage=false,transcript?:AdoptionTranscript){
+function captureEntities(content:Awaited<ReturnType<BoardPersistence["capture"]>>["content"],id:string,documents:AdoptionDocument[]=[],images:readonly AdoptionImage[]=[],legacyImage=false,transcript?:AdoptionTranscriptCapture){
   const entities=jazzAdoptionPayload(content,id,documents,images)
   const imageIds=new Set(images.map(image=>image.entityId))
   if(entities.some(entry=>!ordinaryNote(entry)&&!(entry.kind==="node"&&entry.payload.type==="document"&&documents.some(doc=>doc.id===entry.payload.id))&&!(entry.kind==="node"&&entry.payload.type==="note"&&imageIds.has(String(entry.payload.id))))){
@@ -117,14 +117,14 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
       let held=true
       try{
         await assertAccount(identity)
-      let active=journal
+        let active=journal
         if(!active)throw new Error("Missing adoption journal")
         const capture=await persistence.captureForAdoption()
         const images=await serializeCapturedImages(capture.content,boardId)
         const initialImages=adoptionCommandImages(active.initial)
         const desired=captureEntities(capture.content,boardId,capture.documents,images,active.initial.image!==undefined,capture.transcript)
         if(stableAdoptionTranscript(capture.transcript)!==stableAdoptionTranscript(active.initial.transcript))
-          throw new Error("Local conversation changed during promotion. Your board stays local; the original transcript is retained.")
+          throw new Error("Local conversations changed during promotion. Your board stays local; the original transcript is retained.")
         if(stable(capture.documents)!==stable(active.initial.documents??[])||stable(images)!==stable(initialImages))
           throw new Error("Document or image-bearing board changed; your board stays local.")
         if(!active.pending)validateProtectedAdoptionTail(active.initial,active.baseline,desired)
@@ -157,8 +157,10 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
         // document edit. Compare exact canonical sidecars even without a tail;
         // never switch local authority merely because the old receipt matches.
         if(active.initial.documents?.length||active.initial.transcript){
-          const verified=await post<{boardId:string;verified:boolean;documentCount:number;threadId?:string}>(active.initial.transcript?"/verify-capture":"/verify-documents",active.initial)
-          if(verified.boardId!==boardId||verified.verified!==true||verified.documentCount!==(active.initial.documents?.length??0)||verified.threadId!==active.initial.transcript?.threadId)
+          const verified=await post<{boardId:string;verified:boolean;documentCount:number;threadId?:string;threadIds?:string[]}>(active.initial.transcript?"/verify-capture":"/verify-documents",active.initial)
+          const expected=adoptionTranscriptVerification(active.initial.transcript)
+          if(verified.boardId!==boardId||verified.verified!==true||verified.documentCount!==(active.initial.documents?.length??0)||verified.threadId!==expected.threadId||
+            stableAdoptionTranscript(verified.threadIds)!==stableAdoptionTranscript(expected.threadIds))
             throw new Error("The Jazz documents or conversation changed independently. Local data was not switched.")
           await assertAccount(identity)
         }

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {assertAdoptedAssistantTranscript} from "./assistant-chat-threads.ts";
+import {adoptionTranscriptVerification} from "@patchboard/jazz-schema/adoption-transcript";
 import { folderNestedAdoptionTailIds } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import { WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
@@ -77,7 +78,7 @@ export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInpu
       receipt.capturedSeq!==capturedSeq||receipt.fingerprint!==prepared.fingerprint)throw new CanvasConflict();
     await assertCapturedDocumentRows(tx,boardId,prepared.documents);
     if(prepared.transcript)await assertAdoptedAssistantTranscript(tx,actorId,boardId,prepared.transcript);
-    return {boardId,verified:true,documentCount:prepared.documents.length,...(prepared.transcript?{threadId:prepared.transcript.threadId}:{})};
+    return {boardId,verified:true,documentCount:prepared.documents.length,...adoptionTranscriptVerification(prepared.transcript)};
   });
   return read.value;
 }

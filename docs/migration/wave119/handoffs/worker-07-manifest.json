@@ -1,0 +1,14 @@
+{
+  "task_id": "wave119-07",
+  "base_revision": "95f9476f912fedeb4365b845c91fa23ae79fd260",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave119-two-conversation-adoption.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "91d23d6e8f4e4e6a6377e4f25107bca283f44476738f96c41494cb412d42a1eb",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

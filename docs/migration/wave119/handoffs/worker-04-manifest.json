@@ -1,0 +1,21 @@
+{
+  "task_id": "wave119-04",
+  "base_revision": "95f9476f912fedeb4365b845c91fa23ae79fd260",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/src/assistant-chat-threads.ts",
+      "operation": "replace",
+      "baseline_sha256": "66948fcd99e53e6a501bfb44cdbfe27e4580c5b305c90fe86d53878013cea593",
+      "expected_sha256": "0909ec47cac839e6e86d749a2ee9f006ddd5dcffa0fb601db00b3d5e7c6185f5",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/src/board-adoption.ts",
+      "operation": "replace",
+      "baseline_sha256": "c4534e697d76ed8c47cdf1986b0c0ca3b4eefd93a08a4eeb8e538322d466ed29",
+      "expected_sha256": "860bc6f81fd610177e5f12b598c4371b854042833b1c33c969e0849b0fd5844d",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

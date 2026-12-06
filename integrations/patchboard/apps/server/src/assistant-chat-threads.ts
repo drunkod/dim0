@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { CanvasConflict,checkAccess } from "./canvas-entity-service.ts";
-import {adoptedMessageId,parseAdoptionTranscript,stableAdoptionTranscript,type AdoptionTranscript} from "@patchboard/jazz-schema/adoption-transcript";
+import {adoptedMessageId,parseAdoptionTranscriptCapture,adoptionTranscripts,stableAdoptionTranscript,type AdoptionTranscript,type AdoptionTranscriptCapture} from "@patchboard/jazz-schema/adoption-transcript";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const requestPattern=/^[A-Za-z0-9_-]{1,128}$/;
@@ -56,14 +56,19 @@ function validateMessage(input:unknown,threadId:string,adoption=false):SafeMessa
 /** Stage a prevalidated, account-private thread inside the board adoption
  * transaction. The board adoption receipt, not a second thread-create request,
  * is the exact replay identity for this atomic write. */
-export function prepareAdoptedAssistantTranscript(raw:unknown):AdoptionTranscript{
-  const transcript=parseAdoptionTranscript(raw);
-  for(const message of transcript.messages)validateMessage(message,transcript.threadId,true);
-  return transcript;
+export function prepareAdoptedAssistantTranscript(raw:unknown):AdoptionTranscriptCapture{
+  const capture=parseAdoptionTranscriptCapture(raw);
+  for(const transcript of adoptionTranscripts(capture))for(const message of transcript.messages)validateMessage(message,transcript.threadId,true);
+  return capture;
 }
 type AdoptionTx=Parameters<Parameters<Db["serializableTransaction"]>[0]>[0];
-export async function stageAdoptedAssistantTranscript(tx:AdoptionTx,accountId:string,boardId:string,transcript:AdoptionTranscript){
+export async function stageAdoptedAssistantTranscript(tx:AdoptionTx,accountId:string,boardId:string,capture:AdoptionTranscriptCapture){
   account(accountId);scope(boardId);
+  // One transaction owns every row. Do not commit the first conversation
+  // separately; any collision (including on the second) aborts all writes.
+  for(const transcript of adoptionTranscripts(capture))await stageOneAdoptedTranscript(tx,accountId,boardId,transcript);
+}
+async function stageOneAdoptedTranscript(tx:AdoptionTx,accountId:string,boardId:string,transcript:AdoptionTranscript){
   const {threadId,label,createdAtEpochMs,updatedAtEpochMs,messages}=transcript;
   if(await tx.one(app.assistantChatThreads.where({id:threadId})))throw new CanvasConflict();
   const staged=messages.map((message,order)=>({id:hashId("assistant-chat-message",accountId,threadId,message.id),messageId:message.id,order,message:validateMessage(message,threadId,true) as unknown as JsonValue}));
@@ -73,10 +78,13 @@ export async function stageAdoptedAssistantTranscript(tx:AdoptionTx,accountId:st
 }
 /** Exact owner thread fence for reconciliation and final cutover, including
  * page-tagged document captures. Never return another account's transcript. */
-export async function assertAdoptedAssistantTranscript(reader:Pick<Db,"one"|"all">,accountId:string,boardId:string,transcript:AdoptionTranscript){
+export async function assertAdoptedAssistantTranscript(reader:Pick<Db,"one"|"all">,accountId:string,boardId:string,capture:AdoptionTranscriptCapture){
+  const transcripts=adoptionTranscripts(capture);
   const rows=await reader.all(app.assistantChatThreads.where({accountId,scopeKey:boardId,deleted:false}));
-  const row=rows[0];
-  if(rows.length!==1||!row||row.id!==transcript.threadId||row.accountId!==accountId||row.scopeKey!==boardId||
+  if(rows.length!==transcripts.length)throw new CanvasConflict();
+  for(const transcript of transcripts){
+  const row=rows.find(candidate=>candidate.id===transcript.threadId);
+  if(!row||row.accountId!==accountId||row.scopeKey!==boardId||
     row.version!==1||row.nextOrder!==transcript.messages.length||row.label!==transcript.label||
     row.createdAtEpochMs!==transcript.createdAtEpochMs||row.updatedAtEpochMs!==transcript.updatedAtEpochMs||row.attachedBoardId)
     throw new CanvasConflict();
@@ -84,6 +92,7 @@ export async function assertAdoptedAssistantTranscript(reader:Pick<Db,"one"|"all
   if(messages.length!==transcript.messages.length||messages.some((m,index)=>m.order!==index||m.messageId!==transcript.messages[index]!.id||
     m.id!==hashId("assistant-chat-message",accountId,row.id,m.messageId)||stableAdoptionTranscript(m.message)!==stableAdoptionTranscript(transcript.messages[index])))
     throw new CanvasConflict();
+  }
 }
 async function authorize(db:Pick<Db,"one">,scopeKey:string,accountId:string){if(scopeKey!=="global")await checkAccess(db,scopeKey,accountId,false);}
 const publicRow=(r:ThreadRow)=>({threadId:r.id,scopeKey:r.scopeKey,label:r.label,version:r.version,nextOrder:r.nextOrder,createdAtEpochMs:r.createdAtEpochMs,updatedAtEpochMs:r.updatedAtEpochMs,deleted:r.deleted,attachedBoardId:r.attachedBoardId||null});

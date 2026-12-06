@@ -1,0 +1,14 @@
+{
+  "task_id": "wave119-06",
+  "base_revision": "95f9476f912fedeb4365b845c91fa23ae79fd260",
+  "files": [
+    {
+      "path": "webui/src/features/board/persist/local/adoption-transcript.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "fa7cb0687329a07c6598c77956fde8072d0a06f8ce0e622bedefec80908cdb05",
+      "expected_sha256": "98a7419cf63ac473368dc528aa117d1c82f61a3ccdb5f5fbe6c41688806f07c0",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

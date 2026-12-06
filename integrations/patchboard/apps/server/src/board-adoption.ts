@@ -1,5 +1,5 @@
 import {prepareAdoptedAssistantTranscript,stageAdoptedAssistantTranscript} from "./assistant-chat-threads.ts";
-import type {AdoptionTranscript} from "@patchboard/jazz-schema/adoption-transcript";
+import type {AdoptionTranscriptCapture} from "@patchboard/jazz-schema/adoption-transcript";
 import {assertAdoptedNodeCountsWithinQuota} from "./jazz-document-quota.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -74,7 +74,7 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
     byDoc.set(storageId,doc);titles.add(doc.title);chunkCount+=doc.chunks.length;
   }
   if(chunkCount>10000)throw new CanvasInvalid("Too many document chunks");
-  let transcript:AdoptionTranscript|undefined;
+  let transcript:AdoptionTranscriptCapture|undefined;
   if(input.transcript!==undefined){try{transcript=prepareAdoptedAssistantTranscript(input.transcript);}catch{throw new CanvasInvalid("Unsupported local assistant transcript");}}
   const shape = input.images!==undefined?{entities:input.entities,...(input.documents===undefined?{}:{documents}),images:input.images}:input.image!==undefined?{entities:input.entities,...(input.documents===undefined?{}:{documents}),image:input.image}:
     input.documents===undefined?input.entities:{entities:input.entities,documents};

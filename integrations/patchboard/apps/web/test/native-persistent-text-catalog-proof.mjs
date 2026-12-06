@@ -135,6 +135,8 @@ import {wave115LocalConfiguredSearchProof} from "./helpers/wave115-local-configu
 import {wave116LocalPdfProof} from "./helpers/wave116-local-pdf-proof.mjs";
 import {wave117PagedPdfAdoptionProof} from "./helpers/wave117-paged-pdf-adoption-proof.mjs";
 import {wave118TranscriptAuthority} from "./helpers/wave118-transcript-authority.mjs";
+import {wave119TwoConversationAdoptionProof} from "./helpers/wave119-two-conversation-adoption-proof.mjs";
+import {wave119TranscriptAuthority} from "./helpers/wave119-transcript-authority.mjs";
 import {folderPairTripleProof} from "./helpers/wave116-folder-pair-triple-proof.mjs";
 import {wave111OcrReadinessProof} from "./helpers/wave111-ocr-readiness-proof.mjs";
 import {folderCaptionResizeProof} from "./helpers/wave111-folder-caption-resize-proof.mjs";
@@ -219,7 +221,8 @@ const wave98All=process.argv.includes("--wave98-closeout");
 const wave98Triple=wave98All||process.argv.includes("--wave98-triple");
 const wave98Code=wave98All||process.argv.includes("--wave98-code-result");
 const wave98=wave98Triple||wave98Code;
-const wave118=process.argv.includes("--wave118-private-transcript-adoption");
+const wave119=process.argv.includes("--wave119-two-conversation-adoption");
+const wave118=wave119||process.argv.includes("--wave118-private-transcript-adoption");
 const wave117=wave118||process.argv.includes("--wave117-paged-pdf-adoption");
 const wave116=process.argv.includes("--wave116-local-pdf-folder-pair");
 const wave115=process.argv.includes("--wave115-local-search");
@@ -1671,7 +1674,25 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave117){
+    if(wave119){
+      assert.ok(helium,"Wave119 requires installed Helium");
+      stage="Wave119 two retained local conversations";
+      const proof=await wave119TwoConversationAdoptionProof({owner,viewer:await account("Wave119 independent Viewer"),browser,origin,api,authorize,connect,success,save,
+        restartOwner:()=>restartOwnerProfile(owner),markAction:audit.markAction,attachAudit:audit.attach});
+      stage="Wave119 actual persisted Jazz thread authority";
+      let storeProof;
+      await offline(async db=>{storeProof=await wave119TranscriptAuthority(db,proof)});
+      await save("wave119-jazz-transcript-store-result",storeProof);
+      stage="Wave119 strict authority audit";
+      const report=audit.report(),routes=report.transcriptCanonicalRequests;
+      assert.equal(routes["POST boards/adopt"],2);
+      assert.equal(routes["POST boards/adopt/verify-capture"],1);
+      assert.equal(routes["POST assistant/threads"],undefined);
+      assert.equal(routes["POST assistant/threads/mutate"],2);
+      assert.ok(routes["GET assistant/threads/read"]>0);
+      await save("wave119-authority-result",{...report,legacyCutoverPassed:report.unexpected.length===0,canonicalThreadStore:storeProof});
+      audit.assertClean();console.log("WAVE119_AUTHORITY_PASS");
+    }else if(wave117){
       assert.ok(helium,"Wave117 requires installed Helium");
       stage="Wave118 paged local raster and retained transcript adoption";
       const proof=await wave117PagedPdfAdoptionProof({owner,viewer:await account("Wave118 independent Viewer"),browser,origin,api,authorize,connect,success,save,

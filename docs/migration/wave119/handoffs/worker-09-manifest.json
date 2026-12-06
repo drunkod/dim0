@@ -1,0 +1,28 @@
+{
+  "task_id": "wave119-09",
+  "base_revision": "95f9476f912fedeb4365b845c91fa23ae79fd260",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave119-independent-thread-reader.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "3f8b5dbfab7fcd7e780181acdf738971e7946b8f3aa203be7a95171d65392a3c",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave119-transcript-authority.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "56f17e15c9924f7d98f510ab76cff1129105ec682bcda47df1c6adeb7540a428",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "bc9e16c67c288c80c49e687f8a6a91fc113a78c5e1c7049dfbb8f55d40ecd59a",
+      "expected_sha256": "713d7f16ff2130b08b1a98f762901215f4ef29a0665433218cb2c2fed9906d30",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

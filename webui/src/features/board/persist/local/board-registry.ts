@@ -20,7 +20,7 @@ import { IndexedDbEngine } from "./indexeddb-engine"
 import type { Collection, StorageEngine } from "./engine"
 import { readAdoptionDocuments, type AdoptionDocument } from "./adoption-documents"
 import type { OplogRecord, SnapshotRecord, DocumentRecord } from "./idb"
-import {readAdoptionTranscript,stableAdoptionTranscript,type AdoptionTranscript} from "./adoption-transcript"
+import {readAdoptionTranscript,stableAdoptionTranscript,type AdoptionTranscriptCapture} from "./adoption-transcript"
 
 
 export type BoardRegistryOptions = { engine?: StorageEngine; dbName?: string }
@@ -175,7 +175,7 @@ export class BoardRegistry {
   /** Atomically mark a frozen local board as adopted by its Jazz account. */
   async markJazzAdopted(
     id: string,
-    opts: { actorId: string; title: string; expectedSeq: number; expectedDocuments?: AdoptionDocument[];expectedTranscript?:AdoptionTranscript },
+    opts: { actorId: string; title: string; expectedSeq: number; expectedDocuments?: AdoptionDocument[];expectedTranscript?:AdoptionTranscriptCapture },
     now: number = Date.now(),
   ): Promise<BoardMeta> {
     return this.requireEngine().tx(["boards", "snapshots", "oplog", "sync_meta", "chats", "chat_messages", "documents", "chunks"], async (t) => {
