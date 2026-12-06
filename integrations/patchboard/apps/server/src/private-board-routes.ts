@@ -9,10 +9,11 @@ import { createSheetChildInput, createSheetChild } from "./canvas-sheet-child.ts
 import {createAssistantThread,listAssistantThreads,readAssistantThread,mutateAssistantThread,AssistantThreadConflict,AssistantThreadInvalid} from "./assistant-chat-threads.ts";
 import {listAssistantMemory,mutateAssistantMemory,memoryCommandSchema,AssistantMemoryConflict} from "./assistant-memory.ts";
 import {assistantCodeRequest} from "./assistant-code-route.ts";
+import {localAssistantCodeRequest,type LocalCodeServices} from "./assistant-local-code-route.ts";
 import {assistantManagedModelRequest} from "./assistant-managed-model-route.ts";
 import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoptionImagesSchema,BoardAdoptionConflict} from "./board-adoption.ts";
 import {reconcileBoardAdoptionTail,verifyAdoptedDocumentCapture} from "./board-adoption-reconcile.ts";
-import {folderNestedAdoptionTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
+import {folderNestedAdoptionTailIds,isFolderDocumentCapture} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {deletePrivateBoard} from "./board-deletion.ts";
 import {jazzBillingRequest} from "./jazz-billing.ts";
 import {stripeTestSessionRequest} from "./stripe-test-sessions.ts";
@@ -121,6 +122,7 @@ export async function privateBoardRequest(
   db: Db,
   jazzAccountFor: (subject: string) => Promise<string>,
   activity?:ExternalMcpActivityTracker,
+  localCodeServices?:LocalCodeServices,
 ): Promise<Response> {
   const url = new URL(request.url);
   const pathname = url.pathname;
@@ -162,10 +164,10 @@ export async function privateBoardRequest(
     }
   }
   if (!session) return json({ error: "Sign in required" }, 401);
-  return runNativeAccountRequest(privateAuthDatabase(),session.user.id,request,lease=>authorizedPrivateBoardRequest(request,db,jazzAccountFor,session,url,pathname,lease,activity),undefined,{trackRead:true});
+  return runNativeAccountRequest(privateAuthDatabase(),session.user.id,request,lease=>authorizedPrivateBoardRequest(request,db,jazzAccountFor,session,url,pathname,lease,activity,localCodeServices),undefined,{trackRead:true});
 }
 
-async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFor:(subject:string)=>Promise<string>,session:NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,url:URL,pathname:string,lease:AccountWorkLease|null,activity?:ExternalMcpActivityTracker):Promise<Response>{
+async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFor:(subject:string)=>Promise<string>,session:NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,url:URL,pathname:string,lease:AccountWorkLease|null,activity?:ExternalMcpActivityTracker,localCodeServices?:LocalCodeServices):Promise<Response>{
   if(pathname==="/patchboard-private/api/assistant-local-document-parser"){
     const subjectId=session.user.id,accountId=await jazzAccountFor(subjectId);
     return localDocumentParserRequest(request,{subjectId,accountId},async()=>{
@@ -327,8 +329,19 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     // No production inference port is bound until Jazz entitlement and metering are approved.
     if(pathname==="/patchboard-private/api/assistant-model/capabilities"||pathname==="/patchboard-private/api/assistant-model/complete")
       return await assistantManagedModelRequest(request,{subjectId:session.user.id,accountId},undefined,lease);
-    if(pathname==="/patchboard-private/api/assistant-code/capabilities"||pathname==="/patchboard-private/api/assistant-code/run")
+    if(pathname==="/patchboard-private/api/assistant-code/capabilities"||pathname==="/patchboard-private/api/assistant-code/run"){
+      if(url.searchParams.get("scope")==="device-local"){
+        const subjectId=session.user.id;
+        return await localAssistantCodeRequest(request,{subjectId,accountId},async()=>{
+          try{
+            const latest=await auth.api.getSession({headers:request.headers});
+            return latest?.user.id===subjectId&&!deletionFenced(privateAuthDatabase(),subjectId)&&
+              await jazzAccountFor(subjectId)===accountId;
+          }catch{return false;}
+        },localCodeServices);
+      }
       return await assistantCodeRequest(request,db,accountId);
+    }
     if(pathname==="/patchboard-private/api/assistant/memory"){
       const boardId=boardIdSchema.parse(url.searchParams.get("board_id"));
       // The session, not the expected ID, is authority. The additional fence
@@ -478,7 +491,7 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
             (!capturedImage&&/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(p))))
             {rootCapture=false;break;}
         }
-        if(!rootCapture){
+        if(!rootCapture&&!isFolderDocumentCapture(command.entities,command.documents??[])){
           if(command.documents!==undefined||command.image!==undefined||command.images!==undefined)
             return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);
           try{folderNestedAdoptionTailIds(command.entities,command.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),command.entities,true);}

@@ -1,0 +1,42 @@
+{
+  "task_id": "wave121-06",
+  "base_revision": "99434f40cffc1c8677c36b1bf4eb376fa8b11ade",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave121-code-private-demo.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "6fb5bda578cd0c9b083cb8348a5ac2d43f571d67d425be48c50cf402fff19a2d",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave121-local-code-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "5208e8e53c22aed3a91609841a1be7d7f24d3666ae183fa7d2a5187c47cfe4ac",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/agent-event-to-step.ts",
+      "operation": "replace",
+      "baseline_sha256": "580335b5285dfc2b6ece620bab05bb0f3c7c021d3d2488a0518625c18e5ac125",
+      "expected_sha256": "ee099ec8549fb16fb99cd54b2e26a5e9edec93b09a45afef34a96928314983ca",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/types/tool-outputs.ts",
+      "operation": "replace",
+      "baseline_sha256": "9cdb67d4005f37843b5646e9886f5c02d4e81975655d80ad725f4846ade6550a",
+      "expected_sha256": "6cfdcafd26ad0b143683dd6dad1a31e273d1a8d0b3f29b6bee13aa2819079068",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/agent-event-to-step.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "525628f3408726eeab90c2786e95ec55fe8238ebfc5a28a05b571147993e8bf4",
+      "expected_sha256": "85ccfa96a2f7a83ec1b22bda393d9ef994b253bd9ff665de619e6a92c8014909",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

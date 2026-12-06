@@ -1,0 +1,28 @@
+{
+  "task_id": "wave121-09",
+  "base_revision": "99434f40cffc1c8677c36b1bf4eb376fa8b11ade",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-board-adoption.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "904387ca07307a28dd7ff5e830d193cf3c884daa254f7c6df31a390ca2e24c1e",
+      "expected_sha256": "e48c64d7257349f11b422254a5ca445b11401b12c9d42daa98d5915ddef9ab4d",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/ingest-canvas-document.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "53a3d3179e768a4c30182385848d5008a9cf6f59ffef558829ac3c664a792894",
+      "expected_sha256": "7abef76a69465896af1c799ab53ba46e045cae7fcf770c0c1916515c903722aa",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave121-folder-pdf-adoption.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "19d527fa087dc411146b37c8e12b9f6b15cf7331391bc6e5479bfdbfd6707509",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

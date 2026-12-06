@@ -44,6 +44,17 @@ describe("stepsFromEvents", () => {
   })
 
 
+  it("preserves structured interpreter output for reopened local tool cards", () => {
+    const steps = stepsFromEvents([
+      { type: "tool_start", toolName: "code_interpreter", args: { code: "print(6*7)", language: "python" } },
+      { type: "tool_result", toolName: "code_interpreter", result: { ok: true, stdout: "42\n", stderr: "" } },
+      { type: "tool_start", toolName: "code_interpreter", args: { code: "print(1)", language: "python" } },
+      { type: "tool_result", toolName: "code_interpreter", result: { ok: false, stdout: "", stderr: "Code execution exceeded its time limit", error: "Code execution exceeded its time limit" } },
+    ], "local-board")
+    expect(steps[0]).toMatchObject({ type: "tool_call", name: "code_interpreter", state: "completed", output: { type: "code_interpreter", status: "success", stdout: "42\n", stderr: "" } })
+    expect(steps[1]).toMatchObject({ type: "tool_call", name: "code_interpreter", output: { type: "code_interpreter", status: "timeout", stdout: "", stderr: "Code execution exceeded its time limit" } })
+  })
+
   it("maps update_note → edit_note and link_notes correctly", () => {
     const events: AgentEvent[] = [
       { type: "tool_start", toolName: "update_note", args: { id: "n1", title: "B" } },

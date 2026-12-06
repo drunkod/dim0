@@ -46,6 +46,7 @@ import { wrapWithMessageContext } from "./message-context"
 import { useJazzLocalAgentMode } from "./jazz-local-agent-mode"
 import { jazzPublicModelCatalog } from "../jazz/jazz-model-catalog"
 import { prepareDeviceLocalWebTurn } from "./device-local-search-relay"
+import { prepareDeviceLocalCodeTurn } from "./device-local-code-relay"
 import { isCurrentJazzLocalPath } from "./jazz-local-agent-mode"
 import { acquireLocalBoardWriter } from "@/features/board/persist/local/local-writer-fence"
 
@@ -293,6 +294,7 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
       const gate = createFlushGate()
       let turnErrored = false
       let closeLocalSearch: (()=>void)|undefined
+      let localConfiguredCode: Awaited<ReturnType<typeof prepareDeviceLocalCodeTurn>> = null
       let stopOriginWatch: (()=>void)|undefined
       let localConfiguredWeb: Awaited<ReturnType<typeof prepareDeviceLocalWebTurn>> = null
       let originInvalidated=false
@@ -308,9 +310,11 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
           const watch=()=>{if(!sameOrigin())originInvalidated=true}
           const offBoard=useBoardAppStore.subscribe(watch),offChat=useLocalMessagesStore.subscribe(watch)
           stopOriginWatch=()=>{offBoard();offChat()}
-          localConfiguredWeb=await prepareDeviceLocalWebTurn({boardId,conversationId:chatUid,runId,active:()=>originCurrent()&&
-            useLocalMessagesStore.getState().messages.at(-1)?.streaming===true},searchEngine==="tavily")
+          const scope={boardId,conversationId:chatUid,runId,active:()=>originCurrent()&&
+            useLocalMessagesStore.getState().messages.at(-1)?.streaming===true}
+          localConfiguredWeb=await prepareDeviceLocalWebTurn(scope,searchEngine==="tavily")
           closeLocalSearch=localConfiguredWeb?.close
+          localConfiguredCode=await prepareDeviceLocalCodeTurn(scope)
         }
         const system = planSystemPrompt(new Date().toLocaleString())
         // Multimodal board context (flagged, off by default): a PNG of the current
@@ -404,7 +408,7 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
         const tools = [
           ...AGENT_TOOLS,
           ...(localConfiguredWeb?.search ? [localConfiguredWeb.search] : webSearch ? [makeWebSearchTool(webSearch)] : []),
-          ...(code ? [makeCodeInterpreterTool(code)] : []),
+          ...(localConfiguredCode ? [localConfiguredCode.tool] : code ? [makeCodeInterpreterTool(code)] : []),
           ...(localConfiguredWeb?.fetch ? [localConfiguredWeb.fetch] : fetchUrl ? [makeFetchTool(fetchUrl)] : []),
           ...(hasDocs && docIndex ? [makeDocSearchTool(docIndex)] : []),
         ]
@@ -526,6 +530,7 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
         if(originCurrent())render(false)
       } finally {
         closeLocalSearch?.()
+        localConfiguredCode?.close()
         stopOriginWatch?.()
         // A replaced local chat must not receive the old turn or be persisted
         // under the old label. Its existing durable transcript remains intact.
