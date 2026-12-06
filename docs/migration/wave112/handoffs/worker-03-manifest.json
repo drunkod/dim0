@@ -1,0 +1,49 @@
+{
+  "task_id": "wave112-03",
+  "base_revision": "32a5963eaf88b914253bdaa0db5fb9e8be04869c",
+  "files": [
+    {
+      "path": "webui/src/features/agent/local/jazz-local-agent-mode.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "67958a2c9771afac4d5ce6fb1d1c8a846ffa56fe7851373d6b997bd262a86472",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/local/local-board-screen.tsx",
+      "operation": "replace",
+      "baseline_sha256": "7bb4ae0096c20f99f0e460176e36f9dc038673aaae5d89feb6a9ed5547601669",
+      "expected_sha256": "ac0dcd84cb8351de0fbcbfd195e35df07683a2c93542cb4e7c6ea690fd73d1fd",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/settings/settings-dialog.tsx",
+      "operation": "replace",
+      "baseline_sha256": "b8e46ab97158892da3f963ad12583181e8c0291067d8b0d909fb4347bfafac5d",
+      "expected_sha256": "aec0c04fbd59fd34e66533e1c0d0bc344935fb68d59f5f0976986f493fd49c30",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/use-local-submit-prompt.ts",
+      "operation": "replace",
+      "baseline_sha256": "c724afcb4a691866bb3375b8a9fdce3dc8e7cab2f37e0ebcf685859520f78096",
+      "expected_sha256": "1e13e46c1ec834c47d813cab788548fb6a9e145fd6bc5feeea81e78ed5f31e6e",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/use-local-transform.ts",
+      "operation": "replace",
+      "baseline_sha256": "1dfb42cea6df4c07b2d9c15dd1270c2a331d6590dddcf7f3be5f6cdce1f3315c",
+      "expected_sha256": "76b438bd720b52a7a1244bae9ddc0315db7d3027645429cfd5698c8f696621cc",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/services/use-agent-availability.ts",
+      "operation": "replace",
+      "baseline_sha256": "2aa91fc3a5a24ab9447b5e1559e12f6eaa4fc811c060a1a9af10f991524a7824",
+      "expected_sha256": "bc9fc51306664fb38b565619789f6a82847f9f626d325316e6bfba2a7b76ad86",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

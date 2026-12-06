@@ -1,0 +1,14 @@
+{
+  "task_id": "wave112-10",
+  "base_revision": "32a5963eaf88b914253bdaa0db5fb9e8be04869c",
+  "files": [
+    {
+      "path": "docs/migration/wave112/live-ocr-readiness.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "675741bb00a1e274474035b686e8f21266ecc35298b1bf17cb106899aeb3310a",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

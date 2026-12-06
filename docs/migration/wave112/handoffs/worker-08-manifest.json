@@ -1,0 +1,14 @@
+{
+  "task_id": "wave112-08",
+  "base_revision": "32a5963eaf88b914253bdaa0db5fb9e8be04869c",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "d029e119c3cb7e54bfb3667c285188575b54743ebcf2af62ad267229ce873585",
+      "expected_sha256": "352fcf8a41d59d3b172a325807420f09914f2cb7d301bb71abbd145724a47ba8",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

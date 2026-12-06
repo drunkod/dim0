@@ -1,0 +1,7 @@
+# Wave 112 exact implementation packet 05
+Pinned base: 32a5963eaf88b914253bdaa0db5fb9e8be04869c. Issue: https://github.com/drunkod/dim0/issues/110
+Contract and acceptance: Attribute only the exact static GET paths /ai/models, /utils/services, /utils/ping; record elapsed milliseconds and explicit test action. Never collect query strings, IDs, headers or payloads. Do not exempt any request or change strict assertion.
+Source documentation/examples: https://github.com/drunkod/dim0/blob/32a5963e/docs/migration/wave111/authority-map.md; https://github.com/drunkod/dim0/issues/110
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave112-local-service-cutover/worker-05/expected/integrations/patchboard/apps/web/test/helpers/wave110-authority-audit.mjs integrations/patchboard/apps/web/test/helpers/wave110-authority-audit.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

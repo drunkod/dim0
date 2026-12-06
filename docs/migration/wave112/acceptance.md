@@ -1,0 +1,21 @@
+# Wave112: device-local Jazz discovery and strict clean-start authority
+
+Base [32a5963e](https://github.com/drunkod/dim0/commit/32a5963eaf88b914253bdaa0db5fb9e8be04869c) / [#237](https://github.com/drunkod/dim0/pull/237). [#118](https://github.com/drunkod/dim0/issues/118), [#110](https://github.com/drunkod/dim0/issues/110), [#124](https://github.com/drunkod/dim0/issues/124). Ten exact Luna-low mechanical packets plus one corrective packet, 19 unique files. [Packet specifications](handoffs/), [verification](verification.json), [results](acceptance-results.json).
+
+## Root cause and implementation
+
+CodeGraph/source: SettingsDialog -> useModelCatalog -> legacy GET /ai/models; apiFetch tracked network failure -> notifyHttpFailure -> detector -> pingServer -> GET /utils/ping. Baseline observation with installed Helium reproduced exactly two catalog GETs and two ping GETs, including explicit action and elapsed time. No /utils/services request in the clean baseline. The observer retains all legacy attempts and strict assertion unchanged.
+
+Device-local board explicitly supplies Jazz-local mode context only when the Jazz profile is enabled. Shared catalog hook disables the legacy request and returns existing pinned Jazz suggestions; does not mutate legacy model catalog or selection. Existing BYOK form accepts manual IDs and provider-specific suggestions. General menu stores concrete provider model on device; local submit and transforms use saved model, never stale legacy model mapping or managed legacy authentication. Optional vision applies only to known provider-model routes. Shared service hook skips legacy discovery and derives configuration from reactive saved keys and keyless search without mutating legacy tool state. Original non-Jazz settings/discovery and synced Jazz account-scoped model routes are preserved. Configuration is not live provider availability; legacy relayed execution (such as certain browser search/code/parse routes) is not newly ported by this change. Do not claim all external services or original migration domains are qualified.
+
+Device-local connection status follows navigator.onLine and native events; local request failures do not start legacy liveness polling, and queued local probe uses browser network status without network request. Non-Jazz probe retains original /utils/ping behavior.
+
+## Acceptance
+
+One baseline observation build and one integrated combined Helium run. Actual local picker and IndexedDB document/chunk survive reopening. Actual settings form saves synthetic manual OpenAI model, pinned suggestions are present, General and provider pane display the saved model after hard navigation. Offline/online transition preserves local document; actual local doc_search returns same chunk using scripted provider with exact saved model. No canonical Jazz document request from local document journey.
+
+Retest Wave111 raster gate, actual configured-parser route with controlled Mistral upstream, PDF replacement/cancel/delete, independent Viewer native/MCP page-two citation equality, and offline folder resize/caption conflict and exact receipt replay. Strict combined request audit passes with zero legacy requests, expected canonical counts and independent MCP evidence. This proves these journeys, not all backend sockets or the entire product. Live scanned OCR remains blocked absent authorized configuration; no actual OCR or live inference claimed.
+
+## Qualification
+
+284 focused tests across 33 files pass; application TypeScript and targeted ESLint pass. Initial focused run encountered one new test selector typo and ten existing storage tests failing under Node 26's global webstorage. Corrective packet 11 fixes selector/helper lint and Markdown delimiters without changing assertions. Rerun uses Node's documented --no-experimental-webstorage so jsdom provides localStorage; no source changes to old tests. Prior separate tsc -b errors in unchanged vite.config.ts are not addressed here. Hosted UI lint invokes app typecheck; see [CI qualification](ci-qualification.md). Prior PR exact-head check snapshot is in results. [Live OCR readiness](live-ocr-readiness.md). No issue is closed solely on bounded clean-start evidence; candidate remains stacked until its parent qualifies.

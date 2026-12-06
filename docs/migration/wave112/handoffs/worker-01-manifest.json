@@ -1,0 +1,28 @@
+{
+  "task_id": "wave112-01",
+  "base_revision": "32a5963eaf88b914253bdaa0db5fb9e8be04869c",
+  "files": [
+    {
+      "path": "webui/src/features/agent/api/use-model-catalog.ts",
+      "operation": "replace",
+      "baseline_sha256": "86b459f332b9f78e699ff67b485a3e4b58d11549ddc6e9789b2e9c1ef6c156dd",
+      "expected_sha256": "880fcba0a2748aa1febd8a031a4b38f337a98faeedced5698fe596ec19a2a9b7",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/components/chat/input-settings/model-card.tsx",
+      "operation": "replace",
+      "baseline_sha256": "76b6c72f178f02a0af353c684a46128a3572d9890659d7383288c503345a0012",
+      "expected_sha256": "2bb8ad8233dbdc23c71c6f17da6f754ad9232f95ae910d47c4535e7f6b03bc45",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/byok/byok-key-form.tsx",
+      "operation": "replace",
+      "baseline_sha256": "dd4df005cf7244c6be1e5e848549c3470a40e0132362fbe366c18eb087c79663",
+      "expected_sha256": "6d949b68278dc2b72081890caabcc498e8d5d968bc000f21a583eefe620ee891",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

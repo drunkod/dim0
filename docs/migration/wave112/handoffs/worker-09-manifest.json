@@ -1,0 +1,14 @@
+{
+  "task_id": "wave112-09",
+  "base_revision": "32a5963eaf88b914253bdaa0db5fb9e8be04869c",
+  "files": [
+    {
+      "path": "docs/migration/wave112/ci-qualification.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "37b034736ecc7b3524c1317156e7bc95a82ee8d1d12b2384a114de6e2d04c512",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

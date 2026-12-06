@@ -9,9 +9,13 @@ import type { LlmOption } from "@/features/agent/types/services"
 import { LockIcon } from "@/components/icons"
 import { clsx } from "clsx"
 import { useShallow } from "zustand/shallow"
+import { useByokStore } from "@/features/agent/byok/byok-store"
+import { deviceModelChoices } from "@/features/agent/api/use-model-catalog"
+import type { PublicModel } from "@/features/agent/types/model-catalog"
 
 type ModelChoiceMenuProps = {
   display?: "icon" | "row"
+  selection?: { value: string; options: LlmOption[]; onChange: (value: string) => void }
 }
 
 /**
@@ -41,15 +45,18 @@ const ModelCard: React.FC<{ model: LlmOption }> = ({ model }) => {
  * from a dropdown menu. It uses the Select component from the UI library
  * to create a styled dropdown with model options.
  */
-export const ModelChoiceMenu = ({ display = "icon" }: ModelChoiceMenuProps) => {
-  const { llmModel, setLlmModel } = useChatStore()
+export const ModelChoiceMenu = ({ display = "icon", selection }: ModelChoiceMenuProps) => {
+  const { llmModel: legacyModel, setLlmModel } = useChatStore()
 
-  const availableModels = useChatStore(
+  const legacyModels = useChatStore(
     useShallow((state) => state.services.llm),
   )
 
+  const llmModel = selection?.value ?? legacyModel
+  const availableModels = selection?.options ?? legacyModels
   const handleModelChange = (value: string) => {
-    setLlmModel(value)
+    if (selection) selection.onChange(value)
+    else setLlmModel(value)
   }
 
   // Group models by family (order preserved from the backend catalog)
@@ -150,4 +157,21 @@ export const ModelChoiceMenu = ({ display = "icon" }: ModelChoiceMenuProps) => {
       </SelectContent>
     </Select>
   )
+}
+
+/** Device-local Jazz stores the concrete provider model on the device, never
+ * a managed catalog ID. A provider change is handled in the existing key form. */
+export function DeviceLocalModelMenu({ catalog }: { catalog: PublicModel[] }) {
+  const store = useByokStore()
+  const config = store.asConfig()
+  if (!config) return <div className="px-3 py-2 text-xs text-muted-foreground">Core LLM (Not configured)</div>
+  const options = deviceModelChoices(catalog, config.provider, config.model)
+  return <ModelChoiceMenu display="row" selection={{
+    value: config.model, options,
+    onChange: model => {
+      const current = useByokStore.getState().asConfig()
+      if (current?.provider === config.provider && options.some(option => option.name === model))
+        store.setLlm({ provider: current.provider, apiKey: current.apiKey, model })
+    },
+  }} />
 }

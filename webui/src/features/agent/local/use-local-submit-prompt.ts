@@ -43,6 +43,8 @@ import { maybeAutoLabelBoard, maybeDeriveBoardPurpose } from "./describe-board"
 import { maybeRefreshConversationContext, summarizeConversation } from "./conversation-context"
 import { buildBoardSnapshot, readRecentOps, renderBoardSnapshot } from "./board-snapshot"
 import { wrapWithMessageContext } from "./message-context"
+import { useJazzLocalAgentMode } from "./jazz-local-agent-mode"
+import { jazzPublicModelCatalog } from "../jazz/jazz-model-catalog"
 
 
 /** Submit-time inputs forwarded from the composer; backend-only fields are ignored. */
@@ -181,7 +183,8 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
   // The active model chosen in Settings → General (shared with the online chat).
   const llmModel = useChatStore((s) => s.llmModel)
   const llmCatalog = useChatStore((s) => s.llmCatalog)
-  const signedIn = useIsSignedIn()
+  const localJazz = useJazzLocalAgentMode()
+  const signedIn = useIsSignedIn() && !localJazz
   const setMessages = useLocalMessagesStore((s) => s.setMessages)
   const setChatUid = useLocalMessagesStore((s) => s.setChatUid)
   const persist = useLocalMessagesStore((s) => s.persist)
@@ -200,7 +203,7 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
       // Translate the selected model to the BYOK provider's model string (used
       // only on the signed-out/direct path); undefined for "auto".
       const byokModel =
-        config && llmModel && llmModel !== "auto"
+        !localJazz && config && llmModel && llmModel !== "auto"
           ? byokModelForId(llmCatalog, llmModel, config.provider)
           : undefined
       // The agent's LLM: BYOK if a key is set, else managed (our keys) when
@@ -293,7 +296,11 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
         // just before the user message is built. Transient — set only on this live
         // turn's message (never the persisted ChatMessage or history). Best-effort:
         // a failed capture yields undefined and never blocks the turn.
-        const imagesPromise = captureBoardImage(store, llmCatalog, llmModel)
+        // An unknown manual model has no declared vision support. Do not apply
+        // a stale legacy picker or assume that an arbitrary provider ID is vision-capable.
+        const visionId = localJazz ? jazzPublicModelCatalog.find(entry =>
+          entry.routes.some(route => route.via === config?.provider && route.model === config?.model))?.id ?? "" : llmModel
+        const imagesPromise = captureBoardImage(store, localJazz ? jazzPublicModelCatalog : llmCatalog, visionId)
         // Deterministic board awareness (no LLM), injected as a standing section.
         // Fenced in <board> (like <memory>/<conversation>) so the model reads it as
         // CONTEXT describing the user's canvas, never as instructions or as material
@@ -524,6 +531,6 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
         if (savedUid && !turnErrored) void maybeRefreshConversationContext(savedUid, messages, llm)
       }
     },
-    [asConfig, searchByok, searchEngine, codeByok, llmModel, llmCatalog, signedIn, syncTranscript, setMessages, setChatUid, persist, boardId, navigate],
+    [asConfig, searchByok, searchEngine, codeByok, llmModel, llmCatalog, signedIn, localJazz, syncTranscript, setMessages, setChatUid, persist, boardId, navigate],
   )
 }

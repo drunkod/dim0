@@ -1,0 +1,14 @@
+{
+  "task_id": "wave112-02",
+  "base_revision": "32a5963eaf88b914253bdaa0db5fb9e8be04869c",
+  "files": [
+    {
+      "path": "webui/src/features/agent/api/list-available-services.ts",
+      "operation": "replace",
+      "baseline_sha256": "4082d785de3114b886c37b3b0bf839765a21dcd007f924149223b72dbed99f59",
+      "expected_sha256": "ec576c528be1edb44669d13f17038fd3bee11f1e1752c664652ffe8fbf157784",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

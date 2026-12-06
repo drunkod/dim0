@@ -12,6 +12,7 @@ import { useBoardAppStore } from "@/features/board/harness/store/board-app-store
 import { useHarnessSurfaceFromUrl } from "@/features/board/harness/hooks/use-surface-from-url"
 import { FloatingAssistant } from "@/features/board/components/flow/floating-assistant/floating-assistant"
 import { requestPersistentStorage } from "@/features/board/persist/local/persist-storage"
+import { JazzLocalAgentMode } from "@/features/agent/local/jazz-local-agent-mode"
 
 
 /**
@@ -56,6 +57,7 @@ export function LocalBoardScreen() {
   // surface routes ⇄ activeNodeSurface (the panel is mounted inside the canvas).
   useHarnessSurfaceFromUrl(true)
   return (
+    <JazzLocalAgentMode.Provider value={import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1"}>
     <div className="absolute inset-0 h-full w-full overflow-hidden bg-background">
       <div className="relative h-full w-full">
         {activeBoardId === boardId && <HarnessCanvas local onLocalBoardChecked={markBoardChecked} onLocalBoardBlocked={setBoardError} />}
@@ -127,5 +129,6 @@ export function LocalBoardScreen() {
         </Sheet>}
       </div>
     </div>
+    </JazzLocalAgentMode.Provider>
   )
 }

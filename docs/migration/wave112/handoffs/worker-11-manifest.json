@@ -1,0 +1,28 @@
+{
+  "task_id": "wave112-11",
+  "base_revision": "32a5963eaf88b914253bdaa0db5fb9e8be04869c",
+  "files": [
+    {
+      "path": "webui/src/features/agent/api/jazz-local-discovery.test.tsx",
+      "operation": "replace",
+      "baseline_sha256": "0e71472b87486f92c27548523d8ff224e182db72880f92dc025cd7b509253bd4",
+      "expected_sha256": "e22fb939929d079bb93bbb729615addc19a8ca1c52de8ca7f301c11ecb083cc3",
+      "mode": "0644"
+    },
+    {
+      "path": "docs/migration/wave112/ci-qualification.md",
+      "operation": "replace",
+      "baseline_sha256": "37b034736ecc7b3524c1317156e7bc95a82ee8d1d12b2384a114de6e2d04c512",
+      "expected_sha256": "417df690b2f79ae811ad2122bf1e511a1c9d8f55b71d4dcefc3f74ab58b800c3",
+      "mode": "0644"
+    },
+    {
+      "path": "docs/migration/wave112/live-ocr-readiness.md",
+      "operation": "replace",
+      "baseline_sha256": "675741bb00a1e274474035b686e8f21266ecc35298b1bf17cb106899aeb3310a",
+      "expected_sha256": "af82ee90746d455cc6ec7f363f4f9c66c0899f3844891cecea93b840cb8ea280",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

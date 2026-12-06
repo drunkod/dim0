@@ -1,5 +1,6 @@
 import { useIsSignedIn } from "@/lib/auth"
 import { useByokStore } from "@/features/agent/byok/byok-store"
+import { useJazzLocalAgentMode } from "../local/jazz-local-agent-mode"
 
 
 /**
@@ -9,7 +10,8 @@ import { useByokStore } from "@/features/agent/byok/byok-store"
  * floating island) can reflect availability reactively.
  */
 export const useHasUsableModel = (): boolean => {
-  const signedIn = useIsSignedIn()
+  const localJazz = useJazzLocalAgentMode()
+  const signedIn = useIsSignedIn() && !localJazz
   const configured = useByokStore((s) => s.configured)
   return signedIn || configured
 }

@@ -3,7 +3,7 @@ import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
 import {fulfillContextSummary} from "./context-summary-fixture.mjs";
 
-export async function wave111LocalDocumentProof({owner,origin,save}){
+export async function wave111LocalDocumentProof({owner,origin,save,markAction=()=>{},settingsProof=false}){
   const page=owner.page,opt={timeout:30000},title="Wave111 local research.md",passage="The violet sextant belongs to the local expedition.",query="sextant";
   const provider="https://api.openai.com/v1/chat/completions",requests=[];
   const observed=r=>{
@@ -13,10 +13,13 @@ export async function wave111LocalDocumentProof({owner,origin,save}){
   let handler,modelError,turn=0;
   page.on("request",observed);
   try{
+    markAction("open local dashboard");
     await navigateStyled(page,origin+"/boards");
+    markAction("create local board");
     await page.getByRole("list",{name:"On this device"}).getByText("New Board",{exact:true}).click();
     await expect(page).toHaveURL(/\/local\/.+/,opt);
     const boardId=new URL(page.url()).pathname.split("/")[2],url=origin+"/local/"+boardId;
+    markAction("local document picker");
     await page.getByRole("button",{name:"More actions",exact:true}).click();
     await page.getByRole("menuitem",{name:/^Document/}).click();
     const dialog=page.getByRole("dialog",{name:"Upload a document"});
@@ -25,6 +28,7 @@ export async function wave111LocalDocumentProof({owner,origin,save}){
     await expect(page.locator("[data-sonner-toast]").filter({hasText:/Document parsed\./})).toBeVisible(opt);
     const root=()=>page.locator("[data-document-id]").filter({has:page.getByText(title,{exact:true})});
     await expect(root()).toHaveCount(1,opt);const docId=await root().getAttribute("data-document-id");assert.ok(docId);
+    markAction("leave local board");
     await navigateStyled(page,origin+"/boards");
     const durable=await page.evaluate(async boardId=>{
       const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("dim0");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
@@ -44,16 +48,48 @@ export async function wave111LocalDocumentProof({owner,origin,save}){
     const hit={chunkId:docId+"#0",docId,docTitle:title,text:passage};
     assert.equal(durable.chunks[0].chunkId,hit.chunkId);assert.equal(durable.chunks[0].text,passage);
     // Disposable browser-only model configuration; no real secret or external request.
-    await page.evaluate(()=>localStorage.setItem("dim0.byok",JSON.stringify({
+    if(!settingsProof)await page.evaluate(()=>localStorage.setItem("dim0.byok",JSON.stringify({
       provider:"openai",llm:{openai:{apiKey:"synthetic-wave111-local",model:"fixture-model"}},
       searchEngine:"perplexity",search:{},codeKey:"",parseKey:""
     })));
+    markAction("reopen local board");
     await navigateStyled(page,url);
+    if(settingsProof){
+      const island=page.locator('[data-coachmark="ai-island"]');
+      const open=()=>island.getByRole("button",{name:"Agent settings",exact:true}).click();
+      markAction("open local settings");
+      await open();
+      let settings=page.getByRole("dialog",{name:"Agent settings"});
+      await expect(settings).toBeVisible(opt);
+      await settings.getByRole("button",{name:"Model providers",exact:true}).click();
+      await settings.getByRole("button",{name:"OpenAI",exact:true}).click();
+      await settings.getByLabel("API key",{exact:true}).fill("synthetic-wave112-local");
+      const model=settings.getByLabel("Model",{exact:true});
+      await expect(model).toHaveAttribute("list",/.+/,opt);
+      await model.fill("fixture-model");
+      await settings.getByRole("button",{name:"Save",exact:true}).click();
+      await settings.getByRole("button",{name:"General",exact:true}).click();
+      await expect(settings.getByText("Core LLM (fixture-model)",{exact:true})).toBeVisible(opt);
+      await expect(settings.getByRole("button",{name:"Web search",exact:true})).toHaveAttribute("aria-description","Unavailable",opt);
+      await page.keyboard.press("Escape");await expect(settings).toHaveCount(0,opt);
+      markAction("reload local settings");
+      await navigateStyled(page,url);await open();settings=page.getByRole("dialog",{name:"Agent settings"});
+      await expect(settings.getByText("Core LLM (fixture-model)",{exact:true})).toBeVisible(opt);
+      await settings.getByRole("button",{name:"Model providers",exact:true}).click();
+      await expect(settings.getByLabel("Model",{exact:true})).toHaveValue("fixture-model",opt);
+      await page.keyboard.press("Escape");await expect(settings).toHaveCount(0,opt);
+      markAction("offline and online local board");
+      await page.context().setOffline(true);
+      await expect.poll(()=>page.evaluate(()=>navigator.onLine),opt).toBe(false);
+      await expect(root()).toHaveCount(1,opt);
+      await page.context().setOffline(false);
+      await expect.poll(()=>page.evaluate(()=>navigator.onLine),opt).toBe(true);
+    }
     await expect(root()).toHaveCount(1,opt);assert.equal(await root().getAttribute("data-document-id"),docId);
     const answer="Local retrieval confirmed: "+passage+" ["+title+"]";
     handler=async route=>{
       try{
-        const req=route.request().postDataJSON();if(await fulfillContextSummary(route,req))return;
+        const req=route.request().postDataJSON();if(settingsProof)assert.equal(req.model,"fixture-model");if(await fulfillContextSummary(route,req))return;
         if(!req.tools?.length){
           assert.equal(turn,2,"A tool-free derive request must follow the actual retrieval turn");
           const system=req.messages[0]?.content??"";
@@ -77,12 +113,13 @@ export async function wave111LocalDocumentProof({owner,origin,save}){
       }catch(error){modelError=error;await route.abort().catch(()=>{})}
     };
     await page.route(provider,handler);
+    markAction("local document search");
     const input=page.locator('[data-coachmark="ai-island"] textarea');
     await expect(input).toBeEnabled(opt);await input.fill("Find the sextant in the uploaded local document.");await input.press("Enter");
     await expect.poll(()=>turn===2||!!modelError,opt).toBe(true);if(modelError)throw modelError;
     await expect(page.getByText(answer,{exact:true})).toBeVisible(opt);
     assert.deepEqual(requests,[]);
-    await save("wave111-local-document-result",{actualLocalPicker:true,markdownFixture:true,boardId,docId,chunkId:hit.chunkId,localOnly:true,reopened:true,localToolSearch:true,noCanonicalDocumentRequests:true,modelFixture:true});
+    await save("wave111-local-document-result",{actualLocalPicker:true,markdownFixture:true,boardId,docId,chunkId:hit.chunkId,localOnly:true,reopened:true,localToolSearch:true,noCanonicalDocumentRequests:true,modelFixture:true,...(settingsProof?{actualSettings:true,manualModelPersisted:true,offlineOnline:true}:{})});
     console.log("WAVE111_LOCAL_DOCUMENT_PASS");
   }finally{page.off("request",observed);if(handler)await page.unroute(provider,handler).catch(()=>{})}
 }

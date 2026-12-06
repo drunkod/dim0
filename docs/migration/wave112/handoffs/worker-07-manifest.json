@@ -1,0 +1,14 @@
+{
+  "task_id": "wave112-07",
+  "base_revision": "32a5963eaf88b914253bdaa0db5fb9e8be04869c",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave111-local-document-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "f10a7f76dc80c0ed290e473742d237d8344ee6a4eb277b1a160b19bb93f72ab0",
+      "expected_sha256": "34ad7e46cf8a795cc72c16ee75107539909d7d4648e72747d7aed462de53d0ad",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -32,13 +32,14 @@ function classify(raw,method,resourceType,origin,legacyOrigin){
 }
 export function legacyAuthorityAudit({origin,legacyOrigin,phase,requiredRoutes}){
   const failures=[],canonical=new Map(),seenContexts=new WeakSet();
+  const started=Date.now();let action=null;
   const add=(request,context,resourceType)=>{
     const u=new URL(request.url,origin),method=request.method;
     const failure=classify(u.href,method,resourceType,origin,legacyOrigin);
     if(failure){
       const path=u.pathname.replace(/^\/(?:api(?:\/v\d+)?\/)/,"/");
-      const serviceMetadataRoute=method==="GET"&&["/ai/models","/utils/services"].includes(path)?path:undefined;
-      failures.push({phase:phase(),context,method,...failure,...(serviceMetadataRoute?{serviceMetadataRoute}:{})});
+      const serviceMetadataRoute=method==="GET"&&["/ai/models","/utils/services","/utils/ping"].includes(path)?path:undefined;
+      failures.push({phase:phase(),context,method,...failure,...(serviceMetadataRoute?{serviceMetadataRoute,elapsedMs:Date.now()-started,action}:{})});
       return true;
     }
     if(u.origin===origin&&u.pathname.startsWith("/patchboard-private/api/")){
@@ -68,5 +69,5 @@ export function legacyAuthorityAudit({origin,legacyOrigin,phase,requiredRoutes})
     assert.deepEqual(failures,[],"Legacy business endpoint used: "+JSON.stringify(failures[0]??null));
     assertCoverage();
   };
-  return {attach,report,assertClean,assertCoverage};
+  return {attach,report,assertClean,assertCoverage,markAction:value=>{action=value}};
 }
