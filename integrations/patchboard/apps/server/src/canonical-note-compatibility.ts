@@ -34,17 +34,28 @@ const isNote=(entity:CanvasEntity)=>entity.kind==="node"&&entity.payload.type===
   !Object.hasOwn(entity.payload,"sheetParentId");
 const legacyResult=z.object({note_id:z.string().uuid(),author_name:z.string().max(80),parent_id:z.string().uuid().nullable()}).strict();
 
-type SourceMapping={source:Author;receipts:ReadonlySet<string>};
+type SourceMapping={source:Author;receipts:ReadonlySet<string>;evidence:{sourceId:string;sourceHash:string;receiptHash:string;initialPayloadHash:string;migratedBy:string;migratedAt:string}};
 /** Historical shape rows are only a cutover fence/provenance input in this
  * profile. No text/geometry is served from them and no runtime write edits
  * them. Same-ID, explicitly imported, unchanged source snapshots are required.
  * Collision remaps need a separately reviewed client identity contract. */
 async function mappedSources(tx:Reader,boardId:string){
-  const [shapes,ledger]=await Promise.all([
+  const [shapes,ledger,receipts]=await Promise.all([
     tx.all(app.shapes.where({boardId,kind:"note"}).limit(501)),
     tx.all(app.legacyCanvasNoteMigrations.where({boardId}).limit(501)),
+    tx.all(app.mcpRequests.where({boardId}).limit(5001)),
   ]);
-  if(shapes.length>500||ledger.length>500||shapes.length!==ledger.length)throw new LegacyCutoverRequired();
+  if(shapes.length>500||ledger.length>500||receipts.length>5000||shapes.length!==ledger.length)throw new LegacyCutoverRequired();
+  const bySource=new Map(shapes.map(row=>[row.id,row]));
+  const receiptGroups=new Map<string,typeof receipts>();
+  for(const receipt of receipts){
+    const shape=bySource.get(receipt.noteId);
+    if(!shape||!receipt.requestId||receipt.requestId.length>128||!/^[a-f0-9]{64}$/.test(receipt.textHash)||
+      (receipt.id!==requestReceiptId(boardId,receipt.requestId)&&
+        (!shape.authorId||receipt.id!==requestReceiptId(boardId,receipt.requestId,shape.authorId))))throw new LegacyCutoverRequired();
+    const group=receiptGroups.get(receipt.noteId)??[];
+    group.push(receipt);receiptGroups.set(receipt.noteId,group);
+  }
   const byId=new Map(ledger.map(row=>[row.id,row]));
   const result=new Map<string,SourceMapping>();
   for(const shape of shapes){
@@ -56,12 +67,38 @@ async function mappedSources(tx:Reader,boardId:string){
       x:shape.x,y:shape.y,width:shape.width,height:shape.height,fill:shape.fill,zIndex:shape.zIndex};
     if(Object.keys(snap).length!==Object.keys(expected).length||
       Object.entries(expected).some(([key,value])=>snap[key]!==value))throw new LegacyCutoverRequired();
-    if(!Array.isArray(row.sourceReceiptIds)||!row.sourceReceiptIds.every(id=>typeof id==="string"))throw new LegacyCutoverRequired();
+    const sourceHash=sha(JSON.stringify(Object.fromEntries(Object.entries(expected).sort(([a],[b])=>a<b?-1:a>b?1:0))));
+    if(row.sourceHash!==sourceHash||!/^[a-f0-9]{64}$/.test(row.initialPayloadHash))throw new LegacyCutoverRequired();
+    const actual=(receiptGroups.get(shape.id)??[]).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+    const ids=actual.map(r=>r.id);
+    if(!Array.isArray(row.sourceReceiptIds)||!row.sourceReceiptIds.every(id=>typeof id==="string")||
+      JSON.stringify([...row.sourceReceiptIds].sort())!==JSON.stringify(ids))throw new LegacyCutoverRequired();
+    const receiptHash=sha(JSON.stringify(actual.map(r=>({id:r.id,boardId:r.boardId,noteId:r.noteId,requestId:r.requestId,textHash:r.textHash}))));
     const canonical=await tx.one(app.canvasEntities.where({id:shape.id}));
     if(!canonical||canonical.boardId!==boardId)throw new LegacyCutoverRequired();
-    result.set(shape.id,{source:author(shape.authorId??null,shape.authorName),receipts:new Set(row.sourceReceiptIds as string[])});
+    result.set(shape.id,{source:author(shape.authorId??null,shape.authorName),receipts:new Set(ids),
+      evidence:{sourceId:shape.id,sourceHash,receiptHash,initialPayloadHash:row.initialPayloadHash,migratedBy:row.migratedBy,migratedAt:row.migratedAt}});
   }
   return result;
+}
+
+/** Read-only owner preflight for a stopped reviewed copy. The digest binds
+ * current historical receipts without exposing note text. Old ledgers stored
+ * receipt IDs, not payload hashes: compare an independently reviewed digest
+ * to detect valid-looking receipt content changes. Canonical edits/deletions
+ * do not change the historical review digest. */
+export async function inspectLegacyCompatibilityCutover(db:Db,boardId:string,actorId:string,expectedReviewHash?:string){
+  const result=await db.serializableTransaction(async tx=>{
+    const board=await tx.one(app.boards.where({id:boardId}));
+    if(!board||board.ownerId!==actorId)throw new CanvasPermissionDenied();
+    const mapped=await mappedSources(tx,boardId);
+    const entries=[...mapped.values()].map(row=>row.evidence).sort((a,b)=>a.sourceId<b.sourceId?-1:a.sourceId>b.sourceId?1:0);
+    const reviewHash=sha(JSON.stringify({format:1,boardId,entries}));
+    if(expectedReviewHash!==undefined&&reviewHash!==expectedReviewHash)throw new LegacyCutoverRequired();
+    return {format:1,boardId,sourceCount:entries.length,receiptCount:[...mapped.values()].reduce((sum,row)=>sum+row.receipts.size,0),reviewHash};
+  });
+  await result.wait({timeoutMs:10000});
+  return result.value;
 }
 
 function readReceipt(row:{boardId:string;actorId:string;requestId:string;operation:string;fingerprint:string;committedEntities:unknown},boardId:string,actorId:string,input:Input,id:string){

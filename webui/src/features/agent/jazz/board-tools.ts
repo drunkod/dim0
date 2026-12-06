@@ -1,11 +1,11 @@
 import { readJazzAppletState, writeJazzAppletState } from "@/features/applet/render/jazz-applet-state-client"
 import { z } from "zod"
 import { getJazzBoardTitle, renameJazzBoardTitle, announceJazzBoardTitleChanged } from "@/features/board/jazz/jazz-board-title"
-import {writeArtifactInput,connectorAnchorsInput,imageReferenceInput,inkStrokeInput,iconNameInput} from "./artifact-tool-schemas"
+import {writeArtifactInput,connectorAnchorsInput,imageReferenceInput,inkStrokeInput,iconNameInput,codeSourceInput,codeLanguageInput,createCodeSandboxInput} from "./artifact-tool-schemas"
 import { defineTool } from "../engine/types"
 import type {JazzGenerationTurn} from "./jazz-generation-turn"
 import {legacyReadBoardTool,legacyCreateNoteTool} from "./legacy-compatibility-tools"
-import { jazzAnswerDiagramToolSchema, jazzAnswerDiagramCommandSchema, createJazzAnswerDiagram, createJazzArtifact, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, createJazzSheetChild, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, deleteJazzSheetSubtree, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, jazzCanvasPageQuery, searchJazzCanvasNotes, patchJazzCanvasMarkdown, restoreJazzLatestNoteRevision } from "@/features/board/jazz/jazz-canvas-api"
+import { jazzAnswerDiagramToolSchema, jazzAnswerDiagramCommandSchema, createJazzAnswerDiagram, createJazzArtifact, createJazzCodeSandbox, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, createJazzSheetChild, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, deleteJazzSheetSubtree, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, jazzCanvasPageQuery, searchJazzCanvasNotes, patchJazzCanvasMarkdown, restoreJazzLatestNoteRevision } from "@/features/board/jazz/jazz-canvas-api"
 
 
 // Ordinary Markdown nodes; executable sources, media and hierarchy have dedicated contracts.
@@ -39,7 +39,7 @@ export const canvasFormatPatch=z.object({
   z_index:z.number().int().safe().optional(),pinned:z.boolean().optional(),list_order:z.number().int().nonnegative().safe().optional(),
   link_label:z.string().max(2000).optional(),slide_name:z.string().max(2000).optional(),
   image_reference:imageReferenceInput.optional(),icon_name:iconNameInput.optional(),ink_stroke:inkStrokeInput.optional(),connector_anchors:connectorAnchorsInput.optional(),
-  code_source:z.string().max(16000).refine(value=>!value.includes("\u0000")).optional(),code_language:z.enum(["plaintext","typescript","javascript","tsx","jsx","python","rust","go","java","c","cpp","csharp","html","css","scss","json","yaml","toml","markdown","bash","sql","graphql","diff"]).optional(),
+  code_source:codeSourceInput.optional(),code_language:codeLanguageInput.optional(),
   endpoints:z.object({source_id:entityId,target_id:entityId}).strict().optional(),
 }).strict().refine(value=>Object.keys(value).length>0,"Provide at least one formatting field");
 export const formatCanvasInput=z.object({
@@ -48,14 +48,14 @@ export const formatCanvasInput=z.object({
 }).strict();
 
 
-const artifactDomainErrors=new Set(["BOARD_ACCESS_DENIED","INVALID_ENTITY","VERSION_CONFLICT","REQUEST_ID_CONFLICT","COMMIT_OUTCOME_UNKNOWN: retry same request_id"])
+const artifactDomainErrors=new Set(["BOARD_ACCESS_DENIED","INVALID_ENTITY","VERSION_CONFLICT","REQUEST_ID_CONFLICT","COMMIT_OUTCOME_UNKNOWN: retry same request_id","CODE_SANDBOX_LIMIT_REACHED"])
 function artifactFailure(error:unknown){
   if(error instanceof JazzCanvasApiError&&error.code&&artifactDomainErrors.has(error.code))return {error:error.code}
   throw error
 }
 
 function widgetFailure(error:unknown){
-  if(error instanceof JazzCanvasApiError&&error.code==="WIDGET_SOURCE_INVALID")return {error:error.message}
+  if(error instanceof JazzCanvasApiError&&(error.code==="WIDGET_SOURCE_INVALID"||error.code==="MINI_APP_SOURCE_INVALID"))return {error:error.message}
   return artifactFailure(error)
 }
 
@@ -344,6 +344,16 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
       },
     }),
     defineTool({
+      name:"create_code_sandbox",
+      description:"Persist a Code Sandbox note using a fresh UUID, title, source, original language (default Python), world coordinates, optional size and stable request_id. Omit parent_id for the working folder, or null for root. Exact retry returns the original receipt. Does not execute code.",
+      parameters:createCodeSandboxInput,
+      run:async({parent_id,...input})=>{
+        checkScope()
+        try{const result=await createJazzCodeSandbox(boardId,{...input,parent_id:parent_id===undefined?workingFolder:parent_id});checkScope();return result}
+        catch(error){checkScope();return artifactFailure(error)}
+      },
+    }),
+    defineTool({
       name: "create_sheet_child",
       description: "Create an off-scene Sheet under an explicit existing Sheet ID (not a folder). Supply a fresh child UUID, title, Markdown and stable request_id; exact retry returns the original receipt. Does not edit the parent's body: add a page reference explicitly if wanted.",
       parameters: z.object({ id: entityId, sheet_parent_id: entityId, title: z.string().max(2000),
@@ -370,24 +380,24 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name: "edit_note",
-      description: "Edit title, ordinary-note markdown body, or both atomically; validated applet_source (applet only) or widget_source (legacy HTML widget only) must be the sole field. Read the current version and reuse the request ID for identical retries.",
+      description: "Edit title, ordinary-note markdown body, or both atomically; validated applet_source (applet only), widget_source (legacy HTML widget only), or mini_app_source (existing mini-app only) must be the sole field. Read the current version and reuse the request ID for identical retries.",
       parameters: z.object({
         entity_id: entityId, expected_version: z.number().int().positive(),
         request_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
-        title: z.string().max(2000).optional(), markdown: z.string().max(16000).optional(), applet_source:z.string().max(16000).optional(), widget_source:z.string().max(16000).optional(),
-      }).strict().refine(args => args.widget_source !== undefined
-        ? args.applet_source === undefined && args.title === undefined && args.markdown === undefined
-        : args.applet_source !== undefined
-        ? args.title === undefined && args.markdown === undefined
-        : args.title !== undefined || args.markdown !== undefined,
-        "Supply title, markdown, both ordinary-note fields, applet_source alone, or widget_source alone"),
-      run: async ({ entity_id, expected_version, request_id, title, markdown, applet_source, widget_source }) => {
+        title: z.string().max(2000).optional(), markdown: z.string().max(16000).optional(), applet_source:z.string().max(16000).optional(), widget_source:z.string().max(16000).optional(),mini_app_source:z.string().max(16000).optional(),
+      }).strict().refine(args => {
+        const sources=[args.applet_source,args.widget_source,args.mini_app_source].filter(value=>value!==undefined).length
+        return sources===0?(args.title!==undefined||args.markdown!==undefined):
+          sources===1&&args.title===undefined&&args.markdown===undefined
+      },
+        "Supply title, markdown, both ordinary-note fields, applet_source alone, widget_source alone, or mini_app_source alone"),
+      run: async ({ entity_id, expected_version, request_id, title, markdown, applet_source, widget_source, mini_app_source }) => {
         checkScope()
-        const patch = widget_source !== undefined ? {widget_source}
+        const patch = mini_app_source !== undefined ? {mini_app_source} : widget_source !== undefined ? {widget_source}
           : applet_source !== undefined ? {applet_source}
           : title !== undefined && markdown !== undefined ? {label_markdown:title,content_markdown:markdown}
           : title !== undefined ? {label_markdown:title} : {content_markdown:markdown!}
-        if(widget_source===undefined)return patchJazzCanvasMarkdown(boardId, entity_id, expected_version, request_id,patch)
+        if(widget_source===undefined&&mini_app_source===undefined)return patchJazzCanvasMarkdown(boardId, entity_id, expected_version, request_id,patch)
         try{const result=await patchJazzCanvasMarkdown(boardId,entity_id,expected_version,request_id,patch);checkScope();return result}catch(error){checkScope();return widgetFailure(error)}
       },
     }),

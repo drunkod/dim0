@@ -15,6 +15,9 @@ describe("Jazz typed note creation defaults", () => {
   it("keeps the server applet validator generated from the native compiler", () => {
     execFileSync(process.execPath, ["scripts/generate-jazz-applet-validator.mjs","--check"], { cwd:process.cwd() })
   })
+  it("keeps the existing native mini-app validator bundle and third-party notices generated",()=>{
+    execFileSync(process.execPath, ["scripts/generate-jazz-mini-app-validator.mjs","--check"],{cwd:process.cwd()})
+  })
   it("keeps shared document search generated from the native chunker and index",()=>{
     execFileSync(process.execPath,["scripts/generate-jazz-document-search.mjs","--check"],{cwd:process.cwd()})
   })
@@ -27,7 +30,7 @@ describe("Jazz typed note creation defaults", () => {
     expect(serverPackage.dependencies["@canvas-harness/core"]).toBe(nativeLock.packages["node_modules/@canvas-harness/core"].version)
   })
   it("keeps the server templates identical to the canonical native note factory", () => {
-    const templates = Object.fromEntries([...markdownNoteTypes, "folder" as const, "applet" as const, "image" as const, "ink" as const, "widget" as const].map(nodeType => {
+    const templates = Object.fromEntries([...markdownNoteTypes, "folder" as const, "applet" as const, "image" as const, "ink" as const, "widget" as const, "code-sandbox" as const].map(nodeType => {
       const note = createDefaultNote({ boardId: "fixture", nodeType })
       const template = Object.fromEntries(Object.entries(note).filter(([key]) =>
         !["id", "graphUid", "createdAt", "roughSeed"].includes(key)))

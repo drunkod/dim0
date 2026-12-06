@@ -5,8 +5,8 @@ import type { Db } from "jazz-tools";
 import templates from "@patchboard/jazz-schema/canvas-note-templates.json" with { type: "json" };
 import { canvasEntityIdPattern, createCanvasEntity, checkAccess, CanvasInvalid, type CanvasPayload } from "./canvas-entity-service.ts";
 
-type NoteType = Exclude<keyof typeof templates, "folder" | "applet" | "image" | "ink" | "widget">;
-export const markdownNoteTypes = Object.keys(templates).filter(type => type !== "folder" && type !== "applet" && type !== "image" && type !== "ink" && type !== "widget") as [NoteType, ...NoteType[]];
+type NoteType = Exclude<keyof typeof templates, "folder" | "applet" | "image" | "ink" | "widget" | "code-sandbox">;
+export const markdownNoteTypes = Object.keys(templates).filter(type => type !== "folder" && type !== "applet" && type !== "image" && type !== "ink" && type !== "widget" && type !== "code-sandbox") as [NoteType, ...NoteType[]];
 const typedNoteTypes = [...markdownNoteTypes,"applet","widget"] as const;
 const entityId = z.string().regex(canvasEntityIdPattern);
 

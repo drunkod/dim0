@@ -1,5 +1,5 @@
 import {z} from "zod"
-import type {writeArtifactInput,connectorAnchorsInput} from "@/features/agent/jazz/artifact-tool-schemas"
+import type {writeArtifactInput,connectorAnchorsInput,createCodeSandboxInput} from "@/features/agent/jazz/artifact-tool-schemas"
 /**
  * Dim0 <-> Patchboard bridge. This is an authenticated HTTP transport over a
  * Jazz-backed domain service, never a second business-data store.
@@ -100,7 +100,8 @@ async function jsonRequest<T>(
     const fieldPatch=request?.data.field_patch
     const widgetCommand=(operation==="write note"&&request?.data.note_type==="widget")||
       (operation==="patch"&&fieldPatch!==null&&typeof fieldPatch==="object"&&Object.hasOwn(fieldPatch,"widget_source"))
-    if(operation==="create artifact"||operation==="format entity"||widgetCommand){
+    const miniAppCommand=operation==="patch"&&fieldPatch!==null&&typeof fieldPatch==="object"&&Object.hasOwn(fieldPatch,"mini_app_source")
+    if(operation==="create artifact"||operation==="create Code Sandbox"||operation==="format entity"||widgetCommand||miniAppCommand){
       const mapped=code==="Canvas access denied"&&response.status===403?"BOARD_ACCESS_DENIED":
         code==="Invalid canvas payload"&&response.status===400?"INVALID_ENTITY":
         code==="Canvas version conflict"&&response.status===409?"VERSION_CONFLICT":
@@ -109,7 +110,7 @@ async function jsonRequest<T>(
       if(mapped)throw new JazzCanvasApiError(response.status,operation,mapped)
     }
     if (code === "NOTE_REVISION_NOT_FOUND" || code === "DOCUMENT_LIMIT_REACHED" || code === "APPLET_LIMIT_REACHED" || code === "MINI_APP_LIMIT_REACHED" || code === "CODE_SANDBOX_LIMIT_REACHED") throw new JazzCanvasApiError(response.status, operation, code)
-    if(code==="APPLET_SOURCE_INVALID"||code==="WIDGET_SOURCE_INVALID"&&response.status===400)throw new JazzCanvasApiError(response.status,operation,code,typeof body?.detail==="string"?body.detail.slice(0,600):undefined)
+    if(code==="APPLET_SOURCE_INVALID"||(code==="WIDGET_SOURCE_INVALID"||code==="MINI_APP_SOURCE_INVALID")&&response.status===400)throw new JazzCanvasApiError(response.status,operation,code,typeof body?.detail==="string"?body.detail.slice(0,600):undefined)
     // Surface only documented domain errors, never arbitrary server content.
     throw new JazzCanvasApiError(response.status, operation,
       code && ["USE_MOVE_CANVAS_ENTITIES", "FOLDER_NOT_EMPTY", "FOLDER_TYPE_IMMUTABLE", "ENTITY_HAS_LINKS", "DIAGRAM_REQUEST_CANCELED"].includes(code) ? code : undefined)
@@ -254,7 +255,7 @@ export type JazzCanvasPatchReceipt = JazzCanvasRecord & {
 
 /** Edit title, body, or both ordinary-note fields with one version and receipt. */
 export function patchJazzCanvasMarkdown(boardId: string, id: string, version: number, requestId: string,
-  patch: { label_markdown: string } | { content_markdown: string } | { label_markdown: string; content_markdown: string } | { applet_source:string } | { widget_source:string }, expectedAccountId?:string): Promise<JazzCanvasPatchReceipt> {
+  patch: { label_markdown: string } | { content_markdown: string } | { label_markdown: string; content_markdown: string } | { applet_source:string } | { widget_source:string } | { mini_app_source:string }, expectedAccountId?:string): Promise<JazzCanvasPatchReceipt> {
   return jsonRequest("patch", "/patch", { method: "POST", data: {
     board_id: boardId, entity_id: id, expected_version: version,
     request_id: requestId, field_patch: patch,
@@ -283,6 +284,12 @@ export function writeJazzNote(boardId: string, input: {
   return jsonRequest("write note", "/write-note", { method: "POST", data: { board_id: boardId, ...input } },expectedAccountId)
 }
 
+
+/** Persist the original Code Sandbox note and receipt; never run it. */
+export type CodeSandboxReceipt={receiptId:string;entities:{id:string;version:1;updatedBy:string}[];replayed:boolean}
+export function createJazzCodeSandbox(boardId:string,input:z.input<typeof createCodeSandboxInput>):Promise<CodeSandboxReceipt>{
+  return jsonRequest("create Code Sandbox","/create-code-sandbox",{method:"POST",data:{board_id:boardId,...input}})
+}
 
 /** Create an off-scene Sheet child; the parent's Markdown is not modified. */
 export type SheetChildCommand = { id: string; sheet_parent_id: string; title: string; markdown: string; request_id: string }

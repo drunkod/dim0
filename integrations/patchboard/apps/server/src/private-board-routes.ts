@@ -41,6 +41,8 @@ import {formatCanvasEntity,formatCanvasInput} from "./canvas-format.ts";
 import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchInput} from "./canvas-document.ts";
 import { CanvasAppletInvalid } from "./canvas-applet-source.ts";
 import {CanvasWidgetInvalid} from "./canvas-widget-source.ts";
+import {CanvasMiniAppInvalid} from "./canvas-mini-app-source.ts";
+import {createCodeSandbox,createCodeSandboxInput} from "./canvas-code-sandbox.ts";
 import { learnCanvasDiagram, learnCanvasApplet, learnCanvasHtmlWidget } from "./canvas-authoring-guide.ts";
 import { arrangeCanvasNotes, arrangeNotesInput } from "./canvas-layout.ts";
 import { searchCanvasNotes, searchInput } from "./canvas-note-search.ts";
@@ -1121,6 +1123,10 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
       const { board_id, ...input } = createFolderInput.extend({ board_id: boardIdSchema }).parse(await safeJson(request, 16_384));
       return json(await createCanvasFolder(db, board_id, accountId, input), 201);
     }
+    if(pathname==="/patchboard-private/api/canvas/create-code-sandbox"&&request.method==="POST"){
+      const {board_id,...input}=createCodeSandboxInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,128_000));
+      return json(await createCodeSandbox(db,board_id,accountId,input));
+    }
     if (pathname === "/patchboard-private/api/canvas/create-sheet-child" && request.method === "POST") {
       const {board_id,...input}=createSheetChildInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,128_000));
       return json(await createSheetChild(db,board_id,accountId,input));
@@ -1205,6 +1211,7 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     if (error instanceof CanvasPatchCommitUnknown) return json({error:"Commit outcome unknown",request_id:error.requestId,retry_same_request_only:true},503);
     if (error instanceof CanvasAppletInvalid) return json({error:"APPLET_SOURCE_INVALID",detail:error.message},400);
     if (error instanceof CanvasWidgetInvalid) return json({error:"WIDGET_SOURCE_INVALID",detail:error.message},400);
+    if (error instanceof CanvasMiniAppInvalid) return json({error:"MINI_APP_SOURCE_INVALID",detail:error.message},400);
     if (error instanceof CanvasInvalid) return json({ error: "Invalid canvas payload" }, 400);
     if(error instanceof TypedCatalogInvalid)return json({error:error.message},400);
     if(error instanceof TypedCatalogConflict)return json({error:error.message},409);

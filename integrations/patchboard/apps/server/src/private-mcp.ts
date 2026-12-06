@@ -10,6 +10,8 @@ import {formatCanvasEntity,formatCanvasInput,canvasFormatIdentity} from "./canva
 import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchInput,canvasDocumentIdentity} from "./canvas-document.ts";
 import { CanvasAppletInvalid } from "./canvas-applet-source.ts";
 import {CanvasWidgetInvalid} from "./canvas-widget-source.ts";
+import {CanvasMiniAppInvalid} from "./canvas-mini-app-source.ts";
+import {createCodeSandbox,createCodeSandboxInput,canvasCodeSandboxIdentity} from "./canvas-code-sandbox.ts";
 import { learnCanvasDiagram, learnCanvasApplet, learnCanvasHtmlWidget } from "./canvas-authoring-guide.ts";
 import { arrangeCanvasNotes, arrangeNotesInput, canvasArrangeIdentity } from "./canvas-layout.ts";
 import { createAnswerDiagram, answerDiagramTransportInput, canvasAnswerDiagramIdentity, CanvasDiagramCanceled } from "./canvas-answer-diagram.ts";
@@ -315,6 +317,7 @@ async function executePrivateMcp(
       : error instanceof CanvasConflict ? "VERSION_CONFLICT"
       : error instanceof CanvasAppletInvalid ? "APPLET_SOURCE_INVALID: "+error.message
       : error instanceof CanvasWidgetInvalid ? "WIDGET_SOURCE_INVALID: "+error.message
+      : error instanceof CanvasMiniAppInvalid ? "MINI_APP_SOURCE_INVALID: "+error.message
       : error instanceof CanvasInvalid ? "INVALID_ENTITY"
       : error instanceof PersistedWriteRejectedError ? "WRITE_REJECTED"
       : "CANVAS_OPERATION_FAILED",
@@ -544,6 +547,17 @@ async function executePrivateMcp(
     catch (error) { return canvasFailure(error); }
   }, undefined, { tool: "create_folder" }));
 
+  if(canWrite())mcpServer.registerTool("create_code_sandbox",{
+    description:"Persist a Code Sandbox note with a fresh UUID, title, source, original language (default Python), world position, optional size/folder and stable request_id. Exact retry returns the original receipt. Does not execute code or configure a runtime.",
+    annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true},
+    inputSchema:createCodeSandboxInput.extend({board_id:boardId}),
+  },async({board_id,...input})=>withWriteLease(async()=>{
+    if(!admitted("board:write"))return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
+    if(board_id!==grant.boardId)return errorText("BOARD_ACCESS_DENIED");
+    try{return output(await createCodeSandbox(db,board_id,actorId,input,{beforeWriteSubmit}));}
+    catch(error){return canvasFailure(error);}
+  },input.request_id,{tool:"create_code_sandbox",...(board_id===grant.boardId?{identity:canvasCodeSandboxIdentity(board_id,actorId,input)}:{})}));
+
   if (canWrite()) mcpServer.registerTool("create_sheet_child", {
     description: "Create an off-scene Sheet under an explicit existing Sheet ID (not a folder). Supply a fresh child UUID, title, Markdown and stable request_id; exact retry returns the original receipt. Does not edit the parent's body: add a page reference explicitly if wanted.",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
@@ -587,7 +601,7 @@ async function executePrivateMcp(
   if(canWrite())registerPrivateUpdateCanvasEntity(mcpServer,canvasWriteContext);
 
   if (canWrite()) mcpServer.registerTool("patch_canvas_entity", {
-    description:"Patch label_markdown (title), content_markdown (ordinary markdown body), or both title and body atomically. applet_source (validated JSX for applets only) or widget_source (HTML for existing legacy widgets only) must be the sole field. Use version CAS and a stable request_id; Jazz commits the entity, receipt and event once.",
+    description:"Patch label_markdown (title), content_markdown (ordinary markdown body), or both title and body atomically. applet_source (validated JSX for applets only) widget_source (HTML for existing legacy widgets only), or mini_app_source (validated JSX/TypeScript for existing mini-apps only) must be the sole field. Use version CAS and a stable request_id; Jazz commits the entity, receipt and event once.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:z.object({
       board_id:boardId,entity_id:canvasId,

@@ -1,0 +1,376 @@
+{
+  "base": "dc8ae7efd6bbaedf74e381e0f936d3b2efb84a39",
+  "packets": [
+    {
+      "task": "worker-01",
+      "base": "dc8ae7efd6bbaedf74e381e0f936d3b2efb84a39",
+      "exit": 0,
+      "model": "gpt-6-luna",
+      "effort": "low",
+      "sandbox": "workspace-write",
+      "paths": [
+        {
+          "path": "integrations/patchboard/apps/server/src/canvas-code-sandbox.ts",
+          "operation": "create",
+          "baseline_sha256": null,
+          "expected_sha256": "a98fd023330e6d8c79dcabe78dc584500780746db7719e214f29e3dfcff9d490",
+          "mode": "0644"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/canvas-batch-command.ts",
+          "operation": "replace",
+          "baseline_sha256": "29c9fbf57173d4117f98ff268282e4284bdc017d58de43cfe22326cf03a99001",
+          "expected_sha256": "5cf729685fc1d750df9890be70b1c22ae8e5aa7c50835a990ba7bf8be6aa0b8a",
+          "mode": "0644"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/canvas-note-create.ts",
+          "operation": "replace",
+          "baseline_sha256": "436a33d6aa90e2fbb8c9602481367931734a04f50d93e434ad0acb182d843a6c",
+          "expected_sha256": "7006fd2dad61e6788ccf087a3efd420391a1125ca0dbe93cd5770dfe4a689d2e",
+          "mode": "0644"
+        }
+      ],
+      "inventoryExact": true,
+      "bytesExact": true,
+      "verified": true
+    },
+    {
+      "task": "worker-02",
+      "base": "dc8ae7efd6bbaedf74e381e0f936d3b2efb84a39",
+      "exit": 0,
+      "model": "gpt-6-luna",
+      "effort": "low",
+      "sandbox": "workspace-write",
+      "paths": [
+        {
+          "path": "integrations/patchboard/apps/server/src/canvas-artifact-schemas.ts",
+          "operation": "replace",
+          "baseline_sha256": "e99c96f8675450390640a9b75996b55d43667cf667b6efc8612492f896678990",
+          "expected_sha256": "2afe28b651f035d6269c3e7dc9f106cb4118aa9171023e8a82cef8ee15066a22",
+          "mode": "0644"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/artifact-tool-schemas.ts",
+          "operation": "replace",
+          "baseline_sha256": "e99c96f8675450390640a9b75996b55d43667cf667b6efc8612492f896678990",
+          "expected_sha256": "2afe28b651f035d6269c3e7dc9f106cb4118aa9171023e8a82cef8ee15066a22",
+          "mode": "0644"
+        },
+        {
+          "path": "integrations/patchboard/packages/jazz-schema/canvas-note-templates.json",
+          "operation": "replace",
+          "baseline_sha256": "e642a5483463e7bb8a30be936f1b8e4f4ceac11d7311e2e81451cb4d5c913cfa",
+          "expected_sha256": "51efdcc134e1753168dbfb1bca7b17c7646cee978693a5140bd1be7909d79d50",
+          "mode": "0644"
+        },
+        {
+          "path": "webui/src/features/board/types/jazz-note-templates.test.ts",
+          "operation": "replace",
+          "baseline_sha256": "0453327ab81adef732a615a0e958a2f8e7981d9a85c340031b0dd11820e2061a",
+          "expected_sha256": "ac58eb1e1c5ccb1eb27815b856506d31acbdec85f78187e677ab8ae9a599a0bf",
+          "mode": "0644"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/canvas-format.ts",
+          "operation": "replace",
+          "baseline_sha256": "ad29ecfeb61251127b10f2a656a1bd53c8efdded772dc93ce88e40e5dde76692",
+          "expected_sha256": "234a71acf2f7d03edcfcb17943f2006038cc4e75cfdc9386bbd8ad8dea1ffb1d",
+          "mode": "0644"
+        }
+      ],
+      "inventoryExact": true,
+      "bytesExact": true,
+      "verified": true
+    },
+    {
+      "task": "worker-03",
+      "base": "dc8ae7efd6bbaedf74e381e0f936d3b2efb84a39",
+      "exit": 0,
+      "model": "gpt-6-luna",
+      "effort": "low",
+      "sandbox": "workspace-write",
+      "paths": [
+        {
+          "path": "integrations/patchboard/apps/server/src/canvas-versioned-patch.ts",
+          "operation": "replace",
+          "baseline_sha256": "77a3484f987c03c845acc72fd0928c43368c764acce6902b06916ec82870f0b3",
+          "expected_sha256": "db7a818d2b7f9434a986e67501ab86016e15409fcc35ab67c20edd3a5ae6c53c",
+          "mode": "0644"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/canvas-mini-app-source.ts",
+          "operation": "create",
+          "baseline_sha256": null,
+          "expected_sha256": "c7921f02233f49b95530db273ad6f20a41682070bf1d20cf2c129dfdd29b24e7",
+          "mode": "0644"
+        },
+        {
+          "path": "webui/scripts/generate-jazz-mini-app-validator.mjs",
+          "operation": "create",
+          "baseline_sha256": null,
+          "expected_sha256": "b1359d0fb5b0afa65876d9a0f8dc185f1cc775db76c8336b91d3ae0177cce4aa",
+          "mode": "0644"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/generated/mini-app-validator.d.mts",
+          "operation": "create",
+          "baseline_sha256": null,
+          "expected_sha256": "0867913daae9c74a57d735424a2960bd4657bbf96597a0dd1b4920e78fe018b5",
+          "mode": "0644"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/generated/mini-app-validator.mjs",
+          "operation": "create",
+          "baseline_sha256": null,
+          "expected_sha256": "284db68d670f6a88c69492bdb55ddf3b202cb36d781055bdb6748025fe7f1e62",
+          "mode": "0644"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/generated/mini-app-validator.LICENSES.txt",
+          "operation": "create",
+          "baseline_sha256": null,
+          "expected_sha256": "07bc6aaba3bcd2c4638852aab840e73465c20b5d7186751cd15c5c2f636b29f2",
+          "mode": "0644"
+        }
+      ],
+      "inventoryExact": true,
+      "bytesExact": true,
+      "verified": true
+    },
+    {
+      "task": "worker-04",
+      "base": "dc8ae7efd6bbaedf74e381e0f936d3b2efb84a39",
+      "exit": 0,
+      "model": "gpt-6-luna",
+      "effort": "low",
+      "sandbox": "workspace-write",
+      "paths": [
+        {
+          "path": "integrations/patchboard/apps/server/src/private-mcp.ts",
+          "operation": "replace",
+          "baseline_sha256": "ac5163ca3b3ba1b95be61e10b234ae1ffafd736d798baa0ca74083e749bf6a75",
+          "expected_sha256": "03fd26c78d92a84f402717cd70b9b5952ed3acd843658c82b2b8d607244752de",
+          "mode": "0644"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/private-board-routes.ts",
+          "operation": "replace",
+          "baseline_sha256": "6c219199112de33a8d83f67967128f11a49831c0f663024a72234bd7f9c2caaf",
+          "expected_sha256": "6a3d3961038103909dce711c41b5bef1a6b83ed901364aa90c9a10a0dc0b674d",
+          "mode": "0644"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/account-adapters/grant-write-drain.ts",
+          "operation": "replace",
+          "baseline_sha256": "0b689957f09196e9fea5bc9ebfa93337f4550e26932426ab335cfb1230e81b10",
+          "expected_sha256": "9940be33471e47424e9021194238c98dfa0dfc984d7387a2f0e199d3a7818759",
+          "mode": "0644"
+        }
+      ],
+      "inventoryExact": true,
+      "bytesExact": true,
+      "verified": true
+    },
+    {
+      "task": "worker-05",
+      "base": "dc8ae7efd6bbaedf74e381e0f936d3b2efb84a39",
+      "exit": 0,
+      "model": "gpt-6-luna",
+      "effort": "low",
+      "sandbox": "workspace-write",
+      "paths": [
+        {
+          "path": "webui/src/features/agent/jazz/board-tools.ts",
+          "operation": "replace",
+          "baseline_sha256": "b69ec3714593d6c6b7beaa63ffe16d7e63b0178dc5776e77fe1127088b4054f5",
+          "expected_sha256": "d96460888f1247ddcc728d8aa77e6e4acbd2313db0c70981a7f4ceec900d88fc",
+          "mode": "0644"
+        },
+        {
+          "path": "webui/src/features/board/jazz/jazz-canvas-api.ts",
+          "operation": "replace",
+          "baseline_sha256": "57ac8c87981ee0c32e0fcb48aa4862ef7beeae05b3e60029d37632015eaaf2ec",
+          "expected_sha256": "8632273a682bc250c22c9a4443c6666597358a35b35453576e67ae70fed32dfd",
+          "mode": "0644"
+        },
+        {
+          "path": "webui/src/features/agent/jazz/wave147-raw-outcomes.test.ts",
+          "operation": "create",
+          "baseline_sha256": null,
+          "expected_sha256": "e2ffc1a9ab694f217ced918a1f98efbcb05352b7a0cc4c3b874bada4142f3537",
+          "mode": "0644"
+        }
+      ],
+      "inventoryExact": true,
+      "bytesExact": true,
+      "verified": true
+    },
+    {
+      "task": "worker-06",
+      "base": "dc8ae7efd6bbaedf74e381e0f936d3b2efb84a39",
+      "exit": 0,
+      "model": "gpt-6-luna",
+      "effort": "low",
+      "sandbox": "workspace-write",
+      "paths": [
+        {
+          "path": "integrations/patchboard/apps/server/test/wave147-raw-outcomes.test.mjs",
+          "operation": "create",
+          "baseline_sha256": null,
+          "expected_sha256": "2c87e0f9e9e007f257d350c291707a772c6366adc9ae6281284342780babb937",
+          "mode": "0644"
+        },
+        {
+          "path": "integrations/patchboard/package.json",
+          "operation": "replace",
+          "baseline_sha256": "81ca4b0ba65567144705a02836bbee29dfb6a2f1888e0fda215fdc783478b795",
+          "expected_sha256": "ae60db0c9154f834fce5829824423bd0e18ef24a21e682cb0b6630f28bceae76",
+          "mode": "0644"
+        }
+      ],
+      "inventoryExact": true,
+      "bytesExact": true,
+      "verified": true
+    },
+    {
+      "task": "worker-07",
+      "base": "dc8ae7efd6bbaedf74e381e0f936d3b2efb84a39",
+      "exit": 0,
+      "model": "gpt-6-luna",
+      "effort": "low",
+      "sandbox": "workspace-write",
+      "paths": [
+        {
+          "path": "integrations/patchboard/apps/server/src/canonical-note-compatibility.ts",
+          "operation": "replace",
+          "baseline_sha256": "b9c29f99776cb4a932dca333960a3060a300db56a859b0b64e760a9b7400104a",
+          "expected_sha256": "bcd47bcb5462e4e2e91ba92266726d073bbfbf6ee7341f2256a3ae8efa8239dc",
+          "mode": "0644"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/src/legacy-note-migration-cli.ts",
+          "operation": "replace",
+          "baseline_sha256": "a90302bd0ba47f6e5ce3a70674f25524e770ed516de566de85278a67f6585c11",
+          "expected_sha256": "9bf5e76b9d083cf34ccf03f8abf13c21ead94a2e4d711c076b9f96b734dba0c0",
+          "mode": "0644"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/wave146-canonical-compatibility.test.mjs",
+          "operation": "replace",
+          "baseline_sha256": "b548a166bb188d3c57865bbd66c4083a92c9df8494c8acbcd9b64439281c71f5",
+          "expected_sha256": "44c40f4c7d5ae6ed44a64594ee004f796477528f3b53e7f457ab43e57a888bb7",
+          "mode": "0644"
+        }
+      ],
+      "inventoryExact": true,
+      "bytesExact": true,
+      "verified": true
+    },
+    {
+      "task": "worker-08",
+      "base": "dc8ae7efd6bbaedf74e381e0f936d3b2efb84a39",
+      "exit": 0,
+      "model": "gpt-6-luna",
+      "effort": "low",
+      "sandbox": "workspace-write",
+      "paths": [
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/native-assistant-proof.mjs",
+          "operation": "replace",
+          "baseline_sha256": "d6a70dc65b72b92ebc563ed3ea629358843ad021548d548e5a97f1c7b020cf53",
+          "expected_sha256": "788b6042de1f4bf098e251b2412bd52eac04e040af3418189390baa72e9383fc",
+          "mode": "0644"
+        },
+        {
+          "path": "integrations/patchboard/apps/web/test/helpers/wave147-raw-outcome-proof.mjs",
+          "operation": "create",
+          "baseline_sha256": null,
+          "expected_sha256": "6b73aac1a1a132a55b3b01d1e69af8c47f4b171f9c427522a101b2259487b5ba",
+          "mode": "0644"
+        }
+      ],
+      "inventoryExact": true,
+      "bytesExact": true,
+      "verified": true
+    },
+    {
+      "task": "worker-09",
+      "base": "dc8ae7efd6bbaedf74e381e0f936d3b2efb84a39",
+      "exit": 0,
+      "model": "gpt-6-luna",
+      "effort": "low",
+      "sandbox": "workspace-write",
+      "paths": [
+        {
+          "path": "docs/migration/wave147/contract.md",
+          "operation": "create",
+          "baseline_sha256": null,
+          "expected_sha256": "ff33c70cd4252d957ec2bbebc459599315f75fd7379064870870c518f7be9e96",
+          "mode": "0644"
+        }
+      ],
+      "inventoryExact": true,
+      "bytesExact": true,
+      "verified": true
+    },
+    {
+      "task": "worker-10",
+      "base": "dc8ae7efd6bbaedf74e381e0f936d3b2efb84a39",
+      "authorized_dirty_inputs": [
+        {
+          "path": "integrations/patchboard/apps/server/src/canvas-code-sandbox.ts",
+          "sha256": "a98fd023330e6d8c79dcabe78dc584500780746db7719e214f29e3dfcff9d490"
+        }
+      ],
+      "exit": 0,
+      "model": "gpt-6-luna",
+      "effort": "low",
+      "sandbox": "workspace-write",
+      "paths": [
+        {
+          "path": "integrations/patchboard/apps/server/src/canvas-code-sandbox.ts",
+          "operation": "replace",
+          "baseline_sha256": "a98fd023330e6d8c79dcabe78dc584500780746db7719e214f29e3dfcff9d490",
+          "expected_sha256": "cc6b028311831cc7e8f252d29b1476913be079294db6dbc0b69b2b1020e5aee0",
+          "mode": "0644"
+        }
+      ],
+      "inventoryExact": true,
+      "bytesExact": true,
+      "verified": true
+    },
+    {
+      "task": "worker-11",
+      "base": "dc8ae7efd6bbaedf74e381e0f936d3b2efb84a39",
+      "authorized_dirty_inputs": [
+        {
+          "path": "integrations/patchboard/apps/server/test/wave147-raw-outcomes.test.mjs",
+          "sha256": "2c87e0f9e9e007f257d350c291707a772c6366adc9ae6281284342780babb937"
+        }
+      ],
+      "exit": 0,
+      "model": "gpt-6-luna",
+      "effort": "low",
+      "sandbox": "workspace-write",
+      "paths": [
+        {
+          "path": "integrations/patchboard/apps/server/test/wave147-raw-outcomes.test.mjs",
+          "operation": "replace",
+          "baseline_sha256": "2c87e0f9e9e007f257d350c291707a772c6366adc9ae6281284342780babb937",
+          "expected_sha256": "a056a8ca9f429ce741c88941d2cb742446ff66956f59a421d66bd6a678bc25d3",
+          "mode": "0644"
+        }
+      ],
+      "inventoryExact": true,
+      "bytesExact": true,
+      "verified": true
+    }
+  ],
+  "attempts": 11,
+  "peakConcurrentWorkers": 9,
+  "initialServerExit": 1,
+  "finalServerExit": 0,
+  "frontendExit": 0,
+  "initialBrowserDependencyExit": 1
+}

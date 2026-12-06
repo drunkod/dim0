@@ -2,7 +2,7 @@ import {z} from "zod";
 import type {Db,JsonValue} from "jazz-tools";
 import {canvasEntityIdPattern,jazzCanvasStorageId,CanvasInvalid,CanvasPermissionDenied,type CanvasPayload,type CanvasEntity} from "./canvas-entity-service.ts";
 import {canvasBatchIdentity,canonicalBatchTargets,batchEntityMetadata,executeCanvasBatch} from "./canvas-batch-command.ts";
-import {connectorAnchorsInput,imageReferenceInput,inkStrokeInput,iconNameInput} from "./canvas-artifact-schemas.ts";
+import {connectorAnchorsInput,imageReferenceInput,inkStrokeInput,iconNameInput,codeSourceInput,codeLanguageInput} from "./canvas-artifact-schemas.ts";
 import {flattenCanvasAnchor,imageProperty,inkProperties} from "./canvas-artifact.ts";
 const entityId=z.string().regex(canvasEntityIdPattern);
 const color=z.string().regex(/^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i);
@@ -33,7 +33,7 @@ export const canvasFormatPatch=z.object({
   z_index:z.number().int().safe().optional(),pinned:z.boolean().optional(),list_order:z.number().int().nonnegative().safe().optional(),
   link_label:z.string().max(2000).optional(),slide_name:z.string().max(2000).optional(),
   image_reference:imageReferenceInput.optional(),icon_name:iconNameInput.optional(),ink_stroke:inkStrokeInput.optional(),connector_anchors:connectorAnchorsInput.optional(),
-  code_source:z.string().max(16000).refine(value=>!value.includes("\u0000")).optional(),code_language:z.enum(["plaintext","typescript","javascript","tsx","jsx","python","rust","go","java","c","cpp","csharp","html","css","scss","json","yaml","toml","markdown","bash","sql","graphql","diff"]).optional(),
+  code_source:codeSourceInput.optional(),code_language:codeLanguageInput.optional(),
   endpoints:z.object({source_id:entityId,target_id:entityId}).strict().optional(),
 }).strict().refine(value=>Object.keys(value).length>0,"Provide at least one formatting field");
 export const formatCanvasInput=z.object({
