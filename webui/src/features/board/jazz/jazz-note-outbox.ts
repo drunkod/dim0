@@ -1,5 +1,5 @@
 import type { StorageEngine } from "@/features/board/persist/local/engine"
-import { eligibleOfflineSheetMarkdown,offlineSheetParent,validOfflineSheetBody } from "./jazz-offline-sheet-page"
+import { eligibleOfflineSheetMarkdown,matchesOfflineSheetAncestry,validNestedSheetAncestry,sameOfflineSheetAncestry,validOfflineSheetBody,type OfflineSheetAncestor } from "./jazz-offline-sheet-page"
 import type { JazzBoardReplicaRecord,JazzNoteOutboxRecord } from "@/features/board/persist/local/idb"
 
 
@@ -45,7 +45,7 @@ export function validConflictGeometryPatch(patch:unknown):patch is JazzConflictG
     return typeof v.width==="number"&&typeof v.height==="number"&&Number.isFinite(v.width)&&Number.isFinite(v.height)&&v.width>=1&&v.width<=10000&&v.height>=1&&v.height<=10000
   return false
 }
-export const isSheetBodyDraft=(entry:JazzNoteOutboxRecord):boolean=>entry.sheetParentId!==undefined
+export const isSheetBodyDraft=(entry:JazzNoteOutboxRecord):boolean=>entry.sheetParentId!==undefined||entry.sheetAncestry!==undefined||entry.sheetStale!==undefined
 export const isFolderGeometryDraft=(entry:JazzNoteOutboxRecord):boolean=>entry.geometryParentId!==undefined||entry.geometryStale!==undefined
 /** geometryParentId binds the original direct folder for either geometry
  * or an explicitly bound text edit. Existing move/resize/body records stay readable. */
@@ -110,7 +110,7 @@ export async function folderBodyReceiptIds(entry:JazzNoteOutboxRecord):Promise<{
 function sameConflictIdentity(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
   return a.state==="conflict"&&b.state==="conflict"&&a.id===b.id&&a.accountBoard===b.accountBoard&&
     a.accountId===b.accountId&&a.subjectId===b.subjectId&&a.boardId===b.boardId&&a.entityId===b.entityId&&
-    a.requestId===b.requestId&&a.expectedVersion===b.expectedVersion&&a.createdAt===b.createdAt&&a.reviewedFrom===b.reviewedFrom&&a.mixedAfter===b.mixedAfter&&a.boundPosition===b.boundPosition&&a.boundBody===b.boundBody&&a.boundSize===b.boundSize&&a.mixedSize===b.mixedSize&&a.mixedThird===b.mixedThird&&a.mixedStale===b.mixedStale&&a.geometryParentId===b.geometryParentId&&a.geometryStale===b.geometryStale&&a.sheetParentId===b.sheetParentId&&a.sheetStale===b.sheetStale
+    a.requestId===b.requestId&&a.expectedVersion===b.expectedVersion&&a.createdAt===b.createdAt&&a.reviewedFrom===b.reviewedFrom&&a.mixedAfter===b.mixedAfter&&a.boundPosition===b.boundPosition&&a.boundBody===b.boundBody&&a.boundSize===b.boundSize&&a.mixedSize===b.mixedSize&&a.mixedThird===b.mixedThird&&a.mixedStale===b.mixedStale&&a.geometryParentId===b.geometryParentId&&a.geometryStale===b.geometryStale&&a.sheetParentId===b.sheetParentId&&a.sheetStale===b.sheetStale&&sameOfflineSheetAncestry(a.sheetAncestry,b.sheetAncestry)
 }
 export function sameTextConflict(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
   return sameConflictIdentity(a,b)&&validConflictTextPatch(a.patch)&&validConflictTextPatch(b.patch)&&patchKeys(a.patch).join(",")===patchKeys(b.patch).join(",")&&
@@ -178,6 +178,7 @@ function ordinaryTitleDraft(scope:JazzNoteOutboxScope,entityId:string,version:nu
 }
 export function validSheetBodyDraft(entry:JazzNoteOutboxRecord):boolean{
   return typeof entry.sheetParentId==="string"&&!!entry.sheetParentId&&entry.sheetParentId.length<=256&&entry.sheetParentId!==entry.entityId&&
+    (entry.sheetAncestry===undefined||validNestedSheetAncestry(entry.sheetAncestry,entry.entityId,entry.sheetParentId))&&
     entry.boundBody===true&&entry.boundPosition===undefined&&entry.boundSize===undefined&&!isFolderGeometryDraft(entry)&&
     entry.mixedAfter===undefined&&entry.mixedSize===undefined&&entry.mixedThird===undefined&&entry.mixedStale===undefined&&
     (entry.sheetStale===undefined||entry.sheetStale===true&&entry.state==="conflict")&&
@@ -418,7 +419,7 @@ export class JazzNoteOutbox {
     requireEmpty?: boolean
     geometryParentId?: string
     /** Exact downloaded record for a standalone Sheet body save. Checked in the journal transaction. */
-    sheetCapture?: {parentId:string;record:JazzBoardReplicaRecord}
+    sheetCapture?: {parentId:string;ancestry?:OfflineSheetAncestor[];record:JazzBoardReplicaRecord}
     /** Exact displayed sequence captured before opening the editor. */
     appendAfter?: TitleDraftPredecessors
     beforeCommit?: () => void
@@ -481,7 +482,7 @@ export class JazzNoteOutbox {
         if(!record||record.subjectId!==input.subjectId||record.accountId!==input.accountId||record.boardId!==input.boardId||
           record.snapshot.board_id!==input.boardId||record.snapshot.public_read===true||!(record.snapshot.role==="owner"||record.snapshot.role==="member")||
           JSON.stringify(record)!==JSON.stringify(sheet.record)||!row||row.version!==input.baseVersion||
-          !eligibleOfflineSheetMarkdown(row,record.snapshot)||offlineSheetParent(row,record.snapshot)!==sheet.parentId||
+          !eligibleOfflineSheetMarkdown(row,record.snapshot)||!matchesOfflineSheetAncestry(row,record.snapshot,sheet.parentId,sheet.ancestry)||
           !("content_markdown" in input.patch)||input.patch.content_markdown===((row.payload.content as {markdown?:unknown}|undefined)?.markdown??""))
           throw new Error("Offline Sheet copy changed; reopen the page")
       }
@@ -543,7 +544,7 @@ export class JazzNoteOutbox {
         accountId: input.accountId,
         ...(folderGeometry || title || boundBody || (keys[0]==="position"||keys[0]==="size")&&input.appendAfter!==undefined ? {subjectId: input.subjectId!} : {}),
         ...(folderGeometry?{geometryParentId:input.geometryParentId}:{}),
-        ...(sheet?{sheetParentId:sheet.parentId}:{}),
+        ...(sheet?{sheetParentId:sheet.parentId,...(sheet.ancestry===undefined?{}:{sheetAncestry:structuredClone(sheet.ancestry)})}:{}),
         ...(mixedAfter===undefined?{}:{mixedAfter}),
         ...(mixedSize?{mixedSize:true as const}:{}),
         ...(mixedThird?{mixedThird:true as const}:{}),
@@ -725,8 +726,8 @@ export class JazzNoteOutbox {
   }
 
   resolveTextConflict(scope:JazzNoteOutboxScope,conflict:JazzNoteOutboxRecord,version:number,
-    decision:"keep-current"|"apply-draft",requestId:string|undefined,beforeCommit:()=>void,sheetParentId?:string|null):Promise<JazzNoteOutboxRecord|null>{
-    return this.resolveConflict("text",scope,conflict,version,decision,requestId,beforeCommit,sheetParentId)
+    decision:"keep-current"|"apply-draft",requestId:string|undefined,beforeCommit:()=>void,sheetParentId?:string|null,sheetAncestry?:OfflineSheetAncestor[]):Promise<JazzNoteOutboxRecord|null>{
+    return this.resolveConflict("text",scope,conflict,version,decision,requestId,beforeCommit,sheetParentId,sheetAncestry)
   }
 
   resolveGeometryConflict(scope:JazzNoteOutboxScope,conflict:JazzNoteOutboxRecord,version:number,
@@ -735,14 +736,14 @@ export class JazzNoteOutbox {
   }
 
   private async resolveConflict(kind:"text"|"geometry",scope:JazzNoteOutboxScope,conflict:JazzNoteOutboxRecord,version:number,
-    decision:"keep-current"|"apply-draft",requestId:string|undefined,beforeCommit:()=>void,sheetParentId?:string|null):Promise<JazzNoteOutboxRecord|null>{
+    decision:"keep-current"|"apply-draft",requestId:string|undefined,beforeCommit:()=>void,sheetParentId?:string|null,sheetAncestry?:OfflineSheetAncestor[]):Promise<JazzNoteOutboxRecord|null>{
     const accountBoard=accountBoardKey(scope)
     if(typeof scope.subjectId!=="string"||!scope.subjectId||scope.subjectId.length>256||
        conflict.accountBoard!==accountBoard||conflict.accountId!==scope.accountId||conflict.boardId!==scope.boardId||
        conflict.id!==JSON.stringify([scope.accountId,scope.boardId,conflict.entityId,conflict.requestId])||
        ((strictTextDraft(conflict)||isReviewedDraft(conflict))?conflict.subjectId!==scope.subjectId:conflict.subjectId!==undefined&&conflict.subjectId!==scope.subjectId)||
        (isSheetBodyDraft(conflict)&&(kind!=="text"||!validSheetBodyDraft(conflict)||!boundDraftIdentity(scope,conflict.entityId,conflict.expectedVersion,conflict)||
-         decision==="apply-draft"&&(conflict.sheetStale!==true||sheetParentId!==conflict.sheetParentId||version<=conflict.expectedVersion)))||!(kind==="text"?validConflictTextPatch(conflict.patch):validConflictGeometryPatch(conflict.patch))||conflict.state!=="conflict"||conflict.mixedAfter!==undefined||
+         decision==="apply-draft"&&(conflict.sheetStale!==true||sheetParentId!==conflict.sheetParentId||!sameOfflineSheetAncestry(conflict.sheetAncestry,sheetAncestry)||version<=conflict.expectedVersion)))||!(kind==="text"?validConflictTextPatch(conflict.patch):validConflictGeometryPatch(conflict.patch))||conflict.state!=="conflict"||conflict.mixedAfter!==undefined||
        (isReviewedDraft(conflict)&&!validReviewedDraft(conflict))||
        (isFolderGeometryDraft(conflict)&&(!validFolderGeometryDraft(conflict)||conflict.subjectId!==scope.subjectId||decision==="apply-draft"&&conflict.geometryStale!==true))||
        !Number.isSafeInteger(version)||version<1||version<conflict.expectedVersion||version>=Number.MAX_SAFE_INTEGER||
@@ -769,7 +770,7 @@ export class JazzNoteOutbox {
         expectedVersion:version,requestId:requestId!,patch:structuredClone(saved.patch),state:"pending",createdAt:Date.now(),
         reviewedFrom:saved.requestId,...(saved.geometryParentId===undefined?{}:{geometryParentId:saved.geometryParentId}),
         ...(isFolderGeometryDraft(saved)&&saved.boundBody===true?{boundBody:true as const}:{}),
-        ...(isSheetBodyDraft(saved)?{sheetParentId:saved.sheetParentId,boundBody:true as const}:{}),
+        ...(isSheetBodyDraft(saved)?{sheetParentId:saved.sheetParentId,boundBody:true as const,...(saved.sheetAncestry===undefined?{}:{sheetAncestry:structuredClone(saved.sheetAncestry)})}:{}),
       }
       if(isFolderGeometryDraft(replacement)&&!validFolderGeometryDraft(replacement))throw new Error("Invalid folder replacement")
       if(isSheetBodyDraft(replacement)&&!validSheetBodyDraft(replacement))throw new Error("Invalid Sheet replacement")
@@ -857,7 +858,7 @@ export class JazzNoteOutbox {
       const sameEntry = saved.expectedVersion === entry.expectedVersion &&
         saved.requestId === entry.requestId &&
         saved.accountId === entry.accountId && saved.boardId === entry.boardId && saved.entityId === entry.entityId &&
-        saved.subjectId === entry.subjectId && saved.reviewedFrom === entry.reviewedFrom && saved.mixedAfter===entry.mixedAfter && saved.boundPosition===entry.boundPosition && saved.boundBody===entry.boundBody && saved.boundSize===entry.boundSize && saved.mixedSize===entry.mixedSize && saved.mixedThird===entry.mixedThird && saved.mixedStale===entry.mixedStale && saved.geometryParentId===entry.geometryParentId && saved.geometryStale===entry.geometryStale && saved.sheetParentId===entry.sheetParentId && saved.sheetStale===entry.sheetStale &&
+        saved.subjectId === entry.subjectId && saved.reviewedFrom === entry.reviewedFrom && saved.mixedAfter===entry.mixedAfter && saved.boundPosition===entry.boundPosition && saved.boundBody===entry.boundBody && saved.boundSize===entry.boundSize && saved.mixedSize===entry.mixedSize && saved.mixedThird===entry.mixedThird && saved.mixedStale===entry.mixedStale && saved.geometryParentId===entry.geometryParentId && saved.geometryStale===entry.geometryStale && saved.sheetParentId===entry.sheetParentId && saved.sheetStale===entry.sheetStale && sameOfflineSheetAncestry(saved.sheetAncestry,entry.sheetAncestry) &&
         (!isReviewedDraft(saved)||validReviewedDraft(saved)) &&
         samePayload
       if (saved.state !== "pending" || entries[0]?.id !== saved.id || !sameEntry||

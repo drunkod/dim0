@@ -2,14 +2,14 @@ import { getLocalStores } from "@/features/local-stores"
 import type { JazzNoteOutboxRecord } from "../persist/local/idb"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { loadJazzCanvas } from "./jazz-canvas-api"
-import { eligibleOfflineSheetMarkdown,offlineSheetParent } from "./jazz-offline-sheet-page"
+import { eligibleOfflineSheetMarkdown,offlineSheetAncestry,matchesOfflineSheetAncestry,sameOfflineSheetAncestry,type OfflineSheetAncestor } from "./jazz-offline-sheet-page"
 import { JazzNoteOutbox,isSheetBodyDraft,validSheetBodyDraft,sameTextConflict,strictTextDraft,validConflictTextPatch,isReviewedTextDraft,validReviewedTextDraft,validConflictGeometryPatch,isReviewedDraft,validReviewedDraft,sameGeometryConflict,canReplaceMixedConflict,composeTitleConflictChain,isFolderGeometryDraft,validFolderGeometryDraft,type TitleConflictChain,type JazzConflictTextPatch } from "./jazz-note-outbox"
 import { readOfflineIdentity,sameOfflineIdentity } from "./jazz-offline-identity"
 import { eligibleOfflineTitle,readOfflineNoteTitle,readOfflineNoteBody,eligibleOfflinePosition,eligibleOfflineSize,offlineGeometryParent,readOfflineNotePosition,readOfflineNoteSize } from "./jazz-offline-markdown"
 import type { ReplicaScope } from "./jazz-offline-replica"
 
 type TextValues={title:string;body:string}
-type ReviewedVersion=TextValues&{version:number;updatedBy:string;parentId?:string|null;sheetParentId?:string|null}
+type ReviewedVersion=TextValues&{version:number;updatedBy:string;parentId?:string|null;sheetParentId?:string|null;sheetAncestry?:OfflineSheetAncestor[]}
 export type OfflineTextConflictReview={
   scope:ReplicaScope
   entry:JazzNoteOutboxRecord
@@ -54,13 +54,14 @@ export async function reviewOfflineTextConflict(scope:ReplicaScope,entry:JazzNot
   if(title===null||title.length>2000||body.length>16000)throw unavailable()
   const currentParent=folder?offlineGeometryParent(row,board):undefined
   if(folder&&(currentParent===undefined||!eligibleOfflinePosition(row,board)))throw unavailable()
-  const sheetParent=sheet?offlineSheetParent(row,board)??null:undefined
+  const path=sheet?offlineSheetAncestry(row,board):undefined
+  const sheetParent=sheet?path?.[0]?.id??null:undefined
   if(sheet){await outbox.readSheetConflict(scope,entry);localGuard(scope,active)}
-  const current={version:row.version,updatedBy:row.updatedBy,title,body,...(folder?{parentId:currentParent}:{}),...(sheet?{sheetParentId:sheetParent}:{})}
+  const current={version:row.version,updatedBy:row.updatedBy,title,body,...(folder?{parentId:currentParent}:{}),...(sheet?{sheetParentId:sheetParent,...(path?.length===2?{sheetAncestry:path}:{})}:{})}
   const proposed={title:"label_markdown" in entry.patch?entry.patch.label_markdown:title,
     body:"content_markdown" in entry.patch?entry.patch.content_markdown:body}
   return {scope:{...scope},entry:structuredClone(entry),current,proposed,canApply:(proposed.title!==title||proposed.body!==body)&&(!folder||currentParent===entry.geometryParentId&&entry.geometryStale===true)&&
-      (!sheet||entry.sheetStale===true&&row.version>entry.expectedVersion&&sheetParent===entry.sheetParentId&&eligibleOfflineSheetMarkdown(row,board))}
+      (!sheet||entry.sheetStale===true&&row.version>entry.expectedVersion&&matchesOfflineSheetAncestry(row,board,entry.sheetParentId,entry.sheetAncestry)&&eligibleOfflineSheetMarkdown(row,board))}
 }
 
 /** An explicit decision replaces or clears one exact conflict, not a pending request.
@@ -71,13 +72,13 @@ export async function resolveOfflineTextConflict(scope:ReplicaScope,review:Offli
   if(!sameScope(scope,review.scope)||decision!=="keep-current"&&decision!=="apply-draft")throw unavailable()
   const fresh=await reviewOfflineTextConflict(scope,review.entry,active)
   if(fresh.current.version!==review.current.version||fresh.current.title!==review.current.title||
-    fresh.current.body!==review.current.body||fresh.current.updatedBy!==review.current.updatedBy||fresh.current.parentId!==review.current.parentId||fresh.current.sheetParentId!==review.current.sheetParentId||
+    fresh.current.body!==review.current.body||fresh.current.updatedBy!==review.current.updatedBy||fresh.current.parentId!==review.current.parentId||fresh.current.sheetParentId!==review.current.sheetParentId||!sameOfflineSheetAncestry(fresh.current.sheetAncestry,review.current.sheetAncestry)||
     fresh.proposed.title!==review.proposed.title||fresh.proposed.body!==review.proposed.body||
     decision==="apply-draft"&&!fresh.canApply)throw unavailable()
   const {engine}=await getLocalStores()
   await verified(scope,active)
   return new JazzNoteOutbox(engine).resolveTextConflict(scope,fresh.entry,fresh.current.version,decision,
-    decision==="apply-draft"?crypto.randomUUID():undefined,()=>localGuard(scope,active),fresh.current.sheetParentId)
+    decision==="apply-draft"?crypto.randomUUID():undefined,()=>localGuard(scope,active),fresh.current.sheetParentId,fresh.current.sheetAncestry)
 }
 
 /** Review the bounded sequence of ordinary title-bearing saves. The original single-entry path stays fail-closed. */

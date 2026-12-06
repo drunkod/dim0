@@ -125,8 +125,11 @@ export type JazzNoteOutboxRecord = {
   mixedThird?: true
   /** Original direct folder coordinate space for a standalone folder geometry save. Absent on existing root drafts. */
   geometryParentId?: string
-  /** Original direct root Sheet for a standalone offline leaf-page body draft. */
+  /** Original immediate Sheet for a standalone offline leaf-page body draft. */
   sheetParentId?: string
+  /** Nested leaf only: immediate parent then root, with captured versions.
+   * Absent for historical/direct root-child drafts. */
+  sheetAncestry?: {id:string;version:number}[]
   /** Confirmed canonical version rejection; absent for uncertain Sheet outcomes. */
   sheetStale?: true
   /** Only a confirmed 409 on a folder geometry request permits explicit replacement. */

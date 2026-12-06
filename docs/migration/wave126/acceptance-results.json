@@ -1,0 +1,75 @@
+{
+  "base": "0c169ec729849c4eb450a334feef47a5c92f8255",
+  "tested_source_tree": "d124d5b5ca5fa423b240c03b047c90a67d6360d5",
+  "workers": {
+    "initial": 10,
+    "corrective": 1,
+    "completed": 11,
+    "verified_files": 22
+  },
+  "frontend": {
+    "passed": 910,
+    "skipped": 1,
+    "failed": 0,
+    "files": 36,
+    "correction_rerun": 11
+  },
+  "server": {
+    "passed": 64,
+    "failed": 0
+  },
+  "typechecks": {
+    "application_final": 0,
+    "server": 0
+  },
+  "lint_exit": 0,
+  "helium_exit": 0,
+  "shared_helium_builds": 1,
+  "offline_sheet": {
+    "version": 2,
+    "ancestors": [
+      {
+        "id": "96780e05-1b53-4510-94ce-715dec9ad488",
+        "version": 1
+      },
+      {
+        "id": "2954e27d-5bba-4b97-98e8-c9650e2bf8a1",
+        "version": 1
+      }
+    ],
+    "patches": 1,
+    "cold_restart": true,
+    "viewer_reload": true
+  },
+  "folder_pdf": {
+    "note_versions": [
+      2,
+      2
+    ],
+    "document_versions": [
+      1,
+      1
+    ],
+    "pages": [
+      2,
+      2
+    ],
+    "exact_replay": true,
+    "stale_second_atomic": true,
+    "missing_second_blocked": true
+  },
+  "authority": {
+    "unexpected_legacy": 0,
+    "canonical_patches": 1,
+    "local_parser_requests": 2,
+    "initial_adoption_requests": 3,
+    "tail_requests": 2,
+    "final_verification_requests": 1
+  },
+  "release": {
+    "main": "b0cbfd58187ba73de30152ec6bc97e02d75f5545",
+    "next_pr": 245
+  },
+  "live_ocr": false,
+  "live_tavily": false
+}
