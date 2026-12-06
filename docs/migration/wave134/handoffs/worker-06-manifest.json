@@ -1,0 +1,22 @@
+{
+  "task_id": "wave134-06",
+  "base_revision": "322978db76447c3251366a1ec15d3dae9da49c5a",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave134-multi-connector-stale.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "63e1ef2f81485e08aa9a7860241b6b8c2b6dfe5c87366b9482d428c098ab17df",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave134-multi-connector-stale.test.mjs",
+      "sha256": "45da2823bf651aa888a5406c165dc2f210ee37115f40f4ae2f87b81903287928",
+      "mode": "0644",
+      "origin": "git:322978db76447c3251366a1ec15d3dae9da49c5a:integrations/patchboard/apps/server/test/wave133-linked-folder-stale.test.mjs"
+    }
+  ]
+}

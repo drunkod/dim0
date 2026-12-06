@@ -1,0 +1,22 @@
+{
+  "task_id": "wave134-02",
+  "base_revision": "322978db76447c3251366a1ec15d3dae9da49c5a",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-multi-connector-capture.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "0efb3aadcaf5256a84fca142eeef9713165185bc998002ce0668f2dfc35c8651",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-multi-connector-capture.test.ts",
+      "sha256": "da4b570cb44320f7ba5e6ad3590e0338bb58f54d6ef329cecad137f579a21711",
+      "mode": "0644",
+      "origin": "git:322978db76447c3251366a1ec15d3dae9da49c5a:webui/src/features/board/jazz/jazz-adoption-linked-folder-capture.test.ts"
+    }
+  ]
+}
