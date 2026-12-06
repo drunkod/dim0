@@ -1,0 +1,14 @@
+{
+  "task_id": "wave110-07",
+  "base_revision": "a7a123e71516ac86cf74af93c421b9ec7ff2384c",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave110-trading-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "f04e5107bb6a8de7aba21158052e5cd05985fcc2fb679399e258416688006a14",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

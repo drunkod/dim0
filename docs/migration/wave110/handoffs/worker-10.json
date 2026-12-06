@@ -1,0 +1,14 @@
+{
+  "task_id": "wave110-10",
+  "base_revision": "a7a123e71516ac86cf74af93c421b9ec7ff2384c",
+  "files": [
+    {
+      "path": "docs/migration/wave110/authority-map.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "f2a213588a68da5a6deb370fe889561461962f05af2529586753d1149e8d430f",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

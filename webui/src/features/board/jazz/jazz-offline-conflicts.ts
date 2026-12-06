@@ -225,7 +225,7 @@ export async function reviewOfflineMixedConflict(scope:ReplicaScope,entries:read
   const currentParent=folder?offlineGeometryParent(row,board):undefined
   if(folder&&currentParent===undefined)throw unavailable()
   const title=readOfflineNoteTitle(row.payload),body=readOfflineNoteBody(row.payload),position=readOfflineNotePosition(row.payload),size=readOfflineNoteSize(row.payload)
-  const hasMove=saved.some(entry=>"position" in entry.patch),hasBody=saved.some(entry=>"content_markdown" in entry.patch)
+  const hasMove=saved.some(entry=>"position" in entry.patch),hasText=saved.some(entry=>validConflictTextPatch(entry.patch))
   // mixedSize on a surviving folder body records its committed predecessor,
   // not a pending resize. Parent fencing still applies to that body suffix.
   // Show exactly the pending fields of a folder pair/triple/suffix. In particular,
@@ -234,7 +234,7 @@ export async function reviewOfflineMixedConflict(scope:ReplicaScope,entries:read
   const triple=saved.some(entry=>entry.mixedThird===true)
   const resize=saved.some(entry=>"size" in entry.patch)||!folder&&!triple&&!hasMove&&saved.some(entry=>entry.mixedSize===true)
   const move=hasMove||!folder&&!triple&&!resize
-  if((!folder||hasBody)&&(title===null||body.length>16000||!eligibleOfflineTitle(row))||!position||
+  if((!folder||hasText)&&(title===null||body.length>16000||!eligibleOfflineTitle(row))||!position||
     resize&&(!size||!eligibleOfflineSize(row,folder?board:undefined)))throw unavailable()
   const exact=await outbox.readMixedConflict(scope,saved)
   localGuard(scope,active)

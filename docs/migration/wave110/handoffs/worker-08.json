@@ -1,0 +1,14 @@
+{
+  "task_id": "wave110-08",
+  "base_revision": "a7a123e71516ac86cf74af93c421b9ec7ff2384c",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave110-finance-readiness.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "6bcd4cec99b6ea54eabfa8b92b01f910e134110fd3b57dbd9dcc5d3672d86194",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

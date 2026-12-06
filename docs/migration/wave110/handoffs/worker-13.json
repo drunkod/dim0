@@ -1,0 +1,14 @@
+{
+  "task_id": "wave110-13",
+  "base_revision": "a7a123e71516ac86cf74af93c421b9ec7ff2384c",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave110-folder-caption-move-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "b6f5e15c7f1851bf6dabb72f2062bba00614d35ee10c8df3cd994ce87ce8d203",
+      "expected_sha256": "322c0ff43a2592f8fa6d96af7810666335ec3b810d120f48ebe946182944309e",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

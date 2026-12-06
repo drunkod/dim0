@@ -1,0 +1,7 @@
+# Wave 110 exact implementation packet 08
+Pinned base: a7a123e71516ac86cf74af93c421b9ec7ff2384c. Issue: https://github.com/drunkod/dim0/issues/127
+Contract and acceptance: Readiness-only live qualification uses exact existing SASH_AI_FINANCE_PROVIDER opt-in, no environment change, no key output, no provider substitution. If enabled, run one real AAPL/1d adapter call and verify finite positive points, ticker and observed timestamp; report sanitized status separately from fixture. If disabled, record explicit no live attempt, not a pass.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/127; finance-trading.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave110-authority/worker-08/expected/integrations/patchboard/apps/server/test/helpers/wave110-finance-readiness.mjs integrations/patchboard/apps/server/test/helpers/wave110-finance-readiness.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

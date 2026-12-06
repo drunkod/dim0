@@ -1,0 +1,525 @@
+{
+  "base": "a7a123e71516ac86cf74af93c421b9ec7ff2384c",
+  "frontend": {
+    "passed": 590,
+    "files": 24,
+    "skipped": 1,
+    "folderCases": 175,
+    "newFolderCases": 16
+  },
+  "serverFinance": {
+    "passed": 15,
+    "failed": 0,
+    "newCases": 1
+  },
+  "typecheck": "pass",
+  "lint": "pass",
+  "browserCaption": {
+    "boardId": "01a248b9-f7ec-7f62-8ac6-4b6937a9a600",
+    "folder": "107d8f9d-36b1-476f-9bd3-32695ad58e7b",
+    "noteId": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+    "sibling": "b9f799ac-c528-4a8c-8175-39e78876b897",
+    "rows": [
+      {
+        "id": "[\"5272dc69-076a-4439-aa12-ef2b7ffebe0e\",\"01a248b9-f7ec-7f62-8ac6-4b6937a9a600\",\"3b641ea9-10f2-4778-bce8-d06eef4df6b0\",\"a56d9790-71bf-4e28-84cb-07204192e793\"]",
+        "accountBoard": "[\"5272dc69-076a-4439-aa12-ef2b7ffebe0e\",\"01a248b9-f7ec-7f62-8ac6-4b6937a9a600\"]",
+        "accountId": "5272dc69-076a-4439-aa12-ef2b7ffebe0e",
+        "subjectId": "11561861-9f1a-4621-8faf-d3011eff6edd",
+        "geometryParentId": "107d8f9d-36b1-476f-9bd3-32695ad58e7b",
+        "boardId": "01a248b9-f7ec-7f62-8ac6-4b6937a9a600",
+        "entityId": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+        "expectedVersion": 1,
+        "requestId": "a56d9790-71bf-4e28-84cb-07204192e793",
+        "patch": {
+          "position": {
+            "x": 140,
+            "y": 160
+          }
+        },
+        "state": "pending",
+        "createdAt": 1796516484390
+      },
+      {
+        "id": "[\"5272dc69-076a-4439-aa12-ef2b7ffebe0e\",\"01a248b9-f7ec-7f62-8ac6-4b6937a9a600\",\"3b641ea9-10f2-4778-bce8-d06eef4df6b0\",\"4f983a06-5bf7-4ecb-b85e-5a9bbf644170\"]",
+        "accountBoard": "[\"5272dc69-076a-4439-aa12-ef2b7ffebe0e\",\"01a248b9-f7ec-7f62-8ac6-4b6937a9a600\"]",
+        "accountId": "5272dc69-076a-4439-aa12-ef2b7ffebe0e",
+        "subjectId": "11561861-9f1a-4621-8faf-d3011eff6edd",
+        "geometryParentId": "107d8f9d-36b1-476f-9bd3-32695ad58e7b",
+        "mixedAfter": "a56d9790-71bf-4e28-84cb-07204192e793",
+        "boardId": "01a248b9-f7ec-7f62-8ac6-4b6937a9a600",
+        "entityId": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+        "expectedVersion": 2,
+        "requestId": "4f983a06-5bf7-4ecb-b85e-5a9bbf644170",
+        "patch": {
+          "label_markdown": "Wave110 saved nested caption"
+        },
+        "state": "pending",
+        "createdAt": 1796516484522
+      }
+    ],
+    "trace": [
+      {
+        "path": "/patchboard-private/api/canvas/format",
+        "input": {
+          "board_id": "01a248b9-f7ec-7f62-8ac6-4b6937a9a600",
+          "entity_id": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+          "expected_version": 1,
+          "request_id": "a56d9790-71bf-4e28-84cb-07204192e793",
+          "patch": {
+            "position": {
+              "x": 140,
+              "y": 160
+            }
+          }
+        },
+        "account": "5272dc69-076a-4439-aa12-ef2b7ffebe0e"
+      },
+      {
+        "path": "/patchboard-private/api/canvas/format",
+        "input": {
+          "board_id": "01a248b9-f7ec-7f62-8ac6-4b6937a9a600",
+          "entity_id": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+          "expected_version": 1,
+          "request_id": "a56d9790-71bf-4e28-84cb-07204192e793",
+          "patch": {
+            "position": {
+              "x": 140,
+              "y": 160
+            }
+          }
+        },
+        "account": "5272dc69-076a-4439-aa12-ef2b7ffebe0e"
+      },
+      {
+        "path": "/patchboard-private/api/canvas/patch",
+        "input": {
+          "board_id": "01a248b9-f7ec-7f62-8ac6-4b6937a9a600",
+          "entity_id": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+          "expected_version": 2,
+          "request_id": "4f983a06-5bf7-4ecb-b85e-5a9bbf644170",
+          "field_patch": {
+            "label_markdown": "Wave110 saved nested caption"
+          }
+        },
+        "account": "5272dc69-076a-4439-aa12-ef2b7ffebe0e"
+      },
+      {
+        "path": "/patchboard-private/api/canvas/patch",
+        "input": {
+          "board_id": "01a248b9-f7ec-7f62-8ac6-4b6937a9a600",
+          "entity_id": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+          "expected_version": 3,
+          "request_id": "b63ccb17-55fc-469a-8485-94faa18156a1",
+          "field_patch": {
+            "label_markdown": "Wave110 saved nested caption"
+          }
+        },
+        "account": "5272dc69-076a-4439-aa12-ef2b7ffebe0e"
+      },
+      {
+        "path": "/patchboard-private/api/canvas/patch",
+        "input": {
+          "board_id": "01a248b9-f7ec-7f62-8ac6-4b6937a9a600",
+          "entity_id": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+          "expected_version": 3,
+          "request_id": "b63ccb17-55fc-469a-8485-94faa18156a1",
+          "field_patch": {
+            "label_markdown": "Wave110 saved nested caption"
+          }
+        },
+        "account": "5272dc69-076a-4439-aa12-ef2b7ffebe0e"
+      }
+    ],
+    "firstReceipt": {
+      "receiptId": "b2669315-7a19-5fe1-8e3d-0bb85e3e8f7c",
+      "entities": [
+        {
+          "id": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+          "version": 2,
+          "updatedBy": "5272dc69-076a-4439-aa12-ef2b7ffebe0e"
+        }
+      ],
+      "replayed": false
+    },
+    "firstReplay": {
+      "receiptId": "b2669315-7a19-5fe1-8e3d-0bb85e3e8f7c",
+      "entities": [
+        {
+          "id": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+          "version": 2,
+          "updatedBy": "5272dc69-076a-4439-aa12-ef2b7ffebe0e"
+        }
+      ],
+      "replayed": true
+    },
+    "conflictStatus": 409,
+    "suffix": [
+      {
+        "id": "[\"5272dc69-076a-4439-aa12-ef2b7ffebe0e\",\"01a248b9-f7ec-7f62-8ac6-4b6937a9a600\",\"3b641ea9-10f2-4778-bce8-d06eef4df6b0\",\"4f983a06-5bf7-4ecb-b85e-5a9bbf644170\"]",
+        "accountBoard": "[\"5272dc69-076a-4439-aa12-ef2b7ffebe0e\",\"01a248b9-f7ec-7f62-8ac6-4b6937a9a600\"]",
+        "accountId": "5272dc69-076a-4439-aa12-ef2b7ffebe0e",
+        "subjectId": "11561861-9f1a-4621-8faf-d3011eff6edd",
+        "geometryParentId": "107d8f9d-36b1-476f-9bd3-32695ad58e7b",
+        "mixedAfter": "a56d9790-71bf-4e28-84cb-07204192e793",
+        "boardId": "01a248b9-f7ec-7f62-8ac6-4b6937a9a600",
+        "entityId": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+        "expectedVersion": 2,
+        "requestId": "4f983a06-5bf7-4ecb-b85e-5a9bbf644170",
+        "patch": {
+          "label_markdown": "Wave110 saved nested caption"
+        },
+        "state": "conflict",
+        "createdAt": 1796516484522,
+        "geometryStale": true,
+        "mixedStale": true
+      }
+    ],
+    "replacement": {
+      "id": "[\"5272dc69-076a-4439-aa12-ef2b7ffebe0e\",\"01a248b9-f7ec-7f62-8ac6-4b6937a9a600\",\"3b641ea9-10f2-4778-bce8-d06eef4df6b0\",\"b63ccb17-55fc-469a-8485-94faa18156a1\"]",
+      "accountBoard": "[\"5272dc69-076a-4439-aa12-ef2b7ffebe0e\",\"01a248b9-f7ec-7f62-8ac6-4b6937a9a600\"]",
+      "accountId": "5272dc69-076a-4439-aa12-ef2b7ffebe0e",
+      "subjectId": "11561861-9f1a-4621-8faf-d3011eff6edd",
+      "boardId": "01a248b9-f7ec-7f62-8ac6-4b6937a9a600",
+      "entityId": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+      "requestId": "b63ccb17-55fc-469a-8485-94faa18156a1",
+      "expectedVersion": 3,
+      "patch": {
+        "label_markdown": "Wave110 saved nested caption"
+      },
+      "state": "pending",
+      "createdAt": 1796516495065,
+      "reviewedFrom": "4f983a06-5bf7-4ecb-b85e-5a9bbf644170",
+      "mixedAfter": "a56d9790-71bf-4e28-84cb-07204192e793",
+      "geometryParentId": "107d8f9d-36b1-476f-9bd3-32695ad58e7b"
+    },
+    "lost": {
+      "id": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+      "boardId": "01a248b9-f7ec-7f62-8ac6-4b6937a9a600",
+      "kind": "node",
+      "payload": {
+        "id": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+        "graphUid": "01a248b9-f7ec-7f62-8ac6-4b6937a9a600",
+        "type": "note",
+        "version": 4,
+        "parentId": "107d8f9d-36b1-476f-9bd3-32695ad58e7b",
+        "label": {
+          "markdown": "Wave110 saved nested caption",
+          "color": "#abcdef"
+        },
+        "content": {
+          "markdown": "Wave110 independent body"
+        },
+        "style": {
+          "type": "sheet"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 140,
+              "y": 160
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 320,
+              "height": 180
+            }
+          }
+        }
+      },
+      "version": 4,
+      "updatedBy": "5272dc69-076a-4439-aa12-ef2b7ffebe0e",
+      "previousVersion": 3,
+      "receiptId": "0269b9bc-39f3-5590-a9b5-46f7b5ee2e73",
+      "eventId": "b539b356-4e71-5f16-8b39-590dc9acff3d",
+      "replayed": false
+    },
+    "replayed": {
+      "id": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+      "boardId": "01a248b9-f7ec-7f62-8ac6-4b6937a9a600",
+      "kind": "node",
+      "payload": {
+        "id": "3b641ea9-10f2-4778-bce8-d06eef4df6b0",
+        "graphUid": "01a248b9-f7ec-7f62-8ac6-4b6937a9a600",
+        "type": "note",
+        "version": 4,
+        "parentId": "107d8f9d-36b1-476f-9bd3-32695ad58e7b",
+        "label": {
+          "markdown": "Wave110 saved nested caption",
+          "color": "#abcdef"
+        },
+        "content": {
+          "markdown": "Wave110 independent body"
+        },
+        "style": {
+          "type": "sheet"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 140,
+              "y": 160
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 320,
+              "height": 180
+            }
+          }
+        }
+      },
+      "version": 4,
+      "updatedBy": "5272dc69-076a-4439-aa12-ef2b7ffebe0e",
+      "previousVersion": 3,
+      "receiptId": "0269b9bc-39f3-5590-a9b5-46f7b5ee2e73",
+      "eventId": "b539b356-4e71-5f16-8b39-590dc9acff3d",
+      "replayed": true
+    },
+    "canonicalPosition": {
+      "x": 140,
+      "y": 160
+    },
+    "canonicalParent": "107d8f9d-36b1-476f-9bd3-32695ad58e7b",
+    "canonicalBody": "Wave110 independent body",
+    "canonicalTitle": "Wave110 saved nested caption",
+    "canonicalLabel": {
+      "markdown": "Wave110 saved nested caption",
+      "color": "#abcdef"
+    },
+    "versions": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "cancelPreserved": true,
+    "onlyRemainingOperation": true,
+    "exactReplay": true,
+    "queueEmpty": true,
+    "profileRestarts": 4,
+    "independentViewer": true,
+    "independentEditor": true,
+    "readOnlyMcp": true,
+    "unchangedSiblingAndFolders": true
+  },
+  "browserTrading": {
+    "controlledUpstream": true,
+    "actualFinanceRoute": true,
+    "liveProvider": false,
+    "existingPersistedAttachment": true,
+    "newAttachment": true,
+    "requests": [
+      {
+        "symbol": "AAPL",
+        "range": "1d"
+      },
+      {
+        "symbol": "AAPL",
+        "range": "5d"
+      },
+      {
+        "symbol": "MSFT",
+        "range": "1d"
+      },
+      {
+        "symbol": "MSFT",
+        "range": "5d"
+      },
+      {
+        "symbol": "AAPL",
+        "range": "1d"
+      },
+      {
+        "symbol": "AAPL",
+        "range": "1d"
+      },
+      {
+        "symbol": "AAPL",
+        "range": "5d"
+      },
+      {
+        "symbol": "MSFT",
+        "range": "1d"
+      }
+    ],
+    "results": [
+      {
+        "type": "display_stock_widget",
+        "symbol": "AAPL"
+      },
+      {
+        "type": "display_stock_widget",
+        "symbol": "MSFT"
+      }
+    ],
+    "exactSeries": true,
+    "rangeChanged": true,
+    "reloadResetToDefault": true,
+    "collapsedNoRequest": true,
+    "independentPasskeyReadback": true,
+    "foreignViewerStatus": 404,
+    "threadId": "1c960d5a-1448-4919-9e25-baf7141a9b55",
+    "threadVersion": 7,
+    "descriptorSettings": [
+      {
+        "type": "display_stock_widget",
+        "symbol": "AAPL"
+      },
+      {
+        "type": "display_stock_widget",
+        "symbol": "MSFT"
+      }
+    ],
+    "noQuoteOrRangePersistence": true
+  },
+  "browserAuthority": {
+    "cleanDisposableRoot": true,
+    "legacyOriginIsFixtureOnly": true,
+    "legacyBusinessServicesLaunched": false,
+    "firstUnexpected": null,
+    "unexpected": [],
+    "canonicalBrowserRequests": {
+      "GET account/activity": 7,
+      "GET account/connected-apps": 11,
+      "GET account/preferences": 37,
+      "GET account/profile": 12,
+      "GET assets": 20,
+      "GET assistant-code": 20,
+      "GET assistant-model": 19,
+      "GET assistant-web": 20,
+      "GET assistant/memory": 4,
+      "GET assistant/threads": 41,
+      "GET billing/summary": 47,
+      "GET board-title": 29,
+      "GET boards": 55,
+      "GET canvas": 130,
+      "GET canvas/board-context": 2,
+      "GET canvas/stream": 19,
+      "GET finance/trading": 8,
+      "GET me": 577,
+      "GET records/assistant-capabilities": 20,
+      "GET records/views": 12,
+      "PATCH account/preferences": 2,
+      "POST assets": 3,
+      "POST assistant/threads": 7,
+      "POST boards": 3,
+      "POST canvas/create": 3,
+      "POST canvas/create-folder": 3,
+      "POST canvas/format": 2,
+      "POST canvas/patch": 5,
+      "POST canvas/presence": 148,
+      "POST invite": 5,
+      "POST join": 5,
+      "POST members": 1,
+      "POST registration-intent": 6
+    }
+  },
+  "browserImage": {
+    "canvasDrop": true,
+    "sheetPaste": true,
+    "reload": true,
+    "independentViewer": true,
+    "independentMcp": true,
+    "deniedOutsider": true,
+    "assetReplay": true,
+    "downscaledFrom": {
+      "width": 2560,
+      "height": 1440
+    },
+    "canvasNodeDimensions": {
+      "width": 420,
+      "height": 236
+    },
+    "canvasBytes": {
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "size": 2157342,
+      "sha256": "a5bfc4b761306233540e63104a1c1b24471dbe2688641ebf34622273ebfe216d",
+      "mime": "image/png"
+    },
+    "sheetBytes": {
+      "status": 200,
+      "width": 1920,
+      "height": 1080,
+      "size": 2157342,
+      "sha256": "a5bfc4b761306233540e63104a1c1b24471dbe2688641ebf34622273ebfe216d",
+      "mime": "image/png"
+    },
+    "revokedPreviouslyAuthorizedViewer": true,
+    "revokedCanvasReadStatus": 403,
+    "revokedSheetReadStatus": 403,
+    "revokedMcpDenied": true,
+    "ownerAssetsUnchanged": true,
+    "authority": {
+      "legacyReferenceRetained": true,
+      "legacyRequests": [],
+      "inlinePlaceholder": true,
+      "fullPlaceholder": true,
+      "canonicalImageLoaded": true,
+      "independentViewer": true,
+      "independentMcp": true,
+      "uploads": [
+        {
+          "board": "01a248ba-63e0-7d11-a93d-dc2ec8de426a",
+          "account": "5272dc69-076a-4439-aa12-ef2b7ffebe0e",
+          "subject": "11561861-9f1a-4621-8faf-d3011eff6edd"
+        },
+        {
+          "board": "01a248ba-63e0-7d11-a93d-dc2ec8de426a",
+          "account": "5272dc69-076a-4439-aa12-ef2b7ffebe0e",
+          "subject": "11561861-9f1a-4621-8faf-d3011eff6edd"
+        },
+        {
+          "board": "01a248ba-63e0-7d11-a93d-dc2ec8de426a",
+          "account": "5272dc69-076a-4439-aa12-ef2b7ffebe0e",
+          "subject": "11561861-9f1a-4621-8faf-d3011eff6edd"
+        }
+      ]
+    }
+  },
+  "browserProfile": {
+    "freshAccounts": true,
+    "replay": true,
+    "version": 1,
+    "ownerRussian": true,
+    "viewerEnglish": true,
+    "reload": true,
+    "independentOAuthConsent": true
+  },
+  "providerReadiness": {
+    "configured": false,
+    "controlledFixture": false,
+    "liveAttempted": false,
+    "livePassed": false,
+    "symbol": "AAPL",
+    "range": "1d",
+    "reason": "No yahoo-chart opt-in in disposable environment"
+  },
+  "localEvidenceRoot": "/Users/test/work/wave110-authority",
+  "workspaceSchemaResolvedToCandidate": true,
+  "freshDependencyInstall": false,
+  "browserAttempts": [
+    {
+      "exit": 1,
+      "reason": "Snapshot after message count reached two, before final answer CAS commit"
+    },
+    {
+      "exit": 1,
+      "reason": "Readiness assertion used empty Send button, intentionally disabled"
+    },
+    {
+      "exit": 1,
+      "reason": "Trading and caption passed; leaked caption fault-injection route aborted subsequent image patch"
+    },
+    {
+      "exit": 0,
+      "reason": "Scoped fault-injection cleanup, exact CAS revisions and enabled composer; combined run"
+    }
+  ]
+}

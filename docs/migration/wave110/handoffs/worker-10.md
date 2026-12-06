@@ -1,0 +1,7 @@
+# Wave 110 exact implementation packet 10
+Pinned base: a7a123e71516ac86cf74af93c421b9ec7ff2384c. Issue: https://github.com/drunkod/dim0/issues/110
+Contract and acceptance: Write pinned operation/authority matrix with links to earlier verified evidence, actual code/table names, identity versus business versus stateless provider boundaries, no preclaimed runtime results. Explicitly document transient trading UI range, first remaining document/PDF/OCR domain, no historical migration, no claim other unexercised domains passed.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/110; Wave107 chat-authority.md; Wave108 asset/account audits; Wave109 acceptance; Wave65/66 newsfeed acceptance
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave110-authority/worker-10/expected/docs/migration/wave110/authority-map.md docs/migration/wave110/authority-map.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

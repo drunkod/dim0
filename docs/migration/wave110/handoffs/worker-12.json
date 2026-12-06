@@ -1,0 +1,14 @@
+{
+  "task_id": "wave110-12",
+  "base_revision": "a7a123e71516ac86cf74af93c421b9ec7ff2384c",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave110-trading-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "b709b1f15129d70294431f872d8e0b645889daa3852e5cdc0097226593d8c7a6",
+      "expected_sha256": "bec3ba6eb91521bf6d681de59dcd05d5ec349c103001f2316bb4212fcae8dba7",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
