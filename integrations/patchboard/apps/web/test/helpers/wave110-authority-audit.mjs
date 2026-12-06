@@ -30,13 +30,15 @@ function classify(raw,method,resourceType,origin,legacyOrigin){
     return {route:"/"+family,owningComponent:legacyFamilies[family]};
   return null;
 }
-export function legacyAuthorityAudit({origin,legacyOrigin,phase}){
+export function legacyAuthorityAudit({origin,legacyOrigin,phase,requiredRoutes}){
   const failures=[],canonical=new Map(),seenContexts=new WeakSet();
   const add=(request,context,resourceType)=>{
     const u=new URL(request.url,origin),method=request.method;
     const failure=classify(u.href,method,resourceType,origin,legacyOrigin);
     if(failure){
-      failures.push({phase:phase(),context,method,...failure});
+      const path=u.pathname.replace(/^\/(?:api(?:\/v\d+)?\/)/,"/");
+      const serviceMetadataRoute=method==="GET"&&["/ai/models","/utils/services"].includes(path)?path:undefined;
+      failures.push({phase:phase(),context,method,...failure,...(serviceMetadataRoute?{serviceMetadataRoute}:{})});
       return true;
     }
     if(u.origin===origin&&u.pathname.startsWith("/patchboard-private/api/")){
@@ -57,11 +59,14 @@ export function legacyAuthorityAudit({origin,legacyOrigin,phase}){
   };
   const report=()=>({cleanDisposableRoot:true,legacyOriginIsFixtureOnly:true,legacyBusinessServicesLaunched:false,
     firstUnexpected:failures[0]??null,unexpected:failures,canonicalBrowserRequests:Object.fromEntries([...canonical.entries()].sort(([a],[b])=>a.localeCompare(b)))});
-  const assertClean=()=>{
-    assert.deepEqual(failures,[],"Legacy business endpoint used: "+JSON.stringify(failures[0]??null));
-    for(const key of ["POST boards","GET canvas","POST assistant/threads","GET assistant/threads","GET finance/trading",
+  const assertCoverage=()=>{
+    for(const key of requiredRoutes??["POST boards","GET canvas","POST assistant/threads","GET assistant/threads","GET finance/trading",
       "POST assets","GET assets","GET account/profile","PATCH account/preferences"])
       assert.ok(canonical.has(key),"Missing actual canonical route "+key);
   };
-  return {attach,report,assertClean};
+  const assertClean=()=>{
+    assert.deepEqual(failures,[],"Legacy business endpoint used: "+JSON.stringify(failures[0]??null));
+    assertCoverage();
+  };
+  return {attach,report,assertClean,assertCoverage};
 }

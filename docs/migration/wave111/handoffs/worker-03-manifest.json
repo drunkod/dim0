@@ -1,0 +1,14 @@
+{
+  "task_id": "wave111-03",
+  "base_revision": "295472d1e8cdccb5cbe710d0cf928a0bd091b8b0",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave111-pdf-citation-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "4d2844f46145eb47fe2e552acdfeb0960b1e3499b43a6e333bbcae7c415c6c4a",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

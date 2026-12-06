@@ -1,0 +1,14 @@
+{
+  "task_id": "wave111-11",
+  "base_revision": "295472d1e8cdccb5cbe710d0cf928a0bd091b8b0",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave111-ocr-readiness-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "5165052387abcf9d518ea18294309b77a88c2a68cd85bb04611bbff028d83f87",
+      "expected_sha256": "3192998fc2436c40b17134fea66a3e533372698f46c2937d8d175bf7b8b67811",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

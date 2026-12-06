@@ -75,6 +75,9 @@ export async function saveOfflineTitle(record:JazzBoardReplicaRecord,scope:Repli
       !eligibleOfflinePosition(entity,saved.snapshot)||!eligibleOfflinePosition(displayed,record.snapshot)||
       readOfflineNoteTitle(entity.payload)!==readOfflineNoteTitle(displayed.payload)||
       JSON.stringify(readOfflineNotePosition(entity.payload))!==JSON.stringify(readOfflineNotePosition(displayed.payload))||
+      predecessors.some(row=>"size" in row.patch)&&
+      (!eligibleOfflineSize(entity,saved.snapshot)||!eligibleOfflineSize(displayed,record.snapshot)||
+        JSON.stringify(readOfflineNoteSize(entity.payload))!==JSON.stringify(readOfflineNoteSize(displayed.payload)))||
       predecessors.length>0&&!canAppendFolderGeometry(scope,entityId,entity.version,parent,predecessors,"title")||
       title===offlineSavedText(entity,predecessors).title)
       throw new Error("Offline folder title draft is not eligible")
@@ -207,6 +210,9 @@ export async function saveOfflineSize(record:JazzBoardReplicaRecord,scope:Replic
     parent===undefined||parent!==displayParent||
     parent!==null&&predecessors.length>0&&!canAppendFolderGeometry(scope,entityId,entity.version,parent,predecessors,"size")||
     old.width!==shown.width||old.height!==shown.height||
+    parent!==null&&predecessors.some(row=>"label_markdown" in row.patch)&&
+      (!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||!eligibleOfflinePosition(entity,saved.snapshot)||
+        !eligibleOfflinePosition(displayed,record.snapshot)||readOfflineNoteTitle(entity.payload)!==readOfflineNoteTitle(displayed.payload))||
     parent!==null&&predecessors.some(row=>"content_markdown" in row.patch)&&
       (!eligibleOfflineTitle(entity)||!eligibleOfflineTitle(displayed)||readOfflineNoteBody(entity.payload)!==readOfflineNoteBody(displayed.payload))||
     predecessors.some(row=>"position" in row.patch)&&(!eligibleOfflinePosition(entity,saved.snapshot)||!eligibleOfflinePosition(displayed,record.snapshot)||

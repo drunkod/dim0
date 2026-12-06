@@ -1,0 +1,579 @@
+{
+  "base": "295472d1e8cdccb5cbe710d0cf928a0bd091b8b0",
+  "tests": {
+    "folder": 189,
+    "frontendPassed": 752,
+    "frontendSkipped": 1,
+    "frontendFiles": 42,
+    "server": 6,
+    "appTypecheckExit": 0,
+    "lintExit": 0,
+    "fullTypecheckExit": 2,
+    "fullTypecheckKnownFile": "unchanged vite.config.ts:218,230 TS2304 self",
+    "combinedExit": 1,
+    "functionalJourneysPassed": true,
+    "strictCanonicalAuditPassed": true,
+    "fullCutoverPassed": false
+  },
+  "combined": {
+    "wave111-ocr-readiness-result": {
+      "status": "blocked-no-configured-parser",
+      "providerConfiguredInParent": false,
+      "actualOcr": false,
+      "liveAttempted": false,
+      "rasterOnly": true,
+      "pages": 2,
+      "sha256": "939b734a5f4b1e78bb75af2ff7e7e4806d91ae27ccdac269d18b0534211d5d74",
+      "unconfiguredPickerNoWrites": true,
+      "liveProof": "Existing --narrow-chrome --pdf-document --helium journey without the controlled preload"
+    },
+    "wave111-pdf-upload-result": {
+      "controlledUpstream": true,
+      "actualParserRoute": true,
+      "unconfiguredGateNoWrites": true,
+      "parserFailureNoWrites": true,
+      "cancelNoWrites": true,
+      "sameId": true,
+      "first": {
+        "receiptId": "7f8a1256-8c7e-5535-becb-c8cc18c6589e",
+        "id": "9ac8abc413904cd7abd9a7ff80be8df4",
+        "version": 1,
+        "updatedBy": "e243ff8f-01e8-488a-99ca-66d441a53f85",
+        "documentVersion": 1,
+        "chunkCount": 2,
+        "pages": 2,
+        "replayed": false
+      },
+      "second": {
+        "receiptId": "33e71889-32b9-5f24-9bcc-97a22cbb8b62",
+        "id": "9ac8abc413904cd7abd9a7ff80be8df4",
+        "version": 2,
+        "updatedBy": "e243ff8f-01e8-488a-99ca-66d441a53f85",
+        "documentVersion": 2,
+        "chunkCount": 2,
+        "pages": 2,
+        "replayed": false
+      },
+      "hit": {
+        "docId": "9ac8abc413904cd7abd9a7ff80be8df4",
+        "docTitle": "Wave111 research.pdf",
+        "chunkId": "9ac8abc413904cd7abd9a7ff80be8df4#1",
+        "text": "The emerald observatory is ready.",
+        "page": 2,
+        "documentVersion": 2,
+        "entityVersion": 2
+      },
+      "citation": {
+        "results": [
+          {
+            "chunkId": "9ac8abc413904cd7abd9a7ff80be8df4#1",
+            "docId": "9ac8abc413904cd7abd9a7ff80be8df4",
+            "docTitle": "Wave111 research.pdf",
+            "text": "The emerald observatory is ready.",
+            "page": 2,
+            "documentVersion": 2,
+            "entityVersion": 2
+          }
+        ]
+      },
+      "requests": [
+        "/patchboard-private/api/document-parser",
+        "/patchboard-private/api/document-parser",
+        "/patchboard-private/api/canvas/write-document",
+        "/patchboard-private/api/document-parser",
+        "/patchboard-private/api/canvas/write-document"
+      ]
+    },
+    "wave111-pdf-citation-result": {
+      "sameNativeMcpResults": true,
+      "independentViewer": true,
+      "reload": true,
+      "exactCitation": {
+        "docId": "9ac8abc413904cd7abd9a7ff80be8df4",
+        "docTitle": "Wave111 research.pdf",
+        "chunkId": "9ac8abc413904cd7abd9a7ff80be8df4#1",
+        "text": "The emerald observatory is ready.",
+        "page": 2,
+        "documentVersion": 2,
+        "entityVersion": 2
+      },
+      "deleted": true,
+      "oldAndDeletedChunksAbsent": true,
+      "modelFixture": true
+    },
+    "wave111-canonical-authority-result": {
+      "cleanDisposableRoot": true,
+      "legacyOriginIsFixtureOnly": true,
+      "legacyBusinessServicesLaunched": false,
+      "firstUnexpected": null,
+      "unexpected": [],
+      "canonicalBrowserRequests": {
+        "GET account/activity": 2,
+        "GET account/connected-apps": 4,
+        "GET account/preferences": 16,
+        "GET account/profile": 2,
+        "GET assistant-code": 8,
+        "GET assistant-model": 9,
+        "GET assistant-web": 8,
+        "GET assistant/memory": 2,
+        "GET assistant/threads": 11,
+        "GET billing/summary": 22,
+        "GET board-title": 12,
+        "GET boards": 25,
+        "GET canvas": 85,
+        "GET canvas/board-context": 1,
+        "GET canvas/entity": 1,
+        "GET canvas/stream": 8,
+        "GET document-parser": 8,
+        "GET me": 283,
+        "GET records/assistant-capabilities": 8,
+        "GET records/views": 5,
+        "POST assistant/threads": 4,
+        "POST boards": 2,
+        "POST canvas/create": 2,
+        "POST canvas/create-folder": 3,
+        "POST canvas/delete": 1,
+        "POST canvas/doc-search": 11,
+        "POST canvas/format": 2,
+        "POST canvas/patch": 4,
+        "POST canvas/presence": 55,
+        "POST canvas/write-document": 2,
+        "POST document-parser": 3,
+        "POST invite": 3,
+        "POST join": 3,
+        "POST registration-intent": 4
+      }
+    },
+    "wave111-local-document-result": {
+      "actualLocalPicker": true,
+      "markdownFixture": true,
+      "boardId": "d925747b-3e16-4513-b402-ec8addd675ce",
+      "docId": "553f5a9c6ef744a59bbd3894fbe488bc",
+      "chunkId": "553f5a9c6ef744a59bbd3894fbe488bc#0",
+      "localOnly": true,
+      "reopened": true,
+      "localToolSearch": true,
+      "noCanonicalDocumentRequests": true,
+      "modelFixture": true
+    },
+    "wave111-authority-result": {
+      "cleanDisposableRoot": true,
+      "legacyOriginIsFixtureOnly": true,
+      "legacyBusinessServicesLaunched": false,
+      "firstUnexpected": {
+        "phase": "Wave111 local document picker and reopen",
+        "context": "Owner restarted",
+        "method": "GET",
+        "route": "/ai",
+        "owningComponent": "Legacy model service adapter",
+        "serviceMetadataRoute": "/ai/models"
+      },
+      "unexpected": [
+        {
+          "phase": "Wave111 local document picker and reopen",
+          "context": "Owner restarted",
+          "method": "GET",
+          "route": "/ai",
+          "owningComponent": "Legacy model service adapter",
+          "serviceMetadataRoute": "/ai/models"
+        },
+        {
+          "phase": "Wave111 local document picker and reopen",
+          "context": "Owner restarted",
+          "method": "GET",
+          "route": "/utils",
+          "owningComponent": "Legacy utility adapter"
+        },
+        {
+          "phase": "Wave111 local document picker and reopen",
+          "context": "Owner restarted",
+          "method": "GET",
+          "route": "/ai",
+          "owningComponent": "Legacy model service adapter",
+          "serviceMetadataRoute": "/ai/models"
+        },
+        {
+          "phase": "Wave111 local document picker and reopen",
+          "context": "Owner restarted",
+          "method": "GET",
+          "route": "/utils",
+          "owningComponent": "Legacy utility adapter"
+        }
+      ],
+      "canonicalBrowserRequests": {
+        "GET account/activity": 2,
+        "GET account/connected-apps": 4,
+        "GET account/preferences": 19,
+        "GET account/profile": 2,
+        "GET assistant-code": 8,
+        "GET assistant-model": 9,
+        "GET assistant-web": 8,
+        "GET assistant/memory": 2,
+        "GET assistant/threads": 11,
+        "GET billing/summary": 23,
+        "GET board-title": 12,
+        "GET boards": 29,
+        "GET canvas": 87,
+        "GET canvas/board-context": 1,
+        "GET canvas/entity": 1,
+        "GET canvas/stream": 8,
+        "GET document-parser": 8,
+        "GET me": 291,
+        "GET records/assistant-capabilities": 8,
+        "GET records/views": 5,
+        "POST assistant/threads": 4,
+        "POST boards": 2,
+        "POST canvas/create": 2,
+        "POST canvas/create-folder": 3,
+        "POST canvas/delete": 1,
+        "POST canvas/doc-search": 11,
+        "POST canvas/format": 2,
+        "POST canvas/patch": 4,
+        "POST canvas/presence": 58,
+        "POST canvas/write-document": 2,
+        "POST document-parser": 3,
+        "POST invite": 3,
+        "POST join": 3,
+        "POST registration-intent": 4
+      },
+      "canonicalJazzJourneyPassed": true,
+      "legacyCutoverPassed": false,
+      "localLegacyServiceMetadata": [
+        {
+          "phase": "Wave111 local document picker and reopen",
+          "context": "Owner restarted",
+          "method": "GET",
+          "route": "/ai",
+          "owningComponent": "Legacy model service adapter",
+          "serviceMetadataRoute": "/ai/models"
+        },
+        {
+          "phase": "Wave111 local document picker and reopen",
+          "context": "Owner restarted",
+          "method": "GET",
+          "route": "/ai",
+          "owningComponent": "Legacy model service adapter",
+          "serviceMetadataRoute": "/ai/models"
+        }
+      ],
+      "otherLegacyRequests": [
+        {
+          "phase": "Wave111 local document picker and reopen",
+          "context": "Owner restarted",
+          "method": "GET",
+          "route": "/utils",
+          "owningComponent": "Legacy utility adapter"
+        },
+        {
+          "phase": "Wave111 local document picker and reopen",
+          "context": "Owner restarted",
+          "method": "GET",
+          "route": "/utils",
+          "owningComponent": "Legacy utility adapter"
+        }
+      ],
+      "independentMcpDocumentSearchVerified": true,
+      "mcpEvidence": "wave111-pdf-citation-result.json"
+    },
+    "diagnostics/wave111-folder-caption-resize-result": {
+      "boardId": "01a24933-0e0b-7733-a98b-7b736cc9d825",
+      "folder": "59865f9a-a012-4325-9d0c-3021e3839de4",
+      "noteId": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+      "sibling": "757dd62f-eb6a-4b3b-976e-b0c5606c0f45",
+      "rows": [
+        {
+          "id": "[\"e243ff8f-01e8-488a-99ca-66d441a53f85\",\"01a24933-0e0b-7733-a98b-7b736cc9d825\",\"538ddd89-dc4f-4da9-9b31-9fa8717746a1\",\"9e722acb-9839-492d-98c9-3d2e77ff581a\"]",
+          "accountBoard": "[\"e243ff8f-01e8-488a-99ca-66d441a53f85\",\"01a24933-0e0b-7733-a98b-7b736cc9d825\"]",
+          "accountId": "e243ff8f-01e8-488a-99ca-66d441a53f85",
+          "subjectId": "16d7ecc8-afe5-4ad8-9427-1eb6a1724400",
+          "geometryParentId": "59865f9a-a012-4325-9d0c-3021e3839de4",
+          "boardId": "01a24933-0e0b-7733-a98b-7b736cc9d825",
+          "entityId": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+          "expectedVersion": 1,
+          "requestId": "9e722acb-9839-492d-98c9-3d2e77ff581a",
+          "patch": {
+            "size": {
+              "width": 520,
+              "height": 280
+            }
+          },
+          "state": "pending",
+          "createdAt": 1796524420153
+        },
+        {
+          "id": "[\"e243ff8f-01e8-488a-99ca-66d441a53f85\",\"01a24933-0e0b-7733-a98b-7b736cc9d825\",\"538ddd89-dc4f-4da9-9b31-9fa8717746a1\",\"05d1e83b-32c0-4ffd-8325-4d5251517f3d\"]",
+          "accountBoard": "[\"e243ff8f-01e8-488a-99ca-66d441a53f85\",\"01a24933-0e0b-7733-a98b-7b736cc9d825\"]",
+          "accountId": "e243ff8f-01e8-488a-99ca-66d441a53f85",
+          "subjectId": "16d7ecc8-afe5-4ad8-9427-1eb6a1724400",
+          "geometryParentId": "59865f9a-a012-4325-9d0c-3021e3839de4",
+          "mixedAfter": "9e722acb-9839-492d-98c9-3d2e77ff581a",
+          "mixedSize": true,
+          "boardId": "01a24933-0e0b-7733-a98b-7b736cc9d825",
+          "entityId": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+          "expectedVersion": 2,
+          "requestId": "05d1e83b-32c0-4ffd-8325-4d5251517f3d",
+          "patch": {
+            "label_markdown": "Wave111 saved nested caption"
+          },
+          "state": "pending",
+          "createdAt": 1796524420303
+        }
+      ],
+      "trace": [
+        {
+          "path": "/patchboard-private/api/canvas/format",
+          "input": {
+            "board_id": "01a24933-0e0b-7733-a98b-7b736cc9d825",
+            "entity_id": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+            "expected_version": 1,
+            "request_id": "9e722acb-9839-492d-98c9-3d2e77ff581a",
+            "patch": {
+              "size": {
+                "width": 520,
+                "height": 280
+              }
+            }
+          },
+          "account": "e243ff8f-01e8-488a-99ca-66d441a53f85"
+        },
+        {
+          "path": "/patchboard-private/api/canvas/format",
+          "input": {
+            "board_id": "01a24933-0e0b-7733-a98b-7b736cc9d825",
+            "entity_id": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+            "expected_version": 1,
+            "request_id": "9e722acb-9839-492d-98c9-3d2e77ff581a",
+            "patch": {
+              "size": {
+                "width": 520,
+                "height": 280
+              }
+            }
+          },
+          "account": "e243ff8f-01e8-488a-99ca-66d441a53f85"
+        },
+        {
+          "path": "/patchboard-private/api/canvas/patch",
+          "input": {
+            "board_id": "01a24933-0e0b-7733-a98b-7b736cc9d825",
+            "entity_id": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+            "expected_version": 2,
+            "request_id": "05d1e83b-32c0-4ffd-8325-4d5251517f3d",
+            "field_patch": {
+              "label_markdown": "Wave111 saved nested caption"
+            }
+          },
+          "account": "e243ff8f-01e8-488a-99ca-66d441a53f85"
+        },
+        {
+          "path": "/patchboard-private/api/canvas/patch",
+          "input": {
+            "board_id": "01a24933-0e0b-7733-a98b-7b736cc9d825",
+            "entity_id": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+            "expected_version": 3,
+            "request_id": "f8dcf5b0-58c9-4a45-98eb-a9046ad9ec22",
+            "field_patch": {
+              "label_markdown": "Wave111 saved nested caption"
+            }
+          },
+          "account": "e243ff8f-01e8-488a-99ca-66d441a53f85"
+        },
+        {
+          "path": "/patchboard-private/api/canvas/patch",
+          "input": {
+            "board_id": "01a24933-0e0b-7733-a98b-7b736cc9d825",
+            "entity_id": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+            "expected_version": 3,
+            "request_id": "f8dcf5b0-58c9-4a45-98eb-a9046ad9ec22",
+            "field_patch": {
+              "label_markdown": "Wave111 saved nested caption"
+            }
+          },
+          "account": "e243ff8f-01e8-488a-99ca-66d441a53f85"
+        }
+      ],
+      "firstReceipt": {
+        "receiptId": "11a2efa2-c7a8-53a1-9565-546477059e5c",
+        "entities": [
+          {
+            "id": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+            "version": 2,
+            "updatedBy": "e243ff8f-01e8-488a-99ca-66d441a53f85"
+          }
+        ],
+        "replayed": false
+      },
+      "firstReplay": {
+        "receiptId": "11a2efa2-c7a8-53a1-9565-546477059e5c",
+        "entities": [
+          {
+            "id": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+            "version": 2,
+            "updatedBy": "e243ff8f-01e8-488a-99ca-66d441a53f85"
+          }
+        ],
+        "replayed": true
+      },
+      "conflictStatus": 409,
+      "suffix": [
+        {
+          "id": "[\"e243ff8f-01e8-488a-99ca-66d441a53f85\",\"01a24933-0e0b-7733-a98b-7b736cc9d825\",\"538ddd89-dc4f-4da9-9b31-9fa8717746a1\",\"05d1e83b-32c0-4ffd-8325-4d5251517f3d\"]",
+          "accountBoard": "[\"e243ff8f-01e8-488a-99ca-66d441a53f85\",\"01a24933-0e0b-7733-a98b-7b736cc9d825\"]",
+          "accountId": "e243ff8f-01e8-488a-99ca-66d441a53f85",
+          "subjectId": "16d7ecc8-afe5-4ad8-9427-1eb6a1724400",
+          "geometryParentId": "59865f9a-a012-4325-9d0c-3021e3839de4",
+          "mixedAfter": "9e722acb-9839-492d-98c9-3d2e77ff581a",
+          "mixedSize": true,
+          "boardId": "01a24933-0e0b-7733-a98b-7b736cc9d825",
+          "entityId": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+          "expectedVersion": 2,
+          "requestId": "05d1e83b-32c0-4ffd-8325-4d5251517f3d",
+          "patch": {
+            "label_markdown": "Wave111 saved nested caption"
+          },
+          "state": "conflict",
+          "createdAt": 1796524420303,
+          "geometryStale": true,
+          "mixedStale": true
+        }
+      ],
+      "replacement": {
+        "id": "[\"e243ff8f-01e8-488a-99ca-66d441a53f85\",\"01a24933-0e0b-7733-a98b-7b736cc9d825\",\"538ddd89-dc4f-4da9-9b31-9fa8717746a1\",\"f8dcf5b0-58c9-4a45-98eb-a9046ad9ec22\"]",
+        "accountBoard": "[\"e243ff8f-01e8-488a-99ca-66d441a53f85\",\"01a24933-0e0b-7733-a98b-7b736cc9d825\"]",
+        "accountId": "e243ff8f-01e8-488a-99ca-66d441a53f85",
+        "subjectId": "16d7ecc8-afe5-4ad8-9427-1eb6a1724400",
+        "boardId": "01a24933-0e0b-7733-a98b-7b736cc9d825",
+        "entityId": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+        "requestId": "f8dcf5b0-58c9-4a45-98eb-a9046ad9ec22",
+        "expectedVersion": 3,
+        "patch": {
+          "label_markdown": "Wave111 saved nested caption"
+        },
+        "state": "pending",
+        "createdAt": 1796524430908,
+        "reviewedFrom": "05d1e83b-32c0-4ffd-8325-4d5251517f3d",
+        "mixedAfter": "9e722acb-9839-492d-98c9-3d2e77ff581a",
+        "geometryParentId": "59865f9a-a012-4325-9d0c-3021e3839de4",
+        "mixedSize": true
+      },
+      "lost": {
+        "id": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+        "boardId": "01a24933-0e0b-7733-a98b-7b736cc9d825",
+        "kind": "node",
+        "payload": {
+          "id": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+          "graphUid": "01a24933-0e0b-7733-a98b-7b736cc9d825",
+          "type": "note",
+          "version": 4,
+          "parentId": "59865f9a-a012-4325-9d0c-3021e3839de4",
+          "label": {
+            "markdown": "Wave111 saved nested caption",
+            "color": "#abcdef"
+          },
+          "content": {
+            "markdown": "Wave111 independent body"
+          },
+          "style": {
+            "type": "sheet"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 40,
+                "y": 40
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 520,
+                "height": 280
+              }
+            }
+          }
+        },
+        "version": 4,
+        "updatedBy": "e243ff8f-01e8-488a-99ca-66d441a53f85",
+        "previousVersion": 3,
+        "receiptId": "d4d949c7-8b40-5c58-a672-50f31d0e7f11",
+        "eventId": "2df6110f-5520-5fd6-aa94-23c6ef6d1403",
+        "replayed": false
+      },
+      "replayed": {
+        "id": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+        "boardId": "01a24933-0e0b-7733-a98b-7b736cc9d825",
+        "kind": "node",
+        "payload": {
+          "id": "538ddd89-dc4f-4da9-9b31-9fa8717746a1",
+          "graphUid": "01a24933-0e0b-7733-a98b-7b736cc9d825",
+          "type": "note",
+          "version": 4,
+          "parentId": "59865f9a-a012-4325-9d0c-3021e3839de4",
+          "label": {
+            "markdown": "Wave111 saved nested caption",
+            "color": "#abcdef"
+          },
+          "content": {
+            "markdown": "Wave111 independent body"
+          },
+          "style": {
+            "type": "sheet"
+          },
+          "properties": {
+            "nodePosition": {
+              "type": "position",
+              "position": {
+                "x": 40,
+                "y": 40
+              }
+            },
+            "nodeSize": {
+              "type": "size",
+              "size": {
+                "width": 520,
+                "height": 280
+              }
+            }
+          }
+        },
+        "version": 4,
+        "updatedBy": "e243ff8f-01e8-488a-99ca-66d441a53f85",
+        "previousVersion": 3,
+        "receiptId": "d4d949c7-8b40-5c58-a672-50f31d0e7f11",
+        "eventId": "2df6110f-5520-5fd6-aa94-23c6ef6d1403",
+        "replayed": true
+      },
+      "canonicalSize": {
+        "width": 520,
+        "height": 280
+      },
+      "canonicalPosition": {
+        "x": 40,
+        "y": 40
+      },
+      "canonicalParent": "59865f9a-a012-4325-9d0c-3021e3839de4",
+      "canonicalBody": "Wave111 independent body",
+      "canonicalTitle": "Wave111 saved nested caption",
+      "canonicalLabel": {
+        "markdown": "Wave111 saved nested caption",
+        "color": "#abcdef"
+      },
+      "versions": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cancelPreserved": true,
+      "onlyRemainingOperation": true,
+      "exactReplay": true,
+      "queueEmpty": true,
+      "profileRestarts": 4,
+      "independentViewer": true,
+      "independentEditor": true,
+      "readOnlyMcp": true,
+      "unchangedSiblingAndFolders": true
+    }
+  }
+}

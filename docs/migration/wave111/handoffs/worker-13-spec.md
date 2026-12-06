@@ -1,0 +1,7 @@
+# Wave111 exact corrective packet 13
+Pinned base: 295472d1e8cdccb5cbe710d0cf928a0bd091b8b0. Issue https://github.com/drunkod/dim0/issues/110
+The second combined run completed every functional proof and strict Jazz audit. It recorded exact GET /ai/models twice and two unclassified local GET /utils calls. CodeGraph pingServer -> connection-state and source show local liveness calls GET /utils/ping after HTTP failure. Recognize this exact static GET path only and record it as service metadata (not data authority). Keep every request visible, assert clean canonical Jazz stages, fail unknown routes, and keep legacyCutoverPassed false when any legacy calls exist. Runtime must confirm exact path before classifying. No change to production code or prior strict audit.
+Architect-owned final bytes and hashes. Execute exactly these literal copy commands in isolated output directory:
+cp /Users/test/work/wave111-pdf-folder-resize/worker-13/expected/integrations/patchboard/apps/web/test/helpers/wave110-authority-audit.mjs integrations/patchboard/apps/web/test/helpers/wave110-authority-audit.mjs
+cp /Users/test/work/wave111-pdf-folder-resize/worker-13/expected/integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs
+Then stop. Do not execute other commands, tests, builds, git, or agents; do not modify any other file. No independent design or edits. Report copy errors exactly.

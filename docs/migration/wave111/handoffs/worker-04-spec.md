@@ -1,0 +1,7 @@
+# Wave 111 exact implementation packet 04
+Pinned base: 295472d1e8cdccb5cbe710d0cf928a0bd091b8b0. Issue: https://github.com/drunkod/dim0/issues/124
+Contract and acceptance: Actual same document picker on a local-only board, durable IDB document and chunk after hard navigation, reopen and actual browser-local doc_search tool via synthetic model response only; no Jazz document calls. Markdown fixture isolates local path selection from unavailable live OCR.
+Source documentation/examples: https://github.com/drunkod/dim0/blob/295472d1/integrations/patchboard/apps/web/test/helpers/document-adoption-proof.mjs; webui/src/features/agent/engine/doc-search.ts; wave58-global-document-proof.mjs
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave111-pdf-folder-resize/worker-04/expected/integrations/patchboard/apps/web/test/helpers/wave111-local-document-proof.mjs integrations/patchboard/apps/web/test/helpers/wave111-local-document-proof.mjs
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

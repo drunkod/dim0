@@ -1,0 +1,14 @@
+{
+  "task_id": "wave111-09",
+  "base_revision": "295472d1e8cdccb5cbe710d0cf928a0bd091b8b0",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave111-folder-caption-resize-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "f602e857d3ec23e00608b87eeda503ba4952ad9278ed1b4de7eba4c3d4d341f2",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

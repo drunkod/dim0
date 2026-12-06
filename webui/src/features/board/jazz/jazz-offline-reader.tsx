@@ -156,7 +156,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
       eligibleOfflinePosition(entity)&&(!sizeEntry||eligibleOfflineSize(entity))&&canAppendTitleAfterPosition(scope,entity.id,entity.version,noteEntries)||
       eligibleOfflineSize(entity)&&(!positionEntry||eligibleOfflinePosition(entity))&&canAppendTitleAfterSize(scope,entity.id,entity.version,noteEntries))
   const canRename=folderTitle?offlineWritable&&eligibleOfflineTitle(entity)&&title!==null&&
-    (!entry||canAppendFolderGeometry(scope,entity.id,entity.version,geometryParent,noteEntries,"title")||
+    (!entry||(!sizeEntry||eligibleOfflineSize(entity,record.snapshot))&&canAppendFolderGeometry(scope,entity.id,entity.version,geometryParent,noteEntries,"title")||
       canRenamePair&&!noteEntries.some(row=>row.geometryParentId!==undefined)):canRenamePair
   const validRename=validOfflineTitle(draft)&&draft!==title
   const validPair=validOfflineTitleBody(draft,bodyDraft)&&(draft!==title||bodyDraft!==effective.body)
@@ -166,7 +166,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
       geometryParent===null&&eligibleOfflineTitle(entity)&&(!sizeEntry||eligibleOfflineSize(entity))&&canAppendPositionDraft(scope,entity.id,entity.version,noteEntries))
   const canResize=offlineWritable&&eligibleOfflineSize(entity,record.snapshot)&&!!size&&
     (!entry||typeof geometryParent==="string"&&(!noteEntries.some(row=>"content_markdown" in row.patch||"label_markdown" in row.patch)||eligibleOfflineTitle(entity))&&
-      (!positionEntry||eligibleOfflinePosition(entity,record.snapshot))&&canAppendFolderGeometry(scope,entity.id,entity.version,geometryParent,noteEntries,"size")||
+      (!positionEntry||eligibleOfflinePosition(entity,record.snapshot))&&(!noteEntries.some(row=>"label_markdown" in row.patch)||eligibleOfflinePosition(entity,record.snapshot))&&canAppendFolderGeometry(scope,entity.id,entity.version,geometryParent,noteEntries,"size")||
       geometryParent===null&&eligibleOfflineTitle(entity)&&(!positionEntry||eligibleOfflinePosition(entity))&&canAppendSizeDraft(scope,entity.id,entity.version,noteEntries))
   const nextSize={width:Number(width),height:Number(height)}
   const validResize=!!size&&width.trim()!==""&&height.trim()!==""&&Number.isFinite(nextSize.width)&&Number.isFinite(nextSize.height)&&
