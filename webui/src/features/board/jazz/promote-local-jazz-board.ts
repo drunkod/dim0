@@ -1,4 +1,4 @@
-import { getLocalStores, type LocalStores } from "@/features/local-stores"
+import { getLocalStores } from "@/features/local-stores"
 import { isTauri } from "@/platform"
 import { BoardPersistence } from "../persist/local/board-persistence"
 import { withExclusiveLocalBoardWriter } from "../persist/local/local-writer-fence"
@@ -6,6 +6,7 @@ import { currentJazzIdentity, type JazzIdentity } from "./jazz-auth-client"
 import { adoptionCommandImages, assertAdoptionSnapshotSize, jazzAdoptionPayload, serializeCapturedImages, validateProtectedAdoptionTail, reconcileCapturedJazzBoardTail, type AdoptionImage, type JazzAdoptionCommand,
   type JazzAdoptionReceipt, type JazzAdoptionReconcileJournal, type JazzAdoptionReconcileCommand } from "./jazz-board-adoption"
 import type { AdoptionDocument } from "../persist/local/adoption-documents"
+import {stableAdoptionTranscript,type AdoptionTranscript} from "../persist/local/adoption-transcript"
 import { loadJazzCanvas } from "./jazz-canvas-api"
 import {folderNestedAdoptionTailIds} from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
 
@@ -59,12 +60,7 @@ async function post<T>(path:string,command:unknown):Promise<T>{
   }
   return response.json() as Promise<T>
 }
-async function assertSupportedExtras(stores:LocalStores,id:string){
-  for(const chat of await stores.chats.listByBoard(id)){
-    if((await stores.chats.getMessages(chat.id)).length)throw new Error("This board contains local conversations that cannot be synced yet. Your board is still local.")
-  }
-}
-function captureEntities(content:Awaited<ReturnType<BoardPersistence["capture"]>>["content"],id:string,documents:AdoptionDocument[]=[],images:readonly AdoptionImage[]=[],legacyImage=false){
+function captureEntities(content:Awaited<ReturnType<BoardPersistence["capture"]>>["content"],id:string,documents:AdoptionDocument[]=[],images:readonly AdoptionImage[]=[],legacyImage=false,transcript?:AdoptionTranscript){
   const entities=jazzAdoptionPayload(content,id,documents,images)
   const imageIds=new Set(images.map(image=>image.entityId))
   if(entities.some(entry=>!ordinaryNote(entry)&&!(entry.kind==="node"&&entry.payload.type==="document"&&documents.some(doc=>doc.id===entry.payload.id))&&!(entry.kind==="node"&&entry.payload.type==="note"&&imageIds.has(String(entry.payload.id))))){
@@ -73,7 +69,7 @@ function captureEntities(content:Awaited<ReturnType<BoardPersistence["capture"]>
     // An immutable empty folder is valid and must keep its own identity.
     folderNestedAdoptionTailIds(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,true)
   }
-  assertAdoptionSnapshotSize(entities,documents,images,legacyImage)
+  assertAdoptionSnapshotSize(entities,documents,images,legacyImage,transcript)
   return entities
 }
 export const canPromoteLocalJazzBoard=()=>!isTauri()&&typeof navigator!=="undefined"&&!!navigator.locks&&!!globalThis.crypto?.subtle
@@ -90,7 +86,6 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
     const stores=await getLocalStores(),persistence=new BoardPersistence(boardId,{engine:stores.engine})
     const meta=await stores.boards.getBoard(boardId)
     if(!meta||meta.kind!=="local-only")throw new Error("Local board unavailable.")
-    await assertSupportedExtras(stores,boardId)
     const read=()=>stores.engine.get<SyncMeta>("sync_meta",boardId)
     const save=async (journal:PromotionJournal)=>{
       await stores.engine.tx(["boards","sync_meta"],async tx=>{
@@ -102,8 +97,8 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
     }
     let journal=(await read())?.jazzAdoption
     if(!journal){
-      const capture=await persistence.captureWithDocuments(),images=await serializeCapturedImages(capture.content,boardId),entities=captureEntities(capture.content,boardId,capture.documents,images)
-      const initial:JazzAdoptionCommand={boardId,actorId:identity.accountId,title:meta.title.trim(),requestId:crypto.randomUUID(),capturedSeq:capture.seq,entities,...(capture.documents.length?{documents:capture.documents}:{}),...(images.length?{images}:{})}
+      const capture=await persistence.captureForAdoption(),images=await serializeCapturedImages(capture.content,boardId),entities=captureEntities(capture.content,boardId,capture.documents,images,false,capture.transcript)
+      const initial:JazzAdoptionCommand={boardId,actorId:identity.accountId,title:meta.title.trim(),requestId:crypto.randomUUID(),capturedSeq:capture.seq,entities,...(capture.documents.length?{documents:capture.documents}:{}),...(images.length?{images}:{}),...(capture.transcript?{transcript:capture.transcript}:{})}
       journal={initial,acknowledgedSeq:capture.seq,baseline:entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))}
       await save(journal)
     }
@@ -122,13 +117,14 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
       let held=true
       try{
         await assertAccount(identity)
-        await assertSupportedExtras(stores,boardId)
-        let active=journal
+      let active=journal
         if(!active)throw new Error("Missing adoption journal")
-        const capture=await persistence.captureWithDocuments()
+        const capture=await persistence.captureForAdoption()
         const images=await serializeCapturedImages(capture.content,boardId)
         const initialImages=adoptionCommandImages(active.initial)
-        const desired=captureEntities(capture.content,boardId,capture.documents,images,active.initial.image!==undefined)
+        const desired=captureEntities(capture.content,boardId,capture.documents,images,active.initial.image!==undefined,capture.transcript)
+        if(stableAdoptionTranscript(capture.transcript)!==stableAdoptionTranscript(active.initial.transcript))
+          throw new Error("Local conversation changed during promotion. Your board stays local; the original transcript is retained.")
         if(stable(capture.documents)!==stable(active.initial.documents??[])||stable(images)!==stable(initialImages))
           throw new Error("Document or image-bearing board changed; your board stays local.")
         if(!active.pending)validateProtectedAdoptionTail(active.initial,active.baseline,desired)
@@ -160,10 +156,10 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
         // An immutable adoption receipt can be replayed after an independent
         // document edit. Compare exact canonical sidecars even without a tail;
         // never switch local authority merely because the old receipt matches.
-        if(active.initial.documents?.length){
-          const verified=await post<{boardId:string;verified:boolean;documentCount:number}>("/verify-documents",active.initial)
-          if(verified.boardId!==boardId||verified.verified!==true||verified.documentCount!==active.initial.documents.length)
-            throw new Error("The Jazz documents changed independently. Local data was not switched.")
+        if(active.initial.documents?.length||active.initial.transcript){
+          const verified=await post<{boardId:string;verified:boolean;documentCount:number;threadId?:string}>(active.initial.transcript?"/verify-capture":"/verify-documents",active.initial)
+          if(verified.boardId!==boardId||verified.verified!==true||verified.documentCount!==(active.initial.documents?.length??0)||verified.threadId!==active.initial.transcript?.threadId)
+            throw new Error("The Jazz documents or conversation changed independently. Local data was not switched.")
           await assertAccount(identity)
         }
         const canonicalSnapshot=await loadJazzCanvas(boardId)
@@ -171,7 +167,7 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
         if(canonicalSnapshot.board_id!==boardId||canonicalSnapshot.role!=="owner"||
           stable(normalize(rows))!==stable(normalize(active.baseline)))throw new Error("The Jazz board changed independently. Local data was not switched.")
         await assertAccount(identity)
-        await stores.boards.markJazzAdopted(boardId,{actorId:identity.accountId,title:active.initial.title,expectedSeq:active.acknowledgedSeq,expectedDocuments:capture.documents})
+        await stores.boards.markJazzAdopted(boardId,{actorId:identity.accountId,title:active.initial.title,expectedSeq:active.acknowledgedSeq,expectedDocuments:capture.documents,expectedTranscript:active.initial.transcript})
         return {boardId,capturedSeq:active.acknowledgedSeq}
       }finally{held=false;persistence.close()}
     })

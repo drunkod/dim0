@@ -1,0 +1,14 @@
+{
+  "task_id": "wave118-06",
+  "base_revision": "0878d7781b3baf8e3d8e62041aad35ad8bdd9891",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave118-transcript-adoption.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "9fdcd129cde3210ca35a1bc8f322372eda64a95dc9126e1988599560e6b12217",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

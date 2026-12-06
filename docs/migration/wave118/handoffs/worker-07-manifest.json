@@ -1,0 +1,14 @@
+{
+  "task_id": "wave118-07",
+  "base_revision": "0878d7781b3baf8e3d8e62041aad35ad8bdd9891",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave117-paged-pdf-adoption-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "0a2c52005aa2db839a70264706d4ee4556e8807c361de6289ce393388a5c3241",
+      "expected_sha256": "dd66ed8bb05d7c1dacbe7cba9dab41ab4b9994a0da99b8c04aac8b06763b43dc",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

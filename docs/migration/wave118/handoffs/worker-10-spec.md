@@ -1,0 +1,7 @@
+# Wave 118 exact implementation packet 10
+Pinned base: 0878d7781b3baf8e3d8e62041aad35ad8bdd9891. Issue: https://github.com/drunkod/dim0/issues/124
+Contract and acceptance: Record observed live-key absence and bounded controlled OCR evidence; preserve exact previous Wave117 links, explicitly distinguish controlled upstream from live OCR and retain blocker. No provider dispatch or credential exposure.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/112; https://github.com/drunkod/dim0/pull/243; https://github.com/drunkod/dim0/blob/0878d778/docs/migration/wave117/acceptance.md; integrations/patchboard/apps/web/test/helpers/wave108-board-authority-proof.mjs; integrations/patchboard/apps/web/test/helpers/wave108-board-authority-reader.mjs
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave118-private-transcript-adoption/worker-10/expected/docs/migration/wave118/live-ocr-readiness.md docs/migration/wave118/live-ocr-readiness.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

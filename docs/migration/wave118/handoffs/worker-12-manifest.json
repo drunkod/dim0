@@ -1,0 +1,28 @@
+{
+  "task_id": "wave118-12",
+  "base_revision": "0878d7781b3baf8e3d8e62041aad35ad8bdd9891",
+  "files": [
+    {
+      "path": "webui/src/features/agent/local/use-local-submit-prompt.ts",
+      "operation": "replace",
+      "baseline_sha256": "1a9cfef6ac2bcd4d185a9c1736e8bfae79bd18b89008b7c92b6fedb8e2d8660c",
+      "expected_sha256": "149a0ab5ac9392cc4d2e8fbf5b4f955111366b86d8640dfa002f0f0aacd82e9a",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave117-paged-pdf-adoption-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "dd66ed8bb05d7c1dacbe7cba9dab41ab4b9994a0da99b8c04aac8b06763b43dc",
+      "expected_sha256": "4ead89dc1eccbe8a2ba2bb7291dc7b1ac1cf7e145e39f49aee89c1461406229b",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/promote-local-jazz-board.ts",
+      "operation": "replace",
+      "baseline_sha256": "335ff396a471bdc6734e318a1332cfd8b837b6703f45bbcb114abddac613210b",
+      "expected_sha256": "a3863abd77cbeac184be47a9c32324acd7c88d1e5a4e2df01841045256ca08d5",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

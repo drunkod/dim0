@@ -1,0 +1,35 @@
+{
+  "task_id": "wave118-04",
+  "base_revision": "0878d7781b3baf8e3d8e62041aad35ad8bdd9891",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/promote-local-jazz-board.ts",
+      "operation": "replace",
+      "baseline_sha256": "8f9510b09ee620ede4c3396d4bb367b4ad8ae3d16dd1d92f73a8feac6d6cc32a",
+      "expected_sha256": "335ff396a471bdc6734e318a1332cfd8b837b6703f45bbcb114abddac613210b",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/persist/local/board-registry.ts",
+      "operation": "replace",
+      "baseline_sha256": "dcf8bd1a01464d64e7e290641ab980f06d910005bd2a46edc8908b9bf8b04f2f",
+      "expected_sha256": "5440adef5e879fb552ecd21c441a3debb1cbda7fce363bccc4cf1588d266e6b6",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/use-local-submit-prompt.ts",
+      "operation": "replace",
+      "baseline_sha256": "886b0c6c4225e05383fec551b401db81d2aff2c28c377d255b5e511579f3533b",
+      "expected_sha256": "1a9cfef6ac2bcd4d185a9c1736e8bfae79bd18b89008b7c92b6fedb8e2d8660c",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/store/chat-repo.ts",
+      "operation": "replace",
+      "baseline_sha256": "5efe3ab3dc4eea20e9db9aabee5a27603616bc98d02186fcf9f77c997e93c0aa",
+      "expected_sha256": "98a29ef01afaae07cb2887d99db13f1ba6de40fc81f265a02147dfac2fd26d6f",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

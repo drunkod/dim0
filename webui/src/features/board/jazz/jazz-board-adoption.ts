@@ -1,4 +1,5 @@
 import type { AdoptionDocument } from "../persist/local/adoption-documents"
+import {stableAdoptionTranscript,type AdoptionTranscript} from "../persist/local/adoption-transcript"
 import type { BoardContent } from "@/features/board/model"
 import type { NoteNodeData } from "../harness/convert/note-to-node"
 type CanvasPayload=Record<string,unknown>
@@ -14,6 +15,7 @@ export type JazzAdoptionCommand = {
   capturedSeq: number
   entities: Array<{ kind: "node" | "link"; payload: CanvasPayload }>
   documents?: AdoptionDocument[]
+  transcript?:AdoptionTranscript
   image?: AdoptionImage
   images?: AdoptionImage[]
 }
@@ -59,8 +61,8 @@ export type JazzBoardAdoptionDependencies = {
   hasExclusiveWriterFence: () => boolean
   withWriterFence: <T>(run: () => Promise<T>) => Promise<T>
   flushPersistence: () => Promise<void>
-  capture: () => Promise<{ content: BoardContent; seq: number; documents?: AdoptionDocument[] }>
-  current: () => Promise<{ content: BoardContent; seq: number; documents?: AdoptionDocument[] }>
+  capture: () => Promise<{ content: BoardContent; seq: number; documents?: AdoptionDocument[]; transcript?:AdoptionTranscript }>
+  current: () => Promise<{ content: BoardContent; seq: number; documents?: AdoptionDocument[]; transcript?:AdoptionTranscript }>
   requestId: () => string
   loadJournal: () => Promise<JazzAdoptionJournal | undefined>
   saveJournal: (journal: JazzAdoptionJournal) => Promise<void>
@@ -247,11 +249,11 @@ export async function adoptCapturedJazzBoard(deps: JazzBoardAdoptionDependencies
         const images=await serializeCapturedImages(finalCapture.content, deps.boardId)
         const documents=finalCapture.documents??[]
         const entities=jazzAdoptionPayload(finalCapture.content, deps.boardId, documents, images)
-        assertAdoptionSnapshotSize(entities,documents,images)
+        assertAdoptionSnapshotSize(entities,documents,images,false,finalCapture.transcript)
         const command: JazzAdoptionCommand = Object.freeze({
           boardId: deps.boardId, actorId: deps.actorId, title: deps.title.trim(),
           requestId: deps.requestId(), capturedSeq: finalCapture.seq,
-          entities, ...(documents.length?{documents}:{}), ...(images.length?{images}:{}),
+          entities, ...(documents.length?{documents}:{}), ...(images.length?{images}:{}),...(finalCapture.transcript?{transcript:finalCapture.transcript}:{}),
         })
         journal = { command, contentFingerprint: stableJson(finalCapture.content), state: "pending" }
         await deps.saveJournal(journal)
@@ -269,7 +271,8 @@ export async function adoptCapturedJazzBoard(deps: JazzBoardAdoptionDependencies
       const latest = await deps.current()
       const changed = {status:"blocked",reason:"newer-local-edits",message:"Local content changed after the confirmed capture. Keep this board local and reconcile before retrying."} as const
       if(latest.seq!==journal.command.capturedSeq||stableJson(latest.content)!==journal.contentFingerprint)return changed
-      if(stableJson(latest.documents??[])!==stableJson(journal.command.documents??[]))return changed
+      if(stableJson(latest.documents??[])!==stableJson(journal.command.documents??[])||
+        stableAdoptionTranscript(latest.transcript)!==stableAdoptionTranscript(journal.command.transcript))return changed
       const expectedImages=await serializeCapturedImages(latest.content,deps.boardId)
       const storedImages=adoptionCommandImages(journal.command)
       if(stableJson(expectedImages)!==stableJson(storedImages))return changed
@@ -315,13 +318,14 @@ export async function serializeCapturedImages(content:BoardContent,boardId:strin
 }
 
 /** Enforce the exact serialized snapshot limit before persisting a command. */
-export function assertAdoptionSnapshotSize(entities:JazzAdoptionCommand["entities"],documents:AdoptionDocument[]=[],images:readonly AdoptionImage[]=[],legacyImage=false){
+export function assertAdoptionSnapshotSize(entities:JazzAdoptionCommand["entities"],documents:AdoptionDocument[]=[],images:readonly AdoptionImage[]=[],legacyImage=false,transcript?:AdoptionTranscript){
   if(legacyImage&&(images.length!==1||documents.length>0))throw new Error("Invalid legacy image capture")
   const shape=legacyImage?{entities,image:images[0]}:
     images.length&&documents.length?{entities,documents,images}:
     images.length?{entities,images}:
     documents.length?{entities,documents}:entities
-  if(entities.length>500||new TextEncoder().encode(JSON.stringify(shape)).byteLength>2*1024*1024)
+  const full=transcript?{...(Array.isArray(shape)?{entities}:shape),transcript}:shape
+  if(entities.length>500||new TextEncoder().encode(JSON.stringify(full)).byteLength>2*1024*1024)
     throw new Error("This board exceeds the supported sync size. Your board is still local.")
 }
 
@@ -348,10 +352,11 @@ export async function reconcileCapturedJazzBoardTail(deps: JazzBoardReconcileDep
         const documents = capture.documents ?? []
         const sortedDocuments = documents.slice().sort((a, b) => a.id.localeCompare(b.id))
         if (stableCanonical(sortedDocuments) !== stableCanonical((deps.initial.documents ?? []).slice().sort((a, b) => a.id.localeCompare(b.id))) ||
-          stableCanonical(images) !== stableCanonical(adoptionCommandImages(deps.initial)))
+          stableCanonical(images) !== stableCanonical(adoptionCommandImages(deps.initial))||
+          stableAdoptionTranscript(capture.transcript)!==stableAdoptionTranscript(deps.initial.transcript))
           throw new Error("Asset-bearing adoption sidecars changed after the initial capture")
         const entities = jazzAdoptionPayload(capture.content, deps.boardId, documents, images)
-        assertAdoptionSnapshotSize(entities, documents, images, deps.initial.image !== undefined)
+        assertAdoptionSnapshotSize(entities, documents, images, deps.initial.image !== undefined,capture.transcript)
         validateProtectedAdoptionTail(deps.initial, deps.previous, entities)
         journal = { state: "pending", command: Object.freeze({ initial: structuredClone(deps.initial), previousCapturedSeq: deps.previousCapturedSeq, previous: structuredClone(deps.previous),
           capturedSeq: capture.seq, requestId: deps.requestId(), entities }) }
