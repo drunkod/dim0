@@ -140,6 +140,8 @@ import {wave119TranscriptAuthority} from "./helpers/wave119-transcript-authority
 import {wave120LocalFetchProof} from "./helpers/wave120-local-fetch-proof.mjs";
 import {wave120ThreeConversationAdoptionProof} from "./helpers/wave120-three-conversation-adoption-proof.mjs";
 import {wave120TranscriptAuthority} from "./helpers/wave120-transcript-authority.mjs";
+import {wave121LocalCodeProof} from "./helpers/wave121-local-code-proof.mjs";
+import {wave121FolderPdfAdoptionProof} from "./helpers/wave121-folder-pdf-adoption-proof.mjs";
 import {folderPairTripleProof} from "./helpers/wave116-folder-pair-triple-proof.mjs";
 import {wave111OcrReadinessProof} from "./helpers/wave111-ocr-readiness-proof.mjs";
 import {folderCaptionResizeProof} from "./helpers/wave111-folder-caption-resize-proof.mjs";
@@ -225,7 +227,8 @@ const wave98Triple=wave98All||process.argv.includes("--wave98-triple");
 const wave98Code=wave98All||process.argv.includes("--wave98-code-result");
 const wave98=wave98Triple||wave98Code;
 const wave120=process.argv.includes("--wave120-local-fetch-transcript-batch");
-const wave119=wave120||process.argv.includes("--wave119-two-conversation-adoption");
+const wave121=process.argv.includes("--wave121-local-code-folder-pdf");
+const wave119=wave121||wave120||process.argv.includes("--wave119-two-conversation-adoption");
 const wave118=wave119||process.argv.includes("--wave118-private-transcript-adoption");
 const wave117=wave118||process.argv.includes("--wave117-paged-pdf-adoption");
 const wave116=process.argv.includes("--wave116-local-pdf-folder-pair");
@@ -312,7 +315,7 @@ const hostname=typedAssistant?"localhost":"dim0-persistent.localhost",origin=(ty
 let legacyPort=await freePort();while([uiPort,backendPort,tlsPort].includes(legacyPort))legacyPort=await freePort();
 const legacyOrigin="http://127.0.0.1:"+legacyPort;
 const audit=wave110Audit||wave111||wave113||wave114||wave115||wave116||wave117?legacyAuthorityAudit({origin,legacyOrigin,phase:()=>stage,
-  ...(wave120?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-web","POST assistant-web","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads","POST assistant/threads"]}:wave117?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads","POST assistant/threads"]}:wave116?{requiredRoutes:["POST boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser","POST canvas/format","POST canvas/patch"]}:wave115?{requiredRoutes:["POST boards","GET canvas","GET assistant-web","POST assistant-web"]}:wave114?{requiredRoutes:["POST boards","GET canvas","POST canvas/format","POST canvas/patch"]}:wave113?{requiredRoutes:["POST boards","GET canvas","POST assistant/threads","GET assistant/threads","GET assistant-code","POST assistant-code"]}:wave111?{requiredRoutes:["POST boards","GET canvas","GET document-parser","POST document-parser","POST canvas/write-document","POST canvas/doc-search","POST canvas/delete","POST assistant/threads","GET assistant/threads","POST canvas/format","POST canvas/patch"]}:{})}):null;
+  ...(wave121?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-code","POST assistant-code","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads"]}:wave120?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-web","POST assistant-web","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads","POST assistant/threads"]}:wave117?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads","POST assistant/threads"]}:wave116?{requiredRoutes:["POST boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser","POST canvas/format","POST canvas/patch"]}:wave115?{requiredRoutes:["POST boards","GET canvas","GET assistant-web","POST assistant-web"]}:wave114?{requiredRoutes:["POST boards","GET canvas","POST canvas/format","POST canvas/patch"]}:wave113?{requiredRoutes:["POST boards","GET canvas","POST assistant/threads","GET assistant/threads","GET assistant-code","POST assistant-code"]}:wave111?{requiredRoutes:["POST boards","GET canvas","GET document-parser","POST document-parser","POST canvas/write-document","POST canvas/doc-search","POST canvas/delete","POST assistant/threads","GET assistant/threads","POST canvas/format","POST canvas/patch"]}:{})}):null;
 const host=new URL(origin).host,cert=join(root,"fixture-cert.pem"),key=join(root,"fixture-key.pem");
 execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN="+hostname,
   "-addext","subjectAltName=DNS:"+hostname,"-keyout",key,"-out",cert],{stdio:"ignore"});
@@ -346,7 +349,9 @@ if(wave110||wave111||wave113||wave114||wave115||wave116||wave117){
 delete env.SASH_AI_LOCAL_TAVILY_SEARCH;
 delete env.SASH_AI_LOCAL_TAVILY_FETCH;
 delete env.SASH_AI_LOCAL_MISTRAL_OCR;
-if(wave115||wave120){delete env.SASH_AI_MISTRAL_OCR_KEY;for(const key of ["LINKUP_API_KEY","TAVILY_API_KEY","PERPLEXITY_API_KEY","EXA_API_KEY"])delete env[key]}
+delete env.SASH_AI_LOCAL_DAYTONA_CODE;
+if(wave121)for(const key of Object.keys(env))if(/DAYTONA/i.test(key))delete env[key];
+if(wave115||wave120||wave121){delete env.SASH_AI_MISTRAL_OCR_KEY;for(const key of ["LINKUP_API_KEY","TAVILY_API_KEY","PERPLEXITY_API_KEY","EXA_API_KEY"])delete env[key]}
 Object.assign(env,{CI:"1",PATCHBOARD_PRIVATE_ROOT:storeRoot,PATCHBOARD_PRIVATE_DEV:typedAssistant?"1":"0",PATCHBOARD_PRIVATE_ORIGIN:origin,
   PATCHBOARD_PRIVATE_PORT:String(backendPort),PATCHBOARD_OAUTH_CI_RESTART:typedAssistant?"1":"0",PATCHBOARD_QA_TYPED_RECORD:typedAssistant?"1":"0",PATCHBOARD_QA_HTTPS_TEXT_TABLE:"0",PATCHBOARD_PERSISTENT_TEXT_CATALOG:"0",PATCHBOARD_PERSISTENT_FILTERED_SHARING:"0",PATCHBOARD_PERSISTENT_MCP_TABLE_CREATE:"0",PATCHBOARD_PERSISTENT_NATIVE_ROW_EDITING:"0",PATCHBOARD_ACC051_INFLIGHT_QA:"0",
   PATCHBOARD_PRIVATE_DIM0_ONLY:"1",VITE_DIM0_JAZZ_CANVAS:"1",VITE_DIM0_QA_NATIVE_SAVED_VIEW:"0",VITE_DIM0_QA_NATIVE_CATALOG_READONLY:"0",VITE_DIM0_PERSISTENT_TEXT_CATALOG:"1",VITE_DIM0_PERSISTENT_FILTERED_SHARING:"0",VITE_DIM0_PERSISTENT_NATIVE_ROW_EDITING:rowEditing?"1":"0",...(wave80Observation||wave81Activity||wave94Activity||wave99Activity||wave100Revoke?{VITE_SASHAI_MCP_OBSERVE:"1"}:{}),...(wave81Activity||wave94Activity||wave99Activity||wave100Revoke?{VITE_SASHAI_MCP_ACTIVITY:"1",PATCHBOARD_MCP_OBSERVE:"1"}:{}),DIM0_JAZZ_PUBLIC_HOST:hostname,APP_PORT:String(uiPort),NODE_EXTRA_CA_CERTS:cert});
@@ -401,7 +406,9 @@ function rawBackend(path,requestHost){
 async function startBackend(enabled=backendMode,sharing=sharingMode,mcp=mcpMode){
   backendMode=enabled;sharingMode=sharing;mcpMode=mcp;
   const profile={PATCHBOARD_PRIVATE_ROOT:storeRoot,PATCHBOARD_PERSISTENT_TEXT_CATALOG:enabled,PATCHBOARD_PERSISTENT_FILTERED_SHARING:sharing,PATCHBOARD_PERSISTENT_MCP_TABLE_CREATE:mcp,PATCHBOARD_PERSISTENT_NATIVE_ROW_EDITING:rowEditing&&enabled==="1"?"1":"0"};
-  backend=wave120
+  backend=wave121
+    ?launch(process.execPath,["--import","tsx","--import","./test/helpers/wave116-local-ocr-preload.mjs","test/helpers/wave121-code-private-demo.ts"],join(patchboard,"apps/server"),{...profile,DIM0_WAVE121_CODE_FIXTURE:"1",DIM0_WAVE116_LOCAL_OCR_FIXTURE:"1",SASH_AI_LOCAL_MISTRAL_OCR:"1",SASH_AI_MISTRAL_OCR_KEY:"synthetic-wave116-server",SASH_AI_LOCAL_DAYTONA_CODE:"1",DAYTONA_API_KEY:"synthetic-wave121-server",DAYTONA_API_URL:"https://daytona.fixture.invalid/api",DAYTONA_TARGET:"fixture"})
+    :wave120
     ?launch(process.execPath,["--import","tsx","--import","./test/helpers/wave120-web-ocr-preload.mjs","src/private-demo.ts"],join(patchboard,"apps/server"),{...profile,DIM0_WAVE120_WEB_FIXTURE:"1",DIM0_WAVE116_LOCAL_OCR_FIXTURE:"1",SASH_AI_LOCAL_MISTRAL_OCR:"1",SASH_AI_MISTRAL_OCR_KEY:"synthetic-wave116-server",SASH_AI_LOCAL_TAVILY_SEARCH:"1",SASH_AI_LOCAL_TAVILY_FETCH:"1",TAVILY_API_KEY:"synthetic-wave120-server"})
     :wave116||wave117
     ?launch(process.execPath,["--import","tsx","--import","./test/helpers/wave116-local-ocr-preload.mjs","src/private-demo.ts"],join(patchboard,"apps/server"),{...profile,DIM0_WAVE116_LOCAL_OCR_FIXTURE:"1",SASH_AI_LOCAL_MISTRAL_OCR:"1",SASH_AI_MISTRAL_OCR_KEY:"synthetic-wave116-server"})
@@ -1688,7 +1695,26 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave120){
+    if(wave121){
+      assert.ok(helium,"Wave121 requires installed Helium");
+      stage="Wave121 local Markdown and model continuity";
+      const local=await wave111LocalDocumentProof({owner,origin,save,markAction:audit.markAction,settingsProof:true});
+      stage="Wave121 local interpreter";
+      await wave121LocalCodeProof({owner,origin,save,markAction:audit.markAction,...local});
+      const runner=JSON.parse(await readFile(join(storeRoot,"wave121-code-runner.json"),"utf8"));
+      assert.equal(runner.executions,1);assert.deepEqual(runner.calls,["provider","create:python","run","destroy","dispose"]);
+      assert.equal(runner.result.stdout,"42\n");assert.equal(runner.liveProvider,false);
+      await save("wave121-code-runner-result",runner);
+      stage="Wave121 nested PDF adoption";
+      await wave121FolderPdfAdoptionProof({owner,viewer:await account("Wave121 independent Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner),markAction:audit.markAction});
+      stage="Wave121 strict authority audit";
+      const report=audit.report(),routes=report.transcriptCanonicalRequests;
+      assert.equal(routes["POST boards/adopt"],2);assert.equal(routes["POST boards/adopt/verify-capture"],1);
+      assert.equal(routes["POST assistant/threads"],undefined);assert.equal(routes["POST assistant/threads/mutate"],undefined);
+      assert.equal(report.canonicalBrowserRequests["POST assistant-code"],1);
+      await save("wave121-authority-result",{...report,legacyCutoverPassed:report.unexpected.length===0});
+      audit.assertClean();console.log("WAVE121_AUTHORITY_PASS");
+    }else if(wave120){
       assert.ok(helium,"Wave120 requires installed Helium");
       stage="Wave120 local Markdown and model continuity";
       const local=await wave111LocalDocumentProof({owner,origin,save,markAction:audit.markAction,settingsProof:true});

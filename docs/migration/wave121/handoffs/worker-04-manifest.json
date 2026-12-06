@@ -1,0 +1,14 @@
+{
+  "task_id": "wave121-04",
+  "base_revision": "99434f40cffc1c8677c36b1bf4eb376fa8b11ade",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave121-local-code-route.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "50eb5e44b352c9f88f82b08dd7c94f70495f640cad1068fc28cf42257977360f",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

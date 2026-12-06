@@ -80,7 +80,8 @@ export interface CodeInterpreterOutput {
   status: "success" | "error" | "timeout"
   stdout: string
   stderr: string
-  durationMs: number
+  /** The local engine does not expose provider duration. */
+  durationMs?: number
 }
 
 export interface CreateNoteOutput {

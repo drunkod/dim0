@@ -1,0 +1,95 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { createJazz, sqlite } from "jazz-tools/backend";
+import { app } from "@patchboard/jazz-schema";
+import permissions from "@patchboard/jazz-schema/private.permissions.json" with { type: "json" };
+import { adoptCapturedBoard, BoardAdoptionConflict, prepareBoardAdoptionSnapshot } from "../src/board-adoption.ts";
+import { searchCanvasDocuments,writeCanvasDocument } from "../src/canvas-document.ts";
+import { reconcileBoardAdoptionTail,verifyAdoptedDocumentCapture } from "../src/board-adoption-reconcile.ts";
+import { readCanvasAsset } from "../src/canvas-assets.ts";
+import { CanvasConflict, CanvasInvalid, CanvasPermissionDenied, listCanvasEntities, updateCanvasEntity } from "../src/canvas-entity-service.ts";
+
+process.env.JAZZ_APP_DIR = new URL("../../../packages/jazz-schema", import.meta.url).pathname;
+const uid = () => randomUUID();
+const note = (boardId, id, patch = {}) => ({
+  id, type: "note", version: 44, graphUid: boardId,
+  label: { markdown: id }, content: { markdown: "body" },
+  properties: { nodePosition: { type: "position", position: { x: 2, y: 3 } } },
+  style: { type: "rectangle" }, ...patch,
+});
+
+
+test("Wave121 immutable folder PDF capture is atomic, replayable and receipt-bound",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"wave121-folder-pdf-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  let server=await open();
+  const boardId=uid(),actorId=uid(),viewerId=uid(),docId=uid(),ordinary=uid(),outer=uid(),inner=uid(),title="Nested scanned evidence.pdf",passage="The amber lighthouse is ready.";
+  const documents=[{id:docId,title,pages:2,chunks:[{index:0,text:"PAGE ONE DECOY",page:1},{index:1,text:passage,page:2}]}];
+  const entities=[
+    note(boardId,outer,{style:{type:"folder"}}),
+    note(boardId,inner,{parentId:outer,style:{type:"folder"}}),
+    note(boardId,ordinary,{parentId:inner}),
+    note(boardId,docId,{type:"document",parentId:inner,label:{markdown:title},properties:{nodePosition:{type:"position",position:{x:2,y:3}},status:{type:"keyword",value:"completed"}}})
+  ].map(payload=>({kind:"node",payload}));
+  const input={boardId,actorId,title:"Nested PDF board",requestId:"adopt-folder-pdf",capturedSeq:5,entities,documents};
+  const patch=(id,change)=>entities.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...change}}:row);
+  const rows=()=>listCanvasEntities(server.db,boardId,actorId);
+  const read=()=>server.db.one(app.canvasDocumentTexts.where({id:docId}));
+  try{
+    for(const bad of [
+      {...input,entities:patch(docId,{parentId:uid()})},
+      {...input,entities:patch(inner,{parentId:ordinary})},
+      {...input,entities:patch(outer,{parentId:inner})},
+      {...input,entities:patch(docId,{sheetParentId:ordinary})},
+      {...input,entities:patch(docId,{label:{markdown:"wrong.pdf"}})},
+      {...input,entities:entities.slice(1)},
+      {...input,documents:[{...documents[0],chunks:[{index:0,text:passage,page:3}]}]},
+    ])await assert.rejects(()=>adoptCapturedBoard(server.db,bad),CanvasInvalid);
+    assert.equal(await server.db.one(app.boards.where({id:boardId})),null);
+    assert.equal((await server.db.all(app.canvasEntities.where({boardId}))).length,0);
+    assert.equal((await server.db.all(app.canvasDocumentTexts.where({boardId}))).length,0);
+    assert.equal(await server.db.one(app.boardAdoptionReceipts.where({id:boardId})),null);
+    const receipt=await adoptCapturedBoard(server.db,input);assert.equal(receipt.entityCount,4);
+    const original=await read(),before=await rows();
+    assert.equal(original.pages,2);assert.equal(original.version,1);assert.deepEqual(original.chunks,documents[0].chunks);
+    assert.deepEqual(before.find(row=>row.id===docId).payload.parentId,inner);
+    assert.equal(before.find(row=>row.id===inner).payload.parentId,outer);
+    assert.equal(before.find(row=>row.id===ordinary).payload.parentId,inner);
+    assert.ok(before.every(row=>row.version===1));
+    assert.deepEqual(await verifyAdoptedDocumentCapture(server.db,input),{boardId,verified:true,documentCount:1});
+    await server.db.insert(app.boardMembers,{boardId,userId:viewerId,role:"viewer"},{id:uid()}).wait({tier:"global"});
+    const hit=await searchCanvasDocuments(server.db,boardId,viewerId,{query:"lighthouse"});
+    assert.deepEqual(hit,{results:[{chunkId:docId+"#1",docId,docTitle:title,text:passage,page:2,documentVersion:1,entityVersion:1}]});
+    await server.close();server=await open();
+    assert.deepEqual(await adoptCapturedBoard(server.db,input),{...receipt,replayed:true});
+    assert.deepEqual(await rows(),before);assert.deepEqual(await read(),original);
+    const previous=before.map(({kind,version,payload})=>({kind,version,payload}));
+    const tail={initial:input,previousCapturedSeq:5,previous,capturedSeq:6,requestId:"unchanged-folder-pdf-tail",entities};
+    for(const changed of [patch(docId,{parentId:outer}),patch(ordinary,{content:{markdown:"changed"}}),patch(inner,{label:{markdown:"changed"}})]){
+      await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...tail,entities:changed}),CanvasInvalid);
+    }
+    const changedChunks=[documents[0].chunks[0],{...documents[0].chunks[1],text:"Independent stale document"}];
+    await server.db.update(app.canvasDocumentTexts,docId,{chunks:changedChunks}).wait({tier:"global"});
+    await assert.rejects(()=>verifyAdoptedDocumentCapture(server.db,input),CanvasConflict);
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,tail),CanvasConflict);
+    assert.deepEqual((await read()).chunks,changedChunks);
+    await server.db.update(app.canvasDocumentTexts,docId,{chunks:original.chunks}).wait({tier:"global"});
+    const row=before.find(r=>r.id===docId);
+    await server.db.update(app.canvasEntities,docId,{payload:{...row.payload,parentId:outer,version:2},version:2}).wait({tier:"global"});
+    await assert.rejects(()=>verifyAdoptedDocumentCapture(server.db,input),CanvasConflict);
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,tail),CanvasConflict);
+    assert.equal((await server.db.all(app.canvasBatchReceipts.where({boardId}))).length,0);
+    assert.equal((await rows()).find(r=>r.id===docId).payload.parentId,outer);
+    await server.db.update(app.canvasEntities,docId,{payload:row.payload,version:1}).wait({tier:"global"});
+    const reconciled=await reconcileBoardAdoptionTail(server.db,tail);assert.equal(reconciled.capturedSeq,6);
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,tail),{...reconciled,replayed:true});
+    assert.deepEqual(await rows(),before);assert.deepEqual(await read(),original);
+    assert.deepEqual(await searchCanvasDocuments(server.db,boardId,viewerId,{query:"lighthouse"}),hit);
+    assert.deepEqual(await verifyAdoptedDocumentCapture(server.db,input),{boardId,verified:true,documentCount:1});
+    console.log("WAVE121_FOLDER_PDF_ADOPTION_PASS",JSON.stringify({nestedParent:true,exactReplay:true,stalePageRejected:true,staleParentRejected:true,zeroMalformedWrites:true,sequenceOnly:true,page:2}));
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
+});

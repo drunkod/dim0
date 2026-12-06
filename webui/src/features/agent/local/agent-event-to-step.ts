@@ -88,6 +88,17 @@ const toOutput = (name: string, args: unknown, result: unknown, boardId: string)
     const ann = toUrlAnnotation(result)
     return ann ? { type: "web_search", answer: "", searchResults: [ann] } : JSON.stringify(result)
   }
+  if (name === "code_interpreter" && typeof field(result, "ok") === "boolean") {
+    const ok = field(result, "ok") === true
+    const stderr = asStr(field(result, "stderr")) ?? ""
+    const error = asStr(field(result, "error")) ?? ""
+    return {
+      type: "code_interpreter",
+      status: ok ? "success" : error === "Code execution exceeded its time limit" ? "timeout" : "error",
+      stdout: asStr(field(result, "stdout")) ?? "",
+      stderr: stderr || error,
+    }
+  }
   if (name === "doc_search") {
     // Result: { results: [{ chunkId, docId, docTitle, text }] } → structured
     // references the answer's document Sources view reads (keyed by docId).

@@ -1,0 +1,35 @@
+{
+  "task_id": "wave121-07",
+  "base_revision": "99434f40cffc1c8677c36b1bf4eb376fa8b11ade",
+  "files": [
+    {
+      "path": "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts",
+      "operation": "replace",
+      "baseline_sha256": "0ecad67909cfc9480b70dd25136fec8d7a74d18894c5f8c61dd9763d12c72849",
+      "expected_sha256": "e011bd9e6a1b10db740e26a17390146bb3d0841493a8717224e96e93e074c115",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-board-adoption.ts",
+      "operation": "replace",
+      "baseline_sha256": "0f04976dd92a4c8f716864f92d8e5ae6cc8184448f93f4bc939663fd769281f8",
+      "expected_sha256": "18da01e7449bcd81b537affaa096a92d84a520979aad8a4a9c1c7344387f77ee",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/promote-local-jazz-board.ts",
+      "operation": "replace",
+      "baseline_sha256": "cb9c1506532209d4003837a5ccbf949186a8ddfee62ca1cad17a9c50c64a047d",
+      "expected_sha256": "3f4f417379280900f897682f1f3d98aba68dc9dcc645437bd8e2dfec84d847a2",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/src/board-adoption.ts",
+      "operation": "replace",
+      "baseline_sha256": "860bc6f81fd610177e5f12b598c4371b854042833b1c33c969e0849b0fd5844d",
+      "expected_sha256": "8ef3878bd6e133c6ed7d712237ad2c7e3933b1a65672ae72137d9e38be96b676",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

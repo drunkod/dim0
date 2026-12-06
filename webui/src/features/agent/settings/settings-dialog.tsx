@@ -60,7 +60,7 @@ export function SettingsDialog({ trigger }: { trigger: React.ReactNode }) {
   const [section, setSection] = useState<SectionId>("general")
   const localJazz = useJazzLocalAgentMode()
   const catalog = useModelCatalog()
-  const { deviceResolutions,deviceRelayAvailable,devicePdfRelayAvailable,deviceFetchRelayAvailable } = useListAvailableServices()
+  const { deviceResolutions,deviceRelayAvailable,devicePdfRelayAvailable,deviceFetchRelayAvailable,deviceCodeRelayAvailable } = useListAvailableServices()
   const signedIn = useIsSignedIn() && !localJazz
   const byok = useByokStore()
   const resolutions = deviceResolutions ?? resolveAllServices(
@@ -88,7 +88,7 @@ export function SettingsDialog({ trigger }: { trigger: React.ReactNode }) {
             {section === "general" && <GeneralPane onNavigate={setSection} localJazz={localJazz} catalog={catalog} resolutions={resolutions} />}
             {section === "models" && <ProvidersPane />}
             {section === "search" && <SearchPane signedIn={signedIn} deviceRelayAvailable={deviceRelayAvailable} deviceFetchRelayAvailable={deviceFetchRelayAvailable} />}
-            {section === "code" && <CodePane signedIn={signedIn} />}
+            {section === "code" && <CodePane signedIn={signedIn} deviceCodeRelayAvailable={deviceCodeRelayAvailable} />}
             {section === "documents" && <DocumentsPane signedIn={signedIn} devicePdfRelayAvailable={devicePdfRelayAvailable} />}
           </div>
         </div>
@@ -366,16 +366,16 @@ function SearchPane({ signedIn,deviceRelayAvailable,deviceFetchRelayAvailable }:
 }
 
 
-function CodePane({ signedIn }: { signedIn: boolean }) {
+function CodePane({ signedIn,deviceCodeRelayAvailable }: { signedIn: boolean;deviceCodeRelayAvailable:boolean }) {
   const localJazz = useJazzLocalAgentMode()
   const savedKey = useByokStore((s) => s.codeKey)
   const setCode = useByokStore((s) => s.setCode)
   const [key, setKey] = useState(savedKey)
-  const usable = !localJazz && resolveService("code", agentResolveContext({ signedIn, code: savedKey.trim() || null })).mode !== "off"
+  const usable = localJazz ? deviceCodeRelayAvailable : resolveService("code", agentResolveContext({ signedIn, code: savedKey.trim() || null })).mode !== "off"
 
   return (
     <div>
-      <PaneTitle title="Code interpreter" hint={localJazz ? "Code interpreter is unavailable on device-only boards. No supported sandbox transport is bound to this board. Saved keys remain available to other modes." : "Runs in a Daytona sandbox. Add your Daytona key to run on your own account (relayed, never stored)."} />
+      <PaneTitle title="Code interpreter" hint={localJazz ? (deviceCodeRelayAvailable ? "Server-configured Daytona is available for this account. Code runs in the isolated sandbox; your saved personal key is not sent by the browser." : "Code interpreter is unavailable on this device. It needs an online, explicitly configured server sandbox for this account. Saved keys alone do not enable it.") : "Runs in a Daytona sandbox. Add your Daytona key to run on your own account (relayed, never stored)."} />
       <TrustToolRow
         tool="code_interpreter"
         title="Always allow running code"
