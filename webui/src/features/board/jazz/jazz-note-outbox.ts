@@ -55,9 +55,15 @@ function folderPatchKind(patch:JazzNotePatch):FolderDraftKind|null{
 function compatibleFolderKinds(a:FolderDraftKind|null,b:FolderDraftKind|null):boolean{
   return a!==null&&b!==null&&a!==b&&((a!=="title"&&b!=="title")||a==="position"||b==="position"||a==="size"||b==="size")
 }
+/** A triple is exactly one text field (body OR caption), one move and one
+ * resize. A caption/body pair or duplicate field is never a folder triple. */
+function validFolderTripleKinds(kinds:readonly (FolderDraftKind|null)[]):boolean{
+  return kinds.length===3&&kinds.includes("position")&&kinds.includes("size")&&
+    (kinds.includes("title")||kinds.includes("body"))
+}
 export function validFolderGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
   const kind=folderPatchKind(entry.patch)
-  return kind!==null&&(kind!=="title"||entry.mixedThird===undefined)&&typeof entry.geometryParentId==="string"&&!!entry.geometryParentId&&entry.geometryParentId.length<=256&&
+  return kind!==null&&typeof entry.geometryParentId==="string"&&!!entry.geometryParentId&&entry.geometryParentId.length<=256&&
     entry.geometryParentId!==entry.entityId&&boundDraftIdentity(entry,entry.entityId,entry.expectedVersion,entry)&&
     (entry.geometryStale===undefined||entry.geometryStale===true&&entry.state==="conflict")&&
     entry.boundPosition===undefined&&entry.boundSize===undefined&&(kind==="body"?entry.boundBody===true:entry.boundBody===undefined)&&
@@ -195,9 +201,9 @@ export function validBoundSizeDraft(entry:JazzNoteOutboxRecord):boolean{
 export function validBoundGeometryDraft(entry:JazzNoteOutboxRecord):boolean{
   return validBoundPositionDraft(entry)||validBoundSizeDraft(entry)
 }
-/** Accept exactly one original unreviewed standalone folder save as
- * predecessor of a compatible caption/geometry, body/geometry or move/resize pair, from the
- * unchanged downloaded base. Exact predecessor CAS is transactional. */
+/** Admit one compatible successor from the unchanged downloaded base.
+ * A pair may append the missing field of a body/geometry or caption/geometry
+ * triple, never another text field. Exact predecessor CAS is transactional. */
 export function canAppendFolderGeometry(scope:JazzNoteOutboxScope,entityId:string,baseVersion:number,parentId:string,
   rows:readonly JazzNoteOutboxRecord[],kind:FolderDraftKind):boolean{
   const row=rows[0]
@@ -206,7 +212,7 @@ export function canAppendFolderGeometry(scope:JazzNoteOutboxScope,entityId:strin
       !boundDraftIdentity(scope,entityId,entry.expectedVersion,entry)))return false
   if(rows.length===1)return row.mixedAfter===undefined&&validFolderGeometryDraft(row)&&
     compatibleFolderKinds(folderPatchKind(row.patch),kind)
-  return rows.length===2&&kind!=="title"&&validFolderGeometryPair(scope,rows)&&rows.every(entry=>folderPatchKind(entry.patch)!==kind&&folderPatchKind(entry.patch)!=="title")
+  return rows.length===2&&validFolderGeometryPair(scope,rows)&&validFolderTripleKinds([...rows.map(entry=>folderPatchKind(entry.patch)),kind])
 }
 function validFolderGeometryPair(scope:JazzNoteOutboxScope,rows:readonly JazzNoteOutboxRecord[]):boolean{
   if(rows.length!==2)return false
@@ -227,17 +233,20 @@ function validFolderGeometrySequence(scope:JazzNoteOutboxScope,rows:readonly Jaz
   if(validFolderGeometryPair(scope,rows))return true
   if(rows.length!==2&&rows.length!==3)return false
   const head=rows[0],last=rows[rows.length-1],prev=rows[rows.length-2]
-  if(rows.some(row=>folderPatchKind(row.patch)==="title")||last.mixedThird!==true||last.mixedSize!==true||last.mixedAfter!==prev.requestId||
+  if(last.mixedThird!==true||last.mixedSize!==true||last.mixedAfter!==prev.requestId||
     !rows.every((row,i)=>validFolderGeometryDraft(row)&&row.geometryParentId===head.geometryParentId&&
       boundDraftIdentity(scope,head.entityId,head.expectedVersion+i,row)&&isReviewedDraft(row)===isReviewedDraft(head))||
     new Set(rows.map(row=>row.requestId)).size!==rows.length||
     isReviewedDraft(head)&&new Set(rows.map(row=>row.reviewedFrom)).size!==rows.length||
     rows.some(row=>row.reviewedFrom!==undefined&&rows.some(other=>other.requestId===row.reviewedFrom))||
     new Set(rows.map(row=>folderPatchKind(row.patch))).size!==rows.length)return false
-  if(rows.length===3)return validFolderGeometryPair(scope,rows.slice(0,2))
-  // For a two-entry suffix the preceding (acknowledged) operation had the
-  // unique missing kind. mixedSize on the head records that prefix exactly.
-  return head.mixedThird===undefined&&head.mixedAfter!==undefined&&head.mixedAfter!==last.requestId&&
+  const kinds=rows.map(row=>folderPatchKind(row.patch))
+  if(rows.length===3)return validFolderTripleKinds(kinds)&&validFolderGeometryPair(scope,rows.slice(0,2))
+  // For an acknowledged-prefix suffix, retain the original predecessor
+  // link and size provenance. Both remaining fields must be compatible;
+  // never infer that a caption and body may belong to one triple.
+  return compatibleFolderKinds(kinds[0],kinds[1])&&head.mixedThird===undefined&&
+    head.mixedAfter!==undefined&&head.mixedAfter!==last.requestId&&
     (head.mixedSize===true)===("size" in head.patch||!("size" in last.patch))
 }
 /** Exactly one text/geometry pair or one move and one resize. Only the successor

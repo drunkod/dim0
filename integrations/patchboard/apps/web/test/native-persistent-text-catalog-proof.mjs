@@ -138,6 +138,7 @@ import {wave110TradingProof} from "./helpers/wave110-trading-proof.mjs";
 import {folderBodyMoveProof} from "./helpers/wave103-folder-body-move-proof.mjs";
 import {folderBodyResizeProof} from "./helpers/wave104-folder-body-resize-proof.mjs";
 import {folderTripleProof} from "./helpers/wave105-folder-triple-proof.mjs";
+import {folderCaptionTripleProof} from "./helpers/wave114-folder-caption-triple-proof.mjs";
 import {threeConnectorProof} from "./helpers/wave105-three-connector-proof.mjs";
 import {nestedMoveAdoptionProof} from "./helpers/wave106-nested-move-proof.mjs";
 import {folderAccessRecoveryProof} from "./helpers/wave106-access-recovery-proof.mjs";
@@ -213,6 +214,7 @@ const wave98All=process.argv.includes("--wave98-closeout");
 const wave98Triple=wave98All||process.argv.includes("--wave98-triple");
 const wave98Code=wave98All||process.argv.includes("--wave98-code-result");
 const wave98=wave98Triple||wave98Code;
+const wave114=process.argv.includes("--wave114-folder-caption-triple");
 const wave113=process.argv.includes("--wave113-closeout");
 const wave112=process.argv.includes("--wave112-closeout");
 const wave112Observe=process.argv.includes("--wave112-observe-local");
@@ -264,7 +266,7 @@ const wave99Adoption=wave99All||process.argv.includes("--wave99-move-body");
 const wave99Recovery=wave99All||process.argv.includes("--wave99-cross-note");
 const wave99Activity=wave99All||process.argv.includes("--wave99-overlap");
 const wave99=wave99Adoption||wave99Recovery||wave99Activity;
-const wave89Continuity=wave113||wave111||wave110||wave109||wave108||wave107||wave106||wave105||wave104||wave103||wave102||wave101||wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
+const wave89Continuity=wave114||wave113||wave111||wave110||wave109||wave108||wave107||wave106||wave105||wave104||wave103||wave102||wave101||wave99||wave98||wave97||wave96Body||process.argv.includes("--wave89-local-continuity")||wave90AccountSwitch||wave90DowngradeGeometry||wave91IndependentAdoption||wave92MixedSequence||wave93||wave94||wave95;
 const wave67Billing=process.argv.includes("--wave67-billing");
 const wave72QuotaToolbar=process.argv.includes("--wave72-quota-toolbar");
 const wave68Reauth=process.argv.includes("--wave68-reauth");
@@ -293,8 +295,8 @@ let tlsPort=await freePort();while([uiPort,backendPort].includes(tlsPort))tlsPor
 const hostname=typedAssistant?"localhost":"dim0-persistent.localhost",origin=(typedAssistant?"http://":"https://")+hostname+":"+tlsPort;
 let legacyPort=await freePort();while([uiPort,backendPort,tlsPort].includes(legacyPort))legacyPort=await freePort();
 const legacyOrigin="http://127.0.0.1:"+legacyPort;
-const audit=wave110Audit||wave111||wave113?legacyAuthorityAudit({origin,legacyOrigin,phase:()=>stage,
-  ...(wave113?{requiredRoutes:["POST boards","GET canvas","POST assistant/threads","GET assistant/threads","GET assistant-code","POST assistant-code"]}:wave111?{requiredRoutes:["POST boards","GET canvas","GET document-parser","POST document-parser","POST canvas/write-document","POST canvas/doc-search","POST canvas/delete","POST assistant/threads","GET assistant/threads","POST canvas/format","POST canvas/patch"]}:{})}):null;
+const audit=wave110Audit||wave111||wave113||wave114?legacyAuthorityAudit({origin,legacyOrigin,phase:()=>stage,
+  ...(wave114?{requiredRoutes:["POST boards","GET canvas","POST canvas/format","POST canvas/patch"]}:wave113?{requiredRoutes:["POST boards","GET canvas","POST assistant/threads","GET assistant/threads","GET assistant-code","POST assistant-code"]}:wave111?{requiredRoutes:["POST boards","GET canvas","GET document-parser","POST document-parser","POST canvas/write-document","POST canvas/doc-search","POST canvas/delete","POST assistant/threads","GET assistant/threads","POST canvas/format","POST canvas/patch"]}:{})}):null;
 const host=new URL(origin).host,cert=join(root,"fixture-cert.pem"),key=join(root,"fixture-key.pem");
 execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN="+hostname,
   "-addext","subjectAltName=DNS:"+hostname,"-keyout",key,"-out",cert],{stdio:"ignore"});
@@ -319,9 +321,9 @@ const proxy=(req,res)=>{
 const tls=typedAssistant?createHttpServer(proxy):createHttpsServer({key:await readFile(key),cert:await readFile(cert)},proxy);
 await new Promise((yes,no)=>tls.once("error",no).listen(tlsPort,"127.0.0.1",yes));
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^(PATCHBOARD_|DIM0_|BETTER_AUTH_|VITE_|JAZZ_|DATABASE_URL$|APP_PORT$|PORT$|STRIPE_|APP_BASE_URL$)/.test(k)));
-if(wave110||wave111||wave113){
+if(wave110||wave111||wave113||wave114){
   for(const key of Object.keys(env))if(/^(POSTGRES|PGHOST$|PGPORT$|PGDATABASE$|PGUSER$|PGPASSWORD$|QDRANT|REDIS|SASH_AI_FINANCE_PROVIDER$)/.test(key))delete env[key];
-  if(wave110Audit||wave111||wave113)env.VITE_API_URL=legacyOrigin;
+  if(wave110Audit||wave111||wave113||wave114)env.VITE_API_URL=legacyOrigin;
   if(wave111||wave113)delete env.SASH_AI_MISTRAL_OCR_KEY;
   if(wave113)for(const key of Object.keys(env))if(/DAYTONA/i.test(key))delete env[key];
 }
@@ -1653,7 +1655,18 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave113){
+    if(wave114){
+      assert.ok(helium,"Wave114 requires installed Helium");
+      stage="Wave114 installed folder caption triple";
+      await navigateStyled(owner.page,origin+"/boards");
+      const boardTitle="Wave114 folder caption triple";
+      const created=await api(owner.page,"boards",{title:boardTitle});assert.equal(created.status,201);
+      owner.offlineCdp=undefined;
+      await folderCaptionTripleProof({owner,editor:await account("Wave114 geometry Editor"),viewer:await account("Wave114 geometry Viewer"),board:created.body.board_id,boardTitle,origin,api,authorize,connect,success,save,evidence,restartOwner:offline=>restartOwnerProfile(owner,offline)});
+      stage="Wave114 strict authority audit";
+      const report=audit.report();await save("wave114-folder-authority-result",{...report,legacyCutoverPassed:report.unexpected.length===0});
+      audit.assertClean();console.log("WAVE114_FOLDER_AUTHORITY_PASS");
+    }else if(wave113){
       assert.ok(helium,"Wave113 requires installed Helium");
       stage="Wave113 supported synced code interpreter";
       await nativeCodeProof({owner,board,origin,api,save,evidence,diagnostics});

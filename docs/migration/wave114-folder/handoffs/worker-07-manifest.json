@@ -1,0 +1,14 @@
+{
+  "task_id": "wave114-07",
+  "base_revision": "061f8320d40da729c05d5737870699da87ac7798",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-folder-caption-triple-provenance.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "ce31ac3119a80914c38ef664089ba7ea6c43c99ac450d8446ed35a9fc11feb7a",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -1,0 +1,399 @@
+{
+  "base": "061f8320d40da729c05d5737870699da87ac7798",
+  "folder": {
+    "boardId": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+    "folder": "6a686823-38af-423e-a9f2-6b0d3ceb0c67",
+    "noteId": "90a90835-903d-46e2-8320-02c236ae5e78",
+    "sibling": "d4f33a9e-c09b-4d94-b182-fe6e4e1be47d",
+    "rows": [
+      {
+        "id": "[\"b541396b-9bb3-41e4-a150-e8de42525fff\",\"01a24953-ea7e-7962-b45a-023df1aa9ada\",\"90a90835-903d-46e2-8320-02c236ae5e78\",\"e7df4a41-2dd7-498c-910b-716cb5c9626e\"]",
+        "accountBoard": "[\"b541396b-9bb3-41e4-a150-e8de42525fff\",\"01a24953-ea7e-7962-b45a-023df1aa9ada\"]",
+        "accountId": "b541396b-9bb3-41e4-a150-e8de42525fff",
+        "subjectId": "9eb926c0-f841-447d-830e-58a0df2cba3d",
+        "geometryParentId": "6a686823-38af-423e-a9f2-6b0d3ceb0c67",
+        "boardId": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+        "entityId": "90a90835-903d-46e2-8320-02c236ae5e78",
+        "expectedVersion": 1,
+        "requestId": "e7df4a41-2dd7-498c-910b-716cb5c9626e",
+        "patch": {
+          "position": {
+            "x": 140,
+            "y": 160
+          }
+        },
+        "state": "pending",
+        "createdAt": 1796526576795
+      },
+      {
+        "id": "[\"b541396b-9bb3-41e4-a150-e8de42525fff\",\"01a24953-ea7e-7962-b45a-023df1aa9ada\",\"90a90835-903d-46e2-8320-02c236ae5e78\",\"83f3a84d-f539-4241-b36a-451ded718e41\"]",
+        "accountBoard": "[\"b541396b-9bb3-41e4-a150-e8de42525fff\",\"01a24953-ea7e-7962-b45a-023df1aa9ada\"]",
+        "accountId": "b541396b-9bb3-41e4-a150-e8de42525fff",
+        "subjectId": "9eb926c0-f841-447d-830e-58a0df2cba3d",
+        "geometryParentId": "6a686823-38af-423e-a9f2-6b0d3ceb0c67",
+        "mixedAfter": "e7df4a41-2dd7-498c-910b-716cb5c9626e",
+        "mixedSize": true,
+        "boardId": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+        "entityId": "90a90835-903d-46e2-8320-02c236ae5e78",
+        "expectedVersion": 2,
+        "requestId": "83f3a84d-f539-4241-b36a-451ded718e41",
+        "patch": {
+          "size": {
+            "width": 480,
+            "height": 240
+          }
+        },
+        "state": "pending",
+        "createdAt": 1796526576928
+      },
+      {
+        "id": "[\"b541396b-9bb3-41e4-a150-e8de42525fff\",\"01a24953-ea7e-7962-b45a-023df1aa9ada\",\"90a90835-903d-46e2-8320-02c236ae5e78\",\"f5ce111d-3a73-471f-8614-f38718afb125\"]",
+        "accountBoard": "[\"b541396b-9bb3-41e4-a150-e8de42525fff\",\"01a24953-ea7e-7962-b45a-023df1aa9ada\"]",
+        "accountId": "b541396b-9bb3-41e4-a150-e8de42525fff",
+        "subjectId": "9eb926c0-f841-447d-830e-58a0df2cba3d",
+        "geometryParentId": "6a686823-38af-423e-a9f2-6b0d3ceb0c67",
+        "mixedAfter": "83f3a84d-f539-4241-b36a-451ded718e41",
+        "mixedSize": true,
+        "mixedThird": true,
+        "boardId": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+        "entityId": "90a90835-903d-46e2-8320-02c236ae5e78",
+        "expectedVersion": 3,
+        "requestId": "f5ce111d-3a73-471f-8614-f38718afb125",
+        "patch": {
+          "label_markdown": "Wave114 saved nested caption"
+        },
+        "state": "pending",
+        "createdAt": 1796526577062
+      }
+    ],
+    "trace": [
+      {
+        "path": "/patchboard-private/api/canvas/format",
+        "input": {
+          "board_id": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+          "entity_id": "90a90835-903d-46e2-8320-02c236ae5e78",
+          "expected_version": 1,
+          "request_id": "e7df4a41-2dd7-498c-910b-716cb5c9626e",
+          "patch": {
+            "position": {
+              "x": 140,
+              "y": 160
+            }
+          }
+        },
+        "account": "b541396b-9bb3-41e4-a150-e8de42525fff"
+      },
+      {
+        "path": "/patchboard-private/api/canvas/format",
+        "input": {
+          "board_id": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+          "entity_id": "90a90835-903d-46e2-8320-02c236ae5e78",
+          "expected_version": 2,
+          "request_id": "83f3a84d-f539-4241-b36a-451ded718e41",
+          "patch": {
+            "size": {
+              "width": 480,
+              "height": 240
+            }
+          }
+        },
+        "account": "b541396b-9bb3-41e4-a150-e8de42525fff"
+      },
+      {
+        "path": "/patchboard-private/api/canvas/format",
+        "input": {
+          "board_id": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+          "entity_id": "90a90835-903d-46e2-8320-02c236ae5e78",
+          "expected_version": 2,
+          "request_id": "83f3a84d-f539-4241-b36a-451ded718e41",
+          "patch": {
+            "size": {
+              "width": 480,
+              "height": 240
+            }
+          }
+        },
+        "account": "b541396b-9bb3-41e4-a150-e8de42525fff"
+      },
+      {
+        "path": "/patchboard-private/api/canvas/patch",
+        "input": {
+          "board_id": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+          "entity_id": "90a90835-903d-46e2-8320-02c236ae5e78",
+          "expected_version": 3,
+          "request_id": "f5ce111d-3a73-471f-8614-f38718afb125",
+          "field_patch": {
+            "label_markdown": "Wave114 saved nested caption"
+          }
+        },
+        "account": "b541396b-9bb3-41e4-a150-e8de42525fff"
+      },
+      {
+        "path": "/patchboard-private/api/canvas/patch",
+        "input": {
+          "board_id": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+          "entity_id": "90a90835-903d-46e2-8320-02c236ae5e78",
+          "expected_version": 4,
+          "request_id": "25a5bb39-2d14-43f2-9161-a46e821dd693",
+          "field_patch": {
+            "label_markdown": "Wave114 saved nested caption"
+          }
+        },
+        "account": "b541396b-9bb3-41e4-a150-e8de42525fff"
+      },
+      {
+        "path": "/patchboard-private/api/canvas/patch",
+        "input": {
+          "board_id": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+          "entity_id": "90a90835-903d-46e2-8320-02c236ae5e78",
+          "expected_version": 4,
+          "request_id": "25a5bb39-2d14-43f2-9161-a46e821dd693",
+          "field_patch": {
+            "label_markdown": "Wave114 saved nested caption"
+          }
+        },
+        "account": "b541396b-9bb3-41e4-a150-e8de42525fff"
+      }
+    ],
+    "moveReceipt": {
+      "receiptId": "3aaa46c8-8d22-5932-be47-dc00acb08a84",
+      "entities": [
+        {
+          "id": "90a90835-903d-46e2-8320-02c236ae5e78",
+          "version": 2,
+          "updatedBy": "b541396b-9bb3-41e4-a150-e8de42525fff"
+        }
+      ],
+      "replayed": false
+    },
+    "firstReceipt": {
+      "receiptId": "a8eb8b0e-08b2-53f7-b826-e48fd36e7bb6",
+      "entities": [
+        {
+          "id": "90a90835-903d-46e2-8320-02c236ae5e78",
+          "version": 3,
+          "updatedBy": "b541396b-9bb3-41e4-a150-e8de42525fff"
+        }
+      ],
+      "replayed": false
+    },
+    "firstReplay": {
+      "receiptId": "a8eb8b0e-08b2-53f7-b826-e48fd36e7bb6",
+      "entities": [
+        {
+          "id": "90a90835-903d-46e2-8320-02c236ae5e78",
+          "version": 3,
+          "updatedBy": "b541396b-9bb3-41e4-a150-e8de42525fff"
+        }
+      ],
+      "replayed": true
+    },
+    "conflictStatus": 409,
+    "suffix": [
+      {
+        "id": "[\"b541396b-9bb3-41e4-a150-e8de42525fff\",\"01a24953-ea7e-7962-b45a-023df1aa9ada\",\"90a90835-903d-46e2-8320-02c236ae5e78\",\"f5ce111d-3a73-471f-8614-f38718afb125\"]",
+        "accountBoard": "[\"b541396b-9bb3-41e4-a150-e8de42525fff\",\"01a24953-ea7e-7962-b45a-023df1aa9ada\"]",
+        "accountId": "b541396b-9bb3-41e4-a150-e8de42525fff",
+        "subjectId": "9eb926c0-f841-447d-830e-58a0df2cba3d",
+        "geometryParentId": "6a686823-38af-423e-a9f2-6b0d3ceb0c67",
+        "mixedAfter": "83f3a84d-f539-4241-b36a-451ded718e41",
+        "mixedSize": true,
+        "mixedThird": true,
+        "boardId": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+        "entityId": "90a90835-903d-46e2-8320-02c236ae5e78",
+        "expectedVersion": 3,
+        "requestId": "f5ce111d-3a73-471f-8614-f38718afb125",
+        "patch": {
+          "label_markdown": "Wave114 saved nested caption"
+        },
+        "state": "conflict",
+        "createdAt": 1796526577062,
+        "geometryStale": true,
+        "mixedStale": true
+      }
+    ],
+    "replacement": {
+      "id": "[\"b541396b-9bb3-41e4-a150-e8de42525fff\",\"01a24953-ea7e-7962-b45a-023df1aa9ada\",\"90a90835-903d-46e2-8320-02c236ae5e78\",\"25a5bb39-2d14-43f2-9161-a46e821dd693\"]",
+      "accountBoard": "[\"b541396b-9bb3-41e4-a150-e8de42525fff\",\"01a24953-ea7e-7962-b45a-023df1aa9ada\"]",
+      "accountId": "b541396b-9bb3-41e4-a150-e8de42525fff",
+      "subjectId": "9eb926c0-f841-447d-830e-58a0df2cba3d",
+      "boardId": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+      "entityId": "90a90835-903d-46e2-8320-02c236ae5e78",
+      "requestId": "25a5bb39-2d14-43f2-9161-a46e821dd693",
+      "expectedVersion": 4,
+      "patch": {
+        "label_markdown": "Wave114 saved nested caption"
+      },
+      "state": "pending",
+      "createdAt": 1796526588154,
+      "reviewedFrom": "f5ce111d-3a73-471f-8614-f38718afb125",
+      "mixedAfter": "83f3a84d-f539-4241-b36a-451ded718e41",
+      "geometryParentId": "6a686823-38af-423e-a9f2-6b0d3ceb0c67",
+      "mixedSize": true,
+      "mixedThird": true
+    },
+    "lost": {
+      "id": "90a90835-903d-46e2-8320-02c236ae5e78",
+      "boardId": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+      "kind": "node",
+      "payload": {
+        "id": "90a90835-903d-46e2-8320-02c236ae5e78",
+        "graphUid": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+        "type": "note",
+        "version": 5,
+        "parentId": "6a686823-38af-423e-a9f2-6b0d3ceb0c67",
+        "label": {
+          "markdown": "Wave114 saved nested caption",
+          "color": "#abcdef"
+        },
+        "content": {
+          "markdown": "Wave114 independent body"
+        },
+        "style": {
+          "type": "sheet"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 140,
+              "y": 160
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 480,
+              "height": 240
+            }
+          }
+        }
+      },
+      "version": 5,
+      "updatedBy": "b541396b-9bb3-41e4-a150-e8de42525fff",
+      "previousVersion": 4,
+      "receiptId": "6e4934f6-66be-5d2e-993e-1491bf269d1c",
+      "eventId": "ed5ab639-f3d8-577d-9a7e-76324b85a60c",
+      "replayed": false
+    },
+    "replayed": {
+      "id": "90a90835-903d-46e2-8320-02c236ae5e78",
+      "boardId": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+      "kind": "node",
+      "payload": {
+        "id": "90a90835-903d-46e2-8320-02c236ae5e78",
+        "graphUid": "01a24953-ea7e-7962-b45a-023df1aa9ada",
+        "type": "note",
+        "version": 5,
+        "parentId": "6a686823-38af-423e-a9f2-6b0d3ceb0c67",
+        "label": {
+          "markdown": "Wave114 saved nested caption",
+          "color": "#abcdef"
+        },
+        "content": {
+          "markdown": "Wave114 independent body"
+        },
+        "style": {
+          "type": "sheet"
+        },
+        "properties": {
+          "nodePosition": {
+            "type": "position",
+            "position": {
+              "x": 140,
+              "y": 160
+            }
+          },
+          "nodeSize": {
+            "type": "size",
+            "size": {
+              "width": 480,
+              "height": 240
+            }
+          }
+        }
+      },
+      "version": 5,
+      "updatedBy": "b541396b-9bb3-41e4-a150-e8de42525fff",
+      "previousVersion": 4,
+      "receiptId": "6e4934f6-66be-5d2e-993e-1491bf269d1c",
+      "eventId": "ed5ab639-f3d8-577d-9a7e-76324b85a60c",
+      "replayed": true
+    },
+    "canonicalSize": {
+      "width": 480,
+      "height": 240
+    },
+    "canonicalPosition": {
+      "x": 140,
+      "y": 160
+    },
+    "canonicalParent": "6a686823-38af-423e-a9f2-6b0d3ceb0c67",
+    "canonicalBody": "Wave114 independent body",
+    "canonicalTitle": "Wave114 saved nested caption",
+    "canonicalLabel": {
+      "markdown": "Wave114 saved nested caption",
+      "color": "#abcdef"
+    },
+    "versions": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "cancelPreserved": true,
+    "onlyRemainingOperation": true,
+    "exactReplay": true,
+    "queueEmpty": true,
+    "profileRestarts": 4,
+    "independentViewer": true,
+    "independentEditor": true,
+    "readOnlyMcp": true,
+    "unchangedSiblingAndFolders": true
+  },
+  "authority": {
+    "cleanDisposableRoot": true,
+    "legacyOriginIsFixtureOnly": true,
+    "legacyBusinessServicesLaunched": false,
+    "firstUnexpected": null,
+    "unexpected": [],
+    "canonicalBrowserRequests": {
+      "GET account/activity": 1,
+      "GET account/connected-apps": 2,
+      "GET account/preferences": 10,
+      "GET account/profile": 1,
+      "GET assistant-code": 3,
+      "GET assistant-model": 3,
+      "GET assistant-web": 3,
+      "GET assistant/threads": 3,
+      "GET billing/summary": 12,
+      "GET board-title": 5,
+      "GET boards": 16,
+      "GET canvas": 41,
+      "GET canvas/stream": 4,
+      "GET me": 148,
+      "GET records/assistant-capabilities": 3,
+      "GET records/views": 2,
+      "POST boards": 2,
+      "POST canvas/create": 2,
+      "POST canvas/create-folder": 3,
+      "POST canvas/format": 3,
+      "POST canvas/patch": 4,
+      "POST canvas/presence": 6,
+      "POST invite": 2,
+      "POST join": 2,
+      "POST registration-intent": 3
+    },
+    "legacyCutoverPassed": true
+  },
+  "tests": {
+    "focusedPassed": 315,
+    "skipped": 1,
+    "folderGeometryPassed": 267,
+    "appTypecheckExit": 0,
+    "lintExit": 0,
+    "heliumExit": 0,
+    "nodeCompatibility": "NODE_OPTIONS=--no-experimental-webstorage"
+  }
+}
