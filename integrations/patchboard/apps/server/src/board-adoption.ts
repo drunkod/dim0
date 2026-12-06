@@ -1,7 +1,7 @@
 import {assertAdoptedNodeCountsWithinQuota} from "./jazz-document-quota.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db } from "jazz-tools";
+import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import folderLimits from "@patchboard/jazz-schema/canvas-folder-limits.json" with {type:"json"};
 import {
@@ -14,11 +14,22 @@ import {assertNewOwnedBoardWithinQuota} from "./jazz-board-quota.ts";
 import { assertAppletSource } from "./canvas-applet-source.ts";
 import { canvasAssetId, decodeCanvasAssetBase64, stageCanvasAsset } from "./canvas-assets.ts";
 
-const adoptionChunkSchema=z.object({index:z.number().int().nonnegative(),text:z.string().min(1).max(1352).refine(t=>!!t.trim())}).strict();
-export const adoptionDocumentsSchema=z.array(z.object({
-  id:z.string().regex(canvasEntityIdPattern),title:z.string().min(1).max(2000).refine(t=>t===t.trim()&&/\.(md|markdown|txt)$/i.test(t)),
-  pages:z.literal(1),chunks:z.array(adoptionChunkSchema).min(1).max(300),
-}).strict()).min(1).max(500);
+const adoptionChunkSchema=z.object({index:z.number().int().nonnegative(),text:z.string().min(1).max(1352).refine(t=>!!t.trim()),page:z.number().int().min(1).max(30).optional()}).strict();
+const adoptionDocumentSchema=z.object({
+  id:z.string().regex(canvasEntityIdPattern),title:z.string().min(1).max(2000).refine(t=>t===t.trim()&&/\.(pdf|md|markdown|txt)$/i.test(t)),
+  pages:z.number().int().min(1).max(30),chunks:z.array(adoptionChunkSchema).min(1).max(300),
+}).strict().refine(doc=>{
+  const pdf=/\.pdf$/i.test(doc.title);
+  if(!pdf&&doc.pages!==1)return false;
+  let previousPage=0;
+  for(const chunk of doc.chunks){
+    if(chunk.page===undefined)continue;
+    if(!pdf||chunk.page>doc.pages||chunk.page<previousPage)return false;
+    previousPage=chunk.page;
+  }
+  return true;
+},"Invalid adoption document page metadata");
+export const adoptionDocumentsSchema=z.array(adoptionDocumentSchema).min(1).max(500);
 export const adoptionImageSchema=z.object({entityId:z.string().regex(canvasEntityIdPattern),mime:z.enum(["image/png","image/jpeg"]),base64:z.string().min(4).max(2*1024*1024),sha256:z.string().regex(/^[a-f0-9]{64}$/),assetId:z.string().uuid()}).strict();
 export const adoptionImagesSchema=z.array(adoptionImageSchema).min(1).max(16);
 export type BoardAdoptionInput = {
@@ -283,7 +294,12 @@ export async function adoptCapturedBoard(db: Db, input: BoardAdoptionInput, bill
         version: 1, updatedBy: input.actorId }, { id: entry.storageId });
     }
     for(const doc of prepared.documents){
-      tx.insert(app.canvasDocumentTexts,{boardId:input.boardId,version:1,pages:1,chunks:doc.chunks,updatedBy:input.actorId},{id:jazzCanvasStorageId(doc.id)});
+      const chunks=doc.chunks.map(chunk=>{
+        const json:Record<string,JsonValue>={index:chunk.index,text:chunk.text};
+        if(chunk.page!==undefined)json.page=chunk.page;
+        return json;
+      });
+      tx.insert(app.canvasDocumentTexts,{boardId:input.boardId,version:1,pages:doc.pages,chunks,updatedBy:input.actorId},{id:jazzCanvasStorageId(doc.id)});
     }
     tx.insert(app.boardAdoptionReceipts, { boardId: input.boardId, actorId: input.actorId,
       requestId: input.requestId, fingerprint: prepared.fingerprint,

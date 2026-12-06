@@ -93,12 +93,16 @@ const toOutput = (name: string, args: unknown, result: unknown, boardId: string)
     // references the answer's document Sources view reads (keyed by docId).
     const raw = field(result, "results")
     const references = (Array.isArray(raw) ? raw : [])
-      .map((r) => ({
-        chunkId: asStr(field(r, "chunkId")) ?? "",
-        docId: asStr(field(r, "docId")) ?? "",
-        docTitle: asStr(field(r, "docTitle")) ?? "",
-        text: asStr(field(r, "text")) ?? "",
-      }))
+      .map((r) => {
+        const page=field(r,"page")
+        return {
+          chunkId: asStr(field(r, "chunkId")) ?? "",
+          docId: asStr(field(r, "docId")) ?? "",
+          docTitle: asStr(field(r, "docTitle")) ?? "",
+          text: asStr(field(r, "text")) ?? "",
+          ...(typeof page==="number"&&Number.isInteger(page)&&page>=1&&page<=30?{page}:{}),
+        }
+      })
       .filter((r) => r.docId !== "")
     return { type: "doc_search", references }
   }

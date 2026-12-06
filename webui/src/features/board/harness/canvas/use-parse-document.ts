@@ -1,7 +1,7 @@
 import { useCallback } from "react"
 import { useIsSignedIn } from "@/lib/auth"
 import { useByokStore } from "@/features/agent/byok/byok-store"
-import { resolveParseClient } from "@/features/agent/engine/doc-parse"
+import { resolveParseClient, type ParseResponse } from "@/features/agent/engine/doc-parse"
 import { ingestJazzDocument } from "@/features/agent/jazz/ingest-jazz-document"
 import { beneathBorderOrigin } from "../agent/beneath-border"
 import { generateUuid } from "@/lib/common"
@@ -67,7 +67,7 @@ export const useHarnessParseDocument = (
           const {docs}=await getLocalStores()
           const existing=await docs.findByTitle(boardId,file.name)
           if(existing&&!(await confirmReplace(file.name)))return null
-          let parsed:{markdown:string;pages:number}
+          let parsed:ParseResponse
           if(textFile)parsed={markdown:await file.text(),pages:1}
           else if(localImport)parsed=await localImport.parse(file)
           else{

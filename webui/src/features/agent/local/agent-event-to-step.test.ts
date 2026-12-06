@@ -190,7 +190,8 @@ describe("stepsFromEvents", () => {
           toolName: "doc_search",
           result: {
             results: [
-              { chunkId: "A#0", docId: "A", docTitle: "Report.pdf", text: "revenue grew" },
+              { chunkId: "A#0", docId: "A", docTitle: "Report.pdf", text: "revenue grew", page: 2 },
+              { chunkId: "A#1", docId: "A", docTitle: "Report.pdf", text: "untagged" },
               { chunkId: "x", docId: "", docTitle: "No.pdf", text: "dropped (no docId)" },
             ],
           },
@@ -202,7 +203,7 @@ describe("stepsFromEvents", () => {
     if (step.type === "tool_call" && typeof step.output !== "string") {
       expect(step.output).toEqual({
         type: "doc_search",
-        references: [{ chunkId: "A#0", docId: "A", docTitle: "Report.pdf", text: "revenue grew" }],
+        references: [{ chunkId: "A#0", docId: "A", docTitle: "Report.pdf", text: "revenue grew", page: 2 },{ chunkId: "A#1", docId: "A", docTitle: "Report.pdf", text: "untagged" }],
       })
     } else {
       throw new Error("expected a structured doc_search output")

@@ -22,6 +22,7 @@ export const rebuildDocIndex = async (index: DocChunkIndex, boardId: string): Pr
       docId: c.docId,
       docTitle: titleById.get(c.docId) ?? "",
       text: c.text,
+      ...(c.page===undefined?{}:{page:c.page}),
     })),
   )
 }

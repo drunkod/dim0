@@ -1,0 +1,63 @@
+{
+  "task_id": "wave117-03",
+  "base_revision": "0d8b1fee7c53e21e851255e4fc7b6430b7458558",
+  "files": [
+    {
+      "path": "webui/src/features/board/search/doc-index.ts",
+      "operation": "replace",
+      "baseline_sha256": "150aab8868f624c923aea35e2a01630ff0155813180dd50ef79c3ba6c8f9ad68",
+      "expected_sha256": "28c71d471d00fe975a42974aea285f4b6f82d8701dca1c3f52263e56681337a3",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/search/use-doc-index.ts",
+      "operation": "replace",
+      "baseline_sha256": "3c7e67679aa514e3cd898a55037f507ba1f4564ae7c6938241360144890126b5",
+      "expected_sha256": "17d8c8fd3fde1d6c04fca1a49ee7c331ec28015b8ab777201c4f9ca8ee929eb2",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/types/tool-outputs.ts",
+      "operation": "replace",
+      "baseline_sha256": "e93231dfc018fb321f685459131de77ba612d4c5b628fdd9a0cbb284ead8206f",
+      "expected_sha256": "9cdb67d4005f37843b5646e9886f5c02d4e81975655d80ad725f4846ade6550a",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/agent-event-to-step.ts",
+      "operation": "replace",
+      "baseline_sha256": "e529f942f67838b472a5e078ddaa320e87c80ab4cf20349f43334384bfa6c74c",
+      "expected_sha256": "580335b5285dfc2b6ece620bab05bb0f3c7c021d3d2488a0518625c18e5ac125",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/utils/doc-sources.ts",
+      "operation": "replace",
+      "baseline_sha256": "c3173b9fa3b7877a4151628ccf18d3e4d36f0308f36e3f74454e205259d051b0",
+      "expected_sha256": "e362f2140944228f14b4b9dc782bb56c1b192f0aa6a184cf1300dab7d4a386b9",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/engine/doc-search.ts",
+      "operation": "replace",
+      "baseline_sha256": "ed3d9e7bbf38d6c8e57d5bd23a72b7d79315a93c84cc1ac345b4e15e29e42540",
+      "expected_sha256": "1538278dc6c8f4605b198ee69a8ae5f78f0f24981350eb70c703e8682874be3c",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/use-local-submit-prompt.ts",
+      "operation": "replace",
+      "baseline_sha256": "7e859b85bfb5462050e64b9c377ee47a84c48bc62d76d5ec0732ebed7740b9b2",
+      "expected_sha256": "886b0c6c4225e05383fec551b401db81d2aff2c28c377d255b5e511579f3533b",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/src/generated/document-search.mjs",
+      "operation": "replace",
+      "baseline_sha256": "a9fe116fdca51156c41e1e967646f5bd2f08ff77423920803109b3798ae65c06",
+      "expected_sha256": "b120989c583331724d937f1603b32816760fb17e4a0a4a320ec7a9e726e432b2",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

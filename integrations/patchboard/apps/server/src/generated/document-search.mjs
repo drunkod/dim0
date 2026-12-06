@@ -103,7 +103,7 @@ var DocChunkIndex = class {
   async rebuild(chunks) {
     this.db = create({ schema: SCHEMA });
     for (const c of chunks) {
-      await insert(this.db, { id: c.chunkId, text: c.text, docId: c.docId, docTitle: c.docTitle });
+      await insert(this.db, { id: c.chunkId, text: c.text, docId: c.docId, docTitle: c.docTitle, ...c.page === void 0 ? {} : { page: c.page } });
     }
   }
   /** Ranked full-text query → the top matching chunks with their doc metadata. */
@@ -114,7 +114,8 @@ var DocChunkIndex = class {
       chunkId: String(h.document.id),
       docId: asText(h.document.docId),
       docTitle: asText(h.document.docTitle),
-      text: asText(h.document.text)
+      text: asText(h.document.text),
+      ...typeof h.document.page === "number" && Number.isInteger(h.document.page) && h.document.page >= 1 && h.document.page <= 30 ? { page: h.document.page } : {}
     }));
   }
   /** Number of indexed chunks (0 = no docs → the tool isn't offered). */

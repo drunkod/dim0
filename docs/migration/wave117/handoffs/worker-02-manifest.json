@@ -1,0 +1,42 @@
+{
+  "task_id": "wave117-02",
+  "base_revision": "0d8b1fee7c53e21e851255e4fc7b6430b7458558",
+  "files": [
+    {
+      "path": "webui/src/features/board/harness/canvas/use-parse-document.ts",
+      "operation": "replace",
+      "baseline_sha256": "5d3b0bcc144d479a735f8d27324875a6f7ae00edd448d9be5a5f30c32990fa5a",
+      "expected_sha256": "ffac9ccea7add4ce4c01d5ece5ac2be5c164afe86e7b1df5661276f3ee8d9095",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/use-local-doc-upload.tsx",
+      "operation": "replace",
+      "baseline_sha256": "f9d434e17371f40a664780cc5b8065db221364d324724ab4b27d31251b5d8060",
+      "expected_sha256": "0167fb0aed163648460125a7a319e74fb14f5a2b5800c34615bed0cd0aaf90e1",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/engine/services/desktop-parse.ts",
+      "operation": "replace",
+      "baseline_sha256": "ff1fb654c20aa6129ed1592466591aad40dc7569b718f766e56115a365f8671a",
+      "expected_sha256": "fd5e28a8beb03d5c967b0733d789117fb3ffc23b28be6458196634a696dde9c1",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/engine/services/desktop-parse.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "471508c8cbb4d9b74dae6caa6a8e0776e876530cbb1c279e3022188a76161be1",
+      "expected_sha256": "a2a5e5ac3c6183500d106846bee2880b3457ee9a3c47c14d87d1705778496257",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/engine/device-local-pdf.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "66b485659b99b41f081fc8d5ef524dc0867f2879d5053379bea178c162a53db8",
+      "expected_sha256": "ae169db7ea79aeea3d9a303fae1c8067225e445c040f3dd9a272163cf7f1c4ea",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

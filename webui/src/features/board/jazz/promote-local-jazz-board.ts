@@ -157,6 +157,15 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
         validateProtectedAdoptionTail(active.initial,active.baseline,desired)
         if(stable(normalize(expectedAdoptionTail(active.baseline,desired)))!==stable(normalize(active.baseline)))
           throw new Error("Local content changed outside the acknowledged sequence.")
+        // An immutable adoption receipt can be replayed after an independent
+        // document edit. Compare exact canonical sidecars even without a tail;
+        // never switch local authority merely because the old receipt matches.
+        if(active.initial.documents?.length){
+          const verified=await post<{boardId:string;verified:boolean;documentCount:number}>("/verify-documents",active.initial)
+          if(verified.boardId!==boardId||verified.verified!==true||verified.documentCount!==active.initial.documents.length)
+            throw new Error("The Jazz documents changed independently. Local data was not switched.")
+          await assertAccount(identity)
+        }
         const canonicalSnapshot=await loadJazzCanvas(boardId)
         const rows=canonicalSnapshot.entities.map(({kind,version,payload})=>({kind,version,payload}))
         if(canonicalSnapshot.board_id!==boardId||canonicalSnapshot.role!=="owner"||

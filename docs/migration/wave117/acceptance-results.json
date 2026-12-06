@@ -1,0 +1,355 @@
+{
+  "candidateBase": "0d8b1fee7c53e21e851255e4fc7b6430b7458558",
+  "testExitCodes": {
+    "server-typecheck": 1,
+    "server": 0,
+    "focused": 0,
+    "server-final": 0,
+    "app-typecheck": 0,
+    "helium": 0,
+    "lint": 0,
+    "server-typecheck-final": 0
+  },
+  "frontend": {
+    "passed": 176,
+    "total": 176,
+    "files": 13
+  },
+  "server": {
+    "passed": 23,
+    "total": 23,
+    "stalePageRejected": true,
+    "zeroMalformedWrites": true
+  },
+  "generatedSearchBundleExact": true,
+  "installedBrowserQualifiedForScopedDocumentJourney": true,
+  "installedBrowserAttempts": [
+    {
+      "name": "helium",
+      "exit": 0,
+      "results": {
+        "wave117-authority-result": {
+          "cleanDisposableRoot": true,
+          "legacyOriginIsFixtureOnly": true,
+          "legacyBusinessServicesLaunched": false,
+          "firstUnexpected": null,
+          "unexpected": [],
+          "canonicalBrowserRequests": {
+            "GET account/activity": 1,
+            "GET account/connected-apps": 2,
+            "GET account/preferences": 14,
+            "GET account/profile": 1,
+            "GET assistant-code": 3,
+            "GET assistant-local-document-parser": 13,
+            "GET assistant-model": 3,
+            "GET assistant-web": 7,
+            "GET assistant/threads": 3,
+            "GET billing/summary": 10,
+            "GET board-title": 4,
+            "GET boards": 22,
+            "GET canvas": 11,
+            "GET canvas/stream": 4,
+            "GET me": 143,
+            "GET records/assistant-capabilities": 3,
+            "GET records/views": 2,
+            "POST assistant-local-document-parser": 1,
+            "POST boards": 4,
+            "POST canvas/presence": 9,
+            "POST invite": 1,
+            "POST join": 1,
+            "POST registration-intent": 2
+          },
+          "legacyCutoverPassed": true
+        },
+        "wave117-local-page-result": {
+          "boardId": "68857dcb-fa0e-4c4e-8cb2-bd7f0a98e71a",
+          "docId": "840ea06b1cb74a4c98e123676907d982",
+          "localHit": {
+            "chunkId": "840ea06b1cb74a4c98e123676907d982#1",
+            "docId": "840ea06b1cb74a4c98e123676907d982",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "text": "The amber lighthouse is ready.",
+            "page": 2
+          },
+          "documents": [
+            {
+              "id": "840ea06b1cb74a4c98e123676907d982",
+              "title": "Wave115 image-only raster.pdf",
+              "pages": 2,
+              "chunks": [
+                {
+                  "index": 0,
+                  "text": "PAGE ONE DECOY",
+                  "page": 1
+                },
+                {
+                  "index": 1,
+                  "text": "The amber lighthouse is ready.",
+                  "page": 2
+                }
+              ]
+            }
+          ],
+          "actualSourcesPageLabel": true,
+          "transcriptGuard": true,
+          "blockedRequests": 0,
+          "syntheticTranscriptRemoved": true,
+          "onlyFixtureCleanup": true
+        },
+        "wave117-local-raster-result": {
+          "mode": "controlled",
+          "docId": "840ea06b1cb74a4c98e123676907d982",
+          "parsedPages": 2,
+          "exactCitation": {
+            "docId": "840ea06b1cb74a4c98e123676907d982",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "chunkId": "840ea06b1cb74a4c98e123676907d982#1",
+            "text": "The amber lighthouse is ready.",
+            "page": 2
+          },
+          "rasterBytes": 32997,
+          "reopened": true,
+          "liveProvider": false
+        },
+        "wave117-paged-pdf-adoption-result": {
+          "boardId": "68857dcb-fa0e-4c4e-8cb2-bd7f0a98e71a",
+          "docId": "840ea06b1cb74a4c98e123676907d982",
+          "localHit": {
+            "chunkId": "840ea06b1cb74a4c98e123676907d982#1",
+            "docId": "840ea06b1cb74a4c98e123676907d982",
+            "docTitle": "Wave115 image-only raster.pdf",
+            "text": "The amber lighthouse is ready.",
+            "page": 2
+          },
+          "canonical": {
+            "readOnlyMcp": true,
+            "independentViewer": true,
+            "reloaded": true,
+            "exactCitation": {
+              "chunkId": "840ea06b1cb74a4c98e123676907d982#1",
+              "docId": "840ea06b1cb74a4c98e123676907d982",
+              "docTitle": "Wave115 image-only raster.pdf",
+              "text": "The amber lighthouse is ready.",
+              "page": 2,
+              "documentVersion": 1,
+              "entityVersion": 1
+            },
+            "pageOneCitation": {
+              "chunkId": "840ea06b1cb74a4c98e123676907d982#0",
+              "docId": "840ea06b1cb74a4c98e123676907d982",
+              "docTitle": "Wave115 image-only raster.pdf",
+              "text": "PAGE ONE DECOY",
+              "page": 1,
+              "documentVersion": 1,
+              "entityVersion": 1
+            },
+            "entityVersion": 1,
+            "documentCount": 1,
+            "boardCount": 1,
+            "viewerRestMatchesOwner": true
+          },
+          "first": {
+            "boardId": "68857dcb-fa0e-4c4e-8cb2-bd7f0a98e71a",
+            "actorId": "1332fb05-e48c-4480-ad05-cbf284afc6c0",
+            "title": "Wave117 paged PDF adoption",
+            "requestId": "9daab4b9-15eb-419d-87b0-1891953948f4",
+            "capturedSeq": 1,
+            "entities": [
+              {
+                "kind": "node",
+                "payload": {
+                  "id": "840ea06b1cb74a4c98e123676907d982",
+                  "type": "document",
+                  "version": 1,
+                  "createdAt": "2026-12-06T03:43:31.559Z",
+                  "graphUid": "68857dcb-fa0e-4c4e-8cb2-bd7f0a98e71a",
+                  "minWidth": 320,
+                  "minHeight": 180,
+                  "roughSeed": 2325847272,
+                  "label": {
+                    "markdown": "Wave115 image-only raster.pdf"
+                  },
+                  "content": {
+                    "markdown": "Wave115 image-only raster.pdf"
+                  },
+                  "style": {
+                    "type": "rectangle",
+                    "angle": 0,
+                    "groupIds": [],
+                    "fillStyle": "solid",
+                    "strokeColor": "#00000000",
+                    "strokeWidth": 2,
+                    "strokeStyle": "solid",
+                    "backgroundColor": "#cbeaf3",
+                    "roughness": 0.5,
+                    "roundness": 0,
+                    "opacity": 100,
+                    "fontFamily": "handwriting",
+                    "fontSize": "M",
+                    "textAlign": "center",
+                    "textColor": "#000000",
+                    "textStyle": "normal"
+                  },
+                  "properties": {
+                    "nodePosition": {
+                      "type": "position",
+                      "position": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    "nodeSize": {
+                      "type": "size",
+                      "size": {
+                        "width": 320,
+                        "height": 180
+                      }
+                    },
+                    "nodeZIndex": {
+                      "type": "number",
+                      "number": 0
+                    },
+                    "emoji": {
+                      "type": "icon",
+                      "icon": {
+                        "type": "emoji",
+                        "emoji": ""
+                      }
+                    },
+                    "pinned": {
+                      "type": "boolean",
+                      "boolean": false
+                    },
+                    "listOrder": {
+                      "type": "number",
+                      "number": 0
+                    },
+                    "url": {
+                      "type": "url"
+                    },
+                    "imageUrl": {
+                      "type": "image"
+                    },
+                    "iconData": {
+                      "type": "icon"
+                    },
+                    "slideName": {
+                      "type": "text"
+                    },
+                    "slideNumber": {
+                      "type": "number"
+                    },
+                    "programmingLanguage": {
+                      "type": "text",
+                      "text": "python"
+                    },
+                    "status": {
+                      "type": "keyword",
+                      "value": "completed"
+                    }
+                  }
+                }
+              }
+            ],
+            "documents": [
+              {
+                "id": "840ea06b1cb74a4c98e123676907d982",
+                "title": "Wave115 image-only raster.pdf",
+                "pages": 2,
+                "chunks": [
+                  {
+                    "index": 0,
+                    "text": "PAGE ONE DECOY",
+                    "page": 1
+                  },
+                  {
+                    "index": 1,
+                    "text": "The amber lighthouse is ready.",
+                    "page": 2
+                  }
+                ]
+              }
+            ]
+          },
+          "replayed": {
+            "boardId": "68857dcb-fa0e-4c4e-8cb2-bd7f0a98e71a",
+            "adopted": true,
+            "replayed": true,
+            "capturedSeq": 1,
+            "entityCount": 1
+          },
+          "lostResponseAfterCommit": true,
+          "exactReplay": true,
+          "readOnlyFinalVerification": true,
+          "profileRestart": true,
+          "oneBoard": true,
+          "oneDocument": true,
+          "localPages": 2,
+          "controlledUpstream": true,
+          "liveProvider": false,
+          "transcriptGuard": true,
+          "syntheticTranscriptRemoved": true
+        }
+      },
+      "markers": [
+        "WAVE117_PAGED_PDF_ADOPTION_PASS {\"boardId\":\"68857dcb-fa0e-4c4e-8cb2-bd7f0a98e71a\",\"docId\":\"840ea06b1cb74a4c98e123676907d982\",\"page\":2,\"documentVersion\":1,\"entityVersion\":1,\"exactReplay\":true}",
+        "WAVE117_AUTHORITY_PASS"
+      ]
+    }
+  ],
+  "liveOCRExecuted": false,
+  "mistralKeysPresent": false,
+  "multiPageDocumentPromotionSupported": true,
+  "retainedLocalConversationPromotionSupported": false,
+  "mainAtEvidenceCapture": "83010c3cf11ef464c690280cffdbe7344eba9561",
+  "releaseQueueAtEvidenceCapture": [
+    {
+      "baseRefName": "main",
+      "headRefOid": "061f8320d40da729c05d5737870699da87ac7798",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 239,
+      "state": "OPEN",
+      "passed": 33,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "feat/wave113-local-execution-cutover",
+      "headRefOid": "5b97ce58be82438240ea67592f8edb4f6e836e5a",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 240,
+      "state": "OPEN",
+      "passed": 51,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "feat/wave114-folder-caption-triple",
+      "headRefOid": "8825ba35141182703fef923750adf51d8ab32d0b",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 241,
+      "state": "OPEN",
+      "passed": 2,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "feat/wave115-local-configured-search",
+      "headRefOid": "0d8b1fee7c53e21e851255e4fc7b6430b7458558",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 242,
+      "state": "OPEN",
+      "passed": 1,
+      "total": 72,
+      "failures": 0
+    }
+  ]
+}

@@ -67,6 +67,8 @@ export type ChunkRecord = {
   boardId: string
   index: number
   text: string
+  /** One-based source page, absent when the parser did not supply page text. */
+  page?: number
 }
 
 

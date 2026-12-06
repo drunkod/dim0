@@ -49,7 +49,7 @@ export async function wave116LocalPdfProof({owner,origin,save,boardId,docId,mark
         delta={tool_calls:[{index:0,id:"wave116-doc-"+turns.length,type:"function",function:{name:"doc_search",arguments:JSON.stringify({query:current.query})}}]};finish="tool_calls";
       }else if(current.round===1){
         const result=JSON.parse(req.messages.at(-1).content);
-        assert.ok(result.results.some(hit=>hit.docId===current.docId&&hit.docTitle===current.title&&hit.text.includes("The amber lighthouse is ready.")));
+        assert.ok(result.results.some(hit=>hit.docId===current.docId&&hit.docTitle===current.title&&hit.text==="The amber lighthouse is ready."&&hit.page===2));
         current.result=result;turns.push(result);delta={content:"Raster passage verified in "+current.title};finish="stop";
       }else throw Error("Unexpected raster model round");
       current.round++;
@@ -115,7 +115,7 @@ export async function wave116LocalPdfProof({owner,origin,save,boardId,docId,mark
     const raster=await futureLocalRasterProof({page,origin,boardId,save,mode:"controlled",readParsedResult,searchLocalDocument});
     assert.equal(requests.length,1);
     const durable=await inventory();assert.equal(durable.documents.length,2);
-    assert.equal(raster.expected.text,"PAGE ONE DECOY\n\nThe amber lighthouse is ready.");
+    assert.equal(raster.expected.text,"The amber lighthouse is ready.");assert.equal(raster.expected.page,2);
     markAction("same-title cancellation");
     await replace(raster.title,raster.pdf,"Cancel");
     assert.equal(requests.length,1);assert.deepEqual(await inventory(),durable);
@@ -135,15 +135,15 @@ export async function wave116LocalPdfProof({owner,origin,save,boardId,docId,mark
     console.log("WAVE116_LOCAL_PDF_ATTACHMENT_CHOOSER");
     const attachedParsed=readParsedResult();
     await chooser.setFiles({name:attachTitle,mimeType:"application/pdf",buffer:raster.pdf});
-    assert.deepEqual(await attachedParsed,{pages:2,page_markdown:["PAGE ONE DECOY","The amber lighthouse is ready."],markdown:raster.expected.text});
+    assert.deepEqual(await attachedParsed,{pages:2,page_markdown:["PAGE ONE DECOY","The amber lighthouse is ready."],markdown:"PAGE ONE DECOY\n\n"+raster.expected.text});
     const node=page.locator("[data-document-id]").filter({has:page.getByText(attachTitle,{exact:true})});
     await expect(node).toHaveCount(1,opt);const attachId=await node.getAttribute("data-document-id");assert.ok(attachId&&attachId!==raster.docId);
     await navigateStyled(page,url);await expect(node).toHaveCount(1,opt);
     const final=await inventory();assert.equal(final.documents.length,3);
-    const chunk=final.chunks.find(c=>c.docId===attachId);assert.ok(chunk);
-    const exact={docId:attachId,docTitle:attachTitle,chunkId:chunk.chunkId,text:chunk.text};
+    const chunk=final.chunks.find(c=>c.docId===attachId&&c.page===2);assert.ok(chunk);
+    const exact={docId:attachId,docTitle:attachTitle,chunkId:chunk.chunkId,text:chunk.text,page:2};
     const hit=await searchLocalDocument({query:"lighthouse",docId:attachId,title:attachTitle});
-    assert.ok(hit.results.some(h=>h.docId===exact.docId&&h.docTitle===exact.docTitle&&h.chunkId===exact.chunkId&&h.text===exact.text));
+    assert.ok(hit.results.some(h=>h.docId===exact.docId&&h.docTitle===exact.docTitle&&h.chunkId===exact.chunkId&&h.text===exact.text&&h.page===exact.page));
     assert.deepEqual(final.documents.filter(d=>d.id!==attachId),durable.documents);
     assert.deepEqual(final.chunks.filter(c=>c.docId!==attachId),durable.chunks);
     assert.equal(requests.length,3);assert.ok(caps.length>0);assert.deepEqual(unexpected,[]);

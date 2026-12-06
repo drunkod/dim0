@@ -1,0 +1,14 @@
+{
+  "task_id": "wave117-06",
+  "base_revision": "0d8b1fee7c53e21e851255e4fc7b6430b7458558",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/src/board-adoption.ts",
+      "operation": "replace",
+      "baseline_sha256": "3e3b0fcd3a0eebbf40a8331fe83b027636c116844a7f18996031a25bacc5a9fc",
+      "expected_sha256": "c149cf783de4adf255e45d3e512c04065a639bc4e8007b357dd26e758d5a21a3",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

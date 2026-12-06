@@ -1,0 +1,35 @@
+{
+  "task_id": "wave117-09",
+  "base_revision": "0d8b1fee7c53e21e851255e4fc7b6430b7458558",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave115-local-raster-future-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "3fd1be9dbc5c6b5aa82d7a906bcd705126a947b0de2611c2a271e5f2d169cd2d",
+      "expected_sha256": "c75ee8d315da514863cc31ae9d84f58a14cdc3681acb898c5af325656e0cf14e",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave116-local-pdf-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "16de9c9b1b75114008c4646a6835be7ae07620fee93167760c6ced7a7adba36a",
+      "expected_sha256": "ba7d80448fc88c8518461c7f57c34ee0706bdbf48bdbd196d9fb766761cb0975",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave117-paged-pdf-adoption-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "0a2c52005aa2db839a70264706d4ee4556e8807c361de6289ce393388a5c3241",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "4f2bdf847e98ac859e03b29362f1340c2a8c00e062736e52b8c0aae17e610b1d",
+      "expected_sha256": "a223f919b78406e5914881651ed9d71158ba8289aee84da5be90cbe199711974",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

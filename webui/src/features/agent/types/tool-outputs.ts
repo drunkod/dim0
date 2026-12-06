@@ -47,6 +47,7 @@ export interface DocRef {
   docId: string
   docTitle: string
   text: string
+  page?: number
 }
 
 

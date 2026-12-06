@@ -1,0 +1,35 @@
+{
+  "task_id": "wave117-04",
+  "base_revision": "0d8b1fee7c53e21e851255e4fc7b6430b7458558",
+  "files": [
+    {
+      "path": "webui/src/features/agent/local/ingest-canvas-document.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "fcbe90d2e85ffd61a918f5f3599e08cb3bfcb6b43d8e717d664d2f4dbcc09860",
+      "expected_sha256": "53a3d3179e768a4c30182385848d5008a9cf6f59ffef558829ac3c664a792894",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/engine/doc-search.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "e57282457af8de3b2023e7a930e4df61705f840595d8f30df592f72ca6efb819",
+      "expected_sha256": "ce0e376ee0a94afd9267b0fe436f986b2d1ad111a282a6af10c20714bc523e49",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/utils/doc-sources.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "9d51cb3746d533cf74db8381c7e535f8f9e2765d835d25d66bc1bcfef53e7a98",
+      "expected_sha256": "d5f952ff8381715360e6b06fbd4aee75690d9ef2f3973471513f31c99759b6d9",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/agent-event-to-step.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "e74b1f778a49c880c762d1315b05e438d77b5603f506a70754ae2303953d5d9c",
+      "expected_sha256": "525628f3408726eeab90c2786e95ec55fe8238ebfc5a28a05b571147993e8bf4",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

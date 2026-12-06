@@ -50,6 +50,36 @@ const receiptValue=(value:unknown):ReconcileReceipt=>{
   return row as ReconcileReceipt;
 };
 
+/** Read-only final document fence. The initial adoption receipt authenticates
+ * the immutable command (including page count and every chunk field). This
+ * also covers a no-tail adoption: an exact replay is not proof that its
+ * canonical document has remained unchanged since the original commit. */
+async function assertCapturedDocumentRows(reader:Pick<Db,"one"|"all">,boardId:string,documents:ReturnType<typeof prepareBoardAdoptionSnapshot>["documents"]){
+  const rows=await reader.all(app.canvasDocumentTexts.where({boardId}));
+  if(rows.length!==documents.length)throw new CanvasConflict();
+  for(const doc of documents){
+    const row=rows.find(candidate=>candidate.id===jazzCanvasStorageId(doc.id));
+    if(!row||row.boardId!==boardId||row.version!==1||row.pages!==doc.pages||stable(row.chunks)!==stable(doc.chunks))
+      throw new CanvasConflict();
+  }
+}
+export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInput){
+  const prepared=prepareBoardAdoptionSnapshot(input);
+  if(!prepared.documents.length)throw new CanvasInvalid("Document capture is required");
+  const {boardId,actorId,requestId,capturedSeq}=input;
+  const read=await db.serializableTransaction(async tx=>{
+    await checkAccess(tx,boardId,actorId,false);
+    const board=await tx.one(app.boards.where({id:boardId}));
+    if(!board||board.ownerId!==actorId)throw new CanvasPermissionDenied();
+    const receipt=await tx.one(app.boardAdoptionReceipts.where({id:boardId}));
+    if(!receipt||receipt.boardId!==boardId||receipt.actorId!==actorId||receipt.requestId!==requestId||
+      receipt.capturedSeq!==capturedSeq||receipt.fingerprint!==prepared.fingerprint)throw new CanvasConflict();
+    await assertCapturedDocumentRows(tx,boardId,prepared.documents);
+    return {boardId,verified:true,documentCount:prepared.documents.length};
+  });
+  return read.value;
+}
+
 /** Reconcile ordinary root notes or admitted folder-nested note bodies. An empty
  * immutable folder may advance the captured sequence without an entity write.
  * The original adoption receipt proves
@@ -132,10 +162,7 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
       const prior=await tx.one(app.canvasBatchReceipts.where({id:receiptId}));
       if(prior)return replay(prior);
       if(assetBearing){
-        for(const doc of initial.documents){
-          const row=await tx.one(app.canvasDocumentTexts.where({id:jazzCanvasStorageId(doc.id)}));
-          if(!row||row.boardId!==boardId||row.version!==1||row.pages!==1||stable(row.chunks)!==stable(doc.chunks))throw new CanvasConflict();
-        }
+        await assertCapturedDocumentRows(tx,boardId,initial.documents);
         const sidecars=initial.image?[{...initial.image,...decodeCanvasAssetBase64(initial.image.base64,initial.image.mime)}]:initial.images;
         const byAsset=new Map<string,{mime:string;sha256:string;bytes:Uint8Array}>();
         for(const image of sidecars){

@@ -19,7 +19,7 @@ export const makeDocSearchTool = (index: DocChunkIndex): Tool =>
     description:
       "Search the document(s) uploaded to this board and return matching passages" +
       " to ground and cite the answer. Use this for questions about an uploaded" +
-      " document; cite the passages you rely on.",
+      " document; cite the passages you rely on and their page numbers when supplied. Never invent a page number.",
     parameters: z.object({ query: z.string().describe("What to look up in the documents") }),
     run: async ({ query }) => {
       const results = await index.query(query, 6)

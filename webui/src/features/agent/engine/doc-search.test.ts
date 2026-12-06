@@ -22,6 +22,18 @@ describe("makeDocSearchTool", () => {
     expect(out.results[0].text).toContain("revenue")
   })
 
+  it("returns exact source page only on tagged chunks, and removes obsolete metadata on rebuild",async()=>{
+    const index=new DocChunkIndex(),tool=makeDocSearchTool(index)
+    const a={chunkId:"d#0",docId:"d",docTitle:"Paged.pdf",text:"lighthouse beacon",page:2}
+    const b={chunkId:"e#0",docId:"e",docTitle:"Untagged.pdf",text:"sextant navigation"}
+    await index.rebuild([a,b])
+    expect(await tool.run({query:"lighthouse"},{} as ToolContext)).toEqual({results:[a]})
+    expect(await tool.run({query:"sextant"},{} as ToolContext)).toEqual({results:[b]})
+    await index.rebuild([{...b,chunkId:a.chunkId,docId:a.docId}])
+    expect(await tool.run({query:"lighthouse"},{} as ToolContext)).toEqual({results:[]})
+    expect(await tool.run({query:"sextant"},{} as ToolContext)).toEqual({results:[{...b,chunkId:a.chunkId,docId:a.docId}]})
+  })
+
   it("returns an empty result set when nothing is indexed", async () => {
     const out = (await makeDocSearchTool(new DocChunkIndex()).run({ query: "x" }, {} as ToolContext)) as {
       results: unknown[]
