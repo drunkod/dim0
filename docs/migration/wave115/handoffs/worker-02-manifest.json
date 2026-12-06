@@ -1,0 +1,14 @@
+{
+  "task_id": "wave115-02",
+  "base_revision": "5b97ce58be82438240ea67592f8edb4f6e836e5a",
+  "files": [
+    {
+      "path": "webui/src/features/agent/jazz/jazz-web-services.ts",
+      "operation": "replace",
+      "baseline_sha256": "83710a03e3fd9b690f42a74fdaf6077e98737485d691f61bff383ec5d582ec43",
+      "expected_sha256": "8cafc0a5273b4840f5a1738aa74c602ed472574367ac8497cbfd2db9dddca316",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

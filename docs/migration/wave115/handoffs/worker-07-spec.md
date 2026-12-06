@@ -1,0 +1,7 @@
+# Wave 115 exact implementation packet 07
+Pinned base: 5b97ce58be82438240ea67592f8edb4f6e836e5a. Issue: https://github.com/drunkod/dim0/issues/124
+Contract and acceptance: Trace and precisely specify missing browser-local authenticated parser ingress, opt-in, actor/origin, upload correlation, bounds, local-only atomic ingest, two ingress callers, provider quota and missing managed usage contract. No production parser changes and no invented board identity.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/124; https://github.com/drunkod/dim0/blob/5b97ce58/webui/src/features/agent/local/ingest-canvas-document.ts; https://github.com/drunkod/dim0/blob/5b97ce58/integrations/patchboard/apps/server/src/assistant-document-parser.ts
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave115-local-configured-search/worker-07/expected/docs/migration/wave115/local-pdf-contract.md docs/migration/wave115/local-pdf-contract.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.

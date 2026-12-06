@@ -9,9 +9,10 @@ export async function wave113LocalExecutionProof({owner,origin,save,boardId,docI
   const provider="https://api.openai.com/v1/chat/completions",parallel="https://search.parallel.ai/mcp";
   const source={url:"https://example.com/fixture",title:"Fixture source",excerpts:["The provider returned a verified fixture passage."]};
   const query="Find the fixture source";
-  const executionRequests=[],searches=[],errors=[],turns=[];
+  const executionRequests=[],searches=[],errors=[],turns=[],capabilityReads=[];
   const observed=request=>{
     const u=new URL(request.url()),path=u.pathname;
+    if(request.method()==="GET"&&u.origin===origin&&path==="/patchboard-private/api/assistant-web/capabilities"){capabilityReads.push(path);return}
     if(/^\/(?:ai\/(?:search|fetch|code|parse)|patchboard-private\/api\/(?:assistant-web|assistant-code|document-parser|canvas\/(?:write-document|doc-search)))(?:\/|$)/.test(path)||
        u.hostname==="api.mistral.ai"||u.hostname==="api.tavily.com")
       executionRequests.push({method:request.method(),path:path.split("?")[0]});
@@ -187,7 +188,7 @@ export async function wave113LocalExecutionProof({owner,origin,save,boardId,docI
     await save("wave113-local-execution-result",{actualSettings:true,manualModel:"fixture-model",keyedBrowserUnavailable:true,
       fetchUnavailable:true,codeUnavailable:true,pdfUnavailableDespiteKey:true,localPdfFixtures:fixtures.map(f=>({name:f.name,bytes:f.buffer.length,pages:2})),
       noPdfWrites:true,localTextReopened:true,markdownPreserved:true,docId,textId,chunkId:textHit.chunkId,
-      offlineOnline:true,searches,turns,executionRequests,liveProvider:false,controlledProvider:true});
+      offlineOnline:true,searches,turns,executionRequests,capabilityReads:capabilityReads.length,liveProvider:false,controlledProvider:true});
     console.log("WAVE113_LOCAL_EXECUTION_PASS");
   }finally{
     await page.context().setOffline(false).catch(()=>{});

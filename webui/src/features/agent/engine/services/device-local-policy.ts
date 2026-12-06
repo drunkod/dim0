@@ -5,16 +5,16 @@ import { keylessSearchPost } from "./parallel-search"
 import { resolveAllServices } from "./resolve"
 import type { ResolveContext, ServiceResolution } from "./kinds"
 
-/** Only existing direct transports are bound to a device-only board. The
- * synced Jazz relay needs its own authorized account/turn binding; never
- * infer it from a saved legacy credential or invent a remote board ID. */
+/** Existing direct transports plus an explicitly verified configured
+ * browser Tavily relay. A saved key or legacy sign-in is never relay authority. */
 export type DeviceTransport = { online: boolean; desktop: boolean }
 export const currentDeviceTransport = (): DeviceTransport => ({ online: isOnline(), desktop: isTauri() })
 
-export function deviceSearchMode(engine: string | undefined, key: string | null | undefined, transport = currentDeviceTransport()): "keyless" | "byok" | "off" {
+export function deviceSearchMode(engine: string | undefined, key: string | null | undefined, transport = currentDeviceTransport(),configuredRelay=false): "keyless" | "byok" | "managed" | "off" {
   if (!transport.online) return "off"
   if (keylessSearchPost(engine)) return "keyless"
   if (transport.desktop && key?.trim() && desktopSearchPost(engine, key.trim())) return "byok"
+  if (!transport.desktop&&engine==="tavily"&&configuredRelay) return "managed"
   return "off"
 }
 
@@ -24,12 +24,13 @@ export function devicePdfAvailable(key: string | null | undefined, transport = c
 
 /** Device UI and runtime use the same direct transport decisions. LLM retains
  * its device BYOK configuration status; a configured model is not a live check. */
-export function resolveDeviceLocalServices(ctx: ResolveContext, transport = currentDeviceTransport()) {
+export function resolveDeviceLocalServices(ctx: ResolveContext, transport = currentDeviceTransport(),configuredRelay=false) {
   const resolved = resolveAllServices({ ...ctx, signedIn: false, preferManaged: false, online: transport.online })
   const credential = ctx.byok.search
-  const mode = deviceSearchMode(ctx.searchEngine, credential?.provider === ctx.searchEngine ? credential?.apiKey : undefined, transport)
+  const mode = deviceSearchMode(ctx.searchEngine, credential?.provider === ctx.searchEngine ? credential?.apiKey : undefined, transport,configuredRelay)
   const offSearch: ServiceResolution = { kind:"search", mode:"off" }
-  if (mode === "off" || resolved.search.mode !== mode) resolved.search = offSearch
+  if(mode==="managed")resolved.search={kind:"search",mode:"managed",provider:"tavily"}
+  else if (mode === "off" || resolved.search.mode !== mode) resolved.search = offSearch
   if (!devicePdfAvailable(ctx.byok.parse?.apiKey, transport)) resolved.parse = { kind:"parse", mode:"off" }
   resolved.code = { kind:"code", mode:"off" }
   resolved.fetch = { kind:"fetch", mode:"off" }

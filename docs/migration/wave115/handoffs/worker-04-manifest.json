@@ -1,0 +1,35 @@
+{
+  "task_id": "wave115-04",
+  "base_revision": "5b97ce58be82438240ea67592f8edb4f6e836e5a",
+  "files": [
+    {
+      "path": "webui/src/features/agent/local/use-device-local-search-relay.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "f1e62624216333a87781027f1efe86201dfcff9b71c37d0fffbb7b85c2b2a973",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/engine/services/device-local-policy.ts",
+      "operation": "replace",
+      "baseline_sha256": "d4381d84bf8cde97ac7f4d5f5f12b6846d1072bbf5a7ed67baf917e020e05d5d",
+      "expected_sha256": "727a12562e7d266eb4891d887b6ab16603a5067ad78fc9f7bdfcb48e60143210",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/api/list-available-services.ts",
+      "operation": "replace",
+      "baseline_sha256": "5667454c3888e9ba230c0e01ae8a07ac86d37d642eb28d6997f50f9a15727afe",
+      "expected_sha256": "eb5fdea11aa459b8a1781cd5972a7180a270bf5f78251d5279b3e8ba6d5f7b2d",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/settings/settings-dialog.tsx",
+      "operation": "replace",
+      "baseline_sha256": "94148f1faccb7967cb1f416f7cdd61f35923a1f324d38506aa823c0efe033fdd",
+      "expected_sha256": "e589cc1f4b5666f748367f69072b7cc0ac680ec52823472230a16d67592ec29e",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

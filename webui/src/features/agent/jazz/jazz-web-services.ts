@@ -7,15 +7,17 @@ import { makeFetchTool, managedFetchClient } from "../engine/fetch-url"
 import { parallelSearchPost } from "../engine/services/parallel-search"
 import {jazzServiceRunHeaders,type JazzServiceTurnContext} from "./jazz-service-turn-context"
 
-export type JazzWebCapabilities = { search: ("linkup" | "tavily" | "perplexity" | "exa")[]; fetch: boolean; preview: boolean }
+export type JazzWebCapabilities = { search: ("linkup" | "tavily" | "perplexity" | "exa")[]; fetch: boolean; preview: boolean; localSearch?: boolean }
 export const disabledJazzWebCapabilities: JazzWebCapabilities = { search: [], fetch: false, preview: false }
 
-const capabilitiesSchema = z.object({ search: z.array(z.enum(["linkup", "tavily", "perplexity", "exa"])), fetch: z.boolean(), preview: z.boolean() })
+const capabilitiesSchema = z.object({ search: z.array(z.enum(["linkup", "tavily", "perplexity", "exa"])), fetch: z.boolean(), preview: z.boolean(), localSearch:z.boolean().optional() })
 
 /** Reads provider availability without retrieving provider credentials. */
-export const discoverJazzWebCapabilities = async (expectedAccountId?:string): Promise<JazzWebCapabilities> => {
+export const discoverJazzWebCapabilities = async (expectedAccountId?:string,localSubjectId?:string): Promise<JazzWebCapabilities> => {
   try {
-    const response = await fetch("/patchboard-private/api/assistant-web/capabilities", { credentials: "include", cache: "no-store", ...(expectedAccountId?{headers:{"X-Expected-Account-Id":expectedAccountId}}:{}) })
+    const response = await fetch("/patchboard-private/api/assistant-web/capabilities", { credentials: "include", cache: "no-store",
+      ...(localSubjectId?{redirect:"error" as const,headers:{"X-Expected-Account-Id":expectedAccountId??"","X-Expected-Subject-Id":localSubjectId,"X-Device-Local-Search":"1"}}:
+        expectedAccountId?{headers:{"X-Expected-Account-Id":expectedAccountId}}:{}) })
     if (!response.ok) return disabledJazzWebCapabilities
     const parsed = capabilitiesSchema.safeParse(await response.json())
     return parsed.success ? parsed.data : disabledJazzWebCapabilities
@@ -44,12 +46,13 @@ const fetchSchema=z.object({url:urlSchema,title:z.string().nullable(),text:z.str
 const previewSchema=z.object({url:urlSchema,title:z.string().nullable(),description:z.string().max(500)})
 
 
-const jsonPost = async <T>(path: string, body: unknown, schema: z.ZodType<T>, expectedAccountId?:string, turn?:JazzServiceTurnContext, includeRun=true): Promise<T> => {
+const jsonPost = async <T>(path: string, body: unknown, schema: z.ZodType<T>, expectedAccountId?:string, turn?:JazzServiceTurnContext, includeRun=true, localSearch=false): Promise<T> => {
   if(turn)await turn.verifyOrigin()
   const runHeaders=jazzServiceRunHeaders(turn,expectedAccountId)
   const response = await fetch(path, {
     method: "POST", credentials: "include", cache: "no-store", ...(turn?{redirect:"error" as const}:{}),
-    headers: { "Content-Type": "application/json", ...(expectedAccountId?{"X-Expected-Account-Id":expectedAccountId}:{}), ...(includeRun?runHeaders:{}) }, body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json", ...(expectedAccountId?{"X-Expected-Account-Id":expectedAccountId}:{}), ...(includeRun?runHeaders:{}),
+      ...(localSearch&&turn?{"X-Expected-Subject-Id":turn.scope.subjectId,"X-Device-Local-Search":"1"}:{}) }, body: JSON.stringify(body),
   })
   if(turn)await turn.verifyOrigin()
   if (!response.ok) throw new Error("Web service request failed: " + response.status)
@@ -117,4 +120,16 @@ export const createJazzWebTools = (
     })))
   }
   return tools
+}
+
+/** Reuse the canonical search result schema, client, consent and transport.
+ * Local scope stays on-device; only the account/subject/run fence and the
+ * explicit provider/query cross the wire. No other web tool or fallback. */
+export function createJazzLocalConfiguredSearchTool(caps:JazzWebCapabilities,turn:JazzServiceTurnContext):Tool|null{
+  if(!navigator.onLine||!caps.localSearch||!caps.search.includes("tavily"))return null
+  const post:SearchPost=async body=>{
+    if(!navigator.onLine)throw Error("Web search is unavailable offline")
+    return jsonPost("/patchboard-private/api/assistant-web/search",{...body,engine:"tavily"},searchSchema,turn.scope.accountId,turn,true,true)
+  }
+  return guarded(makeWebSearchTool(managedSearchClient({engine:"tavily",post})))
 }

@@ -45,6 +45,8 @@ import { buildBoardSnapshot, readRecentOps, renderBoardSnapshot } from "./board-
 import { wrapWithMessageContext } from "./message-context"
 import { useJazzLocalAgentMode } from "./jazz-local-agent-mode"
 import { jazzPublicModelCatalog } from "../jazz/jazz-model-catalog"
+import { prepareDeviceLocalSearchTurn } from "./device-local-search-relay"
+import { isCurrentJazzLocalPath } from "./jazz-local-agent-mode"
 
 
 /** Submit-time inputs forwarded from the composer; backend-only fields are ignored. */
@@ -199,7 +201,7 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
       // One run id per user message: every managed call in this turn (LLM +
       // tools) carries it, so the server meters the whole run as a single unit
       // (deduped by X-Run-Id; see backend meter_run).
-      const runId = generateUuid()
+      const runId = localJazz ? crypto.randomUUID() : generateUuid()
       // Translate the selected model to the BYOK provider's model string (used
       // only on the signed-out/direct path); undefined for "auto".
       const byokModel =
@@ -288,7 +290,24 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
       // immediate repaint; the final frame below always flushes.
       const gate = createFlushGate()
       let turnErrored = false
+      let closeLocalSearch: (()=>void)|undefined
+      let stopOriginWatch: (()=>void)|undefined
+      let localConfiguredSearch: Awaited<ReturnType<typeof prepareDeviceLocalSearchTurn>> = null
       try {
+        if(localJazz&&searchEngine==="tavily"){
+          let invalidated=false
+          const current=()=>{
+            const messages=useLocalMessagesStore.getState()
+            return isCurrentJazzLocalPath()&&useBoardAppStore.getState().boardId===boardId&&
+              getCanvasStoreRef()===store&&messages.boardId===boardId&&messages.chatUid===chatUid&&
+              messages.messages.at(-1)?.id===assistantId&&messages.messages.at(-1)?.streaming===true
+          }
+          const watch=()=>{if(!current())invalidated=true}
+          const offBoard=useBoardAppStore.subscribe(watch),offChat=useLocalMessagesStore.subscribe(watch)
+          stopOriginWatch=()=>{invalidated=true;offBoard();offChat()}
+          localConfiguredSearch=await prepareDeviceLocalSearchTurn({boardId,conversationId:chatUid,runId,active:()=>!invalidated&&current()})
+          closeLocalSearch=localConfiguredSearch?.close
+        }
         const system = planSystemPrompt(new Date().toLocaleString())
         // Multimodal board context (flagged, off by default): a PNG of the current
         // viewport for a vision model. Kicked off up front so it overlaps the board/
@@ -380,7 +399,7 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
         }
         const tools = [
           ...AGENT_TOOLS,
-          ...(webSearch ? [makeWebSearchTool(webSearch)] : []),
+          ...(localConfiguredSearch ? [localConfiguredSearch.tool] : webSearch ? [makeWebSearchTool(webSearch)] : []),
           ...(code ? [makeCodeInterpreterTool(code)] : []),
           ...(fetchUrl ? [makeFetchTool(fetchUrl)] : []),
           ...(hasDocs && docIndex ? [makeDocSearchTool(docIndex)] : []),
@@ -500,6 +519,8 @@ export function useLocalSubmitPrompt(boardId: string, syncTranscript = false) {
         events.push({ type: "assistant_text", text })
         render(false)
       } finally {
+        closeLocalSearch?.()
+        stopOriginWatch?.()
         await persist(label)
         const { chatUid: savedUid, messages } = useLocalMessagesStore.getState()
         agentLog.turnDone(savedUid, messages.length)

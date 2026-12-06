@@ -9,6 +9,7 @@ import { useJazzLocalAgentMode } from "../local/jazz-local-agent-mode"
 import { agentResolveContext } from "../engine/services/context"
 import { currentDeviceTransport, deviceSearchMode, resolveDeviceLocalServices } from "../engine/services/device-local-policy"
 import { useDeviceNetworkOnline } from "../engine/services/use-device-network"
+import { useDeviceLocalSearchRelay } from "../local/use-device-local-search-relay"
 
 
 /**
@@ -112,6 +113,7 @@ export const useListAvailableServices = () => {
   // Configuration is not proof of provider reachability.
   const byok = useByokStore()
   const online = useDeviceNetworkOnline()
+  const deviceRelayAvailable=useDeviceLocalSearchRelay(localJazz,online)
 
   const { data: availableServices } = useQuery({
     queryKey: ["listAvailableServices"],
@@ -128,20 +130,20 @@ export const useListAvailableServices = () => {
     }
   }, [availableServices, localJazz, syncDefaults])
 
-  if (!localJazz) return { availableServices, deviceResolutions: undefined }
+  if (!localJazz) return { availableServices, deviceResolutions: undefined,deviceRelayAvailable:false }
   const config = byok.asConfig()
   const transport = { ...currentDeviceTransport(), online }
   const deviceResolutions = resolveDeviceLocalServices(agentResolveContext({
     signedIn: false, llm: config, search: byok.searchByok(), searchEngine: byok.searchEngine,
     code: byok.codeByok(), parse: byok.parseByok(), online,
-  }), transport)
+  }), transport,deviceRelayAvailable)
   const services = defaultServices()
   services.llm = config ? [{ name: config.model, label: config.model, family: config.provider, provider: config.provider, available: true }] : []
   services.search = [...services.search, {name:"parallel", provider:"parallel", available:false}].map(service => ({
     ...service,
-    available: deviceSearchMode(service.name, byok.search[service.name as keyof typeof byok.search], transport) !== "off",
+    available: deviceSearchMode(service.name, byok.search[service.name as keyof typeof byok.search], transport,deviceRelayAvailable) !== "off",
   }))
   services.code = [{name:"daytona", provider:"daytona", available:deviceResolutions.code.mode !== "off"}]
   // Local configuration must not overwrite legacy catalog/managed tool state.
-  return { availableServices: services, deviceResolutions }
+  return { availableServices: services, deviceResolutions,deviceRelayAvailable }
 }

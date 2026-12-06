@@ -1,0 +1,189 @@
+{
+  "candidateBase": "5b97ce58be82438240ea67592f8edb4f6e836e5a",
+  "testExitCodes": {
+    "server-typecheck": 0,
+    "server": 0,
+    "test-lint": 0,
+    "focused": 0,
+    "app-typecheck-final": 0,
+    "app-typecheck": 0,
+    "helium": 0,
+    "lint": 0
+  },
+  "frontend": {
+    "passed": 42,
+    "total": 42,
+    "files": 6
+  },
+  "server": {
+    "passed": 10,
+    "total": 10,
+    "controlledProviderCalls": 2,
+    "deniedDispatches": 0
+  },
+  "installedBrowser": {
+    "wave115-authority-result": {
+      "cleanDisposableRoot": true,
+      "legacyOriginIsFixtureOnly": true,
+      "legacyBusinessServicesLaunched": false,
+      "firstUnexpected": null,
+      "unexpected": [],
+      "canonicalBrowserRequests": {
+        "GET account/preferences": 10,
+        "GET assistant-web": 10,
+        "GET billing/summary": 3,
+        "GET board-title": 1,
+        "GET boards": 12,
+        "GET canvas": 1,
+        "GET canvas/stream": 1,
+        "GET me": 60,
+        "GET records/views": 1,
+        "POST assistant-web": 2,
+        "POST boards": 1,
+        "POST canvas/presence": 1,
+        "POST registration-intent": 1
+      },
+      "legacyCutoverPassed": true
+    },
+    "wave111-local-document-result": {
+      "actualLocalPicker": true,
+      "markdownFixture": true,
+      "boardId": "f303d1ce-1079-4371-9d3e-98230720ccb4",
+      "docId": "08c3eee6711c420d99bb9731e5a704fd",
+      "chunkId": "08c3eee6711c420d99bb9731e5a704fd#0",
+      "localOnly": true,
+      "reopened": true,
+      "localToolSearch": true,
+      "noCanonicalDocumentRequests": true,
+      "modelFixture": true,
+      "actualSettings": true,
+      "manualModelPersisted": true,
+      "offlineOnline": true
+    },
+    "wave115-local-search-result": {
+      "actualSettings": true,
+      "unsupportedKeyUnavailable": true,
+      "offlineOnline": true,
+      "localOnly": true,
+      "noOtherExecutionRequests": true,
+      "docId": "08c3eee6711c420d99bb9731e5a704fd",
+      "boardId": "f303d1ce-1079-4371-9d3e-98230720ccb4",
+      "documentPreserved": true,
+      "deniedDispatches": 0,
+      "calls": [
+        {
+          "phase": "allowed",
+          "runId": "bfb6c4c5-dfac-46c3-a7ca-d74e3385dbd0",
+          "status": 200,
+          "accountScoped": true,
+          "subjectScoped": true
+        },
+        {
+          "phase": "quota",
+          "runId": "b13f3089-3638-4fb9-a780-dc81047acb8c",
+          "status": 429,
+          "accountScoped": true,
+          "subjectScoped": true
+        }
+      ],
+      "turns": [
+        {
+          "phase": "denied",
+          "result": {
+            "ok": false,
+            "error": "user_declined",
+            "tool": "web_search",
+            "message": "The user declined this \"web_search\" request \u2014 a permission choice, not a failure or a transient error. Don't repeat this exact call. A genuinely different \"web_search\" request may still be allowed if the task needs it; otherwise continue with what you already have and, if it matters, tell the user this request wasn't approved."
+          }
+        },
+        {
+          "phase": "allowed",
+          "result": {
+            "results": [
+              {
+                "url": "https://example.com/wave115-source",
+                "title": "Wave115 fixture source",
+                "content": "Verified configured provider passage."
+              }
+            ]
+          }
+        },
+        {
+          "phase": "quota",
+          "result": {
+            "ok": false,
+            "error": "tool_error",
+            "tool": "web_search",
+            "message": "The \"web_search\" tool failed with an error: Web service request failed: 429. You may retry once if this looks transient; otherwise continue without it and tell the user what could not be completed."
+          }
+        }
+      ],
+      "source": {
+        "url": "https://example.com/wave115-source",
+        "title": "Wave115 fixture source",
+        "content": "Verified configured provider passage."
+      },
+      "canonicalRoute": true,
+      "controlledUpstream": true,
+      "liveProvider": false,
+      "visibleCitation": true,
+      "capabilityReads": 5
+    }
+  },
+  "liveOCRExecuted": false,
+  "liveTavilyExecuted": false,
+  "futureRasterFixtureExecuted": false,
+  "mainAtEvidenceCapture": "584bb1d58986f2d7618d1a8fe2f2d4833d265dae",
+  "releaseQueueAtEvidenceCapture": [
+    {
+      "baseRefName": "main",
+      "headRefOid": "32a5963eaf88b914253bdaa0db5fb9e8be04869c",
+      "isDraft": false,
+      "mergeCommit": {
+        "oid": "584bb1d58986f2d7618d1a8fe2f2d4833d265dae"
+      },
+      "mergeStateStatus": "UNKNOWN",
+      "number": 237,
+      "state": "MERGED",
+      "passed": 78,
+      "total": 78,
+      "failures": 0
+    },
+    {
+      "baseRefName": "main",
+      "headRefOid": "1892062be0accc9043ef0e3f5cce0cdaff1b4175",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 238,
+      "state": "OPEN",
+      "passed": 70,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "feat/wave112-local-service-cutover",
+      "headRefOid": "061f8320d40da729c05d5737870699da87ac7798",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 239,
+      "state": "OPEN",
+      "passed": 1,
+      "total": 72,
+      "failures": 0
+    },
+    {
+      "baseRefName": "feat/wave113-local-execution-cutover",
+      "headRefOid": "5b97ce58be82438240ea67592f8edb4f6e836e5a",
+      "isDraft": true,
+      "mergeCommit": null,
+      "mergeStateStatus": "UNSTABLE",
+      "number": 240,
+      "state": "OPEN",
+      "passed": 1,
+      "total": 72,
+      "failures": 0
+    }
+  ]
+}
