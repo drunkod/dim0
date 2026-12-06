@@ -11,6 +11,7 @@ import { setGenerationActive } from "../harness/canvas/generation-barrier"
 import { applyGraphToStore } from "../harness/persist/snapshot-load"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { JazzNoteOutbox,strictTextDraft,isReviewedDraft } from "./jazz-note-outbox"
+import { isSheetBodyDraft } from "./jazz-note-outbox"
 import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
 import { installJazzSheetDeleteHandler } from "./jazz-sheet-subtree"
 import { deleteJazzSheetSubtree, type SheetSubtreeCommand } from "./jazz-canvas-api"
@@ -279,7 +280,7 @@ export function useJazzCanvasSync(
             return
           }
           if (snapshotRole === "viewer") {
-            for (const entry of queued) if ("position" in entry.patch || "size" in entry.patch || strictTextDraft(entry)) await outbox.markConflict(entry)
+            for (const entry of queued) if (!isSheetBodyDraft(entry)&&("position" in entry.patch || "size" in entry.patch || strictTextDraft(entry))) await outbox.markConflict(entry)
             suspendForConflict(hasPosition,hasTitle)
             return
           }
@@ -318,7 +319,7 @@ export function useJazzCanvasSync(
             }
           } catch (error) {
             if (error instanceof JazzCanvasApiError && (error.status === 409 || ("position" in entry.patch || "size" in entry.patch || strictTextDraft(entry)) && [403,404].includes(error.status))) {
-              await outbox.markConflict(entry)
+              if(!isSheetBodyDraft(entry)||error.status===409)await outbox.markConflict(entry)
               suspendForConflict("position" in entry.patch || "size" in entry.patch,strictTextDraft(entry))
             } else {
               callbacksRef.current.onConnection?.("reconnecting")

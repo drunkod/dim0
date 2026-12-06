@@ -10,6 +10,7 @@ import { useBoardTheme } from "../harness/theme/use-board-theme"
 import type { Graph } from "../types/board"
 import type { JazzBoardReplicaRecord, JazzNoteOutboxRecord } from "../persist/local/idb"
 import type { JazzCanvasRecord } from "./jazz-canvas-api"
+import { eligibleOfflineSheetMarkdown,offlineSheetPages } from "./jazz-offline-sheet-page"
 import { offlineLayer, offlineNodeKind, offlineNodeTitle } from "./jazz-offline-access"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import { offlineAssetDataUrl, offlineAssetIdFromUrl, offlineImageUrls, type ReplicaScope } from "./jazz-offline-replica"
@@ -145,7 +146,9 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const effective=offlineSavedText(entity,noteEntries)
   const body=effective.body
   const bodyMixedEligible=eligibleOfflineTitle(entity)&&eligibleOfflinePosition(entity,record.snapshot)&&(!sizeEntry||eligibleOfflineSize(entity,record.snapshot))
-  const canMarkdown=offlineWritable&&eligibleOfflineMarkdown(entity)&&(!entry||bodyMixedEligible&&
+  const sheetPage=eligibleOfflineSheetMarkdown(entity,record.snapshot)
+  const markdownEligible=eligibleOfflineMarkdown(entity)||sheetPage
+  const canMarkdown=offlineWritable&&markdownEligible&&(!entry||bodyMixedEligible&&
     (typeof geometryParent==="string"?canAppendFolderGeometry(scope,entity.id,entity.version,geometryParent,noteEntries,"body"):
       geometryParent===null&&(canAppendBodyAfterPosition(scope,entity.id,entity.version,noteEntries)||
         eligibleOfflineSize(entity)&&canAppendBodyAfterSize(scope,entity.id,entity.version,noteEntries))))
@@ -178,7 +181,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const validMove=!!position&&x.trim()!==""&&y.trim()!==""&&Number.isFinite(next.x)&&Number.isFinite(next.y)&&
     Math.abs(next.x)<=1e6&&Math.abs(next.y)<=1e6&&(next.x!==position.x||next.y!==position.y)
   const save=async()=>{
-    if(saving||editing==="markdown"&&(!offlineWritable||!eligibleOfflineMarkdown(entity))||editing==="title"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validRename)||editing==="title-body"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validPair)||editing==="position"&&(!offlineWritable||!eligibleOfflinePosition(entity,record.snapshot)||!validMove)||editing==="size"&&(!offlineWritable||!eligibleOfflineSize(entity,record.snapshot)||!validResize)||!editing)return
+    if(saving||editing==="markdown"&&(!offlineWritable||!markdownEligible)||editing==="title"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validRename)||editing==="title-body"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validPair)||editing==="position"&&(!offlineWritable||!eligibleOfflinePosition(entity,record.snapshot)||!validMove)||editing==="size"&&(!offlineWritable||!eligibleOfflineSize(entity,record.snapshot)||!validResize)||!editing)return
     setSaving(true);setError(false)
     try{
       const saved=editing==="markdown"?await saveOfflineMarkdown(record,scope,entity.id,draft,predecessor):editing==="title"?await saveOfflineTitle(record,scope,entity.id,draft,predecessor):editing==="title-body"?await saveOfflineTitleBody(record,scope,entity.id,draft,bodyDraft,predecessor):editing==="position"?await saveOfflinePosition(record,scope,entity.id,next,predecessor):await saveOfflineSize(record,scope,entity.id,nextSize,predecessor)
@@ -215,7 +218,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
       <Button variant="outline" disabled={saving||!validPair} onClick={()=>void save()}>{t("Save offline draft")}</Button>
       {error&&<p role="alert">{t("Could not save offline draft. Your text is retained in the editor.")}</p>}
     </div>}
-    {editing==="markdown"&&offlineWritable&&eligibleOfflineMarkdown(entity)&&<div className="grid gap-2">
+    {editing==="markdown"&&offlineWritable&&markdownEligible&&<div className="grid gap-2">
       <textarea aria-label={t("Offline Markdown draft")} value={draft} maxLength={16000} onChange={event=>setDraft(event.target.value)} className="min-h-40 w-full rounded-md border bg-background p-2"/>
       <Button variant="outline" disabled={saving||draft===body} onClick={()=>void save()}>{t("Save offline draft")}</Button>
       {error&&<p role="alert">{t("Could not save offline draft. Your text is retained in the editor.")}</p>}
@@ -237,7 +240,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
 }
 
 function reviewableConflict(row:JazzNoteOutboxRecord,entries:JazzNoteOutboxRecord[]):boolean {
-  return row.state==="conflict"&&row.mixedAfter===undefined&&(validConflictTextPatch(row.patch)||validConflictGeometryPatch(row.patch))&&entries.filter(candidate=>candidate.entityId===row.entityId).length===1
+  return row.sheetParentId===undefined&&row.state==="conflict"&&row.mixedAfter===undefined&&(validConflictTextPatch(row.patch)||validConflictGeometryPatch(row.patch))&&entries.filter(candidate=>candidate.entityId===row.entityId).length===1
 }
 function reviewableChain(scope:ReplicaScope,row:JazzNoteOutboxRecord,entries:JazzNoteOutboxRecord[]):TitleConflictChain|null{
   const pair=entries.filter(candidate=>candidate.entityId===row.entityId).sort((a,b)=>a.expectedVersion-b.expectedVersion)
@@ -252,12 +255,18 @@ function OfflineConflictList({scope,entries,onResolved}:{scope:ReplicaScope;entr
   const {t}=useCopy()
   const rows=entries??[]
   const conflicts=rows.filter(row=>reviewableConflict(row,rows))
+  const sheetConflicts=rows.filter(row=>row.sheetParentId!==undefined&&row.state==="conflict")
   const mixed=rows.filter(row=>reviewableMixed(scope,row,rows)!==null)
   const chained=rows.filter(row=>rows.filter(other=>other.entityId===row.entityId).length>1&&
     rows.some(other=>other.entityId===row.entityId&&other.state==="conflict"))
-  if((!conflicts.length&&!chained.length&&!mixed.length)||!sameOfflineIdentity(scope,readOfflineIdentity()))return null
+  if((!conflicts.length&&!chained.length&&!mixed.length&&!sheetConflicts.length)||!sameOfflineIdentity(scope,readOfflineIdentity()))return null
   return <section aria-label={t("Review offline conflicts")} className="grid gap-3">
     <h2 className="text-lg font-medium">{t("Review offline conflicts")}</h2>
+    {sheetConflicts.map(row=><article key={row.id} className="rounded-md border p-3 break-words">
+      <p>{t("Note ID")}: {row.entityId}</p>
+      {"content_markdown" in row.patch&&<p className="whitespace-pre-wrap select-text">{row.patch.content_markdown}</p>}
+      <p role="status">{t("Draft needs attention")}</p>
+    </article>)}
     {chained.length>0&&<div aria-label={t("Recoverable offline drafts")} className="grid gap-2">
       {chained.map(row=><article key={row.id} className="grid gap-1 rounded-md border p-3 break-words">
         <p>{t("Note ID")}: {row.entityId}</p>
@@ -297,11 +306,11 @@ function OfflineLayerView({record,scope,rootId}:{record:JazzBoardReplicaRecord;s
   return <>
     <nav aria-label={t("Board layers")} className="flex flex-wrap gap-3 text-sm">
       <Link to="/offline/$id" params={{id:record.boardId}} search={{root_id:undefined}} className="underline">{t("Board root")}</Link>
-      {rootId&&<Link to="/offline/$id" params={{id:record.boardId}} search={{root_id:layer.parentId??undefined}} className="underline">{t("Parent folder")}</Link>}
+      {rootId&&!layer.sheetPages&&<Link to="/offline/$id" params={{id:record.boardId}} search={{root_id:layer.parentId??undefined}} className="underline">{t("Parent folder")}</Link>}
     </nav>
     <h2 className="text-xl font-medium">{layer.title}</h2>
     {journal.synced&&<p role="status">{t("Draft synced — refresh offline copy")}</p>}
-    <OfflineCanvasPreview graph={layer.graph} record={record} scope={scope} entries={entries}/>
+    {!layer.sheetPages&&<OfflineCanvasPreview graph={layer.graph} record={record} scope={scope} entries={entries}/>}
     <div aria-label={t("Downloaded board contents")} className="grid gap-3 sm:grid-cols-2">
       {layer.nodes.map(node=>{
         const id=String(node.id),title=offlineNodeTitle(node)
@@ -314,6 +323,7 @@ function OfflineLayerView({record,scope,rootId}:{record:JazzBoardReplicaRecord;s
             <>
               <Button variant="link" className="h-auto p-0 text-left whitespace-normal" aria-label={t("Open note")+" "+title}
                 aria-expanded={opened===id} onClick={()=>setOpened(opened===id?null:id)}>{title}</Button>
+              {offlineSheetPages(record.snapshot,id).length>0&&<Link to="/offline/$id" params={{id:record.boardId}} search={{root_id:id}} className="block text-sm underline" aria-label={t("Open Sheet pages")+" "+title}>{t("Open Sheet pages")}</Link>}
               {titleEntry&&"label_markdown" in titleEntry.patch&&<div className="mt-1 text-sm">
                 <p className="whitespace-pre-wrap select-text">{t("Rename")}: <span>{titleEntry.patch.label_markdown}</span></p>
                 {bodyEntry&&"content_markdown" in bodyEntry.patch&&<div><p>{t("Offline Markdown draft")}</p><p className="whitespace-pre-wrap select-text break-words">{bodyEntry.patch.content_markdown}</p></div>}

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave124-09",
+  "base_revision": "b48886971042062135129970e757dbd03f74d154",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-sheet-page.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "7b87c2d16866981f194b63c6e9b474d5da49edcbede19c891b310c9299266e8a",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

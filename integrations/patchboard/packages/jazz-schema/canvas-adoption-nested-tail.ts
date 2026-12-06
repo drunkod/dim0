@@ -338,15 +338,15 @@ export function assertFrozenFolderDocumentCapture(
 }
 
 /** A single participating existing folder-nested ordinary note may change
- * only its Markdown body. An acknowledged participant is fixed by its version
- * even if its body returns to the original text. The caller must fence the
+ * its Markdown caption and/or body. An acknowledged participant is fixed by its version
+ * even if its text returns to the original values. The caller must fence the
  * baseline with the latest immutable receipt and compare every canonical row.
  * Initial capture admission continues to use the unchanged frozen validator. */
-export function folderDocumentBodyTailIds(
+export function folderDocumentTextTailIds(
   initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],
   documents:readonly {id:string;title:string}[],hasImages:boolean,
 ):string[]{
-  const fail=():never=>{throw Error("A folder PDF tail may change only one existing folder-nested ordinary note body; all other records must remain unchanged")}
+  const fail=():never=>{throw Error("A folder PDF tail may change only the caption and/or body of one existing folder-nested ordinary note; all other records must remain unchanged")}
   const first=initial.map(row=>({...row,version:1,payload:normalize(row.payload)}))
   assertFrozenFolderDocumentCapture(initial,first,initial,documents,hasImages)
   const prior=new Map(previous.map(row=>[row.payload.id,row])),next=new Map(desired.map(row=>[row.payload.id,row]))
@@ -367,10 +367,14 @@ export function folderDocumentBodyTailIds(
     if(base.version===1&&updated===original)continue
     // Frozen folders, document and root notes can never be participants.
     if(p.parentId==null||![row,base,dest].every(entry=>ordinary(entry)&&groupFree(entry.payload)&&validContent(entry.payload))||
-      stable(stripBody(p))!==stable(stripBody(base.payload))||stable(stripBody(p))!==stable(stripBody(dest.payload)))return fail()
-    const previousBody=body(base.payload),desiredBody=body(dest.payload)
-    if(base.version>1&&(typeof previousBody!=="string"||previousBody.length>16000))return fail()
-    if(updated!==old&&(typeof desiredBody!=="string"||desiredBody===previousBody||desiredBody.length>16000))return fail()
+      !validTitleChange(p,base.payload,dest.payload)||
+      stable(stripText(p))!==stable(stripText(base.payload))||stable(stripText(p))!==stable(stripText(dest.payload)))return fail()
+    const firstBody=body(p),previousBody=body(base.payload),desiredBody=body(dest.payload)
+    // Keep exact replay compatibility for previously acknowledged body-only
+    // tails. Caption-only edits need not initialize a missing Markdown body.
+    if(firstBody!==previousBody&&(typeof previousBody!=="string"||previousBody.length>16000))return fail()
+    if(previousBody!==desiredBody&&(typeof desiredBody!=="string"||desiredBody.length>16000))return fail()
+    if(updated!==old&&desiredBody===previousBody&&labelMarkdown(dest.payload)===labelMarkdown(base.payload))return fail()
     participants.add(id)
     if(participants.size>1)return fail()
   }
