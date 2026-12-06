@@ -58,9 +58,11 @@ const receiptValue=(value:unknown):ReconcileReceipt=>{
  * canonical document has remained unchanged since the original commit. */
 async function assertCapturedDocumentRows(reader:Pick<Db,"one"|"all">,boardId:string,documents:ReturnType<typeof prepareBoardAdoptionSnapshot>["documents"]){
   const rows=await reader.all(app.canvasDocumentTexts.where({boardId}));
-  if(rows.length!==documents.length)throw new CanvasConflict();
+  const byId=new Map(rows.map(row=>[row.id,row]));
+  const expectedIds=new Set(documents.map(doc=>jazzCanvasStorageId(doc.id)));
+  if(rows.length!==documents.length||byId.size!==documents.length||expectedIds.size!==documents.length)throw new CanvasConflict();
   for(const doc of documents){
-    const row=rows.find(candidate=>candidate.id===jazzCanvasStorageId(doc.id));
+    const row=byId.get(jazzCanvasStorageId(doc.id));
     if(!row||row.boardId!==boardId||row.version!==1||row.pages!==doc.pages||stable(row.chunks)!==stable(doc.chunks))
       throw new CanvasConflict();
   }

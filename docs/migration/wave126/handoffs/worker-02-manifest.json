@@ -1,0 +1,14 @@
+{
+  "task_id": "wave126-02",
+  "base_revision": "0c169ec729849c4eb450a334feef47a5c92f8255",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-folder-multi-pdf-journal.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "9caeb1e96d35c8e438ce9b91c94771685c4e8bc3aed72d9de5a9f6ad814541a8",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

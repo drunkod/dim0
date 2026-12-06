@@ -1,0 +1,14 @@
+{
+  "task_id": "wave126-04",
+  "base_revision": "0c169ec729849c4eb450a334feef47a5c92f8255",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave126-multi-pdf-adoption.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "b5e557004c84d1dfc38b602ccdbcf30980129208e01063b62e6424da0d3624a9",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

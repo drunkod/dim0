@@ -8,6 +8,7 @@ import { reviewOfflineTextConflict,resolveOfflineTextConflict,type OfflineTextCo
   reviewOfflineTextConflictChain,resolveOfflineTextConflictChain,type OfflineTextConflictChainReview,
   reviewOfflineGeometryConflict,resolveOfflineGeometryConflict,type OfflineGeometryConflictReview,
   reviewOfflineMixedConflict,resolveOfflineMixedConflict,type OfflineMixedConflictReview } from "./jazz-offline-conflicts"
+import { sameOfflineSheetAncestry } from "./jazz-offline-sheet-page"
 import { validConflictGeometryPatch,type TitleConflictChain } from "./jazz-note-outbox"
 
 type Review={kind:"text";value:OfflineTextConflictReview}|{kind:"geometry";value:OfflineGeometryConflictReview}|{kind:"chain";value:OfflineTextConflictChainReview}|{kind:"mixed";value:OfflineMixedConflictReview}
@@ -111,7 +112,7 @@ export function OfflineConflictControls({scope,row,chain,mixed,onResolved}:{scop
       {review.kind==="text"&&review.value.entry.sheetParentId!==undefined&&<>
         <p>{t("Proposed draft")}: {t("Parent Sheet")} {review.value.entry.sheetParentId}</p>
         <p>{t("Current Jazz version {{version}}",{version:review.value.current.version})}: {review.value.current.sheetParentId===null?t("Sheet relationship unavailable"):t("Parent Sheet")+" "+review.value.current.sheetParentId}</p>
-        {review.value.current.sheetParentId!==review.value.entry.sheetParentId?<p>{t("Sheet changed. Apply is unavailable.")}</p>:
+        {(review.value.current.sheetParentId!==review.value.entry.sheetParentId||!sameOfflineSheetAncestry(review.value.current.sheetAncestry,review.value.entry.sheetAncestry))?<p>{t("Sheet changed. Apply is unavailable.")}</p>:
           review.value.entry.sheetStale!==true&&<p>{t("The outcome of this draft is uncertain. Apply is unavailable.")}</p>}
       </>}
       {review.kind==="geometry"&&review.value.entry.geometryParentId!==undefined&&<>

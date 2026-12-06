@@ -6,7 +6,7 @@ import { JazzOfflineReplica, type ReplicaIdentity } from "./jazz-offline-replica
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import type { JazzBoardReplicaRecord } from "../persist/local/idb"
 import type { Graph } from "../types/board"
-import { offlineSheetPages } from "./jazz-offline-sheet-page"
+import { offlineSheetPages,offlineSheetParent } from "./jazz-offline-sheet-page"
 
 type ReplicaReader = Pick<JazzOfflineReplica,"read"|"list"|"remove">
 type AccessDeps = {
@@ -91,7 +91,7 @@ export function offlineLayer(record: JazzBoardReplicaRecord, rootId: string | nu
   if(sheetPages.length){
     const sheet=notes.find(note=>note.id===rootId)!
     const graph:Graph={uid:record.boardId,type:"graph",nodes:[],edges:[],readonly:true,visibility:"private",createdAt:new Date(0).toISOString()}
-    return {graph,nodes:sheetPages.map(row=>row.payload),parentId:null,title:offlineNodeTitle(sheet),sheetPages:true}
+    return {graph,nodes:sheetPages.map(row=>row.payload),parentId:offlineSheetParent(record.snapshot.entities.find(row=>row.id===rootId)!,record.snapshot)??null,title:offlineNodeTitle(sheet),sheetPages:true}
   }
   if(rootId!==null&&!notes.some(note=>note.id===rootId&&offlineNodeKind(note)==="folder"&&!Object.hasOwn(note,"sheetParentId"))) return null
   const inLayer=(item:Record<string,unknown>)=>!Object.hasOwn(item,"sheetParentId")&&(item.parentId??null)===rootId
