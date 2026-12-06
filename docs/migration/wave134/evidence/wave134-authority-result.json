@@ -1,0 +1,38 @@
+{
+  "cleanDisposableRoot": true,
+  "legacyOriginIsFixtureOnly": true,
+  "legacyBusinessServicesLaunched": false,
+  "firstUnexpected": null,
+  "unexpected": [],
+  "canonicalBrowserRequests": {
+    "GET account/activity": 1,
+    "GET account/connected-apps": 2,
+    "GET account/preferences": 30,
+    "GET account/profile": 1,
+    "GET assistant-code": 17,
+    "GET assistant-local-document-parser": 36,
+    "GET assistant-model": 5,
+    "GET assistant-web": 17,
+    "GET assistant/threads": 5,
+    "GET billing/summary": 19,
+    "GET board-title": 8,
+    "GET boards": 41,
+    "GET canvas": 28,
+    "GET canvas/stream": 7,
+    "GET me": 246,
+    "GET records/assistant-capabilities": 5,
+    "GET records/views": 2,
+    "POST boards": 7,
+    "POST canvas/presence": 23,
+    "POST invite": 1,
+    "POST join": 1,
+    "POST registration-intent": 2
+  },
+  "transcriptCanonicalRequests": {
+    "GET assistant/threads": 5,
+    "POST boards/adopt": 3,
+    "POST boards/adopt/reconcile": 2,
+    "POST boards/adopt/verify-capture": 1
+  },
+  "legacyCutoverPassed": true
+}
