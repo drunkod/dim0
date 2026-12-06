@@ -7,10 +7,10 @@ import { makeFetchTool, managedFetchClient } from "../engine/fetch-url"
 import { parallelSearchPost } from "../engine/services/parallel-search"
 import {jazzServiceRunHeaders,type JazzServiceTurnContext} from "./jazz-service-turn-context"
 
-export type JazzWebCapabilities = { search: ("linkup" | "tavily" | "perplexity" | "exa")[]; fetch: boolean; preview: boolean; localSearch?: boolean }
+export type JazzWebCapabilities = { search: ("linkup" | "tavily" | "perplexity" | "exa")[]; fetch: boolean; preview: boolean; localSearch?: boolean; localFetch?:boolean }
 export const disabledJazzWebCapabilities: JazzWebCapabilities = { search: [], fetch: false, preview: false }
 
-const capabilitiesSchema = z.object({ search: z.array(z.enum(["linkup", "tavily", "perplexity", "exa"])), fetch: z.boolean(), preview: z.boolean(), localSearch:z.boolean().optional() })
+const capabilitiesSchema = z.object({ search: z.array(z.enum(["linkup", "tavily", "perplexity", "exa"])), fetch: z.boolean(), preview: z.boolean(), localSearch:z.boolean().optional(),localFetch:z.boolean().optional() })
 
 /** Reads provider availability without retrieving provider credentials. */
 export const discoverJazzWebCapabilities = async (expectedAccountId?:string,localSubjectId?:string): Promise<JazzWebCapabilities> => {
@@ -132,4 +132,19 @@ export function createJazzLocalConfiguredSearchTool(caps:JazzWebCapabilities,tur
     return jsonPost("/patchboard-private/api/assistant-web/search",{...body,engine:"tavily"},searchSchema,turn.scope.accountId,turn,true,true)
   }
   return guarded(makeWebSearchTool(managedSearchClient({engine:"tavily",post})))
+}
+
+/** The existing consent-gated fetch tool, restricted to an explicitly enabled
+ * local deployment. Scope stays on device; the canonical route validates the
+ * exact URL and only the fixed configured provider is contacted. */
+export function createJazzLocalConfiguredFetchTool(caps:JazzWebCapabilities,turn:JazzServiceTurnContext):Tool|null{
+  if(!navigator.onLine||!caps.localFetch||!caps.fetch)return null
+  const post:FetchPost=async body=>{
+    if(!navigator.onLine)throw Error("Web fetch is unavailable offline")
+    const url=urlSchema.parse(body.url)
+    const result=await jsonPost("/patchboard-private/api/assistant-web/fetch",{url},fetchSchema,turn.scope.accountId,turn,true,true)
+    if(new URL(result.url).href!==new URL(url).href)throw Error("Web fetch returned an unexpected URL")
+    return result
+  }
+  return guarded(makeFetchTool(managedFetchClient({post})))
 }

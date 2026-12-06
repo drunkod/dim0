@@ -1,0 +1,21 @@
+{
+  "task_id": "wave120-06",
+  "base_revision": "18ac23f8af0439c05f8f8c82016c33fa317678d1",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave120-web-ocr-preload.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "4e9f750db43636134cccf77deedfabd687ccd0101cd07d6e13737cdd26fa5fe4",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave120-local-fetch-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "8deca91e728931cf52ef657ff5cc3a311dc473469fa7b55cad9652c2b088eaa6",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

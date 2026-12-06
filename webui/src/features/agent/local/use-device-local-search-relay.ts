@@ -5,7 +5,7 @@ import {discoverDeviceLocalSearchRelay,type DeviceLocalSearchRelay} from "./devi
 /** A configuration marker is not a live provider health check. Refresh on
  * identity/network/focus changes; never reuse an old actor's response.
  * Every submit independently discovers again, not from this display cache. */
-export function useDeviceLocalSearchRelay(enabled:boolean,online:boolean):boolean{
+export function useDeviceLocalSearchRelay(enabled:boolean,online:boolean):{search:boolean;fetch:boolean}{
   const [relay,setRelay]=useState<DeviceLocalSearchRelay|null>(null)
   useEffect(()=>{
     let generation=0,disposed=false
@@ -25,5 +25,6 @@ export function useDeviceLocalSearchRelay(enabled:boolean,online:boolean):boolea
     window.addEventListener("storage",storage)
     return ()=>{disposed=true;window.removeEventListener("focus",refresh);window.removeEventListener(offlineIdentityEvent,refresh);window.removeEventListener("storage",storage)}
   },[enabled,online])
-  return enabled&&online&&!!relay&&sameOfflineIdentity({subjectId:relay.identity.id,accountId:relay.identity.accountId},readOfflineIdentity())
+  const current=enabled&&online&&!!relay&&sameOfflineIdentity({subjectId:relay.identity.id,accountId:relay.identity.accountId},readOfflineIdentity())
+  return {search:current&&!!relay?.caps.localSearch&&relay.caps.search.includes("tavily"),fetch:current&&!!relay?.caps.localFetch&&!!relay.caps.fetch}
 }

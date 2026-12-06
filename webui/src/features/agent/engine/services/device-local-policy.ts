@@ -24,7 +24,7 @@ export function devicePdfAvailable(key: string | null | undefined, transport = c
 
 /** Device UI and runtime use the same direct transport decisions. LLM retains
  * its device BYOK configuration status; a configured model is not a live check. */
-export function resolveDeviceLocalServices(ctx: ResolveContext, transport = currentDeviceTransport(),configuredRelay=false,configuredPdfRelay=false) {
+export function resolveDeviceLocalServices(ctx: ResolveContext, transport = currentDeviceTransport(),configuredRelay=false,configuredPdfRelay=false,configuredFetchRelay=false) {
   const resolved = resolveAllServices({ ...ctx, signedIn: false, preferManaged: false, online: transport.online })
   const credential = ctx.byok.search
   const mode = deviceSearchMode(ctx.searchEngine, credential?.provider === ctx.searchEngine ? credential?.apiKey : undefined, transport,configuredRelay)
@@ -34,6 +34,6 @@ export function resolveDeviceLocalServices(ctx: ResolveContext, transport = curr
   if (!devicePdfAvailable(ctx.byok.parse?.apiKey, transport,configuredPdfRelay)) resolved.parse = { kind:"parse", mode:"off" }
   else if (!transport.desktop&&configuredPdfRelay) resolved.parse={kind:"parse",mode:"managed",provider:"mistral"}
   resolved.code = { kind:"code", mode:"off" }
-  resolved.fetch = { kind:"fetch", mode:"off" }
+  resolved.fetch = transport.online&&!transport.desktop&&configuredFetchRelay?{kind:"fetch",mode:"managed",provider:"tavily"}:{kind:"fetch",mode:"off"}
   return resolved
 }

@@ -19,7 +19,7 @@ test("Wave115 authenticated local Tavily route: exact actor, opt-in and one sele
   const ctx=await auth.$context;
   await (await getMigrations(auth.options)).runMigrations();
   const accounts=new Map(),headers=new Map(),actors=[];
-  const oldFetch=globalThis.fetch,oldEnv={TAVILY_API_KEY:process.env.TAVILY_API_KEY,SASH_AI_LOCAL_TAVILY_SEARCH:process.env.SASH_AI_LOCAL_TAVILY_SEARCH};
+  const oldFetch=globalThis.fetch,oldEnv={TAVILY_API_KEY:process.env.TAVILY_API_KEY,SASH_AI_LOCAL_TAVILY_SEARCH:process.env.SASH_AI_LOCAL_TAVILY_SEARCH,SASH_AI_LOCAL_TAVILY_FETCH:process.env.SASH_AI_LOCAL_TAVILY_FETCH};
   let calls=0;
   try{
     for(let i=0;i<2;i++){
@@ -50,7 +50,7 @@ test("Wave115 authenticated local Tavily route: exact actor, opt-in and one sele
       if(body.query==="fixture failure")return Response.json({},{status:429});
       assert.equal(body.query,"fixture success");return Response.json({results:[expected]});
     };
-    delete process.env.TAVILY_API_KEY;delete process.env.SASH_AI_LOCAL_TAVILY_SEARCH;
+    delete process.env.TAVILY_API_KEY;delete process.env.SASH_AI_LOCAL_TAVILY_SEARCH;delete process.env.SASH_AI_LOCAL_TAVILY_FETCH;
     assert.equal((await call(null)).status,401);
     assert.deepEqual(await (await call(a)).json(),{search:[],fetch:false,preview:false,localSearch:false});
     assert.equal((await search(a)).status,503);
@@ -62,7 +62,7 @@ test("Wave115 authenticated local Tavily route: exact actor, opt-in and one sele
       assert.equal((await search(a,"fixture success",extra)).status,status);
     }
     assert.equal((await search(a,"fixture success",{},"exa")).status,400);
-    assert.equal((await call(a,"fetch","POST",{url:expected.url})).status,400);
+    assert.equal((await call(a,"fetch","POST",{url:expected.url})).status,503);
     assert.equal(calls,0);
     const valid=await search(a);assert.equal(valid.status,200);assert.deepEqual(await valid.json(),{answer:"",results:[expected]});
     assert.equal((await search(a,"fixture failure")).status,429);

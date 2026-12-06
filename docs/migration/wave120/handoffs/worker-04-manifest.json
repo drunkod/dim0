@@ -1,0 +1,35 @@
+{
+  "task_id": "wave120-04",
+  "base_revision": "18ac23f8af0439c05f8f8c82016c33fa317678d1",
+  "files": [
+    {
+      "path": "webui/src/features/agent/local/use-device-local-search-relay.ts",
+      "operation": "replace",
+      "baseline_sha256": "f1e62624216333a87781027f1efe86201dfcff9b71c37d0fffbb7b85c2b2a973",
+      "expected_sha256": "8a39061a1fc477da725ace975123c04304e5e236bc9d3949ef9c54eaf007044a",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/engine/services/device-local-policy.ts",
+      "operation": "replace",
+      "baseline_sha256": "efef467f7fe5ba694705ef165dce1f3846448fce202f504ea43104c62e732113",
+      "expected_sha256": "e29caa47aa4da19c348d2ec54a0193e6ed1b24f627abfba0ed63f1abaa1b4071",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/api/list-available-services.ts",
+      "operation": "replace",
+      "baseline_sha256": "a0426ccdadb7e93694424ede764d685af80ac14e861471a5b3ba69d8f6281e18",
+      "expected_sha256": "a76545de8d02ca3fdf594f09477d20bf26ef40447ef26cfcd607bdd9acc369a1",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/settings/settings-dialog.tsx",
+      "operation": "replace",
+      "baseline_sha256": "782c5cef48b04e80be33c2039a638d7301877669df6e061ace5d18153a399173",
+      "expected_sha256": "463d9b705a2fc3a5df5fd4df087181ecd3814383269048c8f4a6ff09ca10cc2c",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

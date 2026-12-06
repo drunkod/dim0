@@ -1,0 +1,14 @@
+{
+  "task_id": "wave120-07",
+  "base_revision": "18ac23f8af0439c05f8f8c82016c33fa317678d1",
+  "files": [
+    {
+      "path": "integrations/patchboard/packages/jazz-schema/adoption-transcript.ts",
+      "operation": "replace",
+      "baseline_sha256": "2c3278a40905a352ec64d3ad1232a70cedb5ed315b9549d7cfc7ad17d3b163d9",
+      "expected_sha256": "8f875450ad9fc18a44c2273efd289140237af4eb8d48e40552d00b55960226f2",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

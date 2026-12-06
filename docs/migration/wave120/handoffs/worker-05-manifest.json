@@ -1,0 +1,28 @@
+{
+  "task_id": "wave120-05",
+  "base_revision": "18ac23f8af0439c05f8f8c82016c33fa317678d1",
+  "files": [
+    {
+      "path": "webui/src/features/agent/local/device-local-search-relay.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "74490728c7d202244bf248d7f847d1e7df3bfa2df3671525c97eecda63267bf4",
+      "expected_sha256": "e8cacb82952e7c42f55a9e8081d0ba2f06c66b7d5e91b2faa9a02f4df43e4e30",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave115-local-search-route.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "59e845ed7c6d3897b68d091683e8818c1aaf3782e369cf1e31a5bd0e0c159fea",
+      "expected_sha256": "98ff628df8fd4077b80cce0b91c1b0b147469ff0c74fae988c4efa7230022e32",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave120-local-fetch-route.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "eca758fac6d10493552e8ed0bd2666cf8121fc74d6fd96694daf090f8672d3fd",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

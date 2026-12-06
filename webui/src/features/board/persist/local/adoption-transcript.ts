@@ -4,7 +4,7 @@ import {adoptionThreadId,parseAdoptionTranscript,parseAdoptionTranscriptCapture,
 export type {AdoptionTranscript,AdoptionTranscriptCapture} from "../../../../../../integrations/patchboard/packages/jazz-schema/adoption-transcript"
 export {stableAdoptionTranscript,adoptionTranscripts,adoptionTranscriptVerification} from "../../../../../../integrations/patchboard/packages/jazz-schema/adoption-transcript"
 
-const unsupported=()=>new Error("At most two completed, bounded local text conversations can be synced; unsupported assistant transcripts remain on this device.")
+const unsupported=()=>new Error("Only completed local text conversations within the message and snapshot limits can be synced; unsupported assistant transcripts remain on this device.")
 
 /** Read the original local messages in persisted insertion order. Do not copy
  * rolling summaries or caches into the canonical message stream. The original
@@ -12,10 +12,12 @@ const unsupported=()=>new Error("At most two completed, bounded local text conve
 export async function readAdoptionTranscript(tx:Txn,boardId:string):Promise<AdoptionTranscriptCapture|undefined>{
   const chats=await tx.list<LocalChat>("chats",{index:"by-board",range:{lower:boardId,upper:boardId}})
   const captured:AdoptionTranscript[]=[]
+  let count=0,bytes=2
   for(const chat of chats){
     const messages=(await tx.list<LocalMessage>("chat_messages",{range:{lower:[chat.id,""],upper:[chat.id,"\uffff"]}})).sort((a,b)=>a.order-b.order)
     if(!messages.length)continue
-    if(captured.length===2||chat.boardId!==boardId||chat.deletedAt!==undefined||typeof chat.id!=="string")throw unsupported()
+    count+=messages.length
+    if(count>500||chat.boardId!==boardId||chat.deletedAt!==undefined||typeof chat.id!=="string")throw unsupported()
     let threadId:string
     try{threadId=adoptionThreadId(chat.id)}catch{throw unsupported()}
     const wire=messages.map((m,index)=>{
@@ -27,8 +29,11 @@ export async function readAdoptionTranscript(tx:Txn,boardId:string):Promise<Adop
       return JSON.parse(JSON.stringify({...rest,chatUid:threadId})) as unknown
     })
     try{
-      captured.push(parseAdoptionTranscript({sourceChatId:chat.id,threadId,label:chat.label??"",
-        createdAtEpochMs:chat.createdAt,updatedAtEpochMs:chat.updatedAt,messages:wire}))
+      const transcript=parseAdoptionTranscript({sourceChatId:chat.id,threadId,label:chat.label??"",
+        createdAtEpochMs:chat.createdAt,updatedAtEpochMs:chat.updatedAt,messages:wire})
+      bytes+=new TextEncoder().encode(JSON.stringify(transcript)).byteLength+(captured.length?1:0)
+      if(captured.length&&bytes>2*1024*1024)throw unsupported()
+      captured.push(transcript)
     }catch{throw unsupported()}
   }
   if(!captured.length)return undefined
