@@ -1,0 +1,14 @@
+{
+  "task_id": "wave132-09",
+  "base_revision": "d74c25f974416693ac2dad7d3ee83157ec876cc1",
+  "files": [
+    {
+      "path": "docs/migration/wave132/release-queue.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "108f82ae5d44850a8df47b6571d1cc94325996c8fec889ca7333dcadba657060",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

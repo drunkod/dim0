@@ -1,0 +1,21 @@
+{
+  "task_id": "wave132-05",
+  "base_revision": "d74c25f974416693ac2dad7d3ee83157ec876cc1",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-linked-board.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "45f1e58426be18e4a23a2a7376832199a9f71ff36a9043dd55c3c7e0e83bfb5d",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-linked-validator.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "36b6a7f67ebcb41797ad4b46cde53c1f1933d85af5dc4ed4c94ace589a6997e2",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

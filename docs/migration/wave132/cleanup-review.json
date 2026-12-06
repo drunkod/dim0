@@ -1,0 +1,107 @@
+{
+  "main": "4331c9e93ddad89e992deef86b1de26ae8578896",
+  "active_checkout": "dim0-wave93-recovery",
+  "lsof_exit": 0,
+  "observed_path_count": 14580,
+  "free_bytes": 5421412352,
+  "candidates": [
+    {
+      "worktree": "dim0-fix-canvas-48-49",
+      "head": "d8bb0b21db33dd304a46797d95fb3d4834f2bf58",
+      "clean": true,
+      "main_reachable": true,
+      "observed_open_paths": 15,
+      "generated": [
+        {
+          "directory": "webui/node_modules",
+          "reported_kib": 2316196,
+          "tracked_file_count": 0,
+          "ignored": true,
+          "lockfiles": [
+            {
+              "path": "webui/package-lock.json",
+              "working_copy_matches_head": true
+            }
+          ],
+          "observed_open_paths": 6,
+          "reinstall_candidate": false
+        },
+        {
+          "directory": "integrations/patchboard/node_modules",
+          "reported_kib": 602572,
+          "tracked_file_count": 0,
+          "ignored": true,
+          "lockfiles": [
+            {
+              "path": "integrations/patchboard/pnpm-lock.yaml",
+              "working_copy_matches_head": true
+            }
+          ],
+          "observed_open_paths": 3,
+          "reinstall_candidate": false
+        }
+      ]
+    },
+    {
+      "worktree": "dim0-wave10-107",
+      "head": "8e422024a8b104c50725822ececfb50f570f415b",
+      "clean": true,
+      "main_reachable": true,
+      "observed_open_paths": 12,
+      "generated": [
+        {
+          "directory": "webui/node_modules",
+          "reported_kib": 2487256,
+          "tracked_file_count": 0,
+          "ignored": true,
+          "lockfiles": [
+            {
+              "path": "webui/package-lock.json",
+              "working_copy_matches_head": true
+            }
+          ],
+          "observed_open_paths": 12,
+          "reinstall_candidate": false
+        }
+      ]
+    },
+    {
+      "worktree": "dim0-wave48-parity",
+      "head": "ec7cb874756a7ef9befc4d938ab7bd1532e80dfc",
+      "clean": true,
+      "main_reachable": true,
+      "observed_open_paths": 21,
+      "generated": [
+        {
+          "directory": "webui/node_modules",
+          "reported_kib": 2314676,
+          "tracked_file_count": 0,
+          "ignored": true,
+          "lockfiles": [
+            {
+              "path": "webui/package-lock.json",
+              "working_copy_matches_head": true
+            }
+          ],
+          "observed_open_paths": 0,
+          "reinstall_candidate": false
+        },
+        {
+          "directory": "integrations/patchboard/node_modules",
+          "reported_kib": 681320,
+          "tracked_file_count": 0,
+          "ignored": true,
+          "lockfiles": [
+            {
+              "path": "integrations/patchboard/pnpm-lock.yaml",
+              "working_copy_matches_head": true
+            }
+          ],
+          "observed_open_paths": 14,
+          "reinstall_candidate": false
+        }
+      ]
+    }
+  ],
+  "removed": []
+}

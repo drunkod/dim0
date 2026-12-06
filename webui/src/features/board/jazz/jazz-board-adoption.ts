@@ -5,7 +5,7 @@ import type { NoteNodeData } from "../harness/convert/note-to-node"
 type CanvasPayload=Record<string,unknown>
 import { nodeToNote } from "../harness/convert/node-to-note"
 import { edgeToLink } from "../harness/convert/edge-to-link"
-import { folderNestedAdoptionTailIds,isFolderDocumentCapture,assertFrozenFolderDocumentCapture,folderDocumentTextTailIds,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
+import { folderNestedAdoptionTailIds,isFolderDocumentCapture,assertFrozenFolderDocumentCapture,folderDocumentTextTailIds,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionTailIds } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
 
 export type JazzAdoptionCommand = {
   boardId: string
@@ -106,6 +106,11 @@ export function validateProtectedAdoptionTail(
   entities: JazzAdoptionCommand["entities"],
 ): void {
   const images = adoptionCommandImages(initial)
+  if(hasLinkedAdoptionCapture([...initial.entities,...previous,...entities])){
+    if(initial.documents!==undefined||images.length)throw new Error("Linked board promotion must be asset-free")
+    linkedAdoptionTailIds(initial.entities,previous,entities,initial.boardId)
+    return
+  }
   if([...initial.entities,...previous,...entities].some(row=>Object.hasOwn(row.payload,"sheetParentId"))){
     if(initial.documents!==undefined||images.length)throw new Error("Sheet subpage promotion must be asset-free")
     sheetSubpageAdoptionTailIds(initial.entities,previous,entities,initial.boardId)
@@ -233,7 +238,13 @@ export function jazzAdoptionPayload(content: BoardContent, boardId: string, docu
   if(docs.size)throw new Error("Local document has no matching canvas node")
   for (const edge of content.edges) {
     const link = edgeToLink(edge, nodes)
-    entities.push({ kind: "link", payload: JSON.parse(JSON.stringify({...link,graphUid:boardId})) as CanvasPayload })
+    // Fresh editor edges already carry a persisted creation stamp. Older
+    // un-stamped local edges must not acquire a different timestamp on
+    // every capture. Omit only the converter's generated fallback here.
+    const payload={...link,graphUid:boardId}
+    if(!(edge.data as {createdAt?:string}|undefined)?.createdAt)Reflect.deleteProperty(payload,"createdAt")
+    if(payload.parentId===null)Reflect.deleteProperty(payload,"parentId")
+    entities.push({ kind: "link", payload: JSON.parse(JSON.stringify(payload)) as CanvasPayload })
   }
   if (entities.length !== content.nodes.length + content.edges.length)
     throw new Error("The canvas snapshot contains entities that could not be adopted")
@@ -260,7 +271,10 @@ export async function adoptCapturedJazzBoard(deps: JazzBoardAdoptionDependencies
         const images=await serializeCapturedImages(finalCapture.content, deps.boardId)
         const documents=finalCapture.documents??[]
         const entities=jazzAdoptionPayload(finalCapture.content, deps.boardId, documents, images)
-        if(hasSheetSubpageCapture(entities)){
+        if(hasLinkedAdoptionCapture(entities)){
+          if(documents.length||images.length)throw new Error("Linked board promotion must be asset-free")
+          linkedAdoptionTailIds(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,deps.boardId)
+        }else if(hasSheetSubpageCapture(entities)){
           if(documents.length||images.length)throw new Error("Sheet subpage promotion must be asset-free")
           sheetSubpageAdoptionTailIds(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,deps.boardId)
         }
