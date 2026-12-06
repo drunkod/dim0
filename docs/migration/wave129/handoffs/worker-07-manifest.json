@@ -1,0 +1,21 @@
+{
+  "task_id": "wave129-07",
+  "base_revision": "c3daf4dda69f89831fa6dadee4be7ce6f6f4eb5f",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave129-nested-sheet-adoption-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "542ecf59375d7d231c659449ee6bfd398301d89fb1d1d5036a883687a8362dd7",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "7a54ba06ee1bdb60f9d3d3c3142b5d7808106f7d2ed9c263f90345f2e22b9c93",
+      "expected_sha256": "0ea7805315e2d99456e69f86df7736df942a5d4559055ca62da7c35f8b9649b4",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

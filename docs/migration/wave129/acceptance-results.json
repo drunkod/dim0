@@ -1,0 +1,85 @@
+{
+  "base": "c3daf4dda69f89831fa6dadee4be7ce6f6f4eb5f",
+  "tested_source_tree": "a8c0fdfa8a9bc61ca856050a9c9292a98608c5ab",
+  "workers": {
+    "initial": 10,
+    "corrective": 0,
+    "accepted": 10,
+    "verified_unique_files": 11
+  },
+  "frontend": {
+    "passed": 82,
+    "failed": 0,
+    "files": 15,
+    "old_pair_regression_retained": true
+  },
+  "server": {
+    "passed": 64,
+    "failed": 0,
+    "stale_nested_rejections": 7
+  },
+  "typechecks": {
+    "application": 0,
+    "server": 0
+  },
+  "lint_exit": 0,
+  "browser": {
+    "exit": 0,
+    "board_id": "c9c95b61-ba18-48f2-8794-11a14ab20707",
+    "root_version": 1,
+    "middle_version": 1,
+    "leaf_version": 2,
+    "original_ids": [
+      "9796ea6317394ab08ef921d7537e6938",
+      "78be0486343e47379f09a3a4609536d5",
+      "cad949b0eee14a4f98f68f80d9998cab"
+    ],
+    "parent_links": [
+      [
+        "78be0486343e47379f09a3a4609536d5",
+        "9796ea6317394ab08ef921d7537e6938"
+      ],
+      [
+        "cad949b0eee14a4f98f68f80d9998cab",
+        "78be0486343e47379f09a3a4609536d5"
+      ]
+    ],
+    "initial_requests": 3,
+    "tail_requests": 2,
+    "verification_requests": 1,
+    "cold_restarts": 2,
+    "exact_replay": true,
+    "same_nested_leaf_restored": true,
+    "denied_before_share": true,
+    "read_only_all_three": true,
+    "independent_mcp_exact_all_three": true,
+    "independent_viewer_reload": true,
+    "unexpected_legacy": 0
+  },
+  "release": {
+    "main": "4331c9e93ddad89e992deef86b1de26ae8578896",
+    "246": {
+      "head": "99434f40cffc1c8677c36b1bf4eb376fa8b11ade",
+      "previous_attempt_checks_passed": 71,
+      "failed_job": 145949327542,
+      "targeted_rerun_accepted": true,
+      "attempt": 2,
+      "fresh_result_pending": true,
+      "policy_changed": false
+    },
+    "verified_dependency_order": [
+      246,
+      247,
+      248,
+      249,
+      250,
+      251,
+      252,
+      253
+    ]
+  },
+  "112": {
+    "bounded_three_record_chain_qualified": true,
+    "closed": false
+  }
+}
