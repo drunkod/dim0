@@ -1,0 +1,28 @@
+{
+  "task_id": "wave125-03",
+  "base_revision": "2cadcf3b3bd0fd9cd1fde9cbef826b745ab638f0",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-reader.tsx",
+      "operation": "replace",
+      "baseline_sha256": "f50d0e9474b46feea5307deac46bc39293e9f0f377d12ef159a1e2403c63562c",
+      "expected_sha256": "7ce0d10bef138b631e4daf02342dbf3ed4043ab47cfbc4fce9e636ea83efe1f3",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-conflict-controls.tsx",
+      "operation": "replace",
+      "baseline_sha256": "502fd47a71abcdfaf8bdc71606ff5cf1ec1fc402f1a232c32856c7d7715410fe",
+      "expected_sha256": "86db5a6de48a7905355b78b237d4797fa79322a107df86aac1a31533abb98f0e",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/i18n/locales/ru.json",
+      "operation": "replace",
+      "baseline_sha256": "c24e21c4f141b7cd661c430ba6ad8a2f2483c44133d8b0402e6a53b66be41231",
+      "expected_sha256": "d683f50e26a00a9e08d1f66538cd9a1de87b91f5b9091d9e80aa104d32aefff7",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

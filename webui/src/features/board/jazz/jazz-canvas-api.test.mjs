@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   splitJazzCanvasEntities, loadJazzCanvas, createJazzCanvasEntity,
-  updateJazzCanvasEntity, deleteJazzCanvasEntity, JazzCanvasApiError, subscribeJazzCanvas,
+  updateJazzCanvasEntity, deleteJazzCanvasEntity, JazzCanvasApiError, subscribeJazzCanvas, patchJazzCanvasMarkdown,
 } from "./jazz-canvas-api.ts";
 
 const boardId = "5a1bcf50-5978-4229-a79d-3dc475cb5c4e";
@@ -253,4 +253,23 @@ test("credentialed Jazz EventSource unsubscribe closes its source", () => {
     if (previous === undefined) delete globalThis.EventSource;
     else globalThis.EventSource = previous;
   }
+});
+
+test("only the documented canonical patch version rejection carries Sheet stale provenance",async()=>{
+  const previousFetch=globalThis.fetch;
+  try{
+    for(const [status,payload,expected] of [
+      [409,{error:"Canvas version conflict"},"Canvas version conflict"],
+      [409,{error:"Request ID conflict"},undefined],
+      [409,{error:"unrecognized private diagnostic"},undefined],
+      [403,{error:"Canvas version conflict"},undefined],
+    ]){
+      globalThis.fetch=async()=>new Response(JSON.stringify(payload),{status,headers:{"content-type":"application/json"}});
+      await assert.rejects(()=>patchJazzCanvasMarkdown(boardId,nodeId,1,"original-request",{content_markdown:"draft"},boardId),
+        error=>error instanceof JazzCanvasApiError&&error.status===status&&error.operation==="patch"&&error.code===expected);
+    }
+    globalThis.fetch=async()=>new Response("conflict",{status:409});
+    await assert.rejects(()=>patchJazzCanvasMarkdown(boardId,nodeId,1,"original-request",{content_markdown:"draft"},boardId),
+      error=>error instanceof JazzCanvasApiError&&error.status===409&&error.code===undefined);
+  }finally{globalThis.fetch=previousFetch}
 });

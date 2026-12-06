@@ -82,7 +82,7 @@ export const isReviewedTextDraft=(entry:JazzNoteOutboxRecord):boolean=>isReviewe
 export const isReviewedGeometryDraft=(entry:JazzNoteOutboxRecord):boolean=>isReviewedDraft(entry)&&validConflictGeometryPatch(entry.patch)
 export const strictTextDraft=(entry:JazzNoteOutboxRecord):boolean=>isSheetBodyDraft(entry)||"label_markdown" in entry.patch||entry.boundBody!==undefined||isReviewedDraft(entry)&&"content_markdown" in entry.patch
 export const validReviewedDraft=(entry:JazzNoteOutboxRecord):boolean=>
-  !isSheetBodyDraft(entry)&&typeof entry.reviewedFrom==="string"&&!!entry.reviewedFrom&&entry.reviewedFrom!==entry.requestId&&
+  isSheetBodyDraft(entry)?entry.reviewedFrom!==undefined&&validSheetBodyDraft(entry):typeof entry.reviewedFrom==="string"&&!!entry.reviewedFrom&&entry.reviewedFrom!==entry.requestId&&
   typeof entry.subjectId==="string"&&!!entry.subjectId&&entry.subjectId.length<=256&&
   (validConflictTextPatch(entry.patch)||validConflictGeometryPatch(entry.patch))
 export const validReviewedTextDraft=(entry:JazzNoteOutboxRecord):boolean=>validReviewedDraft(entry)&&validConflictTextPatch(entry.patch)
@@ -110,7 +110,7 @@ export async function folderBodyReceiptIds(entry:JazzNoteOutboxRecord):Promise<{
 function sameConflictIdentity(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
   return a.state==="conflict"&&b.state==="conflict"&&a.id===b.id&&a.accountBoard===b.accountBoard&&
     a.accountId===b.accountId&&a.subjectId===b.subjectId&&a.boardId===b.boardId&&a.entityId===b.entityId&&
-    a.requestId===b.requestId&&a.expectedVersion===b.expectedVersion&&a.createdAt===b.createdAt&&a.reviewedFrom===b.reviewedFrom&&a.mixedAfter===b.mixedAfter&&a.boundPosition===b.boundPosition&&a.boundBody===b.boundBody&&a.boundSize===b.boundSize&&a.mixedSize===b.mixedSize&&a.mixedThird===b.mixedThird&&a.mixedStale===b.mixedStale&&a.geometryParentId===b.geometryParentId&&a.geometryStale===b.geometryStale&&a.sheetParentId===b.sheetParentId
+    a.requestId===b.requestId&&a.expectedVersion===b.expectedVersion&&a.createdAt===b.createdAt&&a.reviewedFrom===b.reviewedFrom&&a.mixedAfter===b.mixedAfter&&a.boundPosition===b.boundPosition&&a.boundBody===b.boundBody&&a.boundSize===b.boundSize&&a.mixedSize===b.mixedSize&&a.mixedThird===b.mixedThird&&a.mixedStale===b.mixedStale&&a.geometryParentId===b.geometryParentId&&a.geometryStale===b.geometryStale&&a.sheetParentId===b.sheetParentId&&a.sheetStale===b.sheetStale
 }
 export function sameTextConflict(a:JazzNoteOutboxRecord,b:JazzNoteOutboxRecord):boolean {
   return sameConflictIdentity(a,b)&&validConflictTextPatch(a.patch)&&validConflictTextPatch(b.patch)&&patchKeys(a.patch).join(",")===patchKeys(b.patch).join(",")&&
@@ -179,7 +179,9 @@ function ordinaryTitleDraft(scope:JazzNoteOutboxScope,entityId:string,version:nu
 export function validSheetBodyDraft(entry:JazzNoteOutboxRecord):boolean{
   return typeof entry.sheetParentId==="string"&&!!entry.sheetParentId&&entry.sheetParentId.length<=256&&entry.sheetParentId!==entry.entityId&&
     entry.boundBody===true&&entry.boundPosition===undefined&&entry.boundSize===undefined&&!isFolderGeometryDraft(entry)&&
-    entry.mixedAfter===undefined&&entry.mixedSize===undefined&&entry.mixedThird===undefined&&entry.mixedStale===undefined&&entry.reviewedFrom===undefined&&
+    entry.mixedAfter===undefined&&entry.mixedSize===undefined&&entry.mixedThird===undefined&&entry.mixedStale===undefined&&
+    (entry.sheetStale===undefined||entry.sheetStale===true&&entry.state==="conflict")&&
+    (entry.reviewedFrom===undefined||typeof entry.reviewedFrom==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(entry.reviewedFrom)&&entry.reviewedFrom!==entry.requestId)&&
     patchKeys(entry.patch).join(",")==="content_markdown"&&"content_markdown" in entry.patch&&validOfflineSheetBody(entry.patch.content_markdown)&&
     boundDraftIdentity(entry,entry.entityId,entry.expectedVersion,entry)
 }
@@ -710,9 +712,21 @@ export class JazzNoteOutbox {
    * together. Never modify/rebase a pending request, or discard a chain.
    * Caller must have freshly verified online identity, role and canonical version.
    */
+  /** Read an exact standalone Sheet conflict, including hidden other-subject heads. */
+  async readSheetConflict(scope:JazzNoteOutboxScope,conflict:JazzNoteOutboxRecord):Promise<JazzNoteOutboxRecord>{
+    if(!validSheetBodyDraft(conflict)||conflict.state!=="conflict"||!boundDraftIdentity(scope,conflict.entityId,conflict.expectedVersion,conflict))
+      throw new Error("Offline Sheet conflict unavailable")
+    const key=accountBoardKey(scope)
+    return this.engine.tx(["jazz_note_outbox"],async tx=>{
+      const rows=(await tx.list<JazzNoteOutboxRecord>("jazz_note_outbox",{index:"by-account-board",range:{lower:key,upper:key}})).filter(row=>row.entityId===conflict.entityId)
+      if(rows.length!==1||!sameTextConflict(rows[0],conflict)||!validSheetBodyDraft(rows[0]))throw new Error("Offline Sheet conflict changed; review again")
+      return rows[0]
+    })
+  }
+
   resolveTextConflict(scope:JazzNoteOutboxScope,conflict:JazzNoteOutboxRecord,version:number,
-    decision:"keep-current"|"apply-draft",requestId:string|undefined,beforeCommit:()=>void):Promise<JazzNoteOutboxRecord|null>{
-    return this.resolveConflict("text",scope,conflict,version,decision,requestId,beforeCommit)
+    decision:"keep-current"|"apply-draft",requestId:string|undefined,beforeCommit:()=>void,sheetParentId?:string|null):Promise<JazzNoteOutboxRecord|null>{
+    return this.resolveConflict("text",scope,conflict,version,decision,requestId,beforeCommit,sheetParentId)
   }
 
   resolveGeometryConflict(scope:JazzNoteOutboxScope,conflict:JazzNoteOutboxRecord,version:number,
@@ -721,13 +735,14 @@ export class JazzNoteOutbox {
   }
 
   private async resolveConflict(kind:"text"|"geometry",scope:JazzNoteOutboxScope,conflict:JazzNoteOutboxRecord,version:number,
-    decision:"keep-current"|"apply-draft",requestId:string|undefined,beforeCommit:()=>void):Promise<JazzNoteOutboxRecord|null>{
+    decision:"keep-current"|"apply-draft",requestId:string|undefined,beforeCommit:()=>void,sheetParentId?:string|null):Promise<JazzNoteOutboxRecord|null>{
     const accountBoard=accountBoardKey(scope)
     if(typeof scope.subjectId!=="string"||!scope.subjectId||scope.subjectId.length>256||
        conflict.accountBoard!==accountBoard||conflict.accountId!==scope.accountId||conflict.boardId!==scope.boardId||
        conflict.id!==JSON.stringify([scope.accountId,scope.boardId,conflict.entityId,conflict.requestId])||
        ((strictTextDraft(conflict)||isReviewedDraft(conflict))?conflict.subjectId!==scope.subjectId:conflict.subjectId!==undefined&&conflict.subjectId!==scope.subjectId)||
-       isSheetBodyDraft(conflict)||!(kind==="text"?validConflictTextPatch(conflict.patch):validConflictGeometryPatch(conflict.patch))||conflict.state!=="conflict"||conflict.mixedAfter!==undefined||
+       (isSheetBodyDraft(conflict)&&(kind!=="text"||!validSheetBodyDraft(conflict)||!boundDraftIdentity(scope,conflict.entityId,conflict.expectedVersion,conflict)||
+         decision==="apply-draft"&&(conflict.sheetStale!==true||sheetParentId!==conflict.sheetParentId||version<=conflict.expectedVersion)))||!(kind==="text"?validConflictTextPatch(conflict.patch):validConflictGeometryPatch(conflict.patch))||conflict.state!=="conflict"||conflict.mixedAfter!==undefined||
        (isReviewedDraft(conflict)&&!validReviewedDraft(conflict))||
        (isFolderGeometryDraft(conflict)&&(!validFolderGeometryDraft(conflict)||conflict.subjectId!==scope.subjectId||decision==="apply-draft"&&conflict.geometryStale!==true))||
        !Number.isSafeInteger(version)||version<1||version<conflict.expectedVersion||version>=Number.MAX_SAFE_INTEGER||
@@ -754,8 +769,10 @@ export class JazzNoteOutbox {
         expectedVersion:version,requestId:requestId!,patch:structuredClone(saved.patch),state:"pending",createdAt:Date.now(),
         reviewedFrom:saved.requestId,...(saved.geometryParentId===undefined?{}:{geometryParentId:saved.geometryParentId}),
         ...(isFolderGeometryDraft(saved)&&saved.boundBody===true?{boundBody:true as const}:{}),
+        ...(isSheetBodyDraft(saved)?{sheetParentId:saved.sheetParentId,boundBody:true as const}:{}),
       }
       if(isFolderGeometryDraft(replacement)&&!validFolderGeometryDraft(replacement))throw new Error("Invalid folder replacement")
+      if(isSheetBodyDraft(replacement)&&!validSheetBodyDraft(replacement))throw new Error("Invalid Sheet replacement")
       beforeCommit()
       await tx.put("jazz_note_outbox",replacement)
       await tx.delete("jazz_note_outbox",saved.id)
@@ -840,7 +857,7 @@ export class JazzNoteOutbox {
       const sameEntry = saved.expectedVersion === entry.expectedVersion &&
         saved.requestId === entry.requestId &&
         saved.accountId === entry.accountId && saved.boardId === entry.boardId && saved.entityId === entry.entityId &&
-        saved.subjectId === entry.subjectId && saved.reviewedFrom === entry.reviewedFrom && saved.mixedAfter===entry.mixedAfter && saved.boundPosition===entry.boundPosition && saved.boundBody===entry.boundBody && saved.boundSize===entry.boundSize && saved.mixedSize===entry.mixedSize && saved.mixedThird===entry.mixedThird && saved.mixedStale===entry.mixedStale && saved.geometryParentId===entry.geometryParentId && saved.geometryStale===entry.geometryStale && saved.sheetParentId===entry.sheetParentId &&
+        saved.subjectId === entry.subjectId && saved.reviewedFrom === entry.reviewedFrom && saved.mixedAfter===entry.mixedAfter && saved.boundPosition===entry.boundPosition && saved.boundBody===entry.boundBody && saved.boundSize===entry.boundSize && saved.mixedSize===entry.mixedSize && saved.mixedThird===entry.mixedThird && saved.mixedStale===entry.mixedStale && saved.geometryParentId===entry.geometryParentId && saved.geometryStale===entry.geometryStale && saved.sheetParentId===entry.sheetParentId && saved.sheetStale===entry.sheetStale &&
         (!isReviewedDraft(saved)||validReviewedDraft(saved)) &&
         samePayload
       if (saved.state !== "pending" || entries[0]?.id !== saved.id || !sameEntry||
@@ -868,7 +885,7 @@ export class JazzNoteOutbox {
         mixedStale=rows[0]?.id===entry.id&&rows.every(row=>row.state==="pending")&&
           (rows.length===1?validMixedSuffix(entry,saved):validMixedSequence(entry,rows))
       }
-      await tx.put("jazz_note_outbox", { ...saved, state: "conflict", ...(mixedStale?{mixedStale:true as const}:{}), ...(confirmedStale&&validFolderGeometryDraft(saved)?{geometryStale:true as const}:{}) })
+      await tx.put("jazz_note_outbox", { ...saved, state: "conflict", ...(mixedStale?{mixedStale:true as const}:{}), ...(confirmedStale&&validFolderGeometryDraft(saved)?{geometryStale:true as const}:{}), ...(confirmedStale&&validSheetBodyDraft(saved)?{sheetStale:true as const}:{}) })
     })
   }
 }

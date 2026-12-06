@@ -10,6 +10,7 @@ import { rememberVerifiedOfflineIdentity,forgetOfflineIdentity } from "./jazz-of
 import { JazzOfflineReplica } from "./jazz-offline-replica"
 import { JazzNoteOutbox,validSheetBodyDraft,folderBodyReceiptIds } from "./jazz-note-outbox"
 import { eligibleOfflineSheetMarkdown,offlineSheetParent,validOfflineSheetBody } from "./jazz-offline-sheet-page"
+import { reviewOfflineTextConflict,resolveOfflineTextConflict } from "./jazz-offline-conflicts"
 import { offlineLayer } from "./jazz-offline-access"
 import { listOfflineMarkdown,saveOfflineTitle,saveOfflinePosition,saveOfflineSize,saveOfflineMarkdown,replayOfflineMarkdown,eligibleOfflineMarkdown } from "./jazz-offline-markdown"
 
@@ -118,6 +119,95 @@ for(const {label,make} of engineCases)describe("standalone offline Sheet page ("
     vi.mocked(patchJazzCanvasMarkdown).mockResolvedValueOnce({...good,payload:{...good.payload,sheetParentId:other.id}})
     expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
     expect(await queue.list(scope)).toEqual([row])
+  })
+  async function staleConflict(){
+    const saved=await saveOfflineMarkdown(record,scope,page.id,body)
+    setOnline(true)
+    live({...page,version:2,updatedBy:"competing-editor",payload:{...page.payload,version:2,content:{markdown:"Concurrent body"}}})
+    vi.mocked(patchJazzCanvasMarkdown).mockRejectedValueOnce(new JazzCanvasApiError(409,"patch","Canvas version conflict"))
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+    const conflict={...saved,state:"conflict" as const,sheetStale:true as const}
+    expect(await queue.list(scope)).toEqual([conflict])
+    return conflict
+  }
+  it("reviews canonical competing edit and applies exactly one immutable body replacement",async()=>{
+    const conflict=await staleConflict()
+    const review=await reviewOfflineTextConflict(scope,conflict)
+    expect(review.current).toEqual({version:2,updatedBy:"competing-editor",title:"Page title",body:"Concurrent body",sheetParentId:parent.id})
+    expect(review.proposed).toEqual({title:"Page title",body});expect(review.canApply).toBe(true)
+    expect(await queue.list(scope)).toEqual([conflict])
+    const replacement=(await resolveOfflineTextConflict(scope,review,"apply-draft"))!
+    expect(replacement).toMatchObject({...scope,entityId:page.id,expectedVersion:2,sheetParentId:parent.id,boundBody:true,reviewedFrom:conflict.requestId,patch:{content_markdown:body},state:"pending"})
+    expect(replacement.requestId).not.toBe(conflict.requestId);expect(replacement.sheetStale).toBeUndefined()
+    expect(validSheetBodyDraft(replacement)).toBe(true);expect(await queue.list(scope)).toEqual([replacement])
+    const result={...committed,version:3,payload:{...committed.payload,version:3},...await folderBodyReceiptIds(replacement),previousVersion:2,replayed:false}
+    vi.mocked(patchJazzCanvasMarkdown).mockRejectedValueOnce(Error("lost recovery acknowledgement"))
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+    expect(await queue.list(scope)).toEqual([replacement])
+    live(result);vi.mocked(patchJazzCanvasMarkdown).mockResolvedValueOnce({...result,replayed:true})
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(true)
+    expect(await queue.list(scope)).toEqual([])
+    expect(vi.mocked(patchJazzCanvasMarkdown).mock.calls).toEqual([
+      [scope.boardId,page.id,1,conflict.requestId,conflict.patch,scope.accountId],
+      [scope.boardId,page.id,2,replacement.requestId,replacement.patch,scope.accountId],
+      [scope.boardId,page.id,2,replacement.requestId,replacement.patch,scope.accountId]])
+  })
+  it("Keep current removes exactly the reviewed entry without writing",async()=>{
+    const conflict=await staleConflict(),review=await reviewOfflineTextConflict(scope,conflict)
+    expect(await resolveOfflineTextConflict(scope,review,"keep-current")).toBeNull()
+    expect(await queue.list(scope)).toEqual([]);expect(patchJazzCanvasMarkdown).toHaveBeenCalledTimes(1)
+    await expect(resolveOfflineTextConflict(scope,review,"keep-current")).rejects.toThrow()
+  })
+  it("rejects stale reviews and a changed relationship, preserving original text",async()=>{
+    const conflict=await staleConflict(),review=await reviewOfflineTextConflict(scope,conflict)
+    const changed={...committed,version:3,payload:{...committed.payload,version:3,sheetParentId:other.id,content:{markdown:"New parent body"}}}
+    live(changed)
+    await expect(resolveOfflineTextConflict(scope,review,"apply-draft")).rejects.toThrow()
+    await expect(resolveOfflineTextConflict(scope,review,"keep-current")).rejects.toThrow()
+    const newReview=await reviewOfflineTextConflict(scope,conflict)
+    expect(newReview.current.sheetParentId).toBe(other.id);expect(newReview.canApply).toBe(false)
+    await expect(resolveOfflineTextConflict(scope,{...newReview,canApply:true},"apply-draft")).rejects.toThrow()
+    expect(await queue.list(scope)).toEqual([conflict]);expect(patchJazzCanvasMarkdown).toHaveBeenCalledTimes(1)
+    expect(await resolveOfflineTextConflict(scope,newReview,"keep-current")).toBeNull()
+  })
+  it("relationship guard or unknown previous outcome is not proof of stale version",async()=>{
+    const saved=await saveOfflineMarkdown(record,scope,page.id,body)
+    setOnline(true)
+    live({...committed,payload:{...committed.payload,sheetParentId:other.id}})
+    await replayOfflineMarkdown(scope);const conflict={...saved,state:"conflict" as const}
+    expect(await queue.list(scope)).toEqual([conflict]);expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+    live({...committed,payload:{...committed.payload,content:{markdown:"Concurrent body"}}})
+    const review=await reviewOfflineTextConflict(scope,conflict)
+    expect(review.current.sheetParentId).toBe(parent.id);expect(review.canApply).toBe(false)
+    await expect(resolveOfflineTextConflict(scope,review,"apply-draft")).rejects.toThrow()
+    expect(await queue.list(scope)).toEqual([conflict])
+  })
+  it("rechecks live editor, same account and active view at decision",async()=>{
+    const conflict=await staleConflict(),review=await reviewOfflineTextConflict(scope,conflict)
+    live(committed,"viewer")
+    await expect(resolveOfflineTextConflict(scope,review,"apply-draft")).rejects.toThrow()
+    await expect(resolveOfflineTextConflict(scope,review,"keep-current")).rejects.toThrow()
+    vi.mocked(loadJazzCanvas).mockRejectedValueOnce(new JazzCanvasApiError(403,"revoked"))
+    await expect(reviewOfflineTextConflict(scope,conflict)).rejects.toThrow()
+    rememberVerifiedOfflineIdentity({...scope,subjectId:"foreign"})
+    await expect(reviewOfflineTextConflict(scope,conflict)).rejects.toThrow()
+    rememberVerifiedOfflineIdentity(scope)
+    await expect(resolveOfflineTextConflict(scope,review,"keep-current",()=>false)).rejects.toThrow()
+    expect(await queue.list(scope)).toEqual([conflict])
+  })
+  it("exact transaction allows only one concurrent decision and fences hidden rows",async()=>{
+    const conflict=await staleConflict(),review=await reviewOfflineTextConflict(scope,conflict)
+    const hidden={...conflict,subjectId:"hidden",requestId:"hidden-request",id:JSON.stringify([scope.accountId,scope.boardId,page.id,"hidden-request"])}
+    await engine.put("jazz_note_outbox",hidden)
+    await expect(reviewOfflineTextConflict(scope,conflict)).rejects.toThrow()
+    await expect(resolveOfflineTextConflict(scope,review,"apply-draft")).rejects.toThrow()
+    await engine.delete("jazz_note_outbox",hidden.id)
+    const results=await Promise.allSettled([resolveOfflineTextConflict(scope,review,"keep-current"),resolveOfflineTextConflict(scope,review,"apply-draft")])
+    expect(results.filter(result=>result.status==="fulfilled")).toHaveLength(1)
+    const rows=await queue.list(scope)
+    expect(rows.length).toBeLessThanOrEqual(1)
+    if(rows.length)expect(rows[0]).toMatchObject({reviewedFrom:conflict.requestId,expectedVersion:2,sheetParentId:parent.id,state:"pending"})
+    expect(patchJazzCanvasMarkdown).toHaveBeenCalledTimes(1)
   })
   it("access loss and Viewer downgrade preserve the original pending request for authorized recovery",async()=>{
     const row=await saveOfflineMarkdown(record,scope,page.id,body);setOnline(true)

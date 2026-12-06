@@ -319,7 +319,7 @@ export function useJazzCanvasSync(
             }
           } catch (error) {
             if (error instanceof JazzCanvasApiError && (error.status === 409 || ("position" in entry.patch || "size" in entry.patch || strictTextDraft(entry)) && [403,404].includes(error.status))) {
-              if(!isSheetBodyDraft(entry)||error.status===409)await outbox.markConflict(entry)
+              if(!isSheetBodyDraft(entry)||error.status===409)await outbox.markConflict(entry,isSheetBodyDraft(entry)&&error.code==="Canvas version conflict")
               suspendForConflict("position" in entry.patch || "size" in entry.patch,strictTextDraft(entry))
             } else {
               callbacksRef.current.onConnection?.("reconnecting")

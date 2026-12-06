@@ -98,6 +98,11 @@ async function jsonRequest<T>(
     const code = body?.error
     if (code === "NOTE_REVISION_NOT_FOUND" || code === "DOCUMENT_LIMIT_REACHED" || code === "APPLET_LIMIT_REACHED" || code === "MINI_APP_LIMIT_REACHED" || code === "CODE_SANDBOX_LIMIT_REACHED") throw new JazzCanvasApiError(response.status, operation, code)
     if(code==="APPLET_SOURCE_INVALID")throw new JazzCanvasApiError(response.status,operation,code,typeof body?.detail==="string"?body.detail.slice(0,600):undefined)
+    // A standalone Sheet recovery requires proof of a canonical version
+    // rejection, not just HTTP 409 (request-ID conflicts and local parent
+    // checks must remain distinguishable).
+    if(response.status===409&&operation==="patch"&&code==="Canvas version conflict")
+      throw new JazzCanvasApiError(response.status,operation,code)
     // Surface only documented domain errors, never arbitrary server content.
     throw new JazzCanvasApiError(response.status, operation,
       code && ["USE_MOVE_CANVAS_ENTITIES", "FOLDER_NOT_EMPTY", "FOLDER_TYPE_IMMUTABLE", "ENTITY_HAS_LINKS", "DIAGRAM_REQUEST_CANCELED"].includes(code) ? code : undefined)

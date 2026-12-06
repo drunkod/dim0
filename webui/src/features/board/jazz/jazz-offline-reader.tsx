@@ -262,10 +262,11 @@ function OfflineConflictList({scope,entries,onResolved}:{scope:ReplicaScope;entr
   if((!conflicts.length&&!chained.length&&!mixed.length&&!sheetConflicts.length)||!sameOfflineIdentity(scope,readOfflineIdentity()))return null
   return <section aria-label={t("Review offline conflicts")} className="grid gap-3">
     <h2 className="text-lg font-medium">{t("Review offline conflicts")}</h2>
-    {sheetConflicts.map(row=><article key={row.id} className="rounded-md border p-3 break-words">
+    {sheetConflicts.map(row=><article key={JSON.stringify([scope.subjectId,row.id])} data-conflict-entity-id={row.entityId} className="grid gap-2 rounded-md border p-3 break-words">
       <p>{t("Note ID")}: {row.entityId}</p>
       {"content_markdown" in row.patch&&<p className="whitespace-pre-wrap select-text">{row.patch.content_markdown}</p>}
       <p role="status">{t("Draft needs attention")}</p>
+      {rows.filter(candidate=>candidate.entityId===row.entityId).length===1&&<OfflineConflictControls scope={scope} row={row} onResolved={onResolved}/>}
     </article>)}
     {chained.length>0&&<div aria-label={t("Recoverable offline drafts")} className="grid gap-2">
       {chained.map(row=><article key={row.id} className="grid gap-1 rounded-md border p-3 break-words">
@@ -354,7 +355,7 @@ function OfflineDraftRecovery({scope}:{scope:ReplicaScope}) {
       <p className="whitespace-pre-wrap select-text">{"content_markdown" in row.patch?row.patch.content_markdown:"label_markdown" in row.patch?row.patch.label_markdown:"size" in row.patch?t("Draft size: {{width}}, {{height}}",{width:String(row.patch.size.width),height:String(row.patch.size.height)}):t("Draft position: {{x}}, {{y}}",{x:String(row.patch.position.x),y:String(row.patch.position.y)})}</p>
       <p role="status">{t(row.state==="conflict"?"Draft needs attention":"Pending sync")}</p>
       <p>{t("Note ID")}: {row.entityId}</p>
-      {reviewableConflict(row,entries)&&<OfflineConflictControls key={JSON.stringify([scope.subjectId,row.id])} scope={scope} row={row} onResolved={onResolved}/>}
+      {(reviewableConflict(row,entries)||row.sheetParentId!==undefined&&row.state==="conflict"&&entries.filter(candidate=>candidate.entityId===row.entityId).length===1)&&<OfflineConflictControls key={JSON.stringify([scope.subjectId,row.id])} scope={scope} row={row} onResolved={onResolved}/>}
       {(()=>{const pair=reviewableChain(scope,row,entries);return pair?
         <OfflineConflictControls key={JSON.stringify(pair.map(entry=>[entry.id,entry.state]))} scope={scope} row={row} chain={pair} onResolved={onResolved}/>:null})()}
       {(()=>{const suffix=reviewableMixed(scope,row,entries);return suffix?

@@ -1,0 +1,21 @@
+{
+  "task_id": "wave125-05",
+  "base_revision": "2cadcf3b3bd0fd9cd1fde9cbef826b745ab638f0",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave125-offline-sheet-page-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "25f2d0c2e98f06892863a103f3c34e1d2f5e098e2aaee7ac656a7ce00d8402df",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "41c66472fb622965149605a2cd0aa3dfb26d78c283448c5830b09a0b411a7b2a",
+      "expected_sha256": "3d5372aeb9bdce5ceaf8700fafc6c05f3e4e368902bb24b9368ee3377e972ee0",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

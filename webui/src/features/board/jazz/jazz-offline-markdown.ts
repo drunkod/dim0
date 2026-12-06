@@ -435,7 +435,7 @@ async function replay(scope:ReplicaScope):Promise<{entries:JazzNoteOutboxRecord[
           if(current.role==="viewer")return deny(false,synced)
           if(!editableRole(current.role))break
         }
-        await outbox.markConflict(entry,error.status===409);blocked.add(entry.entityId);continue
+        await outbox.markConflict(entry,error.status===409&&(!isSheetBodyDraft(entry)||error.code==="Canvas version conflict"));blocked.add(entry.entityId);continue
       }
       // A transport/identity error or unknown outcome retains the exact request.
       break
