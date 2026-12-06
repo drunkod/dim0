@@ -63,9 +63,15 @@ export async function wave113LocalExecutionProof({owner,origin,save,boardId,docI
       if(await fulfillContextSummary(route,req))return;
       if(!req.tools?.length){
         const system=req.messages[0]?.content??"";
-        assert.ok(system.startsWith("Given the conversation below, generate a concise board name")||system.startsWith("You describe what a visual board is fundamentally about"),"Unexpected tool-free local model request");
+        const summary=system.startsWith("You maintain a running summary of an ongoing chat between a user and a board assistant.");
+        const derive=system.startsWith("Given the conversation below, generate a concise board name")||system.startsWith("You describe what a visual board is fundamentally about");
+        assert.ok(summary||derive,"Unexpected tool-free local model request");
         assert.ok(!req.stream);
-        await route.fulfill({json:{choices:[{message:{role:"assistant",content:"Local fixture research."},finish_reason:"stop"}]}});
+        if(summary){
+          const input=req.messages.at(-1)?.content??"";
+          assert.ok(input.startsWith("Summary so far:\n")&&input.includes("\n\nNew turns:\n"),"Unexpected local summary input");
+        }
+        await route.fulfill({json:{choices:[{message:{role:"assistant",content:summary?"The user is verifying local document retrieval and approved provider search.":"Local fixture research."},finish_reason:"stop"}]}});
         return;
       }
       const names=req.tools.map(t=>t.function.name);
@@ -103,6 +109,7 @@ export async function wave113LocalExecutionProof({owner,origin,save,boardId,docI
     if(modelError)throw modelError;assert.deepEqual(errors,[]);
     await expect(page.getByText(answers[next],{exact:true})).toBeVisible(opt);
     assert.equal(searches.length,expectedAfter);
+    console.log("WAVE113_LOCAL_TURN_PASS",next);
   };
   try{
     await page.route(provider,modelHandler);await page.route(parallel,searchHandler);
@@ -144,6 +151,7 @@ export async function wave113LocalExecutionProof({owner,origin,save,boardId,docI
       assert.deepEqual(await inventory(),before);
     }
     assert.deepEqual(executionRequests,[]);
+    console.log("WAVE113_LOCAL_PDF_GATE_PASS");
     markAction("local text import and reopen");
     const textTitle="Wave113 local expedition.txt",text="The brass periscope belongs to the expedition.";
     const dialog=await openPicker();

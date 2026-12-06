@@ -1,0 +1,222 @@
+{
+  "base": "3c0799f176ae3f88e8a19163a2641cb932ddfaa4",
+  "combined": {
+    "native-code-result": {
+      "passed": true,
+      "controlledService": true,
+      "liveProvider": false,
+      "realSession": true,
+      "accountFence": true,
+      "unconfiguredService": true,
+      "requests": [
+        {
+          "phase": "success",
+          "byok": false
+        },
+        {
+          "phase": "timeout",
+          "byok": false
+        },
+        {
+          "phase": "fallback",
+          "byok": false
+        },
+        {
+          "phase": "fallback",
+          "byok": true
+        }
+      ],
+      "results": [
+        {
+          "phase": "denied",
+          "result": {
+            "ok": false,
+            "error": "user_declined",
+            "tool": "code_interpreter",
+            "message": "The user declined this \"code_interpreter\" request \u2014 a permission choice, not a failure or a transient error. Don't repeat this exact call. A genuinely different \"code_interpreter\" request may still be allowed if the task needs it; otherwise continue with what you already have and, if it matters, tell the user this request wasn't approved."
+          }
+        },
+        {
+          "phase": "success",
+          "result": {
+            "ok": true,
+            "stdout": "4\n",
+            "stderr": ""
+          }
+        },
+        {
+          "phase": "timeout",
+          "result": {
+            "ok": false,
+            "stdout": "",
+            "stderr": "Code execution exceeded its time limit",
+            "error": "Code execution exceeded its time limit"
+          }
+        },
+        {
+          "phase": "fallback",
+          "result": {
+            "ok": true,
+            "stdout": "4\n",
+            "stderr": ""
+          }
+        }
+      ],
+      "reload": true,
+      "forgotKey": true
+    },
+    "wave111-local-document-result": {
+      "actualLocalPicker": true,
+      "markdownFixture": true,
+      "boardId": "e2c6093a-a120-4d26-a986-a31a681c25f1",
+      "docId": "d1b7bdf2299b4450b2a9590ff2ea5977",
+      "chunkId": "d1b7bdf2299b4450b2a9590ff2ea5977#0",
+      "localOnly": true,
+      "reopened": true,
+      "localToolSearch": true,
+      "noCanonicalDocumentRequests": true,
+      "modelFixture": true,
+      "actualSettings": true,
+      "manualModelPersisted": true,
+      "offlineOnline": true
+    },
+    "wave113-local-execution-result": {
+      "actualSettings": true,
+      "manualModel": "fixture-model",
+      "keyedBrowserUnavailable": true,
+      "fetchUnavailable": true,
+      "codeUnavailable": true,
+      "pdfUnavailableDespiteKey": true,
+      "localPdfFixtures": [
+        {
+          "name": "Wave113 text PDF.pdf",
+          "bytes": 880,
+          "pages": 2
+        },
+        {
+          "name": "Wave113 scanned PDF.pdf",
+          "bytes": 33003,
+          "pages": 2
+        }
+      ],
+      "noPdfWrites": true,
+      "localTextReopened": true,
+      "markdownPreserved": true,
+      "docId": "d1b7bdf2299b4450b2a9590ff2ea5977",
+      "textId": "3dfe6e26460d4986807fcc51145489cd",
+      "chunkId": "3dfe6e26460d4986807fcc51145489cd#0",
+      "offlineOnline": true,
+      "searches": [
+        "allowed",
+        "failure"
+      ],
+      "turns": [
+        {
+          "phase": "local",
+          "registered": [
+            "search_notes",
+            "doc_search"
+          ],
+          "result": {
+            "results": [
+              {
+                "chunkId": "3dfe6e26460d4986807fcc51145489cd#0",
+                "docId": "3dfe6e26460d4986807fcc51145489cd",
+                "docTitle": "Wave113 local expedition.txt",
+                "text": "The brass periscope belongs to the expedition."
+              }
+            ]
+          }
+        },
+        {
+          "phase": "denied",
+          "registered": [
+            "search_notes",
+            "web_search",
+            "doc_search"
+          ],
+          "result": {
+            "ok": false,
+            "error": "user_declined",
+            "tool": "web_search",
+            "message": "The user declined this \"web_search\" request \u2014 a permission choice, not a failure or a transient error. Don't repeat this exact call. A genuinely different \"web_search\" request may still be allowed if the task needs it; otherwise continue with what you already have and, if it matters, tell the user this request wasn't approved."
+          }
+        },
+        {
+          "phase": "allowed",
+          "registered": [
+            "search_notes",
+            "web_search",
+            "doc_search"
+          ],
+          "result": {
+            "results": [
+              {
+                "url": "https://example.com/fixture",
+                "title": "Fixture source",
+                "content": "The provider returned a verified fixture passage."
+              }
+            ]
+          }
+        },
+        {
+          "phase": "failure",
+          "registered": [
+            "search_notes",
+            "web_search",
+            "doc_search"
+          ],
+          "result": {
+            "ok": false,
+            "error": "tool_error",
+            "tool": "web_search",
+            "message": "The \"web_search\" tool failed with an error: Failed to fetch. You may retry once if this looks transient; otherwise continue without it and tell the user what could not be completed."
+          }
+        }
+      ],
+      "executionRequests": [],
+      "liveProvider": false,
+      "controlledProvider": true
+    },
+    "wave113-authority-result": {
+      "cleanDisposableRoot": true,
+      "legacyOriginIsFixtureOnly": true,
+      "legacyBusinessServicesLaunched": false,
+      "firstUnexpected": null,
+      "unexpected": [],
+      "canonicalBrowserRequests": {
+        "GET account/preferences": 13,
+        "GET assistant-code": 9,
+        "GET assistant-model": 6,
+        "GET assistant-web": 7,
+        "GET assistant/memory": 8,
+        "GET assistant/threads": 20,
+        "GET billing/summary": 7,
+        "GET board-title": 8,
+        "GET boards": 14,
+        "GET canvas": 12,
+        "GET canvas/board-context": 4,
+        "GET canvas/stream": 5,
+        "GET me": 299,
+        "GET records/assistant-capabilities": 8,
+        "GET records/views": 5,
+        "POST assistant-code": 6,
+        "POST assistant/threads": 14,
+        "POST boards": 1,
+        "POST canvas/presence": 12,
+        "POST registration-intent": 1
+      },
+      "legacyCutoverPassed": true,
+      "localExecution": "wave113-local-execution-result.json",
+      "syncedCode": "native-code-result.json",
+      "priorPdfMcpEvidence": "Wave112 1892062b"
+    }
+  },
+  "fullLocalExecutionPassed": true,
+  "strictCombinedAuditPassed": true,
+  "browserExit": 0,
+  "liveOcr": {
+    "status": "blocked-no-configured-parser",
+    "attempted": false
+  }
+}
