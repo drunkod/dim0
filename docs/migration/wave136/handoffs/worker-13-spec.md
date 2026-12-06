@@ -1,0 +1,42 @@
+<!-- Archival display only: replace each standalone [SINGLE SPACE PATCH CONTEXT LINE] line with one U+0020 and remove this header to reproduce exact worker input. Original SHA256 0f50f0e5bb27b5a312a53806e763cb1157722938e5615f0c6d5ce4daed3feb92. -->
+# Wave 136 exact implementation packet 13
+Pinned base: eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad. Issue: https://github.com/drunkod/dim0/issues/49
+Contract and acceptance: Retry failed packet 10. Exact same precomputed final bytes. Apply each numbered literal patch in its own tool call; stop on first failure. Do not combine tool calls or omit context or lines.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/112; https://github.com/drunkod/dim0/issues/49; https://github.com/drunkod/dim0/blob/eba95b3c/docs/migration/wave135/acceptance.md
+Your isolated non-Git output directory contains only centrally verified baseline templates listed below. No external input read is necessary. Use apply_patch once for EACH of the numbered patches, in its own tool call, in order. Never combine or omit any patch. There are 2 calls. All context and replacement lines are final. No shell pipes, no independent edits, no research, no tests, builds, dependencies, git, or delegation; do not change permissions. If a patch fails, stop and report. The integrator independently verifies every final byte, baseline, mode and exact inventory. Do not copy or modify the central checkout or expected files. Authorized input inventory: [{"path": "docs/migration/wave136/49-closeout-review.md", "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "mode": "0644", "origin": "empty placeholder"}]
+Expected hashes: [{"path": "docs/migration/wave136/49-closeout-review.md", "operation": "create", "baseline_sha256": null, "expected_sha256": "282160de2efae8ab3654563a0377ea05772fd57fe844e31e8c80f0a6b0dd2a15", "mode": "0644"}]
+
+Patch 1 of 2
+*** Begin Patch
+*** Update File: docs/migration/wave136/49-closeout-review.md
+@@
++# #49 closeout review — Wave136
++
++Pinned source eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad. Issue [#49](https://github.com/drunkod/dim0/issues/49) remains open. [PR #208](https://github.com/drunkod/dim0/pull/208) is merged (a2d4adccdff751f175cc132097deccabc1015972, verified ancestor of current main). Reviewed the recorded [Wave51 reviewer decision](../wave51/49-caption-designer-decision.md), [Wave46 screenshot inspection](../wave46/49-caption-review.md), source of the caption/containment/arrival fixtures, and current export routing. The old hosted artifacts are referenced by the earlier review; not redownloaded or newly visually inspected in this wave.
++
++| Original acceptance | Existing evidence | Remaining gap |
++|---|---|---|
++| Nonzero shape inset, multiline content and shared read/edit/autofit/export bounds | Hosted containment fixture at 1192 and 430, actual editor geometry, live raster and exported SVG embedded bitmap ink bands, exact stored geometry/body. Wave51 ordinary-shape paint records zoom-dependent visible ink. | Human design approval for compact tags and the original filled-shape grid; combined tiny/rotated/rounded and mixed-script/bold export case is not demonstrated by this particular evidence. |
++| Caption separated from following status strip after delayed growth | Wave46 recorded desktop 100% approximately 12px clearance; both response arrival orders, real delayed mini-app growth, no passive changes to neighbor/camera. | Original private grid not reproduced; designer must approve actual clearance and truncation. |
++| Caption editing, types, long/multiline and languages/modes | caption-edit helper exercises applet, mini-app, Sheet, widget, folder, document, code-sandbox at 1192 light and 430 dark, EN/RU long identifier, rename/cancel, multiline tooltip, growth. Recorded narrow screenshot's floating assistant occlusion is distinct from title collision. | Need designer review of narrow composition; do not infer every zoom/LOD transition passed. |
++| Export agrees with caption layout and shape bounds; #48 consistency | Containment helper downloads SVG for selected ordinary multiline shape and compares shared padded bitmap bounds/ink. #48 planner/overview uses authored AABB with title inside card, not obsolete 68px outside reserve. | Existing caption edit/arrival fixtures do not export the custom-node caption with its neighboring strip. |
++| Preserve authored overlaps and avoid moving unrelated nodes | Existing reviewer decision preserves explicit free-canvas overlaps; no new reflow. | No redesign warranted absent a measured defect. |
++
+*** End Patch
+
+Patch 2 of 2
+*** Begin Patch
+*** Update File: docs/migration/wave136/49-closeout-review.md
+@@
+ | Nonzero shape inset, multiline content and shared read/edit/autofit/export bounds | Hosted containment fixture at 1192 and 430, actual editor geometry, live raster and exported SVG embedded bitmap ink bands, exact stored geometry/body. Wave51 ordinary-shape paint records zoom-dependent visible ink. | Human design approval for compact tags and the original filled-shape grid; combined tiny/rotated/rounded and mixed-script/bold export case is not demonstrated by this particular evidence. |
+ | Caption separated from following status strip after delayed growth | Wave46 recorded desktop 100% approximately 12px clearance; both response arrival orders, real delayed mini-app growth, no passive changes to neighbor/camera. | Original private grid not reproduced; designer must approve actual clearance and truncation. |
+ | Caption editing, types, long/multiline and languages/modes | caption-edit helper exercises applet, mini-app, Sheet, widget, folder, document, code-sandbox at 1192 light and 430 dark, EN/RU long identifier, rename/cancel, multiline tooltip, growth. Recorded narrow screenshot's floating assistant occlusion is distinct from title collision. | Need designer review of narrow composition; do not infer every zoom/LOD transition passed. |
+ | Export agrees with caption layout and shape bounds; #48 consistency | Containment helper downloads SVG for selected ordinary multiline shape and compares shared padded bitmap bounds/ink. #48 planner/overview uses authored AABB with title inside card, not obsolete 68px outside reserve. | Existing caption edit/arrival fixtures do not export the custom-node caption with its neighboring strip. |
+ | Preserve authored overlaps and avoid moving unrelated nodes | Existing reviewer decision preserves explicit free-canvas overlaps; no new reflow. | No redesign warranted absent a measured defect. |
+[SINGLE SPACE PATCH CONTEXT LINE]
++## Smallest remaining engineering case
++
++One mini-app with a mixed EN/RU long multiline title and one ordinary filled status rectangle 26 world pixels below its authored card, mirroring the reported authored gap without accessing or claiming recreation of the private grid. Include a short bold heading and long identifier in the strip. Use the existing caption-edit fixture's delayed-growth behavior; after growth and reload compare exact persisted card/strip bounds and title/neighbor clearance. At 1192 light and 430 dark export the same two-node selection using the real context-menu SVG and PNG paths. Assert that the export respects the shared shape inset, contains the intended visible caption (or an explicitly approved export representation), and no visible title ink overlaps the neighboring status strip. Record actual raster/SVG output, title metadata, geometry, viewer/owner behavior and zoom/LOD context. Do not equate SVG title metadata alone with visible text. Do not move unrelated nodes or reintroduce the old outside-caption reserve.
++
++Code review: canvas-containment-proof.mjs lines 125-166 checks only the selected ordinary multiline shape's actual SVG export; canvas-caption-edit-proof.mjs lines 53-103 checks live title bounds and delayed growth, not export. export-selection-image.ts lines 48,83-107,187-207 uses harness export plus DOM snapshots only for applets; iframe mini-app/widget content remains with harness renderer. NodeTitleCaption is custom DOM chrome and the export path must be measured to establish caption representation; static source review is not an observed export failure. No speculative renderer change, new test execution, private grid access or human signoff in this wave. Keep #49 open, coordinate the next focused export case with #48 and designer rather than rerunning the whole old suite.
+*** End Patch

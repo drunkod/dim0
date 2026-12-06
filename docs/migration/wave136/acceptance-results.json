@@ -1,0 +1,133 @@
+{
+  "base": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+  "tested_source_tree": "b6664c1860d68877a984ce64e19e86e04245f635",
+  "workers": {
+    "initial_slots": 10,
+    "initial_accepted": 7,
+    "retry_attempts": 3,
+    "accepted_retries": 3,
+    "accepted_corrections": 0,
+    "rejected": 3,
+    "accepted": 10,
+    "verified_unique_files": 15
+  },
+  "frontend": {
+    "passed": 54,
+    "failed": 0,
+    "files": 8,
+    "exhaustive_permutation_sweep_reused_not_rerun": true
+  },
+  "server": {
+    "passed": 24,
+    "failed": 0,
+    "stale_nested_linked_rejections": 12,
+    "both_initial_note_versions": 2,
+    "both_restored_versions": 4,
+    "participant_set_fixed": true
+  },
+  "typechecks": {
+    "application": 0,
+    "server": 0
+  },
+  "lint_exit": 0,
+  "browser": {
+    "attempts": 1,
+    "exit": 0,
+    "board_id": "85cec91b-9a2a-4633-ad4a-0f6c9aeb31ab",
+    "outer_folder_id": "fe69110b820247bd89f18c461f443467",
+    "inner_folder_id": "16d2223aa34248c0ae53499a1d48e0b1",
+    "edited_ids": [
+      "cd23afa264054dda9852038c539cb90e",
+      "f8384be76a714503bb96c2a6de47ccb9"
+    ],
+    "edited_versions": [
+      2,
+      2
+    ],
+    "unchanged_ids": [
+      "fe69110b820247bd89f18c461f443467",
+      "16d2223aa34248c0ae53499a1d48e0b1",
+      "90cbbba4ea944828817ea0d1ad474b18",
+      "6ea577d6fa84439488e40003d4dddec8",
+      "7344b965b3c0484abf2c34cbd424ba69"
+    ],
+    "unchanged_versions": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "original_ids": [
+      "fe69110b820247bd89f18c461f443467",
+      "16d2223aa34248c0ae53499a1d48e0b1",
+      "cd23afa264054dda9852038c539cb90e",
+      "90cbbba4ea944828817ea0d1ad474b18",
+      "f8384be76a714503bb96c2a6de47ccb9",
+      "6ea577d6fa84439488e40003d4dddec8",
+      "7344b965b3c0484abf2c34cbd424ba69"
+    ],
+    "endpoints": [
+      [
+        "cd23afa264054dda9852038c539cb90e",
+        "f8384be76a714503bb96c2a6de47ccb9"
+      ],
+      [
+        "f8384be76a714503bb96c2a6de47ccb9",
+        "6ea577d6fa84439488e40003d4dddec8"
+      ]
+    ],
+    "initial_requests": 3,
+    "tail_requests": 2,
+    "verification_requests": 1,
+    "cold_restarts": 2,
+    "exact_replay": true,
+    "same_board_restored": true,
+    "same_inner_folder_restored": true,
+    "active_child_restored": true,
+    "denied_before_share": true,
+    "read_only_all_three_notes": true,
+    "independent_mcp_exact_all_seven": true,
+    "independent_viewer_reload": true,
+    "outer_layer_checked": true,
+    "unexpected_legacy": 0
+  },
+  "release": {
+    "main": "4331c9e93ddad89e992deef86b1de26ae8578896",
+    "246": {
+      "head": "99434f40cffc1c8677c36b1bf4eb376fa8b11ade",
+      "passed": 71,
+      "total": 72,
+      "attempt": 2,
+      "status": "queued",
+      "policy_changed": false
+    },
+    "verified_dependency_order": [
+      246,
+      247,
+      248,
+      249,
+      250,
+      251,
+      252,
+      253,
+      254,
+      255,
+      256,
+      257,
+      258,
+      259,
+      260
+    ]
+  },
+  "49": {
+    "reviewed_merged_pr": 208,
+    "new_export_or_layout_run": false,
+    "human_designer_signoff": false,
+    "closed": false
+  },
+  "112": {
+    "nested_linked_tail_qualified": true,
+    "closed": false
+  }
+}

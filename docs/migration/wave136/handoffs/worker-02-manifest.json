@@ -1,0 +1,22 @@
+{
+  "task_id": "wave136-02",
+  "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-nested-linked-capture.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "c449e9899f65a350f24461fb4d6d6fb35cb1aa22021ba6edb9c8d2ec2360c84c",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-nested-linked-capture.test.ts",
+      "sha256": "0efb3aadcaf5256a84fca142eeef9713165185bc998002ce0668f2dfc35c8651",
+      "mode": "0644",
+      "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:webui/src/features/board/jazz/jazz-adoption-multi-connector-capture.test.ts"
+    }
+  ]
+}
