@@ -1,0 +1,28 @@
+{
+  "task_id": "wave131-05",
+  "base_revision": "adfbe91827337a9724be7754ce306ffcb98983ff",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-sheet-tree-validator.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "d16ac1a95599dd4e01bb43a9cb3209f810b59f55477a588d857dc4ec2cbecf0e",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-sheet-chain-validator.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "b3963e3fb2701bd606fd974f8624a120d8ec90a340474c9c378fd4407bcf850d",
+      "expected_sha256": "ba25deed9b7c8e1e03fa5c3d1d49b0a53a822ae9f576b06ef0c881229062369b",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-sheet-sibling-validator.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "57ebffc29269825f14f20475c513c751529129c1aec0c56730d695fb59200dbb",
+      "expected_sha256": "26e45d4163b4d4b0fa035e1c01420cf9108b3391fed26de222f5d892a0065f4a",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

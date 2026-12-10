@@ -1,0 +1,21 @@
+{
+  "task_id": "wave131-07",
+  "base_revision": "adfbe91827337a9724be7754ce306ffcb98983ff",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave131-sheet-tree-adoption-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "9501860893f0a42cbcc49606b1f6477c115d764d1937ca0d9a2e6cdb31cbdc0c",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "aa7a35c35b3327ac010232e37a01e9c546fc194bbbefec4dd6fd67cf4351ff8e",
+      "expected_sha256": "d9e901dd84e5113432c46f436806d8759178c27674cb2d1049cbd2333b410840",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

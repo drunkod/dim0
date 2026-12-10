@@ -1,0 +1,14 @@
+import {randomUUID as uid} from "node:crypto";
+import {app} from "@patchboard/jazz-schema";
+export const fixture=()=>{
+  const boardId=uid(),actorId=uid(),root=uid().replace(/-/g,""),middle=uid().replace(/-/g,""),branch=uid().replace(/-/g,""),leaf=uid().replace(/-/g,"");
+  const payload=(id,patch)=>({id,graphUid:boardId,type:"note",version:7,style:{type:"sheet",groupIds:[]},label:{markdown:id,color:"#abcdef"},
+    content:{markdown:"Original body",language:"plain"},properties:{nodePosition:{type:"position",position:{x:1,y:2}}},...patch});
+  const entities=[{kind:"node",payload:payload(leaf,{sheetParentId:branch})},{kind:"node",payload:payload(root,{content:{markdown:"Root\n\n:::page "+middle+"\nFirst\n:::\n\n:::page "+branch+"\nBranch\n:::"}})},{kind:"node",payload:payload(middle,{sheetParentId:root,content:{markdown:"Untouched sibling",language:"plain"}})},{kind:"node",payload:payload(branch,{sheetParentId:root,content:{markdown:"Branch\n\n:::page "+leaf+"\nNested leaf\n:::"}})}];
+  const initial={boardId,actorId,title:"One local mixed-depth Sheet tree",requestId:"initial",capturedSeq:4,entities};
+  const previous=entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}}));
+  const change=(id,patch)=>entities.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...patch}}:row);
+  const desired=change(leaf,{content:{markdown:"Saved while held",language:"plain"}});
+  return {boardId,actorId,root,middle,branch,leaf,initial,previous,entities,desired,change,command:{initial,previousCapturedSeq:4,previous,capturedSeq:5,requestId:"tail",entities:desired}};
+};
+export const inventory=async(db,boardId)=>Promise.all([app.canvasEntities,app.canvasBatchReceipts,app.boardAdoptionReceipts,app.canvasNoteRevisionHeads,app.canvasNoteRevisions].map(async table=>(await db.all(table.where({boardId}))).sort((a,b)=>a.id.localeCompare(b.id))));
