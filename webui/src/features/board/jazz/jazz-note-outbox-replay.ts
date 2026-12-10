@@ -1,7 +1,8 @@
 import type { JazzNoteOutboxRecord } from "../persist/local/idb"
 import { currentJazzIdentity } from "./jazz-auth-client"
-import { supportedJazzNotePatchShape,strictTextDraft,isReviewedDraft,isReviewedGeometryDraft,isBoundGeometryDraft,validBoundGeometryDraft,validBoundBodyDraft,validReviewedDraft,reviewedGeometryReceiptId,isFolderGeometryDraft,validFolderGeometryDraft,folderBodyReceiptIds } from "./jazz-note-outbox"
+import { isSheetBodyDraft,validSheetBodyDraft,supportedJazzNotePatchShape,strictTextDraft,isReviewedDraft,isReviewedGeometryDraft,isBoundGeometryDraft,validBoundGeometryDraft,validBoundBodyDraft,validReviewedDraft,reviewedGeometryReceiptId,isFolderGeometryDraft,validFolderGeometryDraft,folderBodyReceiptIds } from "./jazz-note-outbox"
 import { readOfflineIdentity,sameOfflineIdentity } from "./jazz-offline-identity"
+import { eligibleOfflineSheetMarkdown,offlineSheetParent } from "./jazz-offline-sheet-page"
 import { eligibleOfflinePosition,eligibleOfflineSize,eligibleOfflineTitle,offlineGeometryParent } from "./jazz-offline-markdown"
 import { JazzCanvasApiError,loadJazzCanvas,formatJazzCanvasEntity, patchJazzCanvasMarkdown, type JazzCanvasPatchReceipt } from "./jazz-canvas-api"
 
@@ -12,7 +13,7 @@ export async function submitJazzNoteOutboxEntry(entry: JazzNoteOutboxRecord): Pr
   | { kind: "position"; receipt: { receiptId: string; entities: { id: string; version: number; updatedBy: string }[]; replayed: boolean } }
   | { kind: "size"; receipt: { receiptId: string; entities: { id: string; version: number; updatedBy: string }[]; replayed: boolean } }
 > {
-  if (isFolderGeometryDraft(entry)&&!validFolderGeometryDraft(entry)||!supportedJazzNotePatchShape(entry.patch)||isReviewedDraft(entry)&&!validReviewedDraft(entry)||isBoundGeometryDraft(entry)&&!validBoundGeometryDraft(entry)||entry.boundBody!==undefined&&!validBoundBodyDraft(entry)) throw new Error("Invalid Jazz note patch")
+  if (isSheetBodyDraft(entry)&&!validSheetBodyDraft(entry)||isFolderGeometryDraft(entry)&&!validFolderGeometryDraft(entry)||!supportedJazzNotePatchShape(entry.patch)||isReviewedDraft(entry)&&!validReviewedDraft(entry)||isBoundGeometryDraft(entry)&&!validBoundGeometryDraft(entry)||entry.boundBody!==undefined&&!validBoundBodyDraft(entry)) throw new Error("Invalid Jazz note patch")
   // The title-bearing branch also owns the atomic pair. Never dispatch it as
   // a legacy body-only draft, which has different identity/receipt semantics.
   if ("content_markdown" in entry.patch && !strictTextDraft(entry)) {
@@ -23,9 +24,9 @@ export async function submitJazzNoteOutboxEntry(entry: JazzNoteOutboxRecord): Pr
   if (("label_markdown" in entry.patch || "content_markdown" in entry.patch) && strictTextDraft(entry)) {
     // A folder text successor can carry mixedSize from an acknowledged
     // resize. That marker is journal provenance, not a second geometry write.
-    const folderText=isFolderGeometryDraft(entry)
+    const folderText=isFolderGeometryDraft(entry),sheetText=isSheetBodyDraft(entry)
     const verify = async () => {
-      const bound=()=>!folderText||navigator.onLine&&sameOfflineIdentity({subjectId:entry.subjectId??"",accountId:entry.accountId},readOfflineIdentity())
+      const bound=()=>!(folderText||sheetText)||navigator.onLine&&sameOfflineIdentity({subjectId:entry.subjectId??"",accountId:entry.accountId},readOfflineIdentity())
       if(!bound())throw new Error("Jazz folder text identity or network changed")
       const identity = await currentJazzIdentity()
       if (!bound()||!entry.subjectId || identity?.id !== entry.subjectId || identity.accountId !== entry.accountId)
@@ -42,6 +43,15 @@ export async function submitJazzNoteOutboxEntry(entry: JazzNoteOutboxRecord): Pr
     if(!navigator.onLine)throw new Error("Title draft is offline")
     if(board.board_id!==entry.boardId||board.public_read===true||!(board.role==="owner"||board.role==="member"))
       throw new JazzCanvasApiError(403,"title draft replay")
+    if(sheetText){
+      const matches=board.entities.filter(row=>row.id===entry.entityId),row=matches[0]
+      // A newer page with the same original relationship can have an
+      // already committed receipt. Never rebase; a changed/missing Sheet
+      // relationship is outside this standalone page draft.
+      if(matches.length!==1||!row||offlineSheetParent(row,board)!==entry.sheetParentId||
+        row.version<entry.expectedVersion||row.version===entry.expectedVersion&&!eligibleOfflineSheetMarkdown(row,board))
+        throw new JazzCanvasApiError(409,"offline Sheet relationship changed")
+    }
     if(folderText){
       const matches=board.entities.filter(row=>row.id===entry.entityId),row=matches[0]
       if(matches.length>1)throw new Error("Jazz folder text scope mismatch")
@@ -64,6 +74,13 @@ export async function submitJazzNoteOutboxEntry(entry: JazzNoteOutboxRecord): Pr
         ("content_markdown" in entry.patch && (record.payload.content as {markdown?:unknown}|undefined)?.markdown !== entry.patch.content_markdown) ||
         typeof record.receiptId !== "string" || !record.receiptId || typeof record.eventId !== "string" || !record.eventId ||
         typeof record.replayed !== "boolean") throw new Error("Jazz title receipt does not match the journal entry")
+    if(sheetText){
+      const ids=await folderBodyReceiptIds(entry)
+      await verify()
+      if(record.receiptId!==ids.receiptId||record.eventId!==ids.eventId||record.payload.sheetParentId!==entry.sheetParentId||
+        Object.hasOwn(record.payload,"parentId")||(record.payload.style as {type?:unknown}|undefined)?.type!=="sheet")
+        throw new Error("Jazz Sheet receipt does not match the journal entry")
+    }
     if(folderText){
       const ids=await folderBodyReceiptIds(entry)
       await verify()

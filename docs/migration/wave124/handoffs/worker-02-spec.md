@@ -1,0 +1,7 @@
+# Wave 124 exact implementation packet 02
+Pinned base: b48886971042062135129970e757dbd03f74d154. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: Use the shared text-tail validator at the existing client validation seam, leave frozen commands, journal, capture, original ID, snapshot hash, original request body and final registry CAS unchanged. No extra payload fields.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/112; https://github.com/drunkod/dim0/blob/b4888697/docs/migration/wave123/acceptance.md; Wave86 nested title acceptance; Wave122 receipt-bound folder PDF reconciliation
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave124-folder-pdf-text-sheet-page/worker-02/expected/webui/src/features/board/jazz/jazz-board-adoption.ts webui/src/features/board/jazz/jazz-board-adoption.ts
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.
