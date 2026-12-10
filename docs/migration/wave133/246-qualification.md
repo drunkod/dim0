@@ -1,0 +1,5 @@
+# Wave133: #246 hosted qualification
+
+[PR #246](https://github.com/drunkod/dim0/pull/246), exact head 99434f40cffc1c8677c36b1bf4eb376fa8b11ade, base main. Observed 71/72 successful checks, no listed failure while the original failed job reruns. [Workflow 47607488318](https://github.com/drunkod/dim0/actions/runs/47607488318), attempt 2, same exact head, status queued, no conclusion. The targeted rerun was accepted in [Wave129](../wave129/246-targeted-rerun.md). No duplicate dispatch. Original measured timeout 5003 ms against 5000 ms, no failed policy assertion; [exact-head local reproduction](../wave127/246-policy-reproduction.md) remains valid.
+
+No new timeout or operation timing was available, so no correction changing source, timeout, CI or policy. A fresh exact-head 72/72 rollup and CLEAN gate are mandatory. If attempt 2 fails, inspect the new job log and establish the actual delayed phase before preparing a measured correction; preserve every policy assertion. Absence of a currently listed failure is not qualification.
