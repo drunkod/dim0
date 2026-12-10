@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { ToolContext } from "../engine/types"
 import { jazzBoardTools } from "./board-tools"
-import { jazzCanvasPageQuery } from "@/features/board/jazz/jazz-canvas-api"
+import { jazzCanvasPageQuery, deleteJazzCanvasEntity } from "@/features/board/jazz/jazz-canvas-api"
 
 
 describe("native assistant role-scoped discovery", () => {
@@ -237,5 +237,56 @@ describe("native restore immutable command",()=>{
     expect(guard).toHaveBeenCalledTimes(2)
     expect(confirm).toHaveBeenCalledExactlyOnceWith({name:"restore_latest_note_revision",args:{entity_id:command.entity_id,expected_version:2}})
     expect(fetcher).toHaveBeenCalledExactlyOnceWith("/patchboard-private/api/canvas/restore-latest",expect.objectContaining({method:"POST",body:JSON.stringify({board_id:board,...command})}))
+  })
+})
+
+describe("move_canvas_entities stale error parity",()=>{
+  afterEach(()=>vi.unstubAllGlobals())
+  const board="5a1bcf50-5978-4229-a79d-3dc475cb5c4e"
+  const first="00000000-0000-4000-8000-000000000001"
+  const second="00000000-0000-4000-8000-000000000002"
+  const parent="00000000-0000-4000-8000-000000000003"
+  const command={entities:[{entity_id:first,expected_version:2},{entity_id:second,expected_version:1}],
+    parent_id:parent,request_id:"stale-move"}
+  const ctx={} as ToolContext
+  const json=(status:number,error:string)=>new Response(JSON.stringify({error}),{status,headers:{"Content-Type":"application/json"}})
+  it("returns the exact stale code without changing versions or retrying",async()=>{
+    const fetch=vi.fn().mockResolvedValueOnce(json(409,"VERSION_CONFLICT"))
+    vi.stubGlobal("fetch",fetch)
+    const guard=vi.fn()
+    const tool=jazzBoardTools(board,null,true,guard).find(t=>t.name==="move_canvas_entities")!
+    expect(await tool.run(command,ctx)).toEqual({error:"VERSION_CONFLICT"})
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch.mock.calls[0][0]).toBe("/patchboard-private/api/canvas/move")
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({board_id:board,...command})
+    expect(guard).toHaveBeenCalledTimes(1)
+  })
+  it("preserves hierarchy, denial, unrelated conflicts, and non-409 errors",async()=>{
+    const fetch=vi.fn()
+    vi.stubGlobal("fetch",fetch)
+    const tool=jazzBoardTools(board,null,true,()=>{}).find(t=>t.name==="move_canvas_entities")!
+    for(const [status,wire,code] of [
+      [409,"ENTITY_HAS_LINKS","ENTITY_HAS_LINKS"],
+      [409,"Request ID conflict",undefined],
+      [409,"Canvas version conflict",undefined],
+      [403,"Canvas access denied",undefined],
+      [403,"VERSION_CONFLICT",undefined],
+      [500,"VERSION_CONFLICT",undefined],
+    ] as const){
+      fetch.mockResolvedValueOnce(json(status,wire))
+      await expect(tool.run(command,ctx)).rejects.toMatchObject({name:"JazzCanvasApiError",status,operation:"move entities",code})
+    }
+    fetch.mockResolvedValueOnce(new Response("not JSON",{status:409}))
+    await expect(tool.run(command,ctx)).rejects.toMatchObject({name:"JazzCanvasApiError",status:409,code:undefined})
+    // Even the exact wire code at HTTP 409 is not promoted for other routes.
+    fetch.mockResolvedValueOnce(json(409,"VERSION_CONFLICT"))
+    await expect(deleteJazzCanvasEntity(board,first,1)).rejects.toMatchObject({name:"JazzCanvasApiError",status:409,operation:"delete",code:undefined})
+    expect(fetch).toHaveBeenCalledTimes(8)
+  })
+  it("does not submit after scope changes",async()=>{
+    const fetch=vi.fn();vi.stubGlobal("fetch",fetch)
+    const tool=jazzBoardTools(board,null,true,()=>{throw Error("Board context changed")}).find(t=>t.name==="move_canvas_entities")!
+    await expect(tool.run(command,ctx)).rejects.toThrow("Board context changed")
+    expect(fetch).not.toHaveBeenCalled()
   })
 })

@@ -81,3 +81,89 @@ test("atomic reparent preserves IDs, content, links and applet state; denies sta
     assert.equal((await db.all(app.canvasBatchReceipts.where({boardId}))).length,1);
   } finally {sql.close();await server.close();await rm(path,{recursive:true,force:true});}
 });
+
+test("stale move adapter returns VERSION_CONFLICT without changing canonical state", {timeout:90000}, async()=>{
+  const root=await mkdtemp(join(tmpdir(),"dim0-stale-move-route-"));
+  process.env.PATCHBOARD_PRIVATE_ROOT=join(root,"auth-fixture");
+  process.env.PATCHBOARD_PRIVATE_ORIGIN="https://stale-move-fixture.localhost";
+  process.env.PATCHBOARD_PRIVATE_DIM0_ONLY="1";
+  process.env.PATCHBOARD_ACCOUNT_DELETION_DRAIN_ENABLED="1";
+  const {auth}=await import("../src/private-auth/auth.ts");
+  const {privateAuthDatabase,closePrivateAuthDatabase}=await import("../src/private-auth/db.ts");
+  const {rememberJazzMemberIdentity}=await import("../src/private-auth/member-directory.ts");
+  const {privateBoardRequest}=await import("../src/private-board-routes.ts");
+  const {getMigrations}=await import("better-auth/db/migration");
+  const {makeSignature}=await import("better-auth/crypto");
+  const {patchCanvasMarkdown}=await import("../src/canvas-versioned-patch.ts");
+  const ctx=await auth.$context;
+  await (await getMigrations(auth.options)).runMigrations();
+  const authSql=privateAuthDatabase();
+  const server=await createJazz({app,permissions,store:sqlite({path:join(root,"jazz")}),authenticate:()=>null}).ready();
+  const db=server.db,origin=process.env.PATCHBOARD_PRIVATE_ORIGIN;
+  const boardId=randomUUID(),otherBoard=randomUUID(),owner=randomUUID(),viewer=randomUUID();
+  const headers=new Map(),subjects=new Map();
+  try{
+    for(const actor of [owner,viewer]){
+      const subject=randomUUID();
+      await ctx.internalAdapter.createUser({id:subject,name:"Disposable",email:undefined,emailVerified:false},{method:"passkey"});
+      const session=await ctx.internalAdapter.createSession(subject);assert.ok(session);
+      const cookie=ctx.authCookies.sessionToken.name+"="+session.token+"."+await makeSignature(session.token,ctx.secret);
+      const h=new Headers({cookie,origin,"content-type":"application/json","x-expected-account-id":actor});
+      assert.equal((await auth.api.getSession({headers:h})).user.id,subject);
+      rememberJazzMemberIdentity(authSql,actor,subject);
+      headers.set(actor,h);subjects.set(actor,subject);
+    }
+    const post=async(path,input,actor=owner)=>{
+      const response=await privateBoardRequest(new Request(origin+"/patchboard-private/api/canvas/"+path,{
+        method:"POST",headers:headers.get(actor),body:JSON.stringify(input),
+      }),db,async subject=>{assert.equal(subject,subjects.get(actor));return actor;});
+      return {status:response.status,body:await response.json()};
+    };
+    for(const id of [boardId,otherBoard])
+      await db.insert(app.boards,{title:"Stale move fixture",ownerId:owner},{id}).wait({tier:"global"});
+    await db.insert(app.boardMembers,{boardId,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    const folder=await createCanvasFolder(db,boardId,owner,{id:randomUUID(),title:"Destination",x:0,y:0});
+    const foreign=await createCanvasFolder(db,otherBoard,owner,{id:randomUUID(),title:"Other board",x:0,y:0});
+    const note=title=>createTypedCanvasNote(db,boardId,owner,{id:randomUUID(),title,markdown:title,x:5,y:8});
+    const a=await note("First"),b=await note("Second");
+    const link=await createCanvasEntity(db,{boardId,actorId:owner,kind:"link",payload:{
+      id:randomUUID(),graphUid:boardId,type:"link",version:1,source:a.id,target:b.id,style:{},
+    }});
+    // Advance one participant only; do not repeat the successful move journey.
+    await patchCanvasMarkdown(db,{boardId,actorId:owner,id:b.id,expectedVersion:b.version,
+      requestId:randomUUID(),patch:{label_markdown:"Newer title"}});
+    const currentB=await getCanvasEntity(db,boardId,viewer,b.id);
+    assert.equal(currentB.version,b.version+1);
+    const stale={entities:[a,b,link].map(({id,version})=>({entity_id:id,expected_version:version})),
+      parent_id:folder.id,request_id:randomUUID()};
+    const tables=["canvasEntities","canvasBatchReceipts","canvasNoteRevisionHeads","canvasNoteRevisions",
+      "canvasNoteRestoreReceipts","canvasPatchReceipts","canvasPatchEvents"];
+    const snapshot=async()=>Object.fromEntries(await Promise.all(tables.map(async name=>[
+      name,(await db.all(app[name].where({boardId}))).sort((a,b)=>a.id.localeCompare(b.id)),
+    ])));
+    const before=await snapshot();
+    const unchanged=async()=>assert.deepEqual(await snapshot(),before);
+    await assert.rejects(()=>moveCanvasEntities(db,boardId,owner,stale),CanvasConflict);
+    await unchanged();
+    assert.deepEqual(await post("move",{board_id:boardId,...stale}),{status:409,body:{error:"VERSION_CONFLICT"}});
+    await unchanged();
+    assert.equal(await db.one(app.canvasBatchReceipts.where({id:canvasReparentIdentity(boardId,owner,stale).receiptId})),null);
+
+    // The local catch must not change any other domain error or route.
+    assert.deepEqual(await post("move",{board_id:boardId,...stale},viewer),{status:403,body:{error:"Canvas access denied"}});
+    await unchanged();
+    assert.deepEqual(await post("move",{board_id:boardId,...stale,parent_id:foreign.id,request_id:randomUUID()}),{status:403,body:{error:"Canvas access denied"}});
+    await unchanged();
+    assert.deepEqual(await post("move",{board_id:boardId,entities:[{entity_id:a.id,expected_version:a.version}],
+      parent_id:folder.id,request_id:randomUUID()}),{status:400,body:{error:"Invalid canvas payload"}});
+    await unchanged();
+    assert.deepEqual(await post("delete",{board_id:boardId,entity_id:a.id,expected_version:a.version}),{status:409,body:{error:"ENTITY_HAS_LINKS"}});
+    await unchanged();
+    assert.deepEqual(await post("patch",{board_id:boardId,entity_id:b.id,expected_version:b.version,
+      request_id:randomUUID(),field_patch:{label_markdown:"Must not commit"}}),{status:409,body:{error:"Canvas version conflict"}});
+    await unchanged();
+    for(const row of [a,currentB,link,folder])
+      assert.deepEqual(await getCanvasEntity(db,boardId,viewer,row.id),row);
+    console.log("STALE_MOVE_HTTP_PARITY_PASS");
+  }finally{await server.close();closePrivateAuthDatabase();await rm(root,{recursive:true,force:true});}
+});

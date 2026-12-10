@@ -288,7 +288,14 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
         parent_id: entityId.nullable(), request_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/) }).strict(),
       run: async input => {
         checkScope()
-        return moveJazzCanvasEntities(boardId, input)
+        try {
+          return await moveJazzCanvasEntities(boardId, input)
+        } catch (error) {
+          if (error instanceof JazzCanvasApiError && error.status === 409 &&
+              error.operation === "move entities" && error.code === "VERSION_CONFLICT")
+            return { error: error.code }
+          throw error
+        }
       },
     }),
     defineTool({
