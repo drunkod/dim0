@@ -1,0 +1,28 @@
+{
+  "task_id": "wave128-12",
+  "base_revision": "0a2a02b0ae9d70e86eac52e91b23846dfabf4d26",
+  "files": [
+    {
+      "path": "webui/src/features/board/harness/chrome/node-surface-host/local-sheet-sync-action.tsx",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "fb7da5037ea3a611e0735e995b2f5607f22e75f2fab72c81a959556daf2a2994",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/harness/chrome/node-surface-host/sheet-panel.tsx",
+      "operation": "replace",
+      "baseline_sha256": "8f50b35ba307b2a76178dc4cdbedca4a814b2a6ee4f3fd0001e91e3e4f6591fa",
+      "expected_sha256": "5103abca9fe18769b86c04691a3720339d58cb36a9063bfc589ede1164c10633",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/local/use-local-boards.ts",
+      "operation": "replace",
+      "baseline_sha256": "81159e8c258404a87b56f1e8112e3645967defe665b6818f8ba8139c72451113",
+      "expected_sha256": "cacae1365243d75fdb2a7970511dd709c697bdc32639516dfe3fa1ea81e1ddff",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

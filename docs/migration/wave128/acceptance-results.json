@@ -1,0 +1,65 @@
+{
+  "base": "0a2a02b0ae9d70e86eac52e91b23846dfabf4d26",
+  "tested_source_tree": "2c7308df8179641ce6a13e6c98da3c9fe648e767",
+  "workers": {
+    "planned_initial": 10,
+    "initial_dispatched": 9,
+    "conditional_slot10_dispatched": false,
+    "corrective_executions": 4,
+    "accepted_executions": 13,
+    "verified_unique_files": 14,
+    "changed_files": 13
+  },
+  "frontend": {
+    "passed": 66,
+    "failed": 0,
+    "files": 13,
+    "corrected_subpage_regression_passed": 4
+  },
+  "server": {
+    "passed": 56,
+    "failed": 0
+  },
+  "typechecks": {
+    "application_final": 0,
+    "server_final": 0
+  },
+  "lint": {
+    "exit": 0,
+    "existing_sheet_hook_warning": 1
+  },
+  "browser": {
+    "first_attempt": "sidebar backdrop intercepted click",
+    "second_attempt": "build failed: integrator regex syntax and unintended pnpm dependency check; restored checked-in npm lock with npm ci",
+    "final_exit": 0,
+    "shared_build_final": 1,
+    "board_id": "7aa4824d-ad1d-482f-909e-ea86728dd0ee",
+    "root_version": 1,
+    "leaf_version": 2,
+    "initial_requests": 3,
+    "tail_requests": 2,
+    "verification_requests": 1,
+    "cold_restarts": 2,
+    "exact_replay": true,
+    "same_subpage_restored": true,
+    "independent_viewer_reload": true,
+    "unexpected_legacy": 0
+  },
+  "release": {
+    "245": {
+      "head": "18ac23f8af0439c05f8f8c82016c33fa317678d1",
+      "passed": 72,
+      "merged_main": "4331c9e93ddad89e992deef86b1de26ae8578896"
+    },
+    "246": {
+      "head": "99434f40cffc1c8677c36b1bf4eb376fa8b11ade",
+      "failed_job": 145949327542,
+      "rerun_pending": true,
+      "policy_changed": false
+    }
+  },
+  "112": {
+    "scoped_sheet_pair_qualified": true,
+    "closed": false
+  }
+}

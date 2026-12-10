@@ -13,7 +13,7 @@ import {localAssistantCodeRequest,type LocalCodeServices} from "./assistant-loca
 import {assistantManagedModelRequest} from "./assistant-managed-model-route.ts";
 import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoptionImagesSchema,BoardAdoptionConflict} from "./board-adoption.ts";
 import {reconcileBoardAdoptionTail,verifyAdoptedDocumentCapture} from "./board-adoption-reconcile.ts";
-import {folderNestedAdoptionTailIds,isFolderDocumentCapture} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
+import {folderNestedAdoptionTailIds,isFolderDocumentCapture,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {deletePrivateBoard} from "./board-deletion.ts";
 import {jazzBillingRequest} from "./jazz-billing.ts";
 import {stripeTestSessionRequest} from "./stripe-test-sessions.ts";
@@ -516,7 +516,11 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
             (!capturedImage&&/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(p))))
             {rootCapture=false;break;}
         }
-        if(!rootCapture&&!isFolderDocumentCapture(command.entities,command.documents??[])){
+        if(hasSheetSubpageCapture(command.entities)){
+          if(command.documents!==undefined||command.image!==undefined||command.images!==undefined)return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);
+          try{sheetSubpageAdoptionTailIds(command.entities,command.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),command.entities,command.boardId);}
+          catch{return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);}
+        }else if(!rootCapture&&!isFolderDocumentCapture(command.entities,command.documents??[])){
           if(command.documents!==undefined||command.image!==undefined||command.images!==undefined)
             return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);
           try{folderNestedAdoptionTailIds(command.entities,command.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),command.entities,true);}

@@ -1,0 +1,14 @@
+{
+  "task_id": "wave128-07",
+  "base_revision": "0a2a02b0ae9d70e86eac52e91b23846dfabf4d26",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave128-sheet-subpage-adoption.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "a632046ac7312dad2d961e471d6515c0c71f3c9d96cbbab359242f48b4247244",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
