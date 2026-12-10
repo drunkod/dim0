@@ -1,0 +1,35 @@
+{
+  "task_id": "wave134-04",
+  "base_revision": "322978db76447c3251366a1ec15d3dae9da49c5a",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave134-multi-connector-fixture.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "891e91691e33b66c34d16f824bccddef2f9eadfbab36371dcb4cd9f87f30970e",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave134-multi-connector-verifier.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "6fc72601103eed8561018ce26812fe9a5eb7a8613e1f4c3ed98ea2957a2688be",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave134-multi-connector-fixture.mjs",
+      "sha256": "abb43b19f3b71ad9775c472f6a7645314dfe76f7bb29df1f7072ecab732ceff8",
+      "mode": "0644",
+      "origin": "git:322978db76447c3251366a1ec15d3dae9da49c5a:integrations/patchboard/apps/server/test/helpers/wave133-linked-folder-fixture.mjs"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave134-multi-connector-verifier.test.mjs",
+      "sha256": "139e87a78fd8a26dd3a7495eeeaf8c3023c5f2326bfc95bebec408d79357b873",
+      "mode": "0644",
+      "origin": "git:322978db76447c3251366a1ec15d3dae9da49c5a:integrations/patchboard/apps/server/test/wave133-linked-folder-verifier.test.mjs"
+    }
+  ]
+}

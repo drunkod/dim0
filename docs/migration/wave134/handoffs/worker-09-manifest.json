@@ -1,0 +1,22 @@
+{
+  "task_id": "wave134-09",
+  "base_revision": "322978db76447c3251366a1ec15d3dae9da49c5a",
+  "files": [
+    {
+      "path": "docs/migration/wave134/release-queue.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "b03c344a316662f5239701c934a1700b68e41b1272d74076ace297c21c748702",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "docs/migration/wave134/release-queue.md",
+      "sha256": "afefc3a71683d6154462a4f1c1d66eab08005d8f1e3b1a787fbb51353102819b",
+      "mode": "0644",
+      "origin": "git:322978db76447c3251366a1ec15d3dae9da49c5a:docs/migration/wave133/release-queue.md"
+    }
+  ]
+}

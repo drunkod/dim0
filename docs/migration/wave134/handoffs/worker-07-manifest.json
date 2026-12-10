@@ -1,0 +1,61 @@
+{
+  "task_id": "wave134-07",
+  "base_revision": "322978db76447c3251366a1ec15d3dae9da49c5a",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave134-multi-connector-entry.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "e1d250d3e927723bb974bb07defe6c4e1e667a4295f2505d5c631e279b60bfa0",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave134-multi-connector-viewer.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "ba0887362d7e1e05223d33898be5bd6a38d44427bdde563d3480e8e32b84d66c",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave134-multi-connector-adoption-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "6d5127ae1a90969d4d93ca9a607f4dd9c046ced24701c9a09731ac059f05d1dd",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "operation": "replace",
+      "baseline_sha256": "10cb2ffba11a6413f4bb488506444321cec381e562c4e6893457def893eb0cab",
+      "expected_sha256": "f5c1ab8e499d2624b180aa60ca49b57e69d3783e3bf76ebf03d975a8ff63b9d3",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave134-multi-connector-entry.mjs",
+      "sha256": "9e6d2f66186c6076aa55a26077f66c111fa9dd79419a13a760a93cd13e5e549c",
+      "mode": "0644",
+      "origin": "git:322978db76447c3251366a1ec15d3dae9da49c5a:integrations/patchboard/apps/web/test/helpers/wave133-linked-folder-entry.mjs"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave134-multi-connector-viewer.mjs",
+      "sha256": "f9d47319c5c49885a092b3cc6db445534790188e2f9574f89c9769b98a980f44",
+      "mode": "0644",
+      "origin": "git:322978db76447c3251366a1ec15d3dae9da49c5a:integrations/patchboard/apps/web/test/helpers/wave133-linked-folder-viewer.mjs"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave134-multi-connector-adoption-proof.mjs",
+      "sha256": "20061718082d184185e8c516a6c42052e9b4211404a8a94580f01c3cb674c135",
+      "mode": "0644",
+      "origin": "git:322978db76447c3251366a1ec15d3dae9da49c5a:integrations/patchboard/apps/web/test/helpers/wave133-linked-folder-adoption-proof.mjs"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "sha256": "10cb2ffba11a6413f4bb488506444321cec381e562c4e6893457def893eb0cab",
+      "mode": "0644",
+      "origin": "git:322978db76447c3251366a1ec15d3dae9da49c5a:integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs"
+    }
+  ]
+}
