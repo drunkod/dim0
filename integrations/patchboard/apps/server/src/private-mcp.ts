@@ -5,6 +5,7 @@ import { deleteSheetSubtreeInput, deleteSheetSubtree, canvasSheetSubtreeIdentity
 import { createSheetChildInput, createSheetChild, canvasSheetChildIdentity } from "./canvas-sheet-child.ts";
 import {boardTitleOperationIdentity,readBoardTitle,renameBoardTitle,BoardTitleConflict} from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
+import {createCodeSandbox,createCodeSandboxInput,canvasCodeSandboxIdentity} from "./canvas-code-sandbox.ts";
 import {describeCanvasBoard, canvasPageQuery, queryCanvasEntityPage} from "./canvas-entity-service.ts";
 import {formatCanvasEntity,formatCanvasInput,canvasFormatIdentity} from "./canvas-format.ts";
 import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchInput,canvasDocumentIdentity} from "./canvas-document.ts";
@@ -533,6 +534,17 @@ async function executePrivateMcp(
     try { return output(await createCanvasFolder(db, board_id, actorId, input)); }
     catch (error) { return canvasFailure(error); }
   }, undefined, { tool: "create_folder" }));
+
+  if(canWrite())mcpServer.registerTool("create_code_sandbox",{
+    description:"Persist a Code Sandbox note with a fresh UUID, title, source, original language (default Python), world position, optional size/folder and stable request_id. Exact retry returns the original receipt. Does not execute code or configure a runtime.",
+    annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true},
+    inputSchema:createCodeSandboxInput.extend({board_id:boardId}),
+  },async({board_id,...input})=>withWriteLease(async()=>{
+    if(!admitted("board:write"))return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
+    if(board_id!==grant.boardId)return errorText("BOARD_ACCESS_DENIED");
+    try{return output(await createCodeSandbox(db,board_id,actorId,input,{beforeWriteSubmit}));}
+    catch(error){return canvasFailure(error);}
+  },input.request_id,{tool:"create_code_sandbox",...(board_id===grant.boardId?{identity:canvasCodeSandboxIdentity(board_id,actorId,input)}:{})}));
 
   if (canWrite()) mcpServer.registerTool("create_sheet_child", {
     description: "Create an off-scene Sheet under an explicit existing Sheet ID (not a folder). Supply a fresh child UUID, title, Markdown and stable request_id; exact retry returns the original receipt. Does not edit the parent's body: add a page reference explicitly if wanted.",

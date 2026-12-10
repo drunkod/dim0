@@ -99,3 +99,77 @@ test("receipt-backed typed Sheet child uses original ancestry, exact retry, and 
     console.log("TYPED_SHEET_CHILD_SERVICE_PASS");
   }finally{await server.close();await rm(path,{recursive:true,force:true,maxRetries:5,retryDelay:250});}
 });
+
+test("typed Code Sandbox persists inert plaintext once and reconciles only its authoritative receipt", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { canvasCodeSandboxIdentity, createCodeSandbox, createCodeSandboxInput } = await import("../src/canvas-code-sandbox.ts");
+  const { writeNoteInput } = await import("../src/canvas-note-create.ts");
+  const { deleteCanvasEntity, listCanvasEntities } = await import("../src/canvas-entity-service.ts");
+  const { installGrantAdmissionLedger, admitVerifiedMcpGrant } = await import("../src/account-adapters/grant-admission.ts");
+  const { beginProtectedMcpWriteLease, reconcileTerminatedCanvasWriteLease } = await import("../src/account-adapters/grant-write-drain.ts");
+  const path = await mkdtemp(join(tmpdir(), "jazz-inert-code-sandbox-"));
+  const open = () => createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  let server = await open(), db = server.db;
+  const sql = new DatabaseSync(":memory:");
+  const boardId=randomUUID(), other=randomUUID(), owner=randomUUID(), editor=randomUUID(), viewer=randomUUID();
+  const cmd={id:randomUUID().replaceAll("-",""),request_id:"save-plaintext-fixture",title:"Inert text",
+    source:"This is plain fixture text.\nNo code is executed.\n",language:"plaintext",x:14,y:25};
+  const identity=canvasCodeSandboxIdentity(boardId,owner,cmd);
+  try{
+    for(const id of [boardId,other])await db.insert(app.boards,{title:"Isolated board",ownerId:owner},{id}).wait({tier:"global"});
+    const editorMember=await db.insert(app.boardMembers,{boardId,userId:editor,role:"editor"}).wait({tier:"global"});
+    await db.insert(app.boardMembers,{boardId,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    const foreignFolder=randomUUID();
+    await createCanvasEntity(db,{boardId:other,actorId:owner,kind:"node",payload:{id:foreignFolder,graphUid:other,version:1,type:"note",style:{type:"folder"}}});
+    const call=(input=cmd,actor=owner,board=boardId)=>createCodeSandbox(db,board,actor,input);
+    const read=()=>listCanvasEntities(db,boardId,viewer);
+    const state=()=>db.all(app.canvasBatchReceipts.where({boardId}));
+    assert.equal(writeNoteInput.safeParse({id:cmd.id,title:cmd.title,markdown:cmd.source,note_type:"code-sandbox",x:0,y:0}).success,false);
+    for(const malformed of [{...cmd,language:"unknown"},{...cmd,source:"a".repeat(16001)},{...cmd,source:"\u0000"},{...cmd,size:{width:0,height:1}},{...cmd,execute:true}]){
+      assert.equal(createCodeSandboxInput.safeParse(malformed).success,false);
+      await assert.rejects(()=>call(malformed),CanvasInvalid);
+    }
+    await assert.rejects(()=>call(cmd,viewer),CanvasPermissionDenied);
+    await assert.rejects(()=>call({...cmd,parent_id:foreignFolder}),CanvasPermissionDenied);
+    await assert.rejects(()=>call(cmd,editor,other),CanvasPermissionDenied);
+    assert.deepEqual(await read(),[]);assert.deepEqual(await state(),[]);
+    sql.exec("CREATE TABLE patchboard_oauth_grant(id TEXT PRIMARY KEY,user_id TEXT,client_id TEXT,board_id TEXT,created_at_ms INTEGER,revoked_at_ms INTEGER)");
+    installGrantAdmissionLedger(sql);
+    const grant={id:randomUUID(),userId:owner,clientId:"inert-code",boardId};
+    sql.prepare("INSERT INTO patchboard_oauth_grant(id,user_id,client_id,board_id,created_at_ms) VALUES(?,?,?,?,?)").run(grant.id,grant.userId,grant.clientId,grant.boardId,Date.now());
+    const admission=admitVerifiedMcpGrant(sql,grant,new Set(["board:write"]));
+    const lease=beginProtectedMcpWriteLease(sql,admission,grant,{tool:"create_code_sandbox",identity});assert.ok(lease);
+    const reconcile=(id,workerTerminated)=>reconcileTerminatedCanvasWriteLease(sql,db,id,{workerTerminated});
+    assert.deepEqual(await reconcile(lease.id,true),{status:"NO_RECEIPT",settled:false});
+    const receipt=await call();
+    assert.deepEqual(receipt,{receiptId:identity.receiptId,entities:[{id:cmd.id,version:1,updatedBy:owner}],replayed:false});
+    const [entity,...extra]=await read();
+    assert.equal(extra.length,0);assert.equal(entity.id,cmd.id);assert.equal(entity.version,1);assert.equal(entity.updatedBy,owner);
+    assert.equal(entity.payload.style.type,"code-sandbox");assert.equal(entity.payload.style.fontFamily,"monospace");
+    assert.deepEqual(entity.payload.properties.nodeSize.size,{width:560,height:360});
+    assert.deepEqual(entity.payload.properties.nodePosition.position,{x:14,y:25});
+    assert.equal(entity.payload.label.markdown,"Inert text");assert.equal(entity.payload.content.markdown,cmd.source);
+    assert.equal(entity.payload.properties.programmingLanguage.text,"plaintext");
+    assert.deepEqual(await call({...cmd,parent_id:null}),{...receipt,replayed:true});
+    await assert.rejects(()=>call({...cmd,source:"changed text"}),CanvasPatchRequestConflict);
+    await assert.rejects(()=>call({...cmd,request_id:"new-id-same-node"}),CanvasConflict);
+    assert.deepEqual(await read(),[entity]);
+    const records=await state();
+    assert.deepEqual(records.map(row=>row.operation).sort(),["code_sandbox_id_reservation","create_code_sandbox"]);
+    assert.equal(records.find(row=>row.operation==="create_code_sandbox").id,receipt.receiptId);
+    await db.update(app.boardMembers,editorMember.id,{role:"viewer"}).wait({tier:"global"});
+    await assert.rejects(()=>call({...cmd,id:randomUUID(),request_id:"downgraded-editor"},editor),CanvasPermissionDenied);
+    await server.close();server=await open();db=server.db;
+    assert.deepEqual(await call(),{...receipt,replayed:true});
+    const mismatched=beginProtectedMcpWriteLease(sql,admission,grant,{tool:"create_code_sandbox",identity:{...identity,codeId:randomUUID()}});
+    assert.ok(mismatched);assert.deepEqual(await reconcile(mismatched.id,true),{status:"RECEIPT_MISMATCH",settled:false});
+    assert.deepEqual(await reconcile(lease.id,false),{status:"WORKER_MAY_STILL_COMMIT",settled:false});
+    assert.deepEqual(await reconcile(lease.id,true),{status:"PROVED_COMMITTED",settled:true});
+    await deleteCanvasEntity(db,{boardId,actorId:owner,id:cmd.id,expectedVersion:1});
+    assert.deepEqual(await read(),[]);
+    assert.deepEqual(await call(),{...receipt,replayed:true});
+    await assert.rejects(()=>call({...cmd,request_id:"after-delete"}),CanvasConflict);
+    await assert.rejects(()=>call({...cmd,request_id:"foreign-after-delete"},owner,other),CanvasPermissionDenied);
+    assert.deepEqual(await read(),[]);assert.equal((await state()).length,2);
+  }finally{await server.close();sql.close();await rm(path,{recursive:true,force:true,maxRetries:5,retryDelay:200});}
+});

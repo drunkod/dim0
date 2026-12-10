@@ -27,7 +27,7 @@ describe("Jazz typed note creation defaults", () => {
     expect(serverPackage.dependencies["@canvas-harness/core"]).toBe(nativeLock.packages["node_modules/@canvas-harness/core"].version)
   })
   it("keeps the server templates identical to the canonical native note factory", () => {
-    const templates = Object.fromEntries([...markdownNoteTypes, "folder" as const, "applet" as const, "image" as const, "ink" as const].map(nodeType => {
+    const templates = Object.fromEntries([...markdownNoteTypes, "folder" as const, "applet" as const, "image" as const, "ink" as const, "code-sandbox" as const].map(nodeType => {
       const note = createDefaultNote({ boardId: "fixture", nodeType })
       const template = Object.fromEntries(Object.entries(note).filter(([key]) =>
         !["id", "graphUid", "createdAt", "roughSeed"].includes(key)))

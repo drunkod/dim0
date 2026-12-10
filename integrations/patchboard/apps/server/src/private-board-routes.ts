@@ -36,6 +36,7 @@ import {localConfiguredSearchAvailable,localConfiguredFetchAvailable,localConfig
 import { readBoardVisibility,setBoardVisibility,readNativeBoardContext,readNativeCanvasSnapshot } from "./board-visibility.ts";
 import { readBoardTitle, renameBoardTitle, BoardTitleConflict } from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
+import {createCodeSandbox,createCodeSandboxInput} from "./canvas-code-sandbox.ts";
 import {formatCanvasEntity,formatCanvasInput} from "./canvas-format.ts";
 import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchInput} from "./canvas-document.ts";
 import { CanvasAppletInvalid } from "./canvas-applet-source.ts";
@@ -1143,6 +1144,10 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     if (pathname === "/patchboard-private/api/canvas/create-folder" && request.method === "POST") {
       const { board_id, ...input } = createFolderInput.extend({ board_id: boardIdSchema }).parse(await safeJson(request, 16_384));
       return json(await createCanvasFolder(db, board_id, accountId, input), 201);
+    }
+    if(pathname==="/patchboard-private/api/canvas/create-code-sandbox"&&request.method==="POST"){
+      const {board_id,...input}=createCodeSandboxInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,128_000));
+      return json(await createCodeSandbox(db,board_id,accountId,input));
     }
     if (pathname === "/patchboard-private/api/canvas/create-sheet-child" && request.method === "POST") {
       const {board_id,...input}=createSheetChildInput.extend({board_id:boardIdSchema}).parse(await safeJson(request,128_000));

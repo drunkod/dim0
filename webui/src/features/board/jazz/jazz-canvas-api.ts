@@ -1,5 +1,5 @@
 import {z} from "zod"
-import type {writeArtifactInput,connectorAnchorsInput} from "@/features/agent/jazz/artifact-tool-schemas"
+import type {writeArtifactInput,connectorAnchorsInput,createCodeSandboxInput} from "@/features/agent/jazz/artifact-tool-schemas"
 /**
  * Dim0 <-> Patchboard bridge. This is an authenticated HTTP transport over a
  * Jazz-backed domain service, never a second business-data store.
@@ -96,6 +96,15 @@ async function jsonRequest<T>(
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { error?: string; detail?:string } | null
     const code = body?.error
+    if (path === "/create-code-sandbox" && operation === "create Code Sandbox") {
+      const mapped = code === "Canvas access denied" && response.status === 403 ? "BOARD_ACCESS_DENIED"
+        : (code === "Invalid canvas payload" || code === "Invalid input") && response.status === 400 ? "INVALID_ENTITY"
+        : code === "Canvas version conflict" && response.status === 409 ? "VERSION_CONFLICT"
+        : code === "Request ID conflict" && response.status === 409 ? "REQUEST_ID_CONFLICT"
+        : code === "Commit outcome unknown" && response.status === 503 ? "COMMIT_OUTCOME_UNKNOWN: retry same request_id"
+        : undefined
+      if (mapped) throw new JazzCanvasApiError(response.status, operation, mapped)
+    }
     if (path === "/move" && operation === "move entities" && response.status === 409 && code === "VERSION_CONFLICT")
       throw new JazzCanvasApiError(response.status, operation, code)
     if (code === "NOTE_REVISION_NOT_FOUND" || code === "DOCUMENT_LIMIT_REACHED" || code === "APPLET_LIMIT_REACHED" || code === "MINI_APP_LIMIT_REACHED" || code === "CODE_SANDBOX_LIMIT_REACHED") throw new JazzCanvasApiError(response.status, operation, code)
@@ -283,6 +292,12 @@ export function writeJazzNote(boardId: string, input: {
   return jsonRequest("write note", "/write-note", { method: "POST", data: { board_id: boardId, ...input } },expectedAccountId)
 }
 
+
+/** Persist the original Code Sandbox note and receipt; never run it. */
+export type CodeSandboxReceipt={receiptId:string;entities:{id:string;version:1;updatedBy:string}[];replayed:boolean}
+export function createJazzCodeSandbox(boardId:string,input:z.input<typeof createCodeSandboxInput>):Promise<CodeSandboxReceipt>{
+  return jsonRequest("create Code Sandbox","/create-code-sandbox",{method:"POST",data:{board_id:boardId,...input}})
+}
 
 /** Create an off-scene Sheet child; the parent's Markdown is not modified. */
 export type SheetChildCommand = { id: string; sheet_parent_id: string; title: string; markdown: string; request_id: string }
