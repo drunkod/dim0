@@ -1,0 +1,48 @@
+{
+  "task_id": "wave136-12",
+  "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave136-nested-linked-fixture.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "83940460552e941ddb77f1158e8cb1df7b056126b427dcd731b4bdbdd83c7f48",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave136-nested-linked-verifier.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "42d4494ed32cfef9e5ceb6279ca7883d8cec0c6374611397cef585b285077469",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave136-nested-linked-stale.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "08c79c4c947fe75dd66c9788647a1267358e97906c8ed7ba00ced9f87a7a20fa",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "integrations/patchboard/apps/server/test/helpers/wave136-nested-linked-fixture.mjs",
+      "sha256": "891e91691e33b66c34d16f824bccddef2f9eadfbab36371dcb4cd9f87f30970e",
+      "mode": "0644",
+      "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:integrations/patchboard/apps/server/test/helpers/wave134-multi-connector-fixture.mjs"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave136-nested-linked-verifier.test.mjs",
+      "sha256": "26a1f1f0b4950642c629d0f56125e9147add787c01a055334cf9c9b4b6840da2",
+      "mode": "0644",
+      "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:integrations/patchboard/apps/server/test/wave135-linked-two-note-verifier.test.mjs"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/test/wave136-nested-linked-stale.test.mjs",
+      "sha256": "efcf01a34aa47f75dc82eafc3b19350f6052569be65ca9851a6d19389bbc70e6",
+      "mode": "0644",
+      "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:integrations/patchboard/apps/server/test/wave135-linked-two-note-stale.test.mjs"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "task_id": "wave136-03",
+  "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-nested-linked-replay.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "2e581748d5d6abcd25948b9290f3ae09a062b3b3ec3719e81bb265877fb051c4",
+      "mode": "0644"
+    },
+    {
+      "path": "docs/migration/wave136/112-route-and-capture.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "e66a74069b04bfa2712a464a7d1fec62553ead827a7fb57c1e46b748e01bb36f",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-nested-linked-replay.test.ts",
+      "sha256": "8a40194c27a62c329ac362427875b4166af3a57ea3b1dc047441f359040bddaf",
+      "mode": "0644",
+      "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:webui/src/features/board/jazz/jazz-adoption-linked-two-note-replay.test.ts"
+    },
+    {
+      "path": "docs/migration/wave136/112-route-and-capture.md",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "mode": "0644",
+      "origin": "empty placeholder"
+    }
+  ]
+}

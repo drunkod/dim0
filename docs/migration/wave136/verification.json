@@ -1,0 +1,615 @@
+{
+  "base": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+  "tested_source_tree": "b6664c1860d68877a984ce64e19e86e04245f635",
+  "files": {
+    "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts": "2bfd5347909d4b53aae94369d97002e3e3efd9fb5d01c570e8e813cad3746ea3",
+    "webui/src/features/board/jazz/jazz-adoption-nested-linked-capture.test.ts": "c449e9899f65a350f24461fb4d6d6fb35cb1aa22021ba6edb9c8d2ec2360c84c",
+    "webui/src/features/board/jazz/jazz-adoption-nested-linked-replay.test.ts": "2e581748d5d6abcd25948b9290f3ae09a062b3b3ec3719e81bb265877fb051c4",
+    "docs/migration/wave136/112-route-and-capture.md": "e66a74069b04bfa2712a464a7d1fec62553ead827a7fb57c1e46b748e01bb36f",
+    "integrations/patchboard/apps/web/test/helpers/wave136-nested-linked-viewer.mjs": "55d04d16f41a2ea1ed31cd11003f017208b701707aecaffd54ef2c29debf7ce4",
+    "docs/migration/wave136/246-qualification.md": "f241a0d0988d055690f0749cad74d9c71dc3b80a5cd5ea83a669d2e736486a88",
+    "docs/migration/wave136/release-queue.md": "f2b14b7d284536342b3820163e89cd8068d6aa423fd2295833d2a5968d9d44bd",
+    "integrations/patchboard/apps/web/test/helpers/wave136-nested-linked-entry.mjs": "ea28a5d36bc526f35e25855942bcb8c14a2a7a7599790fc3974b122fa5d67215",
+    "integrations/patchboard/apps/web/test/helpers/wave136-nested-linked-adoption-proof.mjs": "8a698209286b0735a9e51edc4ab42ac591c2ab0a3e39210d1d6ddeb6c2dc0600",
+    "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs": "9ffd566e8d089cba0dea6c43290cf45b8635fac55b18a1547942911af75ebdd9",
+    "webui/src/features/board/jazz/jazz-adoption-nested-linked-validator.test.ts": "99971ecf2adae1cc0ca1bb2051fe04ac26e355e00da4d5b6605b8f53fbd7c433",
+    "docs/migration/wave136/49-closeout-review.md": "282160de2efae8ab3654563a0377ea05772fd57fe844e31e8c80f0a6b0dd2a15",
+    "integrations/patchboard/apps/server/test/helpers/wave136-nested-linked-fixture.mjs": "83940460552e941ddb77f1158e8cb1df7b056126b427dcd731b4bdbdd83c7f48",
+    "integrations/patchboard/apps/server/test/wave136-nested-linked-verifier.test.mjs": "42d4494ed32cfef9e5ceb6279ca7883d8cec0c6374611397cef585b285077469",
+    "integrations/patchboard/apps/server/test/wave136-nested-linked-stale.test.mjs": "08c79c4c947fe75dd66c9788647a1267358e97906c8ed7ba00ced9f87a7a20fa"
+  },
+  "workers": [
+    {
+      "worker": "worker-01",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave136-01",
+        "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+        "files": [
+          {
+            "path": "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts",
+            "operation": "replace",
+            "baseline_sha256": "81bf9a69c611463d3733fafa2d26530f30d62481cea1596ba7a89c8810399949",
+            "expected_sha256": "2bfd5347909d4b53aae94369d97002e3e3efd9fb5d01c570e8e813cad3746ea3",
+            "mode": "0644"
+          }
+        ],
+        "deletions": [],
+        "authorized_input_inventory": [
+          {
+            "path": "integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts",
+            "sha256": "81bf9a69c611463d3733fafa2d26530f30d62481cea1596ba7a89c8810399949",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail.ts"
+          }
+        ]
+      }
+    },
+    {
+      "worker": "worker-02",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave136-02",
+        "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+        "files": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-adoption-nested-linked-capture.test.ts",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "c449e9899f65a350f24461fb4d6d6fb35cb1aa22021ba6edb9c8d2ec2360c84c",
+            "mode": "0644"
+          }
+        ],
+        "deletions": [],
+        "authorized_input_inventory": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-adoption-nested-linked-capture.test.ts",
+            "sha256": "0efb3aadcaf5256a84fca142eeef9713165185bc998002ce0668f2dfc35c8651",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:webui/src/features/board/jazz/jazz-adoption-multi-connector-capture.test.ts"
+          }
+        ]
+      }
+    },
+    {
+      "worker": "worker-03",
+      "exit": 0,
+      "files": 2,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave136-03",
+        "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+        "files": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-adoption-nested-linked-replay.test.ts",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "2e581748d5d6abcd25948b9290f3ae09a062b3b3ec3719e81bb265877fb051c4",
+            "mode": "0644"
+          },
+          {
+            "path": "docs/migration/wave136/112-route-and-capture.md",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "e66a74069b04bfa2712a464a7d1fec62553ead827a7fb57c1e46b748e01bb36f",
+            "mode": "0644"
+          }
+        ],
+        "deletions": [],
+        "authorized_input_inventory": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-adoption-nested-linked-replay.test.ts",
+            "sha256": "8a40194c27a62c329ac362427875b4166af3a57ea3b1dc047441f359040bddaf",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:webui/src/features/board/jazz/jazz-adoption-linked-two-note-replay.test.ts"
+          },
+          {
+            "path": "docs/migration/wave136/112-route-and-capture.md",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "mode": "0644",
+            "origin": "empty placeholder"
+          }
+        ]
+      }
+    },
+    {
+      "worker": "worker-07",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave136-07",
+        "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave136-nested-linked-viewer.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "55d04d16f41a2ea1ed31cd11003f017208b701707aecaffd54ef2c29debf7ce4",
+            "mode": "0644"
+          }
+        ],
+        "deletions": [],
+        "authorized_input_inventory": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave136-nested-linked-viewer.mjs",
+            "sha256": "5515b1c623f58f7288b9b2fe97d2f6749731a4cdfa8b2a28d496a23541f37ef2",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:integrations/patchboard/apps/web/test/helpers/wave135-linked-two-note-viewer.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "worker": "worker-08",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave136-08",
+        "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+        "files": [
+          {
+            "path": "docs/migration/wave136/246-qualification.md",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "f241a0d0988d055690f0749cad74d9c71dc3b80a5cd5ea83a669d2e736486a88",
+            "mode": "0644"
+          }
+        ],
+        "deletions": [],
+        "authorized_input_inventory": [
+          {
+            "path": "docs/migration/wave136/246-qualification.md",
+            "sha256": "528cd5d8440a48a06bed513f9a20a5c0dce2c52b45d7e62c646131bd34a7c40d",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:docs/migration/wave135/246-qualification.md"
+          }
+        ]
+      }
+    },
+    {
+      "worker": "worker-09",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave136-09",
+        "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+        "files": [
+          {
+            "path": "docs/migration/wave136/release-queue.md",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "f2b14b7d284536342b3820163e89cd8068d6aa423fd2295833d2a5968d9d44bd",
+            "mode": "0644"
+          }
+        ],
+        "deletions": [],
+        "authorized_input_inventory": [
+          {
+            "path": "docs/migration/wave136/release-queue.md",
+            "sha256": "cb3652d4f23d639e4d23eae1df6768a84d7b959624d0816c17ba7475c4b32468",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:docs/migration/wave135/release-queue.md"
+          }
+        ]
+      }
+    },
+    {
+      "worker": "worker-06",
+      "exit": 0,
+      "files": 3,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave136-06",
+        "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave136-nested-linked-entry.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "ea28a5d36bc526f35e25855942bcb8c14a2a7a7599790fc3974b122fa5d67215",
+            "mode": "0644"
+          },
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave136-nested-linked-adoption-proof.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "8a698209286b0735a9e51edc4ab42ac591c2ab0a3e39210d1d6ddeb6c2dc0600",
+            "mode": "0644"
+          },
+          {
+            "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+            "operation": "replace",
+            "baseline_sha256": "f107a875b0cf8c1c439775ed68c68e16d1c0fcb36c3db05ad2c1b9d0ecc61880",
+            "expected_sha256": "9ffd566e8d089cba0dea6c43290cf45b8635fac55b18a1547942911af75ebdd9",
+            "mode": "0644"
+          }
+        ],
+        "deletions": [],
+        "authorized_input_inventory": [
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave136-nested-linked-entry.mjs",
+            "sha256": "e1d250d3e927723bb974bb07defe6c4e1e667a4295f2505d5c631e279b60bfa0",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:integrations/patchboard/apps/web/test/helpers/wave134-multi-connector-entry.mjs"
+          },
+          {
+            "path": "integrations/patchboard/apps/web/test/helpers/wave136-nested-linked-adoption-proof.mjs",
+            "sha256": "38b4ebb199910f934b97ff26be3700db2fb73719d3b8ab7b29172eb81b3c9b42",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:integrations/patchboard/apps/web/test/helpers/wave135-linked-two-note-adoption-proof.mjs"
+          },
+          {
+            "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+            "sha256": "f107a875b0cf8c1c439775ed68c68e16d1c0fcb36c3db05ad2c1b9d0ecc61880",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "worker": "worker-11",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave136-11",
+        "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+        "files": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-adoption-nested-linked-validator.test.ts",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "99971ecf2adae1cc0ca1bb2051fe04ac26e355e00da4d5b6605b8f53fbd7c433",
+            "mode": "0644"
+          }
+        ],
+        "deletions": [],
+        "authorized_input_inventory": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-adoption-nested-linked-validator.test.ts",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "mode": "0644",
+            "origin": "empty placeholder"
+          }
+        ]
+      }
+    },
+    {
+      "worker": "worker-13",
+      "exit": 0,
+      "files": 1,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave136-13",
+        "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+        "files": [
+          {
+            "path": "docs/migration/wave136/49-closeout-review.md",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "282160de2efae8ab3654563a0377ea05772fd57fe844e31e8c80f0a6b0dd2a15",
+            "mode": "0644"
+          }
+        ],
+        "deletions": [],
+        "authorized_input_inventory": [
+          {
+            "path": "docs/migration/wave136/49-closeout-review.md",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "mode": "0644",
+            "origin": "empty placeholder"
+          }
+        ]
+      }
+    },
+    {
+      "worker": "worker-12",
+      "exit": 0,
+      "files": 3,
+      "byte_exact": true,
+      "model": "gpt-6-luna",
+      "reasoning": "low",
+      "sandbox": "workspace-write",
+      "manifest": {
+        "task_id": "wave136-12",
+        "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/server/test/helpers/wave136-nested-linked-fixture.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "83940460552e941ddb77f1158e8cb1df7b056126b427dcd731b4bdbdd83c7f48",
+            "mode": "0644"
+          },
+          {
+            "path": "integrations/patchboard/apps/server/test/wave136-nested-linked-verifier.test.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "42d4494ed32cfef9e5ceb6279ca7883d8cec0c6374611397cef585b285077469",
+            "mode": "0644"
+          },
+          {
+            "path": "integrations/patchboard/apps/server/test/wave136-nested-linked-stale.test.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "08c79c4c947fe75dd66c9788647a1267358e97906c8ed7ba00ced9f87a7a20fa",
+            "mode": "0644"
+          }
+        ],
+        "deletions": [],
+        "authorized_input_inventory": [
+          {
+            "path": "integrations/patchboard/apps/server/test/helpers/wave136-nested-linked-fixture.mjs",
+            "sha256": "891e91691e33b66c34d16f824bccddef2f9eadfbab36371dcb4cd9f87f30970e",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:integrations/patchboard/apps/server/test/helpers/wave134-multi-connector-fixture.mjs"
+          },
+          {
+            "path": "integrations/patchboard/apps/server/test/wave136-nested-linked-verifier.test.mjs",
+            "sha256": "26a1f1f0b4950642c629d0f56125e9147add787c01a055334cf9c9b4b6840da2",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:integrations/patchboard/apps/server/test/wave135-linked-two-note-verifier.test.mjs"
+          },
+          {
+            "path": "integrations/patchboard/apps/server/test/wave136-nested-linked-stale.test.mjs",
+            "sha256": "efcf01a34aa47f75dc82eafc3b19350f6052569be65ca9851a6d19389bbc70e6",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:integrations/patchboard/apps/server/test/wave135-linked-two-note-stale.test.mjs"
+          }
+        ]
+      }
+    }
+  ],
+  "corrections": [],
+  "rejected": [
+    {
+      "worker": "worker-04",
+      "exit": 0,
+      "integrated": false,
+      "replacement": "worker-11",
+      "reason": "Independent exact-byte check failed",
+      "mismatches": [
+        {
+          "path": "webui/src/features/board/jazz/jazz-adoption-nested-linked-validator.test.ts",
+          "actual_sha256": "f3758434f71e206de16fd9de96b149e368dd7e0fb64eb63aa0842f2c930c6215",
+          "expected_sha256": "99971ecf2adae1cc0ca1bb2051fe04ac26e355e00da4d5b6605b8f53fbd7c433"
+        }
+      ],
+      "manifest": {
+        "task_id": "wave136-04",
+        "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+        "files": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-adoption-nested-linked-validator.test.ts",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "99971ecf2adae1cc0ca1bb2051fe04ac26e355e00da4d5b6605b8f53fbd7c433",
+            "mode": "0644"
+          }
+        ],
+        "deletions": [],
+        "authorized_input_inventory": [
+          {
+            "path": "webui/src/features/board/jazz/jazz-adoption-nested-linked-validator.test.ts",
+            "sha256": "f3758434f71e206de16fd9de96b149e368dd7e0fb64eb63aa0842f2c930c6215",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:webui/src/features/board/jazz/jazz-adoption-multi-connector-validator.test.ts"
+          }
+        ]
+      }
+    },
+    {
+      "worker": "worker-05",
+      "exit": 0,
+      "integrated": false,
+      "replacement": "worker-12",
+      "reason": "Independent exact-byte check failed",
+      "mismatches": [
+        {
+          "path": "integrations/patchboard/apps/server/test/helpers/wave136-nested-linked-fixture.mjs",
+          "actual_sha256": "891e91691e33b66c34d16f824bccddef2f9eadfbab36371dcb4cd9f87f30970e",
+          "expected_sha256": "83940460552e941ddb77f1158e8cb1df7b056126b427dcd731b4bdbdd83c7f48"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/wave136-nested-linked-verifier.test.mjs",
+          "actual_sha256": "26a1f1f0b4950642c629d0f56125e9147add787c01a055334cf9c9b4b6840da2",
+          "expected_sha256": "42d4494ed32cfef9e5ceb6279ca7883d8cec0c6374611397cef585b285077469"
+        },
+        {
+          "path": "integrations/patchboard/apps/server/test/wave136-nested-linked-stale.test.mjs",
+          "actual_sha256": "efcf01a34aa47f75dc82eafc3b19350f6052569be65ca9851a6d19389bbc70e6",
+          "expected_sha256": "08c79c4c947fe75dd66c9788647a1267358e97906c8ed7ba00ced9f87a7a20fa"
+        }
+      ],
+      "manifest": {
+        "task_id": "wave136-05",
+        "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+        "files": [
+          {
+            "path": "integrations/patchboard/apps/server/test/helpers/wave136-nested-linked-fixture.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "83940460552e941ddb77f1158e8cb1df7b056126b427dcd731b4bdbdd83c7f48",
+            "mode": "0644"
+          },
+          {
+            "path": "integrations/patchboard/apps/server/test/wave136-nested-linked-verifier.test.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "42d4494ed32cfef9e5ceb6279ca7883d8cec0c6374611397cef585b285077469",
+            "mode": "0644"
+          },
+          {
+            "path": "integrations/patchboard/apps/server/test/wave136-nested-linked-stale.test.mjs",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "08c79c4c947fe75dd66c9788647a1267358e97906c8ed7ba00ced9f87a7a20fa",
+            "mode": "0644"
+          }
+        ],
+        "deletions": [],
+        "authorized_input_inventory": [
+          {
+            "path": "integrations/patchboard/apps/server/test/helpers/wave136-nested-linked-fixture.mjs",
+            "sha256": "891e91691e33b66c34d16f824bccddef2f9eadfbab36371dcb4cd9f87f30970e",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:integrations/patchboard/apps/server/test/helpers/wave134-multi-connector-fixture.mjs"
+          },
+          {
+            "path": "integrations/patchboard/apps/server/test/wave136-nested-linked-verifier.test.mjs",
+            "sha256": "26a1f1f0b4950642c629d0f56125e9147add787c01a055334cf9c9b4b6840da2",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:integrations/patchboard/apps/server/test/wave135-linked-two-note-verifier.test.mjs"
+          },
+          {
+            "path": "integrations/patchboard/apps/server/test/wave136-nested-linked-stale.test.mjs",
+            "sha256": "efcf01a34aa47f75dc82eafc3b19350f6052569be65ca9851a6d19389bbc70e6",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:integrations/patchboard/apps/server/test/wave135-linked-two-note-stale.test.mjs"
+          }
+        ]
+      }
+    },
+    {
+      "worker": "worker-10",
+      "exit": 0,
+      "integrated": false,
+      "replacement": "worker-13",
+      "reason": "Independent exact-byte check failed",
+      "mismatches": [
+        {
+          "path": "docs/migration/wave136/49-closeout-review.md",
+          "actual_sha256": "52eb2a8dae0686e1a0971328e25ce4135ca2e06c5ad3eb2554a783ffa2f094ad",
+          "expected_sha256": "282160de2efae8ab3654563a0377ea05772fd57fe844e31e8c80f0a6b0dd2a15"
+        }
+      ],
+      "manifest": {
+        "task_id": "wave136-10",
+        "base_revision": "eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad",
+        "files": [
+          {
+            "path": "docs/migration/wave136/49-closeout-review.md",
+            "operation": "create",
+            "baseline_sha256": null,
+            "expected_sha256": "282160de2efae8ab3654563a0377ea05772fd57fe844e31e8c80f0a6b0dd2a15",
+            "mode": "0644"
+          }
+        ],
+        "deletions": [],
+        "authorized_input_inventory": [
+          {
+            "path": "docs/migration/wave136/49-closeout-review.md",
+            "sha256": "52eb2a8dae0686e1a0971328e25ce4135ca2e06c5ad3eb2554a783ffa2f094ad",
+            "mode": "0644",
+            "origin": "git:eba95b3c5fde997e2ff5a7ac3e94520350f5f9ad:docs/migration/wave51/49-caption-designer-decision.md"
+          }
+        ]
+      }
+    }
+  ],
+  "handoff_archival_display": {
+    "marker": "[SINGLE SPACE PATCH CONTEXT LINE]",
+    "rule": "For files with the archival header, remove that first line and replace each standalone marker line with exactly one U+0020. Original packet bytes remain in orchestrator storage.",
+    "files": {
+      "worker-02-spec.md": {
+        "original_sha256": "1242c4af502b8fd17692fc76a247caec61935c5f1ca7e90dd15fef11a459839f",
+        "published_sha256": "ba514e802cb5c72a497bedaecf94f4e32eaaa9c3ec996e56f430f74741e5989c",
+        "encoded_single_space_lines": 4,
+        "reversible": true
+      },
+      "worker-03-spec.md": {
+        "original_sha256": "26e9a791b1da3704c3063ba390cdc2858f581764938de4085e942de1c5f72de2",
+        "published_sha256": "59e6ed057a649f71a3278b49305b38e623a91a8bcdb1e4b1a215ce367b549241",
+        "encoded_single_space_lines": 2,
+        "reversible": true
+      },
+      "worker-07-spec.md": {
+        "original_sha256": "5052c8c3741ddfe8e1a508cf5b2a993105313efab58980b52858fe80747a803f",
+        "published_sha256": "f0be76a191f81f08658427c5130b4a8aa61300d71bca80c921dfcc6b9d6d8eb1",
+        "encoded_single_space_lines": 1,
+        "reversible": true
+      },
+      "worker-08-spec.md": {
+        "original_sha256": "1f2c328caa333f23aa686a6d1877fc77d59b4d1b66ec9f9bb102a27a1ec46be2",
+        "published_sha256": "5085452f4003e775479b25f31b79854d0b5ab1dc37b3c5d6214e5e105367b561",
+        "encoded_single_space_lines": 2,
+        "reversible": true
+      },
+      "worker-09-spec.md": {
+        "original_sha256": "eb311c99adeb54e2b44876d7c0f3f9774c975c5a0cc65a09a8208411bf2da21c",
+        "published_sha256": "a524a0fff8c8b78e059a3cd0f4a75f0f000f4a5ef43fcd297cb91d4579b57ab2",
+        "encoded_single_space_lines": 4,
+        "reversible": true
+      },
+      "worker-06-spec.md": {
+        "original_sha256": "710261ccc57354e6bed02592d72893419fa4ffd309ba04c543e5b3416e022981",
+        "published_sha256": "6ad8040b69a4d438caf9c06f3423b459590fc966674331d68084d6bb80fb7cda",
+        "encoded_single_space_lines": 2,
+        "reversible": true
+      },
+      "worker-13-spec.md": {
+        "original_sha256": "0f50f0e5bb27b5a312a53806e763cb1157722938e5615f0c6d5ce4daed3feb92",
+        "published_sha256": "8d9be66e60a0ffac7b4073befde4836b4676914a64d111b9021ff75dffe3f321",
+        "encoded_single_space_lines": 1,
+        "reversible": true
+      },
+      "worker-12-spec.md": {
+        "original_sha256": "c142ad10a78c2a89fb4873e9bb539c0b0de500ea3e4e2d58d4f974cca6b0490a",
+        "published_sha256": "286831258377d8e8be5512be23f67d91dab79dc10332b460eb238e7f3dad8c55",
+        "encoded_single_space_lines": 2,
+        "reversible": true
+      },
+      "worker-05-spec.md": {
+        "original_sha256": "d21fd8d19f1ce1affc4ca9f0e47601cc47015c6cae0bc1ace3c48e759b9529bb",
+        "published_sha256": "2b43702ccb52329fabb0d59fe0c551b53b79b1bd046b2b99455687bd699a1073",
+        "encoded_single_space_lines": 2,
+        "reversible": true
+      },
+      "worker-10-spec.md": {
+        "original_sha256": "98c8c02e7e5b5e93212c6d7bc45ce9350d405e517d5227987de443643573e1d8",
+        "published_sha256": "5e9ec507e7459d7ba90a6610fb298d687cb0ef1d0e3b953f455067243f31e2f4",
+        "encoded_single_space_lines": 3,
+        "reversible": true
+      }
+    }
+  },
+  "evidence_sha256": {
+    "wave136-nested-linked-adoption-result.json": "41cd27ad64cfea67d69451780413124322b0c0a7bbb2ebb77b522ee5b478deb3",
+    "wave136-authority-result.json": "6532ba9a0db5e7f2c2f2e6672878d8cc4bfc3c625e91cb0aecac83d3dbf14310"
+  }
+}
