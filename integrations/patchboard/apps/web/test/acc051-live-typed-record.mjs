@@ -168,7 +168,9 @@ export async function proveAcc051LiveTypedRecord({
     assert.ok(!readOnlyTools.includes("add_text_row"));
     assert.ok(viewerTools.includes("patch_typed_record"),
       "writer scoped but current viewer role cannot use it");
-    assert.equal(editorTools.length,36);
+    assert.equal(editorTools.length,37);
+    assert.ok(editorTools.includes("create_code_sandbox"));
+    assert.ok(!readOnlyTools.includes("create_code_sandbox"));
     assert.ok(editorTools.includes("delete_sheet_subtree"));
     assert.ok(!readOnlyTools.includes("delete_sheet_subtree"));
     assert.ok(editorTools.includes("create_sheet_child"));
