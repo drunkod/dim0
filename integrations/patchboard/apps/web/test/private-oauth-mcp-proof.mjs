@@ -529,6 +529,7 @@ try {
         ["create_note", { board_id: boardId, text: "Denied callback fixture", request_id: randomUUID() }],
         ["canvas_generation", {board_id:boardId,generation_id:randomUUID(),phase:"begin",entity_ids:[canvasId]}],
         ["create_canvas_entity", { board_id: boardId, kind: "node", payload: { ...baseEntity, id: randomUUID() } }],
+        ["create_code_sandbox", { board_id: boardId, id: randomUUID(), request_id: randomUUID(), title: "Denied code sandbox", source: "// inert test input", language: "plaintext", x: 0, y: 0 }],
         ["write_canvas_artifact",{board_id:boardId,id:randomUUID(),title:"Denied ink",artifact:{type:"ink",stroke:{samples:[{x:0,y:0,pressure:0.5},{x:20,y:20,pressure:0.5}],size:5}}}],
         ["write_document", { board_id: boardId, id: randomUUID(), expected_version: 0, request_id: randomUUID(), title: "Denied", markdown: "Denied", pages: 1, x: 0, y: 0 }],
         ["write_note", { board_id: boardId, id: randomUUID(), note_type: "sheet", title: "Denied", markdown: "Denied callback", x: 0, y: 0 }],
