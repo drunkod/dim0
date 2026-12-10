@@ -133,6 +133,20 @@ describe("typed Sheet child and two-field transport",()=>{
     expect(fetch.mock.calls[0][0]).toBe("/patchboard-private/api/canvas/patch")
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({board_id:id,entity_id:child,expected_version:1,request_id:"pair",field_patch:{label_markdown:"New title",content_markdown:"New body"}})
   })
+  it("native edit_note can send exact nested Sheet guard only with body",async()=>{
+    const result={id:child,version:2,receiptId:id}
+    const fetch=vi.fn().mockResolvedValue(new Response(JSON.stringify(result)));vi.stubGlobal("fetch",fetch)
+    const tool=jazzBoardTools(id,null,true,()=>{}).find(t=>t.name==="edit_note")!
+    const ancestry=[{id:parent,version:1},{id,version:2}]
+    const command={entity_id:child,expected_version:1,request_id:"guarded",markdown:"Nested body",sheet_ancestry:ancestry}
+    expect(tool.parameters.safeParse(command).success).toBe(true)
+    expect(tool.parameters.safeParse({...command,title:"Not body only"}).success).toBe(false)
+    expect(tool.parameters.safeParse({...command,sheet_ancestry:[]}).success).toBe(false)
+    expect(await tool.run(command,ctx)).toEqual(result)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({board_id:id,entity_id:child,expected_version:1,request_id:"guarded",field_patch:{content_markdown:"Nested body"},sheet_ancestry:ancestry})
+  })
+
 })
 
 describe("ordinary shape conversion",()=>{

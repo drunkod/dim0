@@ -1,0 +1,14 @@
+{
+  "task_id": "wave127-02",
+  "base_revision": "adb3a33f1d92ed38ca99bc27ef325486db341303",
+  "files": [
+    {
+      "path": "docs/migration/wave127/246-release-gate.md",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "d87aa74e6c4fc4e6c42bb7436f33a63e495546881ff8c0ff50dca64b9cd63229",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

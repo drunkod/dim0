@@ -13,9 +13,10 @@ import { markdownNoteTypes } from "./canvas-note-create.ts";
 import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { recordNoteRevision } from "./canvas-note-revisions.ts";
+import {sheetPatchAncestrySchema,assertSheetPatchAncestry,validGuardedSheetBody,type SheetPatchAncestry} from "./canvas-sheet-patch-guard.ts";
 import {
   checkAccess, jazzCanvasStorageId, projectCanvasEntity, validateCanvasPayload,
-  CanvasPermissionDenied, CanvasConflict, CanvasInvalid,
+  CanvasPermissionDenied, CanvasConflict, CanvasInvalid, CanvasHierarchyConflict,
   type CanvasEntity,
 } from "./canvas-entity-service.ts";
 
@@ -35,6 +36,7 @@ export type CanvasVersionedPatchInput = Readonly<{
   expectedVersion: number;
   requestId: string;
   patch: CanvasFieldPatch;
+  sheetAncestry?: SheetPatchAncestry | undefined;
 }>;
 export type CanvasPatchResult = CanvasEntity & Readonly<{
   receiptId: string;
@@ -60,7 +62,8 @@ const fingerprint=(input:CanvasVersionedPatchInput)=>createHash("sha256")
     // fix field order so semantically identical transport replays agree.
     patch:"label_markdown" in input.patch && "content_markdown" in input.patch
       ? {label_markdown:input.patch.label_markdown,content_markdown:input.patch.content_markdown}
-      : input.patch
+      : input.patch,
+    ...(input.sheetAncestry===undefined?{}:{sheetAncestry:input.sheetAncestry.map(a=>({id:a.id,version:a.version}))})
   })).digest("hex");
 
 /**
@@ -85,7 +88,12 @@ function validateInput(input:CanvasVersionedPatchInput):void {
     input.expectedVersion<1 || !/^[a-zA-Z0-9_-]{1,128}$/.test(input.requestId) ||
     !canvasFieldPatchSchema.safeParse(input.patch).success)
     throw new CanvasInvalid("Invalid canvas patch request");
-  jazzCanvasStorageId(input.id);
+  const key=jazzCanvasStorageId(input.id);
+  if(input.sheetAncestry!==undefined&&(!sheetPatchAncestrySchema.safeParse(input.sheetAncestry).success||
+    input.sheetAncestry.some(a=>jazzCanvasStorageId(a.id)===key)||
+    !("content_markdown" in input.patch)||Object.keys(input.patch).length!==1||
+    !validGuardedSheetBody(input.patch.content_markdown)||input.expectedVersion>=Number.MAX_SAFE_INTEGER))
+    throw new CanvasInvalid("Invalid guarded Sheet body patch");
 }
 
 function receiptResult(row:{
@@ -137,9 +145,14 @@ export async function patchCanvasMarkdown(
         throw new CanvasPatchRequestConflict();
       return receiptResult(prior,input.id);
     }
-    if(entity.version!==input.expectedVersion)throw new CanvasConflict();
+    if(input.sheetAncestry===undefined&&entity.version!==input.expectedVersion)throw new CanvasConflict();
     if(entity.kind!=="node")throw new CanvasInvalid("Only canvas nodes can be patched");
     const old=projectCanvasEntity(entity);
+    // Exact receipt replay precedes the new guard, but never access/target
+    // checks. New writes validate the ancestor read set before any revision,
+    // patch, event or receipt is staged. Re-run on explicit serializable retry.
+    if(input.sheetAncestry!==undefined)await assertSheetPatchAncestry(tx,input.boardId,old,input.sheetAncestry);
+    if(input.sheetAncestry!==undefined&&entity.version!==input.expectedVersion)throw new CanvasConflict();
     const applet="applet_source" in input.patch;
     const body="content_markdown" in input.patch || applet;
     if(body){
@@ -215,7 +228,7 @@ export async function patchCanvasMarkdown(
         return receiptResult(prior,input.id);
       }
       const current=await db.one(app.canvasEntities.where({id:storageId,deleted:false}),{tier:"remote"});
-      if(current?.boardId===input.boardId&&current.version!==input.expectedVersion)throw new CanvasConflict();
+      if(input.sheetAncestry===undefined&&current?.boardId===input.boardId&&current.version!==input.expectedVersion)throw new CanvasConflict();
       if(collision&&attempt<3){
         await new Promise(resolve=>setTimeout(resolve,25*(attempt+1)));
         options.beforeWriteSubmit?.();
@@ -223,7 +236,7 @@ export async function patchCanvasMarkdown(
       }
     }
     // Sanitized diagnostic: never emit payload, request, credentials or message.
-    if(!(error instanceof CanvasConflict||error instanceof CanvasPermissionDenied||error instanceof CanvasInvalid||error instanceof CanvasPatchRequestConflict))
+    if(!(error instanceof CanvasConflict||error instanceof CanvasPermissionDenied||error instanceof CanvasInvalid||error instanceof CanvasPatchRequestConflict||error instanceof CanvasHierarchyConflict))
       console.warn("CANVAS_PATCH_UNRESOLVED",JSON.stringify({name:error instanceof Error?error.name:"unknown",code:typeof detail.code==="string"&&/^[a-z_]{1,48}$/.test(detail.code)?detail.code:"other",reason:typeof detail.reason==="string"&&/^[a-z_]{1,48}$/.test(detail.reason)?detail.reason:"other"}));
     throw error;
   }

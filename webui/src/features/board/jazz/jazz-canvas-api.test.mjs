@@ -260,6 +260,8 @@ test("only the documented canonical patch version rejection carries Sheet stale 
   try{
     for(const [status,payload,expected] of [
       [409,{error:"Canvas version conflict"},"Canvas version conflict"],
+      [409,{error:"SHEET_ANCESTRY_CHANGED"},"SHEET_ANCESTRY_CHANGED"],
+      [403,{error:"SHEET_ANCESTRY_CHANGED"},undefined],
       [409,{error:"Request ID conflict"},undefined],
       [409,{error:"unrecognized private diagnostic"},undefined],
       [403,{error:"Canvas version conflict"},undefined],
@@ -272,4 +274,17 @@ test("only the documented canonical patch version rejection carries Sheet stale 
     await assert.rejects(()=>patchJazzCanvasMarkdown(boardId,nodeId,1,"original-request",{content_markdown:"draft"},boardId),
       error=>error instanceof JazzCanvasApiError&&error.status===409&&error.code===undefined);
   }finally{globalThis.fetch=previousFetch}
+});
+
+test("optional Sheet ancestry serializes deterministically without changing old patch wire bytes",async()=>{
+  const original=globalThis.fetch,calls=[];
+  try{
+    globalThis.fetch=async(url,init)=>{calls.push({url,init});return Response.json({version:2})};
+    const ancestry=[{version:1,id:linkId},{id:boardId,version:2}],patch={content_markdown:"draft"};
+    await patchJazzCanvasMarkdown(boardId,nodeId,1,"legacy",patch,boardId);
+    await patchJazzCanvasMarkdown(boardId,nodeId,1,"guarded",patch,boardId,ancestry);
+    assert.equal(calls[0].init.body,JSON.stringify({board_id:boardId,entity_id:nodeId,expected_version:1,request_id:"legacy",field_patch:patch}));
+    assert.equal(calls[1].init.body,JSON.stringify({board_id:boardId,entity_id:nodeId,expected_version:1,request_id:"guarded",field_patch:patch,sheet_ancestry:[{id:linkId,version:1},{id:boardId,version:2}]}));
+    assert.equal(calls[1].init.headers["X-Expected-Account-Id"],boardId);
+  }finally{globalThis.fetch=original}
 });

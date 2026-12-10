@@ -71,6 +71,7 @@ import {
 } from "./canvas-entity-service.ts";
 import { getSharedAppletState, saveSharedAppletState, getSharedMiniAppState, saveSharedMiniAppState } from "./applet-state-service.ts";
 import { patchCanvasMarkdown, canvasFieldPatchSchema, CanvasPatchRequestConflict, CanvasPatchCommitUnknown } from "./canvas-versioned-patch.ts";
+import {sheetPatchAncestrySchema} from "./canvas-sheet-patch-guard.ts";
 import {
   patchTypedRecord,readTypedRecord,
   TypedRecordPermissionDenied,TypedRecordGuardDenied,
@@ -1156,10 +1157,10 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
       const parsed=z.object({
         board_id:boardIdSchema,entity_id:entityIdSchema,
         expected_version:z.number().int().positive(),request_id:requestSchema,
-        field_patch:canvasFieldPatchSchema
+        field_patch:canvasFieldPatchSchema,sheet_ancestry:sheetPatchAncestrySchema.optional()
       }).strict().parse(await safeJson(request, 128_000));
       const input={boardId:parsed.board_id,actorId:accountId,id:parsed.entity_id,
-        expectedVersion:parsed.expected_version,requestId:parsed.request_id,patch:parsed.field_patch};
+        expectedVersion:parsed.expected_version,requestId:parsed.request_id,patch:parsed.field_patch,sheetAncestry:parsed.sheet_ancestry};
       if(lease)bindNativePatchLease(privateAuthDatabase(),lease,input);
       return json(await patchCanvasMarkdown(db,input));
     }

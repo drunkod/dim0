@@ -1,0 +1,7 @@
+# Wave 127 exact implementation packet 09
+Pinned base: adb3a33f1d92ed38ca99bc27ef325486db341303. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: Verify the two-PDF proof directly from pinned JSON; record exact original IDs/parents and page citations plus where stale/missing second document rejection is proven. Distinguish browser success from server and storage rejection; no duplicate browser run.
+Source documentation/examples: https://github.com/drunkod/dim0/issues/112; https://github.com/drunkod/dim0/blob/adb3a33f/docs/migration/wave126/evidence/wave126-folder-pdf-text-result.json; https://github.com/drunkod/dim0/blob/adb3a33f/integrations/patchboard/apps/server/test/wave126-multi-pdf-adoption.test.mjs
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave127-atomic-sheet-closeout/worker-09/expected/docs/migration/wave127/112-multi-pdf-evidence.md docs/migration/wave127/112-multi-pdf-evidence.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.
