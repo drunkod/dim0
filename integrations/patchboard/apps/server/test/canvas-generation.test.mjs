@@ -123,3 +123,19 @@ test("retired generation fence survives closing and reopening the SQLite databas
     assert.deepEqual(canvasGenerationStatus(db,"board",1004),{active:false,revision:4});
   }finally{db.close();rmSync(root,{recursive:true,force:true});}
 });
+
+test("generation completion and replay compare canvas UUIDs across persisted spellings", () => fixture((db, base) => {
+  const dashed = "12345678-9abc-4def-8123-456789abcdef"
+  const compact = dashed.replaceAll("-", "").toUpperCase()
+  const begin = { ...base, phase: "begin", entityIds: [compact] }
+  assert.throws(() => changeCanvasGeneration(db, { ...begin, entityIds: [compact, dashed] }), CanvasInvalid)
+  const started = changeCanvasGeneration(db, begin)
+  // Simulate an in-flight marker persisted by the previous version.
+  db.prepare("UPDATE patchboard_canvas_generation SET entity_ids=? WHERE board_id=?")
+    .run(JSON.stringify([compact]), base.boardId)
+  assert.deepEqual(changeCanvasGeneration(db, { ...begin, entityIds: [dashed] }), started)
+  const complete = { ...base, phase: "complete", presentIds: new Set([dashed]) }
+  assert.throws(() => changeCanvasGeneration(db, { ...complete, presentIds: new Set() }), CanvasInvalid)
+  assert.deepEqual(changeCanvasGeneration(db, complete), { active: false, revision: 2 })
+  assert.deepEqual(changeCanvasGeneration(db, complete), { active: false, revision: 2 })
+}))

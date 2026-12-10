@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite"
-import { CanvasConflict, CanvasInvalid } from "./canvas-entity-service.ts"
+import { CanvasConflict, CanvasInvalid, canvasEntityIdPattern, jazzCanvasStorageId } from "./canvas-entity-service.ts"
 
 /** Ephemeral grant-owned presentation coordination; Jazz remains the entity authority. */
 const MAX_GENERATION_MS = 30 * 60 * 1000
@@ -47,6 +47,10 @@ export function canvasGenerationStatus(db: DatabaseSync, boardId: string, now = 
   return { active: active(row, now), revision: row?.revision ?? 0 }
 }
 
+// Only canvas UUID spellings are aliases; keep opaque internal identifiers unchanged.
+const canonicalId = (id: string) => canvasEntityIdPattern.test(id) ? jazzCanvasStorageId(id) : id
+const canonicalManifest = (ids: string[]) => ids.map(canonicalId).sort()
+
 /** Apply an idempotent begin/complete/cancel transition under one SQLite write lock. */
 export function changeCanvasGeneration(db: DatabaseSync, input: {
   boardId: string; grantId: string; generationId: string; phase: Phase
@@ -56,12 +60,12 @@ export function changeCanvasGeneration(db: DatabaseSync, input: {
   try {
     const row = rowFor(db, input.boardId)
     if (input.phase === "begin") {
-      const ids = [...new Set(input.entityIds ?? [])].sort()
-      if (!ids.length || ids.length !== input.entityIds?.length || ids.length > 500)
+      const ids = canonicalManifest(input.entityIds ?? [])
+      if (!ids.length || new Set(ids).size !== ids.length || ids.length > 500)
         throw new CanvasInvalid("A generation needs a unique entity manifest")
       const manifest = JSON.stringify(ids)
       if (active(row, now)) {
-        if (row!.grant_id !== input.grantId || row!.generation_id !== input.generationId || row!.entity_ids !== manifest)
+        if (row!.grant_id !== input.grantId || row!.generation_id !== input.generationId || JSON.stringify(canonicalManifest(JSON.parse(row!.entity_ids) as string[])) !== manifest)
           throw new CanvasConflict()
       } else {
         db.prepare("DELETE FROM patchboard_canvas_generation_retired WHERE forget_after_ms<=?").run(now)
@@ -85,8 +89,12 @@ export function changeCanvasGeneration(db: DatabaseSync, input: {
         throw new CanvasConflict()
       if (row.phase !== input.phase) {
         if (!active(row, now)) throw new CanvasConflict()
-        if (input.phase === "complete" && !(JSON.parse(row.entity_ids) as string[]).every(id => input.presentIds?.has(id)))
-          throw new CanvasInvalid("Generation manifest is incomplete")
+        if (input.phase === "complete") {
+          const expected = canonicalManifest(JSON.parse(row.entity_ids) as string[])
+          const present = new Set([...(input.presentIds ?? [])].map(canonicalId))
+          if (new Set(expected).size !== expected.length || !expected.every(id => present.has(id)))
+            throw new CanvasInvalid("Generation manifest is incomplete")
+        }
         db.prepare("UPDATE patchboard_canvas_generation SET phase=?,revision=revision+1 WHERE board_id=?")
           .run(input.phase, input.boardId)
       }
