@@ -1,0 +1,35 @@
+{
+  "task_id": "wave125-10",
+  "base_revision": "2cadcf3b3bd0fd9cd1fde9cbef826b745ab638f0",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave125-folder-pdf-text-proof.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "dcde25f846c964d693bc4a24e4d82da47eaabd8c04cd50f15549b9cc9a481f0f",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave125-folder-pdf-replay.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "fd381444425f00638a5266d540a90d3f80d15345f9c50d0e3d6777e46d373103",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave125-folder-pdf-comparison.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "8dba8f0c3a89efc444bd879200fa7a48cf14c866da6fd31bd939788fb151c69c",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave125-folder-pdf-reader.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "d48e52661936700221bca0df5a768cacac8b648785653f4887706f077cb12e42",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

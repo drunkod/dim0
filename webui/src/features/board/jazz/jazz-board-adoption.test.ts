@@ -599,11 +599,30 @@ describe("Wave121 frozen folder PDF promotion",()=>{
     const moreInitial={...initial,entities:more}
     const morePrevious=more.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))
     const both=more.map(row=>["ordinary","second"].includes(String(row.payload.id))?{...row,payload:{...row.payload,content:{markdown:"second participant"}}}:row)
-    expect(()=>validateProtectedAdoptionTail(moreInitial,morePrevious,both)).toThrow(/folder PDF/)
+    expect(()=>validateProtectedAdoptionTail(moreInitial,morePrevious,both)).not.toThrow()
+    const bothAck=both.map(row=>{const version=["ordinary","second"].includes(String(row.payload.id))?2:1;return {...row,version,payload:{...row.payload,version}}})
+    expect(()=>validateProtectedAdoptionTail(moreInitial,bothAck,more)).not.toThrow()
+    expect(()=>validateProtectedAdoptionTail(moreInitial,bothAck,both)).not.toThrow()
     const firstOnly=more.map(row=>row.payload.id==="ordinary"?{...row,payload:{...row.payload,label}}:row)
     const firstAck=firstOnly.map(row=>{const version=row.payload.id==="ordinary"?2:1;return {...row,version,payload:{...row.payload,version}}})
     const secondOnly=firstOnly.map(row=>row.payload.id==="second"?{...row,payload:{...row.payload,content:{markdown:"late second"}}}:row)
     expect(()=>validateProtectedAdoptionTail(moreInitial,firstAck,secondOnly)).toThrow(/folder PDF/)
+    const three=jazzAdoptionPayload(board([outer,inner,ordinary,node("second",{parentId:"outer"}),node("third",{parentId:"inner"}),doc]),"board-id",documents)
+    const threeInitial={...initial,entities:three}
+    const threePrevious=three.map(row=>({...row,version:1,payload:{...row.payload,version:1}}))
+    const editedIds=["ordinary","second"]
+    const edits=(ids:string[])=>three.map(row=>ids.includes(String(row.payload.id))?{...row,payload:{...row.payload,content:{markdown:"edited "+row.payload.id}}}:row)
+    const paired=edits(editedIds)
+    expect(()=>validateProtectedAdoptionTail(threeInitial,threePrevious,paired)).not.toThrow()
+    const pairedAck=paired.map(row=>{const version=editedIds.includes(String(row.payload.id))?2:1;return {...row,version,payload:{...row.payload,version}}})
+    expect(()=>validateProtectedAdoptionTail(threeInitial,pairedAck,edits(["third"]))).toThrow(/folder PDF/)
+    expect(()=>validateProtectedAdoptionTail(threeInitial,threePrevious,edits([...editedIds,"third"]))).toThrow(/folder PDF/)
+    const reverted=three.map(row=>{const version=editedIds.includes(String(row.payload.id))?3:1;return {...row,version,payload:{...row.payload,version}}})
+    expect(()=>validateProtectedAdoptionTail(threeInitial,reverted,edits(["ordinary","third"]))).toThrow(/folder PDF/)
+    for(const [id,patch] of [["second",{parentId:"inner"}],["pdf",{label:{markdown:"changed.pdf"}}],["inner",{label:{markdown:"changed"}}],["ordinary",{label:{markdown:"changed",color:"red"}}]] as const){
+      const invalid=paired.map(row=>row.payload.id===id?{...row,payload:{...row.payload,...patch}}:row)
+      expect(()=>validateProtectedAdoptionTail(threeInitial,threePrevious,invalid)).toThrow(/folder PDF/)
+    }
     expect(()=>jazzAdoptionPayload(board([outer,inner,ordinary,{...doc,data:{...doc.data!,parentId:"missing"}}]),"board-id",documents)).toThrow()
     expect(()=>jazzAdoptionPayload(board([outer,inner,ordinary,doc,imageNode("img","image/png","iVBORw0KGgo=")]),"board-id",documents)).toThrow()
   })

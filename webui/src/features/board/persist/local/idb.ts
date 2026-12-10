@@ -127,6 +127,8 @@ export type JazzNoteOutboxRecord = {
   geometryParentId?: string
   /** Original direct root Sheet for a standalone offline leaf-page body draft. */
   sheetParentId?: string
+  /** Confirmed canonical version rejection; absent for uncertain Sheet outcomes. */
+  sheetStale?: true
   /** Only a confirmed 409 on a folder geometry request permits explicit replacement. */
   geometryStale?: true
   /** Confirmed stale-write rejection of this mixed queue head; absent for ambiguous access/transport outcomes. */

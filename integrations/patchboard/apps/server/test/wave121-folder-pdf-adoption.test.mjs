@@ -161,3 +161,74 @@ test("Wave121 immutable folder PDF capture is atomic, replayable and receipt-bou
     console.log("WAVE121_FOLDER_PDF_ADOPTION_PASS",JSON.stringify({nestedParent:true,exactReplay:true,stalePageRejected:true,staleParentRejected:true,zeroMalformedWrites:true,sequenceOnly:true,page:2}));
   }finally{await server.close();await rm(path,{recursive:true,force:true})}
 });
+
+test("Wave125 two nested PDF text participants are atomic and remain pinned by receipt",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"wave125-two-pdf-notes-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  let server=await open();
+  const boardId=uid(),actorId=uid(),viewerId=uid(),outer=uid(),inner=uid(),first=uid(),second=uid(),third=uid(),docId=uid(),title="Two-note scan.pdf";
+  const documents=[{id:docId,title,pages:2,chunks:[{index:0,text:"Page one decoy",page:1},{index:1,text:"The amber lighthouse is ready.",page:2}]}];
+  const entities=[
+    note(boardId,outer,{style:{type:"folder"}}),
+    note(boardId,inner,{parentId:outer,style:{type:"folder"}}),
+    note(boardId,first,{parentId:outer,label:{markdown:"First before",color:"blue"}}),
+    note(boardId,second,{parentId:inner,label:{markdown:"Second before",color:"green"}}),
+    note(boardId,third,{parentId:inner}),
+    note(boardId,docId,{type:"document",parentId:inner,label:{markdown:title},properties:{nodePosition:{type:"position",position:{x:2,y:3}},status:{type:"keyword",value:"completed"}}})
+  ].map(payload=>({kind:"node",payload}));
+  const initial={boardId,actorId,title:"Two nested notes",requestId:"initial",capturedSeq:5,entities,documents};
+  const rows=()=>listCanvasEntities(server.db,boardId,actorId);
+  const receipts=()=>server.db.all(app.canvasBatchReceipts.where({boardId}));
+  const readDoc=()=>server.db.one(app.canvasDocumentTexts.where({id:docId}));
+  const baseline=rs=>rs.map(({kind,version,payload})=>({kind,version,payload}));
+  const change=(source,changes)=>source.map(row=>changes[row.payload.id]?{...row,payload:{...row.payload,...changes[row.payload.id]}}:row);
+  try{
+    await adoptCapturedBoard(server.db,initial);
+    await server.db.insert(app.boardMembers,{boardId,userId:viewerId,role:"viewer"},{id:uid()}).wait({tier:"global"});
+    const before=await rows(),pdf=await readDoc(),beforeReceipts=await receipts();
+    const firstBefore=before.find(row=>row.id===first),secondBefore=before.find(row=>row.id===second);
+    const firstPatch={label:{...firstBefore.payload.label,markdown:"First caption"}},
+      secondPatch={label:{...secondBefore.payload.label,markdown:"Second caption"},content:{markdown:"Second new body"}};
+    const edited=change(entities,{[first]:firstPatch,[second]:secondPatch});
+    const tail={initial,previousCapturedSeq:5,previous:baseline(before),capturedSeq:7,requestId:"two-note-tail",entities:edited};
+    for(const invalid of [
+      change(edited,{[third]:{content:{markdown:"third participant"}}}),
+      change(edited,{[second]:{parentId:outer}}),
+      change(edited,{[docId]:{label:{markdown:"Changed.pdf"}}}),
+      change(edited,{[inner]:{label:{markdown:"Changed folder"}}}),
+      change(edited,{[first]:{label:{...firstPatch.label,color:"red"}}})
+    ])await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...tail,entities:invalid}),CanvasInvalid);
+    assert.deepEqual(await rows(),before);assert.deepEqual(await receipts(),beforeReceipts);assert.deepEqual(await readDoc(),pdf);
+    await server.db.update(app.canvasEntities,second,{payload:{...secondBefore.payload,version:2,content:{markdown:"Independent competing body"}},version:2}).wait({tier:"global"});
+    const stale=await rows();
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,tail),CanvasConflict);
+    assert.deepEqual(await rows(),stale);
+    assert.deepEqual((await rows()).find(row=>row.id===first),firstBefore);
+    assert.deepEqual(await receipts(),beforeReceipts);assert.deepEqual(await readDoc(),pdf);
+    await server.db.update(app.canvasEntities,second,{payload:secondBefore.payload,version:1}).wait({tier:"global"});
+    const receipt=await reconcileBoardAdoptionTail(server.db,tail);
+    assert.equal(receipt.replayed,false);assert.equal(receipt.capturedSeq,7);
+    const after=await rows();
+    for(const [id,old,patch] of [[first,firstBefore,firstPatch],[second,secondBefore,secondPatch]]){
+      const row=after.find(row=>row.id===id);assert.equal(row.version,2);assert.deepEqual(row.payload,{...old.payload,...patch,version:2});
+    }
+    assert.deepEqual(after.filter(row=>![first,second].includes(row.id)),before.filter(row=>![first,second].includes(row.id)));
+    assert.deepEqual(await readDoc(),pdf);assert.equal((await receipts()).length,beforeReceipts.length+1);
+    await server.close();server=await open();
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,tail),{...receipt,replayed:true});
+    assert.deepEqual(await rows(),after);assert.deepEqual(await readDoc(),pdf);
+    const later={...tail,previousCapturedSeq:7,previous:baseline(after),capturedSeq:8,requestId:"later"};
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...later,entities:change(edited,{[third]:{content:{markdown:"late third"}}})}),CanvasInvalid);
+    // Revert both texts; the acknowledged participant set remains fixed.
+    const reverted=await reconcileBoardAdoptionTail(server.db,{...later,entities});
+    const final=await rows();
+    assert.equal(final.find(row=>row.id===first).version,3);assert.equal(final.find(row=>row.id===second).version,3);
+    await assert.rejects(()=>reconcileBoardAdoptionTail(server.db,{...later,previousCapturedSeq:8,previous:baseline(final),capturedSeq:9,requestId:"late-third-after-revert",entities:change(entities,{[third]:{content:{markdown:"late third"}}})}),CanvasInvalid);
+    assert.deepEqual(await rows(),final);assert.deepEqual(await readDoc(),pdf);
+    assert.deepEqual(await verifyAdoptedDocumentCapture(server.db,initial,{capturedSeq:8,snapshotHash:reverted.snapshotHash}),{boardId,verified:true,documentCount:1});
+    assert.deepEqual(await searchCanvasDocuments(server.db,boardId,viewerId,{query:"lighthouse"}),{results:[{chunkId:docId+"#1",docId,docTitle:title,text:"The amber lighthouse is ready.",page:2,documentVersion:1,entityVersion:1}]});
+    assert.deepEqual(await reconcileBoardAdoptionTail(server.db,tail),{...receipt,replayed:true});
+    assert.deepEqual(await rows(),final);
+    console.log("WAVE125_TWO_NOTE_PDF_SERVER_PASS",JSON.stringify({initialVersions:[2,2],revertedVersions:[3,3],staleSecondAtomic:true,exactReplay:true,documentVersion:1,page:2}));
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
+});

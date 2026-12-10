@@ -1,0 +1,14 @@
+{
+  "task_id": "wave125-09",
+  "base_revision": "2cadcf3b3bd0fd9cd1fde9cbef826b745ab638f0",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-board-adoption.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "1a882b78eaf99a41cbf4fd1b102789587c975d4d29fb73f4b6ceb0cbdc44fb7e",
+      "expected_sha256": "6f7a78e4a3318c672248800388421d755cb998c29474e94a71287157cb57934d",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
