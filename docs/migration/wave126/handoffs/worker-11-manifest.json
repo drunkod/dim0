@@ -1,0 +1,14 @@
+{
+  "task_id": "wave126-11",
+  "base_revision": "0c169ec729849c4eb450a334feef47a5c92f8255",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-offline-nested-sheet-page.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "67b8cec9cde7a1c3954c84a58d35675a5f153350eb993f1cc27f918bd9b1d346",
+      "expected_sha256": "3d9fc29a58b31dbfae114a59d9b92af52f34ea428cc905605b124cf36da76a4c",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

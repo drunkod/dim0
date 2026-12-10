@@ -291,8 +291,10 @@ export function assertFrozenFolderDocumentCapture(
   initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],
   documents:readonly {id:string;title:string}[],hasImages:boolean,
 ):void{
-  const fail=():never=>{throw Error("A folder PDF capture must retain one existing hierarchy, one PDF and ordinary notes unchanged")}
-  if(hasImages||documents.length!==1||! /\.pdf$/i.test(documents[0]!.title)||initial.length>500)return fail()
+  const fail=():never=>{throw Error("A folder PDF capture must retain one existing hierarchy, one or two PDFs and ordinary notes unchanged")}
+  if(hasImages||documents.length<1||documents.length>2||documents.some(doc=>typeof doc.id!=="string"||!doc.id||! /\.pdf$/i.test(doc.title))||initial.length>500)return fail()
+  const byDocument=new Map(documents.map(doc=>[doc.id,doc]))
+  if(byDocument.size!==documents.length||new Set(documents.map(doc=>doc.title)).size!==documents.length)return fail()
   const byId=new Map(initial.map(row=>[row.payload.id,row]))
   const prior=new Map(previous.map(row=>[row.payload.id,row])),next=new Map(desired.map(row=>[row.payload.id,row]))
   if(byId.size!==initial.length||previous.length!==initial.length||desired.length!==initial.length||
@@ -316,7 +318,7 @@ export function assertFrozenFolderDocumentCapture(
     if(count>folderLimits.maxFoldersPerLayer)return fail()
     layers.set(parent,count)
   }
-  let matched=0
+  const matched=new Set<string>()
   for(const row of initial){
     const p=row.payload,id=p.id,base=prior.get(id),dest=next.get(id),s=style(p)
     if(typeof id!=="string"||!id||row.kind!=="node"||Object.hasOwn(p,"sheetParentId")||hasAsset(p)||
@@ -328,13 +330,13 @@ export function assertFrozenFolderDocumentCapture(
     }
     if(folder(row))continue
     if(p.type==="document"){
-      const doc=documents[0]!
-      if(id!==doc.id||s.type!=="rectangle"||object(p.label).markdown!==doc.title||
+      const doc=byDocument.get(id)
+      if(!doc||matched.has(id)||s.type!=="rectangle"||object(p.label).markdown!==doc.title||
         object(object(p.properties).status).value!=="completed")return fail()
-      matched++
+      matched.add(id)
     }else if(!ordinary(row))return fail()
   }
-  if(matched!==1)return fail()
+  if(matched.size!==byDocument.size)return fail()
 }
 
 /** Up to two existing folder-nested ordinary notes may change their caption

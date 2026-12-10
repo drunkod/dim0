@@ -2,7 +2,7 @@ import type { JazzNoteOutboxRecord } from "../persist/local/idb"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { isSheetBodyDraft,validSheetBodyDraft,supportedJazzNotePatchShape,strictTextDraft,isReviewedDraft,isReviewedGeometryDraft,isBoundGeometryDraft,validBoundGeometryDraft,validBoundBodyDraft,validReviewedDraft,reviewedGeometryReceiptId,isFolderGeometryDraft,validFolderGeometryDraft,folderBodyReceiptIds } from "./jazz-note-outbox"
 import { readOfflineIdentity,sameOfflineIdentity } from "./jazz-offline-identity"
-import { eligibleOfflineSheetMarkdown,offlineSheetParent } from "./jazz-offline-sheet-page"
+import { eligibleOfflineSheetMarkdown,matchesOfflineSheetAncestry } from "./jazz-offline-sheet-page"
 import { eligibleOfflinePosition,eligibleOfflineSize,eligibleOfflineTitle,offlineGeometryParent } from "./jazz-offline-markdown"
 import { JazzCanvasApiError,loadJazzCanvas,formatJazzCanvasEntity, patchJazzCanvasMarkdown, type JazzCanvasPatchReceipt } from "./jazz-canvas-api"
 
@@ -48,7 +48,7 @@ export async function submitJazzNoteOutboxEntry(entry: JazzNoteOutboxRecord): Pr
       // A newer page with the same original relationship can have an
       // already committed receipt. Never rebase; a changed/missing Sheet
       // relationship is outside this standalone page draft.
-      if(matches.length!==1||!row||offlineSheetParent(row,board)!==entry.sheetParentId||
+      if(matches.length!==1||!row||!matchesOfflineSheetAncestry(row,board,entry.sheetParentId,entry.sheetAncestry)||
         row.version<entry.expectedVersion||row.version===entry.expectedVersion&&!eligibleOfflineSheetMarkdown(row,board))
         throw new JazzCanvasApiError(409,"offline Sheet relationship changed")
     }
@@ -80,6 +80,14 @@ export async function submitJazzNoteOutboxEntry(entry: JazzNoteOutboxRecord): Pr
       if(record.receiptId!==ids.receiptId||record.eventId!==ids.eventId||record.payload.sheetParentId!==entry.sheetParentId||
         Object.hasOwn(record.payload,"parentId")||(record.payload.style as {type?:unknown}|undefined)?.type!=="sheet")
         throw new Error("Jazz Sheet receipt does not match the journal entry")
+      if(entry.sheetAncestry!==undefined){
+        const fresh=await loadJazzCanvas(entry.boardId,entry.accountId)
+        await verify()
+        const matches=fresh.entities.filter(row=>row.id===entry.entityId)
+        if(fresh.board_id!==entry.boardId||fresh.public_read===true||!(fresh.role==="owner"||fresh.role==="member")||
+          matches.length!==1||!matchesOfflineSheetAncestry(matches[0],fresh,entry.sheetParentId,entry.sheetAncestry))
+          throw new Error("Jazz Sheet ancestry changed before acknowledgement")
+      }
     }
     if(folderText){
       const ids=await folderBodyReceiptIds(entry)

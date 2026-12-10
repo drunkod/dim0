@@ -1,0 +1,127 @@
+{
+  "boardId": "aea6a62a-f3a2-4666-add7-73008af2d02c",
+  "docId": "7ab61a5a32d34d8d8aa43aa707a3aaba",
+  "secondDocId": "dbc579b84ee240329842b0e7149a442f",
+  "localHit": {
+    "chunkId": "7ab61a5a32d34d8d8aa43aa707a3aaba#1",
+    "docId": "7ab61a5a32d34d8d8aa43aa707a3aaba",
+    "docTitle": "Wave115 image-only raster.pdf",
+    "text": "The amber lighthouse is ready.",
+    "page": 2
+  },
+  "secondHit": {
+    "docId": "dbc579b84ee240329842b0e7149a442f",
+    "docTitle": "Wave126 cobalt raster.pdf",
+    "chunkId": "dbc579b84ee240329842b0e7149a442f#1",
+    "text": "The cobalt observatory is ready.",
+    "page": 2
+  },
+  "documents": [
+    {
+      "id": "7ab61a5a32d34d8d8aa43aa707a3aaba",
+      "title": "Wave115 image-only raster.pdf",
+      "pages": 2,
+      "chunks": [
+        {
+          "index": 0,
+          "text": "PAGE ONE DECOY",
+          "page": 1
+        },
+        {
+          "index": 1,
+          "text": "The amber lighthouse is ready.",
+          "page": 2
+        }
+      ]
+    },
+    {
+      "id": "dbc579b84ee240329842b0e7149a442f",
+      "title": "Wave126 cobalt raster.pdf",
+      "pages": 2,
+      "chunks": [
+        {
+          "index": 0,
+          "text": "SAPPHIRE FIRST PAGE",
+          "page": 1
+        },
+        {
+          "index": 1,
+          "text": "The cobalt observatory is ready.",
+          "page": 2
+        }
+      ]
+    }
+  ],
+  "transcript": {
+    "sourceChatId": "6df88f12d26b4299a8b8061baa6ff3f7",
+    "threadId": "6df88f12-d26b-4299-a8b8-061baa6ff3f7",
+    "label": "Wave126 local search: find the lighthous…",
+    "createdAtEpochMs": 1796534134044,
+    "updatedAtEpochMs": 1796534134044,
+    "messages": [
+      {
+        "id": "local-1796534133856-1",
+        "role": "user",
+        "content": {
+          "markdown": "Wave126 local search: find the lighthouse."
+        },
+        "properties": {},
+        "createdAt": "2026-12-06T05:15:33.856Z",
+        "chatUid": "6df88f12-d26b-4299-a8b8-061baa6ff3f7"
+      },
+      {
+        "id": "local-1796534133856-0",
+        "role": "assistant",
+        "content": {
+          "markdown": "Wave126 verified source page 2."
+        },
+        "properties": {
+          "reasoning": {
+            "type": "reasoning",
+            "reasoning": [
+              {
+                "type": "tool_call",
+                "id": "tool-0",
+                "name": "doc_search",
+                "thought": "",
+                "output": {
+                  "type": "doc_search",
+                  "references": [
+                    {
+                      "chunkId": "7ab61a5a32d34d8d8aa43aa707a3aaba#1",
+                      "docId": "7ab61a5a32d34d8d8aa43aa707a3aaba",
+                      "docTitle": "Wave115 image-only raster.pdf",
+                      "text": "The amber lighthouse is ready.",
+                      "page": 2
+                    }
+                  ]
+                },
+                "state": "completed",
+                "eventMessages": [],
+                "arguments": {
+                  "input": {
+                    "query": "lighthouse"
+                  }
+                }
+              },
+              {
+                "type": "reasoning_step",
+                "id": "text-1",
+                "reasoning": "",
+                "message": "Wave126 verified source page 2."
+              }
+            ]
+          }
+        },
+        "createdAt": "2026-12-06T05:15:33.856Z",
+        "chatUid": "6df88f12-d26b-4299-a8b8-061baa6ff3f7"
+      }
+    ]
+  },
+  "actualSourcesPageLabel": true,
+  "originalLocalMessageIds": [
+    "local-1796534133856-1",
+    "local-1796534133856-0"
+  ],
+  "localTranscriptIntact": true
+}

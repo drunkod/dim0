@@ -5,7 +5,7 @@ import { JazzCanvasApiError, loadJazzCanvas, type JazzCanvasRecord, type JazzCan
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import { JazzOfflineReplica, offlineReplicaAccessLostEvent, type ReplicaScope } from "./jazz-offline-replica"
 import { JazzNoteOutbox, isSheetBodyDraft,validSheetBodyDraft,validJazzTitleBodyPatch,isReviewedDraft,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendBodyAfterPosition,canAppendBodyAfterSize,canAppendTitleAfterSize,canAppendPositionDraft,canAppendSizeDraft,canAppendFolderGeometry,isBoundGeometryDraft,isFolderGeometryDraft,titleDraftPredecessors,type TitleDraftPredecessors,strictTextDraft } from "./jazz-note-outbox"
-import { eligibleOfflineSheetMarkdown,offlineSheetParent,validOfflineSheetBody } from "./jazz-offline-sheet-page"
+import { eligibleOfflineSheetMarkdown,offlineSheetAncestry,sameOfflineSheetAncestry,validOfflineSheetBody } from "./jazz-offline-sheet-page"
 import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
 
 // This increment deliberately excludes applets, documents, image-bearing notes,
@@ -273,15 +273,15 @@ export async function saveOfflineMarkdown(record:JazzBoardReplicaRecord,scope:Re
   const displayed=record.snapshot.entities.find(candidate=>candidate.id===entityId)
   // Sheet pages use one standalone body draft, not the folder/geometry protocol.
   if(entity&&Object.hasOwn(entity.payload,"sheetParentId")){
-    const parent=offlineSheetParent(entity,saved.snapshot)
+    const path=offlineSheetAncestry(entity,saved.snapshot),parent=path?.[0]?.id
     if(!parent||!displayed||appendAfter!==undefined||saved.snapshot.public_read===true||record.snapshot.public_read===true||
       !eligibleOfflineSheetMarkdown(entity,saved.snapshot)||!eligibleOfflineSheetMarkdown(displayed,record.snapshot)||
-      offlineSheetParent(displayed,record.snapshot)!==parent||JSON.stringify(entity)!==JSON.stringify(displayed)||
+      !sameOfflineSheetAncestry(offlineSheetAncestry(displayed,record.snapshot),path)||JSON.stringify(entity)!==JSON.stringify(displayed)||
       !validOfflineSheetBody(markdown)||markdown===readOfflineNoteBody(entity.payload))
       throw new Error("Offline Sheet draft is not eligible")
     return new JazzNoteOutbox(engine).enqueue({accountId:scope.accountId,subjectId:scope.subjectId,boardId:scope.boardId,entityId,
       baseVersion:entity.version,requestId:crypto.randomUUID(),patch:{content_markdown:markdown},requireEmpty:true,
-      sheetCapture:{parentId:parent,record:saved},beforeCommit:check})
+      sheetCapture:{parentId:parent,...(path?.length===2?{ancestry:path}:{}),record:saved},beforeCommit:check})
   }
   const predecessors=titleDraftPredecessors(appendAfter)
   const parent=entity&&offlineGeometryParent(entity,saved.snapshot),displayParent=displayed&&offlineGeometryParent(displayed,record.snapshot)

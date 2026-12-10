@@ -307,6 +307,7 @@ function OfflineLayerView({record,scope,rootId}:{record:JazzBoardReplicaRecord;s
   return <>
     <nav aria-label={t("Board layers")} className="flex flex-wrap gap-3 text-sm">
       <Link to="/offline/$id" params={{id:record.boardId}} search={{root_id:undefined}} className="underline">{t("Board root")}</Link>
+      {rootId&&layer.sheetPages&&layer.parentId!==null&&<Link to="/offline/$id" params={{id:record.boardId}} search={{root_id:layer.parentId}} className="underline">{t("Parent Sheet")}</Link>}
       {rootId&&!layer.sheetPages&&<Link to="/offline/$id" params={{id:record.boardId}} search={{root_id:layer.parentId??undefined}} className="underline">{t("Parent folder")}</Link>}
     </nav>
     <h2 className="text-xl font-medium">{layer.title}</h2>
