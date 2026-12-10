@@ -1069,7 +1069,12 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     }
     if (pathname === "/patchboard-private/api/canvas/move" && request.method === "POST") {
       const { board_id, ...input } = moveCanvasInput.extend({ board_id: boardIdSchema }).parse(await safeJson(request, 32_768));
-      return json(await moveCanvasEntities(db, board_id, accountId, input));
+      try {
+        return json(await moveCanvasEntities(db, board_id, accountId, input));
+      } catch (error) {
+        if (error instanceof CanvasConflict) return json({ error: "VERSION_CONFLICT" }, 409);
+        throw error;
+      }
     }
     if(pathname==="/patchboard-private/api/canvas/board-context"&&request.method==="GET"){
       return json(await readNativeBoardContext(db,boardIdSchema.parse(url.searchParams.get("board_id")),accountId));
