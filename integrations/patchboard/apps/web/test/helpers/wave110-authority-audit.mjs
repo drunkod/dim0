@@ -50,7 +50,7 @@ export function legacyAuthorityAudit({origin,legacyOrigin,phase,requiredRoutes})
         ["assistant","account","finance","canvas","billing","records"].includes(family)&&/^[a-z-]+$/.test(route[1]??"")?"/"+route[1]:"");
       canonical.set(key,(canonical.get(key)??0)+1);
       const exact=route.join("/");
-      if(["boards/adopt","boards/adopt/verify-capture","boards/adopt/verify-documents","assistant/threads","assistant/threads/read","assistant/threads/mutate"].includes(exact)){
+      if(["boards/adopt","boards/adopt/reconcile","boards/adopt/verify-capture","boards/adopt/verify-documents","assistant/threads","assistant/threads/read","assistant/threads/mutate"].includes(exact)){
         const requestKey=method+" "+exact;
         transcriptCanonical.set(requestKey,(transcriptCanonical.get(requestKey)??0)+1);
       }

@@ -1,0 +1,12 @@
+# Wave 123 release evidence contract
+
+Production candidate is the Wave 122 draft #248 at 5690a8855900a15e33c9102f977a42b53f38d670. This wave changes only acceptance helpers and documentation, not the production implementation. Read the [Wave 122 browser plan](../wave122/browser-acceptance-plan.md), [Wave 121 acceptance](../wave121/acceptance.md), and [Wave 120 acceptance](../wave120/acceptance.md). Scope: [#112](https://github.com/drunkod/dim0/issues/112), [#119](https://github.com/drunkod/dim0/issues/119), and [#110](https://github.com/drunkod/dim0/issues/110).
+
+The integrator must attach the observed results, not fill them from this template or executor assertions:
+
+- Pinned base, tested candidate revision/tree and SHA-256 for each verified final fixture, each packet's true executor exit, effective model/reasoning/sandbox, and exact changed file inventory. Preserve Wave 122's focused 275 frontend and 35 server test results only if production bytes and dependencies are unchanged.
+- Installed Helium runner command, one shared build, actual process exit, the two distinct result JSON files, the held-edit oplog proof and strict authority report. Require all three observed PASS markers. Any failed run must be recorded separately and not counted as qualification.
+- PDF: exact committed initial request and tail bytes replayed after lost acknowledgements and two profile restarts, actual saved body during initial hold, original parent graph and sidecars, one version increment, canonical final sequence/hash fence, independent invited read-only MCP Viewer original page-two citation and updated note after reload, private owner transcript inaccessible to Viewer.
+- Preview: actual settings and offline/online availability; distinct declined/approved tool calls through real confirmation. Zero denied dispatch, exactly one approved canonical preview POST and fixed controlled provider call, expected title/description from actual result, persisted structured source and visible original card after reopen, earlier messages and document/chunks unchanged. No direct target page, search, fetch or interpreter request.
+- Authority: require clean canonical request audit over both journeys. Actual live OCR, live Tavily and production metering are separate unverified gates. No legacy request exemptions.
+- Hosted status is fresh exact-head observation; never infer qualification from local tests. Keep dependency order #242 through #248. Draft stays draft until required installed and hosted checks are qualified. No issue closure on source evidence alone.

@@ -1,0 +1,21 @@
+{
+  "task_id": "wave122-07",
+  "base_revision": "060265764e1397a5cea86f07cb9276b04602eec5",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/src/assistant-local-search-policy.ts",
+      "operation": "replace",
+      "baseline_sha256": "dc006e8bb7c025894f8ce769d300872358419f58bf04e999ef487fa0c1ded71e",
+      "expected_sha256": "a75d0d2b20c94e45e335026bcf5985a8792661621551c90b92f252e5e0ef8bb8",
+      "mode": "0644"
+    },
+    {
+      "path": "integrations/patchboard/apps/server/src/private-board-routes.ts",
+      "operation": "replace",
+      "baseline_sha256": "1197671205fb0489a88c365a4c2e4b73de3eaca61de45158d3ea39a9bf092991",
+      "expected_sha256": "c8b142a0ed882f8c18db9af86d8495df0f9824306adeffcf00dd83ce82e024f5",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

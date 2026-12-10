@@ -1,0 +1,14 @@
+{
+  "task_id": "wave123-02",
+  "base_revision": "5690a8855900a15e33c9102f977a42b53f38d670",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave123-folder-pdf-replay.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "d35c783016b2dfc88449c6c28f9f2c9594787f0f133ef745e7d44db684bb36aa",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

@@ -2,7 +2,7 @@ import {isTauri} from "@/platform"
 import {currentJazzIdentity,type JazzIdentity} from "@/features/board/jazz/jazz-auth-client"
 import {offlineIdentityEvent,readOfflineIdentity,sameOfflineIdentity} from "@/features/board/jazz/jazz-offline-identity"
 import {createJazzServiceTurnContext} from "../jazz/jazz-service-turn-context"
-import {createJazzLocalConfiguredSearchTool,createJazzLocalConfiguredFetchTool,discoverJazzWebCapabilities,type JazzWebCapabilities} from "../jazz/jazz-web-services"
+import {createJazzLocalConfiguredSearchTool,createJazzLocalConfiguredFetchTool,createJazzLocalConfiguredPreviewTool,discoverJazzWebCapabilities,type JazzWebCapabilities} from "../jazz/jazz-web-services"
 import type {Tool} from "../engine/types"
 
 export type DeviceLocalSearchRelay={identity:JazzIdentity;caps:JazzWebCapabilities}
@@ -21,7 +21,7 @@ export async function discoverDeviceLocalSearchRelay(active:()=>boolean=()=>true
     const identity=await currentJazzIdentity()
     if(!identity||!allowed())return null
     const caps=await discoverJazzWebCapabilities(identity.accountId,identity.id)
-    if(!allowed()||!(caps.localSearch&&caps.search.includes("tavily")||caps.localFetch&&caps.fetch))return null
+    if(!allowed()||!(caps.localSearch&&caps.search.includes("tavily")||caps.localFetch&&caps.fetch||caps.localPreview&&caps.preview))return null
     const confirmed=await currentJazzIdentity()
     return allowed()&&sameActor(confirmed,identity)?{identity,caps}:null
   }catch{return null}
@@ -31,7 +31,7 @@ export async function discoverDeviceLocalSearchRelay(active:()=>boolean=()=>true
  * wait; an account/board/chat transition permanently invalidates the turn.
  * The caller owns its board/chat subscription and closes it in finally. */
 type LocalWebTurnOptions={boardId:string;conversationId:string;runId:string;active:()=>boolean}
-export async function prepareDeviceLocalWebTurn(opts:LocalWebTurnOptions,searchEnabled:boolean,fetchEnabled=true):Promise<{search:Tool|null;fetch:Tool|null;close:()=>void}|null>{
+export async function prepareDeviceLocalWebTurn(opts:LocalWebTurnOptions,searchEnabled:boolean,fetchEnabled=true,previewEnabled=true):Promise<{search:Tool|null;fetch:Tool|null;preview:Tool|null;close:()=>void}|null>{
   const relay=await discoverDeviceLocalSearchRelay(opts.active)
   if(!relay)return null
   const {identity,caps}=relay
@@ -62,14 +62,15 @@ export async function prepareDeviceLocalWebTurn(opts:LocalWebTurnOptions,searchE
     await verify()
     const search=searchEnabled?createJazzLocalConfiguredSearchTool(caps,turn):null
     const fetch=fetchEnabled?createJazzLocalConfiguredFetchTool(caps,turn):null
-    if(!search&&!fetch){close();return null}
-    return {search,fetch,close}
+    const preview=previewEnabled?createJazzLocalConfiguredPreviewTool(caps,turn):null
+    if(!search&&!fetch&&!preview){close();return null}
+    return {search,fetch,preview,close}
   }catch{close();return null}
 }
 
 /** Retain the single-search API for existing callers and regressions. */
 export async function prepareDeviceLocalSearchTurn(opts:LocalWebTurnOptions):Promise<{tool:Tool;close:()=>void}|null>{
-  const relay=await prepareDeviceLocalWebTurn(opts,true,false)
+  const relay=await prepareDeviceLocalWebTurn(opts,true,false,false)
   if(!relay)return null
   if(!relay.search){relay.close();return null}
   return {tool:relay.search,close:relay.close}

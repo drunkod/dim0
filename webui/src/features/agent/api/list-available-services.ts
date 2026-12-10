@@ -116,7 +116,7 @@ export const useListAvailableServices = () => {
   const byok = useByokStore()
   const online = useDeviceNetworkOnline()
   const deviceWeb=useDeviceLocalSearchRelay(localJazz,online)
-  const deviceRelayAvailable=deviceWeb.search,deviceFetchRelayAvailable=deviceWeb.fetch
+  const deviceRelayAvailable=deviceWeb.search,deviceFetchRelayAvailable=deviceWeb.fetch,devicePreviewRelayAvailable=deviceWeb.preview
   const devicePdfRelayAvailable=useDeviceLocalPdfRelay(localJazz,online)
   const deviceCodeRelayAvailable=useDeviceLocalCodeRelay(localJazz,online)
 
@@ -135,7 +135,7 @@ export const useListAvailableServices = () => {
     }
   }, [availableServices, localJazz, syncDefaults])
 
-  if (!localJazz) return { availableServices, deviceResolutions: undefined,deviceRelayAvailable:false,devicePdfRelayAvailable:false,deviceFetchRelayAvailable:false,deviceCodeRelayAvailable:false }
+  if (!localJazz) return { availableServices, deviceResolutions: undefined,deviceRelayAvailable:false,devicePdfRelayAvailable:false,deviceFetchRelayAvailable:false,deviceCodeRelayAvailable:false,devicePreviewRelayAvailable:false }
   const config = byok.asConfig()
   const transport = { ...currentDeviceTransport(), online }
   const deviceResolutions = resolveDeviceLocalServices(agentResolveContext({
@@ -151,5 +151,5 @@ export const useListAvailableServices = () => {
   services.fetch = [{name:"tavily",provider:"tavily",available:deviceResolutions.fetch.mode!=="off"}]
   services.code = [{name:"daytona", provider:"daytona", available:deviceResolutions.code.mode !== "off"}]
   // Local configuration must not overwrite legacy catalog/managed tool state.
-  return { availableServices: services, deviceResolutions,deviceRelayAvailable,devicePdfRelayAvailable,deviceFetchRelayAvailable,deviceCodeRelayAvailable }
+  return { availableServices: services, deviceResolutions,deviceRelayAvailable,devicePdfRelayAvailable,deviceFetchRelayAvailable,deviceCodeRelayAvailable,devicePreviewRelayAvailable }
 }

@@ -7,10 +7,10 @@ import { makeFetchTool, managedFetchClient } from "../engine/fetch-url"
 import { parallelSearchPost } from "../engine/services/parallel-search"
 import {jazzServiceRunHeaders,type JazzServiceTurnContext} from "./jazz-service-turn-context"
 
-export type JazzWebCapabilities = { search: ("linkup" | "tavily" | "perplexity" | "exa")[]; fetch: boolean; preview: boolean; localSearch?: boolean; localFetch?:boolean }
+export type JazzWebCapabilities = { search: ("linkup" | "tavily" | "perplexity" | "exa")[]; fetch: boolean; preview: boolean; localSearch?: boolean; localFetch?:boolean; localPreview?:boolean }
 export const disabledJazzWebCapabilities: JazzWebCapabilities = { search: [], fetch: false, preview: false }
 
-const capabilitiesSchema = z.object({ search: z.array(z.enum(["linkup", "tavily", "perplexity", "exa"])), fetch: z.boolean(), preview: z.boolean(), localSearch:z.boolean().optional(),localFetch:z.boolean().optional() })
+const capabilitiesSchema = z.object({ search: z.array(z.enum(["linkup", "tavily", "perplexity", "exa"])), fetch: z.boolean(), preview: z.boolean(), localSearch:z.boolean().optional(),localFetch:z.boolean().optional(),localPreview:z.boolean().optional() })
 
 /** Reads provider availability without retrieving provider credentials. */
 export const discoverJazzWebCapabilities = async (expectedAccountId?:string,localSubjectId?:string): Promise<JazzWebCapabilities> => {
@@ -147,4 +147,21 @@ export function createJazzLocalConfiguredFetchTool(caps:JazzWebCapabilities,turn
     return result
   }
   return guarded(makeFetchTool(managedFetchClient({post})))
+}
+
+/** The original preview tool, restricted to a separately admitted local
+ * provider. The turn fence covers consent, dispatch and response parsing. */
+export function createJazzLocalConfiguredPreviewTool(caps:JazzWebCapabilities,turn:JazzServiceTurnContext):Tool|null{
+  if(!navigator.onLine||!caps.localPreview||!caps.preview)return null
+  return guarded(defineTool({
+    name:"preview_link",
+    description:"Get the title and short preview of a URL using the configured provider, only with user permission.",
+    parameters:z.object({url:urlSchema}),
+    run:async({url})=>{
+      if(!navigator.onLine)throw Error("Link preview is unavailable offline")
+      const result=await jsonPost("/patchboard-private/api/assistant-web/preview",{url},previewSchema,turn.scope.accountId,turn,true,true)
+      if(new URL(result.url).href!==new URL(url).href)throw Error("Link preview returned an unexpected URL")
+      return result
+    },
+  }))
 }

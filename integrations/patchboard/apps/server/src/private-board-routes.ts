@@ -32,7 +32,7 @@ import {documentParserCapabilities,parseConfiguredDocument,readBoundedPdf,Docume
 import {localDocumentParserRequest} from "./assistant-local-document-parser-route.ts";
 import { checkAccess, canvasPageQuery, queryCanvasEntityPage } from "./canvas-entity-service.ts";
 import { webServiceCapabilities, searchConfiguredWeb, fetchConfiguredWeb, previewConfiguredWeb, WebServiceError } from "./assistant-web-services.ts";
-import {localConfiguredSearchAvailable,localConfiguredFetchAvailable,localConfiguredSearchFence} from "./assistant-local-search-policy.ts";
+import {localConfiguredSearchAvailable,localConfiguredFetchAvailable,localConfiguredPreviewAvailable,localConfiguredSearchFence} from "./assistant-local-search-policy.ts";
 import { readBoardVisibility,setBoardVisibility,readNativeBoardContext,readNativeCanvasSnapshot } from "./board-visibility.ts";
 import { readBoardTitle, renameBoardTitle, BoardTitleConflict } from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
@@ -189,17 +189,20 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     const capability=pathname==="/patchboard-private/api/assistant-web/capabilities"&&request.method==="GET";
     const search=pathname==="/patchboard-private/api/assistant-web/search"&&request.method==="POST";
     const extract=pathname==="/patchboard-private/api/assistant-web/fetch"&&request.method==="POST";
-    const execution=search||extract;
+    const preview=pathname==="/patchboard-private/api/assistant-web/preview"&&request.method==="POST";
+    const execution=search||extract||preview;
     if(!capability&&!execution)return json({error:"LOCAL_SEARCH_UNSUPPORTED"},400);
     const rejected=localConfiguredSearchFence(request,{subjectId:session.user.id,accountId:await jazzAccountFor(session.user.id)},execution);
     if(rejected)return json({error:rejected===403?"ACCOUNT_CHANGED":"INVALID_LOCAL_SEARCH_REQUEST"},rejected);
     if(capability){
       const available=localConfiguredSearchAvailable();
       const fetchAvailable=localConfiguredFetchAvailable();
-      return json({search:available?["tavily"]:[],fetch:fetchAvailable,preview:false,localSearch:available,...(fetchAvailable?{localFetch:true}:{})});
+      const previewAvailable=localConfiguredPreviewAvailable();
+      return json({search:available?["tavily"]:[],fetch:fetchAvailable,preview:previewAvailable,localSearch:available,...(fetchAvailable?{localFetch:true}:{}),...(previewAvailable?{localPreview:true}:{})});
     }
     if(search&&!localConfiguredSearchAvailable())return json({error:"LOCAL_SEARCH_UNAVAILABLE"},503);
     if(extract&&!localConfiguredFetchAvailable())return json({error:"LOCAL_FETCH_UNAVAILABLE"},503);
+    if(preview&&!localConfiguredPreviewAvailable())return json({error:"LOCAL_PREVIEW_UNAVAILABLE"},503);
   }
   if (pathname === "/patchboard-private/api/assistant-web/capabilities" && request.method === "GET")
     return json(webServiceCapabilities());
@@ -214,7 +217,22 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
         return json(await searchConfiguredWeb(parsed.query,parsed.engine));
       }
       const parsed=z.object({url:z.string().max(2048)}).strict().parse(body);
-      if(pathname.endsWith("/preview"))return json(await previewConfiguredWeb(parsed.url));
+      if(pathname.endsWith("/preview")){
+        if(!localSearch)return json(await previewConfiguredWeb(parsed.url));
+        const subjectId=session.user.id,accountId=request.headers.get("x-expected-account-id");
+        const current=async()=>{
+          try{
+            const latest=await auth.api.getSession({headers:request.headers});
+            return !request.signal.aborted&&latest?.user.id===subjectId&&!deletionFenced(privateAuthDatabase(),subjectId)&&
+              await jazzAccountFor(subjectId)===accountId;
+          }catch{return false;}
+        };
+        if(url.search||!await current())return json({error:url.search?"INVALID_LOCAL_SEARCH_REQUEST":"ACCOUNT_CHANGED"},url.search?400:403);
+        if(!localConfiguredPreviewAvailable())return json({error:"LOCAL_PREVIEW_UNAVAILABLE"},503);
+        const result=await previewConfiguredWeb(parsed.url);
+        if(!await current())return json({error:"ACCOUNT_CHANGED"},403);
+        return json(result);
+      }
       return json(await fetchConfiguredWeb(parsed.url));
     } catch(error) {
       if(error instanceof WebServiceError)return json({error:error.message},error.status);
@@ -475,8 +493,14 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
         }
         const command=initial.parse(await safeJson(request,2300000));
         if(command.actorId!==accountId)return json({error:"ACCOUNT_SCOPE_CHANGED"},403);
-        if(pathname.endsWith("/verify-documents")||pathname.endsWith("/verify-capture"))
-          return json(await verifyAdoptedDocumentCapture(db,{...command,actorId:accountId}));
+        if(pathname.endsWith("/verify-documents")||pathname.endsWith("/verify-capture")){
+          const seqHeader=request.headers.get("x-adoption-captured-seq"),hashHeader=request.headers.get("x-adoption-snapshot-hash");
+          const tail=seqHeader!==null||hashHeader!==null?z.object({
+            capturedSeq:z.string().regex(/^(0|[1-9][0-9]{0,15})$/).transform(Number).pipe(seq),
+            snapshotHash:z.string().regex(/^[a-f0-9]{64}$/),
+          }).strict().parse({capturedSeq:seqHeader,snapshotHash:hashHeader}):undefined;
+          return json(await verifyAdoptedDocumentCapture(db,{...command,actorId:accountId},tail));
+        }
         // Root-only captures retain the existing admission. A bounded asset-free
         // folder and its one ordinary child use the same reconciliation validator.
         // Refuse all other shapes before creating any Jazz board.

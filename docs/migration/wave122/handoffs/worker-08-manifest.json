@@ -1,0 +1,70 @@
+{
+  "task_id": "wave122-08",
+  "base_revision": "060265764e1397a5cea86f07cb9276b04602eec5",
+  "files": [
+    {
+      "path": "webui/src/features/agent/jazz/jazz-web-services.ts",
+      "operation": "replace",
+      "baseline_sha256": "5c2b29dbaa7d0cd9a6f7c379044999276c3c61b477e66f49b9a6d6cc9c807c68",
+      "expected_sha256": "33c8cc19aeffac44153e95456a2fd8a7b487006f19344b5474030ae1a9281895",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/device-local-search-relay.ts",
+      "operation": "replace",
+      "baseline_sha256": "f8df83e9b7673ab83cb9b0283ced2f87fc7714265c74a76edf94ab1659653130",
+      "expected_sha256": "d2aaf2156be1afaf0b9ce86a1606f519b9e18df123d1f98fcfbc69d99ed71fc8",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/use-device-local-search-relay.ts",
+      "operation": "replace",
+      "baseline_sha256": "8a39061a1fc477da725ace975123c04304e5e236bc9d3949ef9c54eaf007044a",
+      "expected_sha256": "9cb2bb94d00da5b9066df91822af8f7c0e2cbe713a50c817d51a9326bfaed7e8",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/api/list-available-services.ts",
+      "operation": "replace",
+      "baseline_sha256": "791698faa9067ae6bcb426fabad752038766e8a886e1cbe0611bbffa083a0337",
+      "expected_sha256": "45fadfd1494002191c645cb4908205b351d2004be5786df45ead6e7f77d41964",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/settings/settings-dialog.tsx",
+      "operation": "replace",
+      "baseline_sha256": "dceaaa039186081452b99678d8321e6d2edd6505749c41e6b78ce4c6490a970b",
+      "expected_sha256": "fa86df52417388c75893d82bc5a412f4e9abb31d75acb787459597d20ff3f4f2",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/use-local-submit-prompt.ts",
+      "operation": "replace",
+      "baseline_sha256": "31dd97ba9920acdb94a5a4771e27eb160f7c6be28c625c012c2ea562a85799b9",
+      "expected_sha256": "a85ae4558daa0735dc20aed40050d18617d31ff57bb415bb14ac44cebe2d3539",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/local/agent-event-to-step.ts",
+      "operation": "replace",
+      "baseline_sha256": "ee099ec8549fb16fb99cd54b2e26a5e9edec93b09a45afef34a96928314983ca",
+      "expected_sha256": "4264332d253bcebc1105574079fbaa16ad4ecec4c5a4f4684963977a5fd3f494",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/types/stream.ts",
+      "operation": "replace",
+      "baseline_sha256": "fa9fea34552fbb1f06f9c57aabe8e07035664435d9561554ac31283b659b0309",
+      "expected_sha256": "92273e8500d24bf48353ec1492155c4ef9771b5b75155592189caffd0311c4c0",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/agent/engine/web-search.ts",
+      "operation": "replace",
+      "baseline_sha256": "0c060773596d40a204e73410c3f69b68400182a8e929559eea8c9313b880d0c2",
+      "expected_sha256": "fc2d7f0cc43cb75b60462996e2a77f986529075ae890847cc9daae24a0b9444c",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
