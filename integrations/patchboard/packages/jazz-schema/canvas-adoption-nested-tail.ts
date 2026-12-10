@@ -399,46 +399,62 @@ const validSheetContent=(payload:Payload,leaf:boolean)=>{
   const markdown=object(body).markdown
   return typeof markdown==="string"&&(!leaf||markdown.length<=16000&&!pageDirective.test(markdown))
 }
-const sheetSubpageInvalid=():never=>{throw new Error("Only an unchanged asset-free root Sheet and one existing direct leaf Sheet with body-only edits are supported by this reconciliation slice")}
+const sheetSubpageInvalid=():never=>{throw new Error("Only an unchanged asset-free Sheet chain with one or two existing descendants and body-only edits to its leaf is supported by this reconciliation slice")}
 
-/** Exact two-record initial admission and reconciliation contract. The root
- * (including its original page reference) is immutable at version 1. Only the
- * leaf's standalone Markdown body may change; all identity and metadata fields
- * are preserved. No alias rewriting, additions, reparent, or link admission.
+/** Exact two- or three-record initial admission and reconciliation contract.
+ * All ancestors (including their original page references) stay at version 1.
+ * Only the terminal leaf's standalone Markdown body may change. The original
+ * two-record wire shape, fingerprint and accepted operations stay unchanged.
+ * No alias rewriting, additions, reparent, branches, cycles or link admission.
  * Empty editor content is represented by absent content by nodeToNote.
- * This is a pure validator; callers fence the authoritative baseline with
- * receipt digests and compare all live rows inside the Jazz transaction. */
+ * Callers fence the authoritative baseline with receipt digests and compare
+ * all live rows inside the Jazz transaction. */
 export function sheetSubpageAdoptionTailIds(
   initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],boardId:string,
 ):string[]{
-  const pair=(rows:readonly Entry[])=>{
-    if(rows.length!==2)return sheetSubpageInvalid()
-    const roots=rows.filter(row=>!Object.hasOwn(row.payload,"sheetParentId"))
-    const leaves=rows.filter(row=>Object.hasOwn(row.payload,"sheetParentId"))
-    if(roots.length!==1||leaves.length!==1)return sheetSubpageInvalid()
-    const root=roots[0]!,leaf=leaves[0]!,rootId=root.payload.id,leafId=leaf.payload.id
-    if(typeof rootId!=="string"||!sheetId.test(rootId)||typeof leafId!=="string"||!sheetId.test(leafId)||
-      normalizedSheetId(rootId)===normalizedSheetId(leafId)||
-      root.payload.parentId!=null||Object.hasOwn(leaf.payload,"parentId")||leaf.payload.sheetParentId!==rootId)return sheetSubpageInvalid()
-    for(const row of [root,leaf]){
-      const p=row.payload,st=p.style
-      if(row.kind!=="node"||p.type!=="note"||p.graphUid!==boardId||
+  const count=initial.length
+  if((count!==2&&count!==3)||previous.length!==count||desired.length!==count)return sheetSubpageInvalid()
+  const chain=<T extends Entry>(rows:readonly T[]):T[]=>{
+    const ids=new Set<string>()
+    for(const row of rows){
+      const p=row.payload,id=p.id,st=p.style
+      if(typeof id!=="string"||!sheetId.test(id)||ids.has(normalizedSheetId(id))||
+        row.kind!=="node"||p.type!=="note"||p.graphUid!==boardId||
         !st||typeof st!=="object"||Array.isArray(st)||style(p).type!=="sheet"||
         !(style(p).groupIds===undefined||Array.isArray(style(p).groupIds)&&(style(p).groupIds as unknown[]).length===0)||
-        p.deletedAt!=null||hasAsset(p)||!validLabel(p)||!validSheetContent(p,row===leaf))return sheetSubpageInvalid()
+        p.deletedAt!=null||hasAsset(p)||!validLabel(p))return sheetSubpageInvalid()
+      ids.add(normalizedSheetId(id))
     }
-    return {root,leaf,rootId,leafId}
+    const roots=rows.filter(row=>!Object.hasOwn(row.payload,"sheetParentId"))
+    if(roots.length!==1||roots[0]!.payload.parentId!=null)return sheetSubpageInvalid()
+    const ordered:T[]=[roots[0]!]
+    const remaining=rows.filter(row=>row!==roots[0])
+    while(remaining.length){
+      const parent=ordered[ordered.length-1]!
+      const children=remaining.filter(row=>row.payload.sheetParentId===parent.payload.id)
+      if(children.length!==1||Object.hasOwn(children[0]!.payload,"parentId"))return sheetSubpageInvalid()
+      const child=children[0]!
+      ordered.push(child)
+      remaining.splice(remaining.indexOf(child),1)
+    }
+    if(!ordered.every((row,index)=>validSheetContent(row.payload,index===count-1)))return sheetSubpageInvalid()
+    return ordered
   }
-  const first=pair(initial),base=pair(previous),next=pair(desired)
-  if([base,next].some(p=>p.rootId!==first.rootId||p.leafId!==first.leafId))return sheetSubpageInvalid()
-  const root=previous.find(row=>row.payload.id===first.rootId)!
-  const leaf=previous.find(row=>row.payload.id===first.leafId)!
-  if(root.version!==1||root.payload.version!==1||
-    !Number.isSafeInteger(leaf.version)||leaf.version<1||leaf.version>=Number.MAX_SAFE_INTEGER||leaf.payload.version!==leaf.version||
-    stable(normalize(base.root.payload))!==stable(normalize(first.root.payload))||
-    stable(normalize(next.root.payload))!==stable(normalize(first.root.payload))||
-    stable(stripBody(base.leaf.payload))!==stable(stripBody(first.leaf.payload))||
-    stable(stripBody(next.leaf.payload))!==stable(stripBody(first.leaf.payload))||
-    leaf.version===1&&stable(normalize(base.leaf.payload))!==stable(normalize(first.leaf.payload)))return sheetSubpageInvalid()
-  return stable(normalize(next.leaf.payload))===stable(normalize(base.leaf.payload))?[]:[first.leafId]
+  const first=chain(initial),base=chain(previous),next=chain(desired)
+  for(let i=0;i<count;i++){
+    const original=first[i]!,old=base[i]!,updated=next[i]!
+    if(old.payload.id!==original.payload.id||updated.payload.id!==original.payload.id)return sheetSubpageInvalid()
+    if(i<count-1){
+      if(old.version!==1||old.payload.version!==1||
+        stable(normalize(old.payload))!==stable(normalize(original.payload))||
+        stable(normalize(updated.payload))!==stable(normalize(original.payload)))return sheetSubpageInvalid()
+    }else{
+      if(!Number.isSafeInteger(old.version)||old.version<1||old.version>=Number.MAX_SAFE_INTEGER||old.payload.version!==old.version||
+        stable(stripBody(old.payload))!==stable(stripBody(original.payload))||
+        stable(stripBody(updated.payload))!==stable(stripBody(original.payload))||
+        old.version===1&&stable(normalize(old.payload))!==stable(normalize(original.payload)))return sheetSubpageInvalid()
+    }
+  }
+  const leaf=first[count-1]!,old=base[count-1]!,updated=next[count-1]!
+  return stable(normalize(updated.payload))===stable(normalize(old.payload))?[]:[String(leaf.payload.id)]
 }

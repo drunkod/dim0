@@ -88,7 +88,7 @@ export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInpu
     const receipt=await tx.one(app.boardAdoptionReceipts.where({id:boardId}));
     if(!receipt||receipt.boardId!==boardId||receipt.actorId!==actorId||receipt.requestId!==requestId||
       receipt.capturedSeq!==capturedSeq||receipt.fingerprint!==prepared.fingerprint||
-      sheetCapture&&(receipt.entityCount!==2||board.title!==prepared.title))throw new CanvasConflict();
+      sheetCapture&&(receipt.entityCount!==prepared.entities.length||board.title!==prepared.title))throw new CanvasConflict();
     await assertCapturedDocumentRows(tx,boardId,prepared.documents);
     if(folderPdf||sheetCapture){
       const rows=(await tx.all(app.canvasEntities.where({boardId,deleted:false}))).map(projectCanvasEntity);
@@ -102,6 +102,13 @@ export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInpu
           if(!latest||latest.capturedSeq!==tail.capturedSeq||latest.snapshotHash!==tail.snapshotHash)throw new CanvasConflict();
           expectedHash=latest.snapshotHash;
         }else if(latest)throw new CanvasConflict();
+      }
+      if(sheetCapture){
+        // Recheck the exact two- or three-record hierarchy against the receipt
+        // inside the same read transaction, including both immutable ancestors.
+        if(actual.length!==prepared.entities.length)throw new CanvasConflict();
+        try{sheetSubpageAdoptionTailIds(prepared.entities,actual,actual,boardId);}
+        catch{throw new CanvasConflict();}
       }
       if(snapshotDigest(actual)!==expectedHash)throw new CanvasConflict();
     }
@@ -199,7 +206,7 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
       if(!adoption||adoption.boardId!==boardId||adoption.actorId!==actorId||adoption.requestId!==initialRequestId||adoption.capturedSeq!==initialSeq||adoption.fingerprint!==initial.fingerprint)throw new CanvasConflict();
       const prior=await tx.one(app.canvasBatchReceipts.where({id:receiptId}));
       if(prior)return replay(prior);
-      if(hasSheetSubpageCapture(initial.entities)&&board.title!==initial.title)throw new CanvasConflict();
+      if(hasSheetSubpageCapture(initial.entities)&&(adoption.entityCount!==initial.entities.length||board.title!==initial.title))throw new CanvasConflict();
       if(initial.transcript)await assertAdoptedAssistantTranscript(tx,actorId,boardId,initial.transcript);
       if(assetBearing){
         await assertCapturedDocumentRows(tx,boardId,initial.documents);
