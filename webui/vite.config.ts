@@ -6,6 +6,9 @@ import react from '@vitejs/plugin-react-swc'
 import { visualizer } from "rollup-plugin-visualizer"
 import { VitePWA } from "vite-plugin-pwa"
 
+// Workbox serializes these callbacks into the service worker; this declaration is type-only.
+declare const self: { readonly location: { readonly origin: string } }
+
 const packageJson = JSON.parse(
   readFileSync(path.resolve(__dirname, "./package.json"), "utf8")
 ) as { version?: string }
