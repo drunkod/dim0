@@ -1,0 +1,8 @@
+# Wave 132 exact implementation packet 10
+Pinned base: d74c25f974416693ac2dad7d3ee83157ec876cc1. Issue: https://github.com/drunkod/dim0/issues/112
+Contract and acceptance: Read-only actual directory and process-handle metadata audit of three largest cleanup candidates. All worktrees clean and main-reachable; generated dirs untracked and ignored with tracked unchanged lockfiles. Open file handles observed under all three worktrees, so no deletion or claim of verified inactivity; preserve active install. Report observed counts and estimated size, no credential contents.
+Source documentation/examples: https://github.com/drunkod/dim0/blob/d74c25f9/docs/migration/wave131/disk-triage.md; live metadata-only Git, du and lsof review
+The architect authored the complete final bytes and hashes in manifest.json. The current directory is an empty non-Git isolated output tree with parent directories already created centrally. You are only a typewriter; no architecture, research, editing, interpretation or independent changes. Execute exactly these literal copy commands from your output directory:
+cp /Users/test/work/wave132-linked-board-adoption/worker-10/expected/docs/migration/wave132/cleanup-review.json docs/migration/wave132/cleanup-review.json
+cp /Users/test/work/wave132-linked-board-adoption/worker-10/expected/docs/migration/wave132/cleanup-review.md docs/migration/wave132/cleanup-review.md
+Then stop. Do not run any other command, tests, builds, dependencies, git, or agents; do not modify input artifacts or central checkout. If a copy fails, report the exact error and stop. All verification, tests, integration and publication are the architect's responsibility.
