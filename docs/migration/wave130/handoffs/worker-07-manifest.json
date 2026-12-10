@@ -1,0 +1,14 @@
+{
+  "task_id": "wave130-07",
+  "base_revision": "a6211beef3443a272503334893272a3f5786d909",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave130-sibling-sheet-stale.test.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "ad378a98436d97ed3a0cbfd8ad02421845b93efa05c6c0a8ad6e6ba0a012b31e",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

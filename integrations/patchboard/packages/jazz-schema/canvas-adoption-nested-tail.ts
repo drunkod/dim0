@@ -399,13 +399,15 @@ const validSheetContent=(payload:Payload,leaf:boolean)=>{
   const markdown=object(body).markdown
   return typeof markdown==="string"&&(!leaf||markdown.length<=16000&&!pageDirective.test(markdown))
 }
-const sheetSubpageInvalid=():never=>{throw new Error("Only an unchanged asset-free Sheet chain with one or two existing descendants and body-only edits to its leaf is supported by this reconciliation slice")}
+const sheetSubpageInvalid=():never=>{throw new Error("Only an unchanged asset-free Sheet chain or root with two direct leaf subpages and body-only edits to one leaf is supported by this reconciliation slice")}
 
 /** Exact two- or three-record initial admission and reconciliation contract.
- * All ancestors (including their original page references) stay at version 1.
- * Only the terminal leaf's standalone Markdown body may change. The original
- * two-record wire shape, fingerprint and accepted operations stay unchanged.
- * No alias rewriting, additions, reparent, branches, cycles or link admission.
+ * Admit a straight chain or one root with two direct leaf siblings.
+ * All ancestors (including original page references) stay at version 1.
+ * One leaf's standalone Markdown body may change; its acknowledged version
+ * permanently identifies the participant, even after restoring its old body.
+ * Existing straight-chain wire bytes, fingerprints and accepted operations
+ * stay unchanged. No aliases, additions, reparent, other branches or cycles.
  * Empty editor content is represented by absent content by nodeToNote.
  * Callers fence the authoritative baseline with receipt digests and compare
  * all live rows inside the Jazz transaction. */
@@ -429,6 +431,14 @@ export function sheetSubpageAdoptionTailIds(
     if(roots.length!==1||roots[0]!.payload.parentId!=null)return sheetSubpageInvalid()
     const ordered:T[]=[roots[0]!]
     const remaining=rows.filter(row=>row!==roots[0])
+    // Canonical traversal order only for validation; never reorder the actual
+    // frozen request. Siblings must both point to the exact original root.
+    if(count===3&&remaining.every(row=>row.payload.sheetParentId===roots[0]!.payload.id)){
+      if(remaining.some(row=>Object.hasOwn(row.payload,"parentId")||!validSheetContent(row.payload,true))||
+        !validSheetContent(roots[0]!.payload,false))return sheetSubpageInvalid()
+      remaining.sort((a,b)=>String(a.payload.id)<String(b.payload.id)?-1:1)
+      return [...ordered,...remaining]
+    }
     while(remaining.length){
       const parent=ordered[ordered.length-1]!
       const children=remaining.filter(row=>row.payload.sheetParentId===parent.payload.id)
@@ -441,10 +451,12 @@ export function sheetSubpageAdoptionTailIds(
     return ordered
   }
   const first=chain(initial),base=chain(previous),next=chain(desired)
+  const participants=new Set<string>(),changedIds:string[]=[]
   for(let i=0;i<count;i++){
     const original=first[i]!,old=base[i]!,updated=next[i]!
     if(old.payload.id!==original.payload.id||updated.payload.id!==original.payload.id)return sheetSubpageInvalid()
-    if(i<count-1){
+    const isLeaf=!first.some(row=>row.payload.sheetParentId===original.payload.id)
+    if(!isLeaf){
       if(old.version!==1||old.payload.version!==1||
         stable(normalize(old.payload))!==stable(normalize(original.payload))||
         stable(normalize(updated.payload))!==stable(normalize(original.payload)))return sheetSubpageInvalid()
@@ -453,8 +465,12 @@ export function sheetSubpageAdoptionTailIds(
         stable(stripBody(old.payload))!==stable(stripBody(original.payload))||
         stable(stripBody(updated.payload))!==stable(stripBody(original.payload))||
         old.version===1&&stable(normalize(old.payload))!==stable(normalize(original.payload)))return sheetSubpageInvalid()
+      const id=String(original.payload.id)
+      const changed=stable(normalize(updated.payload))!==stable(normalize(old.payload))
+      if(changed)changedIds.push(id)
+      if(old.version>1||changed)participants.add(id)
+      if(participants.size>1)return sheetSubpageInvalid()
     }
   }
-  const leaf=first[count-1]!,old=base[count-1]!,updated=next[count-1]!
-  return stable(normalize(updated.payload))===stable(normalize(old.payload))?[]:[String(leaf.payload.id)]
+  return changedIds
 }

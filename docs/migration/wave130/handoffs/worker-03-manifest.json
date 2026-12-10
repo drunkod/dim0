@@ -1,0 +1,14 @@
+{
+  "task_id": "wave130-03",
+  "base_revision": "a6211beef3443a272503334893272a3f5786d909",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/web/test/helpers/wave130-sibling-sheet-entry.mjs",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "692c41f3e237664e7329e04ae881f975c41d2cdd391a6ff9bf5fe388a2126663",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}

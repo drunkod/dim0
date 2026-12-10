@@ -1,0 +1,14 @@
+{
+  "task_id": "wave130-02",
+  "base_revision": "a6211beef3443a272503334893272a3f5786d909",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-sibling-sheet.test.ts",
+      "operation": "create",
+      "baseline_sha256": null,
+      "expected_sha256": "72c3895bd79d68fcd83ce848090317948208f4963d4b068f9f69df0a8e586176",
+      "mode": "0644"
+    }
+  ],
+  "deletions": []
+}
