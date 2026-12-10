@@ -1,0 +1,93 @@
+{
+  "main": "4331c9e93ddad89e992deef86b1de26ae8578896",
+  "active_checkout": "dim0-wave93-recovery",
+  "lsof_exit": 0,
+  "candidates": [
+    {
+      "worktree": "dim0-105-106-jazz-local-workspace",
+      "head": "c263136283643d7b6a2a4afa1362a22d58ef2a2f",
+      "directory": "webui/node_modules",
+      "prior_reported_kib": 1334436,
+      "prior_offline_materialization_passed": false,
+      "current_inactivity_and_identity_checks_passed": true,
+      "checks": {
+        "exact_head": true,
+        "clean": true,
+        "main_reachable": true,
+        "visible_open_paths": 0,
+        "ignored": true,
+        "tracked_dependency_files": 0,
+        "directory_exists": true,
+        "lock_matches_head": true,
+        "same_verified_lock_hash": true
+      },
+      "runtime_rebuild_verified": false,
+      "removed": false
+    },
+    {
+      "worktree": "dim0-105-106-jazz-local-workspace",
+      "head": "c263136283643d7b6a2a4afa1362a22d58ef2a2f",
+      "directory": "integrations/patchboard/node_modules",
+      "prior_reported_kib": 612212,
+      "prior_offline_materialization_passed": true,
+      "current_inactivity_and_identity_checks_passed": true,
+      "checks": {
+        "exact_head": true,
+        "clean": true,
+        "main_reachable": true,
+        "visible_open_paths": 0,
+        "ignored": true,
+        "tracked_dependency_files": 0,
+        "directory_exists": true,
+        "lock_matches_head": true,
+        "same_verified_lock_hash": true
+      },
+      "runtime_rebuild_verified": false,
+      "removed": false
+    },
+    {
+      "worktree": "dim0-wave50-global",
+      "head": "e40f6f1c71776654aa847c514f3e3a3d82390e5e",
+      "directory": "integrations/patchboard/node_modules",
+      "prior_reported_kib": 612212,
+      "prior_offline_materialization_passed": true,
+      "current_inactivity_and_identity_checks_passed": true,
+      "checks": {
+        "exact_head": true,
+        "clean": true,
+        "main_reachable": true,
+        "visible_open_paths": 0,
+        "ignored": true,
+        "tracked_dependency_files": 0,
+        "directory_exists": true,
+        "lock_matches_head": true,
+        "same_verified_lock_hash": true
+      },
+      "runtime_rebuild_verified": false,
+      "removed": false
+    },
+    {
+      "worktree": "integration",
+      "head": "af9c72837fc18abc67b3f75dc663c66aa23f55e3",
+      "directory": "integrations/patchboard/node_modules",
+      "prior_reported_kib": 681032,
+      "prior_offline_materialization_passed": true,
+      "current_inactivity_and_identity_checks_passed": true,
+      "checks": {
+        "exact_head": true,
+        "clean": true,
+        "main_reachable": true,
+        "visible_open_paths": 0,
+        "ignored": true,
+        "tracked_dependency_files": 0,
+        "directory_exists": true,
+        "lock_matches_head": true,
+        "same_verified_lock_hash": true
+      },
+      "runtime_rebuild_verified": false,
+      "removed": false
+    }
+  ],
+  "removed_original_directories": [],
+  "free_bytes": 6530842624
+}

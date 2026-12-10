@@ -1,0 +1,140 @@
+{
+  "base": "93bf907d63afc3a1f4939a7fd9473aa599e680e3",
+  "tested_source_tree": "e2f9ba9377671cf20d69d2418336c8cef22ed438",
+  "workers": {
+    "initial_slots": 10,
+    "initial_accepted": 8,
+    "retry_attempts": 2,
+    "accepted_retries": 2,
+    "accepted_corrections": 2,
+    "rejected": 2,
+    "accepted": 12,
+    "verified_unique_files": 14
+  },
+  "frontend": {
+    "passed": 188,
+    "failed": 0,
+    "files": 30,
+    "corrected_fixture_retest_passed": 23,
+    "corrected_fixture_retest_files": 2,
+    "full_final_suite_rerun": false
+  },
+  "server": {
+    "initial_passed": 134,
+    "initial_failed": 1,
+    "corrected_fixture_retest_passed": 1,
+    "distinct_cases_qualified": 135,
+    "remaining_failures": 0,
+    "full_final_suite_rerun": false,
+    "stale_two_note_rejections": 7,
+    "both_initial_note_versions": 2,
+    "both_restored_versions": 4,
+    "participant_set_fixed": true
+  },
+  "typechecks": {
+    "application_final": 0,
+    "server": 0
+  },
+  "lint_exit": 0,
+  "browser": {
+    "attempts": 1,
+    "exit": 0,
+    "board_id": "befb6a14-9d29-4b23-b1d7-c6348c9f8500",
+    "folder_id": "33d710dd0cd34a46b5e9ea8b303d1623",
+    "edited_ids": [
+      "4620835b510f4a52b4b7ed4336615f42",
+      "89b351d2052947a0b105c1fcc7dbd581"
+    ],
+    "edited_versions": [
+      2,
+      2
+    ],
+    "unchanged_ids": [
+      "33d710dd0cd34a46b5e9ea8b303d1623",
+      "eddfd5bb8e6443c39ca4311a5cf19a79",
+      "7336658f089c4695b3c6e58cb0550e40",
+      "ba50de35d4a6424aa4420f96092f7403"
+    ],
+    "unchanged_versions": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "original_ids": [
+      "33d710dd0cd34a46b5e9ea8b303d1623",
+      "4620835b510f4a52b4b7ed4336615f42",
+      "eddfd5bb8e6443c39ca4311a5cf19a79",
+      "89b351d2052947a0b105c1fcc7dbd581",
+      "7336658f089c4695b3c6e58cb0550e40",
+      "ba50de35d4a6424aa4420f96092f7403"
+    ],
+    "endpoints": [
+      [
+        "4620835b510f4a52b4b7ed4336615f42",
+        "89b351d2052947a0b105c1fcc7dbd581"
+      ],
+      [
+        "89b351d2052947a0b105c1fcc7dbd581",
+        "7336658f089c4695b3c6e58cb0550e40"
+      ]
+    ],
+    "initial_requests": 3,
+    "tail_requests": 2,
+    "verification_requests": 1,
+    "cold_restarts": 2,
+    "exact_replay": true,
+    "same_board_restored": true,
+    "same_folder_restored": true,
+    "active_child_restored": true,
+    "denied_before_share": true,
+    "read_only_all_three_notes": true,
+    "independent_mcp_exact_all_six": true,
+    "independent_viewer_reload": true,
+    "unexpected_legacy": 0
+  },
+  "release": {
+    "main": "4331c9e93ddad89e992deef86b1de26ae8578896",
+    "246": {
+      "head": "99434f40cffc1c8677c36b1bf4eb376fa8b11ade",
+      "passed": 71,
+      "total": 72,
+      "attempt": 2,
+      "status": "queued",
+      "policy_changed": false
+    },
+    "247": {
+      "head": "060265764e1397a5cea86f07cb9276b04602eec5",
+      "passed": 72,
+      "total": 72,
+      "base_246": true,
+      "post_retarget_qualified": false
+    },
+    "verified_dependency_order": [
+      246,
+      247,
+      248,
+      249,
+      250,
+      251,
+      252,
+      253,
+      254,
+      255,
+      256,
+      257,
+      258,
+      259
+    ]
+  },
+  "disk": {
+    "reviewed_candidates": 4,
+    "prior_offline_materialization_and_current_inactivity": 3,
+    "estimated_candidate_gib": 1.82,
+    "removed_original_directories": []
+  },
+  "112": {
+    "two_note_linked_tail_qualified": true,
+    "closed": false
+  }
+}

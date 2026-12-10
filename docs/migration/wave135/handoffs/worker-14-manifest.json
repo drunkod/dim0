@@ -1,0 +1,22 @@
+{
+  "task_id": "wave135-14",
+  "base_revision": "93bf907d63afc3a1f4939a7fd9473aa599e680e3",
+  "files": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave135-linked-two-note-verifier.test.mjs",
+      "operation": "replace",
+      "baseline_sha256": "aad2ebe5b481a2d7c2659a36c6ba6d7bd8b4001262f1f28384a778b9984c49c5",
+      "expected_sha256": "26a1f1f0b4950642c629d0f56125e9147add787c01a055334cf9c9b4b6840da2",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "integrations/patchboard/apps/server/test/wave135-linked-two-note-verifier.test.mjs",
+      "sha256": "aad2ebe5b481a2d7c2659a36c6ba6d7bd8b4001262f1f28384a778b9984c49c5",
+      "mode": "0644",
+      "origin": "verified worker-11 output at pinned base 93bf907d63afc3a1f4939a7fd9473aa599e680e3"
+    }
+  ]
+}

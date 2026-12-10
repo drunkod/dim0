@@ -148,6 +148,7 @@ import {wave124FolderPdfTextProof} from "./helpers/wave124-folder-pdf-text-proof
 import {wave124OfflineSheetPageProof} from "./helpers/wave124-offline-sheet-page-proof.mjs";
 import {wave125OfflineSheetPageProof} from "./helpers/wave125-offline-sheet-page-proof.mjs";
 import {wave125FolderPdfTextProof} from "./helpers/wave125-folder-pdf-text-proof.mjs";
+import {wave135LinkedTwoNoteAdoptionProof} from "./helpers/wave135-linked-two-note-adoption-proof.mjs";
 import {wave134MultiConnectorAdoptionProof} from "./helpers/wave134-multi-connector-adoption-proof.mjs";
 import {wave133LinkedFolderAdoptionProof} from "./helpers/wave133-linked-folder-adoption-proof.mjs";
 import {wave132LinkedBoardAdoptionProof} from "./helpers/wave132-linked-board-adoption-proof.mjs";
@@ -244,6 +245,7 @@ const wave98=wave98Triple||wave98Code;
 const wave120=process.argv.includes("--wave120-local-fetch-transcript-batch");
 const wave121=process.argv.includes("--wave121-local-code-folder-pdf");
 const wave123=process.argv.includes("--wave123-browser-qualification");
+const wave135=process.argv.includes("--wave135-linked-two-note-adoption");
 const wave134=process.argv.includes("--wave134-multi-connector-adoption");
 const wave133=process.argv.includes("--wave133-linked-folder-adoption");
 const wave132=process.argv.includes("--wave132-linked-board-adoption");
@@ -255,7 +257,7 @@ const wave127=process.argv.includes("--wave127-atomic-sheet");
 const wave126=process.argv.includes("--wave126-multi-pdf-nested-sheet");
 const wave125=process.argv.includes("--wave125-sheet-recovery-two-note-pdf");
 const wave124=process.argv.includes("--wave124-folder-pdf-text-sheet-page");
-const wave119=wave134||wave133||wave132||wave131||wave130||wave129||wave128||wave127||wave126||wave125||wave124||wave123||wave121||wave120||process.argv.includes("--wave119-two-conversation-adoption");
+const wave119=wave135||wave134||wave133||wave132||wave131||wave130||wave129||wave128||wave127||wave126||wave125||wave124||wave123||wave121||wave120||process.argv.includes("--wave119-two-conversation-adoption");
 const wave118=wave119||process.argv.includes("--wave118-private-transcript-adoption");
 const wave117=wave118||process.argv.includes("--wave117-paged-pdf-adoption");
 const wave116=process.argv.includes("--wave116-local-pdf-folder-pair");
@@ -342,7 +344,7 @@ const hostname=typedAssistant?"localhost":"dim0-persistent.localhost",origin=(ty
 let legacyPort=await freePort();while([uiPort,backendPort,tlsPort].includes(legacyPort))legacyPort=await freePort();
 const legacyOrigin="http://127.0.0.1:"+legacyPort;
 const audit=wave110Audit||wave111||wave113||wave114||wave115||wave116||wave117?legacyAuthorityAudit({origin,legacyOrigin,phase:()=>stage,
-  ...(wave134||wave133||wave132||wave131||wave130||wave129||wave128?{requiredRoutes:["POST boards","GET boards","GET canvas"]}:wave127?{requiredRoutes:["POST boards","GET boards","GET canvas","POST canvas/patch","POST canvas/create-sheet-child"]}:(wave126||wave125||wave124)?{requiredRoutes:["POST boards","GET boards","GET canvas","POST canvas/patch","POST canvas/create-sheet-child","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads"]}:wave123?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-web","POST assistant-web","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads"]}:wave121?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-code","POST assistant-code","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads"]}:wave120?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-web","POST assistant-web","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads","POST assistant/threads"]}:wave117?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads","POST assistant/threads"]}:wave116?{requiredRoutes:["POST boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser","POST canvas/format","POST canvas/patch"]}:wave115?{requiredRoutes:["POST boards","GET canvas","GET assistant-web","POST assistant-web"]}:wave114?{requiredRoutes:["POST boards","GET canvas","POST canvas/format","POST canvas/patch"]}:wave113?{requiredRoutes:["POST boards","GET canvas","POST assistant/threads","GET assistant/threads","GET assistant-code","POST assistant-code"]}:wave111?{requiredRoutes:["POST boards","GET canvas","GET document-parser","POST document-parser","POST canvas/write-document","POST canvas/doc-search","POST canvas/delete","POST assistant/threads","GET assistant/threads","POST canvas/format","POST canvas/patch"]}:{})}):null;
+  ...(wave135||wave134||wave133||wave132||wave131||wave130||wave129||wave128?{requiredRoutes:["POST boards","GET boards","GET canvas"]}:wave127?{requiredRoutes:["POST boards","GET boards","GET canvas","POST canvas/patch","POST canvas/create-sheet-child"]}:(wave126||wave125||wave124)?{requiredRoutes:["POST boards","GET boards","GET canvas","POST canvas/patch","POST canvas/create-sheet-child","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads"]}:wave123?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-web","POST assistant-web","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads"]}:wave121?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-code","POST assistant-code","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads"]}:wave120?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-web","POST assistant-web","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads","POST assistant/threads"]}:wave117?{requiredRoutes:["POST boards","GET boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser","GET assistant/threads","POST assistant/threads"]}:wave116?{requiredRoutes:["POST boards","GET canvas","GET assistant-local-document-parser","POST assistant-local-document-parser","POST canvas/format","POST canvas/patch"]}:wave115?{requiredRoutes:["POST boards","GET canvas","GET assistant-web","POST assistant-web"]}:wave114?{requiredRoutes:["POST boards","GET canvas","POST canvas/format","POST canvas/patch"]}:wave113?{requiredRoutes:["POST boards","GET canvas","POST assistant/threads","GET assistant/threads","GET assistant-code","POST assistant-code"]}:wave111?{requiredRoutes:["POST boards","GET canvas","GET document-parser","POST document-parser","POST canvas/write-document","POST canvas/doc-search","POST canvas/delete","POST assistant/threads","GET assistant/threads","POST canvas/format","POST canvas/patch"]}:{})}):null;
 const host=new URL(origin).host,cert=join(root,"fixture-cert.pem"),key=join(root,"fixture-key.pem");
 execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN="+hostname,
   "-addext","subjectAltName=DNS:"+hostname,"-keyout",key,"-out",cert],{stdio:"ignore"});
@@ -434,7 +436,7 @@ function rawBackend(path,requestHost){
 async function startBackend(enabled=backendMode,sharing=sharingMode,mcp=mcpMode){
   backendMode=enabled;sharingMode=sharing;mcpMode=mcp;
   const profile={PATCHBOARD_PRIVATE_ROOT:storeRoot,PATCHBOARD_PERSISTENT_TEXT_CATALOG:enabled,PATCHBOARD_PERSISTENT_FILTERED_SHARING:sharing,PATCHBOARD_PERSISTENT_MCP_TABLE_CREATE:mcp,PATCHBOARD_PERSISTENT_NATIVE_ROW_EDITING:rowEditing&&enabled==="1"?"1":"0"};
-  backend=wave134||wave133||wave132||wave131||wave130||wave129||wave128||wave127
+  backend=wave135||wave134||wave133||wave132||wave131||wave130||wave129||wave128||wave127
     ?launch(process.execPath,["--import","tsx","src/private-demo.ts"],join(patchboard,"apps/server"),profile)
     :wave126
     ?launch(process.execPath,["--import","tsx","--import","./test/helpers/wave126-multi-pdf-ocr-preload.mjs","src/private-demo.ts"],join(patchboard,"apps/server"),{...profile,DIM0_WAVE126_MULTI_PDF_OCR_FIXTURE:"1",SASH_AI_LOCAL_MISTRAL_OCR:"1",SASH_AI_MISTRAL_OCR_KEY:"synthetic-wave116-server"})
@@ -1724,7 +1726,18 @@ try{
       stage="Wave60 three-child adoption";
       await localBoardAdoptionProof({owner:adopter,viewer,origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(adopter),nestedFolder:true,threeChildren:true});
     };
-    if(wave134){
+    if(wave135){
+      assert.ok(helium,"Wave135 requires installed Helium");
+      stage="Wave135 actual local linked two-note promotion";
+      await wave135LinkedTwoNoteAdoptionProof({owner,viewer:await account("Wave135 independent linked two-note Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});
+      stage="Wave135 strict authority audit";
+      const report=audit.report(),routes=report.transcriptCanonicalRequests;
+      assert.equal(routes["POST boards/adopt"],3);assert.equal(routes["POST boards/adopt/reconcile"],2);assert.equal(routes["POST boards/adopt/verify-capture"],1);
+      for(const path of ["POST assistant/threads","POST assistant/threads/mutate","POST boards/adopt/verify-documents"])assert.equal(routes[path],undefined);
+      for(const path of ["POST canvas/patch","POST assistant-web","POST assistant-code","POST assistant-local-document-parser"])assert.equal(report.canonicalBrowserRequests[path],undefined);
+      await save("wave135-authority-result",{...report,legacyCutoverPassed:report.unexpected.length===0});
+      audit.assertClean();console.log("WAVE135_AUTHORITY_PASS");
+    }else if(wave134){
       assert.ok(helium,"Wave134 requires installed Helium");
       stage="Wave134 actual local multi-connector folder promotion";
       await wave134MultiConnectorAdoptionProof({owner,viewer:await account("Wave134 independent multi-connector Viewer"),origin,api,authorize,connect,success,save,restartOwner:()=>restartOwnerProfile(owner)});

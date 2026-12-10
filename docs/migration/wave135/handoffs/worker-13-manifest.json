@@ -1,0 +1,35 @@
+{
+  "task_id": "wave135-13",
+  "base_revision": "93bf907d63afc3a1f4939a7fd9473aa599e680e3",
+  "files": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-linked-two-note-frozen.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "4d2bc7df5decde0a14a7d05eef305b176562aa6c5d2482ad2750b43242306063",
+      "expected_sha256": "04d9288bf4fe42abad52776655dca09b282b33741cd03e7e5f98b0d428b6dd28",
+      "mode": "0644"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-multi-connector-validator.test.ts",
+      "operation": "replace",
+      "baseline_sha256": "9aae7753919060854fe531c98643ef5bd36ae16c746d7843f17b52c89cc20381",
+      "expected_sha256": "f3758434f71e206de16fd9de96b149e368dd7e0fb64eb63aa0842f2c930c6215",
+      "mode": "0644"
+    }
+  ],
+  "deletions": [],
+  "authorized_input_inventory": [
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-linked-two-note-frozen.test.ts",
+      "sha256": "4d2bc7df5decde0a14a7d05eef305b176562aa6c5d2482ad2750b43242306063",
+      "mode": "0644",
+      "origin": "verified worker output at pinned base 93bf907d63afc3a1f4939a7fd9473aa599e680e3"
+    },
+    {
+      "path": "webui/src/features/board/jazz/jazz-adoption-multi-connector-validator.test.ts",
+      "sha256": "9aae7753919060854fe531c98643ef5bd36ae16c746d7843f17b52c89cc20381",
+      "mode": "0644",
+      "origin": "verified worker output at pinned base 93bf907d63afc3a1f4939a7fd9473aa599e680e3"
+    }
+  ]
+}
