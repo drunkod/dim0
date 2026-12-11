@@ -1,3 +1,4 @@
+import {portableDemoLocation} from "../../jazz/portable-mac-demo"
 import { GlobeIcon, CodeInterpreterIcon, BrowserSearchIcon } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import {
@@ -137,7 +138,7 @@ export const ToolConfirmDialog = () => {
           {/* "Allow once" gates the next call again; "Allow for this request"
               auto-approves further calls to this tool for the rest of the run. */}
           <Button variant="outline" onClick={() => resolve("once")}>Allow once</Button>
-          {!["delete_canvas_entity","delete_sheet_subtree","restore_latest_note_revision","create_table","write_document"].includes(pending.name) && <Button onClick={() => resolve("always")}>Allow for this request</Button>}
+          {!["delete_canvas_entity","delete_sheet_subtree","restore_latest_note_revision","create_table","write_document"].includes(pending.name) && !(portableDemoLocation()&&pending.name==="code_interpreter"&&['portable_pipeline("demo")','portable_pipeline("run")'].includes(asString(pending.args.code))) && <Button onClick={() => resolve("always")}>Allow for this request</Button>}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

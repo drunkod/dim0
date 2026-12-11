@@ -25,7 +25,7 @@ export function saveJazzCodeSettings(accountKey:string,settings:JazzCodeSettings
       autoAllow:settings.autoAllow,...(settings.rememberKey?{key:settings.key}:{})}))
   }catch{/* optional device preference */}
 }
-const codePath=(scope:Scope,kind:"capabilities"|"run")=>{
+const codePath=(scope:Scope,kind:"capabilities"|"run"|"authorize")=>{
   const params=new URLSearchParams(scope.boardId==="global"?{scope:"global",expected_account_id:scope.accountId}:{board_id:scope.boardId,expected_account_id:scope.accountId})
   if(scope.boardId==="global"){
     if(kind==="run"){
@@ -50,7 +50,7 @@ const responseSchema=z.object({status:z.enum(["success","error","timeout"]),stdo
 
 /** Reuses the original tool and response renderer. The native runAgent consent
  * gate is mandatory; managed -> BYOK fallback only for authoritative pre-run 429. */
-export function createJazzCodeTools(caps:JazzCodeCapabilities,settings:JazzCodeSettings,scope:Scope,verify:()=>Promise<void>,turn?:JazzServiceTurnContext):Tool[]{
+export function createJazzCodeTools(caps:JazzCodeCapabilities,settings:JazzCodeSettings,scope:Scope,verify:()=>Promise<void>,turn?:JazzServiceTurnContext,portableConsent?:()=>string|undefined):Tool[]{
   if(!jazzCodeAvailable(caps,settings)||(typeof navigator!=="undefined"&&!navigator.onLine))return []
   const key=caps.byok?settings.key.trim():""
   const post:CodePost=async body=>{
@@ -63,7 +63,7 @@ export function createJazzCodeTools(caps:JazzCodeCapabilities,settings:JazzCodeS
         await turn.verifyOrigin()
       }
       const response=await fetch(codePath(scope,"run"),{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-        headers:{"Content-Type":"application/json",...jazzServiceRunHeaders(turn,scope.accountId),...(withKey?{"X-Provider-Key":key}:{})},body:JSON.stringify(body)})
+        headers:{"Content-Type":"application/json",...jazzServiceRunHeaders(turn,scope.accountId),...(withKey?{"X-Provider-Key":key}:{}),...(portableConsent?{"X-Portable-Consent":portableConsent()??""}:{})},body:JSON.stringify(body)})
       await verify()
       if(turn)await turn.verifyOrigin()
       return response
@@ -81,6 +81,16 @@ export function createJazzCodeTools(caps:JazzCodeCapabilities,settings:JazzCodeS
     if(!ctx.confirmTool)return {error:"Confirmation is required before running code."}
     return tool.run(args,ctx)
   }}]
+}
+
+/** Request a short-lived, board/account/run-bound ticket only AFTER native Allow once. */
+export async function authorizePortableRun(scope:Scope,turn:JazzServiceTurnContext,args:Record<string,unknown>):Promise<string>{
+  await turn.verifyOrigin()
+  const response=await fetch(codePath(scope,"authorize"),{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",...jazzServiceRunHeaders(turn,scope.accountId)},body:JSON.stringify(args)})
+  if(!response.ok)throw Error("Fixed analyzer authorization failed ("+response.status+")")
+  const result=z.object({ticket:z.string().uuid()}).strict().parse(await response.json())
+  await turn.verifyOrigin()
+  return result.ticket
 }
 
 const localCodePath=(kind:"capabilities"|"run")=>"/patchboard-private/api/assistant-code/"+kind+"?scope=device-local"

@@ -54,7 +54,8 @@ import { JazzTradingAttachment } from "./jazz-trading-attachment"
 import { makeJazzTradingTool } from "./jazz-trading-tool"
 import { discoverTypedData, disabledTypedData, jazzTypedDataTools, parseAssistantViewLink, type TypedDataCapabilities } from "./typed-data-tools"
 import { useToolConfirm, resolveConfirmDecision } from "../engine/tool-confirm-store"
-import {createJazzCodeTools,disabledJazzCodeCapabilities,discoverJazzCodeCapabilities,emptyJazzCodeSettings,jazzCodeAvailable,loadJazzCodeSettings,saveJazzCodeSettings,type JazzCodeSettings} from "./jazz-code-services"
+import {portableDemoBoard,portableCommandClient} from "./portable-mac-demo"
+import {authorizePortableRun,createJazzCodeTools,disabledJazzCodeCapabilities,discoverJazzCodeCapabilities,emptyJazzCodeSettings,jazzCodeAvailable,loadJazzCodeSettings,saveJazzCodeSettings,type JazzCodeSettings} from "./jazz-code-services"
 import { registerJazzSelectionRunner, runJazzSelectionAction } from "./jazz-selection-actions"
 import { registerJazzTranslationUndo } from "@/features/board/jazz/jazz-translation-undo"
 import { isJazzThreadOriginSelected, jazzThreadMessagesFromWire, jazzThreadMessagesToWire, listJazzAssistantThreads, readScopedJazzThread, sendJournaledJazzCommand } from "./jazz-assistant-thread-api"
@@ -64,6 +65,7 @@ import { journalJazzCommand, listPendingJazzCommands, type PendingJazzCommand } 
 /** The island and expanded transcript share one scoped turn and one provider client. */
 export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const { t } = useCopy()
+  const portableBoard=portableDemoBoard(boardId)
   const navigate = useNavigate()
   const fullThread=useRouterState({select:state=>boardChatThreadFromPath(state.location.pathname,boardId)})
   const urlThread=useRouterState({select:state=>new URLSearchParams(state.location.searchStr).get("current_chat_id")})
@@ -383,7 +385,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     if(!fullReady)return
     const question = prompt.trim()
     const store = getCanvasStoreRef()
-    if (isObserving() || !historyReady || recoveringCommands.current || recoveryBlocked || !role || !store || !jazzModelAvailable(modelSettings,managedCaps) || !question || active.current || selectionBusy.current) return
+    if (isObserving() || !historyReady || recoveringCommands.current || recoveryBlocked || !role || !store || !(portableBoard?codeCaps.managed&&codeSettings.enabled:jazzModelAvailable(modelSettings,managedCaps)) || !question || active.current || selectionBusy.current) return
     const scope = useBoardAppStore.getState()
     const selection = useChatStore.getState().enableMessageBoardContextSelection ? store.getSelection().map(String) : []
     const initialConversation = account.current
@@ -435,14 +437,14 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       if (unresolvedCommand) throw new Error("A previous command needs reconciliation")
       const viewportImages = await captureJazzViewportImage(store, modelSettings.provider,
         modelSettings.models[modelSettings.provider]?.trim() ?? "",
-        modelSettings.managedModel===undefined && modelSettings.visionEnabled && isVisionBoardContextEnabled(), verifyAccount)
+        !portableBoard && modelSettings.managedModel===undefined && modelSettings.visionEnabled && isVisionBoardContextEnabled(), verifyAccount)
       checkScope()
       // Context compaction itself can call the model; the origin must be
       // durable before constructing its client, not just before runAgent.
       const submissionId=crypto.randomUUID()
-      const origin=modelSettings.managedModel!==undefined?await beginManagedTurnOrigin(conversation,submissionId,verifyAccount):undefined
+      const origin=!portableBoard&&modelSettings.managedModel!==undefined?await beginManagedTurnOrigin(conversation,submissionId,verifyAccount):undefined
       serviceTurn=createJazzServiceTurnContext(conversation,verifyAccount,origin?.runId)
-      const llm = resolveJazzModel(modelSettings,{scope:conversation,capabilities:managedCaps,verify:serviceTurn.verifyOrigin,runId:serviceTurn.runId})
+      const llm = portableBoard?portableCommandClient(question):resolveJazzModel(modelSettings,{scope:conversation,capabilities:managedCaps,verify:serviceTurn.verifyOrigin,runId:serviceTurn.runId})
       if (!llm) throw new Error("Model settings unavailable")
       const threadId=conversation.conversationId
       if(!threadId)throw new Error("Conversation unavailable")
@@ -504,8 +506,10 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       const currentCodeCaps=await discoverJazzCodeCapabilities(conversation)
       await verifyAccount()
       setCodeCaps(currentCodeCaps)
-      const tools = [...createJazzCodeTools(currentCodeCaps,codeSettings,conversation,verifyAccount,serviceTurn),...createJazzWebTools(currentWebCaps,webSettings,verifyAccount,conversation.accountId,serviceTurn),...jazzBoardTools(boardId, scope.rootId, writable, checkScope), ...memoryTools, makeJazzTradingTool(),
-        ...jazzTypedDataTools(boardId, capabilities, writable, checkScope, credential)].map(tool => ({
+      let portableConsent:string|undefined
+      const codeTools=createJazzCodeTools(currentCodeCaps,portableBoard?{...codeSettings,autoAllow:false,key:""}:codeSettings,conversation,verifyAccount,serviceTurn,portableBoard?()=>portableConsent:undefined)
+      const tools = (portableBoard?codeTools:[...codeTools,...createJazzWebTools(currentWebCaps,webSettings,verifyAccount,conversation.accountId,serviceTurn),...jazzBoardTools(boardId, scope.rootId, writable, checkScope), ...memoryTools, makeJazzTradingTool(),
+        ...jazzTypedDataTools(boardId, capabilities, writable, checkScope, credential)]).map(tool => ({
         ...tool, run: async (...args: Parameters<typeof tool.run>) => {
           await verifyAccount()
           return tool.run(...args)
@@ -514,7 +518,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       let answer = ""
       let toolArgs: unknown = {}
       await verifyAccount()
-      for await (const event of runAgent({ llm, tools, ctx: { store, boardId, rootId: scope.rootId, memory, confirmTool: request=>resolveConfirmDecision(request.name,name=>name==="code_interpreter"&&codeSettings.autoAllow,()=>useToolConfirm.getState().request(request)) },
+      for await (const event of runAgent({ llm, tools, ctx: { store, boardId, rootId: scope.rootId, memory, confirmTool: async request=>{if(!portableBoard)return resolveConfirmDecision(request.name,name=>name==="code_interpreter"&&codeSettings.autoAllow,()=>useToolConfirm.getState().request(request));if(request.name!=="code_interpreter"||!serviceTurn)return "deny";const decision=await useToolConfirm.getState().request(request);if(decision!=="once")return "deny";await verifyAccount();portableConsent=await authorizePortableRun(conversation,serviceTurn,request.args);return "once"} },
         history: turnContext.history, userMessage: turnContext.userMessage + (viewportImages?.length
           ? "\n\n<board_screenshot>The attached image is a screenshot of the user's current board — read-only context showing what they've drawn or arranged. It is NOT a task to reproduce or redraw; use it to understand and answer.</board_screenshot>"
           : ""), ...(viewportImages?.length ? { images:viewportImages } : {}), maxTurns: 8,
@@ -538,7 +542,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       await persist()
       if (isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setNotice(answer ? "" : "Turn ended without a final answer")
       if(origin&&answer.trim())await completeManagedTurnOrigin(origin,verifyAccount)
-      if(writable && answer)await maybeAutoLabelJazzBoard(boardId,[...repoMessages,user,assistant],llm,verifyAccount)
+      if(!portableBoard && writable && answer)await maybeAutoLabelJazzBoard(boardId,[...repoMessages,user,assistant],llm,verifyAccount)
     } catch (error) {
       if (alive.current && generation.current===turnGeneration && isJazzThreadOriginSelected(conversation.conversationId,selectedThreadRef.current)) setNotice(jazzManagedFailureNotice(error)??"Turn interrupted. Reload to reconcile a saved conversation command before retrying.")
     } finally {
@@ -551,9 +555,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     }
   }
 
-  const ready = historyReady && !!role && jazzModelAvailable(modelSettings,managedCaps)
+  const ready = historyReady && !!role && (portableBoard?codeCaps.managed&&codeSettings.enabled:jazzModelAvailable(modelSettings,managedCaps))
   useEffect(() => registerJazzSelectionRunner({
-    boardId, available: !observing && ready && canEdit && role !== "viewer" && !pending && !transforming && !activeSurface,
+    boardId, available: !portableBoard && !observing && ready && canEdit && role !== "viewer" && !pending && !transforming && !activeSurface,
     run: async input => {
       const conversation = account.current
       const store = getCanvasStoreRef()
@@ -956,11 +960,11 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
               {!webCaps.preview&&<p className="text-sm text-muted-foreground">{t("URL preview provider is not configured.")}</p>}
             </>}
             {settingsSection==="code"&&<><h2 className="font-semibold">{t("Code interpreter")}</h2>
-              <p className="text-sm text-muted-foreground">{t("Runs in an isolated Daytona sandbox.")}</p>
-              {!codeCaps.byok&&<p className="text-sm text-muted-foreground">{t("Code interpreter provider is not configured.")}</p>}
-              <label className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady||pending||!codeCaps.byok}
+              {portableBoard?<p className="text-sm text-muted-foreground">Portable Pipeline 0.1: fixed macOS sandbox, Demo and Prepared only. No external model or provider keys.</p>:<p className="text-sm text-muted-foreground">{t("Runs in an isolated Daytona sandbox.")}</p>}
+              {!(portableBoard?codeCaps.managed:codeCaps.byok)&&<p className="text-sm text-muted-foreground">{t("Code interpreter provider is not configured.")}</p>}
+              <label className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady||pending||!(portableBoard?codeCaps.managed:codeCaps.byok)}
                 checked={codeSettings.enabled} onChange={e=>updateCodeSettings({...codeSettings,enabled:e.target.checked})}/>{t("Enable code interpreter")}</label>
-              <label className="grid gap-1">{t("Daytona API key")}
+              {!portableBoard&&<><label className="grid gap-1">{t("Daytona API key")}
                 <input type="password" autoComplete="off" maxLength={4096} disabled={!historyReady||pending}
                   className="rounded-lg border border-border bg-background px-2.5 py-2" value={codeSettings.key}
                   onChange={e=>updateCodeSettings({...codeSettings,key:e.target.value})}/>
@@ -970,7 +974,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
               <Button variant="outline" disabled={!historyReady||pending||!codeSettings.key} onClick={()=>updateCodeSettings({...codeSettings,key:"",rememberKey:false})}>{t("Forget Daytona key")}</Button>
               <label className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady||pending||!jazzCodeAvailable(codeCaps,codeSettings)}
                 checked={codeSettings.autoAllow} onChange={e=>updateCodeSettings({...codeSettings,autoAllow:e.target.checked})}/>{t("Always allow running code")}</label>
-              <p className="text-xs text-muted-foreground">{t("Only enable automatic approval if you understand the risk.")}</p>
+              <p className="text-xs text-muted-foreground">{t("Only enable automatic approval if you understand the risk.")}</p></>}
             </>}
             {settingsSection==="documents"&&<><h2 className="font-semibold">{t("Documents")}</h2>
               <p>{t("Markdown and text documents can be uploaded and searched on shared boards.")}</p>

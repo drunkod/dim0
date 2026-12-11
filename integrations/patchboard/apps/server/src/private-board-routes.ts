@@ -9,6 +9,7 @@ import { createSheetChildInput, createSheetChild } from "./canvas-sheet-child.ts
 import {createAssistantThread,listAssistantThreads,readAssistantThread,mutateAssistantThread,AssistantThreadConflict,AssistantThreadInvalid} from "./assistant-chat-threads.ts";
 import {listAssistantMemory,mutateAssistantMemory,memoryCommandSchema,AssistantMemoryConflict} from "./assistant-memory.ts";
 import {assistantCodeRequest} from "./assistant-code-route.ts";
+import {portableMacRoute,portableMacRequest} from "./portable-mac-interpreter.ts";
 import {localAssistantCodeRequest,type LocalCodeServices} from "./assistant-local-code-route.ts";
 import {assistantManagedModelRequest} from "./assistant-managed-model-route.ts";
 import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoptionImagesSchema,BoardAdoptionConflict} from "./board-adoption.ts";
@@ -348,6 +349,7 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     // No production inference port is bound until Jazz entitlement and metering are approved.
     if(pathname==="/patchboard-private/api/assistant-model/capabilities"||pathname==="/patchboard-private/api/assistant-model/complete")
       return await assistantManagedModelRequest(request,{subjectId:session.user.id,accountId},undefined,lease);
+    if(portableMacRoute(request))return await portableMacRequest(request,db,accountId);
     if(pathname==="/patchboard-private/api/assistant-code/capabilities"||pathname==="/patchboard-private/api/assistant-code/run"){
       if(url.searchParams.get("scope")==="device-local"){
         const subjectId=session.user.id;

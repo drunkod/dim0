@@ -1,4 +1,5 @@
 import type {ExternalMcpActivityTracker} from "./external-mcp-activity.ts";
+import {registerPrivateAnalyzerRead} from "./private-mcp-portable-analyzer.ts";
 import {registerPrivateCreateCanvasEntity,registerPrivateUpdateCanvasEntity} from "./private-mcp-canvas-writes.ts";
 import {JazzNodeQuotaReached} from "./jazz-document-quota.ts";
 import { deleteSheetSubtreeInput, deleteSheetSubtree, canvasSheetSubtreeIdentity } from "./canvas-sheet-subtree.ts";
@@ -151,6 +152,8 @@ async function executePrivateMcp(
   const canWrite = () => grantedScopes.has("board:write");
   const mcpServer = new McpServer({ name: "patchboard-private", version: "0.1.0" });
   const transport = new StreamableHTTPServerTransport({});
+  const analyzerConfig=privateAuthConfig();
+  registerPrivateAnalyzerRead(mcpServer,db,{boardId:grant.boardId,actorId,canRead,admitted:()=>admitted("board:read"),origin:analyzerConfig.origin,root:analyzerConfig.root});
 
   if (canRead()) mcpServer.registerTool("list_boards", {
     description: "List the single board approved in this OAuth grant.",
