@@ -272,6 +272,24 @@
       "update": "false",
       "delete": "false"
     },
+    "portableAnalyzerArtifacts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "portableAnalyzerChunks": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "portableAnalyzerRuns": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "proposals": {
       "read": "false",
       "insert": "false",

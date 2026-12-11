@@ -38,6 +38,9 @@ export async function deletePrivateBoard(db: Db, input: BoardDeletionInput, atte
     for(const row of await tx.all(app.boardMembers.where({boardId:input.boardId})))tx.delete(app.boardMembers,row.id);
     for(const row of await tx.all(app.boardInvites.where({boardId:input.boardId})))tx.delete(app.boardInvites,row.id);
     for(const row of await tx.all(app.appletStates.where({boardId:input.boardId})))tx.delete(app.appletStates,row.id);
+    for(const row of await tx.all(app.portableAnalyzerChunks.where({boardId:input.boardId})))tx.delete(app.portableAnalyzerChunks,row.id);
+    for(const row of await tx.all(app.portableAnalyzerArtifacts.where({boardId:input.boardId})))tx.delete(app.portableAnalyzerArtifacts,row.id);
+    for(const row of await tx.all(app.portableAnalyzerRuns.where({boardId:input.boardId})))tx.delete(app.portableAnalyzerRuns,row.id);
     for(const row of await tx.all(app.canvasAssetChunks.where({boardId:input.boardId})))tx.delete(app.canvasAssetChunks,row.id);
     for(const row of await tx.all(app.canvasAssets.where({boardId:input.boardId})))tx.delete(app.canvasAssets,row.id);
     for(const row of await tx.all(app.canvasDocumentTexts.where({boardId:input.boardId})))tx.delete(app.canvasDocumentTexts,row.id);

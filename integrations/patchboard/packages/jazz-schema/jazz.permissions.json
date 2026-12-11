@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "cc05a83d3836252791763de9a9399259551089041fd39ca6730ea100984d0238"
+    "sha256": "8f46a183fa0cf1474af9476e44f12c050126792bdd3cfec11a440194f0f7628f"
   },
   "tables": {
     "accountBillingStates": {
@@ -326,6 +326,24 @@
       "delete": "false"
     },
     "newsletterIssues": { "read": "false", "insert": "false", "update": "false", "delete": "false" },
+    "portableAnalyzerArtifacts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "portableAnalyzerChunks": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "portableAnalyzerRuns": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "proposals": {
       "read": {
         "anyOf": [

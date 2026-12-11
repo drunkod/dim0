@@ -295,6 +295,20 @@ export const schema = s.defineSchema({
   canvasAssetChunks: s.table({
     boardId:s.uuid(), assetId:s.uuid(), part:s.int(), data:s.string(),
   }, {board:s.rel("boards","boardId"),asset:s.rel("canvasAssets","assetId")}).indexOnly(["boardId","assetId","part"]),
+  // Private prototype analyzer results: server-only, independent of image assets.
+  portableAnalyzerRuns: s.table({
+    boardId:s.uuid(), actorId:s.uuid(), requestId:s.string(), executionId:s.uuid(),
+    mode:s.enum("demo","run"), status:s.enum("completed"), fingerprint:s.string(),
+    analyzerVersion:s.string(), analyzerSha256:s.string(), sourceCommit:s.string(),
+    preparedFixtureId:s.string().optional(), preparedVersion:s.int().optional(), preparedManifestSha256:s.string().optional(),
+  }, {board:s.rel("boards","boardId")}).indexOnly(["boardId","actorId","requestId"]),
+  portableAnalyzerArtifacts: s.table({
+    boardId:s.uuid(), runId:s.uuid(), filename:s.enum("impact.json","impact-report.html","impact-details.json"),
+    mime:s.enum("application/json","text/html"), sha256:s.string(), byteLength:s.int(), chunkCount:s.int(),
+  }, {board:s.rel("boards","boardId"),run:s.rel("portableAnalyzerRuns","runId")}).indexOnly(["boardId","runId"]),
+  portableAnalyzerChunks: s.table({
+    boardId:s.uuid(), artifactId:s.uuid(), part:s.int(), data:s.string(),
+  }, {board:s.rel("boards","boardId"),artifact:s.rel("portableAnalyzerArtifacts","artifactId")}).indexOnly(["boardId","artifactId","part"]),
   canvasDocumentTexts: s.table({
     boardId: s.uuid(), version: s.int(), pages: s.int(),
     chunks: s.json(), updatedBy: s.uuid(),
@@ -511,6 +525,9 @@ export const permissions = definePermissions({
   canvasPatchEvents: { read: false, insert: false, update: false, delete: false },
   canvasBatchReceipts: { read: false, insert: false, update: false, delete: false },
   canvasAssets: { read: false, insert: false, update: false, delete: false },
+  portableAnalyzerRuns: { read: false, insert: false, update: false, delete: false },
+  portableAnalyzerArtifacts: { read: false, insert: false, update: false, delete: false },
+  portableAnalyzerChunks: { read: false, insert: false, update: false, delete: false },
   canvasAssetChunks: { read: false, insert: false, update: false, delete: false },
   canvasDocumentTexts: { read: false, insert: false, update: false, delete: false },
   legacyCanvasNoteMigrations: { read: false, insert: false, update: false, delete: false },
