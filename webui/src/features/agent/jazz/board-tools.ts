@@ -345,18 +345,18 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name: "edit_note",
-      description: "Edit title, ordinary-note markdown body, or both atomically; validated applet_source must be the sole field. Read the current version and reuse the request ID for identical retries. Optional sheet_ancestry binds two exact parent-first Sheet ancestor IDs and versions for a nested leaf body-only edit.",
+      description: "Edit title, ordinary-note markdown body, or both atomically; validated applet_source or mini_app_source (existing legacy mini-app only) must be the sole field. Read the current version and reuse the request ID for identical retries. Optional sheet_ancestry binds two exact parent-first Sheet ancestor IDs and versions for a nested leaf body-only edit.",
       parameters: z.object({
         entity_id: entityId, expected_version: z.number().int().positive(),
         request_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
-        title: z.string().max(2000).optional(), markdown: z.string().max(16000).optional(), applet_source:z.string().max(16000).optional(),sheet_ancestry:jazzSheetPatchAncestrySchema.optional(),
-      }).strict().refine(args => args.sheet_ancestry!==undefined ? args.markdown!==undefined&&args.title===undefined&&args.applet_source===undefined : args.applet_source !== undefined
-        ? args.title === undefined && args.markdown === undefined
+        title: z.string().max(2000).optional(), markdown: z.string().max(16000).optional(), applet_source:z.string().max(16000).optional(),mini_app_source:z.string().max(16000).optional(),sheet_ancestry:jazzSheetPatchAncestrySchema.optional(),
+      }).strict().refine(args => args.sheet_ancestry!==undefined ? args.markdown!==undefined&&args.title===undefined&&args.applet_source===undefined&&args.mini_app_source===undefined : args.applet_source !== undefined||args.mini_app_source!==undefined
+        ? args.title === undefined && args.markdown === undefined && !(args.applet_source!==undefined&&args.mini_app_source!==undefined)
         : args.title !== undefined || args.markdown !== undefined,
-        "Supply title, markdown, both ordinary-note fields, or applet_source alone"),
-      run: async ({ entity_id, expected_version, request_id, title, markdown, applet_source,sheet_ancestry }) => {
+        "Supply title, markdown, both ordinary-note fields, or one source field alone"),
+      run: async ({ entity_id, expected_version, request_id, title, markdown, applet_source,mini_app_source,sheet_ancestry }) => {
         checkScope()
-        const patch = applet_source !== undefined ? {applet_source}
+        const patch = mini_app_source !== undefined ? {mini_app_source} : applet_source !== undefined ? {applet_source}
           : title !== undefined && markdown !== undefined ? {label_markdown:title,content_markdown:markdown}
           : title !== undefined ? {label_markdown:title} : {content_markdown:markdown!}
         return sheet_ancestry===undefined?patchJazzCanvasMarkdown(boardId, entity_id, expected_version, request_id,patch):patchJazzCanvasMarkdown(boardId,entity_id,expected_version,request_id,patch,undefined,sheet_ancestry)
