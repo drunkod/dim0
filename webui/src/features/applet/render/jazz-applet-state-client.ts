@@ -6,10 +6,12 @@ export type JazzAppletState = {
 
 export class JazzAppletStateError extends Error {
   readonly status: number;
-  constructor(status: number, readonly code?: "VERSION_CONFLICT") {
+  readonly code: "VERSION_CONFLICT" | undefined;
+  constructor(status: number, code?: "VERSION_CONFLICT") {
     super("Jazz applet state request failed with HTTP " + status);
     this.name = "JazzAppletStateError";
     this.status = status;
+    this.code = code;
   }
 }
 
