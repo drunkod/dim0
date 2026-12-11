@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {mkdtemp,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {createJazz,sqlite} from "jazz-tools/backend";
+import {app} from "@patchboard/jazz-schema";
+import permissions from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
+import {createTypedCanvasNote} from "../src/canvas-note-create.ts";
+import {createCanvasEntity,getCanvasEntity,CanvasConflict,CanvasInvalid,CanvasPermissionDenied} from "../src/canvas-entity-service.ts";
+import {CanvasMiniAppInvalid} from "../src/canvas-mini-app-source.ts";
+import {patchCanvasMarkdown,canvasPatchOperationIdentity,CanvasPatchRequestConflict,canvasFieldPatchSchema} from "../src/canvas-versioned-patch.ts";
+import {getSharedMiniAppState,saveSharedMiniAppState} from "../src/applet-state-service.ts";
+process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
+test("existing mini-app source patch preserves identity, runtime state and exact receipt across restart",async()=>{
+ const root=await mkdtemp(join(tmpdir(),"jazz-mini-app-source-"));
+ const open=()=>createJazz({app,permissions,store:sqlite({path:root}),authenticate:()=>null}).ready();
+ let jazz=await open(),db=jazz.db;
+ const boardId=randomUUID(),other=randomUUID(),owner=randomUUID(),editor=randomUUID(),viewer=randomUUID(),outsider=randomUUID(),id=randomUUID();
+ const initial="function Widget(){ return <div>Before</div> }",updated="function Widget(){ return <div>After</div> }";
+ try{
+  await db.insert(app.boards,{title:"Mini-app edit",ownerId:owner},{id:boardId}).wait({tier:"global"});
+  await db.insert(app.boards,{title:"Other board",ownerId:outsider},{id:other}).wait({tier:"global"});
+  for(const [userId,role] of [[editor,"editor"],[viewer,"viewer"]])await db.insert(app.boardMembers,{boardId,userId,role}).wait({tier:"global"});
+  const template=await createTypedCanvasNote(db,boardId,owner,{id:randomUUID(),title:"Fixture template",note_type:"sheet",markdown:"",x:0,y:0});
+  // Seed the already-existing legacy type using the existing fixture path.
+  const before=await createCanvasEntity(db,{boardId,actorId:owner,kind:"node",payload:{...template.payload,id,label:{markdown:"Existing legacy mini-app"},content:{markdown:initial},style:{...template.payload.style,type:"mini-app"}}});
+  const state=await saveSharedMiniAppState(db,{boardId,actorId:editor,noteId:id,expectedVersion:0,value:{count:7,tag:"preserved"}});
+  const command={boardId,actorId:editor,id,expectedVersion:before.version,requestId:randomUUID(),patch:{mini_app_source:updated}};
+  assert.equal(canvasPatchOperationIdentity(command).field,"content.markdown");
+  for(const patch of [{mini_app_source:updated,label_markdown:"mixed"},{mini_app_source:updated,applet_source:"<Widget/>"},{mini_app_source:updated,content_markdown:"mixed"}])assert.equal(canvasFieldPatchSchema.safeParse(patch).success,false);
+  for(const src of ["function Widget( {", "const SomethingElse=()=>null"])await assert.rejects(()=>patchCanvasMarkdown(db,{...command,patch:{mini_app_source:src}}),CanvasMiniAppInvalid);
+  await assert.rejects(()=>patchCanvasMarkdown(db,{...command,actorId:viewer}),CanvasPermissionDenied);
+  await assert.rejects(()=>patchCanvasMarkdown(db,{...command,actorId:outsider}),CanvasPermissionDenied);
+  await assert.rejects(()=>patchCanvasMarkdown(db,{...command,boardId:other,actorId:outsider}),CanvasPermissionDenied);
+  await assert.rejects(()=>patchCanvasMarkdown(db,{...command,patch:{content_markdown:updated}}),CanvasInvalid);
+  await assert.rejects(()=>patchCanvasMarkdown(db,{...command,patch:{applet_source:"<Widget/>"}}),CanvasInvalid);
+  await assert.rejects(()=>patchCanvasMarkdown(db,{...command,id:template.id}),CanvasInvalid);
+  assert.deepEqual(await getCanvasEntity(db,boardId,viewer,id),before);
+  const committed=await patchCanvasMarkdown(db,command);
+  assert.equal(committed.id,before.id);assert.equal(committed.version,before.version+1);
+  assert.deepEqual(committed.payload,{...before.payload,version:before.version+1,content:{...before.payload.content,markdown:updated}});
+  assert.deepEqual(await getSharedMiniAppState(db,boardId,viewer,id),state);
+  assert.deepEqual(await patchCanvasMarkdown(db,command),{...committed,replayed:true});
+  await assert.rejects(()=>patchCanvasMarkdown(db,{...command,requestId:randomUUID()}),CanvasConflict);
+  await assert.rejects(()=>patchCanvasMarkdown(db,{...command,patch:{mini_app_source:initial}}),CanvasPatchRequestConflict);
+  const receipts=await db.all(app.canvasPatchReceipts.where({boardId}));
+  assert.equal(receipts.filter(x=>x.requestId===command.requestId).length,1);
+  await jazz.close();jazz=await open();db=jazz.db;
+  const persisted=await getCanvasEntity(db,boardId,viewer,id);
+  assert.deepEqual(persisted.payload,committed.payload);
+  assert.deepEqual(await getSharedMiniAppState(db,boardId,viewer,id),state);
+  assert.deepEqual(await patchCanvasMarkdown(db,command),{...committed,replayed:true});
+  console.log("MINI_APP_SOURCE_CANONICAL_PASS");
+ }finally{await jazz.close();await rm(root,{recursive:true,force:true});}
+});

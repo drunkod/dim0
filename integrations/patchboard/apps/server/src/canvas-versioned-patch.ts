@@ -1,4 +1,5 @@
 import { assertAppletSource } from "./canvas-applet-source.ts";
+import {assertMiniAppSource} from "./canvas-mini-app-source.ts";
 /**
  * ACC-051 canvas-only, typed versioned mutation. Typed Teable record
  * parity is OUT OF SCOPE. Both private HTTP and MCP route to this command.
@@ -26,6 +27,7 @@ export const canvasFieldPatchSchema = z.union([
   z.object({content_markdown:z.string().max(16000)}).strict(),
   z.object({label_markdown:z.string().max(2000),content_markdown:z.string().max(16000)}).strict(),
   z.object({applet_source:z.string().max(16000)}).strict(),
+  z.object({mini_app_source:z.string().max(16000)}).strict(),
 ]);
 export type CanvasFieldPatch = Readonly<z.infer<typeof canvasFieldPatchSchema>>;
 const markdownNoteTypeSet = new Set<string>(markdownNoteTypes);
@@ -79,7 +81,7 @@ export function canvasPatchOperationIdentity(input:CanvasVersionedPatchInput){
     entityId:jazzCanvasStorageId(input.id),requestId:input.requestId,
     expectedVersion:input.expectedVersion,
     ...ids(input),fingerprint:fingerprint(input),
-    ...(("content_markdown" in input.patch || "applet_source" in input.patch) ? {field:"content.markdown" as const} : {}),
+    ...(("content_markdown" in input.patch || "applet_source" in input.patch || "mini_app_source" in input.patch) ? {field:"content.markdown" as const} : {}),
   };
 }
 
@@ -154,13 +156,15 @@ export async function patchCanvasMarkdown(
     if(input.sheetAncestry!==undefined)await assertSheetPatchAncestry(tx,input.boardId,old,input.sheetAncestry);
     if(input.sheetAncestry!==undefined&&entity.version!==input.expectedVersion)throw new CanvasConflict();
     const applet="applet_source" in input.patch;
-    const body="content_markdown" in input.patch || applet;
+    const miniApp="mini_app_source" in input.patch;
+    const body="content_markdown" in input.patch || applet || miniApp;
     if(body){
       const style=old.payload.style;
       if(old.payload.type!=="note" || !style || typeof style!=="object" ||
-        Array.isArray(style) || typeof style.type!=="string" || (applet ? style.type!=="applet" : !markdownNoteTypeSet.has(style.type)))
-        throw new CanvasInvalid(applet?"Applet source patch requires an applet note":"Content patch requires an ordinary markdown note");
+        Array.isArray(style) || typeof style.type!=="string" || (applet ? style.type!=="applet" : miniApp ? style.type!=="mini-app" : !markdownNoteTypeSet.has(style.type)))
+        throw new CanvasInvalid(applet?"Applet source patch requires an applet note":miniApp?"Mini-app source patch requires an existing mini-app note":"Content patch requires an ordinary markdown note");
       if("applet_source" in input.patch)assertAppletSource(input.patch.applet_source);
+      if("mini_app_source" in input.patch)assertMiniAppSource(input.patch.mini_app_source);
     }
     const nextVersion=entity.version+1;
     const payload:typeof old.payload={...old.payload,version:nextVersion};
@@ -176,6 +180,7 @@ export async function patchCanvasMarkdown(
     if("label_markdown" in input.patch)updateMarkdown("label",input.patch.label_markdown);
     if("content_markdown" in input.patch)updateMarkdown("content",input.patch.content_markdown);
     if("applet_source" in input.patch)updateMarkdown("content",input.patch.applet_source);
+    if("mini_app_source" in input.patch)updateMarkdown("content",input.patch.mini_app_source);
 
     validateCanvasPayload(input.boardId,"node",payload);
     await recordNoteRevision(tx,old,input.actorId,false,payload);

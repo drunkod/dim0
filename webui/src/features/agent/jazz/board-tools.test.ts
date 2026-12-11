@@ -40,6 +40,24 @@ describe("native assistant role-scoped discovery", () => {
     expect(tool?.parameters.safeParse({ ...base, markdown: "x".repeat(16001) }).success).toBe(false)
   })
 
+
+  it("binds an existing mini-app source edit to the typed versioned request",async()=>{
+    const board="5a1bcf50-5978-4229-a79d-3dc475cb5c4e",entity="00000000-0000-4000-8000-000000000001"
+    const tool=jazzBoardTools(board,null,true,()=>{}).find(t=>t.name==="edit_note")!
+    const args={entity_id:entity,expected_version:3,request_id:"mini-app-edit",mini_app_source:"function Widget(){return <div>Updated</div>}"}
+    expect(tool.parameters.safeParse(args).success).toBe(true)
+    for(const mixed of [{title:"x"},{markdown:"x"},{applet_source:"<Widget/>"},{sheet_ancestry:[{id:entity,version:1},{id:board,version:1}]}])
+      expect(tool.parameters.safeParse({...args,...mixed}).success).toBe(false)
+    expect(jazzBoardTools(board,null,false,()=>{}).some(t=>t.name==="edit_note")).toBe(false)
+    const fetch=vi.fn().mockResolvedValue(new Response(JSON.stringify({version:4,replayed:false})))
+    vi.stubGlobal("fetch",fetch)
+    try{
+      await tool.run(args,{} as ToolContext)
+      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({board_id:board,entity_id:entity,expected_version:3,request_id:"mini-app-edit",field_patch:{mini_app_source:args.mini_app_source}})
+    }finally{vi.unstubAllGlobals()}
+  })
+
   it("requires explicit confirmation and a stable versioned request for note restore", () => {
     const tool = jazzBoardTools("board", null, true, () => {}).find(t => t.name === "restore_latest_note_revision")
     const base = { entity_id: "00000000-0000-4000-8000-000000000001", expected_version: 2, request_id: "restore-1" }

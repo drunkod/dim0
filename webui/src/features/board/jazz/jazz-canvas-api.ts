@@ -108,7 +108,7 @@ async function jsonRequest<T>(
     if (path === "/move" && operation === "move entities" && response.status === 409 && code === "VERSION_CONFLICT")
       throw new JazzCanvasApiError(response.status, operation, code)
     if (code === "NOTE_REVISION_NOT_FOUND" || code === "DOCUMENT_LIMIT_REACHED" || code === "APPLET_LIMIT_REACHED" || code === "MINI_APP_LIMIT_REACHED" || code === "CODE_SANDBOX_LIMIT_REACHED") throw new JazzCanvasApiError(response.status, operation, code)
-    if(code==="APPLET_SOURCE_INVALID")throw new JazzCanvasApiError(response.status,operation,code,typeof body?.detail==="string"?body.detail.slice(0,600):undefined)
+    if(code==="APPLET_SOURCE_INVALID"||code==="MINI_APP_SOURCE_INVALID")throw new JazzCanvasApiError(response.status,operation,code,typeof body?.detail==="string"?body.detail.slice(0,600):undefined)
     // A standalone Sheet recovery requires proof of a canonical version
     // rejection, not just HTTP 409 (request-ID conflicts and local parent
     // checks must remain distinguishable).
@@ -262,7 +262,7 @@ export type JazzSheetPatchAncestry=readonly {readonly id:string;readonly version
 
 /** Edit title, body, or both ordinary-note fields with one version and receipt. */
 export function patchJazzCanvasMarkdown(boardId: string, id: string, version: number, requestId: string,
-  patch: { label_markdown: string } | { content_markdown: string } | { label_markdown: string; content_markdown: string } | { applet_source:string }, expectedAccountId?:string,sheetAncestry?:JazzSheetPatchAncestry): Promise<JazzCanvasPatchReceipt> {
+  patch: { label_markdown: string } | { content_markdown: string } | { label_markdown: string; content_markdown: string } | { applet_source:string } | { mini_app_source:string }, expectedAccountId?:string,sheetAncestry?:JazzSheetPatchAncestry): Promise<JazzCanvasPatchReceipt> {
   return jsonRequest("patch", "/patch", { method: "POST", data: {
     board_id: boardId, entity_id: id, expected_version: version,
     request_id: requestId, field_patch: patch,
