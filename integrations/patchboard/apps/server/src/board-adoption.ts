@@ -1,4 +1,4 @@
-import {assertFrozenFolderDocumentCapture,isFolderDocumentCapture} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
+import {assertFrozenFolderDocumentCapture,isFolderDocumentCapture,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {prepareAdoptedAssistantTranscript,stageAdoptedAssistantTranscript} from "./assistant-chat-threads.ts";
 import type {AdoptionTranscriptCapture} from "@patchboard/jazz-schema/adoption-transcript";
 import {assertAdoptedNodeCountsWithinQuota} from "./jazz-document-quota.ts";
@@ -160,6 +160,12 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
     if(entities.some(entry=>!exactIds.has(String(entry.payload.id))&&assetRefs(entry.payload).length))throw new CanvasInvalid("Image nodes must be the only canvas asset references");
   }
   if(byDoc.size)throw new CanvasInvalid("Captured text is missing its document node");
+  if(hasLinkedAdoptionCapture(input.entities)&&(input.image!==undefined||input.images!==undefined)){
+    if(input.documents!==undefined)throw new CanvasInvalid("Linked image promotion cannot contain document sidecars");
+    const images=input.images??(input.image?[input.image]:[]);
+    try{linkedAdoptionWithFrozenImagesTailIds(input.entities,input.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),input.entities,input.boardId,images);}
+    catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid linked image capture");}
+  }
   const fingerprint = createHash("sha256").update(JSON.stringify({ title, capturedSeq: input.capturedSeq,
     entities: entities.map(({ kind, payload }) => ({ kind, payload })), ...(input.documents===undefined?{}:{documents}), ...(input.image===undefined?{}:{image:input.image}), ...(input.images===undefined?{}:{images:input.images}),...(transcript?{transcript}:{}) })).digest("hex");
   return { title, entities, documents, image: input.image, images:preparedImages, transcript, fingerprint };

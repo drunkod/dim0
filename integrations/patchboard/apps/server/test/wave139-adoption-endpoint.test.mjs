@@ -12,6 +12,7 @@ import {app} from "@patchboard/jazz-schema";
 import permissions from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
 import {rememberJazzMemberIdentity} from "../src/private-auth/member-directory.ts";
 import {canvasAssetId} from "../src/canvas-assets.ts";
+import {fixture as nestedLinkedFixture} from "./helpers/wave136-nested-linked-fixture.mjs";
 
 process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
 const sha=bytes=>createHash("sha256").update(bytes).digest("hex");
@@ -109,6 +110,19 @@ test("V1 authenticated adoption endpoint: real PNG limits, privacy, atomic rejec
     mixed.entities.push({kind:"node",payload:{id:folder,graphUid:mixed.boardId,type:"note",version:1,label:{markdown:"Folder"},content:{markdown:""},style:{type:"folder"},properties:{}}});
     mixed.entities[0].payload.parentId=folder;
     await reject("V1 nested image unsupported",mixed,400);
+    // Existing linked graph plus one root PNG: exact supported composition.
+    const linked=nestedLinkedFixture(),linkedCapture=capture(a,[small]);
+    const linkedBoard=linkedCapture.boardId;
+    linkedCapture.entities.push(...linked.entities.map(row=>({...row,payload:{...row.payload,graphUid:linkedBoard}})));
+    const badLink={...linkedCapture,entities:linkedCapture.entities.map(row=>row.payload.id===linked.middle?{...row,payload:{...row.payload,target:linkedCapture.images[0].entityId}}:row)};
+    await reject("linked image cannot be an endpoint",badLink,400);
+    const linkedResponse=await post(sa,linkedCapture);assert.equal(linkedResponse.status,200);const linkedReceipt=await linkedResponse.json();
+    assert.equal(linkedReceipt.boardId,linkedBoard);assert.equal(linkedReceipt.entityCount,8);
+    const linkedBefore=await inventory(linkedBoard);assert.equal(linkedBefore.canvasEntities.length,8);assert.equal(linkedBefore.canvasAssets.length,1);
+    const linkedVerify=await dispatch(sa,"boards/adopt/verify-capture","POST",linkedCapture);
+    assert.equal(linkedVerify.status,200);assert.deepEqual(await linkedVerify.json(),{boardId:linkedBoard,verified:true,documentCount:0});
+    const linkedReplay=await post(sa,linkedCapture);assert.equal(linkedReplay.status,200);assert.deepEqual(await linkedReplay.json(),{...linkedReceipt,replayed:true});
+    assert.deepEqual(await inventory(linkedBoard),linkedBefore);
     await reject("17 sidecars",capture(a,Array.from({length:17},()=>small)),400);
     const above=capture(a,[oversize]);
     assert.ok(above.images[0].base64.length>2*1024*1024);
