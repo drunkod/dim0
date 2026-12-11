@@ -15,6 +15,9 @@ describe("Jazz typed note creation defaults", () => {
   it("keeps the server applet validator generated from the native compiler", () => {
     execFileSync(process.execPath, ["scripts/generate-jazz-applet-validator.mjs","--check"], { cwd:process.cwd() })
   })
+  it("keeps the server mini-app validator generated from the native syntax validator",()=>{
+    execFileSync(process.execPath,["scripts/generate-jazz-mini-app-validator.mjs","--check"],{cwd:process.cwd()})
+  })
   it("keeps shared document search generated from the native chunker and index",()=>{
     execFileSync(process.execPath,["scripts/generate-jazz-document-search.mjs","--check"],{cwd:process.cwd()})
   })

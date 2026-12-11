@@ -10,6 +10,7 @@ import {describeCanvasBoard, canvasPageQuery, queryCanvasEntityPage} from "./can
 import {formatCanvasEntity,formatCanvasInput,canvasFormatIdentity} from "./canvas-format.ts";
 import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchInput,canvasDocumentIdentity} from "./canvas-document.ts";
 import { CanvasAppletInvalid } from "./canvas-applet-source.ts";
+import {CanvasMiniAppInvalid} from "./canvas-mini-app-source.ts";
 import { learnCanvasDiagram, learnCanvasApplet, learnCanvasHtmlWidget } from "./canvas-authoring-guide.ts";
 import { arrangeCanvasNotes, arrangeNotesInput, canvasArrangeIdentity } from "./canvas-layout.ts";
 import { createAnswerDiagram, answerDiagramTransportInput, canvasAnswerDiagramIdentity, CanvasDiagramCanceled } from "./canvas-answer-diagram.ts";
@@ -307,6 +308,7 @@ async function executePrivateMcp(
       : error instanceof CanvasHierarchyConflict ? error.code
       : error instanceof JazzNodeQuotaReached ? error.message
       : error instanceof CanvasConflict ? "VERSION_CONFLICT"
+      : error instanceof CanvasMiniAppInvalid ? "MINI_APP_SOURCE_INVALID: "+error.message
       : error instanceof CanvasAppletInvalid ? "APPLET_SOURCE_INVALID: "+error.message
       : error instanceof CanvasInvalid ? "INVALID_ENTITY"
       : error instanceof PersistedWriteRejectedError ? "WRITE_REJECTED"
@@ -593,7 +595,7 @@ async function executePrivateMcp(
   if(canWrite())registerPrivateUpdateCanvasEntity(mcpServer,canvasWriteContext);
 
   if (canWrite()) mcpServer.registerTool("patch_canvas_entity", {
-    description:"Patch label_markdown (title), content_markdown (ordinary markdown body), or both title and body atomically. applet_source (validated JSX for applets only) must be the sole field. Use version CAS and a stable request_id; optional sheet_ancestry is the exact two parent-first ancestor IDs and versions for a nested Sheet leaf body-only patch. Jazz commits the entity, receipt and event once.",
+    description:"Patch label_markdown (title), content_markdown (ordinary markdown body), or both title and body atomically. applet_source (validated applet JSX) or mini_app_source (validated source for an existing legacy mini-app) must be the sole field. Use version CAS and a stable request_id; optional sheet_ancestry is the exact two parent-first ancestor IDs and versions for a nested Sheet leaf body-only patch. Jazz commits the entity, receipt and event once.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:z.object({
       board_id:boardId,entity_id:canvasId,
