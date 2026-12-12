@@ -68,6 +68,11 @@ pnpm exec tsx src/legacy-note-migration-cli.ts apply "$JAZZ_COPY" "$BOARD_ID" "$
    unchanged source. Missing/deleted or modified targets and changed sources
    are reported, not duplicated or overwritten. Validate canonical IDs,
    text, geometry, historical attribution and original receipt replay.
+   A `provenance_mismatch` means the archived source snapshot no longer
+   matches its recorded source hash. That entry cannot be copied again or
+   rolled back. Compare it with the verified backup rather than reconstructing
+   authorship from the current Owner or changing the stored hash. Other
+   independently reviewed entries keep their existing per-note behavior.
    Start the rehearsal copy and verify native and MCP readback of the same
    canonical entity.
 
