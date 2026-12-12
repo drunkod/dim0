@@ -4,7 +4,9 @@ import type {Db} from "jazz-tools";
 import {app} from "@patchboard/jazz-schema";
 import {uuidFromHash} from "./canvas-commit-identity.ts";
 
-const positiveId=z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
+// build/schema.sql: source identities are SERIAL with INT references. Larger
+// JS-safe keys cannot identify rows from this PostgreSQL projection.
+const positiveId=z.number().int().min(1).max(2_147_483_647);
 const sourceUid=z.string().min(1).max(128);
 const targetId=z.string().uuid().transform(value=>value.toLowerCase());
 const graphUid=z.string().regex(/^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i);
