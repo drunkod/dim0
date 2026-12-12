@@ -13,6 +13,7 @@ export interface FloatingIslandViewProps {
   handleKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void
   isStreaming: boolean
   hasModel: boolean
+  unavailableHint?: string
   hasMessageContext: boolean
   hasActiveSurface: boolean
   onOpenFullSheet: () => void
@@ -29,7 +30,7 @@ export interface FloatingIslandViewProps {
 
 /** Original DIM 0 floating composer; presentation shared by both runtimes. */
 export function FloatingIslandView({
-  input, setInput, handleKeyDown, isStreaming, hasModel, hasMessageContext,
+  input, setInput, handleKeyDown, isStreaming, hasModel, unavailableHint, hasMessageContext,
   hasActiveSurface, onOpenFullSheet, progress, attachment, settingsControl,
   sendControl, notice, native = false, composerReadOnly = false, modeControl,
 }: FloatingIslandViewProps) {
@@ -81,7 +82,7 @@ export function FloatingIslandView({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={hasModel ? t('Ask about this board, or give a task…') : t('Set a model key to start')}
+            placeholder={hasModel ? t('Ask about this board, or give a task…') : (unavailableHint ?? t('Set a model key to start'))}
             aria-label={native ? t('Ask this board') : undefined}
             minRows={1}
             maxRows={4}

@@ -27,6 +27,42 @@ describe("verified Jazz billing scope",()=>{
     fetcher.mockResolvedValue(response(summary(b,"plus")))
     await expect(getJazzBillingSummary(a)).rejects.toThrow("Account changed")
   })
+  it("lets a slow account summary finish between polls and replaces a stalled one", async () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible")
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] })
+    try {
+      vi.mocked(currentJazzIdentity).mockResolvedValue(a)
+      const pending: Array<{ signal: AbortSignal; resolve: (value: Response) => void }> = []
+      const fetcher = vi.fn((_url: string, options: RequestInit) =>
+        new Promise<Response>(resolve => pending.push({ signal: options.signal!, resolve })))
+      vi.stubGlobal("fetch", fetcher)
+      render(<JazzBillingScopeProvider active pathname="/settings/billing"><Probe /></JazzBillingScopeProvider>)
+      const tick = async (ms: number) => {
+        await act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+      }
+      await tick(10_000)
+      expect(pending).toHaveLength(1)
+      expect(pending[0].signal.aborted).toBe(false)
+      await tick(2_000)
+      await act(async () => pending[0].resolve(response(summary(a, "basic"))))
+      expect(screen.getByText("basic")).toBeTruthy()
+
+      await tick(8_000)
+      expect(pending).toHaveLength(2)
+      await tick(20_000)
+      expect(pending).toHaveLength(2)
+      await tick(10_000)
+      expect(pending).toHaveLength(3)
+      expect(pending[1].signal.aborted).toBe(true)
+      await act(async () => pending[2].resolve(response(summary(a, "free"))))
+      await act(async () => pending[1].resolve(response(summary(a, "plus"))))
+      expect(screen.getByText("free")).toBeTruthy()
+    } finally {
+      cleanup()
+      vi.useRealTimers()
+      visibility.mockRestore()
+    }
+  })
   it("ignores an earlier account's delayed plan after identity changes",async()=>{
     let identity=a
     vi.mocked(currentJazzIdentity).mockImplementation(async()=>identity)

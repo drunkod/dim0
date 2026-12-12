@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
+import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 import type { JazzBillingSummary } from "../api/jazz-billing"
 import { JazzBillingContext } from "../api/jazz-billing-context"
 import { JazzBillingScreen } from "./jazz-billing-screen"
@@ -12,9 +13,9 @@ vi.mock("../components/tier-badge", () => ({ TierBadge: ({ plan }: { plan: strin
 
 const identity = { id: "subject-a", accountId: "11111111-1111-4111-8111-111111111111", name: "A" }
 const end = "2027-01-19T12:30:00.000Z"
-const view = (overrides: Partial<JazzBillingSummary> = {}) => (
-  <JazzBillingContext.Provider value={{ status: "ready", identity, summary: {
-    account_id: identity.accountId, billing_enabled: true, plan: "basic", status: "active",
+const view = (overrides: Partial<JazzBillingSummary> = {}, account = identity) => (
+  <JazzBillingContext.Provider value={{ status: "ready", identity: account, summary: {
+    account_id: account.accountId, billing_enabled: true, plan: "basic", status: "active",
     cancel_at_period_end: false, current_period_start: null, current_period_end: end,
     checkout_available: false, portal_available: false, owned_boards: 4, owned_board_limit: null,
     ...overrides,
@@ -27,6 +28,7 @@ afterEach(() => {
   cleanup()
   clearAccountLocale()
   vi.unstubAllGlobals()
+  vi.mocked(currentJazzIdentity).mockReset()
 })
 
 it("shows the recorded period, not a payment promise, and distinguishes cancellation from expiry", () => {
@@ -57,4 +59,38 @@ it("never displays a stale free-tier date or an invalid period, or claims other 
   expect(screen.getByText("Stripe test mode only. No live payments.")).toBeTruthy()
   rerender(view({ current_period_end: "invalid" }))
   expect(screen.queryByText(/Invalid Date|Billing period end:/)).toBeNull()
+})
+
+const second = { id: "subject-b", accountId: "22222222-2222-4222-8222-222222222222", name: "B" }
+const testPortal = { test_mode: true, portal_available: true } as const
+const portalButton = () => screen.getByRole("button", { name: "Open test billing portal" }) as HTMLButtonElement
+
+it("keeps a failed identity check visible only to the same account", async () => {
+  const fetcher = vi.fn()
+  vi.stubGlobal("fetch", fetcher)
+  vi.mocked(currentJazzIdentity).mockResolvedValueOnce(null)
+  const { rerender } = render(view(testPortal))
+  fireEvent.click(portalButton())
+  await screen.findByRole("alert")
+  rerender(view({ ...testPortal, owned_boards: 6 }, { ...identity }))
+  expect(screen.getByRole("alert")).toBeTruthy()
+  rerender(view(testPortal, second))
+  expect(screen.queryByRole("alert")).toBeNull()
+  expect(fetcher).not.toHaveBeenCalled()
+})
+
+it("drops a pending identity check on switch without blocking the next account or starting a session", async () => {
+  const fetcher = vi.fn()
+  vi.stubGlobal("fetch", fetcher)
+  let release!: (value: typeof identity) => void
+  const delayed = new Promise<typeof identity>(resolve => { release = resolve })
+  vi.mocked(currentJazzIdentity).mockReturnValueOnce(delayed)
+  const { rerender } = render(view(testPortal))
+  fireEvent.click(portalButton())
+  expect(portalButton().disabled).toBe(true)
+  rerender(view(testPortal, second))
+  expect(portalButton().disabled).toBe(false)
+  await act(async () => { release(identity); await delayed })
+  expect(screen.queryByRole("alert")).toBeNull()
+  expect(fetcher).not.toHaveBeenCalled()
 })
