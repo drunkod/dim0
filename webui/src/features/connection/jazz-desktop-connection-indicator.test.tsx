@@ -3,6 +3,8 @@ import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { JazzDesktopConnectionIndicator } from "./jazz-desktop-connection-indicator"
 import { offlineIdentityKey } from "@/features/board/jazz/jazz-offline-identity"
+import * as accountOrigin from "@/config/jazz-account-origin"
+import { JazzLocaleBootstrap } from "@/i18n/jazz-locale-bootstrap"
 
 const signedIn={signedIn:true,id:"subject",name:"Test",accountId:"account"}
 const response=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json"}})
@@ -29,7 +31,26 @@ describe("Jazz desktop connection indication",()=>{
     localStorage.removeItem(offlineIdentityKey)
     if(originalOnline)Object.defineProperty(window.navigator,"onLine",originalOnline)
     else Reflect.deleteProperty(window.navigator,"onLine")
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
+  })
+  it("does not poll for an account or locale on a packaged tauri:// workspace", async () => {
+    const supported = accountOrigin.canProbeJazzAccount
+    vi.spyOn(accountOrigin, "canProbeJazzAccount").mockImplementation(() => supported("tauri:"))
+    const poll = vi.spyOn(window, "setInterval")
+    localStorage.setItem(offlineIdentityKey, JSON.stringify({ subjectId: "subject", accountId: "account" }))
+    await act(async () => {
+      root.render(<><JazzDesktopConnectionIndicator /><JazzLocaleBootstrap active pathname="/local" /></>)
+    })
+    await event("focus")
+    online = false
+    await event("offline")
+    expect(badge()).toBeNull()
+    online = true
+    await event("online")
+    expect(fetcher).not.toHaveBeenCalled()
+    expect(poll).not.toHaveBeenCalledWith(expect.any(Function), 10000)
+    expect(localStorage.getItem(offlineIdentityKey)).not.toBeNull()
   })
   it("uses the Jazz session endpoint and waits for real recovery after an offline event",async()=>{
     fetcher.mockResolvedValueOnce(response(signedIn))
