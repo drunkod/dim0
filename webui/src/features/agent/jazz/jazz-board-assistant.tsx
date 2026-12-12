@@ -614,9 +614,18 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     activity={isJazzExternalActivityEnabled()?externalActivity:undefined}/>:undefined
   const lastAssistant = [...messages].reverse().find(m => m.role === "assistant")
   const precedingUser = lastAssistant && [...messages.slice(0, messages.indexOf(lastAssistant))].reverse().find(m => m.role === "user")
+  // Role/history readiness is not a request for a key. The fixed local board
+  // has no provider route; a missing managed model must not suggest BYOK.
+  const unavailableHint = !historyReady || !role
+    ? t(visibleNotice || recoveryBlocked ? "Conversation unavailable" : "Connecting…")
+    : portableBoard
+      ? codeCaps.managed ? t("Enable code interpreter") : t("Code interpreter") + ": " + t("Unavailable")
+      : modelSettings.managedModel !== undefined
+        ? t("Managed model unavailable")
+        : t("Set a model key to start")
   const settingsButton = <button type="button" disabled={pending || transforming || selecting}
-    aria-label={t("Model settings")} title={t(ready ? "Model settings" : "Set a model key to start")}
-    onClick={() => {setSettingsSection("models");setSettings(true)}}
+    aria-label={t("Model settings")} title={ready ? t("Model settings") : unavailableHint}
+    onClick={() => {setSettingsSection(portableBoard ? "code" : "models");setSettings(true)}}
     className={cn("shrink-0 rounded-lg p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-foreground/30",
       ready ? "text-muted-foreground border border-transparent hover:border-border hover:bg-accent" :
         "text-secondary-foreground ring-2 ring-secondary-foreground/30 hover:bg-accent")}>
@@ -717,7 +726,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   return <>
     {!showChat && <FloatingIslandView native
       input={prompt} setInput={value=>{if(!isObserving())setPrompt(value)}} handleKeyDown={handleKeyDown}
-      isStreaming={pending} hasModel={ready} hasMessageContext={includeSelection&&selected > 0}
+      isStreaming={pending} hasModel={ready} unavailableHint={unavailableHint} hasMessageContext={includeSelection&&selected > 0}
       composerReadOnly={observing} modeControl={modeControl}
       hasActiveSurface={!!activeSurface} onOpenFullSheet={() => setOpen(true)}
       progress={progress} attachment={<>{selected>0&&<MessageBoardContextChoiceMenu compact disabled={pending||transforming}/>}{attachment}</>} settingsControl={settingsButton}
@@ -861,7 +870,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
             className="rounded-2xl relative flex flex-col text-card-foreground text-base p-3 gap-2 border bg-card backdrop-blur-md backdrop-saturate-150 supports-[backdrop-filter]:bg-card/70 shadow-md border-border focus-within:border-secondary-foreground/50 focus-within:ring-4 focus-within:ring-secondary-foreground/10">
             <div className="flex items-start gap-2">
               <span className="mt-1 shrink-0 rounded bg-secondary px-2 py-0.5 font-mono text-xs text-secondary-foreground">{activeSurface ? "@page" : "@board"}</span>
-              <TextareaAutosize aria-label={t("Ask this board")} placeholder={t(ready ? "Ask about this board, or give a task…" : "Set a model key to start")}
+              <TextareaAutosize aria-label={t("Ask this board")} placeholder={ready ? t("Ask about this board, or give a task…") : unavailableHint}
                 minRows={1} maxRows={15} disabled={!ready || pending} readOnly={observing} value={prompt}
                 onChange={e => {if(!isObserving())setPrompt(e.target.value)}} onKeyDown={handleKeyDown}
                 className="flex-1 min-w-0 resize-none border-none outline-none bg-transparent text-base" />
