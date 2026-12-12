@@ -54,6 +54,13 @@ describe("Jazz trading card", () => {
       expect((await screen.findByRole("alert")).textContent).toContain("Trading provider is not configured")
       expect(screen.queryAllByText(/202\.22/)).toHaveLength(0)
       expect(requests).toEqual(["AAPL:1d", "MSFT:1d", "MSFT:5d"])
+      // A failed range must not trap a user on an unavailable quote.
+      expect(screen.getByRole("button", { name: "5D", pressed: true })).toBeTruthy()
+      fireEvent.click(screen.getByRole("button", { name: "1MO" }))
+      await waitFor(() => expect(screen.getAllByText(/202\.22/).length).toBeGreaterThan(0))
+      expect(screen.queryByRole("alert")).toBeNull()
+      expect(screen.getByRole("button", { name: "1MO", pressed: true })).toBeTruthy()
+      expect(requests).toEqual(["AAPL:1d", "MSFT:1d", "MSFT:5d", "MSFT:1mo"])
     } finally {
       client.clear()
     }
