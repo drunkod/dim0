@@ -79,7 +79,7 @@ const DocSourceItem = ({ source, anchorId, onLocate }: { source: DocSource; anch
  */
 export const DocSourcesView = ({ sources, messageId }: { sources: DocSource[]; messageId: string }) => {
   const navigate = useNavigate()
-  const params = useParams({ strict: false }) as { id?: string }
+  const params = useParams({ strict: false })
   const request = useRef(0)
   useEffect(() => () => { request.current += 1 }, [params.id, messageId])
 
