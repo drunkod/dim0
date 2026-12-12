@@ -100,6 +100,28 @@ export async function canvasOverviewEdgesProof({owner,viewer,board,origin,api,au
     await checkFit("grouped-folder-desktop",grouped);
     const desktopCamera=await finite();
     await expect.poll(async()=>{const p=await measure(desktopCamera);return p.actualPaint.some(p=>p.text.includes("Alpha"))&&p.actualPaint.some(p=>p.text.includes("Beta"))},opt).toBe(true);
+    const markers=async()=>{
+      const summary=page.locator("summary").filter({hasText:/Board contents|Содержимое доски/});
+      await expect(summary).toBeVisible(opt);
+      await summary.click();
+      const labels=[];
+      for(const row of grouped){
+        const marker=page.locator('[data-overview-marker="'+row.id+'"]');
+        const entry=page.locator('[data-overview-entry="'+row.id+'"]');
+        await expect(marker).toBeInViewport(opt);
+        await expect(marker).toHaveCSS("pointer-events","none",opt);
+        await expect(entry).toBeVisible(opt);
+        const label=(await marker.innerText()).trim();
+        assert.match(label,/^[1-9][0-9]*$/);
+        await expect(entry.locator("span").first()).toHaveText(label,opt);
+        await expect(entry).toContainText(row.payload.label.markdown,opt);
+        labels.push(label);
+      }
+      assert.equal(new Set(labels).size,grouped.length);
+      await summary.click();
+      return labels;
+    };
+    const desktopLabels=await markers();
     const desktopPaint=await measure(desktopCamera);
     await page.setViewportSize({width:430,height:756});
     await expect.poll(async()=>{const g=await finite();return grouped.every(row=>inside(g,row.payload))},opt).toBe(true);
@@ -113,9 +135,15 @@ export async function canvasOverviewEdgesProof({owner,viewer,board,origin,api,au
     const restored=await finite();
     await expect.poll(async()=>(await measure(restored)).sceneStrokes,opt).toBeGreaterThan(0);
     const mobilePaint=await measure(restored);
+    assert.deepEqual(await markers(),desktopLabels);
     const projected=grouped.map(row=>({id:row.id,title:row.payload.label?.markdown,cssWidth:row.payload.properties.nodeSize.size.width*restored.z,cssHeight:row.payload.properties.nodeSize.size.height*restored.z}));
     await page.screenshot({path:join(evidence,"diagnostics","grouped-folder-430-reloaded.png"),animations:"disabled"});
+    await page.getByRole("button",{name:/Reset zoom to 100%|Сбросить масштаб до 100%/}).click();
+    await expect(page.locator("[data-overview-marker]")).toHaveCount(0,opt);
+    await checkFit("grouped-folder-fit-again",grouped);
+    assert.deepEqual(await markers(),desktopLabels);
     assert.deepEqual(await Promise.all(canonical.map(row=>read(row.id))),canonical);
+    console.log("COMPACT_OVERVIEW_NUMBERS_PASS");
     await save("wave51-ordinary-shape-paint",{desktop:desktopPaint,mobile:mobilePaint,projected,measurement:"Observed text bitmap blits at actual scene camera scale divided by visible canvas DPR; cold mobile reload excludes desktop samples.",canonicalUnchanged:true});
     console.log("WAVE51_ORDINARY_SHAPE_MEASUREMENT",JSON.stringify({desktop:desktopPaint,mobile:mobilePaint,projected}));
     await save("canvas-overview-grouped-folder-result",{folderId,groupId,grouped:grouped.map(row=>row.id),groupedCamera,canonicalUnchanged:true,
