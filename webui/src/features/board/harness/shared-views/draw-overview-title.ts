@@ -18,9 +18,17 @@ export function drawOverviewTitle(
   const pad = 6 / z
   const font = 12 / z
   const lineHeight = 15 / z
-  const width = node.w - 2 * pad
-  const height = node.h - top - 2 * pad
-  const maxLines = Math.min(4, Math.floor(height / lineHeight))
+  // The number marker sits 12 CSS pixels below the top edge and is 20px high.
+  // Leave two pixels after its ring. On short cards use the space beside it
+  // instead, preserving the line budget and the authored geometry.
+  const available = node.h - top - 2 * pad
+  const maxLines = Math.min(4, Math.floor(available / lineHeight))
+  const below = Math.max(top + pad, 25 / z)
+  const stack = below + maxLines * lineHeight + pad <= node.h
+  const x = stack ? pad : 32 / z
+  const y = stack ? below : top + pad
+  const width = node.w - x - pad
+  const height = node.h - y - pad
   if (maxLines < 1 || width <= 0) return false
 
   ctx.save()
@@ -59,9 +67,9 @@ export function drawOverviewTitle(
   }
 
   ctx.beginPath()
-  ctx.rect(pad, top + pad, width, height)
+  ctx.rect(x, y, width, height)
   ctx.clip()
-  visible.forEach((value, i) => ctx.fillText(value, pad, top + pad + i * lineHeight))
+  visible.forEach((value, i) => ctx.fillText(value, x, y + i * lineHeight))
   ctx.restore()
   return true
 }

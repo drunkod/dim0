@@ -52,6 +52,7 @@ function JazzTopicCollection({identity}:{identity:JazzIdentity}){
     </div>
     <div className="mx-auto max-w-5xl p-4">
       {initial.isPending&&<p role="status" className="mb-4 text-center text-sm">{t("Generating…")}</p>}
+      {!selectedId&&initial.data?.issue.status==="failed"&&<p role="alert" className="mb-4 text-center text-sm text-destructive">{t("Newsletter generation failed")}</p>}
       {initial.isError&&initial.variables&&<div role="alert" className="mb-4 text-center text-sm text-destructive">{t("Could not confirm newsletter generation. Retry the same issue.")} <Button variant="ghost" onClick={()=>initial.mutate(initial.variables!)}>{t("Retry same issue")}</Button></div>}
       {selectedId?<div className="flex flex-col items-center gap-4">
         <Button variant="ghost" onClick={back}>{t("View All Topics")}</Button>

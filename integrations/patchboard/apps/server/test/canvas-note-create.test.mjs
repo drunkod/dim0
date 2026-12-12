@@ -102,6 +102,7 @@ test("receipt-backed typed Sheet child uses original ancestry, exact retry, and 
 
 test("typed Code Sandbox persists inert plaintext once and reconciles only its authoritative receipt", async () => {
   const { DatabaseSync } = await import("node:sqlite");
+  const { learnCanvasHtmlWidget } = await import("../src/canvas-authoring-guide.ts");
   const { canvasCodeSandboxIdentity, createCodeSandbox, createCodeSandboxInput } = await import("../src/canvas-code-sandbox.ts");
   const { writeNoteInput } = await import("../src/canvas-note-create.ts");
   const { deleteCanvasEntity, listCanvasEntities } = await import("../src/canvas-entity-service.ts");
@@ -124,6 +125,14 @@ test("typed Code Sandbox persists inert plaintext once and reconciles only its a
     const call=(input=cmd,actor=owner,board=boardId)=>createCodeSandbox(db,board,actor,input);
     const read=()=>listCanvasEntities(db,boardId,viewer);
     const state=()=>db.all(app.canvasBatchReceipts.where({boardId}));
+    // Readers can discover the storage boundary without a write or an execution.
+    const {guidance}=await learnCanvasHtmlWidget(db,boardId,viewer);
+    assert.match(guidance,/create_code_sandbox/);
+    assert.match(guidance,/save receipt is not an execution result/);
+    assert.match(guidance,/no saved-revision run or result lookup/i);
+    assert.doesNotMatch(guidance,/code-sandbox creation remain unavailable|frozen mini-app\/code-sandbox creation/i);
+    await assert.rejects(()=>learnCanvasHtmlWidget(db,other,viewer),CanvasPermissionDenied);
+    assert.deepEqual(await read(),[]);assert.deepEqual(await state(),[]);
     assert.equal(writeNoteInput.safeParse({id:cmd.id,title:cmd.title,markdown:cmd.source,note_type:"code-sandbox",x:0,y:0}).success,false);
     for(const malformed of [{...cmd,language:"unknown"},{...cmd,source:"a".repeat(16001)},{...cmd,source:"\u0000"},{...cmd,size:{width:0,height:1}},{...cmd,execute:true}]){
       assert.equal(createCodeSandboxInput.safeParse(malformed).success,false);

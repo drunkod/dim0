@@ -490,3 +490,108 @@ for(const scenario of ["success","missing","duplicate","stale-third","wrong-thir
     console.log("WAVE105_THREE_LINK_RESTORE_PASS",JSON.stringify({noteVersion:3,linkVersions:[3,3,3],peerVersions:[1,1,1],restoreReceipts:1,exactReplay:true}));
   }finally{await server.close();await rm(path,{recursive:true,force:true})}
 });
+
+test("child note restore guards the original root folder across deletion and restart", {timeout:90000}, async()=>{
+  const root=await mkdtemp(join(tmpdir(),"dim0-child-note-restore-"));
+  const origin="https://child-note-restore.localhost";
+  process.env.PATCHBOARD_PRIVATE_ROOT=join(root,"auth");
+  process.env.PATCHBOARD_PRIVATE_ORIGIN=origin;
+  process.env.PATCHBOARD_PRIVATE_DIM0_ONLY="1";
+  process.env.PATCHBOARD_ACCOUNT_DELETION_DRAIN_ENABLED="1";
+  const {auth}=await import("../src/private-auth/auth.ts");
+  const {privateAuthDatabase,closePrivateAuthDatabase}=await import("../src/private-auth/db.ts");
+  const {rememberJazzMemberIdentity}=await import("../src/private-auth/member-directory.ts");
+  const {privateBoardRequest}=await import("../src/private-board-routes.ts");
+  const {getMigrations}=await import("better-auth/db/migration");
+  const {makeSignature}=await import("better-auth/crypto");
+  const ctx=await auth.$context;
+  await (await getMigrations(auth.options)).runMigrations();
+  const open=()=>createJazz({app,permissions:privatePermissions,store:sqlite({path:join(root,"jazz")}),authenticate:()=>null}).ready();
+  let server=await open();
+  const boardId=uid(),owner=uid(),viewer=uid(),parentId=uid(),id=uid();
+  const sessions=new Map();
+  try{
+    for(const actor of [owner,viewer]){
+      const subject=uid();
+      await ctx.internalAdapter.createUser({id:subject,name:"Disposable",email:undefined,emailVerified:false},{method:"passkey"});
+      const session=await ctx.internalAdapter.createSession(subject);
+      const cookie=ctx.authCookies.sessionToken.name+"="+session.token+"."+await makeSignature(session.token,ctx.secret);
+      const headers=new Headers({cookie,origin,"content-type":"application/json","x-expected-account-id":actor});
+      rememberJazzMemberIdentity(privateAuthDatabase(),actor,subject);
+      sessions.set(actor,{subject,headers});
+    }
+    const call=async(actor,route,body)=>{
+      const {subject,headers}=sessions.get(actor);
+      const req=new Request(origin+"/patchboard-private/api/canvas/"+route,
+        body?{method:"POST",headers,body:JSON.stringify({board_id:boardId,...body})}:{headers});
+      const response=await privateBoardRequest(req,server.db,async current=>{assert.equal(current,subject);return actor;});
+      return {status:response.status,body:await response.json()};
+    };
+    const read=async key=>{
+      const result=await call(viewer,"entity?board_id="+boardId+"&entity_id="+key);
+      assert.equal(result.status,200);
+      return result.body;
+    };
+    const remove=(key,version)=>call(owner,"delete",{entity_id:key,expected_version:version});
+    const create=payload=>createCanvasEntity(server.db,{boardId,actorId:owner,kind:"node",payload});
+    const snapshot=async()=>Promise.all([app.canvasEntities,app.canvasNoteRevisionHeads,app.canvasNoteRevisions,app.canvasNoteRestoreReceipts]
+      .map(async table=>(await server.db.all(table.where({boardId}))).sort((a,b)=>a.id.localeCompare(b.id))));
+    await server.db.insert(app.boards,{title:"Child note restore",ownerId:owner},{id:boardId}).wait({tier:"global"});
+    await server.db.insert(app.boardMembers,{boardId,userId:viewer,role:"viewer"}).wait({tier:"global"});
+    const folder={id:parentId,graphUid:boardId,type:"note",version:1,label:{markdown:"Folder"},style:{type:"folder"},properties:{}};
+    const parent=await create(folder);
+    const child=await create({id,parentId,graphUid:boardId,type:"note",version:1,style:{type:"rectangle"},
+      label:{markdown:"Child"},content:{markdown:"Saved body"},properties:{nodePosition:{type:"position",position:{x:1,y:2}}}});
+    const populated=await snapshot();
+    assert.deepEqual(await remove(parentId,1),{status:409,body:{error:"FOLDER_NOT_EMPTY"}});
+    assert.deepEqual(await snapshot(),populated);
+    assert.equal((await remove(id,1)).status,200);
+    // A rename advances the public version, not the folder's incarnation.
+    const renamedPayload={...parent.payload,label:{markdown:"Renamed"}};
+    const renamed=await call(owner,"update",{entity_id:parentId,expected_version:1,payload:renamedPayload});
+    assert.equal(renamed.status,200);
+    assert.equal(renamed.body.version,2);
+    const request={entity_id:id,expected_version:2,request_id:uid()};
+    const hidden=await snapshot();
+    assert.equal((await call(viewer,"restore-latest",request)).status,403);
+    assert.deepEqual(await snapshot(),hidden);
+    const restored=await call(owner,"restore-latest",request);
+    assert.equal(restored.status,200);
+    assert.deepEqual(restored.body,{entity:{...child,version:3,payload:{...child.payload,version:3}},replayed:false});
+    const committed=await snapshot();
+    assert.equal(committed[3].length,1);
+    await server.close();server=await open();
+    assert.deepEqual(await read(id),restored.body.entity);
+    assert.deepEqual(await read(parentId),renamed.body);
+    assert.deepEqual(await call(owner,"restore-latest",request),{status:200,body:{...restored.body,replayed:true}});
+    assert.deepEqual(await snapshot(),committed);
+
+    // Reusing the ID and the same folder data is not the original incarnation.
+    assert.equal((await remove(id,3)).status,200);
+    assert.equal((await remove(parentId,2)).status,200);
+    const replacement=await create(renamedPayload);
+    assert.equal(replacement.version,4);
+    await server.close();server=await open();
+    const before=await snapshot();
+    const stale={entity_id:id,expected_version:4,request_id:uid()};
+    assert.deepEqual(await call(owner,"restore-latest",stale),{status:409,body:{error:"Canvas version conflict"}});
+    assert.deepEqual(await snapshot(),before);
+    assert.equal(await read(id),null);
+    assert.deepEqual(await read(parentId),replacement);
+
+    // Folders excluded from retention after a state change still fence ID reuse.
+    const second=uid();
+    await create({...child.payload,id:second});
+    assert.equal((await remove(second,1)).status,200);
+    assert.equal((await call(owner,"update",{entity_id:parentId,expected_version:4,
+      payload:{...replacement.payload,label:{markdown:"blob:temporary"}}})).status,200);
+    assert.equal((await remove(parentId,5)).status,200);
+    const latest=await create(renamedPayload);
+    assert.equal(latest.version,7);
+    const final=await snapshot();
+    assert.equal((await call(owner,"restore-latest",{entity_id:second,expected_version:2,request_id:uid()})).status,409);
+    assert.deepEqual(await snapshot(),final);
+    assert.equal(await read(second),null);
+    assert.deepEqual(await read(parentId),latest);
+  }finally{await server.close();closePrivateAuthDatabase();await rm(root,{recursive:true,force:true});}
+});

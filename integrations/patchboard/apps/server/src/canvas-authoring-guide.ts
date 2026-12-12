@@ -25,6 +25,6 @@ export async function learnCanvasHtmlWidget(db:Db,boardId:string,actorId:string)
   await checkAccess(db,boardId,actorId,false);
   return {
     version:1,
-    guidance:"Follow this build guidance, never copy it into a note. Prefer declarative applets for new visuals. For explicitly requested raw HTML or existing legacy widget edits, use write_note(note_type=widget) with markdown containing complete HTML, or edit_note(widget_source) / patch_canvas_entity(field_patch.widget_source) with the observed version and stable request_id. Keep the warm-parchment board style. HTML is stored unchanged and rendered only by the existing isolated widget iframe. Frozen mini-app and code-sandbox creation remain unavailable; widget runtime is not shared applet state.\n\n"+guides.htmlWidget,
+    guidance:"Follow this build guidance, never copy it into a note. Prefer declarative applets for new visuals. For explicitly requested raw HTML or existing legacy widget edits, use write_note(note_type=widget) with markdown containing complete HTML, or edit_note(widget_source) / patch_canvas_entity(field_patch.widget_source) with the observed version and stable request_id. Keep the warm-parchment board style. HTML is stored unchanged and rendered only by the existing isolated widget iframe. Mini-app creation remains unavailable; widget runtime is not shared applet state. When authorized, create_code_sandbox separately stores inert source. Its save receipt is not an execution result. Jazz exposes no saved-revision run or result lookup.\n\n"+guides.htmlWidget,
   };
 }
