@@ -575,6 +575,8 @@
   "Topic changed during generation": "Тема изменилась во время создания выпуска",
   "Newsletter generation failed": "Не удалось создать выпуск новостей",
   "Could not confirm newsletter generation. Retry the same issue.": "Не удалось подтвердить создание выпуска. Повторите тот же запрос.",
+  "Newsletter changed. Your draft is still in the editor.": "Выпуск изменился. Ваш черновик остался в редакторе.",
+  "Latest newsletter version": "Актуальная версия выпуска",
   "Newsletter changed. Open the latest version before editing.": "Выпуск изменился. Откройте актуальную версию перед редактированием.",
   "Could not confirm newsletter change. Retry the same request.": "Не удалось подтвердить изменение выпуска. Повторите тот же запрос.",
   "Back to newsletters": "К выпускам новостей",
