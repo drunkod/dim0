@@ -28,12 +28,13 @@ export function JazzNewsfeedPanel({identity,topic,issueId}:{identity:JazzIdentit
   const [generationError,setGenerationError]=useState("")
   const [actionError,setActionError]=useState("")
   const [mutationAttempt,setMutationAttempt]=useState<NewsletterMutation|null>(null)
-  const [draft,setDraft]=useState<{article:string;version:number;uid:string}|null>(null)
+  const [draft,setDraft]=useState<{article:string;version:number;uid:string;stale?:boolean}|null>(null)
   const busy=useRef(false),mutationBusy=useRef(false),alive=useRef(true)
   useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[])
   const rows=list.isError?[]:list.data??[]
   const latest=rows.find(row=>row.status==="ready")
-  const currentId=issueId??(mode==="history"?undefined:latest?.id)
+  // A newer issue can arrive while editing the latest one. Never rebase onto it.
+  const currentId=issueId??(mode==="history"?undefined:draft?.uid??latest?.id)
   const read=useJazzNewsletter(identity,topic.id,currentId)
   const current=read.isError?undefined:read.data
   const article=current?.status==="ready"?current.content?.markdown??"":""
@@ -57,18 +58,24 @@ export function JazzNewsfeedPanel({identity,topic,issueId}:{identity:JazzIdentit
     try{
       await mutation.mutateAsync(command)
       if(!alive.current)return
-      setMutationAttempt(null);setDraft(null)
+      setMutationAttempt(null)
+      if(command.kind==="edit")setDraft(null)
       if(command.kind==="delete"&&issueId===command.uid)back()
     }catch(error){
       if(!alive.current)return
       if(error instanceof NewsletterRequestError&&error.code==="STALE_VERSION"){
-        setMutationAttempt(null);setDraft(null);setActionError("Newsletter changed. Open the latest version before editing.")
+        setMutationAttempt(null)
+        if(command.kind==="edit"){
+          // A confirmed conflict is not an unknown write: keep the text,
+          // but never repeat it against a different version automatically.
+          setDraft({uid:command.uid,article:command.article,version:command.expectedVersion,stale:true})
+        }else setActionError("Newsletter changed. Open the latest version before editing.")
       }else setActionError("Could not confirm newsletter change. Retry the same request.")
     }finally{mutationBusy.current=false}
   }
   const base=(row:JazzNewsletter)=>({subscriptionId:topic.id,uid:row.id,expectedVersion:row.version,requestId:crypto.randomUUID()})
   const remove=(row:JazzNewsletter)=>{
-    if(mutationAttempt||!window.confirm(t("Delete this newsletter? This cannot be undone.")))return
+    if(row.id===draft?.uid||mutationAttempt||!window.confirm(t("Delete this newsletter? This cannot be undone.")))return
     void submit({...base(row),kind:"delete"})
   }
   const changeMode=(next:ViewMode)=>{setMode(next);if(next==="history"&&issueId)back()}
@@ -87,7 +94,7 @@ export function JazzNewsfeedPanel({identity,topic,issueId}:{identity:JazzIdentit
         {generate.isPending&&<p role="status" className="text-sm">{t("Generating…")}</p>}
         {rows.map(row=><div key={row.id} data-newsletter-id={row.id} className="space-y-1">
           <NewsletterCardSurface id={row.id} createdAt={row.createdAt} active={false} generating={row.status==="pending"}
-            onClick={()=>open(row.id)} onDelete={()=>remove(row)} deleting={mutation.isPending||!!mutationAttempt} copy={t}/>
+            onClick={()=>open(row.id)} onDelete={()=>remove(row)} deleting={row.id===draft?.uid||mutation.isPending||!!mutationAttempt} copy={t}/>
           {row.status==="ready"&&<p className="text-xs text-muted-foreground">{t(row.properties?.markedAsRead?.boolean?"Read":"Unread")}</p>}
           {row.status==="pending"&&<Button size="sm" variant="ghost" disabled={mutation.isPending||!!mutationAttempt} onClick={()=>remove(row)}>{t("Delete newsletter")}</Button>}
           {row.status==="failed"&&<p role="status" className="text-sm text-destructive">{t(message(row.failure))}</p>}
@@ -105,13 +112,23 @@ export function JazzNewsfeedPanel({identity,topic,issueId}:{identity:JazzIdentit
             {!!article&&!draft&&<><CopyAnswer answer={article}/><NewsletterBoardActions key={current.id+":"+current.version} identity={identity} issue={current} disabled={mutation.isPending||!!mutationAttempt}/></>}
             <Button variant="outline" disabled={!!draft||mutation.isPending||!!mutationAttempt} onClick={()=>setDraft({article,version:current.version,uid:current.id})}>{t("Edit newsletter")}</Button>
             <Button variant="ghost" disabled={!!draft||mutation.isPending||!!mutationAttempt} onClick={()=>void submit({...base(current),kind:"read",markedAsRead:!current.properties?.markedAsRead?.boolean})}>{t(current.properties?.markedAsRead?.boolean?"Mark as unread":"Mark as read")}</Button>
-            <Button variant="ghost" className="text-destructive" disabled={mutation.isPending||!!mutationAttempt} onClick={()=>remove(current)}>{t("Delete newsletter")}</Button>
+            <Button variant="ghost" className="text-destructive" disabled={!!draft||mutation.isPending||!!mutationAttempt} onClick={()=>remove(current)}>{t("Delete newsletter")}</Button>
           </div>
           {draft?<div className="mx-auto max-w-[800px] space-y-3">
+            {draft.stale&&<div role="alert" className="space-y-2 text-sm">
+              <p>{t("Newsletter changed. Your draft is still in the editor.")}</p>
+              {current.id===draft.uid&&current.version>draft.version&&<>
+                <p className="font-medium">{t("Latest newsletter version")}</p>
+                <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words">{article}</pre>
+                <Button variant="outline" onClick={()=>setDraft({...draft,version:current.version,stale:false})}>
+                  {t("Use latest version for this draft")}
+                </Button>
+              </>}
+            </div>}
             <Textarea aria-label={t("Newsletter article")} rows={12} maxLength={240000} value={draft.article} disabled={!!mutationAttempt} onChange={e=>setDraft({...draft,article:e.target.value})}/>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" disabled={mutation.isPending||!!mutationAttempt} onClick={()=>setDraft(null)}>{t("Cancel")}</Button>
-              <Button disabled={!draft.article.trim()||mutation.isPending||!!mutationAttempt} onClick={()=>void submit({subscriptionId:topic.id,uid:draft.uid,expectedVersion:draft.version,requestId:crypto.randomUUID(),kind:"edit",article:draft.article})}>{t("Save")}</Button>
+              <Button disabled={draft.stale||!draft.article.trim()||mutation.isPending||!!mutationAttempt} onClick={()=>void submit({subscriptionId:topic.id,uid:draft.uid,expectedVersion:draft.version,requestId:crypto.randomUUID(),kind:"edit",article:draft.article})}>{t("Save")}</Button>
             </div>
           </div>:mode==="article"?<div className="prose mx-auto max-w-[800px]"><MarkdownView content={article}/></div>:
             sources.length?<NewsfeedGrid annotations={sources} viewMode={mode==="grid"?"grid":"linear"}/>:<p>{t("No links in this newsfeed")}</p>}
