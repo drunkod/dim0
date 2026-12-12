@@ -10,6 +10,7 @@ import {createLocalStores,getLocalStores} from "@/features/local-stores"
 import {IndexedDbEngine} from "@/features/board/persist/local/indexeddb-engine"
 import {IDBFactory} from "fake-indexeddb"
 import {jazzChatKey,jazzMessage} from "./jazz-chat-history"
+import * as threadJournal from "./jazz-thread-command-journal"
 import {listPendingJazzCommands,type JazzThreadCommand} from "./jazz-thread-command-journal"
 import type {ChatMessage} from "../types/chat"
 import type {LlmTurn} from "../engine/types"
@@ -118,7 +119,8 @@ function transport(){
         const byId=new Map(row.messages.map(m=>[m.id,m]))
         for(const m of messages){expect(m.chatUid).toBe(row.thread.threadId);byId.set(m.id,m)}
         row.messages=[...byId.values()];next.nextOrder=row.messages.length
-      }else if(command.change.kind==="delete"){next.deleted=true;row.messages=[]}
+      }else if(command.change.kind==="rename"){next.label=command.change.label}
+      else if(command.change.kind==="delete"){next.deleted=true;row.messages=[]}
       else throw Error("Unexpected mutation")
       row.thread=next
       return Response.json({thread:next,replayed:false})
@@ -135,6 +137,29 @@ async function submit(text=question){
 const picker=()=>screen.getByRole<HTMLSelectElement>("combobox",{name:"Conversation"})
 describe("Wave108 Jazz-only board conversation authority",()=>{
   afterEach(()=>{cleanup();engine?.close();vi.unstubAllEnvs();vi.unstubAllGlobals();clearAccountLocale()})
+  it("clears a failed rename notice after the selected thread is successfully renamed",async()=>{
+    await prepare()
+    const service=transport()
+    const threadId=crypto.randomUUID()
+    service.records.set(threadId,{thread:{threadId,scopeKey:fixtures.boardId,label:"Earlier",version:4,nextOrder:0,createdAtEpochMs:1,updatedAtEpochMs:2,deleted:false},messages:[]})
+    render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
+    await ready();openDrawer()
+    const rename=screen.getByRole("button",{name:"Rename"})
+    const prompt=vi.spyOn(window,"prompt").mockReturnValueOnce("First attempt").mockReturnValueOnce("Corrected")
+    const journal=vi.spyOn(threadJournal,"journalJazzCommand").mockRejectedValueOnce(new Error("Local journal unavailable"))
+    try {
+      fireEvent.click(rename)
+      expect(await screen.findByText("Unable to update conversation")).toBeTruthy()
+      expect(service.mutations).toHaveLength(0)
+      fireEvent.click(rename)
+      expect(await screen.findByRole("option",{name:"Corrected"})).toBeTruthy()
+      expect(screen.queryByText("Unable to update conversation")).toBeNull()
+      expect(picker().value).toBe(threadId)
+      expect(service.mutations).toHaveLength(1)
+      expect(service.records.get(threadId)?.thread.version).toBe(5)
+      expect(complete).not.toHaveBeenCalled()
+    } finally {journal.mockRestore();prompt.mockRestore()}
+  })
   it("reports selected web search availability without dispatching from settings", async () => {
     await prepare()
     transport()

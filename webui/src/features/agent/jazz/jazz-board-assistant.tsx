@@ -823,6 +823,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
               if(generation.current!==run||account.current?.accountId!==base.accountId)return
               threadVersions.current.set(origin,result.thread.version)
               setThreads(current=>current.map(item=>item.threadId===origin?{...item,label,version:result.thread.version}:item))
+              if (result.confirmed && result.thread.label === label && isJazzThreadOriginSelected(origin, selectedThreadRef.current)) {
+                setNotice(current => current === "Unable to update conversation" ? "" : current)
+              }
             } catch { if(isJazzThreadOriginSelected(origin,selectedThreadRef.current))setNotice("Unable to update conversation") } finally {if(generation.current===run){selectionBusy.current=false;setSelecting(false)}}
           }}>{t("Rename")}</button>}
           {!fullThread&&selectedThread && <button type="button" className="text-xs underline" disabled={pending || transforming || selecting || pendingCommands.current.has(selectedThread)} onClick={async () => {
