@@ -36,6 +36,33 @@ describe("Jazz newsletter API",()=>{
     fetch.mockResolvedValueOnce(response({error:"STALE_VERSION"},409))
     await expect(mutateJazzNewsletter(a,command)).rejects.toMatchObject({status:409,code:"STALE_VERSION"})
   })
+  it.each([
+    {status:429,error:"PROVIDER_QUOTA"},{status:503,error:"PROVIDER_UNAVAILABLE"},
+    {status:409,error:"TOPIC_CHANGED"},{status:502,error:"GENERATION_FAILED"},
+  ])("returns a committed failed issue on HTTP $status without retrying",async({status,error})=>{
+    const issue={...row,status:"failed",generated:false,failure:error}
+    const receipt={accountId:a.accountId,subscriptionId,issue,replayed:false}
+    fetch.mockResolvedValueOnce(response({...receipt,error},status))
+    await expect(generateJazzNewsletter(a,input)).resolves.toMatchObject(receipt)
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+  it("keeps unknown, contradictory and mismatched failures on the rejection path",async()=>{
+    const error="PROVIDER_UNAVAILABLE",issue={...row,status:"failed",generated:false,failure:error}
+    const receipt={accountId:a.accountId,subscriptionId,issue,replayed:false,error}
+    for(const body of [
+      {error},{error:"COMMIT_OUTCOME_UNKNOWN",retry_same_request_only:true},
+      {...receipt,retry_same_request_only:true},{...receipt,replayed:true},
+      {...receipt,accountId:b.accountId},{...receipt,subscriptionId:"other"},
+      {...receipt,issue:{...issue,userUid:b.accountId}},{...receipt,issue:{...issue,subscriptionId:"other"}},
+      {...receipt,issue:{...issue,id:"other"}},{...receipt,issue:{...issue,status:"pending"}},
+      {...receipt,issue:{...issue,version:1}},{...receipt,issue:{...issue,failure:"TOPIC_CHANGED"}},
+    ]){
+      fetch.mockResolvedValueOnce(response(body,503))
+      await expect(generateJazzNewsletter(a,input)).rejects.toThrow()
+    }
+    fetch.mockResolvedValueOnce(response(receipt,429))
+    await expect(generateJazzNewsletter(a,input)).rejects.toThrow()
+  })
   it("first issue ID is stable per original topic and 32 lowercase hex",async()=>{
     const first=await initialNewsletterId("topic-a")
     expect(first).toMatch(/^[a-f0-9]{32}$/)
