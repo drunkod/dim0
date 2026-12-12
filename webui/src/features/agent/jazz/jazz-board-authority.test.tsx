@@ -148,7 +148,7 @@ describe("Wave108 Jazz-only board conversation authority",()=>{
     await ready();openDrawer()
     fireEvent.click(screen.getByText(/^Tool results/))
     const save=screen.getByRole<HTMLButtonElement>("button",{name:"Save as note"})
-    const writes=()=>vi.mocked(fetch).mock.calls.filter(([url])=>String(url).endsWith("/canvas/write-note"))
+    const writes=()=>vi.mocked(fetch).mock.calls.filter(([url])=>(typeof url==="string"?url:url instanceof URL?url.href:url.url).endsWith("/canvas/write-note"))
     expect(writes()).toHaveLength(0)
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({id:crypto.randomUUID()},{status:201}))
     fireEvent.click(save)
@@ -156,7 +156,8 @@ describe("Wave108 Jazz-only board conversation authority",()=>{
     const [,request]=writes()[0]
     expect(request?.method).toBe("POST")
     expect(new Headers(request?.headers).get("x-expected-account-id")).toBe(scope.accountId)
-    expect(JSON.parse(String(request?.body))).toEqual({board_id:scope.boardId,id:expect.any(String),parent_id:null,
+    if(typeof request?.body!=="string") throw new Error("Expected a JSON note body")
+    expect(JSON.parse(request.body)).toEqual({board_id:scope.boardId,id:expect.any(String),parent_id:null,
       note_type:"sheet",x:0,y:0,title:"Code interpreter",markdown:"Code interpreter\n\n`42`"})
     expect(complete).not.toHaveBeenCalled()
     expect(service.mutations).toEqual([])
