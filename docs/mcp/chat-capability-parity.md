@@ -221,6 +221,16 @@ Use `git show <pinned-sha>:<path>` to verify source anchors; CodeGraph links are
 
 Existing test anchors include `webui/src/features/agent/components/chat/input.test.tsx`, `engine/agent-loop.test.ts`, `engine/tools.test.ts`, `engine/board-mutator.test.ts`, `engine/tool-schema.test.ts`, and `integrations/patchboard/apps/server/test/canvas-entity.test.mjs` (paths under the agent directory where indicated). These were identified by CodeGraph; no suites were run for this documentation change. No new runtime tests, provider calls, dependency installation or code implementation are claimed here.
 
+## #54 — saved Code Sandbox source is not an execution
+
+An authorized writer can persist source in either catalog with `create_code_sandbox`. The
+`receiptId`, `entities` and `replayed` fields identify the original save, not a run.
+Use an authorized `get_canvas_entity` read to see the current source and version;
+a replayed save receipt does not prove that the note still exists or has not changed.
+There is no Jazz saved-revision run or result lookup. Do not treat interpreter output,
+an applet's shared state, or an analyzer report as output of a saved code note.
+A consumer must not display a successful run or fabricated stdout for a save.
+
 ## #268 — opt-in analyzer result reads over External MCP
 
 Only the private synthetic prototype board configured for #268 exposes the read-only tools below. They use the existing OAuth consent-bound board grant with board:read and current Jazz membership. They do not enable analyzer execution, grant write access, or create public artifact URLs. The ordinary Code Interpreter remains unchanged; #269 production admission and MCP launch/consent are unresolved.
