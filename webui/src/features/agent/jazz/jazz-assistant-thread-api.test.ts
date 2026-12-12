@@ -63,7 +63,7 @@ describe("private Jazz assistant thread API", () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const open = indexedDB.open("dim0-jazz-thread-commands-v1", 1)
       open.onsuccess = () => resolve(open.result)
-      open.onerror = () => reject(open.error)
+      open.onerror = () => reject(open.error ?? new Error("Unable to open the command journal"))
     })
     try {
       const tx = db.transaction("pending", "readwrite")
@@ -71,7 +71,7 @@ describe("private Jazz assistant thread API", () => {
       tx.objectStore("pending").put(ambiguous)
       await new Promise<void>((resolve, reject) => {
         tx.oncomplete = () => resolve()
-        tx.onabort = () => reject(tx.error)
+        tx.onabort = () => reject(tx.error ?? new Error("Command journal transaction aborted"))
       })
     } finally { db.close() }
 
