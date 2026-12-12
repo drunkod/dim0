@@ -25,7 +25,7 @@ type NodeTitleCaptionProps = {
 const INPUT_BASE_CLS =
   "w-full bg-transparent border-0 border-b border-foreground/30 focus:border-secondary-foreground focus:outline-none px-0 py-0.5"
 const BUTTON_BASE_CLS =
-  "block w-full whitespace-normal break-words hover:underline"
+  "block w-full hover:underline"
 
 
 /**
@@ -195,7 +195,7 @@ export const NodeTitleCaption = memo(function NodeTitleCaption({
           onDoubleClick={(event) => event.stopPropagation()}
           className={clsx(
             BUTTON_BASE_CLS,
-            maxLines === 1 && "truncate",
+            maxLines === 1 ? "truncate" : "whitespace-normal break-words",
             storedTitle ? textClassName : (emptyTextClassName ?? textClassName),
           )}
           style={{ ...textStyle, ...displayClamp }}
