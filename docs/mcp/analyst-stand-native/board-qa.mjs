@@ -67,6 +67,23 @@ try{
     const s=await sheet.json();for(const r of proof.runs)assert.ok(s.payload.content.markdown.includes(r.run_id));
     await page.screenshot({path:join(dir,'native-runs.png')});
     await writeFile(join(root,'native-runs.json'),JSON.stringify(proof.runs,null,2),{mode:0o600});
+   }else if(command==='prepared-tail'){
+    const stateRoute='applet-state?board_id='+board+'&note_id='+evidence.console;
+    const initial=await (await api(stateRoute)).json();
+    const runs=JSON.parse(await readFile(join(root,'native-runs.json'),'utf8'));
+    assert.equal(initial.value.run,runs.find(r=>r.mode==='Prepared').run_id);
+    assert.equal(initial.value.step,5);
+    assert.equal(initial.value.rejected,false);
+    await page.goto(origin+'/boards/'+board+'?root_id='+evidence.mainFolder+'&center='+evidence.console,{waitUntil:'domcontentloaded'});
+    const wrapper=page.locator('[data-node-id="'+evidence.console+'"]');
+    const button=wrapper.getByRole('button',{name:'6 · Смоделировать передачу',exact:true});
+    await expect(button).toBeEnabled({timeout:25000});await button.press('Enter');
+    await expect(wrapper).toContainText('Макет завершён: внешней отправки не было.',{timeout:25000});
+    await expect.poll(async()=>(await (await api(stateRoute)).json()).value?.step,{timeout:20000}).toBe(6);
+    await page.reload({waitUntil:'domcontentloaded'});
+    await expect(wrapper).toContainText('Макет завершён: внешней отправки не было.',{timeout:25000});
+    await page.screenshot({path:join(dir,'prepared-mock-delivered.png')});
+    console.log('PREPARED_APPROVAL_COMPLETE_NEW_DECISION');
    }else if(command==='workflow'){
     const pending=JSON.parse(await readFile(join(root,'native-runs.json'),'utf8'));
     const cUrl=origin+'/boards/'+board+'?root_id='+evidence.mainFolder+'&center='+evidence.console;
@@ -103,7 +120,7 @@ try{
     console.log('DEMO_REJECT_BLOCKS_AND_SURVIVES_RELOAD');
     await select();
     await choose('Prepared');
-    for(const t of ['1 · Смоделировать выгрузку','2 · Передать на проверку','3 · Согласовать','4 · Собрать тестовый пакет','5 · Смоделировать проверку печати','6 · Смоделировать передачу'])await action(t).click(opt);
+    for(const t of ['1 · Смоделировать выгрузку','2 · Передать на проверку','3 · Согласовать','4 · Собрать тестовый пакет','5 · Смоделировать проверку печати','6 · Смоделировать передачу']){const b=action(t);await expect(b).toBeEnabled(opt);if(t.startsWith('6'))await b.press('Enter',opt);else await b.click(opt);}
     await expect(applet).toContainText('Макет завершён: внешней отправки не было.',opt);
     await expect.poll(async()=>{const res=await api('applet-state?board_id='+board+'&note_id='+evidence.console);return res.ok()&&(await res.json()).value?.step;},{timeout:20000}).toBe(6);
     await page.screenshot({path:join(dir,'prepared-mock-delivered.png')});
