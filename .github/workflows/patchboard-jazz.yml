@@ -114,6 +114,9 @@ jobs:
       - name: Verify canvas text raster measurement
         if: matrix.journey == 'canvas-containment'
         run: pnpm --filter @patchboard/web exec node --test test/helpers/text-ink-bands.test.mjs
+      - name: Verify offline browser origin routing
+        if: matrix.journey == 'passive-note'
+        run: pnpm --filter @patchboard/web exec node --test test/helpers/restrict-browser-origins.test.mjs
       - name: Run independent native browser rehearsal
         run: pnpm test:native:${{ matrix.journey }}
       - name: Upload sanitized browser evidence
