@@ -1,3 +1,4 @@
+import { localBoardCardAction } from "./local-board-card-actions.mjs";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {expect} from "@playwright/test";
@@ -138,7 +139,7 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
   await list(a).getByRole("textbox").fill(title);await list(a).getByRole("textbox").press("Enter");
   await expect(list(a).getByText(title,{exact:true})).toBeVisible(opt);
   const card=()=>list(a).getByRole("button",{name:title,exact:true});
-  const promote=async()=>{await card().hover();await card().getByRole("button",{name:/^(Enable|Resume) sync$/}).click()};
+  const promote=async()=>{await card().hover();await localBoardCardAction(card(),/^(Enable|Resume) sync$/).click()};
   let first,receipt;
   const gate=new Promise(resolve=>{releaseCommit=resolve});
   const endpoint="**/patchboard-private/api/boards/adopt";
@@ -227,8 +228,8 @@ export async function localBoardAdoptionProof({owner,viewer,origin,api,authorize
     await expect(card()).toBeVisible(opt);
     assert.equal((await readLocal(a,id,"boards")).kind,"local-only");
     await card().hover();
-    await expect(card().getByRole("button",{name:"Resume sync",exact:true})).toBeVisible(opt);
-    await expect(card().getByRole("button",{name:"Delete board",exact:true})).toBeDisabled(opt);
+    await expect(localBoardCardAction(card(),"Resume sync")).toBeVisible(opt);
+    await expect(localBoardCardAction(card(),"Delete board")).toBeDisabled(opt);
     const requests=[],tails=[];let lostTail,lostTailReceipt,replayedTailReceipt;
     await a.route(endpoint,async route=>{requests.push(route.request().postDataJSON());await route.continue()});
     await a.route("**/patchboard-private/api/boards/adopt/reconcile",async route=>{

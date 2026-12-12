@@ -12,7 +12,9 @@ export function JazzBillingScopeProvider({active,pathname,children}:{active:bool
   useEffect(()=>{
     if(!active)return
     let alive=true,generation=0,controller:AbortController|undefined
+    let startedAt=0
     const refresh=async(clear=false)=>{
+      startedAt=performance.now()
       const run=++generation
       controller?.abort()
       const request=new AbortController();controller=request
@@ -28,6 +30,7 @@ export function JazzBillingScopeProvider({active,pathname,children}:{active:bool
         if(!same(identity,current)){setScope(checkingBilling);return}
         setScope({status:"ready",identity,summary})
       }catch{if(alive&&run===generation)setScope({status:"unavailable",identity:null,summary:null})}
+      finally{if(controller===request)controller=undefined}
     }
     const invalidate=()=>void refresh(true)
     const storage=(event:StorageEvent)=>{if(event.key===offlineIdentityKey||event.key===null)invalidate()}
@@ -38,7 +41,14 @@ export function JazzBillingScopeProvider({active,pathname,children}:{active:bool
     window.addEventListener("focus",visible)
     window.addEventListener("sashai:jazz-board-title-changed",visible)
     document.addEventListener("visibilitychange",visible)
-    const timer=window.setInterval(visible,10000)
+    // A slow summary must not be aborted by each periodic tick. Only defer
+    // polling: identity, focus and explicit board events still supersede now.
+    // Retry a stalled read after three intervals, never wait indefinitely.
+    const intervalMs = 10_000
+    const timer = window.setInterval(() => {
+      if (controller && performance.now() - startedAt < 3 * intervalMs) return
+      visible()
+    }, intervalMs)
     return ()=>{
       alive=false;generation++;controller?.abort();window.clearInterval(timer)
       window.removeEventListener(offlineIdentityEvent,invalidate)

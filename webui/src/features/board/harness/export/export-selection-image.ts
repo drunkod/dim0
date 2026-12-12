@@ -28,7 +28,7 @@ import { fetchAppletState } from "@/features/applet/render"
 import { snapshotApplet } from "@/features/applet/render/snapshot"
 
 import { blobToImage, canvasToBlob } from "../canvas/canvas-blob"
-import { appendMiniAppCaptionImages, captureMiniAppCaptions, overlayMiniAppCaptions } from "./mini-app-caption-export"
+import { appendMiniAppCaptionImages, captureMiniAppCaptions, clipMiniAppSvgText, overlayMiniAppCaptions } from "./mini-app-caption-export"
 
 
 // Must match what we pass to `exportSelection`, so the composited overlay lines up with the
@@ -189,7 +189,7 @@ export async function compositeAppletsOverBase(base: Blob, shots: AppletShot[], 
  * transparent applet export.
  */
 export async function exportSelectionSvgWithApplets(store: CanvasStore, opts: ExportImageOptions = {}): Promise<string> {
-  const svg = exportSelectionSvg(store, {
+  const baseSvg = exportSelectionSvg(store, {
     padding: EXPORT_PADDING,
     transparentBackground: opts.transparentBackground,
   })
@@ -197,7 +197,8 @@ export async function exportSelectionSvgWithApplets(store: CanvasStore, opts: Ex
   const nodes = selectedNodes(store)
   const domNodes = nodes.filter((n) => DOM_CAPTURE_TYPES.has(n.type))
   const bbox = unionRects(nodes.map(nodeAABB))
-  if (!bbox) return svg
+  if (!bbox) return baseSvg
+  const svg = clipMiniAppSvgText(baseSvg, nodes)
   const [shots, captions] = await Promise.all([
     domNodes.length ? captureAppletShots(domNodes, opts.onProgress) : Promise.resolve([]),
     captureMiniAppCaptions(nodes, EXPORT_SCALE),

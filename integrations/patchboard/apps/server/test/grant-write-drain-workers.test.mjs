@@ -1,9 +1,10 @@
+import {readWorkerMarker,waitForGrantWorker} from "./helpers/grant-worker-barrier.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {spawn} from "node:child_process";
 import {DatabaseSync} from "node:sqlite";
-import {mkdtemp,rm,writeFile,readFile,access} from "node:fs/promises";
+import {mkdtemp,rm,writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -27,14 +28,6 @@ import {authorizeProtectedMcpInvocation} from "../src/account-adapters/grant-adm
 
 process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
 const helper=fileURLToPath(new URL("./grant-drain-worker.mjs",import.meta.url));
-const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function eventually(action,label){
-  for(let n=0;n<300;n++){
-    try{const value=await action();if(value)return value;}catch{}
-    await sleep(20);
-  }
-  throw new Error("WORKER_BARRIER_TIMEOUT:"+label);
-}
 test("legacy #16 lease migration retains unresolved rows and is idempotent",async()=>{
   const sql=new DatabaseSync(":memory:");
   try{
@@ -109,11 +102,7 @@ test("MCP grant drain: distinct OS processes serialize SQL while one Jazz author
     child.stdout.resume();
     const exit=new Promise(resolve=>child.once("exit",(code,signal)=>
       resolve({code,signal,stderr})));
-    const get=async suffix=>eventually(async()=>{
-      const marker=join(root,label+"."+suffix);
-      await access(marker);
-      return JSON.parse(await readFile(marker,"utf8"));
-    },label+"/"+suffix);
+    const get=suffix=>readWorkerMarker(join(root,label+"."+suffix),child,mode+"/"+suffix);
     const release=()=>writeFile(join(root,label+".release"),"ok",{mode:0o600});
     const worker={child,exit,get,release,label};
     workers.push(worker);
@@ -140,7 +129,7 @@ test("MCP grant drain: distinct OS processes serialize SQL while one Jazz author
       assert.ok(ready.lease?.id);
       const B=await spawnWorker("disconnect",{
         grant:grants.A,requestId:"crossproc-revoke-A",maxWaitMs:5000});
-      await eventually(()=>sql.prepare(`SELECT 1 FROM patchboard_grant_disconnect_pending
+      await waitForGrantWorker(()=>sql.prepare(`SELECT 1 FROM patchboard_grant_disconnect_pending
         WHERE grant_id=?`).get(grants.A.id),"pending across workers");
       assert.equal(grantState("A").revoked_at_ms,null);
       assert.equal(outstandingMcpWrites(sql,grants.A.id),1);

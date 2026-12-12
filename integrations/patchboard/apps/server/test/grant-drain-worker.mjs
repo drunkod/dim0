@@ -2,7 +2,8 @@
  * Test-only separate process using REAL SQLite ledger + optionally Jazz.
  * All config files live under mkdtemp with mode 0600; no bearer credentials.
  */
-import {readFile,writeFile,access} from "node:fs/promises";
+import {waitForGrantWorker} from "./helpers/grant-worker-barrier.mjs";
+import {readFile,writeFile,access,rename} from "node:fs/promises";
 import {DatabaseSync} from "node:sqlite";
 import {createJazz,sqlite} from "jazz-tools/backend";
 import {app} from "@patchboard/jazz-schema";
@@ -26,16 +27,19 @@ const mode=process.argv[3];
 const db=new DatabaseSync(config.sqlFile);
 db.exec("PRAGMA journal_mode=WAL;PRAGMA busy_timeout=3000");
 installGrantAdmissionLedger(db);
-const write=async(name,value)=>writeFile(
-  config.root+"/"+config.label+"."+name,JSON.stringify(value),{mode:0o600});
 const marker=name=>config.root+"/"+config.label+"."+name;
-async function waitFor(path){
-  const until=Date.now()+10000;
-  while(Date.now()<until){
-    try{await access(path);return;}
-    catch{await new Promise(resolve=>setTimeout(resolve,20));}
-  }
-  throw new Error("CROSS_PROCESS_TIMEOUT");
+
+// Publish complete JSON so a reader never sees a partially written marker.
+async function write(name,value){
+  const path=marker(name);
+  await writeFile(path+".tmp",JSON.stringify(value),{mode:0o600});
+  await rename(path+".tmp",path);
+}
+function waitFor(path){
+  return waitForGrantWorker(async()=>{
+    await access(path);
+    return true;
+  },mode+" signal");
 }
 try{
   if(mode==="reserve"){
