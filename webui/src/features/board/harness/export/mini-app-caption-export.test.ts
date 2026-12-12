@@ -63,6 +63,28 @@ describe("mini-app selection caption", () => {
     expect(clipMiniAppSvgText(base, [card, { ...other, y: card.y }])).toBe(base)
   })
 
+  it("clips a mini-app sharing exact bounds with a native rectangle without changing the rectangle", () => {
+    const store = createCanvasStore()
+    const card = {
+      ...node, angle: Math.PI / 12, id: asNodeId("C01"), z: 2, groups: [],
+      content: "// Мини-приложение\n".repeat(30), style: { autoFit: false },
+    }
+    const rectangle = {
+      ...card, type: "rect", id: asNodeId("C02"), z: 1,
+      content: "Ordinary rectangle", style: { backgroundColor: "none", autoFit: false },
+    }
+    store.addNode(card)
+    store.addNode(rectangle)
+    store.setSelection([rectangle.id, card.id])
+
+    const base = exportSelectionSvg(store)
+    const result = clipMiniAppSvgText(base, [rectangle, card])
+    const viewport = '<svg x="-40" y="30" width="260" height="200" viewBox="-40 30 260 200" overflow="hidden">'
+    expect(base).toContain('rx="0" ry="0" fill="none"')
+    expect(result.split(viewport)).toHaveLength(2)
+    expect(result.replace(viewport, "").replace("</text></svg>", "</text>")).toBe(base)
+  })
+
   it("places the SVG bitmap with the original node center and escapes the full title", () => {
     const placement = miniAppCaptionPlacement({
       ...node, angle: Math.PI / 2, data: { label: { markdown: 'A & <B> "\u0000' } },
