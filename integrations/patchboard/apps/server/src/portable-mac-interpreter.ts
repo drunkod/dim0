@@ -12,6 +12,7 @@ import type {Db} from "jazz-tools";
 import {CanvasPermissionDenied,CanvasConflict,canvasBoardRole,getCanvasEntity,isCanvasSheet} from "./canvas-entity-service.ts";
 import {patchCanvasMarkdown} from "./canvas-versioned-patch.ts";
 import {assertAnalyzerAccess,createPrototypeAnalyzerStore} from "./portable-analyzer-results.ts";
+import {beginRestrictedAnalyzerDispatch} from "./portable-dispatch-window.ts";
 const root=process.env.DIM0_268_PORTABLE_ROOT??"",board=process.env.DIM0_268_PORTABLE_BOARD_ID??"",sheet=process.env.DIM0_268_PORTABLE_SHEET_ID??"",origin=process.env.PATCHBOARD_PRIVATE_ORIGIN??"";
 const python=process.env.DIM0_268_PORTABLE_PYTHON??"",store=process.env.DIM0_268_PORTABLE_STORE??"",manifestSha=process.env.DIM0_268_PORTABLE_MANIFEST_SHA256??"";
 const runner=fileURLToPath(new URL("../scripts/portable-mac-runner.py",import.meta.url));
@@ -133,9 +134,18 @@ export async function portableMacRequest(request:Request,db:Db,account:string):P
    await admit(db,account);
    const executionId=randomUUID(),target=outputPath(executionId);
    try{await lstat(target);throw Error("execution directory already exists");}catch(e){if((e as NodeJS.ErrnoException).code!=="ENOENT")throw e;}
+   const dispatch=()=>{
+    console.info("PORTABLE_MAC_EXECUTOR_DISPATCH",executionId,mode);
+    return promisify(execFile)(python,["-I","-B",runner,mode,executionId],{cwd:root,env:{PATH:"/usr/bin:/bin",HOME:root,TMPDIR:root,DIM0_268_PORTABLE_ROOT:root,DIM0_268_PORTABLE_MANIFEST_SHA256:manifestSha},timeout:40_000,maxBuffer:64000});
+   };
+   // Admission and staging checks above can outlast the one-time consent.
+   // Replays have already returned; a denial here must not start or clean up a run.
+   const started=publishAccess()==="editor"
+    ?beginRestrictedAnalyzerDispatch(request.signal,t.expires,dispatch)
+    :{result:dispatch()};
+   if("error" in started)return json({error:started.error},started.status);
    staging=target;
-   console.info("PORTABLE_MAC_EXECUTOR_DISPATCH",executionId,mode);
-   const {stdout}=await promisify(execFile)(python,["-I","-B",runner,mode,executionId],{cwd:root,env:{PATH:"/usr/bin:/bin",HOME:root,TMPDIR:root,DIM0_268_PORTABLE_ROOT:root,DIM0_268_PORTABLE_MANIFEST_SHA256:manifestSha},timeout:40_000,maxBuffer:64000});
+   const {stdout}=await started.result;
    const r=resultSchema.parse(JSON.parse(stdout));if(r.run_id!==executionId||r.mode!==mode)throw Error("wrong result");
    const files=await capture(r);
    await admit(db,account);
