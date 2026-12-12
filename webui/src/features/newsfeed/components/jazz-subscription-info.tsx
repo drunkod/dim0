@@ -14,6 +14,20 @@ const values=(row:JazzTopicSubscription,field:Field):string|string[]=>field==="d
   ?row.properties?.description?.text??row.properties?.rawDescription?.text??""
   :[...(row.properties?.[field]?.texts??[])]
 type Draft={field:Field;value:string|string[];version:number}
+const maxEntries=300
+const entryLimit=(field:Field)=>field==="keywords"?500:2048
+
+
+/** Add and Save use the same pending entry without altering a retry's draft. */
+function withPendingEntry({field,value}:Draft,entry:string){
+  if(typeof value==="string")return value
+  const item=entry.trim()
+  if(!item||value.some(existing=>existing.trim()===item))return value
+  if(item.length>entryLimit(field)||value.length>=maxEntries)return null
+  return [...value,item]
+}
+
+
 export function JazzSubscriptionInfo({identity,topic}:{identity:JazzIdentity;topic:JazzTopicSubscription}){
   const {t}=useCopy(),mutation=useJazzMutateSubscription(identity)
   const [draft,setDraft]=useState<Draft|null>(null),[entry,setEntry]=useState("")
@@ -22,11 +36,12 @@ export function JazzSubscriptionInfo({identity,topic}:{identity:JazzIdentity;top
   useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[])
   const close=()=>{if(!busy.current){setDraft(null);setAttempt(null);setError(null);setEntry("")}}
   const edit=(field:Field)=>{if(!draft){setDraft({field,value:values(topic,field),version:topic.version});setEntry("")}}
+  const pending=draft&&withPendingEntry(draft,entry)
   const save=async()=>{
-    if(!draft||busy.current||error==="stale")return
-    const patch=draft.field==="description"?{description:draft.value as string}
-      :draft.field==="keywords"?{keywords:(draft.value as string[]).map(x=>x.trim()).filter(Boolean)}
-      :{seedSources:(draft.value as string[]).map(x=>x.trim()).filter(Boolean)}
+    if(!draft||pending===null||busy.current||error==="stale")return
+    const value=typeof pending==="string"?pending:pending.map(x=>x.trim()).filter(Boolean)
+    const patch=typeof value==="string"?{description:value}
+      :draft.field==="keywords"?{keywords:value}:{seedSources:value}
     const command:TopicMutationInput=attempt??{kind:"tracker",uid:topic.id,expectedVersion:draft.version,requestId:crypto.randomUUID(),patch}
     setAttempt(command);setError(null);busy.current=true
     try{
@@ -40,17 +55,16 @@ export function JazzSubscriptionInfo({identity,topic}:{identity:JazzIdentity;top
     }finally{busy.current=false}
   }
   const add=()=>{
-    if(!draft||typeof draft.value==="string"||attempt)return
-    const value=entry.trim(),max=draft.field==="keywords"?500:2048
-    if(!value||value.length>max||draft.value.includes(value)||draft.value.length>=300)return
-    setDraft({...draft,value:[...draft.value,value]});setEntry("")
+    if(!draft||!Array.isArray(pending)||pending===draft.value||attempt)return
+    setDraft({...draft,value:pending});setEntry("")
   }
   return <div className="w-full mx-auto max-w-3xl flex flex-col gap-2 items-center pt-8" aria-label={t("Topic tracker")}>
     <h3 className="text-center text-lg font-semibold text-muted-foreground">{t("Title")}</h3>
     <div className="px-3 py-2 text-sm rounded-md border border-border bg-background font-medium">{topic.label.markdown}</div>
     {!!topic.properties?.rawDescription?.text&&<p className="text-sm text-muted-foreground">{topic.properties.rawDescription.text}</p>}
     {(["description","keywords","seedSources"] as const).map(field=>{
-      const active=draft?.field===field,display=active?draft.value:values(topic,field),saving=mutation.isPending,limit=field==="keywords"?500:2048
+      const active=draft?.field===field,display=active?draft.value:values(topic,field),saving=mutation.isPending,limit=entryLimit(field)
+      const full=Array.isArray(display)&&display.length>=maxEntries
       return <section key={field} aria-label={t(labels[field])} className="w-full max-w-2xl flex flex-col gap-2 items-center">
         <div className="w-px h-12 bg-border"/>
         <h3 className="text-center text-lg font-semibold text-muted-foreground">{t(labels[field])}</h3>
@@ -58,7 +72,7 @@ export function JazzSubscriptionInfo({identity,topic}:{identity:JazzIdentity;top
           {!active?<Button variant="ghost" size="icon" title={t("Edit")} aria-label={t("Edit")+" "+t(labels[field])} disabled={!!draft} onClick={()=>edit(field)}
             className="rounded-md !p-1 bg-background text-muted-foreground"><PencilEditIcon className="size-4" strokeWidth={2}/></Button>:<>
             <Button variant="ghost" size="icon" aria-label={t("Cancel")} title={t("Cancel")} disabled={saving} onClick={close} className="rounded-md !p-1 border border-border"><CancelPlainIcon className="size-4" strokeWidth={2}/></Button>
-            <Button size="icon" aria-label={t(error==="retry"?"Retry":"Save")} title={t(error==="retry"?"Retry":"Save")} disabled={saving||error==="stale"} onClick={()=>void save()}><CheckIcon className="size-4" strokeWidth={2}/></Button>
+            <Button size="icon" aria-label={t(error==="retry"?"Retry":"Save")} title={t(error==="retry"?"Retry":"Save")} disabled={saving||error==="stale"||pending===null} onClick={()=>void save()}><CheckIcon className="size-4" strokeWidth={2}/></Button>
           </>}
         </div>
         <div className="w-full pt-2">
@@ -76,9 +90,9 @@ export function JazzSubscriptionInfo({identity,topic}:{identity:JazzIdentity;top
               </div>:<div key={index} className="text-sm truncate px-3 py-2 border border-border bg-background rounded-md font-mono">{value}</div>)}
             </div>
             {active&&<div className="flex items-center gap-2">
-              <Input value={entry} maxLength={limit} aria-label={t(field==="keywords"?"Add keyword":"Add seed source")} placeholder={t(field==="keywords"?"Add keyword and press Enter":"Add a source URL then Enter")} disabled={!!attempt}
+              <Input value={entry} maxLength={limit} aria-label={t(field==="keywords"?"Add keyword":"Add seed source")} placeholder={t(field==="keywords"?"Add keyword and press Enter":"Add a source URL then Enter")} disabled={!!attempt||full}
                 onChange={event=>setEntry(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();add()}}}/>
-              <Button size="icon" aria-label={t("Add")} disabled={!!attempt} onClick={add}><AddIcon className="size-4" strokeWidth={2}/></Button>
+              <Button size="icon" aria-label={t("Add")} disabled={!!attempt||full} onClick={add}><AddIcon className="size-4" strokeWidth={2}/></Button>
             </div>}
           </div>}
         </div>
