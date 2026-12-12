@@ -1,0 +1,198 @@
+{
+  "id": "09",
+  "title": "09 · Лента решений",
+  "description": "Хронологическая лента решений Влада на DIM0: реальные квитанция и пять файлов анализа в общих сущностях стоек; локальные отметки аналитика и работающие переходы симуляции. Не выдаёт текущий снимок за архив или независимую проверку.",
+  "nodes": [
+    {
+      "key": "root",
+      "kind": "folder",
+      "title": "09 · Лента решений",
+      "x": 0,
+      "y": 0,
+      "w": 630,
+      "h": 360
+    },
+    {
+      "key": "start",
+      "kind": "note",
+      "title": "00 · Задача и источник",
+      "x": 100,
+      "y": 20,
+      "w": 525,
+      "h": 136,
+      "parent": "root",
+      "text": "Учебный маршрут: выяснить, кто подписывает печатную форму «Приём на работу». Если используете подготовленные XML и BSL, выгрузите их из разрешённой тестовой базы через Конфигуратор; отбор и выгрузка базы в этой доске имитируются. Даты и события не подставляются."
+    },
+    {
+      "key": "python",
+      "kind": "note",
+      "title": "01 · Анализ → квитанция · реально",
+      "x": 100,
+      "y": 186,
+      "w": 525,
+      "h": 127,
+      "parent": "root",
+      "text": "Запусти один из двух реальных режимов в общем пульте или открой завершённый прогон. Сохрани его реальные результаты и явно привяжи найденную квитанцию к маршруту в пульте. Не запускай второй прогон только из-за задержки обновления."
+    },
+    {
+      "key": "read",
+      "kind": "note",
+      "title": "02 · Квитанция → пять отчётов · реально",
+      "x": 100,
+      "y": 343,
+      "w": 525,
+      "h": 134,
+      "parent": "root",
+      "text": "Сверь пять файлов по квитанции (три отчёта анализа плюс два артефакта разбора BSL). Зафиксируй вывод: что известно о подписанте и что требует клиентской проверки. Статический анализ не исполняет BSL и не доказывает результат печати."
+    },
+    {
+      "key": "decision",
+      "kind": "note",
+      "title": "03 · Решение · симуляция",
+      "x": 100,
+      "y": 507,
+      "w": 525,
+      "h": 123,
+      "parent": "root",
+      "text": "Передай вывод на макет согласования. При отказе причина остаётся в текущем маршруте. Отклонённый прогон не получает пакет, тестовую печать или выдачу."
+    },
+    {
+      "key": "package",
+      "kind": "note",
+      "title": "04 · Пакет изменений · симуляция",
+      "x": 100,
+      "y": 660,
+      "w": 525,
+      "h": 95,
+      "parent": "root",
+      "text": "Сборка пакета доступна только после согласования. Никаких изменений в тестовой базе."
+    },
+    {
+      "key": "test",
+      "kind": "note",
+      "title": "05 · Проверка печати · симуляция",
+      "x": 100,
+      "y": 785,
+      "w": 525,
+      "h": 95,
+      "parent": "root",
+      "text": "После макета пакета отметь учебный тест. Поведение печатной формы проверяют отдельно в настоящем клиенте 1С."
+    },
+    {
+      "key": "delivery",
+      "kind": "note",
+      "title": "06 · Передача · симуляция",
+      "x": 100,
+      "y": 910,
+      "w": 525,
+      "h": 95,
+      "parent": "root",
+      "text": "После макета теста отметь выдачу; это не отправка клиенту."
+    },
+    {
+      "key": "block",
+      "kind": "note",
+      "title": "Стоп · отказал согласующий",
+      "x": 700,
+      "y": 507,
+      "w": 410,
+      "h": 123,
+      "parent": "root",
+      "text": "Здесь ветка заканчивается. Пакет, проверка и передача заблокированы; причина остаётся в апплете."
+    },
+    {
+      "key": "ledger",
+      "kind": "sheet",
+      "title": "Лист сверки · доказательства",
+      "x": 700,
+      "y": 1435,
+      "w": 520,
+      "h": 320,
+      "parent": "root",
+      "text": "Пустой лист. Столбцы: ID квитанции, режим, пять фактических имён файлов отчётов, вывод, ручная проверка в 1С. Не размещай персональные данные. Вводится аналитиком из связанного реального прогона."
+    },
+    {
+      "key": "timeline",
+      "kind": "applet",
+      "title": "Пульт · ход работы",
+      "x": 700,
+      "y": 20,
+      "w": 585,
+      "h": 1360,
+      "parent": "root",
+      "source": "<Widget state={{ mode: \"demo\", receiptInput: \"\", receipt: \"\", checked: false, note: \"\", lockedNote: \"\", verdict: \"pending\", reason: \"\", rejection: \"\", pack: false, test: false, delivery: false }} persist>\n <Card className=\"w-full\">\n  <CardHeader>\n   <CardTitle>Ход работы · «Приём на работу»</CardTitle>\n   <p className=\"text-sm text-muted-foreground\">Только текущая сессия. Это не журнал 1С: даты и прошлые события не добавляются.</p>\n  </CardHeader>\n  <CardContent>\n   <ol className=\"space-y-4 border-l-2 border-border pl-4\" aria-label=\"Последовательность решений\">\n    <li className=\"space-y-2 border-b pb-3\">\n     <h3 className=\"font-semibold\">01 · Реальный анализ и квитанция</h3>\n     <p className=\"text-sm\">Открой связанный пульт. Запусти встроенный Python в режиме «Демо» или «Подготовленные XML и BSL», либо открой готовый прогон. Нажми «Привязать» в пульте, затем сверь его ID здесь.</p>\n     <label className=\"block text-sm\" htmlFor=\"v09-mode\">Режим подтверждённого прогона</label>\n     <select id=\"v09-mode\" value={mode} disabled={receipt !== \"\"} onChange={set(\"mode\", $event.value)} className=\"block rounded border bg-background p-2\"><option value=\"demo\">Демо</option><option value=\"prepared\">Подготовленные XML и BSL</option></select>\n     <label className=\"block text-sm\" htmlFor=\"v09-receipt\">ID уже привязанной квитанции</label>\n     <input id=\"v09-receipt\" value={receiptInput} disabled={receipt !== \"\"} onChange={set(\"receiptInput\", $event.value)} className=\"w-full rounded border bg-background p-2\" />\n     <Button disabled={receipt !== \"\" || receiptInput.trim() === \"\"} onClick={receipt === \"\" && receiptInput.trim() !== \"\" && set(\"receipt\", receiptInput.trim())}>Зафиксировать сверенный ID</Button>\n     {receipt !== \"\" && <p role=\"status\" className=\"rounded border border-cyan-600 p-2 text-sm\">ID из общего пульта: <code>{receipt}</code> · {mode === \"demo\" ? \"Демо\" : \"Подготовленные\"}. Здесь ID записан вручную, а запуск и фактическая привязка происходят только в пульте.</p>}\n    </li>\n    <li className=\"space-y-2 border-b pb-3\">\n     <h3 className=\"font-semibold\">02 · Пять отчётов и вывод</h3>\n     <p className=\"text-sm\">В общем пульте проверь пять файлов прогона (три отчёта анализа и два отчёта разбора BSL). Внеси фактические названия в связанный лист. Опиши, что известно о подписанте и что нужно проверить вручную в 1С.</p>\n     <label className=\"block text-sm\" htmlFor=\"v09-note\">Вывод аналитика</label>\n     <textarea id=\"v09-note\" value={note} disabled={receipt === \"\" || checked} onChange={set(\"note\", $event.value)} className=\"w-full rounded border bg-background p-2\" />\n     <Button disabled={receipt === \"\" || checked || note.trim() === \"\"} onClick={receipt !== \"\" && !checked && note.trim() !== \"\" && batch(set(\"lockedNote\", note.trim()),set(\"checked\",true))}>Подтвердить сверку пяти отчётов</Button>\n     {checked && <p role=\"status\" className=\"text-sm\">Подтверждено аналитиком. Вывод: {lockedNote}</p>}\n    </li>\n    <li className=\"space-y-2 border-b pb-3\">\n     <h3 className=\"font-semibold\">03 · Согласование · симуляция</h3>\n     <p className=\"text-sm\">Решение относится только к зафиксированному прогону и выводу.</p>\n     <label className=\"block text-sm\" htmlFor=\"v09-reason\">Причина отказа (обязательна для отказа)</label>\n     <input id=\"v09-reason\" value={reason} disabled={!checked || verdict !== \"pending\"} onChange={set(\"reason\", $event.value)} className=\"w-full rounded border bg-background p-2\" />\n     <div className=\"flex flex-wrap gap-2\">\n      <Button disabled={!checked || verdict !== \"pending\"} onClick={checked && verdict === \"pending\" && set(\"verdict\",\"approved\")}>Согласовать макет</Button>\n      <Button disabled={!checked || verdict !== \"pending\" || reason.trim() === \"\"} onClick={checked && verdict === \"pending\" && reason.trim() !== \"\" && batch(set(\"rejection\", reason.trim()),set(\"verdict\",\"rejected\"))}>Отклонить</Button>\n     </div>\n     {verdict === \"approved\" && <p role=\"status\" className=\"rounded border border-cyan-600 p-2 text-sm\">Макет согласован. Пакет разблокирован.</p>}\n     {verdict === \"rejected\" && <p role=\"status\" className=\"rounded border border-red-600 p-2 text-sm\">Выпуск заблокирован. Причина: {rejection}</p>}\n    </li>\n    <li className=\"space-y-2 border-b pb-3\">\n     <h3 className=\"font-semibold\">04 · Пакет изменений · симуляция</h3>\n     <Button disabled={verdict !== \"approved\" || pack} onClick={verdict === \"approved\" && !pack && set(\"pack\",true)}>Собрать макет пакета</Button>\n     {pack && <p role=\"status\" className=\"text-sm\">Учебный пакет собран для квитанции {receipt}. В 1С ничего не записано.</p>}\n    </li>\n    <li className=\"space-y-2 border-b pb-3\">\n     <h3 className=\"font-semibold\">05 · Печатная форма · симуляция</h3>\n     <Button disabled={verdict !== \"approved\" || !pack || test} onClick={verdict === \"approved\" && pack && !test && set(\"test\",true)}>Зафиксировать макет проверки</Button>\n     {test && <p role=\"status\" className=\"text-sm\">Проверка отмечена в симуляции. Клиент 1С не запускался.</p>}\n    </li>\n    <li className=\"space-y-2\">\n     <h3 className=\"font-semibold\">06 · Передача · симуляция</h3>\n     <Button disabled={verdict !== \"approved\" || !test || delivery} onClick={verdict === \"approved\" && test && !delivery && set(\"delivery\",true)}>Завершить учебную передачу</Button>\n     {delivery && <p role=\"status\" className=\"text-sm\">Учебная передача отмечена. Заказчику ничего не отправлено.</p>}\n    </li>\n   </ol>\n  </CardContent>\n </Card>\n</Widget>"
+    }
+  ],
+  "links": [
+    {
+      "from": "start",
+      "to": "python",
+      "label": "Подготовить вход"
+    },
+    {
+      "from": "start",
+      "to": "@sources",
+      "label": "Источники и сценарий"
+    },
+    {
+      "from": "python",
+      "to": "@console",
+      "label": "Запустить или открыть прогон"
+    },
+    {
+      "from": "python",
+      "to": "@run",
+      "label": "Встроенный Python"
+    },
+    {
+      "from": "@console",
+      "to": "@receipt",
+      "label": "Привязать реальную квитанцию"
+    },
+    {
+      "from": "@receipt",
+      "to": "read",
+      "label": "Сверить пять файлов"
+    },
+    {
+      "from": "read",
+      "to": "ledger",
+      "label": "Внести результаты вручную"
+    },
+    {
+      "from": "read",
+      "to": "decision",
+      "label": "Передать вывод"
+    },
+    {
+      "from": "ledger",
+      "to": "timeline",
+      "label": "Зафиксировать сверку"
+    },
+    {
+      "from": "timeline",
+      "to": "decision",
+      "label": "Принять учебное решение"
+    },
+    {
+      "from": "decision",
+      "to": "block",
+      "label": "Отказ → СТОП"
+    },
+    {
+      "from": "decision",
+      "to": "package",
+      "label": "Согласовано"
+    },
+    {
+      "from": "package",
+      "to": "test",
+      "label": "Пакет готов"
+    },
+    {
+      "from": "test",
+      "to": "delivery",
+      "label": "Учебная проверка отмечена"
+    }
+  ]
+}

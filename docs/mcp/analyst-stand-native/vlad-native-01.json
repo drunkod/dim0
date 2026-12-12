@@ -1,0 +1,160 @@
+{
+  "id": "01",
+  "title": "Маршрут",
+  "description": "Два направления работы на одном полотне.",
+  "nodes": [
+    {
+      "key": "route",
+      "kind": "applet",
+      "title": "Маршрут аналитика",
+      "text": "",
+      "x": -700,
+      "y": -670,
+      "source": "<Widget data={{\"items\":[{\"title\":\"Запрос\",\"what\":\"Уточнить подписанта штатной печатной формы.\",\"proof\":\"Вход · синтетический сценарий\"},{\"title\":\"Экспорт\",\"what\":\"Буфер подготовленных XML и BSL; загрузки сырой базы нет.\",\"proof\":\"Макет · выход: подготовленный комплект\"},{\"title\":\"Анализ\",\"what\":\"Выбрать Demo или Prepared; подтвердить штатный запуск.\",\"proof\":\"Реально · Python, без исполнения 1С\"},{\"title\":\"Квитанция\",\"what\":\"Проверить идентификатор прогона и доступные отчёты.\",\"proof\":\"Реально · Sheet и файлы конкретного прогона\"},{\"title\":\"Решение\",\"what\":\"Макет согласования или возврата. Отказ блокирует дальнейшие стадии.\",\"proof\":\"Макет · доработка возвращает к запросу\"},{\"title\":\"Тест и передача\",\"what\":\"Собрать пакет, проверить печать и проверить готовность; реальной записи нет.\",\"proof\":\"Макет · нет внешней отправки\"}]}} state={{item:0}} persist>\n  <Card className=\"p-5\">\n    <CardHeader><CardTitle>Маршрут аналитика</CardTitle></CardHeader>\n    <CardContent>\n      <p className=\"text-sm\">Приём на работу · Подписант · Печатная форма</p>\n      <div className=\"flex flex-wrap gap-2\">\n         <Button variant={item===0?\"default\":\"outline\"} onClick={set(\"item\",0)}>{items[0].title}</Button><Button variant={item===1?\"default\":\"outline\"} onClick={set(\"item\",1)}>{items[1].title}</Button><Button variant={item===2?\"default\":\"outline\"} onClick={set(\"item\",2)}>{items[2].title}</Button><Button variant={item===3?\"default\":\"outline\"} onClick={set(\"item\",3)}>{items[3].title}</Button><Button variant={item===4?\"default\":\"outline\"} onClick={set(\"item\",4)}>{items[4].title}</Button><Button variant={item===5?\"default\":\"outline\"} onClick={set(\"item\",5)}>{items[5].title}</Button>\n      </div>\n      <h3 className=\"mt-4 font-semibold\">{items[item].title}</h3>\n      <p>{items[item].what}</p><p className=\"font-semibold\">{items[item].proof}</p>\n    </CardContent>\n  </Card>\n</Widget>",
+      "w": 1020,
+      "h": 445
+    },
+    {
+      "key": "node-0",
+      "kind": "note",
+      "title": "Запрос",
+      "text": "### Запрос\n\nУточнить подписанта штатной печатной формы.\n\nВход · синтетический сценарий",
+      "x": -700,
+      "y": -155
+    },
+    {
+      "key": "node-1",
+      "kind": "note",
+      "title": "Экспорт",
+      "text": "### Экспорт\n\nБуфер подготовленных XML и BSL; загрузки сырой базы нет.\n\nМакет · выход: подготовленный комплект",
+      "x": -348,
+      "y": -155
+    },
+    {
+      "key": "node-2",
+      "kind": "note",
+      "title": "Анализ",
+      "text": "### Анализ\n\nВыбрать Demo или Prepared; подтвердить штатный запуск.\n\nРеально · Python, без исполнения 1С",
+      "x": 4,
+      "y": -155
+    },
+    {
+      "key": "node-3",
+      "kind": "note",
+      "title": "Квитанция",
+      "text": "### Квитанция\n\nПроверить идентификатор прогона и доступные отчёты.\n\nРеально · Sheet и файлы конкретного прогона",
+      "x": 356,
+      "y": -155
+    },
+    {
+      "key": "review",
+      "kind": "note",
+      "title": "Согласование",
+      "text": "### Согласование\n\nМакет решения; отказ всегда блокирует выпуск.\n\n[Запустить анализ штатным Python](@run) · [Открыть Sheet с квитанциями](@receipt) · [Открыть общий пульт](@console) · [Сверить источники](@sources)",
+      "x": 350,
+      "y": 120
+    },
+    {
+      "key": "pack",
+      "kind": "note",
+      "title": "Тестовый пакет",
+      "text": "### Макет\n\nСогласованный артефакт передаётся на проверку печати.",
+      "x": 0,
+      "y": 120
+    },
+    {
+      "key": "print",
+      "kind": "note",
+      "title": "Проверка печати",
+      "text": "### Макет\n\nЗаписи в тестовую 1С и реального вызова печати нет.",
+      "x": -352,
+      "y": 120
+    },
+    {
+      "key": "send",
+      "kind": "note",
+      "title": "Передача",
+      "text": "### Макет\n\nКлиенту ничего не было отправлено.",
+      "x": -700,
+      "y": 120
+    },
+    {
+      "key": "return",
+      "kind": "note",
+      "title": "↳ На доработку",
+      "text": "### Отклонено\n\nВыпуск заблокирован. Согласуйте новый прогон с новым решением.",
+      "x": 350,
+      "y": 385
+    },
+    {
+      "key": "helpers",
+      "kind": "note",
+      "title": "Реальные инструменты",
+      "text": "[Запустить анализ штатным Python](@run) · [Открыть Sheet с квитанциями](@receipt) · [Открыть общий пульт](@console) · [Сверить источники](@sources)",
+      "x": -700,
+      "y": 400
+    }
+  ],
+  "links": [
+    {
+      "from": "node-0",
+      "to": "node-1",
+      "label": "Вопрос"
+    },
+    {
+      "from": "node-1",
+      "to": "node-2",
+      "label": "XML/BSL"
+    },
+    {
+      "from": "node-2",
+      "to": "node-3",
+      "label": "Отчёты"
+    },
+    {
+      "from": "node-3",
+      "to": "review",
+      "label": "Доказательства"
+    },
+    {
+      "from": "review",
+      "to": "pack",
+      "label": "Согласовано"
+    },
+    {
+      "from": "pack",
+      "to": "print",
+      "label": "Собран"
+    },
+    {
+      "from": "print",
+      "to": "send",
+      "label": "Проверен"
+    },
+    {
+      "from": "review",
+      "to": "return",
+      "label": "Отклонено"
+    },
+    {
+      "from": "return",
+      "to": "node-0",
+      "label": "Доработка"
+    },
+    {
+      "from": "helpers",
+      "to": "@run",
+      "label": "Реальный анализ"
+    },
+    {
+      "from": "helpers",
+      "to": "@receipt",
+      "label": "Квитанции"
+    },
+    {
+      "from": "review",
+      "to": "@console",
+      "label": "Решение"
+    }
+  ]
+}

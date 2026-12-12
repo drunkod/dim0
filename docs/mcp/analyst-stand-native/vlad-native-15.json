@@ -1,0 +1,200 @@
+{
+  "id": "15",
+  "title": "15 · Развилка EDT / индекс кода",
+  "description": "Самостоятельный нативный маршрут. Общие @run и @receipt дают реальное статическое выполнение; @sources фиксирует происхождение. EDT, отдельный индекс и выпуск не выполняются.",
+  "nodes": [
+    {
+      "key": "choice",
+      "kind": "applet",
+      "title": "15 · Развилка EDT / индекс кода",
+      "text": "Нативный выбор маршрута, границы доказательства и учебная проверка.",
+      "x": 390,
+      "y": 30,
+      "w": 710,
+      "h": 610,
+      "source": "<Widget state={{route:\"xml\",candidate:\"\",attached:\"\",tab:\"choice\",decisions:[]}} data={{receipts:[]}}\nderived={{\n current:receipts.find(r=>r.id===attached),\n good:receipts.some(r=>r.id===candidate && r.verified===true && (r.mode===\"demo\" || r.mode===\"prepared\") && r.artifacts?.length===5 && r.artifacts.every((f,i)=>f.receiptId===r.id && f.fileName && r.artifacts.findIndex(x=>x.fileName===f.fileName)===i)),\n decision:decisions.find(d=>d.id===attached)?.value ?? \"pending\"\n}} persist>\n<Card className=\"w-full border border-indigo-200 bg-slate-50 text-slate-950\">\n<CardHeader><p className=\"text-xs font-semibold tracking-widest text-indigo-800\">АРХИТЕКТУРНАЯ РАЗВИЛКА / 15</p><CardTitle>Развилка EDT / индекс кода</CardTitle><p className=\"text-sm\">Выберите маршрут. Только прямой XML/BSL связан с выполнением.</p></CardHeader>\n<CardContent>\n<div className=\"mb-3 flex flex-wrap gap-2\"><Button variant={tab===\"choice\"?\"default\":\"outline\"} onClick={set(\"tab\",\"choice\")}>Выбор пути</Button><Button variant={tab===\"evidence\"?\"default\":\"outline\"} onClick={set(\"tab\",\"evidence\")}>Доказательства</Button><Button variant={tab===\"limits\"?\"default\":\"outline\"} onClick={set(\"tab\",\"limits\")}>Границы</Button></div>\n{tab===\"choice\" && <div className=\"grid gap-3 md:grid-cols-3\">\n<div className=\"min-w-0 rounded border border-emerald-500 bg-white p-3\"><p className=\"font-semibold\">XML + BSL</p><p className=\"mb-2 text-sm\">Живое: статический анализ в Code Interpreter. Демо либо подготовленные файлы.</p><Button variant={route===\"xml\"?\"default\":\"outline\"} onClick={set(\"route\",\"xml\")}>Основной путь</Button></div>\n<div className=\"min-w-0 rounded border border-amber-400 bg-white p-3\"><p className=\"font-semibold\">EDT</p><p className=\"mb-2 text-sm\">Макет: показать предполагаемые связи метаданных. EDT не запускается.</p><Button variant={route===\"edt\"?\"default\":\"outline\"} onClick={set(\"route\",\"edt\")}>Изучить макет EDT</Button></div>\n<div className=\"min-w-0 rounded border border-amber-400 bg-white p-3\"><p className=\"font-semibold\">Индекс кода</p><p className=\"mb-2 text-sm\">Макет: показать путь навигации по коду. Индекс не строится.</p><Button variant={route===\"index\"?\"default\":\"outline\"} onClick={set(\"route\",\"index\")}>Изучить макет индекса</Button></div>\n</div>}\n{tab===\"choice\" && route!==\"xml\" && <div className=\"mt-3 rounded border border-amber-400 bg-amber-50 p-3\"><p className=\"text-sm\">Этот путь не выдаёт квитанцию. Перейдите на XML/BSL: выберите подготовленную выгрузку, а если её нет — синтетическое Демо.</p><Button size=\"sm\" onClick={set(\"route\",\"xml\")}>Вернуться к XML/BSL</Button></div>}\n{tab===\"evidence\" && <div className=\"space-y-2 rounded border border-emerald-500 bg-white p-3\"><p className=\"font-semibold\">Живое · квитанция Code Interpreter</p><label className=\"block text-sm\">Подтверждённый прогон<select className=\"mt-1 block w-full min-w-0 rounded border p-2\" value={candidate} onChange={set(\"candidate\",$event.value)}><option value=\"\">Не выбран</option>{receipts.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}</select></label><Button disabled={!good || candidate===attached || route!==\"xml\"} onClick={good && candidate!==attached && route===\"xml\" && set(\"attached\",candidate)}>{attached!==\"\" && attached===candidate?\"Привязан\":\"Привязать квитанцию\"}</Button>{!current && <p className=\"text-sm\">Нет привязанной квитанции. Отчёты не подставляются.</p>}{current && <div className=\"text-sm\"><p className=\"break-all\">Прогон: {current.id}</p><p>{current.mode===\"demo\"?\"Демо · синтетический набор\":\"Подготовленные XML/BSL\"}</p><ul>{current.artifacts.map((f,i)=><li className=\"break-all\" key={f.fileName}>{i<3?\"Влияние\":\"Разбор BSL\"} · {f.fileName}</li>)}</ul></div>}</div>}\n{tab===\"limits\" && <div className=\"space-y-2 rounded border border-indigo-200 bg-white p-3 text-sm\"><p className=\"font-semibold\">Что считается доказательством</p><p>Полная квитанция одного прогона и пять разных файлов: три анализа влияния и два разбора BSL. Демо подтверждает воспроизводимость только на синтетическом наборе. Оно не подтверждает работоспособность подготовленного проекта.</p><p>Статические ссылки в XML/BSL — основания для проверки аналитиком. Они не подтверждают поведение реальной 1С, печать, применённое изменение, наличие живого EDT или построенного CodeGraph.</p></div>}\n</CardContent>\n<CardFooter><div className=\"w-full space-y-2 rounded border border-amber-300 bg-amber-50 p-3\">\n<p className=\"text-sm font-semibold\">Макет · проверка маршрута</p>\n{decision===\"rejected\" && <p className=\"text-sm font-semibold text-red-900\">Отклонено. Выпуск заблокирован для этого прогона.</p>}\n{decision===\"approved\" && <p className=\"text-sm\">Учебная проверка принята. Фактической записи в 1С нет; выпуск и печать не совершались.</p>}\n{route===\"xml\" && current && good && attached===candidate && decision===\"pending\" && <div className=\"flex flex-wrap gap-2\"><Button onClick={route===\"xml\" && good && attached===candidate && decision===\"pending\" && append(\"decisions\",{id:attached,value:\"approved\"})}>Подтвердить учебный маршрут</Button><Button variant=\"destructive\" onClick={route===\"xml\" && good && attached===candidate && decision===\"pending\" && append(\"decisions\",{id:attached,value:\"rejected\"})}>Отклонить</Button></div>}\n</div></CardFooter>\n</Card>\n</Widget>"
+    },
+    {
+      "key": "question",
+      "kind": "note",
+      "title": "Задача аналитика",
+      "text": "Приём на работу → подписант → печатная форма: какой объект либо зависимость затронуты?",
+      "x": 40,
+      "y": 30,
+      "w": 315,
+      "h": 150
+    },
+    {
+      "key": "xml",
+      "kind": "note",
+      "title": "Живое · прямой XML/BSL",
+      "text": "Выберите в общей карточке Code Interpreter Демо либо подготовленные XML/BSL. EDT не нужен для этого маршрута.",
+      "x": 380,
+      "y": 690,
+      "w": 325,
+      "h": 145
+    },
+    {
+      "key": "edt",
+      "kind": "note",
+      "title": "Макет · ветка EDT",
+      "text": "Иллюстрация навигации по метаданным и проекту EDT. Не проверяет установленный EDT и не подменяет результат Python.",
+      "x": 40,
+      "y": 700,
+      "w": 315,
+      "h": 150
+    },
+    {
+      "key": "index",
+      "kind": "note",
+      "title": "Макет · индекс кода",
+      "text": "Иллюстрация поиска модулей и статических связей. Навигация не доказательство выполнения, новый индекс не строится.",
+      "x": 1120,
+      "y": 700,
+      "w": 345,
+      "h": 150
+    },
+    {
+      "key": "fallback",
+      "kind": "note",
+      "title": "Резерв · вернуться к XML/BSL",
+      "text": "Если EDT/индекса нет, продолжайте по готовой выгрузке Конфигуратора. Если выгрузки нет, Демо служит только синтетической проверкой.",
+      "x": 40,
+      "y": 920,
+      "w": 315,
+      "h": 170
+    },
+    {
+      "key": "demo",
+      "kind": "note",
+      "title": "Живое · Демо",
+      "text": "Фиксированный учебный набор XML/BSL. Доказывает прохождение синтетического маршрута, не состояние подготовленного проекта.",
+      "x": 385,
+      "y": 890,
+      "w": 325,
+      "h": 140
+    },
+    {
+      "key": "prepared",
+      "kind": "note",
+      "title": "Живое · подготовленные XML/BSL",
+      "text": "Файлы из безопасно подготовленного экспорта. Не принимает сырую .dt и не запускает прикладной код 1С.",
+      "x": 750,
+      "y": 890,
+      "w": 345,
+      "h": 160
+    },
+    {
+      "key": "register",
+      "kind": "sheet",
+      "title": "Доказательства · матрица",
+      "text": "| Путь | Что открывать | Что доказывает |\n|---|---|---|\n| Демо | Квитанцию + 3 отчёта влияния и 2 разбора BSL | Только фиксированный синтетический набор |\n| Подготовленный XML/BSL | Те же 5 файлов в одной квитанции | Статический анализ конкретных подготовленных входов |\n| EDT или индекс | Карточку допущений | Идея, не запуск, не результат |\n\nИмена файлов и идентификаторы поступают из общей таблицы квитанций.",
+      "x": 525,
+      "y": 1100,
+      "w": 590,
+      "h": 340
+    },
+    {
+      "key": "review",
+      "kind": "note",
+      "title": "Макет · проверка доказательств",
+      "text": "Сопоставить результаты с задачей, режимом и идентификатором одного прогона. Пометить проверку принятой или вернуть.",
+      "x": 525,
+      "y": 1490,
+      "w": 350,
+      "h": 145
+    },
+    {
+      "key": "reject",
+      "kind": "note",
+      "title": "Макет · отказ",
+      "text": "Отклонённый прогон не продвигается. Независимо от выбора альтернативы и повторной привязки того же ID.",
+      "x": 100,
+      "y": 1690,
+      "w": 350,
+      "h": 130
+    },
+    {
+      "key": "release",
+      "kind": "note",
+      "title": "Макет · пакет на проверку",
+      "text": "Принимается только подтверждённая учебная проверка маршрута. Нет записи в 1С, внешней передачи или выполнения печати.",
+      "x": 900,
+      "y": 1690,
+      "w": 400,
+      "h": 145
+    }
+  ],
+  "links": [
+    {
+      "from": "question",
+      "to": "choice",
+      "label": "направление"
+    },
+    {
+      "from": "choice",
+      "to": "xml",
+      "label": "живой"
+    },
+    {
+      "from": "choice",
+      "to": "edt",
+      "label": "опция: макет"
+    },
+    {
+      "from": "choice",
+      "to": "index",
+      "label": "опция: макет"
+    },
+    {
+      "from": "edt",
+      "to": "fallback",
+      "label": "нет EDT"
+    },
+    {
+      "from": "index",
+      "to": "fallback",
+      "label": "нет индекса"
+    },
+    {
+      "from": "fallback",
+      "to": "xml",
+      "label": "без EDT"
+    },
+    {
+      "from": "xml",
+      "to": "demo",
+      "label": "синтетика"
+    },
+    {
+      "from": "xml",
+      "to": "prepared",
+      "label": "выгрузка"
+    },
+    {
+      "from": "demo",
+      "to": "register",
+      "label": "5 файлов"
+    },
+    {
+      "from": "prepared",
+      "to": "register",
+      "label": "5 файлов"
+    },
+    {
+      "from": "register",
+      "to": "review",
+      "label": "полная квитанция"
+    },
+    {
+      "from": "review",
+      "to": "reject",
+      "label": "отказ"
+    },
+    {
+      "from": "review",
+      "to": "release",
+      "label": "принято"
+    }
+  ]
+}

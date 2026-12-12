@@ -1,0 +1,147 @@
+{
+  "id": "06",
+  "title": "Пульт смены",
+  "description": "Отдельная нативная папка DIM0 с выделенным следующим действием и шестью плитками. Два реальных режима и файлы сохраняет общая цепочка Python → Квитанции → Пульт аналитика. Собственный Applet не подменяет живые данные: шаги макета локальны и работают с явно указанным ID прогона; реального доступа к 1С или внешней отправки нет. За основу визуального подхода взяты selectable tiles и status tags IBM Carbon (https://www.carbondesignsystem.com/building-blocks/core/components/tile/guidelines), без копирования компонентов.",
+  "nodes": [
+    {
+      "key": "root",
+      "kind": "folder",
+      "title": "06 · Пульт смены",
+      "x": 0,
+      "y": 0,
+      "w": 1160,
+      "h": 850
+    },
+    {
+      "key": "control",
+      "kind": "applet",
+      "title": "Пульт смены",
+      "text": "Action panel. Six mock tiles and a visibly separate real Python/report lane.",
+      "source": "<Widget state={{\"stage\": \"request\", \"requested\": false, \"exported\": false, \"typedRun\": \"\", \"attachedRun\": \"\", \"decision\": \"pending\", \"reason\": \"\", \"packaged\": false, \"tested\": false, \"delivered\": false}} persist>\n<Card className=\"gap-4 p-4\">\n<CardHeader className=\"p-0\"><p className=\"text-xs font-medium uppercase tracking-wide text-muted-foreground\">Вариант 06 · Рабочий маршрут</p><CardTitle>Пульт смены</CardTitle><p className=\"text-sm\">Приём на работу · Подписант</p></CardHeader>\n<CardContent className=\"flex flex-col gap-4 p-0\">\n<div className=\"grid gap-3 md:grid-cols-3\">\n<div className=\"rounded-lg border p-4 md:col-span-2\">{stage === \"request\" && <div className=\"flex flex-col gap-3\"><h2 className=\"text-xl font-semibold\">01 · Запрос</h2><p>Начните с задачи «Приём на работу · Подписант».</p><Button type=\"button\" className=\"min-h-11\" disabled={requested} onClick={!requested && batch(set(\"requested\", true), set(\"stage\", \"export\"))}>Зафиксировать запрос</Button></div>}{stage === \"export\" && <div className=\"flex flex-col gap-3\"><h2 className=\"text-xl font-semibold\">02 · Выгрузка</h2><p>Подготовленные XML/BSL запускаются в настоящем анализаторе отдельно.</p><Button type=\"button\" className=\"min-h-11\" disabled={!requested || exported} onClick={requested && !exported && batch(set(\"exported\", true), set(\"stage\", \"approval\"))}>Подготовить макет выгрузки</Button><p aria-live=\"polite\">{requested ? \"Для реального запуска следуйте связи «Запустить Python».\" : \"Сначала зафиксируйте запрос.\"}</p></div>}{stage === \"approval\" && <div className=\"flex flex-col gap-3\"><h2 className=\"text-xl font-semibold\">03 · Согласование</h2><p>Решение действует только для указанной квитанции. Отказ блокирует пакет, проверку и передачу.</p><label className=\"flex flex-col gap-2\">ID из привязанной квитанции<input className=\"min-h-11 rounded-md border px-3\" value={typedRun} onChange={set(\"typedRun\", $event.value)} /></label><Button type=\"button\" className=\"min-h-11\" variant=\"outline\" disabled={!exported || typedRun.trim() === \"\" || typedRun.trim() === attachedRun} onClick={exported && typedRun.trim() !== \"\" && typedRun.trim() !== attachedRun && batch(set(\"attachedRun\", typedRun.trim()), set(\"decision\", \"pending\"), set(\"reason\", \"\"), set(\"packaged\", false), set(\"tested\", false), set(\"delivered\", false))}>Указать привязанный прогон для макета</Button><p className=\"text-sm\">Реальную квитанцию привяжите в узле «Пульт аналитика». Здесь ID только связывает шаги макета: он не проверяет наличие файлов.</p><p aria-live=\"polite\">{attachedRun === \"\" ? \"Нет прогона для макета\" : attachedRun}</p><label className=\"flex flex-col gap-2\">Причина возврата<textarea className=\"min-h-11 rounded-md border px-3 py-2\" value={reason} onChange={set(\"reason\", $event.value)} disabled={decision !== \"pending\"} /></label><div className=\"flex flex-wrap gap-2\"><Button type=\"button\" className=\"min-h-11\" disabled={!(attachedRun !== \"\" && decision === \"pending\")} onClick={attachedRun !== \"\" && decision === \"pending\" && batch(set(\"decision\", \"approved\"), set(\"reason\", \"\"), set(\"stage\", \"package\"))}>Согласовать в макете</Button><Button type=\"button\" className=\"min-h-11\" variant=\"outline\" disabled={!(attachedRun !== \"\" && decision === \"pending\") || reason.trim() === \"\"} onClick={attachedRun !== \"\" && decision === \"pending\" && reason.trim() !== \"\" && batch(set(\"decision\", \"rejected\"), set(\"packaged\", false), set(\"tested\", false), set(\"delivered\", false))}>Вернуть на доработку</Button></div><p aria-live=\"polite\">{decision === \"rejected\" ? \"На доработке: пакет, проверка и передача заблокированы до нового прогона.\" : decision === \"approved\" ? \"Согласовано в макете.\" : \"Ожидает решения.\"}</p></div>}{stage === \"package\" && <div className=\"flex flex-col gap-3\"><h2 className=\"text-xl font-semibold\">04 · Пакет</h2><p>Имитация пакета изменений. Реальный файл конфигурации не меняется.</p><Button type=\"button\" className=\"min-h-11\" disabled={!(attachedRun !== \"\" && decision === \"approved\" && !packaged)} onClick={attachedRun !== \"\" && decision === \"approved\" && !packaged && batch(set(\"packaged\", true), set(\"stage\", \"test\"))}>Собрать пакет в макете</Button><p aria-live=\"polite\">{decision === \"rejected\" ? \"Заблокирован отказом: \" + reason : decision !== \"approved\" ? \"Сначала согласуйте текущий прогон.\" : packaged ? \"Пакет смоделирован.\" : \"Пакет можно собрать.\"}</p></div>}{stage === \"test\" && <div className=\"flex flex-col gap-3\"><h2 className=\"text-xl font-semibold\">05 · Проверка в 1С</h2><p>Имитация проверки печатной формы. Клиент 1С не запускается.</p><Button type=\"button\" className=\"min-h-11\" disabled={!(attachedRun !== \"\" && decision === \"approved\" && packaged && !tested)} onClick={attachedRun !== \"\" && decision === \"approved\" && packaged && !tested && batch(set(\"tested\", true), set(\"stage\", \"delivery\"))}>Проверить печать в макете</Button><p aria-live=\"polite\">{decision === \"rejected\" ? \"Заблокирована отказом: \" + reason : !packaged ? \"Сначала соберите пакет.\" : tested ? \"Проверка смоделирована.\" : \"Можно имитировать проверку печати.\"}</p></div>}{stage === \"delivery\" && <div className=\"flex flex-col gap-3\"><h2 className=\"text-xl font-semibold\">06 · Передача</h2><p>Локальный результат демонстрации. Ничего наружу не отправляется.</p><Button type=\"button\" className=\"min-h-11\" disabled={!(attachedRun !== \"\" && decision === \"approved\" && packaged && tested && !delivered)} onClick={attachedRun !== \"\" && decision === \"approved\" && packaged && tested && !delivered && set(\"delivered\", true)}>Передать результат в макете</Button><p aria-live=\"polite\">{decision === \"rejected\" ? \"Заблокирована отказом: \" + reason : delivered ? \"Передано в макете. В 1С ничего не записано.\" : !tested ? \"Сначала выполните проверку.\" : \"Можно имитировать передачу.\"}</p></div>}</div>\n<div className=\"flex flex-col gap-2 rounded-lg border p-4\"><p className=\"text-xs font-semibold uppercase tracking-wide\">Python · реальный</p><h2 className=\"text-lg font-semibold\">Отчёты и квитанция</h2><p>Demo / Prepared: 3 отчёта анализа и 2 разбора BSL. Имена и файлы берутся из реальной квитанции, не из макета.</p><p className=\"text-sm text-muted-foreground\">На доске откройте «Запуск Python» и «Квитанции»: найдите прогон, затем привяжите его в «Пульте аналитика».</p></div>\n</div>\n<div role=\"group\" aria-label=\"Шесть шагов макета\" className=\"grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3\"><Button type=\"button\" variant={stage === \"request\" ? \"default\" : \"outline\"} className=\"min-h-11 h-auto w-full whitespace-normal text-left\" aria-pressed={stage === \"request\"} onClick={set(\"stage\", \"request\")}><span className=\"flex flex-col items-start\"><strong>01 · Запрос</strong><small>Макет · {requested ? \"Принят\" : \"Ожидает\"}</small></span></Button><Button type=\"button\" variant={stage === \"export\" ? \"default\" : \"outline\"} className=\"min-h-11 h-auto w-full whitespace-normal text-left\" aria-pressed={stage === \"export\"} onClick={set(\"stage\", \"export\")}><span className=\"flex flex-col items-start\"><strong>02 · Выгрузка</strong><small>Макет · {exported ? \"Готово\" : requested ? \"Ожидает\" : \"После запроса\"}</small></span></Button><Button type=\"button\" variant={stage === \"approval\" ? \"default\" : \"outline\"} className=\"min-h-11 h-auto w-full whitespace-normal text-left\" aria-pressed={stage === \"approval\"} onClick={set(\"stage\", \"approval\")}><span className=\"flex flex-col items-start\"><strong>03 · Согласование</strong><small>Макет · {decision === \"rejected\" ? \"На доработке\" : decision === \"approved\" ? \"Согласовано\" : \"Нужно решение\"}</small></span></Button><Button type=\"button\" variant={stage === \"package\" ? \"default\" : \"outline\"} className=\"min-h-11 h-auto w-full whitespace-normal text-left\" aria-pressed={stage === \"package\"} onClick={set(\"stage\", \"package\")}><span className=\"flex flex-col items-start\"><strong>04 · Пакет</strong><small>Макет · {packaged ? \"Готово\" : decision === \"approved\" ? \"Можно собрать\" : \"Заблокирован\"}</small></span></Button><Button type=\"button\" variant={stage === \"test\" ? \"default\" : \"outline\"} className=\"min-h-11 h-auto w-full whitespace-normal text-left\" aria-pressed={stage === \"test\"} onClick={set(\"stage\", \"test\")}><span className=\"flex flex-col items-start\"><strong>05 · Проверка</strong><small>Макет · {tested ? \"Готово\" : packaged && decision === \"approved\" ? \"Можно проверить\" : \"Заблокирована\"}</small></span></Button><Button type=\"button\" variant={stage === \"delivery\" ? \"default\" : \"outline\"} className=\"min-h-11 h-auto w-full whitespace-normal text-left\" aria-pressed={stage === \"delivery\"} onClick={set(\"stage\", \"delivery\")}><span className=\"flex flex-col items-start\"><strong>06 · Передача</strong><small>Макет · {delivered ? \"Готово\" : tested && decision === \"approved\" ? \"Можно передать\" : \"Заблокирована\"}</small></span></Button></div>\n</CardContent>\n</Card>\n</Widget>",
+      "parent": "root",
+      "x": 30,
+      "y": 38,
+      "w": 1000,
+      "h": 500
+    },
+    {
+      "key": "request",
+      "kind": "note",
+      "title": "01 · Запрос",
+      "text": "МАКЕТ · Начните с задачи «Приём на работу · Подписант».",
+      "parent": "root",
+      "x": 30,
+      "y": 575,
+      "w": 310,
+      "h": 120
+    },
+    {
+      "key": "export",
+      "kind": "note",
+      "title": "02 · Выгрузка",
+      "text": "МАКЕТ · Подготовленные XML/BSL запускаются в настоящем анализаторе отдельно.",
+      "parent": "root",
+      "x": 365,
+      "y": 575,
+      "w": 310,
+      "h": 120
+    },
+    {
+      "key": "approval",
+      "kind": "applet",
+      "title": "03 · Согласование",
+      "text": "МАКЕТ · Решение действует только для указанной квитанции. Отказ блокирует пакет, проверку и передачу.",
+      "parent": "root",
+      "x": 700,
+      "y": 575,
+      "w": 310,
+      "h": 120,
+      "source": "<Widget><Card><CardTitle>Согласование · макет</CardTitle><p>Выберите плитку «Согласование» на пульте смены. Отказ фиксируется с причиной и блокирует выпуск.</p></Card></Widget>"
+    },
+    {
+      "key": "package",
+      "kind": "note",
+      "title": "04 · Пакет",
+      "text": "МАКЕТ · Имитация пакета изменений. Реальный файл конфигурации не меняется.",
+      "parent": "root",
+      "x": 30,
+      "y": 720,
+      "w": 310,
+      "h": 120
+    },
+    {
+      "key": "test",
+      "kind": "sheet",
+      "title": "05 · Проверка в 1С",
+      "text": "МАКЕТ · Имитация проверки печатной формы. Клиент 1С не запускается.",
+      "parent": "root",
+      "x": 365,
+      "y": 720,
+      "w": 310,
+      "h": 120
+    },
+    {
+      "key": "delivery",
+      "kind": "note",
+      "title": "06 · Передача",
+      "text": "МАКЕТ · Локальный результат демонстрации. Ничего наружу не отправляется.",
+      "parent": "root",
+      "x": 700,
+      "y": 720,
+      "w": 310,
+      "h": 120
+    }
+  ],
+  "links": [
+    {
+      "from": "control",
+      "to": "request",
+      "label": "Начало маршрута"
+    },
+    {
+      "from": "request",
+      "to": "export",
+      "label": "Задача аналитика"
+    },
+    {
+      "from": "export",
+      "to": "@run",
+      "label": "Реальный запуск Python · Demo / Prepared"
+    },
+    {
+      "from": "@run",
+      "to": "@receipt",
+      "label": "5 артефактов: анализ 3 + BSL 2"
+    },
+    {
+      "from": "@receipt",
+      "to": "approval",
+      "label": "Привязанный прогон"
+    },
+    {
+      "from": "approval",
+      "to": "package",
+      "label": "Только согласовано"
+    },
+    {
+      "from": "package",
+      "to": "test",
+      "label": "Пакет → макет теста"
+    },
+    {
+      "from": "test",
+      "to": "delivery",
+      "label": "Готовая проверка → макет передачи"
+    },
+    {
+      "from": "control",
+      "to": "@console",
+      "label": "Пульт аналитика · реальная привязка"
+    },
+    {
+      "from": "control",
+      "to": "@sources",
+      "label": "Исходные материалы"
+    }
+  ]
+}

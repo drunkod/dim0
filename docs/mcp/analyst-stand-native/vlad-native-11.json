@@ -1,0 +1,66 @@
+{
+  "id": "11",
+  "title": "Лист решения",
+  "description": "Итог сначала: что рекомендовано, на какой реальный прогон опирается решение и какое одно действие осталось в учебном маршруте.",
+  "nodes": [
+    {
+      "key": "root",
+      "kind": "folder",
+      "title": "11 · Лист решения",
+      "x": 0,
+      "y": 0,
+      "w": 1240,
+      "h": 1100
+    },
+    {
+      "key": "decision",
+      "kind": "applet",
+      "title": "Решение по подписанту",
+      "parent": "root",
+      "x": 24,
+      "y": 24,
+      "w": 1120,
+      "h": 660,
+      "source": "<Widget state={{stage:0,mode:\"demo\",draftReceipt:\"\",receipt:\"\",five:false,summary:\"\",why:\"\",rejected:false,brief:false}} persist>\n<Card className=\"w-full\">\n<CardHeader>\n<p className=\"text-xs font-semibold tracking-widest text-muted-foreground\">ПРИЁМ НА РАБОТУ · ПОДПИСАНТ · ПЕЧАТНАЯ ФОРМА</p>\n<CardTitle>Лист решения</CardTitle>\n<p className=\"text-sm text-muted-foreground\">Анализ реальный. Согласование, пакет, печать и передача учебные.</p>\n</CardHeader>\n<CardContent>\n<div className=\"grid gap-4 lg:grid-cols-3\">\n<div className=\"space-y-3 lg:col-span-2\" aria-label=\"Итог аналитика\">\n<h2 className=\"text-lg font-semibold\">Что рекомендуем</h2>\n{brief ? <p className=\"rounded border bg-muted p-3\">{summary.trim() === \"\" ? \"Рекомендация ещё не сформулирована.\" : summary}</p> : <label className=\"block text-sm\" htmlFor=\"v11-summary\">Вывод аналитика\n<textarea id=\"v11-summary\" className=\"mt-1 block w-full rounded border bg-background p-2\" value={summary} rows={3} disabled={stage !== 2} onChange={stage === 2 && set(\"summary\",$event.value)} placeholder=\"Кого указать подписантом и что проверить вручную?\"/>\n</label>}\n{!brief && stage > 2 && <Button variant=\"outline\" onClick={batch(set(\"stage\",2),set(\"why\",\"\"),set(\"rejected\",false))}>Изменить вывод и снять согласование</Button>}\n<div className=\"rounded border p-3\">\n<h3 className=\"font-semibold\">На чём основан вывод</h3>\n<p className=\"text-sm\">{mode === \"demo\" ? \"Демо · учебные данные\" : \"Подготовленные · XML и BSL\"}</p>\n<p className=\"text-sm\">Квитанция: <code>{receipt === \"\" ? \"не указана\" : receipt}</code></p>\n<p className=\"text-sm\">{five ? \"Отмечена ручная сверка пяти файлов в реестре.\" : \"Файлы ещё не сверены.\"}</p>\n<p className=\"mt-2 text-sm text-muted-foreground\">Статический анализ показывает изменения и связи. Он не подтверждает поведение в клиенте 1С.</p>\n</div>\n{rejected && <p role=\"status\" className=\"rounded border border-destructive p-3\"><strong>Отклонено. Выпуск заблокирован.</strong> {why}</p>}\n{stage === 7 && <p role=\"status\" className=\"rounded border bg-muted p-3\"><strong>Учебная передача отмечена.</strong> Заказчику ничего не отправлено. В 1С изменений нет.</p>}\n</div>\n{!brief && <div className=\"space-y-3 rounded border bg-muted p-4\" aria-label=\"Следующее действие\">\n<h2 className=\"font-semibold\">Следующее действие</h2>\n{stage === 0 && <div className=\"space-y-2\"><p>Сначала отметь макет выгрузки. Сырая база здесь не открывается.</p><Button onClick={set(\"stage\",1)}>Подготовить макет выгрузки</Button></div>}\n{stage === 1 && <div className=\"space-y-2\">\n<label className=\"block text-sm\" htmlFor=\"v11-mode\">Режим Python\n<select id=\"v11-mode\" className=\"mt-1 block w-full rounded border bg-background p-2\" value={mode} onChange={batch(set(\"mode\",$event.value),set(\"draftReceipt\",\"\"),set(\"five\",false))}><option value=\"demo\">Демо</option><option value=\"prepared\">Подготовленные XML/BSL</option></select>\n</label>\n<p className=\"text-sm\">В общей консоли запусти выбранный режим или открой завершённый прогон. Нажми там «Привязать», затем укажи ту же квитанцию здесь.</p>\n<label className=\"block text-sm\" htmlFor=\"v11-receipt\">Квитанция из консоли\n<input id=\"v11-receipt\" className=\"mt-1 block w-full rounded border bg-background p-2\" value={draftReceipt} onChange={batch(set(\"draftReceipt\",$event.value),set(\"five\",false))}/>\n</label>\n<label className=\"flex items-start gap-2 text-sm\"><input type=\"checkbox\" checked={five} onChange={set(\"five\",!five)}/>Сверил в Sheet все пять реальных отчётов этого прогона</label>\n<Button disabled={draftReceipt.trim() === \"\" || !five} onClick={draftReceipt.trim() !== \"\" && five && batch(set(\"receipt\",draftReceipt.trim()),set(\"stage\",2))}>Указать привязанный прогон</Button>\n</div>}\n{stage === 2 && <div className=\"space-y-2\"><p>Заполни вывод. Согласование не проверяет печать и не отправляет ничего заказчику.</p><Button disabled={summary.trim() === \"\" || receipt === \"\" || !five} onClick={summary.trim() !== \"\" && receipt !== \"\" && five && batch(set(\"stage\",3),set(\"rejected\",false),set(\"why\",\"\"))}>{rejected ? \"Запросить новое согласование\" : \"Передать на макет согласования\"}</Button></div>}\n{stage === 3 && <div className=\"space-y-2\">\n<label className=\"block text-sm\" htmlFor=\"v11-why\">Причина (для отказа)\n<textarea id=\"v11-why\" className=\"mt-1 block w-full rounded border bg-background p-2\" rows={2} value={why} onChange={set(\"why\",$event.value)}/>\n</label>\n<Button onClick={stage === 3 && !rejected && batch(set(\"stage\",4),set(\"why\",\"\"))}>Согласовать макет</Button>\n<Button variant=\"outline\" disabled={why.trim() === \"\"} onClick={stage === 3 && why.trim() !== \"\" && batch(set(\"stage\",2),set(\"rejected\",true))}>Отклонить и заблокировать выпуск</Button>\n</div>}\n{stage === 4 && !rejected && <div className=\"space-y-2\"><p>Собери учебный пакет. Файлы в 1С не импортируются.</p><Button onClick={stage === 4 && !rejected && set(\"stage\",5)}>Отметить макет пакета готовым</Button></div>}\n{stage === 5 && !rejected && <div className=\"space-y-2\"><p>Учебная проверка: подписант указан, печатная форма готова к ручному тесту.</p><Button onClick={stage === 5 && !rejected && set(\"stage\",6)}>Отметить макет проверки печати</Button></div>}\n{stage === 6 && !rejected && <div className=\"space-y-2\"><p>Сохрани учебную отметку. Реальной отправки нет.</p><Button onClick={stage === 6 && !rejected && set(\"stage\",7)}>Отметить учебную передачу</Button></div>}\n{stage === 7 && <p>Действий больше нет. Результат сохранён в этом представлении.</p>}\n</div>}\n</div>\n</CardContent>\n<CardFooter className=\"flex flex-wrap gap-2 border-t pt-3\">\n<Button variant=\"outline\" onClick={set(\"brief\",!brief)}>{brief ? \"Вернуться к действиям\" : \"Показать краткий итог\"}</Button>\n{!brief && stage > 1 && <Button variant=\"outline\" onClick={batch(set(\"stage\",1),set(\"draftReceipt\",\"\"),set(\"receipt\",\"\"),set(\"five\",false),set(\"summary\",\"\"),set(\"why\",\"\"),set(\"rejected\",false))}>Указать другой прогон и сбросить решение</Button>}\n</CardFooter>\n</Card>\n</Widget>"
+    },
+    {
+      "key": "register",
+      "kind": "sheet",
+      "title": "Основания решения · реестр сверки",
+      "parent": "root",
+      "x": 24,
+      "y": 720,
+      "w": 660,
+      "h": 310,
+      "text": "### Сверка одного прогона\n\n[Открыть Sheet реальных квитанций](@receipt) · [Реальный запуск Python](@run)\n\n| Проверка | Источник |\n| --- | --- |\n| ID и режим совпадают | Квитанция из общего пульта |\n| Три отчёта анализа | Файлы выбранной квитанции |\n| Два отчёта лексического разбора BSL | Файлы той же квитанции |\n| Нет одного из пяти файлов | Обнови общий реестр, не отмечай сверку и не подменяй файл макетом |\n\nЗдесь только памятка для сверки. Оригинальные файлы остаются в реальном прогоне."
+    },
+    {
+      "key": "handoff",
+      "kind": "note",
+      "title": "Маршрут и источники",
+      "parent": "root",
+      "x": 710,
+      "y": 720,
+      "w": 434,
+      "h": 310,
+      "text": "### Сценарий Влада\n\nПриём на работу → подписант → печатная форма. Начни с [общего пульта](@console); материалы сценария и границы анализа см. в [источниках](@sources).\n\n**Реально:** Demo/Prepared, статический анализ в Python, квитанция и пятифайловый комплект при наличии.\n\n**Макет:** выгрузка → согласование → пакет → печать → отметка передачи. Отказ возвращает вывод на доработку; при смене прогона согласование сбрасывается."
+    }
+  ],
+  "links": [
+    {
+      "from": "decision",
+      "to": "register",
+      "label": "Сверить основание решения"
+    },
+    {
+      "from": "handoff",
+      "to": "decision",
+      "label": "Сценарий → вывод"
+    },
+    {
+      "from": "handoff",
+      "to": "register",
+      "label": "Источники → подтверждения"
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+{
+  "id": "20",
+  "title": "Протокол CLI",
+  "description": "Один из возможных путей проверки Влада: нативный журнал воспроизводимого CLI-плана и безопасная имитация статусов, привязанная к фактическому статическому анализу.",
+  "nodes": [
+    {
+      "key": "root",
+      "kind": "folder",
+      "title": "20 · Протокол CLI",
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 180
+    },
+    {
+      "key": "terminal",
+      "kind": "applet",
+      "title": "Сухой протокол CLI",
+      "x": -335,
+      "y": -300,
+      "w": 690,
+      "h": 595,
+      "parent": "root",
+      "source": "<Widget data={{cases:[{id:\"ok\",title:\"Условия соблюдены\",exit:\"0\",text:\"Макет: все проверки входа и ожидаемого отчёта пройдены.\"},{id:\"input\",title:\"Вход не подходит\",exit:\"2\",text:\"Макет: схема, комплектность или порядок входных файлов не прошли проверку.\"},{id:\"files\",title:\"Результат неполный\",exit:\"3\",text:\"Макет: не хватило обязательного выходного файла или проверка формата не прошла.\"}]}} state={{draft:\"\",verified:false,receipt:\"\",pick:0,run:\"\",attempts:0,approved:false,review:\"\"}} persist>\n  <Card className=\"w-full\">\n    <CardHeader>\n      <p className=\"text-xs font-semibold tracking-widest text-muted-foreground\">20 · МАКЕТ КОМАНДНОЙ СТРОКИ</p>\n      <CardTitle>Сухой протокол CLI</CardTitle>\n      <p>Панель не запускает терминал, Python, клиент 1С и не пишет в базу. Реальные отчёты остаются в связанном Sheet.</p>\n    </CardHeader>\n    <CardContent className=\"space-y-4\">\n      {!receipt && <div className=\"space-y-2\">\n        <p>Привяжи реальный прогон в общем пульте и проверь пять файлов (3 отчёта анализа + 2 отчёта BSL). Затем укажи его ID. Это ручная сверка: Applet не проверяет наличие файлов сам.</p>\n        <label htmlFor=\"v20-receipt\" className=\"block text-sm\">ID сверенной квитанции</label>\n        <input id=\"v20-receipt\" className=\"w-full rounded border bg-background p-2\" value={draft} onChange={batch(set(\"draft\",$event.value),set(\"verified\",false))}/>\n        <div className=\"flex flex-wrap gap-2\">\n          <Button variant={verified?\"default\":\"outline\"} disabled={draft.trim()===\"\"} onClick={toggle(\"verified\")}>{verified?\"Сверка отмечена\":\"Я сверил пять файлов\"}</Button>\n          <Button disabled={!verified || draft.trim()===\"\"} onClick={verified && draft.trim()!==\"\" && set(\"receipt\",draft.trim())}>Указать ID в макете</Button>\n        </div>\n      </div>}\n      {receipt && <div className=\"space-y-3\">\n        <p>Квитанция <code>{receipt}</code> · попыток симуляции: {attempts}</p>\n        <pre className=\"overflow-auto rounded border bg-muted p-3 text-xs\">ПЛАН · НЕ КОМАНДА<br/>вход: сверенная квитанция + синтетические XML/BSL<br/>операция: проверить комплект и сопоставление<br/>выход: статус, причина, следующий шаг</pre>\n        <p className=\"text-sm\">Выбери сценарий имитации:</p>\n        <div className=\"flex flex-wrap gap-2\"><Button variant={pick===0?\"default\":\"outline\"} onClick={set(\"pick\",0)}>{cases[0].title}</Button><Button variant={pick===1?\"default\":\"outline\"} onClick={set(\"pick\",1)}>{cases[1].title}</Button><Button variant={pick===2?\"default\":\"outline\"} onClick={set(\"pick\",2)}>{cases[2].title}</Button></div>\n        <Button onClick={batch(set(\"run\",cases[pick].id),set(\"attempts\",attempts+1),set(\"approved\",false),set(\"review\",\"\"))}>{attempts===0?\"Симулировать\":\"Повторить только симуляцию\"}</Button>\n        {run!==\"\" && <div role=\"status\" className=\"rounded border bg-muted p-3\">\n          <p>МАКЕТ · exit {run===\"ok\"?\"0\":run===\"input\"?\"2\":\"3\"}</p>\n          <p>{run===\"ok\"?cases[0].text:run===\"input\"?cases[1].text:cases[2].text}</p>\n          <p>{run===\"ok\"?\"Код 0 не подтверждает поведение в 1С.\":\"Выпуск заблокирован. Разбери причину и повтори симуляцию с тем же ID, если реальные входы не менялись.\"}</p>\n        </div>}\n        {run!==\"\" && <div className=\"space-y-2\">\n          <label htmlFor=\"v20-review\" className=\"block text-sm\">Локальная заметка к этой попытке</label>\n          <textarea id=\"v20-review\" className=\"w-full rounded border bg-background p-2\" value={review} rows={3} onChange={batch(set(\"review\",$event.value),set(\"approved\",false))}/>\n          <Button disabled={run!==\"ok\" || review.trim()===\"\" || approved} onClick={run===\"ok\" && review.trim()!==\"\" && set(\"approved\",true)}>Отметить учебный допуск</Button>\n          {approved && <p role=\"status\">Макет согласован для планирования. Реального согласования, теста 1С и передачи не было.</p>}\n        </div>}\n        <Button variant=\"ghost\" onClick={batch(set(\"draft\",\"\"),set(\"verified\",false),set(\"receipt\",\"\"),set(\"pick\",0),set(\"run\",\"\"),set(\"attempts\",0),set(\"approved\",false),set(\"review\",\"\"))}>Очистить локальный протокол и выбрать другой ID</Button>\n      </div>}\n    </CardContent>\n  </Card>\n</Widget>"
+    },
+    {
+      "key": "purpose",
+      "kind": "note",
+      "title": "Зачем здесь CLI",
+      "x": -720,
+      "y": -300,
+      "w": 335,
+      "h": 195,
+      "parent": "root",
+      "text": "В интервью CLI рассматривается как **один возможный** способ воспроизвести шаг проверки. Это не обязательная архитектура. Протокол не угадывает конкретную команду Влада. Если нужна проверка экранной формы или пользовательского поведения, используй отдельный сценарий, а не только exit."
+    },
+    {
+      "key": "receipt-key",
+      "kind": "note",
+      "title": "Реальная квитанция",
+      "x": -720,
+      "y": -60,
+      "w": 335,
+      "h": 195,
+      "parent": "root",
+      "text": "Запусти Demo или Prepared на исходном стенде и в пульте привяжи фактическую квитанцию. Сверь ID и пять файлов в Sheet: 3 отчёта анализа + 2 отчёта разбора BSL. Не заменяй отсутствующие реальные результаты имитацией."
+    },
+    {
+      "key": "contract",
+      "kind": "sheet",
+      "title": "Контракт учебной проверки",
+      "x": 400,
+      "y": -300,
+      "w": 540,
+      "h": 470,
+      "parent": "root",
+      "text": "# Контракт · МАКЕТ, команды нет\n\n| Этап | Допуск | Что сохраняется в учебном протоколе |\n| --- | --- | --- |\n| Вход | Реальная сверенная квитанция, синтетические XML/BSL | ID и номер попытки |\n| План | Проверить комплект и сопоставление | Что ожидалось от шага |\n| Выход | Псевдокод 0: совпало; 2: вход не подходит; 3: результат неполный | Смоделированный статус и причина |\n| Рецензия | Код 0 и ручная заметка | Только учебная готовность, не разрешение на запись |\n\nУказанные коды — локальные условные значения. Они не заявлены как контракт реальной команды, Конфигуратора, TestPilot или Vanessa. Фактический вывод в 1С и тест печати здесь не получены."
+    },
+    {
+      "key": "retry",
+      "kind": "note",
+      "title": "Повтор и рецензия",
+      "x": 400,
+      "y": 208,
+      "w": 540,
+      "h": 170,
+      "parent": "root",
+      "text": "При несоответствии дополни заметку, сохрани ID квитанции и повтори только симуляцию. Если поменялись исходники, отдельно выполни штатный анализ и привяжи новую квитанцию. Успеха не наследуем между ID. Заметка в апплете локальна и очищается при выборе другого прогона."
+    },
+    {
+      "key": "limits",
+      "kind": "note",
+      "title": "Граница доказательств",
+      "x": -720,
+      "y": 184,
+      "w": 335,
+      "h": 190,
+      "parent": "root",
+      "text": "Статический анализ и лексический отчёт не подтверждают будущую запись в 1С, появление подписанта на экране или печать. Нет доступа к производственным данным, терминалу или внешней отправки. Отказ возвращает на уточнение, а не на автоматический импорт."
+    }
+  ],
+  "links": [
+    {
+      "from": "purpose",
+      "to": "terminal",
+      "label": "Открыть имитацию"
+    },
+    {
+      "from": "receipt-key",
+      "to": "terminal",
+      "label": "Привязать контекст"
+    },
+    {
+      "from": "receipt-key",
+      "to": "@console",
+      "label": "Сверка в общем пульте"
+    },
+    {
+      "from": "receipt-key",
+      "to": "@receipt",
+      "label": "Фактические пять файлов"
+    },
+    {
+      "from": "receipt-key",
+      "to": "@run",
+      "label": "Demo / Prepared"
+    },
+    {
+      "from": "terminal",
+      "to": "contract",
+      "label": "Сверить ожидания"
+    },
+    {
+      "from": "contract",
+      "to": "retry",
+      "label": "Решение или разбор"
+    },
+    {
+      "from": "retry",
+      "to": "receipt-key",
+      "label": "Если изменились исходники"
+    },
+    {
+      "from": "terminal",
+      "to": "limits",
+      "label": "Что не доказывает симуляция"
+    },
+    {
+      "from": "limits",
+      "to": "@sources",
+      "label": "Материалы и разговор"
+    }
+  ]
+}

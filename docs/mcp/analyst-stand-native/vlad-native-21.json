@@ -1,0 +1,66 @@
+{
+  "id": "21",
+  "title": "Репетиция TestPilot",
+  "description": "Конкретный экранный тест подписанта: условия, три шага, ожидаемое и имитированное наблюдение. Фактический результат 1С остаётся неизвестным.",
+  "nodes": [
+    {
+      "key": "root",
+      "kind": "folder",
+      "title": "21 · Репетиция TestPilot",
+      "x": 0,
+      "y": 0,
+      "w": 1240,
+      "h": 1080
+    },
+    {
+      "key": "pilot",
+      "kind": "applet",
+      "title": "TP-01 · Подписант в печатной форме",
+      "parent": "root",
+      "x": 24,
+      "y": 24,
+      "w": 1120,
+      "h": 620,
+      "source": "<Widget state={{stage:0,index:0,run:\"\",linked:\"\",checked:false,a:\"не проверено (макет)\",b:\"не проверено (макет)\",c:\"не проверено (макет)\",reason:\"\"}} data={{steps:[{name:\"Открыть документ\",action:\"Открой синтетический документ «Приём на работу».\",expected:\"Видна форма нужного документа с учебным сотрудником.\"},{name:\"Заполнить подписанта\",action:\"Выбери утверждённого учебного подписанта и открой предпросмотр.\",expected:\"На форме видно выбранного подписанта; старая подпись не подставляется.\"},{name:\"Сверить печатную форму\",action:\"Сопоставь подпись в предпросмотре с карточкой документа.\",expected:\"Фамилия и должность в предпросмотре совпадают с выбором в документе.\"}]}} persist>\n<Card className=\"w-full\">\n<CardHeader>\n<p className=\"text-xs font-semibold tracking-widest text-muted-foreground\">МАКЕТ TESTPILOT · НЕ ЗАПУСКАЕТ 1С</p>\n<CardTitle>TP-01 · Подписант в печатной форме</CardTitle>\n<p className=\"text-sm text-muted-foreground\">Репетиция приёмки. Не валидирует работу TestPilot или клиента 1С.</p>\n</CardHeader>\n<CardContent>\n<div className=\"space-y-4\">\n<div className=\"rounded border bg-muted p-3\">\n<p><strong>Факт в клиенте 1С:</strong> неизвестно</p>\n<p><strong>Квитанция реального статического анализа:</strong> <code>{linked === \"\" ? \"не указана\" : linked}</code></p>\n</div>\n{stage === 0 && <div className=\"space-y-3\">\n<p>Для реального теста понадобятся отдельная тестовая база, синтетический документ и заранее утверждённый ожидаемый подписант. На доске этих подключений нет.</p>\n<p>Запусти Demo или Prepared в общей консоли, привяжи квитанцию и сверь её пять файлов. Ниже сохраняется указанная квитанция, а не результат 1С.</p>\n<label htmlFor=\"v21-run\" className=\"block text-sm\">Квитанция из консоли\n<input id=\"v21-run\" className=\"mt-1 block w-full rounded border bg-background p-2\" value={run} onChange={batch(set(\"run\",$event.value),set(\"checked\",false))}/>\n</label>\n<label className=\"flex items-start gap-2 text-sm\"><input type=\"checkbox\" checked={checked} onChange={set(\"checked\",!checked)}/>Квитанция привязана в общей консоли, пять файлов сверены вручную</label>\n<Button disabled={!checked || run.trim() === \"\"} onClick={checked && run.trim() !== \"\" && batch(set(\"linked\",run.trim()),set(\"stage\",1))}>Начать учебную репетицию</Button>\n</div>}\n{stage === 1 && <div className=\"space-y-3\">\n<div className=\"flex flex-wrap gap-2\" aria-label=\"Шаги проверки\"><Button variant={index===0?\"default\":\"outline\"} onClick={set(\"index\",0)}>1. {steps[0].name}</Button><Button variant={index===1?\"default\":\"outline\"} onClick={set(\"index\",1)}>2. {steps[1].name}</Button><Button variant={index===2?\"default\":\"outline\"} onClick={set(\"index\",2)}>3. {steps[2].name}</Button></div>\n<p className=\"text-sm\">{steps[index].action}</p>\n<div className=\"grid gap-3 md:grid-cols-2\">\n<div className=\"rounded border p-3\"><h3 className=\"font-semibold\">Ожидаемое поведение</h3><p>{steps[index].expected}</p></div>\n<div className=\"rounded border p-3\"><h3 className=\"font-semibold\">Фактическое поведение</h3><p>Не проверено: клиент 1С не открывался.</p></div>\n</div>\n<p className=\"text-sm\"><strong>Учебная отметка:</strong> {index === 0 ? a : index === 1 ? b : c}</p>\n<div className=\"flex flex-wrap gap-2\">\n<Button variant=\"outline\" onClick={index === 0 ? set(\"a\",\"совпало (макет)\") : index === 1 ? set(\"b\",\"совпало (макет)\") : set(\"c\",\"совпало (макет)\")}>Имитировать совпадение</Button>\n<Button variant=\"outline\" onClick={index === 0 ? set(\"a\",\"расхождение (макет)\") : index === 1 ? set(\"b\",\"расхождение (макет)\") : set(\"c\",\"расхождение (макет)\")}>Имитировать расхождение</Button>\n</div>\n<p className=\"text-xs text-muted-foreground\">Сводка: 1. {a} · 2. {b} · 3. {c}</p>\n{(a === \"расхождение (макет)\" || b === \"расхождение (макет)\" || c === \"расхождение (макет)\") && <p className=\"rounded border border-destructive p-2\" role=\"status\">Макет согласования заблокирован: есть имитированное расхождение.</p>}\n<Button disabled={a !== \"совпало (макет)\" || b !== \"совпало (макет)\" || c !== \"совпало (макет)\" || linked === \"\"} onClick={linked !== \"\" && a === \"совпало (макет)\" && b === \"совпало (макет)\" && c === \"совпало (макет)\" && set(\"stage\",2)}>Открыть макет согласования</Button>\n</div>}\n{stage === 2 && <div className=\"space-y-3\">\n<p>Согласование относится только к плану проверки, привязанному к квитанции <code>{linked}</code>. Это не приёмка результата 1С.</p>\n<label htmlFor=\"v21-reason\" className=\"block text-sm\">Причина возврата\n<input id=\"v21-reason\" className=\"mt-1 block w-full rounded border bg-background p-2\" value={reason} onChange={set(\"reason\",$event.value)}/>\n</label>\n<div className=\"flex flex-wrap gap-2\">\n<Button disabled={linked === \"\"} onClick={linked !== \"\" && stage === 2 && a === \"совпало (макет)\" && b === \"совпало (макет)\" && c === \"совпало (макет)\" && batch(set(\"stage\",3),set(\"reason\",\"\"))}>Согласовать план · макет</Button>\n<Button variant=\"outline\" disabled={reason.trim() === \"\"} onClick={stage === 2 && reason.trim() !== \"\" && set(\"stage\",4)}>Вернуть на доработку</Button>\n</div>\n</div>}\n{stage === 3 && <p role=\"status\" className=\"rounded border p-3\">Учебный план согласован для квитанции <code>{linked}</code>. Реальный TestPilot, результат печати и передача не проверены.</p>}\n{stage === 4 && <div className=\"space-y-2\"><p role=\"status\" className=\"rounded border border-destructive p-3\"><strong>Согласование отклонено.</strong> {reason}. Выпуск заблокирован.</p><Button variant=\"outline\" onClick={batch(set(\"stage\",1),set(\"index\",0),set(\"a\",\"не проверено (макет)\"),set(\"b\",\"не проверено (макет)\"),set(\"c\",\"не проверено (макет)\"),set(\"reason\",\"\"))}>Повторить репетицию</Button></div>}\n</div>\n</CardContent>\n<CardFooter>\n{stage > 0 && <Button variant=\"outline\" onClick={batch(set(\"stage\",0),set(\"index\",0),set(\"run\",\"\"),set(\"linked\",\"\"),set(\"checked\",false),set(\"a\",\"не проверено (макет)\"),set(\"b\",\"не проверено (макет)\"),set(\"c\",\"не проверено (макет)\"),set(\"reason\",\"\"))}>Сменить квитанцию и сбросить решение</Button>}\n</CardFooter>\n</Card>\n</Widget>"
+    },
+    {
+      "key": "cases",
+      "kind": "sheet",
+      "title": "TP-01 · Протокол наблюдений",
+      "parent": "root",
+      "x": 24,
+      "y": 683,
+      "w": 670,
+      "h": 310,
+      "text": "### Проверка экранов 1С\n\n| Шаг | Ожидается | Фактическое в 1С |\n| --- | --- | --- |\n| Открыть учебный документ | Правильная форма | Не проверено |\n| Выбрать подписанта и открыть предпросмотр | Новый подписант | Не проверено |\n| Сверить предпросмотр с документом | Фамилия и должность совпадают | Не проверено |\n\nУчебные отметки сохраняются в апплете. Статические XML/BSL-отчёты и оригинал квитанции находятся в [реальном Sheet](@receipt). Не выдавай имитацию за результат TestPilot."
+    },
+    {
+      "key": "conditions",
+      "kind": "note",
+      "title": "Условия и границы",
+      "parent": "root",
+      "x": 725,
+      "y": 683,
+      "w": 434,
+      "h": 298,
+      "text": "### Перед реальным тестом\n\nОтдельный клиент 1С, тестовая база, учебный документ и утверждённый ожидаемый подписант. Здесь ничего из этого не подключено.\n\n[Общий пульт](@console) · [Реальный запуск анализа](@run) · [Источники и оговорки](@sources)\n\nСогласование привязано к явно указанной квитанции. Расхождение в макете, неизвестный шаг или отказ блокируют согласование; смена квитанции обнуляет прежнее решение."
+    }
+  ],
+  "links": [
+    {
+      "from": "conditions",
+      "to": "pilot",
+      "label": "Условия → макет теста"
+    },
+    {
+      "from": "pilot",
+      "to": "cases",
+      "label": "Ожидаемое → сверка"
+    },
+    {
+      "from": "conditions",
+      "to": "cases",
+      "label": "Границы наблюдений"
+    }
+  ]
+}

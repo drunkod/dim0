@@ -1,0 +1,92 @@
+{
+  "id": "02",
+  "title": "Стол аналитика",
+  "description": "Слева очередь, в центре доказательства, справа блокирующее решение.",
+  "nodes": [
+    {
+      "key": "desk",
+      "kind": "applet",
+      "title": "Задачи аналитика",
+      "text": "",
+      "x": -425,
+      "y": -590,
+      "source": "<Widget data={{\"items\":[{\"title\":\"Начать\",\"what\":\"Открыть нативный запуск и выбрать Demo или Prepared.\",\"proof\":\"Следующий шаг · прочитать квитанцию\"},{\"title\":\"Материалы\",\"what\":\"Подтверждённые отчёты принадлежат конкретному запуску.\",\"proof\":\"Следующий шаг · открыть Sheet\"},{\"title\":\"Доработка\",\"what\":\"Проверьте подписанта до согласования.\",\"proof\":\"Следующий шаг · зафиксировать макет решения\"}]}} state={{item:0}} persist>\n  <Card className=\"p-5\">\n    <CardHeader><CardTitle>Задачи аналитика</CardTitle></CardHeader>\n    <CardContent>\n      <p className=\"text-sm\">Приём на работу · Подписант · Печатная форма</p>\n      <div className=\"flex flex-wrap gap-2\">\n         <Button variant={item===0?\"default\":\"outline\"} onClick={set(\"item\",0)}>{items[0].title}</Button><Button variant={item===1?\"default\":\"outline\"} onClick={set(\"item\",1)}>{items[1].title}</Button><Button variant={item===2?\"default\":\"outline\"} onClick={set(\"item\",2)}>{items[2].title}</Button>\n      </div>\n      <h3 className=\"mt-4 font-semibold\">{items[item].title}</h3>\n      <p>{items[item].what}</p><p className=\"font-semibold\">{items[item].proof}</p>\n    </CardContent>\n  </Card>\n</Widget>",
+      "w": 900,
+      "h": 440
+    },
+    {
+      "key": "start",
+      "kind": "note",
+      "title": "Сейчас · вход",
+      "text": "### Приём на работу\n\nЗадача: проверить цепочку поля подписанта до печатной формы.\n\n[Запустить анализ штатным Python](@run) · [Открыть Sheet с квитанциями](@receipt) · [Открыть общий пульт](@console) · [Сверить источники](@sources)",
+      "x": -790,
+      "y": -60
+    },
+    {
+      "key": "inputs",
+      "kind": "note",
+      "title": "Ожидает · выгрузка",
+      "text": "### Подготовка\n\nДемо: пример. Prepared: утверждённые синтетические XML/BSL. Выгрузка сырой 1С имитируется.",
+      "x": -790,
+      "y": 180
+    },
+    {
+      "key": "notes",
+      "kind": "sheet",
+      "title": "Лист аналитика",
+      "text": "# Разбор заявки\n\n| Вопрос | Откуда взять ответ |\n|---|---|\n| Что меняется | Статический отчёт Python |\n| Где есть BSL‑ссылка | Отчёт лексического анализа |\n| Что остаётся ручным | Подписант и печать в 1С |\n\n[Запустить анализ штатным Python](@run) · [Открыть Sheet с квитанциями](@receipt) · [Открыть общий пульт](@console) · [Сверить источники](@sources)",
+      "x": -425,
+      "y": -60,
+      "w": 610,
+      "h": 440
+    },
+    {
+      "key": "decision",
+      "kind": "note",
+      "title": "Решение",
+      "text": "### Проверить доказательства\n\nНа привязанном прогоне используйте общий пульт. Отказ блокирует дальнейшие шаги.\n\n[Запустить анализ штатным Python](@run) · [Открыть Sheet с квитанциями](@receipt) · [Открыть общий пульт](@console) · [Сверить источники](@sources)",
+      "x": 230,
+      "y": -60
+    },
+    {
+      "key": "test",
+      "kind": "note",
+      "title": "Пакет и тест",
+      "text": "### Макет\n\nСборка пакета, проверка печати и передача не взаимодействуют с 1С.",
+      "x": 230,
+      "y": 180
+    }
+  ],
+  "links": [
+    {
+      "from": "start",
+      "to": "inputs",
+      "label": "Уточнить"
+    },
+    {
+      "from": "inputs",
+      "to": "notes",
+      "label": "Сверить"
+    },
+    {
+      "from": "notes",
+      "to": "decision",
+      "label": "Доказательства"
+    },
+    {
+      "from": "decision",
+      "to": "test",
+      "label": "Только согласованный прогон"
+    },
+    {
+      "from": "notes",
+      "to": "@receipt",
+      "label": "Реальные файлы"
+    },
+    {
+      "from": "decision",
+      "to": "@console",
+      "label": "Общая проверка"
+    }
+  ]
+}

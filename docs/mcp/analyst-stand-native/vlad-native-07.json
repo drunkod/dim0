@@ -1,0 +1,113 @@
+{
+  "id": "07",
+  "title": "Первый раз",
+  "description": "Пошаговый нативный мастер первого прогона: одно решение на экран, явная ссылка на реальную квитанцию, шесть отмеченных учебных действий и запрет выпуска при отказе.",
+  "nodes": [
+    {
+      "key": "root",
+      "kind": "folder",
+      "title": "07 · Первый раз",
+      "x": 0,
+      "y": 0,
+      "w": 1100,
+      "h": 850
+    },
+    {
+      "key": "intro",
+      "kind": "note",
+      "title": "Начни здесь",
+      "parent": "root",
+      "x": 20,
+      "y": 20,
+      "w": 275,
+      "h": 190,
+      "text": "Пройдите слева направо один учебный кейс: «Приём на работу → подписант → печатная форма». Макеты не меняют 1С. Реален только анализ подготовленных XML/BSL или демоданных; результат берётся из общей консоли."
+    },
+    {
+      "key": "wizard",
+      "kind": "applet",
+      "title": "Мастер первого прогона",
+      "parent": "root",
+      "x": 328,
+      "y": 20,
+      "w": 622,
+      "h": 580,
+      "source": "<Widget state={{ view: 0, stage: 0, mode: \"demo\", receipt: \"\", linked: \"\", analyst: \"\", decision: \"pending\", rejection: \"\", pack: false, print: false, delivered: false }} data={{ titles: [\"Задача и выгрузка\", \"Анализ и квитанция\", \"Отчёты и вывод\", \"Решение\", \"Пакет и печать\", \"Передача\"], badges: [\"МАКЕТ · 1С\", \"РЕАЛЬНО · Python\", \"РЕАЛЬНЫЕ ОТЧЁТЫ\", \"МАКЕТ · СОГЛАСОВАНИЕ\", \"МАКЕТ · ТЕСТОВАЯ 1С\", \"МАКЕТ · ВЫДАЧА\"] }} persist>\n<Card className=\"w-full max-w-2xl\">\n <CardHeader>\n  <div className=\"flex flex-wrap items-center justify-between gap-2\">\n   <p className=\"text-sm text-muted-foreground\">Мастер первого прогона · шаг {view + 1} из 6</p>\n   <span className=\"rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-secondary-foreground\">{badges[view]}</span>\n  </div>\n  <CardTitle>{titles[view]}</CardTitle>\n  <ol aria-label=\"Шаги мастера\" className=\"grid grid-cols-3 gap-1 text-xs sm:grid-cols-6\">\n   {titles.map((title, index) => <li key={title} aria-current={index === view ? \"step\" : \"false\"} className={index === view ? \"rounded border-2 border-primary px-2 py-1 font-semibold\" : \"rounded border px-2 py-1 text-muted-foreground\"}>{index + 1}. {title}</li>)}\n  </ol>\n </CardHeader>\n <CardContent>\n  {view < stage && <p role=\"status\" className=\"mb-3 rounded bg-muted p-2 text-sm\">Просмотр пройденного шага. Действия доступны на текущем шаге.</p>}\n  {view === 0 && <div className=\"space-y-3\">\n   <p>Проверить, кто подписывает печатную форму «Приём на работу».</p>\n   <p className=\"text-sm text-muted-foreground\">Учебная заявка без персональных данных. Этот шаг имитирует выгрузку и не подключается к 1С.</p>\n   <Button disabled={view !== stage} onClick={view === stage && batch(set(\"stage\", 1), set(\"view\", 1))}>Подготовить макет выгрузки</Button>\n  </div>}\n  {view === 1 && <div className=\"space-y-3\">\n   <label className=\"block text-sm\" htmlFor=\"v07-mode\">Режим Python\n    <select id=\"v07-mode\" className=\"mt-1 block w-full rounded border bg-background p-2\" value={mode} disabled={view !== stage} onChange={set(\"mode\", $event.value)}>\n     <option value=\"demo\">Демо · учебные данные</option>\n     <option value=\"prepared\">Подготовленные · XML и BSL</option>\n    </select>\n   </label>\n   <p>В связанной консоли запусти выбранный режим или открой завершённый прогон. Нажми там «Привязать» и проверь, что принята квитанция и доступны пять отчётов.</p>\n   <p className=\"text-sm text-muted-foreground\">Этот мастер записывает ссылку на готовый результат и не запускает Python. Если отчёты ещё не появились, обнови их в консоли: повторный запуск не нужен.</p>\n   <label className=\"block text-sm\" htmlFor=\"v07-receipt\">ID уже привязанной квитанции\n    <input id=\"v07-receipt\" type=\"text\" className=\"mt-1 block w-full rounded border bg-background p-2\" value={receipt} disabled={view !== stage} onChange={set(\"receipt\", $event.value)} placeholder=\"ID из связанной консоли\" />\n   </label>\n   <Button disabled={view !== stage || receipt.trim() === \"\"} onClick={view === stage && receipt.trim() !== \"\" && batch(set(\"linked\", receipt.trim()), set(\"stage\", 2), set(\"view\", 2))}>Указать квитанцию и перейти к отчётам</Button>\n  </div>}\n  {view === 2 && <div className=\"space-y-3\">\n   <p>Квитанция: <code>{linked}</code> · {mode === \"demo\" ? \"Демо\" : \"Подготовленные\"}</p>\n   <p>Открой связанный Sheet. Сверь пять приложений к этой квитанции, предупреждения и связи XML/BSL. Статический анализ не подтверждает поведение в клиенте 1С.</p>\n   {decision === \"rejected\" && <p role=\"status\" className=\"rounded border border-destructive p-2\"><strong>Выпуск заблокирован.</strong> Причина отказа: {rejection}. Обнови вывод и отправь его на новое согласование.</p>}\n   <label className=\"block text-sm\" htmlFor=\"v07-summary\">Вывод аналитика\n    <textarea id=\"v07-summary\" className=\"mt-1 block w-full rounded border bg-background p-2\" rows={3} value={analyst} disabled={view !== stage} onChange={set(\"analyst\", $event.value)} placeholder=\"Что изменилось и что проверить вручную?\" />\n   </label>\n   <Button disabled={view !== stage || analyst.trim() === \"\"} onClick={view === stage && analyst.trim() !== \"\" && batch(set(\"decision\", \"pending\"), set(\"rejection\", \"\"), set(\"stage\", 3), set(\"view\", 3))}>Отправить макет на согласование</Button>\n  </div>}\n  {view === 3 && <div className=\"space-y-3\">\n   <p>Решение применяется только в учебном маршруте. Ничего не отправляется заказчику и не меняется в 1С.</p>\n   <p className=\"rounded bg-muted p-2\">{analyst}</p>\n   <label className=\"block text-sm\" htmlFor=\"v07-rejection\">Причина (обязательна для отказа)\n    <textarea id=\"v07-rejection\" className=\"mt-1 block w-full rounded border bg-background p-2\" rows={2} value={rejection} disabled={view !== stage} onChange={set(\"rejection\", $event.value)} />\n   </label>\n   <div className=\"flex flex-wrap gap-2\">\n    <Button disabled={view !== stage} onClick={view === stage && batch(set(\"decision\", \"approved\"), set(\"rejection\", \"\"), set(\"stage\", 4), set(\"view\", 4))}>Согласовать макет</Button>\n    <Button variant=\"outline\" disabled={view !== stage || rejection.trim() === \"\"} onClick={view === stage && rejection.trim() !== \"\" && batch(set(\"decision\", \"rejected\"), set(\"pack\", false), set(\"print\", false), set(\"delivered\", false), set(\"stage\", 2), set(\"view\", 2))}>Отклонить и вернуть на доработку</Button>\n   </div>\n  </div>}\n  {view === 4 && <div className=\"space-y-3\">\n   <p>Собери учебный пакет изменений, затем отметь проверку печатной формы. Фактических файлов, импорта в 1С и печати здесь нет.</p>\n   {pack && <p role=\"status\">Макет пакета готов. Теперь доступна имитация печати.</p>}\n   <Button disabled={view !== stage || decision !== \"approved\"} onClick={view === stage && decision === \"approved\" && (!pack ? set(\"pack\", true) : batch(set(\"print\", true), set(\"stage\", 5), set(\"view\", 5)))}>{pack ? \"Имитировать проверку печати\" : \"Собрать макет пакета\"}</Button>\n  </div>}\n  {view === 5 && <div className=\"space-y-3\">\n   <p>Итог включает ссылку на квитанцию <code>{linked}</code>, вывод аналитика, отметку согласования и макет проверки печати.</p>\n   {delivered ? <p role=\"status\" className=\"rounded border p-3\"><strong>Учебный маршрут завершён.</strong> Отметка сохранена в мастере; наружу ничего не отправлено.</p> : <Button disabled={view !== stage || decision !== \"approved\" || !pack || !print} onClick={view === stage && decision === \"approved\" && pack && print && set(\"delivered\", true)}>Зафиксировать учебную передачу</Button>}\n  </div>}\n </CardContent>\n <CardFooter className=\"flex flex-wrap gap-2 border-t pt-3\">\n  <Button variant=\"outline\" disabled={view === 0} onClick={view > 0 && set(\"view\", view - 1)}>Предыдущий шаг</Button>\n  <Button variant=\"ghost\" disabled={view === stage} onClick={view < stage && set(\"view\", stage)}>К текущему шагу</Button>\n </CardFooter>\n</Card>\n</Widget>"
+    },
+    {
+      "key": "evidence",
+      "kind": "sheet",
+      "title": "Лист сверки · квитанция и пять отчётов",
+      "parent": "root",
+      "x": 20,
+      "y": 252,
+      "w": 275,
+      "h": 310,
+      "text": "Рабочий лист аналитика. Из общей консоли запишите: номер квитанции; режим Python; пять ссылок на отчёты (фактические названия); предупреждения; вывод; шаг, который требует ручной проверки в 1С. Пустое поле не означает, что отчёт сформирован."
+    },
+    {
+      "key": "guide",
+      "kind": "note",
+      "title": "Если что-то не получается",
+      "parent": "root",
+      "x": 20,
+      "y": 602,
+      "w": 312,
+      "h": 195,
+      "text": "Нет квитанции: дождитесь окончания анализа и обновите результаты в общей консоли; не запускайте повторно уже завершённый прогон. Не пять отчётов: укажите проблему в Sheet и остановитесь перед согласованием. Отказ: мастер возвращает к выводу, пакет заблокирован до нового согласования."
+    },
+    {
+      "key": "guard",
+      "kind": "note",
+      "title": "Что настоящее, а что учебное",
+      "parent": "root",
+      "x": 368,
+      "y": 634,
+      "w": 358,
+      "h": 160,
+      "text": "Реально: Python анализирует XML/BSL, выдаёт результаты и предупреждения; мастер хранит указанную вручную ссылку, не проверяет её и не исполняет Python сам. Макеты: выгрузка, заявка на согласование, решение, сборка пакета, проверка печати и передача. Ни один шаг не пишет в 1С."
+    }
+  ],
+  "links": [
+    {
+      "from": "intro",
+      "to": "wizard",
+      "label": "Начать"
+    },
+    {
+      "from": "wizard",
+      "to": "@console",
+      "label": "Реальный анализ и привязка"
+    },
+    {
+      "from": "@console",
+      "to": "@receipt",
+      "label": "Проверенная квитанция"
+    },
+    {
+      "from": "@receipt",
+      "to": "evidence",
+      "label": "Сверить пять файлов"
+    },
+    {
+      "from": "evidence",
+      "to": "wizard",
+      "label": "Вывод и решение"
+    },
+    {
+      "from": "wizard",
+      "to": "guide",
+      "label": "Восстановить шаг"
+    },
+    {
+      "from": "guard",
+      "to": "@run",
+      "label": "Где запускается Python"
+    },
+    {
+      "from": "guide",
+      "to": "@sources",
+      "label": "Источники и ограничения"
+    }
+  ]
+}

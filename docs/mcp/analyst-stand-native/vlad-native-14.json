@@ -1,0 +1,165 @@
+{
+  "id": "14",
+  "title": "14 · Прицельная XML-выгрузка",
+  "description": "Нативный паспорт точечной выгрузки: выбрать объект или поддерево, зафиксировать включённое и исключённое, сопоставить с результатом реально проанализированных XML/BSL. Конфигуратор и выпуск — макет.",
+  "nodes": [
+    {
+      "key": "root",
+      "kind": "folder",
+      "title": "14 · Прицельная XML-выгрузка",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "key": "scope",
+      "kind": "applet",
+      "title": "План точечной выгрузки",
+      "source": "<Widget state={{ target:\"\", scope:\"object\", include:\"\", omit:\"\", recorded:null }} data={{ scopeOptions:[{id:\"object\",label:\"Один объект\"},{id:\"subtree\",label:\"Выбранное поддерево\"},{id:\"prepared\",label:\"Набор из готовой выгрузки\"}] }} derived={{ usable:target.trim().length > 0 && include.trim().length > 0 && omit.trim().length > 0, selectedLabel:scopeOptions.find(opt => opt.id === scope).label, edited:recorded !== null && (recorded.target !== target.trim() || recorded.scope !== scope || recorded.include !== include.trim() || recorded.omit !== omit.trim()) }} persist>\n <Card className=\"p-3\">\n  <CardHeader>\n   <CardTitle>Прицельная XML-выгрузка</CardTitle>\n   <p className=\"text-sm text-muted-foreground\">Фиксирует план входа. Не запускает Конфигуратор, Python или выпуск.</p>\n  </CardHeader>\n  <CardContent>\n   <div className=\"grid gap-3\">\n    <label className=\"grid gap-1 text-sm font-medium\">1 · Объект задачи\n     <input className=\"rounded border bg-background p-2\" maxLength={120} value={target} placeholder=\"Например: Справочник.ДемоСотрудники\" onChange={set(\"target\",$event.value)} />\n    </label>\n    <label className=\"grid gap-1 text-sm font-medium\">2 · Желаемый охват\n     <select className=\"rounded border bg-background p-2\" value={scope} onChange={set(\"scope\",$event.value)}>\n      {scopeOptions.map(opt => <option key={opt.id} value={opt.id}>{opt.label}</option>)}\n     </select>\n    </label>\n    <label className=\"grid gap-1 text-sm font-medium\">Что включаем\n     <textarea className=\"rounded border bg-background p-2\" rows={2} maxLength={360} value={include} placeholder=\"Например: XML объекта и модуль BSL\" onChange={set(\"include\",$event.value)} />\n    </label>\n    <label className=\"grid gap-1 text-sm font-medium\">Что не покрываем\n     <textarea className=\"rounded border bg-background p-2\" rows={2} maxLength={360} value={omit} placeholder=\"Например: другие объекты и динамические вызовы\" onChange={set(\"omit\",$event.value)} />\n    </label>\n    <p className=\"text-sm text-muted-foreground\">Пиши только условные имена и ограничения, без XML/BSL, имён сотрудников и секретов.</p>\n    <div><Button disabled={!usable} onClick={usable && set(\"recorded\",{target:target.trim(),scope:scope,label:selectedLabel,include:include.trim(),omit:omit.trim()})}>Зафиксировать охват</Button></div>\n   </div>\n   <div className=\"mt-4 rounded-md border p-3\" aria-live=\"polite\">\n    <h3 className=\"font-semibold\">3 · Паспорт охвата</h3>\n    {recorded === null ? <p className=\"text-sm\">Не зафиксирован. Заполни объект, состав и ограничения.</p> : <div className=\"grid gap-1 text-sm\"><p><strong>{recorded.target}</strong> · {recorded.label}</p><p>Включено по плану: {recorded.include}</p><p>Исключено по плану: {recorded.omit}</p>{edited ? <p className=\"font-medium\">Черновик изменился. Зафиксируй новую версию до сопоставления.</p> : <p>План зафиксирован. Он не подтверждает, какие файлы реально проанализированы.</p>}</div>}\n   </div>\n   <p className=\"mt-3 text-sm\">Дальше: запусти Demo или Prepared в общем Python, открой квитанцию и сравни фактические изменённые объекты с планом.</p>\n  </CardContent>\n </Card>\n</Widget>",
+      "x": 430,
+      "y": 0,
+      "w": 640,
+      "h": 855,
+      "parent": "root"
+    },
+    {
+      "key": "task",
+      "kind": "note",
+      "title": "Задача и объект",
+      "text": "**Начни с объекта задачи, не со всей конфигурации.**\n\nСценарий: «Приём на работу · подписант в печатной форме». Это пример постановки, не обнаруженный анализатором объект. Назови объект или корень поддерева в паспорте охвата.",
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 230,
+      "parent": "root"
+    },
+    {
+      "key": "export",
+      "kind": "note",
+      "title": "Конфигуратор · макет",
+      "text": "**Макет. Экспорт не выполняется.**\n\nПаспорт описывает желаемый охват и пропуски. Реальную выгрузку выполняют отдельно. Если доступен только готовый набор XML/BSL, укажи это и не выдавай отбор файлов за настройку Конфигуратора.",
+      "x": 1120,
+      "y": 0,
+      "w": 390,
+      "h": 230,
+      "parent": "root"
+    },
+    {
+      "key": "python",
+      "kind": "note",
+      "title": "Python · реальный анализ",
+      "text": "Общий исполняемый блок «Запуск Python» (@run): **Demo** использует синтетический набор, **Prepared** запускается на подготовленных XML/BSL. Исходная база не меняется. Форма плана не передаёт фильтр автоматически.",
+      "x": 1580,
+      "y": 0,
+      "w": 390,
+      "h": 230,
+      "parent": "root"
+    },
+    {
+      "key": "receipt",
+      "kind": "sheet",
+      "title": "Квитанция и фактический охват",
+      "text": "**Открой общую квитанцию (@receipt).** Этот Sheet не копирует её строки и не создаёт фиктивную историю.\n\n| Сопоставь | Где взять |\n| --- | --- |\n| ID, режим, комплект входа | Та же квитанция, только подтверждённый прогон |\n| Изменённые объекты | Отчёт реального анализатора для этого ID |\n| До пяти файлов | Три исходных отчёта + два лексических BSL, только если они созданы |\n| Что не вошло | Паспорт охвата, отдельно от наблюдений анализа |",
+      "x": 1580,
+      "y": 325,
+      "w": 535,
+      "h": 315,
+      "parent": "root"
+    },
+    {
+      "key": "limits",
+      "kind": "note",
+      "title": "Что вывод не доказывает",
+      "text": "**Проверка — по точному входу.**\n\nЕсли анализатор обнаружил объект вне плана, отметь расхождение, не скрывай его. Отсутствие объекта среди результатов может означать, что его файл не вошёл. Статический XML/BSL не доказывает поведение во время выполнения, прохождение печати или изменение рабочих данных.",
+      "x": 1120,
+      "y": 365,
+      "w": 390,
+      "h": 230,
+      "parent": "root"
+    },
+    {
+      "key": "review",
+      "kind": "note",
+      "title": "Согласование результата · макет",
+      "text": "Открой общий пульт (@console). Сначала явно привяжи проверенную квитанцию; потом согласуй вывод. Новой квитанции нужно новое согласование. Этот вид не изменяет общий статус сам.",
+      "x": 1580,
+      "y": 730,
+      "w": 390,
+      "h": 230,
+      "parent": "root"
+    },
+    {
+      "key": "reject",
+      "kind": "note",
+      "title": "Отказ блокирует выпуск",
+      "text": "**Выпуск заблокирован.** В общем пульте возврат на доработку требует нового решения после исправления входа или вывода. Нельзя создать пакет, прогнать макет проверки или выдать результат на основании отклонённого решения.",
+      "x": 1120,
+      "y": 760,
+      "w": 390,
+      "h": 230,
+      "parent": "root"
+    },
+    {
+      "key": "release",
+      "kind": "note",
+      "title": "Выпуск · макет",
+      "text": "После согласования — только действия общего пульта по порядку: пакет → применение в тестовом контуре → проверка печати → выдача. Это имитация; записи в 1С и отправки заказчику нет.",
+      "x": 2095,
+      "y": 730,
+      "w": 390,
+      "h": 230,
+      "parent": "root"
+    }
+  ],
+  "links": [
+    {
+      "from": "task",
+      "to": "scope",
+      "label": "объект задачи"
+    },
+    {
+      "from": "scope",
+      "to": "export",
+      "label": "план охвата"
+    },
+    {
+      "from": "export",
+      "to": "python",
+      "label": "подготовленные файлы"
+    },
+    {
+      "from": "python",
+      "to": "receipt",
+      "label": "артефакты и ID"
+    },
+    {
+      "from": "scope",
+      "to": "limits",
+      "label": "явные исключения"
+    },
+    {
+      "from": "receipt",
+      "to": "limits",
+      "label": "сверка фактов"
+    },
+    {
+      "from": "receipt",
+      "to": "review",
+      "label": "явная привязка"
+    },
+    {
+      "from": "limits",
+      "to": "review",
+      "label": "ограничения вывода"
+    },
+    {
+      "from": "review",
+      "to": "reject",
+      "label": "отклонено"
+    },
+    {
+      "from": "review",
+      "to": "release",
+      "label": "согласовано"
+    }
+  ]
+}

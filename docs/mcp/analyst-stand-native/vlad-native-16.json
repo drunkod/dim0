@@ -1,0 +1,119 @@
+{
+  "id": "16",
+  "title": "Граница доказательства",
+  "description": "Нативный DIM0-просмотр доказательства: три переключаемых уровня, отдельный Sheet и заметки об источнике и проверке. Реальный Python и файлы остаются в штатной общей связке. Экран не исполняет 1С и не смешивает наблюдаемое в коде с гипотезой; макет передачи блокируется отказом. Паттерн семантики кнопок основан на WAI-ARIA (https://www.w3.org/TR/wai-aria/#aria-pressed).",
+  "nodes": [
+    {
+      "key": "root",
+      "kind": "folder",
+      "title": "16 · Граница доказательства",
+      "x": 0,
+      "y": 0,
+      "w": 1520,
+      "h": 1180
+    },
+    {
+      "key": "inspect",
+      "kind": "applet",
+      "title": "Граница доказательства",
+      "text": "Три несливаемые категории: подтверждено кодом, гипотеза, runtime не проверено.",
+      "parent": "root",
+      "x": 24,
+      "y": 20,
+      "w": 910,
+      "h": 1050,
+      "source": "<Widget state={{\"view\":\"static\",\"mode\":\"demo\",\"receipt\":\"\",\"sourceRef\":\"\",\"finding\":\"\",\"hypothesis\":\"\",\"seenFiles\":false,\"decision\":\"draft\",\"reason\":\"\",\"sent\":false}} persist>\n<Card className=\"gap-4 p-5\">\n  <CardHeader className=\"p-0\">\n    <p className=\"text-xs font-medium uppercase tracking-wide text-muted-foreground\">16 · Приём на работу / Подписант</p>\n    <CardTitle>Граница доказательства</CardTitle>\n    <p className=\"text-sm\">Что видно в выгрузке, что мы предполагаем и чего ещё не проверяли в клиенте 1С.</p>\n  </CardHeader>\n  <CardContent className=\"space-y-5 p-0\">\n    <div role=\"group\" aria-label=\"Уровень доказательства\" className=\"flex flex-wrap gap-2\">\n      <Button type=\"button\" className=\"min-h-11\" variant={view === \"static\" ? \"default\" : \"outline\"} aria-pressed={view === \"static\"} onClick={set(\"view\",\"static\")}>01 · Подтверждено в коде</Button>\n      <Button type=\"button\" className=\"min-h-11\" variant={view === \"hypothesis\" ? \"default\" : \"outline\"} aria-pressed={view === \"hypothesis\"} onClick={set(\"view\",\"hypothesis\")}>02 · Гипотеза</Button>\n      <Button type=\"button\" className=\"min-h-11\" variant={view === \"runtime\" ? \"default\" : \"outline\"} aria-pressed={view === \"runtime\"} onClick={set(\"view\",\"runtime\")}>03 · В 1С не проверено</Button>\n    </div>\n    {view === \"static\" && <div className=\"space-y-3 rounded-lg border p-4\">\n      <h2 className=\"text-xl font-semibold\">Подтверждено в коде</h2>\n      <p className=\"text-sm\">Запустите реальный Python по связи на доске и привяжите его завершённый прогон в общем пульте. Сверьте пять файлов в общей квитанции. Эта карточка не запускает Python и не подтверждает ID автоматически.</p>\n      <label className=\"flex flex-col gap-1 text-sm font-medium\">Режим реального прогона\n        <select className=\"min-h-11 rounded-md border bg-background px-3\" value={mode} onChange={batch(set(\"mode\",$event.value),set(\"receipt\",\"\"),set(\"sourceRef\",\"\"),set(\"finding\",\"\"),set(\"hypothesis\",\"\"),set(\"seenFiles\",false),set(\"decision\",\"draft\"),set(\"reason\",\"\"),set(\"sent\",false))}>\n          <option value=\"demo\">Demo · учебные данные</option>\n          <option value=\"prepared\">Prepared · XML / BSL</option>\n        </select>\n      </label>\n      <label className=\"flex flex-col gap-1 text-sm font-medium\">ID привязанного прогона<input type=\"text\" className=\"min-h-11 rounded-md border bg-background px-3 py-2\" value={receipt} onChange={batch(set(\"receipt\",$event.value),set(\"seenFiles\",false),set(\"decision\",\"draft\"),set(\"reason\",\"\"),set(\"sent\",false))} /></label>\n      <label className=\"flex flex-col gap-1 text-sm font-medium\">Ссылка на исходник: ревизия, путь и строки<input type=\"text\" className=\"min-h-11 rounded-md border bg-background px-3 py-2\" value={sourceRef} onChange={batch(set(\"sourceRef\",$event.value),set(\"seenFiles\",false),set(\"decision\",\"draft\"),set(\"reason\",\"\"),set(\"sent\",false))} /></label>\n      <label className=\"flex flex-col gap-1 text-sm font-medium\">Какая зависимость видна в исходнике или отчёте?<textarea rows={3} className=\"min-h-11 rounded-md border bg-background px-3 py-2\" value={finding} onChange={batch(set(\"finding\",$event.value),set(\"seenFiles\",false),set(\"decision\",\"draft\"),set(\"reason\",\"\"),set(\"sent\",false))} ></textarea></label>\n      <label className=\"flex items-start gap-2 text-sm\"><input type=\"checkbox\" checked={seenFiles} disabled={receipt.trim() === \"\"} onChange={receipt.trim() !== \"\" && batch(set(\"seenFiles\",$event.checked),set(\"decision\",\"draft\"),set(\"reason\",\"\"),set(\"sent\",false))} /> В общей квитанции вручную сверены 3 файла анализа и 2 файла лексического разбора BSL для этого ID и режима.</label>\n    </div>}\n    {view === \"hypothesis\" && <div className=\"space-y-3 rounded-lg border p-4\">\n      <h2 className=\"text-xl font-semibold\">Гипотеза</h2>\n      <p className=\"text-sm\">Найденный вызов не означает, что он срабатывает на всех данных. Если есть ветвление, динамический вызов или неизвестный порядок подключения расширений, опишите условие и возможную альтернативу.</p>\n      <label className=\"flex flex-col gap-1 text-sm font-medium\">Что может происходить и как это можно опровергнуть?<textarea rows={4} className=\"min-h-11 rounded-md border bg-background px-3 py-2\" value={hypothesis} onChange={batch(set(\"hypothesis\",$event.value),set(\"seenFiles\",false),set(\"decision\",\"draft\"),set(\"reason\",\"\"),set(\"sent\",false))} ></textarea></label>\n    </div>}\n    {view === \"runtime\" && <div className=\"space-y-3 rounded-lg border p-4\">\n      <h2 className=\"text-xl font-semibold\">В 1С не проверено</h2>\n      <p className=\"text-sm\">Этот вид никогда не запускает клиент 1С и не меняет базу. Роль оператора, фактического подписанта и результат печати проверяют отдельно на авторизованной тестовой базе. Макет не превращает это в пройденный тест.</p>\n      <p className=\"text-sm\"><strong>Открытый критерий:</strong> на двух разрешённых тестовых записях, одной с заданным подписантом и одной без него, сверить ожидаемого подписанта и видимый результат печати.</p>\n    </div>}\n    <div className=\"space-y-3 rounded-lg border p-4\">\n      <h2 className=\"text-lg font-semibold\">Передать статическую сводку · макет</h2>\n      <p className=\"text-sm\">Согласование касается только статической сводки. Отсутствие runtime-проверки остаётся видимым при любой отметке.</p>\n      <label className=\"flex flex-col gap-1 text-sm font-medium\">Причина возврата\n        <input type=\"text\" className=\"min-h-11 rounded-md border bg-background px-3\" value={reason} disabled={sent || decision === \"rejected\"} onChange={!sent && decision !== \"rejected\" && set(\"reason\",$event.value)} />\n      </label>\n      <div className=\"flex flex-wrap gap-2\">\n        <Button type=\"button\" className=\"min-h-11\" variant=\"default\" disabled={!(decision === \"draft\" && (receipt.trim() !== \"\" && sourceRef.trim() !== \"\" && finding.trim() !== \"\" && hypothesis.trim() !== \"\" && seenFiles))} onClick={(decision === \"draft\" && (receipt.trim() !== \"\" && sourceRef.trim() !== \"\" && finding.trim() !== \"\" && hypothesis.trim() !== \"\" && seenFiles)) && batch(set(\"decision\",\"approved\"),set(\"reason\",\"\"))}>Принять статическую сводку</Button>\n        <Button type=\"button\" className=\"min-h-11\" variant=\"outline\" disabled={!((decision === \"draft\" || decision === \"approved\") && receipt.trim() !== \"\" && reason.trim() !== \"\" && !sent)} onClick={((decision === \"draft\" || decision === \"approved\") && receipt.trim() !== \"\" && reason.trim() !== \"\" && !sent) && batch(set(\"decision\",\"rejected\"),set(\"sent\",false))}>Вернуть на доработку</Button>\n        <Button type=\"button\" className=\"min-h-11\" variant=\"outline\" disabled={!(decision === \"approved\" && (receipt.trim() !== \"\" && sourceRef.trim() !== \"\" && finding.trim() !== \"\" && hypothesis.trim() !== \"\" && seenFiles) && !sent)} onClick={(decision === \"approved\" && (receipt.trim() !== \"\" && sourceRef.trim() !== \"\" && finding.trim() !== \"\" && hypothesis.trim() !== \"\" && seenFiles) && !sent) && set(\"sent\",true)}>Отметить передачу в макете</Button>\n      </div>\n      <p role=\"status\" aria-live=\"polite\" className=\"text-sm\">{decision === \"rejected\" ? \"Выпуск заблокирован: \" + reason : sent ? \"Передача отмечена в макете. В 1С не проверено, ничего не отправлено.\" : decision === \"approved\" ? \"Сводка принята в макете. В 1С не проверено.\" : \"Чтобы принять, внесите ID, источник, статический вывод и гипотезу и сверьте 5 файлов.\"}</p>\n    </div>\n  </CardContent>\n</Card>\n</Widget>"
+    },
+    {
+      "key": "evidence",
+      "kind": "sheet",
+      "title": "Реестр доказательств · нативный Sheet",
+      "text": "Заполняйте по завершённому прогону. Пустые строки не означают, что проверка проведена.\n\n| Категория | Результат или утверждение | Артефакт из квитанции | Ревизия, путь и строки | Граница |\n| --- | --- | --- | --- | --- |\n| Код / XML | — | — | — | Только статически видимая связь |\n| Лексический BSL | — | — | — | Совпадение не доказывает вызов |\n| Гипотеза | — | — | — | Условие, альтернативный маршрут |\n| Поведение в 1С | Не проверено | — | — | Клиент 1С не запускался |",
+      "parent": "root",
+      "x": 960,
+      "y": 20,
+      "w": 510,
+      "h": 390
+    },
+    {
+      "key": "source-line",
+      "kind": "note",
+      "title": "Источник маршрута · разговор с Владом",
+      "text": "Стенограмма разговора с Владом, 9 декабря, строки 23–69: рассказ о частичной выгрузке конфигурации, XML/BSL и разборе печатных форм при приёме на работу. Это источник метода и вопроса, а не воспроизводимый результат. Для каждого нового вывода указывайте путь и строки фактического входного файла и ревизию, а не эту заметку.",
+      "parent": "root",
+      "x": 960,
+      "y": 434,
+      "w": 510,
+      "h": 200
+    },
+    {
+      "key": "runtime",
+      "kind": "note",
+      "title": "Что надо проверить в тестовой 1С",
+      "text": "Статический отчёт не подтверждает вызов динамического обработчика, данные типового запуска, права или итог печати. Возможный отдельный тест: две обезличенные записи с заданным подписантом и без него, авторизованная роль, проверка фактического подписанта и сформированной формы. Этот стенд его не выполняет.",
+      "parent": "root",
+      "x": 960,
+      "y": 660,
+      "w": 510,
+      "h": 220
+    },
+    {
+      "key": "approval",
+      "kind": "note",
+      "title": "Шлюз выпуска · макет",
+      "text": "Принять можно только статическую сводку с ID, источником, выводом, гипотезой и отметкой ручной сверки 3+2. Отказ с причиной блокирует выпуск; исправление полей требует нового решения. «Передано» — только отметка Applet; реального выпуска, отправки или записи в 1С нет.",
+      "parent": "root",
+      "x": 960,
+      "y": 904,
+      "w": 510,
+      "h": 175
+    }
+  ],
+  "links": [
+    {
+      "from": "inspect",
+      "to": "@run",
+      "label": "Реальный Python: Demo / Prepared"
+    },
+    {
+      "from": "@run",
+      "to": "@receipt",
+      "label": "Три файла анализа и два лексических BSL"
+    },
+    {
+      "from": "@receipt",
+      "to": "@console",
+      "label": "Найти завершённый прогон и привязать"
+    },
+    {
+      "from": "@receipt",
+      "to": "evidence",
+      "label": "Сверить 3+2 файла одной квитанции"
+    },
+    {
+      "from": "evidence",
+      "to": "inspect",
+      "label": "Статический вывод с источником"
+    },
+    {
+      "from": "inspect",
+      "to": "source-line",
+      "label": "Проследить источник и строку"
+    },
+    {
+      "from": "source-line",
+      "to": "@sources",
+      "label": "Проверить оригинальные материалы"
+    },
+    {
+      "from": "inspect",
+      "to": "runtime",
+      "label": "Отдельная проверка, ещё не проведена"
+    },
+    {
+      "from": "inspect",
+      "to": "approval",
+      "label": "Сводка → решение → передача в макете"
+    }
+  ]
+}

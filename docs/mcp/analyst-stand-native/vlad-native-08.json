@@ -1,0 +1,102 @@
+{
+  "id": "08",
+  "title": "Проверка изменения",
+  "description": "Двухпанельный пульт аналитика: реальные доказательства рядом с критерием приёмки и макетом выпуска. Отказ блокирует пакет до нового согласования.",
+  "nodes": [
+    {
+      "key": "root",
+      "kind": "folder",
+      "title": "08 · Проверка изменения",
+      "x": 0,
+      "y": 0,
+      "w": 1240,
+      "h": 1060
+    },
+    {
+      "key": "evidence",
+      "kind": "note",
+      "title": "Что говорит анализ",
+      "text": "Сценарий: «Приём на работу → подписант → печатная форма». В общей консоли выбери Demo или Prepared, привяжи фактическую квитанцию и открой все пять отчётов. Найди один вывод с доказательством и запиши его в Sheet. Статический анализ не подтверждает поведение в клиенте 1С.",
+      "x": 22,
+      "y": 22,
+      "w": 340,
+      "h": 238,
+      "parent": "root"
+    },
+    {
+      "key": "acceptance",
+      "kind": "note",
+      "title": "Что проверим в клиенте 1С",
+      "text": "Критерий приёмки: в выбранном кадровом документе подпись печатной формы соответствует указанной настройке подписанта. Укажи, какой сценарий проверяется и что считать ожидаемым результатом. Пакет, проверка печати и передача на этой доске имитируются; записи обратно в 1С нет.",
+      "x": 22,
+      "y": 284,
+      "w": 340,
+      "h": 238,
+      "parent": "root"
+    },
+    {
+      "key": "sheet",
+      "kind": "sheet",
+      "title": "Реестр · квитанция и пять доказательств",
+      "text": "Колонки: квитанция | режим | отчёт 1 анализа | отчёт 2 анализа | отчёт 3 анализа | отчёт BSL 1 | отчёт BSL 2 | вывод | критерий | решение. Ссылки и названия брать из общей консоли, не заполнять придуманными данными.",
+      "x": 22,
+      "y": 548,
+      "w": 340,
+      "h": 290,
+      "parent": "root"
+    },
+    {
+      "key": "review",
+      "kind": "applet",
+      "title": "Пульт · доказательство ↔ решение",
+      "source": "<Widget persist state={{mode:\"demo\", draftReceipt:\"\", receipt:\"\", boundMode:\"\", stage:0, finding:\"\", criterion:\"\", evidence:\"\", reason:\"\", decision:\"pending\"}} data={{reviews:[\"Анализ · 1\",\"Анализ · 2\",\"Анализ · 3\",\"BSL · 1\",\"BSL · 2\"],steps:[\"Выгрузка\",\"Заявка\",\"Решение\",\"Пакет\",\"Печать\",\"Передача\"]}}>\n<Card className=\"w-full\">\n  <CardHeader>\n    <p className=\"text-sm text-muted-foreground\">1С · Приём на работу / Подписант / Печатная форма</p>\n    <CardTitle>Проверка изменения</CardTitle>\n    <p className=\"text-sm\">Сравни доказательство анализа с критерием: кто подписывает форму и что ещё нужно проверить в 1С.</p>\n  </CardHeader>\n  <CardContent className=\"space-y-4\">\n    <div className=\"grid gap-4 md:grid-cols-2\">\n      <div aria-label=\"Доказательства\" className=\"min-w-0 space-y-3 rounded border p-3\">\n        <h3 className=\"text-base font-semibold\">Доказательства · реальные отчёты Python</h3>\n        <p className=\"text-sm\">Режим запуска и привязка файлов находятся в связанной «Общей консоли». Этот пульт сохраняет только ссылку на её квитанцию.</p>\n        <label htmlFor=\"v08-mode\" className=\"block text-sm\">Режим квитанции</label>\n        <select id=\"v08-mode\" value={mode} onChange={set(\"mode\",$event.value)} className=\"w-full rounded border bg-background p-2\">\n          <option value=\"demo\">Demo · учебные данные</option><option value=\"prepared\">Prepared · XML / BSL</option>\n        </select>\n        <label htmlFor=\"v08-receipt\" className=\"block text-sm\">ID квитанции из общей консоли</label>\n        <input id=\"v08-receipt\" type=\"text\" value={draftReceipt} onChange={set(\"draftReceipt\",$event.value)} className=\"w-full rounded border bg-background p-2\" />\n        <Button type=\"button\" disabled={draftReceipt.trim() === \"\" || (draftReceipt.trim() === receipt && mode === boundMode)} onClick={draftReceipt.trim() !== \"\" && (draftReceipt.trim() !== receipt || mode !== boundMode) && batch(set(\"receipt\",draftReceipt.trim()),set(\"boundMode\",mode),set(\"stage\",0),set(\"finding\",\"\"),set(\"criterion\",\"\"),set(\"evidence\",\"\"),set(\"reason\",\"\"),set(\"decision\",\"pending\"))}>Привязать квитанцию к проверке</Button>\n        <p role=\"status\" className=\"break-all text-sm\">{receipt === \"\" ? \"Нет квитанции\" : \"Привязка: \" + receipt + \" · \" + (boundMode === \"demo\" ? \"Demo\" : \"Prepared\")}</p>\n        <label htmlFor=\"v08-report\" className=\"block text-sm\">Какой из пяти отчётов подтверждает вывод?</label>\n        <select id=\"v08-report\" value={evidence} disabled={receipt === \"\" || stage > 1} onChange={set(\"evidence\",$event.value)} className=\"w-full rounded border bg-background p-2\">\n          <option value=\"\">Выбрать после сверки со связанным Sheet</option>\n          {reviews.map((report) => <option key={report} value={report}>{report}</option>)}\n        </select>\n      </div>\n      <div aria-label=\"Критерии и решение\" className=\"min-w-0 space-y-3 rounded border p-3\">\n        <h3 className=\"text-base font-semibold\">Приёмка · макет процесса</h3>\n        <label htmlFor=\"v08-finding\" className=\"block text-sm\">Что меняется</label>\n        <textarea id=\"v08-finding\" rows={2} value={finding} disabled={receipt === \"\" || stage > 1} onChange={set(\"finding\",$event.value)} className=\"w-full rounded border bg-background p-2\" />\n        <label htmlFor=\"v08-criterion\" className=\"block text-sm\">Критерий для проверки в клиенте 1С</label>\n        <textarea id=\"v08-criterion\" rows={2} value={criterion} disabled={receipt === \"\" || stage > 1} onChange={set(\"criterion\",$event.value)} className=\"w-full rounded border bg-background p-2\" />\n        {stage === 2 && <div className=\"space-y-2\">\n          <label htmlFor=\"v08-reason\" className=\"block text-sm\">Причина возврата</label>\n          <input id=\"v08-reason\" type=\"text\" value={reason} onChange={set(\"reason\",$event.value)} className=\"w-full rounded border bg-background p-2\" />\n          <div className=\"flex flex-wrap gap-2\"><Button type=\"button\" onClick={stage === 2 && batch(set(\"decision\",\"approved\"),set(\"stage\",3),set(\"reason\",\"\"))}>Согласовать</Button><Button type=\"button\" variant=\"outline\" disabled={reason.trim() === \"\"} onClick={stage === 2 && reason.trim() !== \"\" && batch(set(\"decision\",\"rejected\"),set(\"stage\",1))}>Вернуть на доработку</Button></div>\n        </div>}\n        {decision === \"rejected\" && <p role=\"status\" className=\"rounded border border-destructive p-2 text-sm\"><strong>Выпуск заблокирован.</strong> {reason} Измени вывод и отправь заявку заново.</p>}\n        {decision === \"approved\" && stage >= 4 && <div className=\"rounded border bg-muted p-2 text-sm\"><strong>Пакет для тестовой 1С · макет</strong><p className=\"break-all\">Квитанция: {receipt} · Доказательство: {evidence}</p><p>{stage >= 5 ? \"Печать проверена в макете.\" : \"Проверка печати ещё не отмечена.\"}</p></div>}\n      </div>\n    </div>\n    <ol aria-label=\"Шесть шагов макета\" className=\"grid grid-cols-2 gap-2 text-sm sm:grid-cols-3 lg:grid-cols-6\">\n      {steps.map((label,index) => <li key={label} aria-current={index === stage ? \"step\" : undefined} className={index === stage ? \"rounded border-2 border-primary p-2 font-semibold\" : \"rounded border p-2\"}>{index + 1}. {label} · {index < stage ? \"готово\" : index === stage ? \"текущий\" : \"ожидает\"}</li>)}\n    </ol>\n    <div className=\"flex flex-wrap items-center gap-2\">\n      {stage === 0 && <Button type=\"button\" disabled={receipt === \"\"} onClick={receipt !== \"\" && set(\"stage\",1)}>Подготовить макет выгрузки</Button>}\n      {stage === 1 && <Button type=\"button\" disabled={receipt === \"\" || evidence === \"\" || finding.trim() === \"\" || criterion.trim() === \"\"} onClick={receipt !== \"\" && evidence !== \"\" && finding.trim() !== \"\" && criterion.trim() !== \"\" && batch(set(\"decision\",\"pending\"),set(\"reason\",\"\"),set(\"stage\",2))}>Отправить макет заявки</Button>}\n      {stage === 3 && <Button type=\"button\" disabled={decision !== \"approved\"} onClick={decision === \"approved\" && set(\"stage\",4)}>Собрать макет пакета</Button>}\n      {stage === 4 && <Button type=\"button\" disabled={decision !== \"approved\"} onClick={decision === \"approved\" && set(\"stage\",5)}>Имитировать проверку печати</Button>}\n      {stage === 5 && <Button type=\"button\" disabled={decision !== \"approved\"} onClick={decision === \"approved\" && set(\"stage\",6)}>Отметить учебную передачу</Button>}\n      {stage === 6 && <p role=\"status\" className=\"font-semibold\">Учебный маршрут завершён. В 1С ничего не записано.</p>}\n    </div>\n  </CardContent>\n</Card>\n</Widget>",
+      "x": 390,
+      "y": 22,
+      "w": 810,
+      "h": 902,
+      "parent": "root"
+    }
+  ],
+  "links": [
+    {
+      "from": "@sources",
+      "to": "evidence",
+      "label": "Прочитать источники"
+    },
+    {
+      "from": "@console",
+      "to": "@run",
+      "label": "Запустить Demo или Prepared"
+    },
+    {
+      "from": "@run",
+      "to": "@receipt",
+      "label": "Квитанция и пять отчётов"
+    },
+    {
+      "from": "@receipt",
+      "to": "sheet",
+      "label": "Сверить пять файлов одного прогона"
+    },
+    {
+      "from": "evidence",
+      "to": "sheet",
+      "label": "Зафиксировать доказательство"
+    },
+    {
+      "from": "sheet",
+      "to": "review",
+      "label": "Связать доказательство с решением"
+    },
+    {
+      "from": "acceptance",
+      "to": "review",
+      "label": "Сверить критерий"
+    },
+    {
+      "from": "review",
+      "to": "@console",
+      "label": "Открыть общую консоль"
+    }
+  ]
+}
