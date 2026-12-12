@@ -10,9 +10,23 @@ const here=dirname(fileURLToPath(import.meta.url));
 const args=process.argv.slice(2);
 assert.ok(args.length===0||(args.length===1&&args[0]==="--check-source"),"usage: node d112-mixed-assets-launch.mjs [--check-source]");
 const sha256=value=>createHash("sha256").update(value).digest("hex");
-const pinnedSourceSha256="e91766d604b72c2f2541e66f049d75430939cfe422026714083b1d424bc85cb2";
+// Keep exact pins for either merge order of the audited runner changes.
+// A runner using the extracted origin guard also requires the exact guard.
+const originGuardSha256="0c1dbb6db715256fbc9c477d7f045a65628de632d5e723a05836ba283a80ff3b";
+const runnerPins=new Map([
+ ["e91766d604b72c2f2541e66f049d75430939cfe422026714083b1d424bc85cb2",null], // base
+ ["fb63fbdcefa9f9ea028f610a17eb800b48fee3a39adb14a2f9a4cfad333478be",null], // #327
+ ["89db02f3f09c65b432a37ca76ab55a55b6dc5a4b2056842a0000851ae9c0bdf9",originGuardSha256], // #354
+ ["600d701af417d048ad914e6a944fa1c3717dbe54def760425b94ebd3243b91c9",originGuardSha256], // both
+]);
 let source=await readFile(join(here,"native-persistent-text-catalog-proof.mjs"),"utf8");
-assert.equal(sha256(source),pinnedSourceSha256,"D112 pinned runner source changed");
+const pinnedSourceSha256=sha256(source);
+assert.ok(runnerPins.has(pinnedSourceSha256),"D112 pinned runner source changed");
+const guardPin=runnerPins.get(pinnedSourceSha256);
+if(guardPin){
+ const guard=await readFile(join(here,"helpers/restrict-browser-origins.mjs"));
+ assert.equal(sha256(guard),guardPin,"D112 pinned origin helper changed");
+}
 const replace=(a,b)=>{assert.equal(source.split(a).length,2,"pinned runner anchor changed: "+a);source=source.replace(a,b);};
 source='import {mixedLinkedAssetsProof} from "./helpers/d112-mixed-linked-assets-proof.mjs";\n'+source;
 replace('const helium=(captionExport||wave110Audit||wave120||uiRegressions||assistant||typedAssistant||passiveNote||narrowChrome||rowEditing||sharedMiniAppState)&&process.argv.includes("--helium");','const helium=true;');
