@@ -263,14 +263,29 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         const requested=requestedThreadRef.current
         const chosen=requested?activeThreads.find(thread=>thread.threadId===requested):activeThreads[0]
         if (chosen) {
-          const result = await readScopedJazzThread(scope,chosen.threadId)
+          const hasNewerExplicitRoute = () => requested !== null && !!fullThreadRef.current &&
+            fullThreadRef.current !== chosen.threadId
+          let result: Awaited<ReturnType<typeof readScopedJazzThread>> | null = null
+          try {
+            result = await readScopedJazzThread(scope,chosen.threadId)
+          } catch (error) {
+            // A superseded thread read must not stop the next route from
+            // performing its own scoped read on this still-verified board.
+            if (!hasNewerExplicitRoute()) throw error
+            const current = await currentJazzIdentity()
+            if (cancelled || !alive.current || generation.current !== run) return
+            if (!current || current.id !== scope.subjectId || current.accountId !== scope.accountId ||
+              !hasNewerExplicitRoute()) throw error
+          }
           if (cancelled || !alive.current || generation.current !== run) return
-          scope.conversationId = chosen.threadId
           account.current = scope
-          updateSelectedThread(chosen.threadId)
-          threadVersions.current.set(chosen.threadId,result.thread.version)
-          setMessages(jazzThreadMessagesFromWire(result.messages, scope, chosen.threadId))
-          if(fullThreadRef.current===chosen.threadId)setFullViewThread(chosen.threadId)
+          if (result) {
+            scope.conversationId = chosen.threadId
+            updateSelectedThread(chosen.threadId)
+            threadVersions.current.set(chosen.threadId,result.thread.version)
+            setMessages(jazzThreadMessagesFromWire(result.messages, scope, chosen.threadId))
+            if(fullThreadRef.current===chosen.threadId)setFullViewThread(chosen.threadId)
+          }
         } else {
           account.current=scope
           updateSelectedThread(null)
