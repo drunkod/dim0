@@ -106,6 +106,21 @@ describe("linkifyDocTitles", () => {
     )
   })
 
+  it("only links the exact Cyrillic filename, preserving its page citation", () => {
+    const sources = extractDocSources(answer([
+      docStep([{ ...ref("A#0", "A", "счёт.pdf", "Сумма заказа"), page: 2 }]),
+    ]))
+    expect(sources[0].passages).toEqual(["Page 2: Сумма заказа"])
+    expect(linkifyDocTitles("См. расчёт.pdf, не счёт.pdfкопия. Откройте «счёт.pdf», стр. 2.", sources, MID)).toBe(
+      "См. расчёт.pdf, не счёт.pdfкопия. Откройте «[счёт.pdf](#doc-m1-A)», стр. 2.",
+    )
+  })
+
+  it("treats combining marks and non-ASCII digits as part of the surrounding word", () => {
+    const text = "и\u0306счёт.pdf / счёт.pdf\u0300 / ٢счёт.pdf"
+    expect(linkifyDocTitles(text, [src("A", "счёт.pdf")], MID)).toBe(text)
+  })
+
   it("prefers the longest title so a contained title isn't half-matched", () => {
     const out = linkifyDocTitles("Report v2.pdf beats Report", [src("A", "Report"), src("B", "Report v2.pdf")], MID)
     expect(out).toContain("[Report v2.pdf](#doc-m1-B)")
