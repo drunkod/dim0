@@ -14,6 +14,7 @@ const capabilitiesSchema = z.object({ search: z.array(z.enum(["linkup", "tavily"
 
 /** Reads provider availability without retrieving provider credentials. */
 export const discoverJazzWebCapabilities = async (expectedAccountId?:string,localSubjectId?:string): Promise<JazzWebCapabilities> => {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return disabledJazzWebCapabilities
   try {
     const response = await fetch("/patchboard-private/api/assistant-web/capabilities", { credentials: "include", cache: "no-store",
       ...(localSubjectId?{redirect:"error" as const,headers:{"X-Expected-Account-Id":expectedAccountId??"","X-Expected-Subject-Id":localSubjectId,"X-Device-Local-Search":"1"}}:

@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { freshStore } from "@/test/canvas"
 import { ScriptedLlm, toolTurn } from "@/test/llm"
 import { runAgent } from "../engine/agent-loop"
-import { createJazzWebTools, disabledJazzWebCapabilities } from "./jazz-web-services"
+import { createJazzWebTools, disabledJazzWebCapabilities, discoverJazzWebCapabilities } from "./jazz-web-services"
 
 const url = "https://example.invalid/synthetic-source"
 const settings = { engine: "tavily", fetchEnabled: true, previewEnabled: true }
@@ -59,4 +59,18 @@ it.each(matrix)("$tool checks consent on each turn and does not retry quota fail
     expect(JSON.parse(req.body)).toEqual(row.wire)
     expect(new Headers(req?.headers).get("X-Expected-Account-Id")).toBe("fixture-account")
   }
+})
+
+it("skips offline capability probes and rechecks the expected account on reconnect", async () => {
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+  const network = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(caps))
+  const offline = await discoverJazzWebCapabilities("fixture-account")
+  const local = await discoverJazzWebCapabilities("fixture-account", "local-subject")
+  expect(network).not.toHaveBeenCalled()
+  expect(offline).toEqual(disabledJazzWebCapabilities)
+  expect(local).toEqual(disabledJazzWebCapabilities)
+  online.mockReturnValue(true)
+  expect(await discoverJazzWebCapabilities("fixture-account")).toMatchObject(caps)
+  expect(network).toHaveBeenCalledTimes(1)
+  expect(new Headers(network.mock.calls[0][1]?.headers).get("X-Expected-Account-Id")).toBe("fixture-account")
 })

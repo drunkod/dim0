@@ -284,7 +284,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         setHistoryReady(true)
         const capabilities = await discoverTypedData(boardId).catch(() => disabledTypedData)
         if (!cancelled && alive.current && generation.current === run) setTypedData(capabilities)
-        const web=await discoverJazzWebCapabilities()
+        const web=await discoverJazzWebCapabilities(scope.accountId)
         if(!cancelled&&alive.current&&generation.current===run)setWebCaps(web)
         const code=await discoverJazzCodeCapabilities(scope)
         if(!cancelled&&alive.current&&generation.current===run)setCodeCaps(code)
