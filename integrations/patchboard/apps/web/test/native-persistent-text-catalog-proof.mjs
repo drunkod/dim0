@@ -2372,6 +2372,7 @@ try{
         catch(error){await diagnostics.failure(stage,error).catch(()=>{});results.push({name,passed:false,error:safeException(error)});console.error("WAVE89_JOURNEY_FAILURE",name,JSON.stringify(safeException(error)))}
       }
       await save("wave89-journeys",results);
+      assert.ok(results.length > 0, "Wave89 selected no browser journeys");
       assert.ok(results.every(row=>row.passed),"Wave89 browser journey failed");
       console.log("WAVE89_LOCAL_CONTINUITY_PASS",JSON.stringify(results));
     }else if(wave88Continuity){
@@ -2393,6 +2394,7 @@ try{
         catch(error){await diagnostics.failure(stage,error).catch(()=>{});results.push({name,passed:false,error:safeException(error)});console.error("WAVE88_JOURNEY_FAILURE",name,JSON.stringify(safeException(error)))}
       }
       await save("wave88-journeys",results);
+      assert.ok(results.length > 0, "Wave88 selected no browser journeys");
       assert.ok(results.every(row=>row.passed),"Wave88 browser journey failed");
       console.log("WAVE88_LOCAL_CONTINUITY_PASS",JSON.stringify(results));
     }else if(wave87Continuity){
@@ -2414,6 +2416,7 @@ try{
         catch(error){await diagnostics.failure(stage,error).catch(()=>{});results.push({name,passed:false,error:safeException(error)});console.error("WAVE87_JOURNEY_FAILURE",name,JSON.stringify(safeException(error)))}
       }
       await save("wave87-journeys",results);
+      assert.ok(results.length > 0, "Wave87 selected no browser journeys");
       assert.ok(results.every(row=>row.passed),"Wave87 browser journey failed");
       console.log("WAVE87_LOCAL_CONTINUITY_PASS",JSON.stringify(results));
     }else if(wave86Continuity){
@@ -2435,6 +2438,7 @@ try{
         catch(error){await diagnostics.failure(stage,error).catch(()=>{});results.push({name,passed:false,error:safeException(error)});console.error("WAVE86_JOURNEY_FAILURE",name,JSON.stringify(safeException(error)))}
       }
       await save("wave86-journeys",results);
+      assert.ok(results.length > 0, "Wave86 selected no browser journeys");
       assert.ok(results.every(row=>row.passed),"Wave86 browser journey failed");
       console.log("WAVE86_LOCAL_CONTINUITY_PASS",JSON.stringify(results));
     }else if(wave85Continuity){
@@ -2456,6 +2460,7 @@ try{
         catch(error){await diagnostics.failure(stage,error).catch(()=>{});results.push({name,passed:false,error:safeException(error)});console.error("WAVE85_JOURNEY_FAILURE",name,JSON.stringify(safeException(error)))}
       }
       await save("wave85-journeys",results);
+      assert.ok(results.length > 0, "Wave85 selected no browser journeys");
       assert.ok(results.every(row=>row.passed),"Wave85 browser journey failed");
       console.log("WAVE85_LOCAL_CONTINUITY_PASS",JSON.stringify(results));
     }else if(wave84Continuity){
@@ -2481,6 +2486,7 @@ try{
         catch(error){await diagnostics.failure(stage,error).catch(()=>{});results.push({name,passed:false,error:safeException(error)});console.error("WAVE84_JOURNEY_FAILURE",name,JSON.stringify(safeException(error)))}
       }
       await save("wave84-journeys",results);
+      assert.ok(results.length > 0, "Wave84 selected no browser journeys");
       assert.ok(results.every(row=>row.passed),"Wave84 browser journey failed");
       console.log("WAVE84_LOCAL_CONTINUITY_PASS",JSON.stringify(results));
     }else if(wave83Continuity){
@@ -2495,6 +2501,7 @@ try{
         catch(error){await diagnostics.failure(stage,error).catch(()=>{});results.push({name,passed:false,error:safeException(error)});console.error("WAVE83_JOURNEY_FAILURE",name,JSON.stringify(safeException(error)))}
       }
       await save("wave83-journeys",results);
+      assert.ok(results.length > 0, "Wave83 selected no browser journeys");
       assert.ok(results.every(row=>row.passed),"Wave83 browser journey failed");
       console.log("WAVE83_LOCAL_CONTINUITY_PASS",JSON.stringify(results));
     }else if(wave81Activity){
