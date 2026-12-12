@@ -1,0 +1,6 @@
+# Vlad’s Dim0 analyst stand: source and provenance
+
+- Baseline: a synthetic board with 12 nodes, 12 directed connections and six connected mock steps; the enhanced console uses explicit attachment of a discovered run receipt.
+- Existing native implementation: [Dim0 #268](https://github.com/drunkod/dim0/issues/268), [portable result persistence and readback #270](https://github.com/drunkod/dim0/pull/270). See scoped synthetic fixture runbook in `docs/mcp/portable-mac-fixture-runbook.md`.
+- The private upstream source and approved synthetic fixture are intentionally not vendored. Request access through the repository owner. Scenario: hiring record → signatory → print form. Static Python inspection is not 1C execution. No write-back or delivery to customers.
+- [USWDS step indicator](https://designsystem.digital.gov/components/step-indicator/) informed visible current-step structure, [GOV.UK task list](https://design-system.service.gov.uk/components/task-list/) informed textual actionable states, [Carbon data table](https://github.com/carbon-design-system/carbon-website/blob/main/src/pages/components/data-table/usage.mdx) informed dense registry with expansion, and [React Flow](https://github.com/xyflow/xyflow) informed paired map/list navigation. No dependency or source copied.
