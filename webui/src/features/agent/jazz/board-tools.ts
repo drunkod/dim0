@@ -1,9 +1,9 @@
 import { readJazzAppletState, writeJazzAppletState } from "@/features/applet/render/jazz-applet-state-client"
 import { z } from "zod"
 import { getJazzBoardTitle, renameJazzBoardTitle, announceJazzBoardTitleChanged } from "@/features/board/jazz/jazz-board-title"
-import {writeArtifactInput,connectorAnchorsInput,imageReferenceInput,inkStrokeInput} from "./artifact-tool-schemas"
+import {writeArtifactInput,connectorAnchorsInput,imageReferenceInput,inkStrokeInput,createCodeSandboxInput} from "./artifact-tool-schemas"
 import { defineTool } from "../engine/types"
-import { jazzAnswerDiagramToolSchema, jazzAnswerDiagramCommandSchema, createJazzAnswerDiagram, createJazzArtifact, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, createJazzSheetChild, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, deleteJazzSheetSubtree, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, jazzCanvasPageQuery, searchJazzCanvasNotes, patchJazzCanvasMarkdown, jazzSheetPatchAncestrySchema, restoreJazzLatestNoteRevision } from "@/features/board/jazz/jazz-canvas-api"
+import { jazzAnswerDiagramToolSchema, jazzAnswerDiagramCommandSchema, createJazzAnswerDiagram, createJazzArtifact, createJazzCodeSandbox, formatJazzCanvasEntity, writeJazzDocument, searchJazzDocuments, learnJazzApplet, learnJazzDiagram, learnJazzHtmlWidget, arrangeJazzNotes, writeJazzNote, createJazzSheetChild, navigateJazzFolder, createJazzFolder, moveJazzCanvasEntities, groupJazzCanvasEntities, createJazzLink, deleteJazzCanvasEntity, deleteJazzSheetSubtree, JazzCanvasApiError, getJazzCanvasEntity, listJazzCanvasEntityPage, jazzCanvasPageQuery, searchJazzCanvasNotes, patchJazzCanvasMarkdown, jazzSheetPatchAncestrySchema, restoreJazzLatestNoteRevision } from "@/features/board/jazz/jazz-canvas-api"
 
 
 // Ordinary Markdown nodes; executable sources, media and hierarchy have dedicated contracts.
@@ -46,6 +46,8 @@ export const formatCanvasInput=z.object({
 
 
 /** Bind the turn to one verified board/layer. Every write awaits a server commit. */
+const codeSandboxErrors=new Set(["BOARD_ACCESS_DENIED","INVALID_ENTITY","VERSION_CONFLICT","REQUEST_ID_CONFLICT","COMMIT_OUTCOME_UNKNOWN: retry same request_id","CODE_SANDBOX_LIMIT_REACHED"])
+
 export function jazzBoardTools(boardId: string, rootId: string | null, writable: boolean, checkScope: () => void) {
   let workingFolder = rootId
   const reads = [
@@ -318,6 +320,20 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
       run: async ({ note_id, expected_version, value }) => {
         checkScope()
         return writeJazzAppletState(boardId, note_id, expected_version, value)
+      },
+    }),
+    defineTool({
+      name:"create_code_sandbox",
+      description:"Persist a Code Sandbox note using a fresh UUID, title, source, original language (default Python), world coordinates, optional size and stable request_id. Omit parent_id for the working folder, or null for root. Exact retry returns the original receipt. Does not execute code.",
+      parameters:createCodeSandboxInput,
+      run:async({parent_id,...input})=>{
+        checkScope()
+        try{const result=await createJazzCodeSandbox(boardId,{...input,parent_id:parent_id===undefined?workingFolder:parent_id});checkScope();return result}
+        catch(error){
+          checkScope()
+          if(error instanceof JazzCanvasApiError&&error.code&&codeSandboxErrors.has(error.code))return {error:error.code}
+          throw error
+        }
       },
     }),
     defineTool({

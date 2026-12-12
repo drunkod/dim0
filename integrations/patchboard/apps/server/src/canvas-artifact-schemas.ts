@@ -32,3 +32,12 @@ export const writeArtifactInput=z.object({
     z.object({type:z.literal("ink"),stroke:inkStrokeInput,stroke_color:color.optional(),opacity:z.number().min(0).max(100).optional()}).strict(),
   ]),
 }).strict();
+
+/** Persist a Code Sandbox using the original editor language list. Not execution. */
+export const codeSourceInput=z.string().max(16000).refine(value=>!value.includes("\u0000"));
+export const codeLanguageInput=z.enum(["plaintext","typescript","javascript","tsx","jsx","python","rust","go","java","c","cpp","csharp","html","css","scss","json","yaml","toml","markdown","bash","sql","graphql","diff"]);
+export const createCodeSandboxInput=z.object({
+  id,title:z.string().max(2000),source:codeSourceInput,language:codeLanguageInput.default("python"),
+  x:z.number().finite(),y:z.number().finite(),size:size.optional(),parent_id:id.nullable().optional(),
+  request_id:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+}).strict();
