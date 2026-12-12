@@ -1,3 +1,4 @@
+import { localBoardCardAction } from "./local-board-card-actions.mjs";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {expect} from "@playwright/test";
@@ -105,7 +106,7 @@ export async function mixedAdoptionProof({owner,viewer,origin,api,authorize,conn
     await list().getByRole("heading",{name:"Untitled board",exact:true}).dispatchEvent("dblclick");
     await list().getByRole("textbox").fill(title);await list().getByRole("textbox").press("Enter");
     const card=()=>list().getByRole("button",{name:title,exact:true});
-    const promote=async()=>{await card().hover();await card().getByRole("button",{name:/^(Enable|Resume) sync$/}).click()};
+    const promote=async()=>{await card().hover();await localBoardCardAction(card(),/^(Enable|Resume) sync$/).click()};
     await a.route(endpoint,async route=>{
       first=route.request().postDataJSON();const response=await route.fetch();
       receipt={status:response.status(),body:await response.json()};await gate;await route.abort("failed").catch(()=>{});
@@ -139,7 +140,7 @@ export async function mixedAdoptionProof({owner,viewer,origin,api,authorize,conn
     assert.deepEqual(await captureLocalImages(id),sorted.map(image=>({id:image.id,url:`data:${image.mime};base64,${image.base64}`})));
 
     a=await restartOwner();await navigateStyled(a,dir);assert.equal((await api(a,"me")).body.signedIn,true);
-    await expect(card()).toBeVisible(opt);await card().hover();await expect(card().getByRole("button",{name:"Resume sync",exact:true})).toBeVisible(opt);
+    await expect(card()).toBeVisible(opt);await card().hover();await expect(localBoardCardAction(card(),"Resume sync")).toBeVisible(opt);
     const replays=[];let replayResponse;
     await a.route(endpoint,async route=>{
       replays.push(route.request().postDataJSON());const response=await route.fetch();
