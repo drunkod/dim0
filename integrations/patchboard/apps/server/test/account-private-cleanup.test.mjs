@@ -92,6 +92,24 @@ test("unmounted account cleanup contract: drain, restart, exact receipt and inde
     assert.equal(cleaned.identityFinalized,false);assert.equal(cleaned.replayed,false);
     await server.close();server=await open();
     drainAccountDeletionIdentity(sql,intent);
+    // A prior receipt cannot authorize erasing new rows or prove they are absent.
+    const receipt=await server.db.one(app.accountPrivateCleanupReceipts.where({id:a}));
+    assert.ok(receipt);
+    for(const [table,fields,expected] of [
+      [app.boardMembers,{boardId:boardB,userId:a,role:"viewer"},/PRIVATE_CLEANUP_UNCONFIRMED/],
+      [app.accountPreferences,{accountId:a,locale:"en",version:1,updatedAtEpochMs:now},/PRIVATE_CLEANUP_UNCONFIRMED/],
+      [app.boards,{ownerId:a,title:"Late ownership"},error=>error.blockers?.includes("OWNED_BOARDS_REQUIRE_EXPLICIT_DISPOSITION")],
+    ]){
+      const id=uid();
+      await put(table,fields,id);
+      const late=await server.db.one(table.where({id}));
+      assert.ok(late);
+      await assert.rejects(cleanupQuiescedAccount(server.db,sql,intent),expected);
+      assert.deepEqual(await server.db.one(table.where({id})),late);
+      assert.deepEqual(await server.db.one(app.accountPrivateCleanupReceipts.where({id:a})),receipt);
+      assert.deepEqual(await readAccountDeletionPreflight(server.db,b),beforeB);
+      await server.db.delete(table,id).wait({tier:"global"});
+    }
     assert.deepEqual(await cleanupQuiescedAccount(server.db,sql,intent),{...cleaned,replayed:true});
     await assert.rejects(cleanupQuiescedAccount(server.db,sql,{...intent,requestId:"different"}),/DELETION_INTENT_MISMATCH/);
     const afterA=await readAccountDeletionPreflight(server.db,a);

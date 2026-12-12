@@ -7,12 +7,13 @@
 import type {Db} from "jazz-tools";
 import type {DatabaseSync} from "node:sqlite";
 import {app} from "@patchboard/jazz-schema";
-import {collectAccountDeletionRows,type DeletionBlocker} from "./account-deletion-preflight.ts";
+import {collectAccountDeletionRows,readAccountDeletionPreflight,type DeletionBlocker} from "./account-deletion-preflight.ts";
 import {assertAccountDeletionQuiesced,type DeletionIdentity} from "./account-deletion-identity.ts";
 
 export class AccountDeletionBlocked extends Error{
   constructor(readonly blockers:readonly DeletionBlocker[]){super("ACCOUNT_DELETION_BLOCKED");this.name="AccountDeletionBlocked"}
 }
+/** Replay an exact cleanup receipt only while its account inventory remains empty. */
 export async function cleanupQuiescedAccount(db:Db,sql:DatabaseSync,identity:DeletionIdentity,now=Date.now()){
   assertAccountDeletionQuiesced(sql,identity);
   const result=await db.serializableTransaction(async tx=>{
@@ -20,6 +21,10 @@ export async function cleanupQuiescedAccount(db:Db,sql:DatabaseSync,identity:Del
     const previous=await tx.one(app.accountPrivateCleanupReceipts.where({id:identity.accountId}));
     if(previous){
       if(previous.accountId!==identity.accountId||previous.requestId!==identity.requestId)throw Error("DELETION_INTENT_MISMATCH");
+      const current=await readAccountDeletionPreflight(tx,identity.accountId);
+      if(current.blockers.length)throw new AccountDeletionBlocked(current.blockers);
+      if(current.private_rows||current.relationships)throw Error("PRIVATE_CLEANUP_UNCONFIRMED");
+      assertAccountDeletionQuiesced(sql,identity);
       return {accountId:previous.accountId,requestId:previous.requestId,completedAtEpochMs:previous.completedAtEpochMs,
         privateRowsRemoved:previous.privateRowsRemoved,relationshipsRemoved:previous.relationshipsRemoved,
         replayed:true,privateCleanupComplete:true as const,identityFinalized:false as const};
