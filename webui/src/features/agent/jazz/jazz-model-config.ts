@@ -37,14 +37,17 @@ export function loadJazzModelSettings(scope: Pick<JazzChatScope, "subjectId" | "
     const source = value as Record<string, unknown>
     const provider: ByokProvider = source.provider === "openrouter" ? "openrouter" : "openai"
     const models: JazzModelSettings["models"] = {}
-    if (source.models && typeof source.models === "object") {
+    // The form defaults to OpenAI, but an absent or unknown provider is
+    // not permission to restore that route, its keys or screenshot consent.
+    const providerSelected = source.provider === provider
+    if (providerSelected && source.models && typeof source.models === "object") {
       const entries = source.models as Record<string, unknown>
       for (const candidate of ["openai", "openrouter"] as const) {
         if (typeof entries[candidate] === "string" && entries[candidate].length <= 256) models[candidate] = entries[candidate]
       }
     }
-    const rememberKey = source.rememberKey === true
-    const visionEnabled = source.visionEnabled === true
+    const rememberKey = providerSelected && source.rememberKey === true
+    const visionEnabled = providerSelected && source.visionEnabled === true
     const keys: JazzModelSettings["keys"] = {}
     if (rememberKey && source.keys && typeof source.keys === "object") {
       const entries = source.keys as Record<string, unknown>

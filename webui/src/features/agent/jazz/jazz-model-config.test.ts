@@ -42,6 +42,34 @@ describe("Jazz account model settings", () => {
     expect(jazzModelCredential(settings)).toEqual({ provider: "openrouter", model: "router/model", apiKey: "k2" })
   })
 
+  it("does not mistake the form default for an explicit saved provider", () => {
+    const store = storage()
+    const owner = scope("subject", "account")
+    const prefs = {
+      models: { openai: "fixture-a", openrouter: "fixture-b" },
+      keys: { openai: "fake-key-a", openrouter: "fake-key-b" }, rememberKey: true, visionEnabled: true,
+    }
+    const context = { scope: owner, capabilities: { auto: true, models: ["fixture-managed"] } }
+    for (const provider of [undefined, "unknown", "managed", null, 7, "", "OpenAI", false]) {
+      const raw = JSON.stringify({ ...prefs, provider })
+      store.setItem(jazzModelStorageKey(owner), raw)
+      const reloaded = loadJazzModelSettings(owner, store)
+      expect(reloaded).toEqual(emptyJazzModelSettings())
+      expect(jazzModelAvailable(reloaded, context.capabilities)).toBe(false)
+      expect(resolveJazzModel(reloaded, context)).toBeNull()
+      expect(store.getItem(jazzModelStorageKey(owner))).toBe(raw)
+    }
+    expect(resolveAgentLlm).not.toHaveBeenCalled()
+    expect(managedClient).not.toHaveBeenCalled()
+
+    // A valid managed route is independent of the dormant provider choice.
+    store.setItem(jazzModelStorageKey(owner), JSON.stringify({ ...prefs, managedModel: "fixture-managed" }))
+    const selected = loadJazzModelSettings(owner, store)
+    expect(jazzModelAvailable(selected, context.capabilities)).toBe(true)
+    expect(resolveJazzModel({ ...selected, managedModel: undefined }, context)).toBeNull()
+    expect(resolveAgentLlm).not.toHaveBeenCalled()
+  })
+
   it("stores no key without opt-in and forgets keys while preserving selection", () => {
     const store = storage()
     const prefs: JazzModelSettings = { provider: "openai", models: { openai: " gpt-x " }, keys: { openai: "secret" }, rememberKey: false, visionEnabled:false }
@@ -58,7 +86,7 @@ describe("Jazz account model settings", () => {
     const store = storage()
     store.values.set(jazzModelStorageKey(scope("s", "a")), "{")
     expect(loadJazzModelSettings(scope("s", "a"), store)).toEqual(emptyJazzModelSettings())
-    store.values.set(jazzModelStorageKey(scope("s", "a")), JSON.stringify({ provider: "managed", models: { openai: "x".repeat(257) }, rememberKey: true, keys: { openai: "secret" } }))
+    store.values.set(jazzModelStorageKey(scope("s", "a")), JSON.stringify({ provider: "openai", models: { openai: "x".repeat(257) }, rememberKey: true, keys: { openai: "secret" } }))
     expect(loadJazzModelSettings(scope("s", "a"), store)).toEqual({ provider: "openai", models: {}, keys: { openai: "secret" }, rememberKey: true, visionEnabled:false })
   })
 
