@@ -71,8 +71,17 @@ export async function folderGeometryProof({owner,viewer,board,boardTitle,origin,
     return a;
   };
   const draftsVisible=async()=>{
+    // Check discovery before opening the cards: expanding them also renders a status.
+    for(const id of [moveId,sizeId,sibling]){
+      const card=page.locator('article[data-entity-id="'+id+'"]');
+      await expect(card.getByRole("button",{name:"Open note "+titles.get(id),exact:true})).toHaveAttribute("aria-expanded","false",opt);
+      if(id===sibling)await expect(card.getByRole("status")).toHaveCount(0,opt);
+      else await expect(card.getByRole("status")).toHaveText("Pending sync",opt);
+    }
     const a=await article(moveId);await expect(a.getByText("Draft position: 140, 160",{exact:true})).toBeVisible(opt);
     const b=await article(sizeId);await expect(b.getByText("Draft size: 480, 240",{exact:true})).toBeVisible(opt);
+    await expect(a.getByRole("status")).toHaveText("Pending sync",opt);
+    await expect(b.getByRole("status")).toHaveText("Pending sync",opt);
   };
   const createFolder=async(id,title,parent_id)=>{
     const r=await api(page,"canvas/create-folder",{board_id:board,id,title,x:20,y:90,...(parent_id?{parent_id}:{})});
