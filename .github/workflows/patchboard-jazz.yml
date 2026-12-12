@@ -10,6 +10,7 @@ on:
       - 'webui/src/features/board/jazz/**'
       - 'webui/src/features/board/components/board-view.tsx'
       - '.github/workflows/patchboard-jazz.yml'
+      - '.github/scripts/install-chromium.sh'
   push:
     branches: [main]
     paths:
@@ -20,6 +21,7 @@ on:
       - 'webui/src/features/board/jazz/**'
       - 'webui/src/features/board/components/board-view.tsx'
       - '.github/workflows/patchboard-jazz.yml'
+      - '.github/scripts/install-chromium.sh'
 
 permissions:
   contents: read
@@ -44,7 +46,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: integrations/patchboard/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @patchboard/web exec playwright install --with-deps chromium
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh" pnpm --filter @patchboard/web exec
       - run: pnpm verify
       - name: Verify complete generated schema and migration ancestry
         run: git diff --exit-code -- packages/jazz-schema/jazz.app.json packages/jazz-schema/jazz.generated.ts packages/jazz-schema/jazz.permissions.json packages/jazz-schema/private.permissions.json packages/jazz-schema/migrations
@@ -103,7 +105,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: integrations/patchboard/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @patchboard/web exec playwright install --with-deps chromium
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh" pnpm --filter @patchboard/web exec
       - name: Install native board dependencies
         run: npm ci
         working-directory: webui
@@ -146,7 +148,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: integrations/patchboard/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @patchboard/web exec playwright install --with-deps chromium
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh" pnpm --filter @patchboard/web exec
       - run: pnpm test:private:ci
         env:
           PATCHBOARD_QA_TYPED_RECORD: ${{ matrix.qa }}

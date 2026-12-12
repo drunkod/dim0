@@ -90,7 +90,7 @@ jobs:
       # Playwright's chromium needs system libs (libnspr4/libnss3/…); --with-deps
       # installs them. This is what a local dev sandbox usually can't do.
       - name: Install Playwright (browser + system deps)
-        run: npx playwright install --with-deps chromium
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh" npx
         working-directory: webui
 
       # The dev script loads ../.env via dotenv; the local-only flow needs no
