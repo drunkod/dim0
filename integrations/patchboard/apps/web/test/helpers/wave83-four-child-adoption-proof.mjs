@@ -1,3 +1,4 @@
+import { localBoardCardAction } from "./local-board-card-actions.mjs";
 import assert from "node:assert/strict";
 import {expect} from "@playwright/test";
 import {join} from "node:path";
@@ -101,7 +102,7 @@ export async function fourChildAdoptionProof({owner,origin,api,save,evidence,res
   await list(a).getByRole("textbox").fill(title);await list(a).getByRole("textbox").press("Enter");
   await expect(list(a).getByText(title,{exact:true})).toBeVisible(opt);
   const card=()=>list(a).getByRole("button",{name:title,exact:true});
-  const promote=async()=>{await card().hover();await card().getByRole("button",{name:/^(Enable|Resume) sync$/}).click()};
+  const promote=async()=>{await card().hover();await localBoardCardAction(card(),/^(Enable|Resume) sync$/).click()};
   const endpoint="**/patchboard-private/api/boards/adopt",tailEndpoint=endpoint+"/reconcile";
   let first,receipt,lostTail,lostReceipt,replayedReceipt,routeError;
   const gate=new Promise(resolve=>{releaseCommit=resolve});
@@ -135,7 +136,7 @@ export async function fourChildAdoptionProof({owner,origin,api,save,evidence,res
     assert.equal((await readLocal(a,id,"boards")).kind,"local-only");
     assert.deepEqual((await readLocal(a,id,"sync_meta")).jazzAdoption.initial,first);
     await expect(card()).toBeVisible(opt);await card().hover();
-    await expect(card().getByRole("button",{name:"Resume sync",exact:true})).toBeVisible(opt);
+    await expect(localBoardCardAction(card(),"Resume sync")).toBeVisible(opt);
     const initialReplay=[];
     await a.route(endpoint,async route=>{initialReplay.push(route.request().postDataJSON());await route.continue()});
     await a.route(tailEndpoint,async route=>{

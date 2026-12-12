@@ -1,3 +1,4 @@
+import { localBoardCardAction } from "./local-board-card-actions.mjs";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {expect} from "@playwright/test";
@@ -32,7 +33,7 @@ export async function mixedLinkedAssetsProof({owner,viewer,origin,api,authorize,
  const fetchBytes=(p,path)=>p.evaluate(async path=>{const r=await fetch(path,{cache:"no-store"}),bytes=new Uint8Array(await r.arrayBuffer());return {status:r.status,mime:r.headers.get("content-type"),base64:btoa(Array.from(bytes,x=>String.fromCharCode(x)).join(""))}},path);
  let initialRequests=0,verifyRequests=0;
  const guard=fn=>async route=>{try{await fn(route)}catch(error){routeError=error;await route.abort().catch(()=>{})}};
- const promote=async resume=>{await expect(card()).toBeVisible(opt);await card().hover();await card().getByRole("button",{name:resume?"Resume sync":"Enable sync",exact:true}).click()};
+ const promote=async resume=>{await expect(card()).toBeVisible(opt);await card().hover();await localBoardCardAction(card(),resume?"Resume sync":"Enable sync").click()};
  try{
   assert.notEqual(owner.identity.accountId,viewer.identity.accountId);
   await navigateStyled(page,dir);await list().getByText("New Board",{exact:true}).click();await expect(page).toHaveURL(/\/local\/.+/,opt);boardId=new URL(page.url()).pathname.split("/")[2];
@@ -65,7 +66,7 @@ export async function mixedLinkedAssetsProof({owner,viewer,origin,api,authorize,
   for(const [id,source,target] of [[link,root,leaf],[secondLink,leaf,third]]){const row=committed.find(r=>r.id===id);assert.equal(row.payload.parentId,folder);assert.equal(row.payload.source,source);assert.equal(row.payload.target,target);}
   for(const id of [root,leaf,third])assert.equal(committed.find(r=>r.id===id).payload.parentId,folder);
   assert.equal((await readLocal("boards",boardId)).kind,"local-only");
-  await card().hover();await expect(card().getByRole("button",{name:"Resume sync",exact:true})).toBeVisible(opt);
+  await card().hover();await expect(localBoardCardAction(card(),"Resume sync")).toBeVisible(opt);
   stage="cold restart and exact adoption replay";
   page=await restartOwner();await navigateStyled(page,dir);
   assert.deepEqual((await readLocal("sync_meta",boardId)).jazzAdoption.initial,first);
