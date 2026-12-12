@@ -220,7 +220,10 @@ export function jazzAdoptionPayload(content: BoardContent, boardId: string, docu
     if ((node.type === "image" && !sidecarImage) || node.type === "icon" || (!sidecarImage && /(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(note.properties??{}))))
       throw new Error("Asset-backed nodes are not supported by Jazz board adoption yet")
     if(sidecarImage){
-      if(note.type!=="note"||note.style.type!=="image"||note.parentId!=null||note.style.groupIds?.length||parent&&nodeToNote(parent).style.type==="sheet")throw new Error("Only a root image node can be adopted")
+      const linkedFolder = content.edges.length > 0 && parent && nodeToNote(parent).style.type === "folder"
+      if (note.type !== "note" || note.style.type !== "image" || note.style.groupIds?.length ||
+        (note.parentId != null && !linkedFolder) || Object.hasOwn(payload, "sheetParentId"))
+        throw new Error("Images must be at root or in a folder of the linked graph")
       const originalUrl=note.properties?.imageUrl?.image?.url
       if(originalUrl!==`data:${sidecar.mime};base64,${sidecar.base64}`)throw new Error("Image node and captured sidecar do not match")
       const url=`/patchboard-private/api/assets?board_id=${boardId}&asset_id=${sidecar.assetId}`
