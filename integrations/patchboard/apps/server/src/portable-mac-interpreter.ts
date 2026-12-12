@@ -7,12 +7,12 @@ import {open,lstat,rm} from "node:fs/promises";
 import {constants} from "node:fs";
 import {join,isAbsolute} from "node:path";
 import {fileURLToPath} from "node:url";
-import {app} from "@patchboard/jazz-schema";
 import {z} from "zod";
 import type {Db} from "jazz-tools";
-import {checkAccess,CanvasPermissionDenied,CanvasConflict,canvasBoardRole,getCanvasEntity,isCanvasSheet} from "./canvas-entity-service.ts";
+import {CanvasPermissionDenied,CanvasConflict,canvasBoardRole,getCanvasEntity,isCanvasSheet} from "./canvas-entity-service.ts";
 import {patchCanvasMarkdown} from "./canvas-versioned-patch.ts";
-import {createPrototypeAnalyzerStore} from "./portable-analyzer-results.ts";
+import {assertAnalyzerAccess,createPrototypeAnalyzerStore} from "./portable-analyzer-results.ts";
+import {beginRestrictedAnalyzerDispatch} from "./portable-dispatch-window.ts";
 const root=process.env.DIM0_268_PORTABLE_ROOT??"",board=process.env.DIM0_268_PORTABLE_BOARD_ID??"",sheet=process.env.DIM0_268_PORTABLE_SHEET_ID??"",origin=process.env.PATCHBOARD_PRIVATE_ORIGIN??"";
 const python=process.env.DIM0_268_PORTABLE_PYTHON??"",store=process.env.DIM0_268_PORTABLE_STORE??"",manifestSha=process.env.DIM0_268_PORTABLE_MANIFEST_SHA256??"";
 const runner=fileURLToPath(new URL("../scripts/portable-mac-runner.py",import.meta.url));
@@ -33,12 +33,9 @@ const json=(value:unknown,status=200)=>Response.json(value,{status,headers:safeH
 const enabled=()=>{
  try{const u=new URL(origin);return process.platform==="darwin"&&process.env.DIM0_268_PORTABLE_ENABLE==="1"&&process.env.PATCHBOARD_PRIVATE_DEV==="1"&&u.origin===origin&&u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname)&&uuid.safeParse(board).success&&uuid.safeParse(sheet).success&&isAbsolute(root)&&isAbsolute(python)&&isAbsolute(store)&&root!==store&&process.env.PATCHBOARD_PRIVATE_ROOT===store&&/^[a-f0-9]{64}$/.test(manifestSha);}catch{return false;}
 };
-async function admit(db:Db,account:string){
- await checkAccess(db,board,account,false);
- const b=await db.one(app.boards.where({id:board}));if(!b||b.visibility!=="private")throw new CanvasPermissionDenied();
- if(b.ownerId===account)return;
- const m=await db.one(app.boardMembers.where({boardId:board,userId:account}));if(!m||!["viewer","editor"].includes(m.role))throw new CanvasPermissionDenied();
-}
+// The opt-in restricted candidate shares the private demo's fixed executor only.
+const publishAccess=()=>process.env.DIM0_269_RESTRICTED_ANALYZER===undefined?"read":"editor";
+const admit=(db:Db,account:string)=>assertAnalyzerAccess(db,board,account,publishAccess());
 export const portableMacRoute=(request:Request)=>{
  if(!enabled())return false;
  const u=new URL(request.url);return u.pathname===route+"authorize"||u.pathname===route+"report"||((u.pathname===route+"capabilities"||u.pathname===route+"run")&&u.searchParams.get("board_id")===board);
@@ -99,8 +96,7 @@ export async function portableMacRequest(request:Request,db:Db,account:string):P
  const u=new URL(request.url),p=u.searchParams,path=u.pathname;
  try{
   if(!enabled()||u.origin!==origin||p.get("board_id")!==board||p.has("scope"))return json({error:"BOARD_SCOPE_DENIED"},403);
-  await admit(db,account);
-  const repository=createPrototypeAnalyzerStore(db,board);
+  const repository=createPrototypeAnalyzerStore(db,board,publishAccess());
   if(path===route+"report"){
    if(request.method!=="GET")return json({error:"METHOD_NOT_ALLOWED"},405);
    const rid=uuid.parse(p.get("run_id")),name=z.enum(filenames).parse(p.get("name"));
@@ -108,6 +104,7 @@ export async function portableMacRequest(request:Request,db:Db,account:string):P
    result.headers.set("referrer-policy","no-referrer");
    return result;
   }
+  await admit(db,account);
   if(uuid.parse(p.get("expected_account_id"))!==account)return json({error:"ACCOUNT_CHANGED"},403);
   if(path===route+"capabilities"&&request.method==="GET")return json({managed:true,byok:false});
   if(request.method!=="POST"||![route+"authorize",route+"run"].includes(path))return json({error:"METHOD_NOT_ALLOWED"},405);
@@ -137,9 +134,18 @@ export async function portableMacRequest(request:Request,db:Db,account:string):P
    await admit(db,account);
    const executionId=randomUUID(),target=outputPath(executionId);
    try{await lstat(target);throw Error("execution directory already exists");}catch(e){if((e as NodeJS.ErrnoException).code!=="ENOENT")throw e;}
+   const dispatch=()=>{
+    console.info("PORTABLE_MAC_EXECUTOR_DISPATCH",executionId,mode);
+    return promisify(execFile)(python,["-I","-B",runner,mode,executionId],{cwd:root,env:{PATH:"/usr/bin:/bin",HOME:root,TMPDIR:root,DIM0_268_PORTABLE_ROOT:root,DIM0_268_PORTABLE_MANIFEST_SHA256:manifestSha},timeout:40_000,maxBuffer:64000});
+   };
+   // Admission and staging checks above can outlast the one-time consent.
+   // Replays have already returned; a denial here must not start or clean up a run.
+   const started=publishAccess()==="editor"
+    ?beginRestrictedAnalyzerDispatch(request.signal,t.expires,dispatch)
+    :{result:dispatch()};
+   if("error" in started)return json({error:started.error},started.status);
    staging=target;
-   console.info("PORTABLE_MAC_EXECUTOR_DISPATCH",executionId,mode);
-   const {stdout}=await promisify(execFile)(python,["-I","-B",runner,mode,executionId],{cwd:root,env:{PATH:"/usr/bin:/bin",HOME:root,TMPDIR:root,DIM0_268_PORTABLE_ROOT:root,DIM0_268_PORTABLE_MANIFEST_SHA256:manifestSha},timeout:40_000,maxBuffer:64000});
+   const {stdout}=await started.result;
    const r=resultSchema.parse(JSON.parse(stdout));if(r.run_id!==executionId||r.mode!==mode)throw Error("wrong result");
    const files=await capture(r);
    await admit(db,account);

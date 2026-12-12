@@ -49,16 +49,20 @@ export function LocalBoardCard({
     <>
     <div
       className="group relative w-64 h-60 flex flex-col justify-between gap-1 p-1 overflow-hidden rounded-xl bg-accent hover:bg-muted text-card-foreground border border-transparent hover:border-secondary-foreground hover:ring-2 hover:ring-secondary-foreground/50 shadow-md hover:shadow-lg transition-all cursor-pointer"
-      role="button" tabIndex={0} aria-label={board.title || UNTITLED_LABEL}
-      onKeyDown={e => { if (!editing && e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onOpen() } }}
-      onClick={() => !editing && onOpen()}
     >
+      <button
+        type="button"
+        aria-label={board.title || UNTITLED_LABEL}
+        disabled={editing}
+        className="absolute inset-0 rounded-xl focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-secondary-foreground"
+        onClick={onOpen}
+      />
       <button
         type="button"
         aria-label={t("Delete board")}
         title={t("Delete board")}
         disabled={pendingSync || syncing}
-        className="absolute right-2 top-2 z-10 hidden rounded-md bg-background/80 p-1 text-muted-foreground shadow-sm hover:text-destructive group-hover:block"
+        className="absolute right-2 top-2 z-10 hidden rounded-md bg-background/80 p-1 text-muted-foreground shadow-sm hover:text-destructive group-hover:block group-focus-within:block"
         onClick={(e) => {
           e.stopPropagation()
           setConfirmingDelete(true)
@@ -73,7 +77,7 @@ export function LocalBoardCard({
           aria-label={t(pendingSync ? "Resume sync" : "Enable sync")}
           title={t(pendingSync ? "Resume pending sync" : "Enable sync — back up + share this board")}
           disabled={syncing}
-          className="absolute left-2 top-2 z-10 hidden items-center gap-1 rounded-md bg-background/80 px-1.5 py-1 text-xs text-muted-foreground shadow-sm hover:text-secondary-foreground disabled:opacity-60 group-hover:flex"
+          className="absolute left-2 top-2 z-10 hidden items-center gap-1 rounded-md bg-background/80 px-1.5 py-1 text-xs text-muted-foreground shadow-sm hover:text-secondary-foreground disabled:opacity-60 group-hover:flex group-focus-within:flex"
           onClick={(e) => {
             e.stopPropagation()
             onEnableSync()
@@ -109,11 +113,11 @@ export function LocalBoardCard({
                 setEditing(false)
               }
             }}
-            className="w-full rounded border border-border bg-background px-1 py-0.5 text-sm"
+            className="relative w-full rounded border border-border bg-background px-1 py-0.5 text-sm"
           />
         ) : (
           <h4
-            className="inline-block font-medium text-sm"
+            className="relative inline-block cursor-text font-medium text-sm"
             onDoubleClick={(e) => {
               e.stopPropagation()
               if (!pendingSync && !syncing) setEditing(true)
@@ -133,11 +137,6 @@ export function LocalBoardCard({
       </div>
     </div>
 
-    {/* Rendered OUTSIDE the clickable card: the dialog is Radix-portaled, but
-        React replays synthetic events along the component tree, so a Cancel/Delete
-        click inside a dialog nested in the card would bubble to onClick={onOpen}
-        (opening the board on Cancel; navigating into the deleted route on Delete).
-        A local board lives only in IndexedDB — deletion is irreversible, so confirm. */}
     <ConfirmDeleteBoardAlert
       open={confirmingDelete}
       onOpenChange={setConfirmingDelete}

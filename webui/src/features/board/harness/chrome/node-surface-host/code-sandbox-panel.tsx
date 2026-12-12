@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { CancelPlainIcon, ConsoleIcon, LoaderIcon, PlayIcon } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { useCanvasStore, useNode } from "@canvas-harness/react"
@@ -21,7 +21,7 @@ import {
 } from "@/features/board/api/execute-code-note"
 import { updateNote } from "@/features/board/api/update-note"
 import type { NoteNodeData } from "../../convert/note-to-node"
-import { useBoardAppStore } from "../../store/board-app-store"
+import { registerCodeDraftBeforeClose, useBoardAppStore } from "../../store/board-app-store"
 
 
 const EMPTY_CODE_EXECUTION_RESULT: CodeExecutionResult = {
@@ -32,7 +32,18 @@ const EMPTY_CODE_EXECUTION_RESULT: CodeExecutionResult = {
 }
 
 
+type JazzCodeDraft = {
+  boardId: string
+  rootId: string | null
+  nodeId: string
+  base: string
+  version: number | undefined
+  code: string
+}
+
+
 export type CodeSandboxPanelProps = {
+  jazzMode: boolean
   nodeId: string
   onClose: () => void
 }
@@ -50,15 +61,18 @@ const PANEL_CLASS =
  */
 export const CodeSandboxPanel = memo(function CodeSandboxPanel({
   nodeId,
+  jazzMode,
   onClose,
 }: CodeSandboxPanelProps) {
   const store = useCanvasStore()
   const node = useNode(nodeId as NodeId)
   const data = (node?.data ?? {}) as Partial<NoteNodeData>
   const boardId = useBoardAppStore((s) => s.boardId)
+  const rootId = useBoardAppStore((s) => s.rootId)
 
   const language = data.properties?.programmingLanguage?.text || DEFAULT_CODE_LANGUAGE
-  const runnable = isRunnable(language)
+  // Saved Jazz revisions have no execution endpoint. Never PATCH them via the legacy API.
+  const runnable = !jazzMode && isRunnable(language)
 
   const [codeDraft, setCodeDraft] = useState(node?.content ?? "")
   const [isExecuting, setIsExecuting] = useState(false)
@@ -67,9 +81,11 @@ export const CodeSandboxPanel = memo(function CodeSandboxPanel({
   const [titleDraft, setTitleDraft] = useState(data.label?.markdown ?? "")
   const titleInputRef = useRef<HTMLInputElement | null>(null)
 
+  const pendingJazzCode = useRef<JazzCodeDraft | null>(null)
   useEffect(() => {
     setCodeDraft(node?.content ?? "")
-  }, [node?.content, nodeId])
+    pendingJazzCode.current = null
+  }, [boardId, rootId, node?.content, nodeId])
 
   useEffect(() => {
     if (titleEditing) return
@@ -94,12 +110,46 @@ export const CodeSandboxPanel = memo(function CodeSandboxPanel({
     [node, nodeId, store],
   )
 
-  // Debounced autosave through the harness op log.
+  const changeCodeDraft = useCallback((code: string) => {
+    if (jazzMode && boardId && node) {
+      // Capture the source being edited, not a later projection read on close.
+      const current = pendingJazzCode.current
+      const sameScope = current?.boardId === boardId && current.rootId === rootId && current.nodeId === nodeId
+      const origin = sameScope ? current : {
+        boardId, rootId, nodeId, base: node.content ?? "", version: data.version,
+      }
+      pendingJazzCode.current = { ...origin, code }
+    }
+    setCodeDraft(code)
+  }, [jazzMode, boardId, rootId, nodeId, node, data.version])
+
+  const flushJazzDraft = useCallback(() => {
+    const draft = pendingJazzCode.current
+    if (!draft) return
+    const { boardId, rootId, canEdit, activeNodeSurface } = useBoardAppStore.getState()
+    if (!canEdit || boardId !== draft.boardId || rootId !== draft.rootId ||
+        activeNodeSurface?.kind !== "code-sandbox" || activeNodeSurface.nodeId !== draft.nodeId) return
+    const liveNote = store.getNode(draft.nodeId as NodeId)
+    if (!liveNote || (liveNote.content ?? "") !== draft.base ||
+        (liveNote.data as Partial<NoteNodeData> | undefined)?.version !== draft.version) return
+    pendingJazzCode.current = null
+    if (draft.code !== draft.base) store.updateNode(draft.nodeId as NodeId, { content: draft.code })
+  }, [store])
+
+  useLayoutEffect(() => {
+    if (jazzMode) return registerCodeDraftBeforeClose(flushJazzDraft)
+  }, [jazzMode, flushJazzDraft])
+
+  // Debounced autosave through the harness op log. An explicit Jazz dismissal
+  // flushes the same pending draft before the editor unmounts and clears this timer.
   useEffect(() => {
     if (!node) return
-    const timer = window.setTimeout(() => saveDraft(codeDraft), 250)
+    const timer = window.setTimeout(() => {
+      if (jazzMode) flushJazzDraft()
+      else saveDraft(codeDraft)
+    }, 250)
     return () => window.clearTimeout(timer)
-  }, [codeDraft, node, saveDraft])
+  }, [codeDraft, node, saveDraft, jazzMode, flushJazzDraft])
 
   const commitTitle = useCallback(
     (next: string) => {
@@ -274,7 +324,7 @@ export const CodeSandboxPanel = memo(function CodeSandboxPanel({
             </>
           ) : (
             <span className="text-xs text-muted-foreground">
-              Run not supported
+              {jazzMode && isRunnable(language) ? "Execution unavailable for saved Jazz notes (RUNTIME_UNAVAILABLE)" : "Run not supported"}
             </span>
           )}
           <Button
@@ -304,7 +354,7 @@ export const CodeSandboxPanel = memo(function CodeSandboxPanel({
         >
           <CodeArea
             value={codeDraft}
-            onChange={setCodeDraft}
+            onChange={changeCodeDraft}
             language={language as CodeAreaLanguage}
             placeholder="Write code here"
           />

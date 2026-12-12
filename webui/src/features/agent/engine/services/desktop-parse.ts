@@ -44,12 +44,20 @@ export const desktopMistralParse =
       { Authorization: `Bearer ${apiKey}` },
       fetchImpl,
     )
-    const pages = res.pages ?? []
-    const text=pages.map((p) => p.markdown ?? "")
-    const ordered=pages.every((p,index)=>p.index===index&&typeof p.markdown==="string")
-    return {
-      markdown: text.join("\n\n"),
-      pages: pages.length,
-      ...(ordered?{page_markdown:text}:{}),
+    const pages = res?.pages
+    if (!Array.isArray(pages) || pages.length < 1 || pages.length > 30) {
+      throw new Error("Invalid OCR page list")
     }
+    // A wholly unindexed legacy response remains untagged. Once the provider
+    // supplies provenance, never flatten damaged page order into a replacement.
+    const indexed = pages.some((page) => page?.index !== undefined)
+    const text = pages.map((page, index) => {
+      if (typeof page?.markdown !== "string" || (indexed && page.index !== index)) {
+        throw new Error("Invalid OCR page text or order")
+      }
+      return page.markdown
+    })
+    const markdown = text.join("\n\n")
+    if (!markdown.trim() || markdown.length > 200_000) throw new Error("Invalid OCR document text")
+    return { markdown, pages: pages.length, ...(indexed ? { page_markdown: text } : {}) }
   }

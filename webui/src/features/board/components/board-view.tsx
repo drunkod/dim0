@@ -66,7 +66,7 @@ export const BoardView: React.FC = () => {
 
   return (
     <div className="absolute inset-0 h-full w-full overflow-hidden">
-      <div className="relative h-full w-full bg-background">
+      <div data-fit-scope="" className="relative h-full w-full bg-background">
         <div className="absolute inset-0" inert={fullChat||undefined} aria-hidden={fullChat||undefined}><HarnessCanvas /></div>
         {jazzMode && boardRole && !presentationMode && boardId && <JazzBoardAssistant key={boardId} boardId={boardId} />}
         {!jazzMode && !chatSheetOpen && !presentationMode && boardId && (

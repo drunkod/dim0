@@ -12,6 +12,7 @@ import {formatCanvasEntity,formatCanvasInput,canvasFormatIdentity} from "./canva
 import {writeCanvasDocument,writeDocumentInput,searchCanvasDocuments,docSearchInput,canvasDocumentIdentity} from "./canvas-document.ts";
 import { CanvasAppletInvalid } from "./canvas-applet-source.ts";
 import {CanvasMiniAppInvalid} from "./canvas-mini-app-source.ts";
+import {CanvasWidgetInvalid} from "./canvas-widget-source.ts";
 import { learnCanvasDiagram, learnCanvasApplet, learnCanvasHtmlWidget } from "./canvas-authoring-guide.ts";
 import { arrangeCanvasNotes, arrangeNotesInput, canvasArrangeIdentity } from "./canvas-layout.ts";
 import { createAnswerDiagram, answerDiagramTransportInput, canvasAnswerDiagramIdentity, CanvasDiagramCanceled } from "./canvas-answer-diagram.ts";
@@ -191,7 +192,7 @@ async function executePrivateMcp(
   // board:read OAuth scope. It never creates an OAuth or board membership.
   if(typedRecordQaEnabled() && canRead())mcpServer.registerTool(
     "read_typed_view",{
-      description:"QA only: server-filtered saved typed view. Requires live board:read OAuth grant AND separate revocable view share.",
+      description:"Read a server-filtered page of a saved table view when enabled. Requires a current board:read OAuth grant and a separate revocable view share.",
       annotations:{readOnlyHint:true},
       inputSchema:z.object({
         board_id:boardId,dataset_id:boardId,view_id:boardId,
@@ -235,7 +236,7 @@ async function executePrivateMcp(
   if(tableCreateConsented()&&admitted("board:write")&&admitted("table:create")&&
     (await db.one(app.boards.where({id:grant.boardId})))?.ownerId===actorId)
     mcpServer.registerTool("call-api-write",{
-      description:"Allowlisted dataset.create.v1. Create one primary-text table and default grid. Requires explicit table:create and board:write consent and current Owner. Stable request_id replays original IDs.",
+      description:"Create one table with a primary text field and a default grid (dataset.create.v1). Only the current board Owner can use this operation. It requires explicit consent for table:create and board:write. Retry the same request_id to retrieve the original IDs.",
       annotations:{readOnlyHint:false,destructiveHint:false},
       inputSchema:z.object({
         operation:z.literal("dataset.create.v1"),
@@ -311,6 +312,7 @@ async function executePrivateMcp(
       : error instanceof CanvasConflict ? "VERSION_CONFLICT"
       : error instanceof CanvasMiniAppInvalid ? "MINI_APP_SOURCE_INVALID: "+error.message
       : error instanceof CanvasAppletInvalid ? "APPLET_SOURCE_INVALID: "+error.message
+      : error instanceof CanvasWidgetInvalid ? "WIDGET_SOURCE_INVALID: "+error.message
       : error instanceof CanvasInvalid ? "INVALID_ENTITY"
       : error instanceof PersistedWriteRejectedError ? "WRITE_REJECTED"
       : "CANVAS_OPERATION_FAILED",
@@ -379,7 +381,7 @@ async function executePrivateMcp(
   });
 
   if (canRead()) mcpServer.registerTool("learn_generate_html_widget", {
-    description: "Read legacy HTML widget style guidance and current authoring limits; raw widget creation and source patching are not supported.",
+    description: "Read legacy HTML widget styling and authoring guidance before explicitly requested raw HTML creation or editing an existing widget. Prefer declarative applets for new custom visuals.",
     annotations: { readOnlyHint: true },
     inputSchema: z.object({board_id:boardId}).strict(),
   }, async ({board_id}) => {
@@ -564,14 +566,14 @@ async function executePrivateMcp(
     ...(board_id===grant.boardId?{identity:canvasSheetChildIdentity(board_id,actorId,input)}:{})}));
 
   if (canWrite()) mcpServer.registerTool("write_note", {
-    description: "Create an ordinary Markdown note, presentation frame (note_type=slide), or compiler-validated applet (note_type=applet; markdown contains JSX) with canonical type, title, body and position. Optional parent_id selects an existing folder; omit for root. Use a fresh UUID; after an uncertain result read that ID before retrying.",
+    description: "Create an ordinary Markdown note, presentation frame (note_type=slide), compiler-validated applet (note_type=applet; markdown contains JSX), or legacy HTML widget (note_type=widget; markdown contains HTML, only when raw HTML is explicitly requested) with canonical type, title, body and position. Optional parent_id selects an existing folder; omit for root. Use a fresh UUID; after an uncertain result read that ID before retrying.",
     annotations: { readOnlyHint: false, destructiveHint: false },
     inputSchema: writeNoteInput.extend({ board_id: boardId }),
   }, async ({ board_id, ...input }) => withWriteLease(async () => {
     if (!admitted("board:write")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
     if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
     try {
-      return output(await createTypedCanvasNote(db, board_id, actorId, input));
+      return output(await createTypedCanvasNote(db, board_id, actorId, input,{beforeWriteSubmit}));
     } catch (error) { return canvasFailure(error); }
   }, undefined, { tool: "write_note" }));
 
@@ -607,7 +609,7 @@ async function executePrivateMcp(
   if(canWrite())registerPrivateUpdateCanvasEntity(mcpServer,canvasWriteContext);
 
   if (canWrite()) mcpServer.registerTool("patch_canvas_entity", {
-    description:"Patch label_markdown (title), content_markdown (ordinary markdown body), or both title and body atomically. applet_source (validated applet JSX) or mini_app_source (validated source for an existing legacy mini-app) must be the sole field. Use version CAS and a stable request_id; optional sheet_ancestry is the exact two parent-first ancestor IDs and versions for a nested Sheet leaf body-only patch. Jazz commits the entity, receipt and event once.",
+    description:"Patch label_markdown (title), content_markdown (ordinary markdown body), or both title and body atomically. applet_source (validated applet JSX), widget_source (existing HTML widget only), or mini_app_source (validated source for an existing legacy mini-app) must be the sole field. Use version CAS and a stable request_id; optional sheet_ancestry is the exact two parent-first ancestor IDs and versions for a nested Sheet leaf body-only patch. Jazz commits the entity, receipt and event once.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:z.object({
       board_id:boardId,entity_id:canvasId,
@@ -656,7 +658,7 @@ async function executePrivateMcp(
   // QA only; the native persistent Data route is unchanged. Current Owner
   // is enforced inside addTextRow, not inferred from OAuth consent.
   if(typedRecordQaEnabled()&&canWrite())mcpServer.registerTool("add_text_row",{
-    description:"QA only: add one primary-text row to an existing single-text table as current Owner. Stable request_id replays the original record and receipt. Supply the current schema_version and field_id.",
+    description:"Add one row to an existing single-text-field table when enabled. Requires board:write and current board ownership. Supply the current schema_version and field_id. Retry the same request_id to retrieve the original record and receipt.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:z.object({board_id:boardId,dataset_id:boardId,field_id:boardId,
       schema_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
@@ -686,7 +688,7 @@ async function executePrivateMcp(
   // versioned consent and full relational policy are separately approved.
   if(typedRecordQaEnabled() && canWrite())mcpServer.registerTool(
     "patch_typed_record",{
-      description:"QA only: CAS patch one writable typed text field; computed cells derive server-side. Operation receipt is independent of canvas.",
+      description:"Update one writable text field when enabled. Requires board:write and current Editor or Owner access. Supply schema_version and expected_version. The server derives computed cells and tracks the receipt separately from canvas changes.",
       annotations:{readOnlyHint:false,destructiveHint:false},
       inputSchema:z.object({
         board_id:boardId,dataset_id:boardId,record_id:boardId,

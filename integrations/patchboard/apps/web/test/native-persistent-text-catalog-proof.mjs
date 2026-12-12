@@ -35,6 +35,7 @@ import {canvasContainmentProof} from "./helpers/canvas-containment-proof.mjs";
 import {canvasCaptionArrivalProof} from "./helpers/canvas-caption-arrival-proof.mjs";
 import {canvasViewerOrderProof} from "./helpers/canvas-viewer-order-proof.mjs";
 import {canvasCaptionEditProof} from "./helpers/canvas-caption-edit-proof.mjs";
+import {canvasCaptionExportProof} from "./helpers/canvas-caption-export-proof.mjs";
 import {canvasOverviewEdgesProof} from "./helpers/canvas-overview-edges-proof.mjs";
 import {viewportVisionProof} from "./helpers/viewport-vision-proof.mjs";
 import {imageAssetProof} from "./helpers/image-asset-proof.mjs";
@@ -325,7 +326,8 @@ const rowEditing=process.argv.includes("--row-editing");
 const assistant=process.argv.includes("--assistant");
 const uiRegressions=process.argv.includes("--ui-regressions");
 const typedAssistant=process.argv.includes("--assistant-typed-qa");
-const helium=(uiRegressions||assistant||typedAssistant||passiveNote||narrowChrome||rowEditing||sharedMiniAppState)&&process.argv.includes("--helium");
+const captionExport=process.argv.includes("--canvas-caption-export");
+const helium=(captionExport||wave110Audit||wave120||uiRegressions||assistant||typedAssistant||passiveNote||narrowChrome||rowEditing||sharedMiniAppState)&&process.argv.includes("--helium");
 const persistentMcp=process.argv.includes("--persistent-mcp");
 const filteredSharing=process.argv.includes("--filtered-sharing");
 const patchboard=resolve(fileURLToPath(new URL("../../../",import.meta.url)));
@@ -475,7 +477,7 @@ async function startBackend(enabled=backendMode,sharing=sharingMode,mcp=mcpMode)
 }
 async function startFrontend(sharing=filteredSharing||presentation||restoreRehearsal||narrowChrome||passiveNote||sharedMiniAppState?"1":"0"){
   const buildDir=join(root,"native-persistent-"+sharing);
-  if(process.argv.includes("--canvas-layout-geometry")||process.argv.includes("--canvas-containment")||process.argv.includes("--canvas-caption-arrival")||process.argv.includes("--canvas-caption-edit")||sharedMiniAppState||process.argv.includes("--mini-app-lifecycle"))await execute(vite,["build","--config","vite.mini-app.config.ts"],webui);
+  if(captionExport||process.argv.includes("--canvas-layout-geometry")||process.argv.includes("--canvas-containment")||process.argv.includes("--canvas-caption-arrival")||process.argv.includes("--canvas-caption-edit")||sharedMiniAppState||process.argv.includes("--mini-app-lifecycle"))await execute(vite,["build","--config","vite.mini-app.config.ts"],webui);
   await execute(vite,["build","--outDir",buildDir],webui,{VITE_DIM0_PERSISTENT_FILTERED_SHARING:sharing});
   frontend=launch(vite,["preview","--outDir",buildDir,"--host","127.0.0.1","--port",String(uiPort),"--strictPort"],webui,{PATCHBOARD_PERSISTENT_TEXT_CATALOG:"1"});
   await ready(frontend,origin+"/signup");
@@ -1651,7 +1653,11 @@ try{
     assert.deepEqual(counts(initialSnapshot),zero);
   }
 
-  if(uiRegressions){
+  if(captionExport){
+    assert.ok(helium,"Combined caption export requires installed Helium");
+    stage="combined caption export and text inset";
+    await canvasCaptionExportProof({owner,board,origin,authorize,connect,success,save,evidence});
+  }else if(uiRegressions){
     stage="restore authenticated pages after offline snapshot";
     await navigateStyled(op,origin+"/boards/"+board);
     await expect(op.getByRole("button",{name:"Share this board"})).toBeVisible(options);

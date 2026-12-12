@@ -13,7 +13,7 @@ import {beginAccountDeletionAdmission,isAccountDeletionFenced} from "../src/acco
 import {reserveAccountWork,settleConfirmedAccountWork} from "../src/account-adapters/account-deletion-fence.ts";
 import {admitVerifiedMcpGrant,authorizeProtectedMcpInvocation,GrantDrainPending} from "../src/account-adapters/grant-admission.ts";
 import {beginProtectedMcpWriteLease,settleProtectedMcpWriteLease} from "../src/account-adapters/grant-write-drain.ts";
-import {installDeletionFinalizationLedger,recoverPreparedDeletion} from "../src/account-adapters/account-deletion-recovery.ts";
+import {beginPreparedAccountDeletion,installDeletionFinalizationLedger,recoverPreparedDeletion} from "../src/account-adapters/account-deletion-recovery.ts";
 import {betterAuthDeletionPort} from "../src/account-adapters/better-auth-deletion-port.ts";
 import {rememberJazzMemberIdentity} from "../src/private-auth/member-directory.ts";
 import {readAccountDeletionPreflight} from "../src/account-adapters/account-deletion-preflight.ts";
@@ -53,6 +53,27 @@ test("unmounted recovery uses actual migrated Better Auth and preserves the inde
     await put(app.canvasEntities,{boardId:board,kind:"node",payload:{id:note,type:"note",content:{markdown:"Shared history"}},version:1,updatedBy:a},note);
     const shared=await server.db.one(app.canvasEntities.where({id:note}));
     const other=await readAccountDeletionPreflight(server.db,b);
+    // Synthetic proof only. Install an obligation while the asynchronous
+    // eligibility check runs and verify admission still leaves the account usable.
+    const reauth=await import("../src/account-adapters/account-deletion-reauth.ts");
+    reauth.installDeletionReauth(sql);
+    const lateBoard=uid();
+    const prepared={...intent,sessionId:sessionA.id};
+    sql.prepare("INSERT INTO patchboard_deletion_reauth(subject_id,account_id,request_id,original_session_id,expires_at_ms,verified_session_id,verified_at_ms) VALUES(?,?,?,?,?,?,?)")
+      .run(sa,a,intent.requestId,uid(),Date.now()+60000,sessionA.id,Date.now());
+    for(const [table,id,fields,blocker] of [
+      [app.boards,lateBoard,{ownerId:a,title:"New ownership"},"OWNED_BOARDS_REQUIRE_EXPLICIT_DISPOSITION"],
+      [app.accountBillingStates,a,{accountId:a,plan:"basic",status:"active"},"BILLING_REQUIRES_RESOLUTION"],
+    ]){
+      await assert.rejects(beginPreparedAccountDeletion(server.db,sql,prepared,{
+        ...provider,assertEligible:async()=>{await put(table,fields,id)},
+      }),error=>error.blockers?.includes(blocker));
+      assert.equal(isAccountDeletionFenced(sql,sa),false);
+      assert.ok(await server.db.one(table.where({id})));
+      assert.deepEqual(await readAccountDeletionPreflight(server.db,b),other);
+      await server.db.delete(table,id).wait({tier:"global"});
+    }
+    sql.prepare("DELETE FROM patchboard_deletion_reauth WHERE subject_id=?").run(sa);
     const grantA={id:uid(),userId:sa,clientId:uid(),boardId:board};
     const grantB={id:uid(),userId:sb,clientId:uid(),boardId:board};
     const grantInsert=sql.prepare("INSERT INTO patchboard_oauth_grant(id,user_id,client_id,board_id,created_at_ms) VALUES(?,?,?,?,?)");
@@ -96,4 +117,57 @@ test("unmounted recovery uses actual migrated Better Auth and preserves the inde
     assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM session WHERE userId=?").get(sb).n,1);
     assert.ok(admitVerifiedMcpGrant(sql,grantB,scopes));assert.equal(admitVerifiedMcpGrant(sql,grantA,scopes),null);
   }finally{sql.close();closePrivateAuthDatabase();await server.close();await rm(root,{recursive:true,force:true})}
+});
+
+test("terminal replay verifies both receipts without re-entering cleanup",async()=>{
+  const sql=new DatabaseSync(":memory:");
+  try{
+    const subjectId=uid(),accountId=uid(),requestId=uid(),identity={subjectId,accountId,requestId};
+    const {installAccountDeletionFence}=await import("../src/account-adapters/account-deletion-fence.ts");
+    installAccountDeletionFence(sql);
+    installDeletionFinalizationLedger(sql);
+    sql.exec(`
+      CREATE TABLE session(userId TEXT);
+      CREATE TABLE patchboard_oauth_grant(id TEXT,user_id TEXT,revoked_at_ms INTEGER);
+      CREATE TABLE patchboard_mcp_write_lease(grant_id TEXT);
+    `);
+    sql.prepare("INSERT INTO patchboard_account_deletion_intent VALUES(?,?,?,'drained',1)").run(subjectId,accountId,requestId);
+    sql.prepare("INSERT INTO patchboard_account_deletion_finalized VALUES(?,?,?,2)").run(subjectId,accountId,requestId);
+    const writes=()=>sql.prepare("SELECT total_changes() AS n").get().n;
+    const before=writes();
+    let receipt=null,finalized=true;
+    const db={
+      one:async()=>receipt,
+      serializableTransaction:async()=>assert.fail("terminal replay must not reconstruct a cleanup receipt"),
+    };
+    const port={
+      assertGlobalQuiesced:async input=>assert.deepEqual(input,identity),
+      assertEligible:async subject=>assert.equal(subject,subjectId),
+      finalized:async subject=>{assert.equal(subject,subjectId);return finalized},
+      finalize:async()=>assert.fail("terminal replay must not reissue deletion"),
+    };
+    for(const missingOrForeign of [null,{accountId,requestId:uid()},{accountId:uid(),requestId}]){
+      receipt=missingOrForeign;
+      await assert.rejects(recoverPreparedDeletion(db,sql,identity,port),/PRIVATE_CLEANUP_UNCONFIRMED/);
+    }
+    receipt={accountId,requestId};
+    finalized=false;
+    await assert.rejects(recoverPreparedDeletion(db,sql,identity,port),/IDENTITY_FINALIZATION_UNCONFIRMED/);
+    finalized=true;
+    assert.deepEqual(await recoverPreparedDeletion(db,sql,identity,port),{
+      accountId,requestId,completedAtMs:2,privateCleanupComplete:true,identityFinalized:true,replayed:true,
+    });
+    assert.equal(writes(),before);
+    // A finalization record for a different request is not a blank slate.
+    sql.prepare("UPDATE patchboard_account_deletion_finalized SET request_id=? WHERE subject_id=?").run(uid(),subjectId);
+    const changed=writes();
+    await assert.rejects(recoverPreparedDeletion(db,sql,identity,port),/DELETION_INTENT_MISMATCH/);
+    assert.equal(writes(),changed);
+    sql.prepare("UPDATE patchboard_account_deletion_finalized SET request_id=? WHERE subject_id=?").run(requestId,subjectId);
+    // Do not report success if the SQL evidence disappears during an await.
+    await assert.rejects(recoverPreparedDeletion(db,sql,identity,{...port,finalized:async()=>{
+      sql.prepare("DELETE FROM patchboard_account_deletion_finalized WHERE subject_id=?").run(subjectId);
+      return true;
+    }}),/IDENTITY_FINALIZATION_UNCONFIRMED/);
+  }finally{sql.close()}
 });

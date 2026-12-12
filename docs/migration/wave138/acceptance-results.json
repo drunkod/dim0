@@ -1,0 +1,304 @@
+{
+  "completed": true,
+  "passed": true,
+  "results": [
+    {
+      "width": 1192,
+      "height": 756,
+      "mode": "light",
+      "live": {
+        "a": {
+          "bounds": {
+            "title": {
+              "left": 546,
+              "top": 286,
+              "right": 710,
+              "bottom": 406
+            },
+            "card": {
+              "left": 466,
+              "top": 278,
+              "right": 726,
+              "bottom": 478
+            }
+          },
+          "neighborTop": 504,
+          "camera": {
+            "x": -466,
+            "y": -278,
+            "z": 1,
+            "left": 0,
+            "top": 0,
+            "width": 1192,
+            "height": 756,
+            "safeTop": 104,
+            "safeBottom": 600
+          }
+        },
+        "b": {
+          "bounds": {
+            "title": {
+              "left": 546,
+              "top": 286,
+              "right": 710,
+              "bottom": 406
+            },
+            "card": {
+              "left": 466,
+              "top": 278,
+              "right": 726,
+              "bottom": 478
+            }
+          },
+          "neighborTop": 504,
+          "camera": {
+            "x": -466,
+            "y": -278,
+            "z": 1,
+            "left": 0,
+            "top": 0,
+            "width": 1192,
+            "height": 756,
+            "safeTop": 104,
+            "safeBottom": 600
+          }
+        }
+      },
+      "png": {
+        "format": "png",
+        "width": 584,
+        "height": 796,
+        "header": 3714,
+        "cardOther": 0,
+        "gap": 0,
+        "strip": 0,
+        "outside": 0,
+        "stripInk": 13356,
+        "minInkX": 13,
+        "maxInkX": 245,
+        "visibleCaptionChange": true,
+        "stripInset": true
+      },
+      "svg": {
+        "format": "svg",
+        "width": 584,
+        "height": 796,
+        "header": 3716,
+        "cardOther": 0,
+        "gap": 0,
+        "strip": 0,
+        "outside": 0,
+        "stripInk": 13325,
+        "minInkX": 13,
+        "maxInkX": 245,
+        "visibleCaptionChange": true,
+        "stripInset": true
+      },
+      "svgMeta": {
+        "a": {
+          "parseError": false,
+          "viewBox": "0 0 292 398",
+          "titles": [
+            "Статус / STATUS\nLONG_IDENTIFIER_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+            "function Widget(){const [grown,setGrown]=React.useState(false);return <div><button onClick={()=>setTimeout(()=>setGrown(true),250)}>Grow caption fixture</button><div data-testid=\"caption-growth-content\" style={{height:grown?720:70}}>{grown?\"Expanded caption fixture\":\"Compact caption fixture\"}</div></div>}",
+            "CAPTION АБВГД / long identifier ALPHA_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\nВторая строка / second line"
+          ],
+          "text": [
+            "function Widget(){const [grown,setGrown]=React.useState(false);return <div><button onClick={()=>setTimeout(()=>setGrown(true),250)}>Grow caption fixture</button><div data-testid=\"caption-growth-content\" style={{height:grown?720:70}}>{grown?\"Expanded caption fixture\":\"Compact caption fixture\"}</div></div>}function Widget(){const [grown,setGrown]=React.useState(false);return <div><button onClick={()=>setTimeout(()=>setGrown(true),250)}>Grow caption fixture</button><div data-testid=\"caption-growth-content\" style={{height:grown?720:70}}>{grown?\"Expanded caption fixture\":\"Compact caption fixture\"}</div></div>}"
+          ],
+          "stripImage": {
+            "x": 13,
+            "y": 239,
+            "w": 234,
+            "h": 114,
+            "title": "Статус / STATUS\nLONG_IDENTIFIER_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+          },
+          "caption": {
+            "title": "CAPTION АБВГД / long identifier ALPHA_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\nВторая строка / second line",
+            "x": 80,
+            "y": 8,
+            "w": 164,
+            "h": 24,
+            "embedded": true
+          }
+        },
+        "b": {
+          "parseError": false,
+          "viewBox": "0 0 292 398",
+          "titles": [
+            "Статус / STATUS\nLONG_IDENTIFIER_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+            "function Widget(){const [grown,setGrown]=React.useState(false);return <div><button onClick={()=>setTimeout(()=>setGrown(true),250)}>Grow caption fixture</button><div data-testid=\"caption-growth-content\" style={{height:grown?720:70}}>{grown?\"Expanded caption fixture\":\"Compact caption fixture\"}</div></div>}",
+            "ЗАГОЛОВОК QQQQQQQQ / radically different caption BETA_0123456789\nAnother line / другая строка"
+          ],
+          "text": [
+            "function Widget(){const [grown,setGrown]=React.useState(false);return <div><button onClick={()=>setTimeout(()=>setGrown(true),250)}>Grow caption fixture</button><div data-testid=\"caption-growth-content\" style={{height:grown?720:70}}>{grown?\"Expanded caption fixture\":\"Compact caption fixture\"}</div></div>}function Widget(){const [grown,setGrown]=React.useState(false);return <div><button onClick={()=>setTimeout(()=>setGrown(true),250)}>Grow caption fixture</button><div data-testid=\"caption-growth-content\" style={{height:grown?720:70}}>{grown?\"Expanded caption fixture\":\"Compact caption fixture\"}</div></div>}"
+          ],
+          "stripImage": {
+            "x": 13,
+            "y": 239,
+            "w": 234,
+            "h": 114,
+            "title": "Статус / STATUS\nLONG_IDENTIFIER_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+          },
+          "caption": {
+            "title": "ЗАГОЛОВОК QQQQQQQQ / radically different caption BETA_0123456789\nAnother line / другая строка",
+            "x": 80,
+            "y": 8,
+            "w": 164,
+            "h": 24,
+            "embedded": true
+          }
+        }
+      }
+    },
+    {
+      "width": 430,
+      "height": 840,
+      "mode": "dark",
+      "live": {
+        "a": {
+          "bounds": {
+            "title": {
+              "left": 165,
+              "top": 328,
+              "right": 329,
+              "bottom": 448
+            },
+            "card": {
+              "left": 85,
+              "top": 320,
+              "right": 345,
+              "bottom": 520
+            }
+          },
+          "neighborTop": 546,
+          "camera": {
+            "x": -85,
+            "y": -320,
+            "z": 1,
+            "left": 0,
+            "top": 0,
+            "width": 430,
+            "height": 840,
+            "safeTop": 146,
+            "safeBottom": 627.5
+          }
+        },
+        "b": {
+          "bounds": {
+            "title": {
+              "left": 165,
+              "top": 328,
+              "right": 329,
+              "bottom": 448
+            },
+            "card": {
+              "left": 85,
+              "top": 320,
+              "right": 345,
+              "bottom": 520
+            }
+          },
+          "neighborTop": 546,
+          "camera": {
+            "x": -85,
+            "y": -320,
+            "z": 1,
+            "left": 0,
+            "top": 0,
+            "width": 430,
+            "height": 840,
+            "safeTop": 146,
+            "safeBottom": 627.5
+          }
+        }
+      },
+      "png": {
+        "format": "png",
+        "width": 584,
+        "height": 796,
+        "header": 3689,
+        "cardOther": 0,
+        "gap": 0,
+        "strip": 0,
+        "outside": 0,
+        "stripInk": 13992,
+        "minInkX": 13,
+        "maxInkX": 245,
+        "visibleCaptionChange": true,
+        "stripInset": true
+      },
+      "svg": {
+        "format": "svg",
+        "width": 584,
+        "height": 796,
+        "header": 3694,
+        "cardOther": 0,
+        "gap": 0,
+        "strip": 0,
+        "outside": 0,
+        "stripInk": 13983,
+        "minInkX": 13,
+        "maxInkX": 245,
+        "visibleCaptionChange": true,
+        "stripInset": true
+      },
+      "svgMeta": {
+        "a": {
+          "parseError": false,
+          "viewBox": "0 0 292 398",
+          "titles": [
+            "Статус / STATUS\nLONG_IDENTIFIER_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+            "function Widget(){const [grown,setGrown]=React.useState(false);return <div><button onClick={()=>setTimeout(()=>setGrown(true),250)}>Grow caption fixture</button><div data-testid=\"caption-growth-content\" style={{height:grown?720:70}}>{grown?\"Expanded caption fixture\":\"Compact caption fixture\"}</div></div>}",
+            "CAPTION АБВГД / long identifier ALPHA_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\nВторая строка / second line"
+          ],
+          "text": [
+            "function Widget(){const [grown,setGrown]=React.useState(false);return <div><button onClick={()=>setTimeout(()=>setGrown(true),250)}>Grow caption fixture</button><div data-testid=\"caption-growth-content\" style={{height:grown?720:70}}>{grown?\"Expanded caption fixture\":\"Compact caption fixture\"}</div></div>}function Widget(){const [grown,setGrown]=React.useState(false);return <div><button onClick={()=>setTimeout(()=>setGrown(true),250)}>Grow caption fixture</button><div data-testid=\"caption-growth-content\" style={{height:grown?720:70}}>{grown?\"Expanded caption fixture\":\"Compact caption fixture\"}</div></div>}"
+          ],
+          "stripImage": {
+            "x": 13,
+            "y": 239,
+            "w": 234,
+            "h": 114,
+            "title": "Статус / STATUS\nLONG_IDENTIFIER_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+          },
+          "caption": {
+            "title": "CAPTION АБВГД / long identifier ALPHA_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\nВторая строка / second line",
+            "x": 80,
+            "y": 8,
+            "w": 164,
+            "h": 24,
+            "embedded": true
+          }
+        },
+        "b": {
+          "parseError": false,
+          "viewBox": "0 0 292 398",
+          "titles": [
+            "Статус / STATUS\nLONG_IDENTIFIER_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+            "function Widget(){const [grown,setGrown]=React.useState(false);return <div><button onClick={()=>setTimeout(()=>setGrown(true),250)}>Grow caption fixture</button><div data-testid=\"caption-growth-content\" style={{height:grown?720:70}}>{grown?\"Expanded caption fixture\":\"Compact caption fixture\"}</div></div>}",
+            "ЗАГОЛОВОК QQQQQQQQ / radically different caption BETA_0123456789\nAnother line / другая строка"
+          ],
+          "text": [
+            "function Widget(){const [grown,setGrown]=React.useState(false);return <div><button onClick={()=>setTimeout(()=>setGrown(true),250)}>Grow caption fixture</button><div data-testid=\"caption-growth-content\" style={{height:grown?720:70}}>{grown?\"Expanded caption fixture\":\"Compact caption fixture\"}</div></div>}function Widget(){const [grown,setGrown]=React.useState(false);return <div><button onClick={()=>setTimeout(()=>setGrown(true),250)}>Grow caption fixture</button><div data-testid=\"caption-growth-content\" style={{height:grown?720:70}}>{grown?\"Expanded caption fixture\":\"Compact caption fixture\"}</div></div>}"
+          ],
+          "stripImage": {
+            "x": 13,
+            "y": 239,
+            "w": 234,
+            "h": 114,
+            "title": "Статус / STATUS\nLONG_IDENTIFIER_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+          },
+          "caption": {
+            "title": "ЗАГОЛОВОК QQQQQQQQ / radically different caption BETA_0123456789\nAnother line / другая строка",
+            "x": 80,
+            "y": 8,
+            "w": 164,
+            "h": 24,
+            "embedded": true
+          }
+        }
+      }
+    }
+  ]
+}

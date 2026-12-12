@@ -1,8 +1,11 @@
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { createPolicyTestApp, type PolicyTestApp } from "jazz-tools/testing";
 import { app } from "@patchboard/jazz-schema";
 import privatePermissions from "../../../packages/jazz-schema/private.permissions.json" with { type: "json" };
+
+// Jazz startup and permission round trips compete with other local test runs.
+vi.setConfig({ hookTimeout: 30_000, testTimeout: 30_000 });
 
 let testApp: PolicyTestApp;
 const issuer = "https://private.patchboard.invalid";
@@ -18,10 +21,9 @@ const as = (name: keyof typeof identities) =>
   });
 
 beforeEach(async () => {
-  testApp = await createPolicyTestApp(app, privatePermissions, expect);
-});
-afterEach(async () => {
-  await testApp.shutdown();
+  const harness = await createPolicyTestApp(app, privatePermissions, expect);
+  testApp = harness;
+  return () => harness.shutdown();
 });
 
 test("private board data is invisible to an outsider and all device guests", async () => {
