@@ -29,6 +29,7 @@ import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
 import { SendButton } from "../components/chat/send-button"
 import type { ByokProvider } from "../engine/byok-client"
 import { emptyJazzModelSettings, jazzModelAvailable, jazzModelStorageKey, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
+import { useDeviceNetworkOnline } from "../engine/services/use-device-network"
 import { createJazzWebTools, discoverJazzWebCapabilities, disabledJazzWebCapabilities, emptyJazzWebSettings, loadJazzWebSettings, saveJazzWebSettings, type JazzWebSettings } from "./jazz-web-services"
 import { JazzModelIdInput } from "./jazz-model-id-input"
 import {JazzModelRouting} from "./jazz-managed-model-settings"
@@ -138,6 +139,10 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const [webCaps,setWebCaps]=useState(disabledJazzWebCapabilities)
   const [taggedWeb,setTaggedWeb]=useState<{scopeKey:string;settings:JazzWebSettings}|null>(null)
   const webSettings=modelScopeKey&&taggedWeb?.scopeKey===modelScopeKey?taggedWeb.settings:emptyJazzWebSettings()
+  const online = useDeviceNetworkOnline()
+  // Mirror the web_search registration gate, not separate fetch/preview access.
+  const searchReady = historyReady && !!role && !portableBoard && online &&
+    (webSettings.engine === "parallel" || webCaps.search.some(engine => engine === webSettings.engine))
   const updateWebSettings=(next:JazzWebSettings)=>{
     if(!modelScopeKey||!alive.current||account.current?.boardId!==boardId)return
     saveJazzWebSettings(modelScopeKey,next)
@@ -898,7 +903,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         <DialogTitle className="sr-only">{t("Model settings")}</DialogTitle>
         <div className="flex flex-col sm:flex-row h-[min(560px,80vh)]">
           <AgentSettingsNavigation section={settingsSection} onSelect={setSettingsSection}
-            status={{models:ready,search:false,code:jazzCodeAvailable(codeCaps,codeSettings),documents:true}} />
+            status={{models:ready,search:searchReady,code:jazzCodeAvailable(codeCaps,codeSettings),documents:true}} />
           <div className="flex-1 min-w-0 overflow-y-auto p-5 space-y-4">
             {settingsSection==="models"&&<><h2 className="font-semibold">{t("Model providers")}</h2>
             <p className="text-sm text-muted-foreground">{t("Use a configured OpenAI or OpenRouter model.")}</p>
