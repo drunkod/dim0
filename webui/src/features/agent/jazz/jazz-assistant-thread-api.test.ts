@@ -31,6 +31,59 @@ describe("private Jazz assistant thread API", () => {
     await expect(journalJazzCommand(scope, { ...command, expectedVersion: 4 })).rejects.toThrow("immutable")
   })
 
+  it("rejects 121 UTF-16 units before journaling but sends the untrimmed 120-unit name", async () => {
+    Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: new IDBFactory() })
+    vi.mocked(currentJazzIdentity).mockResolvedValue({ id: scope.subjectId, accountId: scope.accountId, name: "Subject" })
+    const label = " " + "🙂".repeat(59) + " "
+    const rename = { threadId, scopeKey: scope.boardId, expectedVersion: 1, requestId: "valid-rename", change: { kind: "rename" as const, label } }
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({
+      thread: { ...thread, scopeKey: scope.boardId, label, version: 2 }, replayed: false,
+    }))
+    await expect(sendJournaledJazzCommand(scope, {
+      ...rename, requestId: "too-long", change: { kind: "rename", label: label + " " },
+    })).rejects.toThrow("120")
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(await listPendingJazzCommands(scope)).toEqual([])
+    await expect(sendJournaledJazzCommand(scope, rename)).resolves.toMatchObject({ confirmed: true })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(jazzCommandWireBody(rename))
+    expect(await listPendingJazzCommands(scope)).toEqual([])
+  })
+
+  it.each(["reopen", "write"])("repairs only exact impossible board renames on %s", async mode => {
+    Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: new IDBFactory() })
+    const rename = { threadId, scopeKey: scope.boardId, expectedVersion: 1, requestId: "first", change: { kind: "rename" as const, label: "x".repeat(120) } }
+    const first = await journalJazzCommand(scope, rename)
+    const valid = await journalJazzCommand(scope, { ...rename, threadId: crypto.randomUUID(), requestId: "retry" })
+    const mismatch = await journalJazzCommand(scope, { ...rename, threadId: crypto.randomUUID(), requestId: "mismatch" })
+    // Reproduce an old entry, plus one with a different wire body that must not be discarded.
+    const oversized = { ...rename.change, label: rename.change.label + " " }
+    const command = { ...rename, change: oversized }
+    const ambiguous = { ...mismatch, command: { ...mismatch.command, change: oversized } }
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open("dim0-jazz-thread-commands-v1", 1)
+      open.onsuccess = () => resolve(open.result)
+      open.onerror = () => reject(open.error ?? new Error("Unable to open the command journal"))
+    })
+    try {
+      const tx = db.transaction("pending", "readwrite")
+      tx.objectStore("pending").put({ ...first, command, body: jazzCommandWireBody(command) })
+      tx.objectStore("pending").put(ambiguous)
+      await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve()
+        tx.onabort = () => reject(tx.error ?? new Error("Command journal transaction aborted"))
+      })
+    } finally { db.close() }
+
+    if (mode === "reopen") expect(await listPendingJazzCommands(scope)).toHaveLength(2)
+    const corrected = await journalJazzCommand(scope, { ...rename, requestId: "corrected" })
+    expect(await journalJazzCommand(scope, valid.command)).toEqual(valid)
+    await expect(journalJazzCommand(scope, { ...rename, requestId: "different" })).rejects.toThrow("pending")
+    const remaining = await listPendingJazzCommands(scope)
+    expect(remaining).toHaveLength(3)
+    expect(remaining).toEqual(expect.arrayContaining([valid, ambiguous, corrected]))
+  })
+
   it("isolates pending commands by account and board and retains stale commands", async () => {
     Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: new IDBFactory() })
     Object.defineProperty(globalThis, "IDBKeyRange", { configurable: true, value: IDBKeyRange })
