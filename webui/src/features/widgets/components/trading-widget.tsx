@@ -64,6 +64,34 @@ const makeCustomTooltip =
     )
   }
 
+/** Keep range navigation usable even when the selected quote cannot be drawn. */
+export function TradingRangeSelector({ currentRange, onPick }: {
+  currentRange: TimeRange
+  onPick: (range: TimeRange) => void
+}) {
+  return (
+    <div className='flex flex-wrap gap-1.5 self-start'>
+      {ranges.map((r) => (
+        <button
+          key={r}
+          type='button'
+          aria-pressed={r === currentRange}
+          onClick={() => onPick(r)}
+          className={`px-2.5 py-0.5 rounded-md text-[11px] font-medium border transition
+            ${
+              r === currentRange
+                ? 'bg-primary/10 text-primary border-primary/30'
+                : 'text-muted-foreground hover:text-foreground border-transparent hover:border-border'
+            }`}
+        >
+          {r.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+
 export default function TradingWidget({
   data,
   rangeLabel = '1d',
@@ -127,23 +155,7 @@ export default function TradingWidget({
           </div>
         </div>
 
-        {/* Range selector (compact, same vibe) */}
-        <div className='flex flex-wrap gap-1.5 self-start'>
-          {ranges.map((r) => (
-            <button
-              key={r}
-              onClick={() => handlePick(r)}
-              className={`px-2.5 py-0.5 rounded-md text-[11px] font-medium border transition
-                ${
-                  r === currentRange
-                    ? 'bg-primary/10 text-primary border-primary/30'
-                    : 'text-muted-foreground hover:text-foreground border-transparent hover:border-border'
-                }`}
-            >
-              {r.toUpperCase()}
-            </button>
-          ))}
-        </div>
+        <TradingRangeSelector currentRange={currentRange} onPick={handlePick} />
       </div>
 
       <div className='mt-2 rounded-lg border border-border overflow-hidden'>

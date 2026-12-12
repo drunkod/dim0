@@ -1,6 +1,6 @@
 // components/trading-card.tsx
 import { useState, useCallback, useMemo } from 'react'
-import TradingWidget from '../components/trading-widget'
+import TradingWidget, { TradingRangeSelector } from '../components/trading-widget'
 import { useTrading } from '../hooks/trading'
 import type { TimeRange } from '../utils/trading'
 
@@ -65,6 +65,9 @@ export default function TradingCard({
 
       {isPending && <p role='status'>Loading trading data…</p>}
       {isError && <p role='alert'>{error?.message || 'Trading data unavailable'}</p>}
+      {isError && import.meta.env.VITE_DIM0_JAZZ_CANVAS === '1' && (
+        <TradingRangeSelector currentRange={range} onPick={handleRangeChange} />
+      )}
       {!isPending && !isError && data && (
         <TradingWidget
           data={data}
