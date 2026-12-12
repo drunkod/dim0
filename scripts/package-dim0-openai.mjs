@@ -4,6 +4,7 @@
  * No server source or credentials are ever copied into this package.
  * Build completely in an isolated directory; promote only a verified ZIP.
  */
+import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
   copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rename,
@@ -15,8 +16,14 @@ import { fileURLToPath } from "node:url";
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const defaultSource = join(repo, "plugins", "dim0");
 const legacyStage = join(repo, "integrations", "dim0-mcp-plugin", "dist", "dim0-jazz");
-const outDir = resolve(process.env.DIM0_PLUGIN_OUTPUT_DIR || legacyStage);
-const archive = join(dirname(outDir), "dim0-jazz-mcp-plugin.zip");
+const configuredStage = resolve(process.env.DIM0_PLUGIN_OUTPUT_DIR || legacyStage);
+const qa = process.env.DIM0_PLUGIN_QA === "1";
+if (qa && process.env.DIM0_PLUGIN_RELEASE === "1") {
+  throw new Error("QA packages cannot be used for release");
+}
+const packageName = qa ? "dim0-jazz-qa-" + randomBytes(8).toString("hex") : "dim0-jazz";
+const outDir = qa ? join(dirname(configuredStage), packageName) : configuredStage;
+const archive = join(dirname(outDir), packageName + "-mcp-plugin.zip");
 
 const sourceOverride = process.env.DIM0_PLUGIN_SOURCE_DIR;
 if (sourceOverride && process.env.DIM0_PLUGIN_TEST_MODE !== "1") {
@@ -227,6 +234,7 @@ async function main() {
   const manifest = {
     $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     ...metadata,
+    name: packageName,
     extensions: {
       ...otherExtensions,
       "com.openai": { interface: listing, ...openai },
@@ -308,7 +316,9 @@ async function main() {
       }
       throw error;
     }
+    const digest = createHash("sha256").update(await readFile(archive)).digest("hex");
     console.log("DIM0_MCP_PLUGIN_PACKAGED", archive);
+    console.log("DIM0_MCP_PLUGIN_SHA256", digest);
   } finally {
     if (movedPrevious) {
       console.error("DIM0_PLUGIN_PREVIOUS_STAGE_RETAINED", priorStage);

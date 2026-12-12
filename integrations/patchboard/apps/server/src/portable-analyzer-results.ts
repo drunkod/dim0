@@ -28,13 +28,13 @@ const artifactId=(runId:string,name:Name)=>id("portable-artifact-v1",runId,name)
 const partId=(artifact:string,part:number)=>id("portable-artifact-part-v1",artifact,part);
 type Reader=Pick<Db,"one">;
 
-async function admit(reader:Reader,boardId:string,actorId:string){
+export async function assertAnalyzerAccess(reader:Reader,boardId:string,actorId:string,access:"read"|"editor"="read"){
  await checkAccess(reader,boardId,actorId,false);
  const board=await reader.one(app.boards.where({id:boardId}));
  if(!board||board.visibility!=="private")throw new CanvasPermissionDenied();
  if(board.ownerId===actorId)return;
  const member=await reader.one(app.boardMembers.where({boardId,userId:actorId}));
- if(!member||!["viewer","editor"].includes(member.role))throw new CanvasPermissionDenied();
+ if(!member||!(member.role==="editor"||(access==="read"&&member.role==="viewer")))throw new CanvasPermissionDenied();
 }
 async function readArtifactMetadata(reader:Reader,boardId:string,runId:string,filename:Name){
  const aid=artifactId(runId,filename);
@@ -66,7 +66,7 @@ async function load(reader:Reader,boardId:string,runId:string,filename:Name){
 /** The configured test board is trusted server configuration, not a request value.
  * The caller must have already admitted the fixed execution and authenticated the actor.
  * The specialized prototype adapters share this store; general board CRUD cannot access its tables. */
-export function createPrototypeAnalyzerStore(db:Db,configuredBoardId:string){
+export function createPrototypeAnalyzerStore(db:Db,configuredBoardId:string,publishAccess:"read"|"editor"="read"){
  const boardId=uuid.parse(configuredBoardId);
  async function publish(raw:PublishInput){
   const parsed=publishSchema.parse(raw);
@@ -83,16 +83,16 @@ export function createPrototypeAnalyzerStore(db:Db,configuredBoardId:string){
   const fingerprint=hash(JSON.stringify({executionId,mode,analyzerVersion,analyzerSha256,sourceCommit,prepared:prepared??null,
    files:files.map(f=>[f.name,f.sha256,f.bytes.length])}));
   const readExisting=async()=>{
-   await admit(db,boardId,actorId);
+   await assertAnalyzerAccess(db,boardId,actorId,publishAccess);
    const prior=await db.one(app.portableAnalyzerRuns.where({id:runId}));
    if(!prior||prior.boardId!==boardId||prior.actorId!==actorId||prior.requestId!==requestId||prior.fingerprint!==fingerprint)
     throw new CanvasConflict();
    for(const f of files){const stored=await load(db,boardId,runId,f.name);if(!Buffer.from(stored.bytes).equals(f.bytes))throw new CanvasConflict();}
-   await admit(db,boardId,actorId);
+   await assertAnalyzerAccess(db,boardId,actorId,publishAccess);
    return {runId,executionId,artifactIds:names.map(name=>artifactId(runId,name))};
   };
   const transaction=await db.serializableTransaction(async tx=>{
-   await admit(tx,boardId,actorId);
+   await assertAnalyzerAccess(tx,boardId,actorId,publishAccess);
    const prior=await tx.one(app.portableAnalyzerRuns.where({id:runId}));
    if(prior){if(prior.fingerprint!==fingerprint||prior.boardId!==boardId||prior.actorId!==actorId||prior.requestId!==requestId)throw new CanvasConflict();return false;}
    tx.insert(app.portableAnalyzerRuns,{boardId,actorId,requestId,executionId,mode,status:"completed",analyzerVersion,analyzerSha256,sourceCommit,fingerprint,
@@ -110,9 +110,9 @@ export function createPrototypeAnalyzerStore(db:Db,configuredBoardId:string){
  }
  async function read(actorId:string,runId:string,filename:Name){
   uuid.parse(actorId);uuid.parse(runId);z.enum(names).parse(filename);
-  await admit(db,boardId,actorId);
+  await assertAnalyzerAccess(db,boardId,actorId);
   const result=await load(db,boardId,runId,filename);
-  await admit(db,boardId,actorId);
+  await assertAnalyzerAccess(db,boardId,actorId);
   return result;
  }
  async function download(actorId:string,runId:string,filename:Name){
@@ -125,7 +125,7 @@ export function createPrototypeAnalyzerStore(db:Db,configuredBoardId:string){
   mode:"demo"|"run";analyzerVersion:"0.1";analyzerSha256:string;sourceCommit:string;preparedManifestSha256?:string;
  }){
   uuid.parse(actorId);z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).parse(requestId);
-  await admit(db,boardId,actorId);
+  await assertAnalyzerAccess(db,boardId,actorId);
   const runId=id("portable-run-v1",boardId,actorId,requestId);
   const row=await db.one(app.portableAnalyzerRuns.where({id:runId}));
   if(!row)return null;
@@ -138,7 +138,7 @@ export function createPrototypeAnalyzerStore(db:Db,configuredBoardId:string){
    const f=await load(db,boardId,runId,name);
    artifacts.push({id:f.id,name:f.filename,mime:f.mime,sha256:f.sha256,bytes:f.byteLength});
   }
-  await admit(db,boardId,actorId);
+  await assertAnalyzerAccess(db,boardId,actorId);
   return {runId,executionId:row.executionId,requestId:row.requestId,mode:row.mode,artifacts};
  }
  /** Read-only projection of an existing completed run. Board membership is
@@ -146,7 +146,7 @@ export function createPrototypeAnalyzerStore(db:Db,configuredBoardId:string){
   * Never reconstruct bytes merely to list metadata. */
  async function getRun(actorId:string,runId:string){
   uuid.parse(actorId);uuid.parse(runId);
-  await admit(db,boardId,actorId);
+  await assertAnalyzerAccess(db,boardId,actorId);
   const row=await db.one(app.portableAnalyzerRuns.where({id:runId}));
   if(!row||row.boardId!==boardId||row.status!=="completed")throw new CanvasPermissionDenied();
   const reports=[];
@@ -154,7 +154,7 @@ export function createPrototypeAnalyzerStore(db:Db,configuredBoardId:string){
    const a=await readArtifactMetadata(db,boardId,runId,name);
    reports.push({id:a.id,name:a.filename,mime:a.mime,sha256:a.sha256,bytes:a.byteLength});
   }
-  await admit(db,boardId,actorId);
+  await assertAnalyzerAccess(db,boardId,actorId);
   return {board_id:boardId,run_id:runId,execution_id:row.executionId,request_id:row.requestId,
    mode:row.mode==="demo"?"Demo":"Prepared",status:row.status,analyzer_version:row.analyzerVersion,
    analyzer_sha256:row.analyzerSha256,source_commit:row.sourceCommit,
@@ -166,13 +166,13 @@ export function createPrototypeAnalyzerStore(db:Db,configuredBoardId:string){
   uuid.parse(actorId);uuid.parse(runId);uuid.parse(aid);
   z.number().int().min(0).max(MAX-1).parse(offset);
   z.number().int().min(1).max(16*1024).parse(length);
-  await admit(db,boardId,actorId);
+  await assertAnalyzerAccess(db,boardId,actorId);
   const filename=names.find(name=>artifactId(runId,name)===aid);
   if(!filename)throw new CanvasPermissionDenied();
   const f=await read(actorId,runId,filename);
   if(offset>=f.byteLength)throw new CanvasInvalid("Report offset outside original bytes");
   const end=Math.min(offset+length,f.byteLength),part=f.bytes.subarray(offset,end);
-  await admit(db,boardId,actorId);
+  await assertAnalyzerAccess(db,boardId,actorId);
   return {run_id:runId,artifact_id:f.id,name:f.filename,mime:f.mime,sha256:f.sha256,
    byte_length:f.byteLength,offset,chunk_byte_length:part.length,chunk_sha256:hash(part),
    encoding:"base64" as const,data:Buffer.from(part).toString("base64"),

@@ -13,7 +13,7 @@ import {beginAccountDeletionAdmission,isAccountDeletionFenced} from "../src/acco
 import {reserveAccountWork,settleConfirmedAccountWork} from "../src/account-adapters/account-deletion-fence.ts";
 import {admitVerifiedMcpGrant,authorizeProtectedMcpInvocation,GrantDrainPending} from "../src/account-adapters/grant-admission.ts";
 import {beginProtectedMcpWriteLease,settleProtectedMcpWriteLease} from "../src/account-adapters/grant-write-drain.ts";
-import {installDeletionFinalizationLedger,recoverPreparedDeletion} from "../src/account-adapters/account-deletion-recovery.ts";
+import {beginPreparedAccountDeletion,installDeletionFinalizationLedger,recoverPreparedDeletion} from "../src/account-adapters/account-deletion-recovery.ts";
 import {betterAuthDeletionPort} from "../src/account-adapters/better-auth-deletion-port.ts";
 import {rememberJazzMemberIdentity} from "../src/private-auth/member-directory.ts";
 import {readAccountDeletionPreflight} from "../src/account-adapters/account-deletion-preflight.ts";
@@ -53,6 +53,27 @@ test("unmounted recovery uses actual migrated Better Auth and preserves the inde
     await put(app.canvasEntities,{boardId:board,kind:"node",payload:{id:note,type:"note",content:{markdown:"Shared history"}},version:1,updatedBy:a},note);
     const shared=await server.db.one(app.canvasEntities.where({id:note}));
     const other=await readAccountDeletionPreflight(server.db,b);
+    // Synthetic proof only. Install an obligation while the asynchronous
+    // eligibility check runs and verify admission still leaves the account usable.
+    const reauth=await import("../src/account-adapters/account-deletion-reauth.ts");
+    reauth.installDeletionReauth(sql);
+    const lateBoard=uid();
+    const prepared={...intent,sessionId:sessionA.id};
+    sql.prepare("INSERT INTO patchboard_deletion_reauth(subject_id,account_id,request_id,original_session_id,expires_at_ms,verified_session_id,verified_at_ms) VALUES(?,?,?,?,?,?,?)")
+      .run(sa,a,intent.requestId,uid(),Date.now()+60000,sessionA.id,Date.now());
+    for(const [table,id,fields,blocker] of [
+      [app.boards,lateBoard,{ownerId:a,title:"New ownership"},"OWNED_BOARDS_REQUIRE_EXPLICIT_DISPOSITION"],
+      [app.accountBillingStates,a,{accountId:a,plan:"basic",status:"active"},"BILLING_REQUIRES_RESOLUTION"],
+    ]){
+      await assert.rejects(beginPreparedAccountDeletion(server.db,sql,prepared,{
+        ...provider,assertEligible:async()=>{await put(table,fields,id)},
+      }),error=>error.blockers?.includes(blocker));
+      assert.equal(isAccountDeletionFenced(sql,sa),false);
+      assert.ok(await server.db.one(table.where({id})));
+      assert.deepEqual(await readAccountDeletionPreflight(server.db,b),other);
+      await server.db.delete(table,id).wait({tier:"global"});
+    }
+    sql.prepare("DELETE FROM patchboard_deletion_reauth WHERE subject_id=?").run(sa);
     const grantA={id:uid(),userId:sa,clientId:uid(),boardId:board};
     const grantB={id:uid(),userId:sb,clientId:uid(),boardId:board};
     const grantInsert=sql.prepare("INSERT INTO patchboard_oauth_grant(id,user_id,client_id,board_id,created_at_ms) VALUES(?,?,?,?,?)");

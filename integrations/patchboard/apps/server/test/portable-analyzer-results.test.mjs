@@ -45,6 +45,8 @@ async function child(phase){
    console.log("RESULT "+JSON.stringify(results));
   }else if(phase==="read"){
    assert.equal((await db.all(app.portableAnalyzerRuns.where({boardId:board}))).length,2);
+   const editor=randomUUID();
+   await db.insert(app.boardMembers,{boardId:board,userId:editor,role:"editor"}).wait({tier:"global"});
    const recovered=[];
    for(const result of input.results){
     const files=[];
@@ -55,6 +57,11 @@ async function child(phase){
      assert.equal(download.headers.get("content-disposition"),'attachment; filename="'+name+'"');
      assert.equal(download.headers.get("x-content-type-options"),"nosniff");
      assert.deepEqual(Buffer.from(await download.arrayBuffer()),Buffer.from(artifact.bytes));
+     for(const actor of [owner,editor]){
+      assert.equal((await store.read(actor,result.runId,name)).sha256,artifact.sha256);
+      assert.deepEqual(Buffer.from(await (await store.download(actor,result.runId,name)).arrayBuffer()),Buffer.from(artifact.bytes));
+     }
+     await assert.rejects(()=>store.download(outsider,result.runId,name),CanvasPermissionDenied);
      await assert.rejects(()=>store.read(outsider,result.runId,name),CanvasPermissionDenied);
      await assert.rejects(()=>createPrototypeAnalyzerStore(db,other).read(outsider,result.runId,name),CanvasPermissionDenied);
      files.push({name,sha256:artifact.sha256,bytes:Buffer.from(artifact.bytes).toString("base64")});
@@ -66,6 +73,7 @@ async function child(phase){
    const member=await db.one(app.boardMembers.where({boardId:board,userId:viewer}));
    await db.delete(app.boardMembers,member.id).wait({tier:"global"});
    await assert.rejects(()=>store.read(viewer,input.results[0].runId,names[0]),CanvasPermissionDenied);
+   await assert.rejects(()=>store.download(viewer,input.results[0].runId,names[0]),CanvasPermissionDenied);
    await deletePrivateBoard(db,{boardId:board,actorId:owner,requestId:randomUUID()});
    for(const table of [app.portableAnalyzerChunks,app.portableAnalyzerArtifacts,app.portableAnalyzerRuns])assert.equal((await db.all(table.where({boardId:board}))).length,0);
    console.log("RESULT "+JSON.stringify(recovered));
@@ -108,4 +116,149 @@ if(process.argv[2]==="publish"||process.argv[2]==="read"){
    console.log("PORTABLE_JAZZ_RESTART_PASS",JSON.stringify({runs:2,files:6,independentProcesses:true,sourceReadsInSecondProcess:0,source:evidence?"verified-originals":"generated-synthetic"}));
   }finally{await rm(path,{recursive:true,force:true});}
  });
+
+ test("private analyzer checks membership again between consent and dispatch", {skip:process.platform!=="darwin"}, async t=>{
+  const path=await mkdtemp(join(tmpdir(),"dim0-analyzer-roles-"));
+  const board=randomUUID(),owner=randomUUID(),editor=randomUUID(),viewer=randomUUID(),outsider=randomUUID();
+  const origin="http://127.0.0.1:19838";
+  const config={PATCHBOARD_PRIVATE_ORIGIN:origin,PATCHBOARD_PRIVATE_ROOT:path,PATCHBOARD_PRIVATE_DEV:"1",
+   DIM0_268_PORTABLE_ENABLE:"1",DIM0_268_PORTABLE_BOARD_ID:board,DIM0_268_PORTABLE_SHEET_ID:randomUUID(),
+   DIM0_268_PORTABLE_ROOT:join(path,"isolated"),DIM0_268_PORTABLE_STORE:path,
+   DIM0_268_PORTABLE_PYTHON:join(path,"no-executor"),DIM0_268_PORTABLE_MANIFEST_SHA256:"0".repeat(64)};
+  const previous=new Map([...Object.keys(config),"DIM0_269_RESTRICTED_ANALYZER"].map(key=>[key,process.env[key]]));
+  Object.assign(process.env,config);
+  const server=await open(path),db=server.db;
+  try {
+   const {portableMacRequest}=await import("../src/portable-mac-interpreter.ts");
+   await db.insert(app.boards,{title:"Synthetic role fixture",ownerId:owner},{id:board}).wait({tier:"global"});
+   for(const [userId,role] of [[editor,"editor"],[viewer,"viewer"]]){
+    await db.insert(app.boardMembers,{boardId:board,userId,role}).wait({tier:"global"});
+   }
+   const log=t.mock.method(console,"info",()=>{});
+   const invoke=(actor,action,id,ticket="")=>portableMacRequest(new Request(
+    origin+"/patchboard-private/api/assistant-code/"+action+"?board_id="+board+"&expected_account_id="+actor,
+    {method:"POST",headers:{origin,"x-run-id":id,"x-portable-consent":ticket},
+     body:JSON.stringify({language:"python",code:'portable_pipeline("demo")'})}),db,actor);
+   process.env.DIM0_269_RESTRICTED_ANALYZER="1";
+   for(const action of ["authorize","run"])assert.equal((await invoke(viewer,action,randomUUID())).status,403);
+   for(const actor of [owner,editor,viewer]){
+    if(actor===viewer)delete process.env.DIM0_269_RESTRICTED_ANALYZER;
+    const id=randomUUID();
+    const response=await invoke(actor,"authorize",id);
+    assert.equal(response.status,200);
+    const {ticket}=await response.json();
+    assert.ok(ticket);
+    assert.equal((await invoke(actor,"run",id)).status,403);
+    if(actor===owner)continue;
+    const member=await db.one(app.boardMembers.where({boardId:board,userId:actor}));
+    await db.delete(app.boardMembers,member.id).wait({tier:"global"});
+    assert.equal((await invoke(actor,"run",id,ticket)).status,403);
+    assert.equal((await invoke(actor,"authorize",randomUUID())).status,403);
+   }
+   for(const action of ["authorize","run"])assert.equal((await invoke(outsider,action,randomUUID())).status,403);
+   assert.equal(log.mock.calls.filter(call=>call.arguments[0]==="PORTABLE_MAC_EXECUTOR_DISPATCH").length,0);
+   for(const table of [app.portableAnalyzerRuns,app.portableAnalyzerArtifacts,app.portableAnalyzerChunks]){
+    assert.equal((await db.all(table.where({boardId:board}))).length,0);
+   }
+  } finally {
+   for(const [key,value] of previous)if(value===undefined)delete process.env[key];else process.env[key]=value;
+   await server.close();
+   await rm(path,{recursive:true,force:true});
+  }
+ });
+}
+
+if (!["publish","read"].includes(process.argv[2])) {
+ test("restricted analyzer keeps Viewer downloads but rechecks authority at commit",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"dim0-analyzer-candidate-"));
+  const server=await open(path),db=server.db;
+  const board=randomUUID(),owner=randomUUID(),editor=randomUUID(),viewer=randomUUID(),outsider=randomUUID();
+  const store=createPrototypeAnalyzerStore(db,board,"editor");
+  try{
+   await db.insert(app.boards,{title:"Restricted fixture",ownerId:owner},{id:board}).wait({tier:"global"});
+   for(const [userId,role] of [[editor,"editor"],[viewer,"viewer"]])
+    await db.insert(app.boardMembers,{boardId:board,userId,role}).wait({tier:"global"});
+   const files=names.map(name=>{const bytes=Buffer.from(name);return {name,bytes,sha256:hash(bytes)}});
+   const request={requestId:randomUUID(),executionId:randomUUID(),mode:"demo",analyzerVersion:"0.1",
+    analyzerSha256:"a".repeat(64),sourceCommit:"b".repeat(40),files};
+   for(const actorId of [viewer,outsider])
+    await assert.rejects(()=>store.publish({...request,actorId}),CanvasPermissionDenied);
+   const completed=[];
+   for(const actorId of [owner,editor]){
+    const input={...request,actorId,executionId:randomUUID()};
+    const result=await store.publish(input);
+    assert.deepEqual(await store.publish(input),result);
+    completed.push(result);
+    for(const file of files){
+     const download=await store.download(viewer,result.runId,file.name);
+     assert.deepEqual(Buffer.from(await download.arrayBuffer()),file.bytes);
+    }
+   }
+   const member=await db.one(app.boardMembers.where({boardId:board,userId:editor}));
+   await db.delete(app.boardMembers,member.id).wait({tier:"global"});
+   await assert.rejects(()=>store.publish({...request,actorId:editor,requestId:randomUUID()}),CanvasPermissionDenied);
+   await assert.rejects(()=>store.download(editor,completed[1].runId,names[0]),CanvasPermissionDenied);
+   assert.equal((await db.all(app.portableAnalyzerRuns.where({boardId:board}))).length,2);
+   assert.equal((await db.all(app.portableAnalyzerArtifacts.where({boardId:board}))).length,6);
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
+ });
+}
+
+if (!["publish","read"].includes(process.argv[2])) {
+ for(const order of ["revoke-first","commit-first"]){
+  test("restricted analyzer publication order: "+order,{timeout:120000},async()=>{
+   const path=await mkdtemp(join(tmpdir(),"dim0-publication-order-"));
+   let server=await open(path);
+   const board=randomUUID(),owner=randomUUID(),editor=randomUUID(),viewer=randomUUID();
+   const files=names.map(name=>{const bytes=Buffer.from("report "+name);return {name,bytes,sha256:hash(bytes)}});
+   const request={actorId:editor,requestId:randomUUID(),executionId:randomUUID(),mode:"demo",
+    analyzerVersion:"0.1",analyzerSha256:"a".repeat(64),sourceCommit:"b".repeat(40),files};
+   const reached=Promise.withResolvers(),release=Promise.withResolvers();
+   const barrier=async()=>{reached.resolve();await release.promise};
+   try{
+    const db=server.db;
+    await db.insert(app.boards,{title:"Controlled publication",ownerId:owner},{id:board}).wait({tier:"global"});
+    for(const [userId,role] of [[editor,"editor"],[viewer,"viewer"]])
+     await db.insert(app.boardMembers,{boardId:board,userId,role}).wait({tier:"global"});
+    const member=await db.one(app.boardMembers.where({boardId:board,userId:editor}));
+    // Schedule the real Jazz transaction on either side of revocation.
+    // In the commit-first case pause after acknowledgement, before readback.
+    const scheduled={
+     one:q=>db.one(q),
+     async serializableTransaction(fn){
+      if(order==="revoke-first")await barrier();
+      const tx=await db.serializableTransaction(fn);
+      return {value:tx.value,async wait(opts){
+       await tx.wait(opts);
+       if(order==="commit-first")await barrier();
+      }};
+     }
+    };
+    const pending=createPrototypeAnalyzerStore(scheduled,board,"editor").publish(request);
+    await Promise.race([reached.promise,pending.then(()=>assert.fail("missing publication barrier"))]);
+    await db.delete(app.boardMembers,member.id).wait({tier:"global"});
+    release.resolve();
+    await assert.rejects(pending,CanvasPermissionDenied);
+    await server.close();server=await open(path);
+    const current=server.db,store=createPrototypeAnalyzerStore(current,board,"editor");
+    const inventory=async()=>Promise.all([app.portableAnalyzerRuns,app.portableAnalyzerArtifacts,app.portableAnalyzerChunks]
+     .map(t=>current.all(t.where({boardId:board}))));
+    const before=await inventory();
+    assert.deepEqual(before.map(rows=>rows.length),order==="commit-first"?[1,3,3]:[0,0,0]);
+    await assert.rejects(()=>store.publish(request),CanvasPermissionDenied);
+    await assert.rejects(()=>store.findCompleted(editor,request.requestId,request),CanvasPermissionDenied);
+    if(order==="commit-first"){
+     const run=before[0][0];
+     assert.equal(run.actorId,editor);assert.equal(run.requestId,request.requestId);
+     assert.equal(run.executionId,request.executionId);
+     for(const file of files){
+      await assert.rejects(()=>store.download(editor,run.id,file.name),CanvasPermissionDenied);
+      const response=await store.download(viewer,run.id,file.name);
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()),file.bytes);
+     }
+    }
+    assert.deepEqual(await inventory(),before);
+   }finally{release.resolve();await server.close();await rm(path,{recursive:true,force:true})}
+  });
+ }
 }

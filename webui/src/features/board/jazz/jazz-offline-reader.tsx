@@ -14,7 +14,7 @@ import { eligibleOfflineSheetMarkdown,offlineSheetPages } from "./jazz-offline-s
 import { offlineLayer, offlineNodeKind, offlineNodeTitle } from "./jazz-offline-access"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import { offlineAssetDataUrl, offlineAssetIdFromUrl, offlineImageUrls, type ReplicaScope } from "./jazz-offline-replica"
-import { eligibleOfflineMarkdown, offlineGeometryParent, eligibleOfflinePosition, eligibleOfflineSize, readOfflineNotePosition, readOfflineNoteSize, listOfflineMarkdown, replayOfflineMarkdown, saveOfflineMarkdown, saveOfflinePosition, saveOfflineSize, eligibleOfflineTitle, offlineSavedText, validOfflineTitle, saveOfflineTitle, validOfflineTitleBody, saveOfflineTitleBody } from "./jazz-offline-markdown"
+import { eligibleOfflineMarkdown, readOfflineNoteBody, offlineGeometryParent, eligibleOfflinePosition, eligibleOfflineSize, readOfflineNotePosition, readOfflineNoteSize, listOfflineMarkdown, replayOfflineMarkdown, saveOfflineMarkdown, saveOfflinePosition, saveOfflineSize, eligibleOfflineTitle, offlineSavedText, validOfflineTitle, saveOfflineTitle, validOfflineTitleBody, saveOfflineTitleBody } from "./jazz-offline-markdown"
 
 import { useDownloadedBoards } from "./use-downloaded-boards"
 import { OfflineConflictControls } from "./jazz-offline-conflict-controls"
@@ -145,6 +145,10 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
   const offlineWritable=!online&&entries!==null&&record.snapshot.public_read!==true&&["owner","member"].includes(record.snapshot.role??"")
   const effective=offlineSavedText(entity,noteEntries)
   const body=effective.body
+  // Paired drafts already appear in the card summary. Keep its downloaded
+  // version available for comparison without changing the editable values.
+  const pairedPreview=noteEntries.some(row=>"label_markdown" in row.patch&&"content_markdown" in row.patch)
+  const downloadedBody=readOfflineNoteBody(entity.payload)
   const bodyMixedEligible=eligibleOfflineTitle(entity)&&eligibleOfflinePosition(entity,record.snapshot)&&(!sizeEntry||eligibleOfflineSize(entity,record.snapshot))
   const sheetPage=eligibleOfflineSheetMarkdown(entity,record.snapshot)
   const markdownEligible=eligibleOfflineMarkdown(entity)||sheetPage
@@ -190,7 +194,10 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved}:{entit
     finally{setSaving(false)}
   }
   return <>
-    <p className="whitespace-pre-wrap select-text">{body}</p>
+    {pairedPreview ? downloadedBody!==body&&<>
+      <p>{t("Downloaded body")}</p>
+      <p className="whitespace-pre-wrap select-text">{downloadedBody}</p>
+    </> : <p className="whitespace-pre-wrap select-text">{body}</p>}
     {position&&<p>{t("Downloaded position:")} <span>{position.x}, {position.y}</span></p>}
     {size&&<p>{t("Downloaded size:")} <span>{size.width}, {size.height}</span></p>}
     {entry&&<p role="status">{t(hasConflict?"Draft needs attention":"Pending sync")}</p>}
@@ -318,7 +325,8 @@ function OfflineLayerView({record,scope,rootId}:{record:JazzBoardReplicaRecord;s
         const id=String(node.id),title=offlineNodeTitle(node)
         const textEntries=(entries??[]).filter(row=>row.entityId===id).sort((a,b)=>a.expectedVersion-b.expectedVersion)
         const titleEntry=[...textEntries].reverse().find(row=>"label_markdown" in row.patch)
-        const bodyEntry=[...textEntries].reverse().find(row=>"content_markdown" in row.patch&&"label_markdown" in row.patch)
+        const bodyEntry=textEntries.some(row=>"content_markdown" in row.patch&&"label_markdown" in row.patch)
+          ? [...textEntries].reverse().find(row=>"content_markdown" in row.patch) : undefined
         return <article key={id} data-entity-id={id} className="rounded-lg border bg-card p-3 break-words">
           {offlineNodeKind(node)==="folder"?
             <Link to="/offline/$id" params={{id:record.boardId}} search={{root_id:id}} className="font-medium underline" aria-label={t("Open folder")+" "+title}>{title}</Link>:

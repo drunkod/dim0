@@ -65,6 +65,7 @@ export const NodeSurfaceHost = memo(function NodeSurfaceHost({ hydrationReady = 
         />
       ) : activeNodeSurface.kind === "code-sandbox" ? (
         <CodeSandboxPanel
+          jazzMode={jazzMode}
           nodeId={activeNodeSurface.nodeId}
           onClose={closeNodeSurface}
         />

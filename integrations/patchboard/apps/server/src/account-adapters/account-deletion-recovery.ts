@@ -18,12 +18,15 @@ export type IdentityDeletionPort={
 export function installDeletionFinalizationLedger(sql:DatabaseSync){
   sql.exec("CREATE TABLE IF NOT EXISTS patchboard_account_deletion_finalized(subject_id TEXT PRIMARY KEY,account_id TEXT NOT NULL UNIQUE,request_id TEXT NOT NULL,completed_at_ms INTEGER NOT NULL)");
 }
+/** Recheck Jazz blockers after provider eligibility and before fencing the session. */
 export async function beginPreparedAccountDeletion(db:Db,sql:DatabaseSync,identity:{subjectId:string;accountId:string;sessionId:string;requestId:string},port:IdentityDeletionPort){
   const proof=trustedDeletionProof(sql,identity.subjectId,identity.accountId,identity.sessionId,identity.requestId);
   if(!proof)throw Error("DELETION_REAUTH_REQUIRED");
   const inventory=await readAccountDeletionPreflight(db,identity.accountId);
   if(inventory.blockers.length)throw new AccountDeletionBlocked(inventory.blockers);
   await port.assertEligible(identity.subjectId);
+  const latest=await readAccountDeletionPreflight(db,identity.accountId);
+  if(latest.blockers.length)throw new AccountDeletionBlocked(latest.blockers);
   const current=trustedDeletionProof(sql,identity.subjectId,identity.accountId,identity.sessionId,identity.requestId);
   if(!current)throw Error("DELETION_REAUTH_REQUIRED");
   return beginAccountDeletionAdmission(sql,current,{expectedAccountId:identity.accountId,requestId:identity.requestId,confirmation:"DELETE_ACCOUNT"});

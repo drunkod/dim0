@@ -33,6 +33,7 @@ const EMPTY_CODE_EXECUTION_RESULT: CodeExecutionResult = {
 
 
 export type CodeSandboxPanelProps = {
+  jazzMode: boolean
   nodeId: string
   onClose: () => void
 }
@@ -50,6 +51,7 @@ const PANEL_CLASS =
  */
 export const CodeSandboxPanel = memo(function CodeSandboxPanel({
   nodeId,
+  jazzMode,
   onClose,
 }: CodeSandboxPanelProps) {
   const store = useCanvasStore()
@@ -58,7 +60,8 @@ export const CodeSandboxPanel = memo(function CodeSandboxPanel({
   const boardId = useBoardAppStore((s) => s.boardId)
 
   const language = data.properties?.programmingLanguage?.text || DEFAULT_CODE_LANGUAGE
-  const runnable = isRunnable(language)
+  // Saved Jazz revisions have no execution endpoint. Never PATCH them via the legacy API.
+  const runnable = !jazzMode && isRunnable(language)
 
   const [codeDraft, setCodeDraft] = useState(node?.content ?? "")
   const [isExecuting, setIsExecuting] = useState(false)
@@ -274,7 +277,7 @@ export const CodeSandboxPanel = memo(function CodeSandboxPanel({
             </>
           ) : (
             <span className="text-xs text-muted-foreground">
-              Run not supported
+              {jazzMode && isRunnable(language) ? "Execution unavailable for saved Jazz notes (RUNTIME_UNAVAILABLE)" : "Run not supported"}
             </span>
           )}
           <Button

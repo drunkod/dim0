@@ -1,5 +1,7 @@
 import { useCopy } from "@/i18n"
-import { useCallback } from "react"
+import { useCallback, useMemo } from "react"
+import { nodeAABB } from "@canvas-harness/core"
+import { compactZoom, overviewMarkers } from "./overview-markers"
 import {
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
@@ -79,6 +81,13 @@ export function HarnessViewportControls({ fit, limited }: { fit: () => void; lim
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === "dark"
 
+  const compact = !!camera && camera.z < compactZoom
+  const items = useMemo(() => compact ? nodes.map(node => {
+    const data = node.data as { label?: { markdown?: string }; content?: { markdown?: string } } | undefined
+    const title = data?.label?.markdown?.trim() || node.type
+    return { id: node.id, hidden: node.hidden, title, bounds: nodeAABB(node) }
+  }) : [], [compact, nodes])
+  const marks = camera && compact ? overviewMarkers(items, camera) : []
   const zoomPercent = Math.round((camera?.z ?? 1) * 100)
   const handleResetZoom = useCallback(
     () => store.setCamera({ z: 1 }),
@@ -103,17 +112,32 @@ export function HarnessViewportControls({ fit, limited }: { fit: () => void; lim
   )
 
   return (
+    <>
+    {marks.length > 0 && (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-40 overflow-hidden select-none">
+        {marks.map(mark => (
+          <span key={mark.id} data-overview-marker={mark.id}
+            className="absolute grid h-5 min-w-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-foreground px-1 text-[11px] font-semibold tabular-nums text-background shadow-sm ring-1 ring-background"
+            style={{ left: mark.x, top: mark.y }}>
+            {mark.number}
+            {mark.y !== mark.top && <span className="absolute left-1/2 w-px bg-foreground"
+              style={{ top: mark.y > mark.top ? 10 + mark.top - mark.y : 20, height: Math.abs(mark.top - mark.y) - 10 }} />}
+          </span>
+        ))}
+      </div>
+    )}
     <div data-fit-edge="bottom" className="absolute bottom-3 left-3 z-50">
       {limited && <span role="status">{t("Overview reached minimum zoom")}</span>}
-      {camera && camera.z < 0.35 && (
+      {marks.length > 0 && (
         <details className="relative w-max bg-background text-sm">
           <summary>{t("Board contents")}</summary>
           <ul className="absolute bottom-full max-h-48 w-52 overflow-auto bg-background p-2">
-            {nodes.filter(node => !node.hidden).map(node => {
-              const data = node.data as { label?: { markdown?: string } } | undefined
-              const title = data?.label?.markdown || node.type
-              return <li key={node.id} title={title} className="truncate">{title}</li>
-            })}
+            {marks.map(mark => (
+              <li key={mark.id} data-overview-entry={mark.id} title={mark.title} className="flex items-center gap-2 py-0.5">
+                <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-foreground px-1 text-[11px] font-semibold tabular-nums text-background">{mark.number}</span>
+                <span className="truncate">{mark.title}</span>
+              </li>
+            ))}
           </ul>
         </details>
       )}
@@ -263,5 +287,6 @@ export function HarnessViewportControls({ fit, limited }: { fit: () => void; lim
         </Popover>
       </div>
     </div>
+    </>
   )
 }
