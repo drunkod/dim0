@@ -203,3 +203,62 @@ if (!["publish","read"].includes(process.argv[2])) {
   }finally{await server.close();await rm(path,{recursive:true,force:true})}
  });
 }
+
+if (!["publish","read"].includes(process.argv[2])) {
+ for(const order of ["revoke-first","commit-first"]){
+  test("restricted analyzer publication order: "+order,{timeout:120000},async()=>{
+   const path=await mkdtemp(join(tmpdir(),"dim0-publication-order-"));
+   let server=await open(path);
+   const board=randomUUID(),owner=randomUUID(),editor=randomUUID(),viewer=randomUUID();
+   const files=names.map(name=>{const bytes=Buffer.from("report "+name);return {name,bytes,sha256:hash(bytes)}});
+   const request={actorId:editor,requestId:randomUUID(),executionId:randomUUID(),mode:"demo",
+    analyzerVersion:"0.1",analyzerSha256:"a".repeat(64),sourceCommit:"b".repeat(40),files};
+   const reached=Promise.withResolvers(),release=Promise.withResolvers();
+   const barrier=async()=>{reached.resolve();await release.promise};
+   try{
+    const db=server.db;
+    await db.insert(app.boards,{title:"Controlled publication",ownerId:owner},{id:board}).wait({tier:"global"});
+    for(const [userId,role] of [[editor,"editor"],[viewer,"viewer"]])
+     await db.insert(app.boardMembers,{boardId:board,userId,role}).wait({tier:"global"});
+    const member=await db.one(app.boardMembers.where({boardId:board,userId:editor}));
+    // Schedule the real Jazz transaction on either side of revocation.
+    // In the commit-first case pause after acknowledgement, before readback.
+    const scheduled={
+     one:q=>db.one(q),
+     async serializableTransaction(fn){
+      if(order==="revoke-first")await barrier();
+      const tx=await db.serializableTransaction(fn);
+      return {value:tx.value,async wait(opts){
+       await tx.wait(opts);
+       if(order==="commit-first")await barrier();
+      }};
+     }
+    };
+    const pending=createPrototypeAnalyzerStore(scheduled,board,"editor").publish(request);
+    await Promise.race([reached.promise,pending.then(()=>assert.fail("missing publication barrier"))]);
+    await db.delete(app.boardMembers,member.id).wait({tier:"global"});
+    release.resolve();
+    await assert.rejects(pending,CanvasPermissionDenied);
+    await server.close();server=await open(path);
+    const current=server.db,store=createPrototypeAnalyzerStore(current,board,"editor");
+    const inventory=async()=>Promise.all([app.portableAnalyzerRuns,app.portableAnalyzerArtifacts,app.portableAnalyzerChunks]
+     .map(t=>current.all(t.where({boardId:board}))));
+    const before=await inventory();
+    assert.deepEqual(before.map(rows=>rows.length),order==="commit-first"?[1,3,3]:[0,0,0]);
+    await assert.rejects(()=>store.publish(request),CanvasPermissionDenied);
+    await assert.rejects(()=>store.findCompleted(editor,request.requestId,request),CanvasPermissionDenied);
+    if(order==="commit-first"){
+     const run=before[0][0];
+     assert.equal(run.actorId,editor);assert.equal(run.requestId,request.requestId);
+     assert.equal(run.executionId,request.executionId);
+     for(const file of files){
+      await assert.rejects(()=>store.download(editor,run.id,file.name),CanvasPermissionDenied);
+      const response=await store.download(viewer,run.id,file.name);
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()),file.bytes);
+     }
+    }
+    assert.deepEqual(await inventory(),before);
+   }finally{release.resolve();await server.close();await rm(path,{recursive:true,force:true})}
+  });
+ }
+}
