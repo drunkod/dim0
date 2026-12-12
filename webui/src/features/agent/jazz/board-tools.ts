@@ -359,7 +359,17 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
         const patch = mini_app_source !== undefined ? {mini_app_source} : applet_source !== undefined ? {applet_source}
           : title !== undefined && markdown !== undefined ? {label_markdown:title,content_markdown:markdown}
           : title !== undefined ? {label_markdown:title} : {content_markdown:markdown!}
-        return sheet_ancestry===undefined?patchJazzCanvasMarkdown(boardId, entity_id, expected_version, request_id,patch):patchJazzCanvasMarkdown(boardId,entity_id,expected_version,request_id,patch,undefined,sheet_ancestry)
+        try {
+          return await (sheet_ancestry===undefined?patchJazzCanvasMarkdown(boardId, entity_id, expected_version, request_id,patch):patchJazzCanvasMarkdown(boardId,entity_id,expected_version,request_id,patch,undefined,sheet_ancestry))
+        } catch (error) {
+          // Keep the established REST wire and offline recovery provenance.
+          // Only the ordinary title/body stale rejection is this parity slice.
+          if (applet_source===undefined && mini_app_source===undefined && sheet_ancestry===undefined &&
+              error instanceof JazzCanvasApiError && error.status===409 && error.operation==="patch" &&
+              error.code==="Canvas version conflict")
+            return {error:"VERSION_CONFLICT"}
+          throw error
+        }
       },
     }),
     defineTool({
