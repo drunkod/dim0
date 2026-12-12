@@ -191,7 +191,7 @@ async function executePrivateMcp(
   // board:read OAuth scope. It never creates an OAuth or board membership.
   if(typedRecordQaEnabled() && canRead())mcpServer.registerTool(
     "read_typed_view",{
-      description:"QA only: server-filtered saved typed view. Requires live board:read OAuth grant AND separate revocable view share.",
+      description:"Read a server-filtered page of a saved table view when enabled. Requires a current board:read OAuth grant and a separate revocable view share.",
       annotations:{readOnlyHint:true},
       inputSchema:z.object({
         board_id:boardId,dataset_id:boardId,view_id:boardId,
@@ -235,7 +235,7 @@ async function executePrivateMcp(
   if(tableCreateConsented()&&admitted("board:write")&&admitted("table:create")&&
     (await db.one(app.boards.where({id:grant.boardId})))?.ownerId===actorId)
     mcpServer.registerTool("call-api-write",{
-      description:"Allowlisted dataset.create.v1. Create one primary-text table and default grid. Requires explicit table:create and board:write consent and current Owner. Stable request_id replays original IDs.",
+      description:"Create one table with a primary text field and a default grid (dataset.create.v1). Only the current board Owner can use this operation. It requires explicit consent for table:create and board:write. Retry the same request_id to retrieve the original IDs.",
       annotations:{readOnlyHint:false,destructiveHint:false},
       inputSchema:z.object({
         operation:z.literal("dataset.create.v1"),
@@ -656,7 +656,7 @@ async function executePrivateMcp(
   // QA only; the native persistent Data route is unchanged. Current Owner
   // is enforced inside addTextRow, not inferred from OAuth consent.
   if(typedRecordQaEnabled()&&canWrite())mcpServer.registerTool("add_text_row",{
-    description:"QA only: add one primary-text row to an existing single-text table as current Owner. Stable request_id replays the original record and receipt. Supply the current schema_version and field_id.",
+    description:"Add one row to an existing single-text-field table when enabled. Requires board:write and current board ownership. Supply the current schema_version and field_id. Retry the same request_id to retrieve the original record and receipt.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:z.object({board_id:boardId,dataset_id:boardId,field_id:boardId,
       schema_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
@@ -686,7 +686,7 @@ async function executePrivateMcp(
   // versioned consent and full relational policy are separately approved.
   if(typedRecordQaEnabled() && canWrite())mcpServer.registerTool(
     "patch_typed_record",{
-      description:"QA only: CAS patch one writable typed text field; computed cells derive server-side. Operation receipt is independent of canvas.",
+      description:"Update one writable text field when enabled. Requires board:write and current Editor or Owner access. Supply schema_version and expected_version. The server derives computed cells and tracks the receipt separately from canvas changes.",
       annotations:{readOnlyHint:false,destructiveHint:false},
       inputSchema:z.object({
         board_id:boardId,dataset_id:boardId,record_id:boardId,
