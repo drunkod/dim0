@@ -47,6 +47,8 @@ import { runAgent } from "../engine/agent-loop"
 import type { ChatMessage } from "../types/chat"
 import { buildJazzTurnContext } from "./jazz-turn-context"
 import { jazzChatKey, jazzChatScope, jazzMessage, withJazzToolResult, type JazzChatScope } from "./jazz-chat-history"
+import { confirmJazzSearch } from "./jazz-search-trust"
+import { JazzSearchTrustSetting } from "./jazz-search-trust-setting"
 import { jazzBoardTools } from "./board-tools"
 import { memoryTools } from "../engine/tools"
 import { createJazzMemoryRepo, buildJazzMemoryBlock } from "./jazz-memory"
@@ -523,7 +525,17 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       let answer = ""
       let toolArgs: unknown = {}
       await verifyAccount()
-      for await (const event of runAgent({ llm, tools, ctx: { store, boardId, rootId: scope.rootId, memory, confirmTool: async request=>{if(!portableBoard)return resolveConfirmDecision(request.name,name=>name==="code_interpreter"&&codeSettings.autoAllow,()=>useToolConfirm.getState().request(request));if(request.name!=="code_interpreter"||!serviceTurn)return "deny";const decision=await useToolConfirm.getState().request(request);if(decision!=="once")return "deny";await verifyAccount();portableConsent=await authorizePortableRun(conversation,serviceTurn,request.args);return "once"} },
+      for await (const event of runAgent({ llm, tools, ctx: { store, boardId, rootId: scope.rootId, memory, confirmTool: async request=>{
+        if (!portableBoard) {
+          if (request.name === "web_search") {
+            await verifyAccount()
+            if (useToolConfirm.getState().pending) return "deny"
+          }
+          return confirmJazzSearch(request.name, jazzModelStorageKey(conversation), webSettings.engine, currentWebCaps.search,
+            () => resolveConfirmDecision(request.name, name => name === "code_interpreter" && codeSettings.autoAllow,
+              () => useToolConfirm.getState().request(request)))
+        }
+        if(request.name!=="code_interpreter"||!serviceTurn)return "deny";const decision=await useToolConfirm.getState().request(request);if(decision!=="once")return "deny";await verifyAccount();portableConsent=await authorizePortableRun(conversation,serviceTurn,request.args);return "once"} },
         history: turnContext.history, userMessage: turnContext.userMessage + (viewportImages?.length
           ? "\n\n<board_screenshot>The attached image is a screenshot of the user's current board — read-only context showing what they've drawn or arranged. It is NOT a task to reproduce or redraw; use it to understand and answer.</board_screenshot>"
           : ""), ...(viewportImages?.length ? { images:viewportImages } : {}), maxTurns: 8,
@@ -956,7 +968,6 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
               <p className="text-sm text-muted-foreground">{t("Board tools and document search use your current Jazz permissions.")}</p>
               <p className="text-xs text-muted-foreground">{t("Model preferences stay on this device. Keys are remembered only when you choose to remember them.")}</p></>}
             {settingsSection==="search"&&<><h2 className="font-semibold">{t("Web search")}</h2>
-              <p className="text-sm text-muted-foreground">{t("Web requests require your confirmation before sending data to the selected provider.")}</p>
               <label className="grid gap-1">{t("Search provider")}
                 <select aria-label={t("Search provider")} disabled={!historyReady||pending} className="rounded-lg border border-border bg-background px-2.5 py-2"
                   value={webSettings.engine??""} onChange={e=>updateWebSettings({...webSettings,engine:e.target.value||null})}>
@@ -966,6 +977,8 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
                     <option value={webSettings.engine} disabled>{webSettings.engine} ({t("Unavailable")})</option>}
                 </select>
               </label>
+              {!portableBoard && role && modelScopeKey && <JazzSearchTrustSetting accountKey={modelScopeKey}
+                engine={webSettings.engine} admitted={webCaps.search} />}
               <label className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady||pending||!webCaps.fetch}
                 checked={webSettings.fetchEnabled&&webCaps.fetch} onChange={e=>updateWebSettings({...webSettings,fetchEnabled:e.target.checked})}/>{t("Enable URL fetch")}</label>
               {!webCaps.fetch&&<p className="text-sm text-muted-foreground">{t("URL fetch provider is not configured.")}</p>}

@@ -1,5 +1,6 @@
 /** Jazz adapters for explicitly configured web services. */
 import { z } from "zod"
+import { setJazzSearchTrust } from "./jazz-search-trust"
 import { defineTool, type Tool, type ToolContext } from "../engine/types"
 import type { SearchClient, FetchClient, SearchResult } from "../engine/services/clients"
 import { makeWebSearchTool, managedSearchClient } from "../engine/web-search"
@@ -35,6 +36,7 @@ export function loadJazzWebSettings(accountKey:string):JazzWebSettings {
   }catch{return emptyJazzWebSettings()}
 }
 export function saveJazzWebSettings(accountKey:string,settings:JazzWebSettings):void {
+  if (loadJazzWebSettings(accountKey).engine !== settings.engine) setJazzSearchTrust(accountKey, null, false)
   try{localStorage.setItem(accountKey+":web",JSON.stringify(settings))}catch{/* optional device preference */}
 }
 type SearchResponse = { answer: string; results: SearchResult[] }

@@ -55,7 +55,7 @@ export type GlobalTurnOptions={
   webSettings?:JazzWebSettings
   codeSettings?:JazzCodeSettings
   verify?:()=>Promise<void>
-  confirmTool?:ToolContext["confirmTool"]
+  confirmTool?:(request: Parameters<NonNullable<ToolContext["confirmTool"]>>[0], admitted?: readonly string[]) => ReturnType<NonNullable<ToolContext["confirmTool"]>>
   submissionId?:string
   serviceTurn?:JazzServiceTurnContext
 }
@@ -126,7 +126,11 @@ export async function runGlobalTurn(scope: JazzChatScope,threadId:string,questio
     }}:{})
   }
   let answer="",args:unknown={},lastPaint=0
-  for await(const event of runAgent({llm:guardedLlm,tools,ctx:{store:createBoardStore(),confirmTool:options.confirmTool},system:messages[0].content,history:messages.slice(1,-1),userMessage:messages.at(-1)!.content,maxTurns:8})){
+  // Use the capabilities for this turn, even when settings were never opened.
+  const ask = options.confirmTool
+  const confirmTool: ToolContext["confirmTool"] = ask && (request =>
+    request.name === "web_search" ? ask(request, caps?.search ?? []) : ask(request))
+  for await(const event of runAgent({llm:guardedLlm,tools,ctx:{store:createBoardStore(),confirmTool},system:messages[0].content,history:messages.slice(1,-1),userMessage:messages.at(-1)!.content,maxTurns:8})){
     if(event.type==="assistant_text"){
       answer=event.text
       // Coalesce streaming paints; never display a chunk without rechecking the
