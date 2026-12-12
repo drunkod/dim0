@@ -80,7 +80,7 @@ export async function runJazzAnswerTransform(input:{
   const origin=beneathBorderOrigin(store)
   if(kind==="Notify"){
     const note=await writeJazzNote(boardId,{...origin,id:crypto.randomUUID(),parent_id:rootId,note_type:"sheet",
-      title:answer.trim().split("\n")[0].replace(/^#+\s*/,"").slice(0,120),markdown:answer})
+      title:answer.trim().split("\n")[0].replace(/^#+\s*/,"").slice(0,120),markdown:answer},expectedAccountId)
     onCreated(note.id)
     return {status:"created"}
   }
