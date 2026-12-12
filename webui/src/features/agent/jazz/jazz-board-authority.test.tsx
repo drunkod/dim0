@@ -9,7 +9,7 @@ import {discoverJazzWebCapabilities} from "./jazz-web-services"
 import {createLocalStores,getLocalStores} from "@/features/local-stores"
 import {IndexedDbEngine} from "@/features/board/persist/local/indexeddb-engine"
 import {IDBFactory} from "fake-indexeddb"
-import {jazzChatKey,jazzMessage} from "./jazz-chat-history"
+import {jazzChatKey,jazzMessage,withJazzToolResult} from "./jazz-chat-history"
 import {listPendingJazzCommands,type JazzThreadCommand} from "./jazz-thread-command-journal"
 import type {ChatMessage} from "../types/chat"
 import type {LlmTurn} from "../engine/types"
@@ -18,7 +18,7 @@ import {type StorageEngine} from "@/features/board/persist/local/engine"
 const fixtures=vi.hoisted(()=>({
   identity:{id:"123e4567-e89b-42d3-a456-426614174001",accountId:"123e4567-e89b-42d3-a456-426614174002",name:"Fixture"},
   boardId:"123e4567-e89b-42d3-a456-426614174003",model:{provider:"openai",models:{openai:"fixture-model"},keys:{openai:"fixture-key"},rememberKey:false,visionEnabled:false},
-  store:{subscribe:()=>()=>{},getSelection:()=>[]},
+  store:{subscribe:()=>()=>{},getSelection:()=>[],getAllNodes:()=>[]},
   caps:{auto:false,models:[]},navigate:vi.fn(),
 }))
 vi.mock("@/features/board/harness/store/board-app-store",async()=>{
@@ -135,6 +135,33 @@ async function submit(text=question){
 const picker=()=>screen.getByRole<HTMLSelectElement>("combobox",{name:"Conversation"})
 describe("Wave108 Jazz-only board conversation authority",()=>{
   afterEach(()=>{cleanup();engine?.close();vi.unstubAllEnvs();vi.unstubAllGlobals();clearAccountLocale()})
+  it("only saves a selected calculation from a restored tool trace, even without a final model answer",async()=>{
+    await prepare()
+    const service=transport(),threadId=crypto.randomUUID()
+    const trace=withJazzToolResult(jazzMessage(scope,"assistant",""),"code_interpreter",
+      {input:"private input"},{ok:true,stdout:"42\n",stderr:"private diagnostic"})
+    service.records.set(threadId,{
+      thread:{threadId,scopeKey:scope.boardId,label:"Calculation",version:2,nextOrder:1,createdAtEpochMs:1,updatedAtEpochMs:2,deleted:false},
+      messages:[{...trace,chatUid:threadId}],
+    })
+    render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
+    await ready();openDrawer()
+    fireEvent.click(screen.getByText(/^Tool results/))
+    const save=screen.getByRole<HTMLButtonElement>("button",{name:"Save as note"})
+    const writes=()=>vi.mocked(fetch).mock.calls.filter(([url])=>(typeof url==="string"?url:url instanceof URL?url.href:url.url).endsWith("/canvas/write-note"))
+    expect(writes()).toHaveLength(0)
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({id:crypto.randomUUID()},{status:201}))
+    fireEvent.click(save)
+    await waitFor(()=>expect(writes()).toHaveLength(1))
+    const [,request]=writes()[0]
+    expect(request?.method).toBe("POST")
+    expect(new Headers(request?.headers).get("x-expected-account-id")).toBe(scope.accountId)
+    if(typeof request?.body!=="string") throw new Error("Expected a JSON note body")
+    expect(JSON.parse(request.body)).toEqual({board_id:scope.boardId,id:expect.any(String),parent_id:null,
+      note_type:"sheet",x:0,y:0,title:"Code interpreter",markdown:"Code interpreter\n\n`42`"})
+    expect(complete).not.toHaveBeenCalled()
+    expect(service.mutations).toEqual([])
+  })
   it("reports selected web search availability without dispatching from settings", async () => {
     await prepare()
     transport()

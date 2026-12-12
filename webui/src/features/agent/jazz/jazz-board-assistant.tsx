@@ -23,6 +23,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router"
 import { JazzBoardChatPageFrame } from "./jazz-board-chat-page"
 import { boardChatThreadFromPath } from "./jazz-board-chat-route"
 import { diagramPendingKey, hasPendingJazzDiagram, runJazzAnswerTransform, type JazzAnswerAction } from "./jazz-answer-transform"
+import { jazzCalculationNote } from "./jazz-calculation-note"
 import { AgentSettingsNavigation, type AgentSettingsSection } from "../settings/settings-navigation"
 import { describeJazzBoard, getJazzCanvasEntity } from "@/features/board/jazz/jazz-canvas-api"
 import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
@@ -92,6 +93,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const [settings, setSettings] = useState(false)
   const [dismissedMessageId, setDismissedMessageId] = useState<string | null>(null)
   const canEdit = useBoardAppStore(s => s.canEdit)
+  const folderId = useBoardAppStore(s => s.rootId)
   const activeSurface = useBoardAppStore(s => s.activeNodeSurface)
   const setChromeDialog = useBoardAppStore(s => s.setChromeDialog)
   const includeSelection=useChatStore(state=>state.enableMessageBoardContextSelection)
@@ -642,12 +644,25 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     onClick={() => { setOpen(false); setChromeDialog("document-upload") }}>
     <DocumentFileIcon className="size-4" strokeWidth={2} />
   </button>
-  // A transform may create only new objects in the selected answer's current folder.
-  async function transform(kind:JazzAnswerAction,answer:string,messageId:string,confirmation?:NonNullable<typeof diagramRecovery>){
+  /** Recheck the selected private thread and its current writable board before sharing a result. */
+  function canSaveCalculation(chatUid: string) {
+    const conversation = account.current
+    const board = useBoardAppStore.getState()
+    if (!conversation?.accountId || boardId === "global") return false
+    return !portableBoard && online && !modeBusy && !isObserving() && !selectionBusy.current &&
+      !!selectedThread && selectedThreadRef.current === selectedThread && !pendingCommands.current.has(selectedThread) &&
+      (!fullThreadRef.current || fullThreadRef.current === selectedThread) &&
+      conversation.conversationId === selectedThread && conversation.boardId === boardId && jazzChatKey(conversation) === chatUid &&
+      board.boardId === boardId && board.rootId === folderId && !board.activeNodeSurface && board.canEdit &&
+      board.boardRole === role && (role === "owner" || role === "member")
+  }
+  /** Create only new objects in the selected answer's current folder. */
+  async function transform(kind:JazzAnswerAction,answer:string,messageId:string,confirmation?:NonNullable<typeof diagramRecovery>,calculationChatUid?:string){
     const scope=useBoardAppStore.getState(), store=getCanvasStoreRef(), conversation=account.current
     const pendingKey=conversation ? diagramPendingKey(jazzChatKey(conversation),messageId,kind) : undefined
     const retry=kind!=="Notify"&&!!pendingKey&&hasPendingJazzDiagram(pendingKey)
     if(active.current||!store||!conversation||!scope.canEdit||!role||role==="viewer"||(kind!=="Notify"&&(isObserving()||(!ready&&!retry))))return
+    if(calculationChatUid!==undefined && !canSaveCalculation(calculationChatUid))return
     if(confirmation&&(confirmation.chatKey!==jazzChatKey(conversation)||confirmation.rootId!==scope.rootId)){
       setDiagramRecovery(null)
       toast.error(t("Board context changed"))
@@ -658,7 +673,8 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     const check=()=>{
       const current=useBoardAppStore.getState()
       if(!alive.current||generation.current!==turnGeneration||!account.current||jazzChatKey(account.current)!==jazzChatKey(conversation)||
-        current.boardId!==boardId||current.rootId!==scope.rootId||current.boardRole!==role||!current.canEdit)throw new Error("Board context changed")
+        current.boardId!==boardId||current.rootId!==scope.rootId||current.boardRole!==role||!current.canEdit||
+        (calculationChatUid!==undefined && !canSaveCalculation(calculationChatUid)))throw new Error("Board context changed")
     }
     const verify=async()=>{
       check()
@@ -676,6 +692,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     try{
       await verify()
       const result=await runJazzAnswerTransform({kind,answer,boardId,rootId:scope.rootId,store,verify,
+        expectedAccountId:calculationChatUid!==undefined?conversation.accountId:undefined,
         pendingKey,retargetRequestId:confirmation?.requestId,
         llm:kind==="Notify"||retry?undefined:resolveJazzModel(modelSettings,{scope:conversation,capabilities:managedCaps,verify}) ?? undefined,
         onCreated:id=>created.push(id)})
@@ -859,8 +876,19 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
             <div key={m.id} className="space-y-2 break-words">
               {!!m.properties.reasoning?.reasoning.length && <details className="text-xs">
                 <summary>{t("Tool results")} ({m.properties.reasoning.reasoning.length})</summary>
-                {m.properties.reasoning.reasoning.map(step => step.type === "tool_call" &&
-                  <pre key={step.id} className="max-h-40 overflow-auto whitespace-pre-wrap">{step.name}: {typeof step.output === "string" ? step.output : JSON.stringify(step.output)}</pre>)}
+                {m.properties.reasoning.reasoning.map(step => {
+                  if (step.type !== "tool_call") return null
+                  const note = m.role === "assistant" && !m.deletedAt && !m.streaming && !portableBoard
+                    ? jazzCalculationNote(step, t("Code interpreter")) : null
+                  return <div key={step.id}>
+                    <pre className="max-h-40 overflow-auto whitespace-pre-wrap">{step.name}: {typeof step.output === "string" ? step.output : JSON.stringify(step.output)}</pre>
+                    {note && <button type="button" className="underline disabled:opacity-40"
+                      disabled={!canSaveCalculation(m.chatUid)}
+                      onClick={() => void transform("Notify", note, m.id, undefined, m.chatUid)}>
+                      {t("Save as note")}
+                    </button>}
+                  </div>
+                })}
               </details>}
               {m.content.markdown && <MarkdownView content={m.content.markdown} />}
               <JazzTradingAttachment steps={m.properties.reasoning?.reasoning} />
