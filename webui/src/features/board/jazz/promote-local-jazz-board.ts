@@ -183,7 +183,14 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
         if(canonicalSnapshot.board_id!==boardId||canonicalSnapshot.role!=="owner"||
           stable(normalize(rows))!==stable(normalize(active.baseline)))throw new Error("The Jazz board changed independently. Local data was not switched.")
         await assertAccount(identity)
-        await stores.boards.markJazzAdopted(boardId,{actorId:identity.accountId,title:active.initial.title,expectedSeq:active.acknowledgedSeq,expectedDocuments:capture.documents,expectedTranscript:active.initial.transcript})
+        await stores.boards.markJazzAdopted(boardId, {
+          actorId: identity.accountId,
+          title: active.initial.title,
+          expectedSeq: active.acknowledgedSeq,
+          expectedContent: capture.content,
+          expectedDocuments: capture.documents,
+          expectedTranscript: active.initial.transcript,
+        })
         return {boardId,capturedSeq:active.acknowledgedSeq}
       }finally{held=false}
     })
