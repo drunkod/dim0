@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest"
+import {
+  appendMiniAppCaptionImages, fitCaptionText, miniAppCaptionPlacement, overlayMiniAppCaptions,
+} from "./mini-app-caption-export"
+
+const node = {
+  type: "mini-app", x: -40, y: 30, w: 260, h: 200, angle: 0,
+  data: { label: { markdown: "  Long caption\nВторая строка  " } },
+} as const
+
+describe("mini-app selection caption", () => {
+  it("uses the native bounded header slot and keeps the full title for SVG metadata", () => {
+    expect(miniAppCaptionPlacement(node)).toEqual({
+      x: 40, y: 38, w: 164, h: 24, cx: 90, cy: 130, angle: 0,
+      title: "Long caption\nВторая строка", text: "Long caption Вторая строка",
+    })
+  })
+
+  it("uses the existing empty-title placeholder, never the mini-app source", () => {
+    expect(miniAppCaptionPlacement({ ...node, data: {} })?.title).toBe("Untitled mini-app")
+    expect(miniAppCaptionPlacement({ ...node, data: { label: { markdown: " " } } })?.text).toBe("Untitled mini-app")
+  })
+
+  it("does not paint outside undersized cards or affect other node types", () => {
+    expect(miniAppCaptionPlacement({ ...node, w: 96 })).toBeNull()
+    expect(miniAppCaptionPlacement({ ...node, h: 27 })).toBeNull()
+    expect(miniAppCaptionPlacement({ ...node, h: 29 })?.h).toBe(21)
+    expect(miniAppCaptionPlacement({ ...node, type: "rect" })).toBeNull()
+    expect(miniAppCaptionPlacement({ ...node, x: Infinity })).toBeNull()
+  })
+
+  it("truncates using the measured width without splitting an astral code point", () => {
+    const measure = (value: string) => Array.from(value).length * 10
+    expect(fitCaptionText("Привет", 60, measure)).toBe("Привет")
+    expect(fitCaptionText("😀ABC", 20, measure)).toBe("😀…")
+    expect(fitCaptionText("ABC", 9, measure)).toBe("")
+    expect(fitCaptionText("ABC", 0, measure)).toBe("")
+  })
+
+  it("keeps an unchanged PNG blob and SVG string when no captions are present", async () => {
+    const blob = new Blob(["base"], { type: "image/png" })
+    expect(await overlayMiniAppCaptions(blob, [], 0, 0, 2)).toBe(blob)
+    expect(appendMiniAppCaptionImages("<svg/>", [], 0, 0)).toBe("<svg/>")
+  })
+
+  it("places the SVG bitmap with the original node center and escapes the full title", () => {
+    const placement = miniAppCaptionPlacement({
+      ...node, angle: Math.PI / 2, data: { label: { markdown: 'A & <B> "\u0000' } },
+    })!
+    const base = '<svg viewBox="0 0 292 232"><g><rect /></g></svg>'
+    const result = appendMiniAppCaptionImages(base, [{ placement, href: 'data:image/png;base64,abc&"' }], -56, 14)
+    expect(result).toContain('<svg viewBox="0 0 292 232"><g><rect /></g>')
+    expect(result).toContain('<g transform="translate(56 -14)">')
+    expect(result).toContain('data-mini-app-caption="true" transform="rotate(90 90 130)"')
+    expect(result).toContain('<title>A &amp; &lt;B&gt; &quot;�</title>')
+    expect(result).toContain('<image x="40" y="38" width="164" height="24" preserveAspectRatio="none"')
+    expect(result).toContain('href="data:image/png;base64,abc&amp;&quot;"')
+    expect(result.endsWith("</g></g></svg>")).toBe(true)
+  })
+})

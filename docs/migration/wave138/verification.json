@@ -1,0 +1,45 @@
+{
+  "base_revision": "e3266f4054f976414bbbbcbf5ba75716fb425767",
+  "verified": [
+    {
+      "worker": "worker-01",
+      "path": "webui/src/features/board/harness/export/mini-app-caption-export.ts",
+      "sha256": "89b50e1c60637ce95953b9204ad429edf032392358fd3f0c4248a981a0f49c26",
+      "bytes": 7087,
+      "mode": "0644",
+      "operation": "create"
+    },
+    {
+      "worker": "worker-02",
+      "path": "webui/src/features/board/harness/export/export-selection-image.ts",
+      "sha256": "aa422d3c6fc51ec8569a80789cdab671b8a116e46f7c47b17c885e234ae0297a",
+      "bytes": 21806,
+      "mode": "0644",
+      "operation": "replace"
+    },
+    {
+      "worker": "worker-03",
+      "path": "webui/src/features/board/harness/export/mini-app-caption-export.test.ts",
+      "sha256": "67fe500758f452f387de17b2e1547305968bfa8dc615d37ec8714f3412ca332c",
+      "bytes": 3158,
+      "mode": "0644",
+      "operation": "create"
+    },
+    {
+      "worker": "worker-04",
+      "path": "integrations/patchboard/apps/web/test/helpers/canvas-caption-export-proof.mjs",
+      "sha256": "912c0cbbc6d8e13a805898f3b9e4e3fe384ad29845455f23829a7016894a6a12",
+      "bytes": 16340,
+      "mode": "0644",
+      "operation": "create"
+    },
+    {
+      "worker": "worker-05",
+      "path": "integrations/patchboard/apps/web/test/native-persistent-text-catalog-proof.mjs",
+      "sha256": "3a63a9d1711b8da356ace99fd4d8822ecf4d26952b5ce9735cd857e0efa4c43c",
+      "bytes": 204813,
+      "mode": "0644",
+      "operation": "replace"
+    }
+  ]
+}
