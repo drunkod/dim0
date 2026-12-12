@@ -193,6 +193,35 @@ describe("note ↔ node round-trip", () => {
     expect(back.content).toBeUndefined()
   })
 
+  it("keeps a cleared code source empty after saving and reopening the same named note", () => {
+    const note = createDefaultNote({ boardId: BOARD_ID, nodeType: "code-sandbox" })
+    note.label = { markdown: "Revenue FY25.ts" }
+    note.content = { markdown: "// previous text\n" }
+    note.properties.programmingLanguage = { type: "text", text: "typescript" }
+    note.parentId = "folder"
+
+    const edited = { ...noteToNode(note), content: "" }
+    const saved = JSON.parse(JSON.stringify(nodeToNote(edited))) as Note
+    expect(saved.content).toEqual({ markdown: "" })
+    const reopened = noteToNode(saved)
+    expect(reopened.content).toBe("")
+    const next = nodeToNote(reopened)
+    expect(next.id).toBe(note.id)
+    expect(next.parentId).toBe(note.parentId)
+    expect(next.label).toEqual(note.label)
+    expect(next.properties.programmingLanguage).toEqual(note.properties.programmingLanguage)
+    expect(next.content).toEqual({ markdown: "" })
+  })
+
+  it("never substitutes a code title for a previously omitted source", () => {
+    const note = createDefaultNote({ boardId: BOARD_ID, nodeType: "code-sandbox" })
+    note.label = { markdown: "Draft.py" }
+    note.content = undefined
+    const node = noteToNode(note)
+    expect(node.content).toBe("")
+    expect(nodeToNote(node).label).toEqual(note.label)
+  })
+
   it("preserves label (title) separately from content (body)", () => {
     const note = createDefaultNote({ boardId: BOARD_ID, nodeType: "sheet" })
     note.label = { markdown: "Daily notes" }

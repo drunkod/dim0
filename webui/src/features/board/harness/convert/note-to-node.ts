@@ -111,16 +111,15 @@ export const noteToNode = (note: Note | Document): Node => {
     properties: rest,
   }
 
-  // Inline text on a shape lives in note.content.markdown — note.label is the
-  // title (breadcrumbs / folder name / sheet header) and rides on data.label.
-  // Older notes with text stored on label fall through to keep them visible.
-  const body = note.content?.markdown ?? note.label?.markdown ?? ""
-
   // Documents get a distinct canvas type ("document") so they hit their
   // own paint dispatch + custom view. Everything else maps by style.type.
   const canvasType = note.type === "document"
     ? "document"
     : dim0TypeToCanvas(note.style.type)
+
+  // Keep the label fallback for older shapes, but never treat a code note's
+  // filename as source when an earlier save omitted the empty body.
+  const body = note.content?.markdown ?? (canvasType === "code-sandbox" ? "" : note.label?.markdown ?? "")
 
   const baseStyle = dim0StyleToCanvas(note.style)
   if (AUTOFIT_DISABLED_TYPES.has(canvasType)) {
