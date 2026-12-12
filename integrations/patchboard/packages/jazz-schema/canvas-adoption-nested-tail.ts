@@ -570,3 +570,45 @@ export function linkedAdoptionTailIds(initial:readonly Entry[],previous:readonly
   }
   return changed
 }
+
+
+/** Compose the existing linked-graph contract with independently validated,
+ * immutable root image sidecars. No links to images, nested images, documents
+ * or additional editable participants are admitted. The server verifies the
+ * actual sidecar bytes and deterministic asset IDs separately. */
+export function linkedAdoptionWithFrozenImagesTailIds(
+  initial:readonly Entry[],previous:readonly Previous[],desired:readonly Entry[],boardId:string,
+  images:readonly {entityId:string;assetId:string}[],
+):string[]{
+  if(!images.length)return linkedAdoptionTailIds(initial,previous,desired,boardId)
+  const fail=():never=>{throw new Error("Linked image adoption requires unchanged root image sidecars and the existing linked reconciliation slice")}
+  if(images.length>16||initial.length>500||previous.length!==initial.length||desired.length!==initial.length)return fail()
+  const validIds=(rows:readonly Entry[])=>{
+    const ids=rows.map(row=>row.payload.id)
+    return ids.every((id):id is string=>typeof id==="string"&&sheetId.test(id))&&
+      new Set((ids as string[]).map(normalizedSheetId)).size===rows.length
+  }
+  if(![initial,previous,desired].every(validIds))return fail()
+  const frozenIds=new Set(images.map(image=>image.entityId))
+  if(frozenIds.size!==images.length)return fail()
+  const first=new Map(initial.map(row=>[row.payload.id,row]))
+  const base=new Map(previous.map(row=>[row.payload.id,row]))
+  const next=new Map(desired.map(row=>[row.payload.id,row]))
+  for(const image of images){
+    const original=first.get(image.entityId),old=base.get(image.entityId),updated=next.get(image.entityId)
+    if(!original||!old||!updated||old.version!==1||old.payload.version!==1||
+      stable(normalize(original.payload))!==stable(normalize(old.payload))||
+      stable(normalize(original.payload))!==stable(normalize(updated.payload)))return fail()
+    const url="/patchboard-private/api/assets?board_id="+boardId+"&asset_id="+image.assetId
+    for(const row of [original,old,updated]){
+      const p=row.payload,ref=object(object(p.properties).imageUrl)
+      if(row.kind!=="node"||p.type!=="note"||p.graphUid!==boardId||p.parentId!=null||
+        Object.hasOwn(p,"sheetParentId")||p.deletedAt!=null||style(p).type!=="image"||
+        !(style(p).groupIds===undefined||Array.isArray(style(p).groupIds)&&(style(p).groupIds as unknown[]).length===0)||
+        !validLabel(p)||ref.type!=="image"||object(ref.image).url!==url||
+        (JSON.stringify(p).match(/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/gi)??[]).length!==1)return fail()
+    }
+  }
+  const graph=<T extends Entry>(rows:readonly T[])=>rows.filter(row=>!frozenIds.has(String(row.payload.id)))
+  return linkedAdoptionTailIds(graph(initial),graph(previous),graph(desired),boardId)
+}

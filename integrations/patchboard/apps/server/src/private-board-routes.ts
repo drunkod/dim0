@@ -14,7 +14,7 @@ import {localAssistantCodeRequest,type LocalCodeServices} from "./assistant-loca
 import {assistantManagedModelRequest} from "./assistant-managed-model-route.ts";
 import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoptionImagesSchema,BoardAdoptionConflict} from "./board-adoption.ts";
 import {reconcileBoardAdoptionTail,verifyAdoptedDocumentCapture} from "./board-adoption-reconcile.ts";
-import {folderNestedAdoptionTailIds,isFolderDocumentCapture,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
+import {folderNestedAdoptionTailIds,isFolderDocumentCapture,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {deletePrivateBoard} from "./board-deletion.ts";
 import {jazzBillingRequest} from "./jazz-billing.ts";
 import {stripeTestSessionRequest} from "./stripe-test-sessions.ts";
@@ -520,8 +520,8 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
             {rootCapture=false;break;}
         }
         if(hasLinkedAdoptionCapture(command.entities)){
-          if(command.documents!==undefined||command.image!==undefined||command.images!==undefined)return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);
-          try{linkedAdoptionTailIds(command.entities,command.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),command.entities,command.boardId);}
+          if(command.documents!==undefined)return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);
+          try{linkedAdoptionWithFrozenImagesTailIds(command.entities,command.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),command.entities,command.boardId,command.images??(command.image?[command.image]:[]));}
           catch{return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);}
         }else if(hasSheetSubpageCapture(command.entities)){
           if(command.documents!==undefined||command.image!==undefined||command.images!==undefined)return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);

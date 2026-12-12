@@ -8,7 +8,7 @@ import { adoptionCommandImages, assertAdoptionSnapshotSize, jazzAdoptionPayload,
 import type { AdoptionDocument } from "../persist/local/adoption-documents"
 import {stableAdoptionTranscript,adoptionTranscriptVerification,type AdoptionTranscriptCapture} from "../persist/local/adoption-transcript"
 import { loadJazzCanvas } from "./jazz-canvas-api"
-import {folderNestedAdoptionTailIds,isFolderDocumentCapture,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionTailIds} from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
+import {folderNestedAdoptionTailIds,isFolderDocumentCapture,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds} from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
 
 type Entry = JazzAdoptionReconcileCommand["previous"][number]
 type PromotionJournal = {
@@ -64,8 +64,8 @@ export function captureEntities(content:Awaited<ReturnType<BoardPersistence["cap
   const entities=jazzAdoptionPayload(content,id,documents,images)
   const imageIds=new Set(images.map(image=>image.entityId))
   if(hasLinkedAdoptionCapture(entities)){
-    if(documents.length||images.length)throw new Error("Linked board promotion must be asset-free. Your board is still local.")
-    linkedAdoptionTailIds(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,id)
+    if(documents.length)throw new Error("Linked promotion cannot contain document sidecars. Your board is still local.")
+    linkedAdoptionWithFrozenImagesTailIds(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,id,images)
   }else if(hasSheetSubpageCapture(entities)){
     if(documents.length||images.length)throw new Error("Sheet subpage promotion must be asset-free. Your board is still local.")
     sheetSubpageAdoptionTailIds(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,id)

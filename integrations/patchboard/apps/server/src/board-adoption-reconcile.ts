@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import {assertAdoptedAssistantTranscript} from "./assistant-chat-threads.ts";
 import {adoptionTranscriptVerification} from "@patchboard/jazz-schema/adoption-transcript";
-import { folderNestedAdoptionTailIds,isFolderDocumentCapture,folderDocumentTextTailIds,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionTailIds } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
+import { folderNestedAdoptionTailIds,isFolderDocumentCapture,folderDocumentTextTailIds,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import { WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { recordNoteRevision } from "./canvas-note-revisions.ts";
@@ -67,13 +67,35 @@ async function assertCapturedDocumentRows(reader:Pick<Db,"one"|"all">,boardId:st
       throw new CanvasConflict();
   }
 }
+async function assertCapturedImageRows(tx:Pick<Db,"one"|"all">,boardId:string,initial:ReturnType<typeof prepareBoardAdoptionSnapshot>){
+  const sidecars=initial.image?[{...initial.image,...decodeCanvasAssetBase64(initial.image.base64,initial.image.mime)}]:initial.images;
+  const byAsset=new Map<string,{mime:string;sha256:string;bytes:Uint8Array}>();
+  for(const image of sidecars){
+    const priorAsset=byAsset.get(image.assetId);
+    if(priorAsset){if(priorAsset.mime!==image.mime||priorAsset.sha256!==image.sha256||Buffer.compare(Buffer.from(priorAsset.bytes),Buffer.from(image.bytes))!==0)throw new CanvasInvalid("Conflicting image sidecars share an asset ID");continue;}
+    byAsset.set(image.assetId,{mime:image.mime,sha256:image.sha256,bytes:image.bytes});
+  }
+  for(const [assetId,expected] of byAsset){
+    const asset=await tx.one(app.canvasAssets.where({id:assetId}));
+    if(!asset||asset.boardId!==boardId||asset.mime!==expected.mime||asset.sha256!==expected.sha256||asset.byteLength!==expected.bytes.byteLength)throw new CanvasConflict();
+    const chunks=(await tx.all(app.canvasAssetChunks.where({boardId,assetId}))).sort((a,b)=>a.part-b.part);
+    if(chunks.length!==asset.chunkCount||chunks.some((chunk,index)=>chunk.part!==index))throw new CanvasConflict();
+    let bytes:Buffer;
+    try{bytes=Buffer.concat(chunks.map(chunk=>{
+      const decoded=Buffer.from(chunk.data,"base64");
+      if(decoded.toString("base64")!==chunk.data)throw new Error("Invalid asset chunk");
+      return decoded;
+    }));}catch{throw new CanvasConflict();}
+    if(Buffer.compare(bytes,Buffer.from(expected.bytes))!==0)throw new CanvasConflict();
+  }
+}
 export type AdoptionTailFence={capturedSeq:number;snapshotHash:string};
 export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInput,tail?:AdoptionTailFence){
   const prepared=prepareBoardAdoptionSnapshot(input);
   const sheetCapture=hasSheetSubpageCapture(prepared.entities),linkedCapture=hasLinkedAdoptionCapture(prepared.entities);
   if(linkedCapture){
-    if(input.documents!==undefined||input.image!==undefined||input.images!==undefined)throw new CanvasInvalid("Linked board promotion must be asset-free");
-    try{linkedAdoptionTailIds(prepared.entities,prepared.entities.map(row=>({...row,version:1,payload:normalize(row.payload,1)})),prepared.entities,input.boardId);}
+    if(input.documents!==undefined)throw new CanvasInvalid("Linked promotion cannot contain document sidecars");
+    try{linkedAdoptionWithFrozenImagesTailIds(prepared.entities,prepared.entities.map(row=>({...row,version:1,payload:normalize(row.payload,1)})),prepared.entities,input.boardId,input.images??(input.image?[input.image]:[]));}
     catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid linked capture");}
   }
   if(sheetCapture){
@@ -95,6 +117,7 @@ export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInpu
       receipt.capturedSeq!==capturedSeq||receipt.fingerprint!==prepared.fingerprint||
       (sheetCapture||linkedCapture)&&(receipt.entityCount!==prepared.entities.length||board.title!==prepared.title))throw new CanvasConflict();
     await assertCapturedDocumentRows(tx,boardId,prepared.documents);
+    if(linkedCapture&&(input.image!==undefined||input.images!==undefined))await assertCapturedImageRows(tx,boardId,prepared);
     if(folderPdf||sheetCapture||linkedCapture){
       const rows=(await tx.all(app.canvasEntities.where({boardId,deleted:false}))).map(projectCanvasEntity);
       const actual=rows.map(row=>({kind:row.kind,version:row.version,payload:row.payload}));
@@ -117,7 +140,7 @@ export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInpu
       }
       if(linkedCapture){
         if(actual.length!==prepared.entities.length)throw new CanvasConflict();
-        try{linkedAdoptionTailIds(prepared.entities,actual,actual,boardId);}
+        try{linkedAdoptionWithFrozenImagesTailIds(prepared.entities,actual,actual,boardId,input.images??(input.image?[input.image]:[]));}
         catch{throw new CanvasConflict();}
       }
       if(snapshotDigest(actual)!==expectedHash)throw new CanvasConflict();
@@ -155,8 +178,8 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
   const sheetCapture=hasSheetSubpageCapture([...initial.entities,...baseline,...desired]);
   const linkedCapture=hasLinkedAdoptionCapture([...initial.entities,...baseline,...desired]);
   if(linkedCapture){
-    if(assetBearing)throw new CanvasInvalid("Linked board promotion must be asset-free");
-    try{nestedNoteIds=linkedAdoptionTailIds(initial.entities,baseline,desired,boardId);}
+    if(input.initial.documents!==undefined)throw new CanvasInvalid("Linked promotion cannot contain document sidecars");
+    try{nestedNoteIds=linkedAdoptionWithFrozenImagesTailIds(initial.entities,baseline,desired,boardId,input.initial.images??(input.initial.image?[input.initial.image]:[]));}
     catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid linked tail");}
   }else if(sheetCapture){
     if(assetBearing)throw new CanvasInvalid("Sheet subpage promotion must be asset-free");
@@ -226,26 +249,7 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
       if(initial.transcript)await assertAdoptedAssistantTranscript(tx,actorId,boardId,initial.transcript);
       if(assetBearing){
         await assertCapturedDocumentRows(tx,boardId,initial.documents);
-        const sidecars=initial.image?[{...initial.image,...decodeCanvasAssetBase64(initial.image.base64,initial.image.mime)}]:initial.images;
-        const byAsset=new Map<string,{mime:string;sha256:string;bytes:Uint8Array}>();
-        for(const image of sidecars){
-          const priorAsset=byAsset.get(image.assetId);
-          if(priorAsset){if(priorAsset.mime!==image.mime||priorAsset.sha256!==image.sha256||Buffer.compare(Buffer.from(priorAsset.bytes),Buffer.from(image.bytes))!==0)throw new CanvasInvalid("Conflicting image sidecars share an asset ID");continue;}
-          byAsset.set(image.assetId,{mime:image.mime,sha256:image.sha256,bytes:image.bytes});
-        }
-        for(const [assetId,expected] of byAsset){
-          const asset=await tx.one(app.canvasAssets.where({id:assetId}));
-          if(!asset||asset.boardId!==boardId||asset.mime!==expected.mime||asset.sha256!==expected.sha256||asset.byteLength!==expected.bytes.byteLength)throw new CanvasConflict();
-          const chunks=(await tx.all(app.canvasAssetChunks.where({boardId,assetId}))).sort((a,b)=>a.part-b.part);
-          if(chunks.length!==asset.chunkCount||chunks.some((chunk,index)=>chunk.part!==index))throw new CanvasConflict();
-          let bytes:Buffer;
-          try{bytes=Buffer.concat(chunks.map(chunk=>{
-            const decoded=Buffer.from(chunk.data,"base64");
-            if(decoded.toString("base64")!==chunk.data)throw new Error("Invalid asset chunk");
-            return decoded;
-          }));}catch{throw new CanvasConflict();}
-          if(Buffer.compare(bytes,Buffer.from(expected.bytes))!==0)throw new CanvasConflict();
-        }
+        await assertCapturedImageRows(tx,boardId,initial);
       }
       // The previous acknowledged tail must be the latest receipt, not just
       // any snapshot supplied by this caller. The initial command is immutable.

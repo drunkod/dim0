@@ -5,7 +5,7 @@ import type { NoteNodeData } from "../harness/convert/note-to-node"
 type CanvasPayload=Record<string,unknown>
 import { nodeToNote } from "../harness/convert/node-to-note"
 import { edgeToLink } from "../harness/convert/edge-to-link"
-import { folderNestedAdoptionTailIds,isFolderDocumentCapture,assertFrozenFolderDocumentCapture,folderDocumentTextTailIds,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionTailIds } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
+import { folderNestedAdoptionTailIds,isFolderDocumentCapture,assertFrozenFolderDocumentCapture,folderDocumentTextTailIds,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
 
 export type JazzAdoptionCommand = {
   boardId: string
@@ -107,8 +107,8 @@ export function validateProtectedAdoptionTail(
 ): void {
   const images = adoptionCommandImages(initial)
   if(hasLinkedAdoptionCapture([...initial.entities,...previous,...entities])){
-    if(initial.documents!==undefined||images.length)throw new Error("Linked board promotion must be asset-free")
-    linkedAdoptionTailIds(initial.entities,previous,entities,initial.boardId)
+    if(initial.documents!==undefined)throw new Error("Linked promotion cannot contain document sidecars")
+    linkedAdoptionWithFrozenImagesTailIds(initial.entities,previous,entities,initial.boardId,images)
     return
   }
   if([...initial.entities,...previous,...entities].some(row=>Object.hasOwn(row.payload,"sheetParentId"))){
@@ -272,8 +272,8 @@ export async function adoptCapturedJazzBoard(deps: JazzBoardAdoptionDependencies
         const documents=finalCapture.documents??[]
         const entities=jazzAdoptionPayload(finalCapture.content, deps.boardId, documents, images)
         if(hasLinkedAdoptionCapture(entities)){
-          if(documents.length||images.length)throw new Error("Linked board promotion must be asset-free")
-          linkedAdoptionTailIds(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,deps.boardId)
+          if(documents.length)throw new Error("Linked promotion cannot contain document sidecars")
+          linkedAdoptionWithFrozenImagesTailIds(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,deps.boardId,images)
         }else if(hasSheetSubpageCapture(entities)){
           if(documents.length||images.length)throw new Error("Sheet subpage promotion must be asset-free")
           sheetSubpageAdoptionTailIds(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,deps.boardId)
