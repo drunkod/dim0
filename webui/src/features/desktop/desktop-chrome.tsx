@@ -61,7 +61,7 @@ const ControlButton = ({
  * module never touches the native API on the web build; a no-op until it resolves.
  */
 export const WindowControls = () => {
-  const winRef = useRef<{ win: Window; syncMaximized: () => void } | null>(null)
+  const winRef = useRef<{ win: Window; toggleMaximize: () => void } | null>(null)
   const [maximized, setMaximized] = useState(false)
 
   useEffect(() => {
@@ -72,18 +72,27 @@ export const WindowControls = () => {
         if (cancelled) return
         const win = getCurrentWindow()
         let revision = 0
-        // Resize IPC can settle out of order. An old answer must not swap
-        // Maximize and Restore after the newer action is already visible.
-        const syncMaximized = (): void => {
+        let minRevision = 0
+        const syncMaximized = (since?: number): void => {
           if (cancelled) return
           const read = ++revision
+          // A resize invalidates older snapshots immediately. A button's
+          // extra confirmation must not discard its own resize on failure.
+          minRevision = Math.max(minRevision, since ?? read)
           void win.isMaximized().then((value) => {
-            if (!cancelled && read === revision) setMaximized(value)
+            if (!cancelled && read >= minRevision) {
+              minRevision = read
+              setMaximized(value)
+            }
           }).catch(() => {})
         }
 
-        winRef.current = { win, syncMaximized }
-        const un = await win.onResized(syncMaximized).catch(() => undefined)
+        const toggleMaximize = (): void => {
+          const afterClick = revision + 1
+          void win.toggleMaximize().then(() => syncMaximized(afterClick)).catch(() => {})
+        }
+        winRef.current = { win, toggleMaximize }
+        const un = await win.onResized(() => syncMaximized()).catch(() => undefined)
         if (cancelled) un?.()
         else {
           unlisten = un
@@ -99,15 +108,6 @@ export const WindowControls = () => {
     }
   }, [])
 
-  const toggleMaximize = (): void => {
-    const current = winRef.current
-    if (!current) return
-    const { win, syncMaximized } = current
-    // A successful action does not guarantee delivery of a resize event.
-    // Read the native state through the same revision and teardown guards.
-    void win.toggleMaximize().then(syncMaximized).catch(() => {})
-  }
-
   return (
     // Not a drag region — these are interactive. Kept slightly inset from the
     // rounded window corner rather than flush to the edge.
@@ -119,7 +119,7 @@ export const WindowControls = () => {
       </ControlButton>
       <ControlButton
         label={maximized ? "Restore" : "Maximize"}
-        onClick={toggleMaximize}
+        onClick={() => winRef.current?.toggleMaximize()}
       >
         {maximized ? (
           <Glyph>

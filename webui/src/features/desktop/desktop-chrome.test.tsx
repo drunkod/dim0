@@ -112,3 +112,33 @@ it("does not read window state after a pending title action outlives the control
   expect(read).toHaveBeenCalledTimes(1)
   expect(unlisten).toHaveBeenCalledTimes(1)
 })
+
+
+it.each([true, false])("keeps a confirmed resize if the extra button read fails, initially maximized: %s", async (initial) => {
+  let resize!: () => void
+  let finishResize!: (value: boolean) => void
+  const pending = new Promise<boolean>((resolve) => { finishResize = resolve })
+  const read = vi.fn()
+    .mockResolvedValueOnce(initial)
+    .mockReturnValueOnce(pending)
+    .mockRejectedValueOnce(new Error("Native confirmation unavailable"))
+  getWindow.mockReturnValue({
+    isMaximized: read,
+    onResized: async (cb: () => void) => {
+      resize = cb
+      return () => {}
+    },
+    toggleMaximize: async () => { resize() },
+  })
+
+  render(<WindowControls />)
+  const before = initial ? "Restore" : "Maximize"
+  const after = initial ? "Maximize" : "Restore"
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(1))
+  fireEvent.click(await screen.findByRole("button", { name: before }))
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(3))
+  await act(async () => { finishResize(!initial) })
+
+  expect(screen.getByRole("button", { name: after }).title).toBe(after)
+  expect(read).toHaveBeenCalledTimes(3)
+})
