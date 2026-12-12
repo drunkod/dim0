@@ -1,3 +1,4 @@
+import { selectLeadingReference } from "./nested-sheet-selection.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { platform } from "node:os";
@@ -161,18 +162,16 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     await save("nested-sheet-reference-selection-line-start",{parent,child,...afterLineStart});
 
     stage="observe ArrowLeft before reference removal";
-    await page.keyboard.press("ArrowLeft");
-    const afterArrowLeft=await snapshot("ArrowLeft");
-    await save("nested-sheet-reference-selection-arrow-left",{parent,child,...afterArrowLeft});
+    const key=await selectLeadingReference(page,snapshot,options,async state=>{
+      await save("nested-sheet-reference-selection-arrow-left",{parent,child,...state});
+      await save("diagnostics/nested-sheet-selection",{
+        focused:state.focused,selection:state.tiptap?.selection,firstClass:state.dom[0]?.className
+      });
+    });
 
-    stage="restore real node selection from the gap cursor";
-    // ArrowLeft can land directly on the atom or on its adjacent gap,
-    // depending on the browser selection transition. Reverse only when
-    // it has not already selected the exact real node.
-    const alreadySelected=afterArrowLeft.tiptap?.selection.type==="node"&&afterArrowLeft.tiptap?.selection.anchor===0&&afterArrowLeft.dom[0]?.className.includes("ProseMirror-selectednode")&&afterArrowLeft.focused;
-    if(!alreadySelected)await page.keyboard.press("ArrowRight");
+    stage="verify focused leading reference selection";
     await expect(block).toHaveClass(/ProseMirror-selectednode/,options);
-    const selected=await snapshot(alreadySelected?"ArrowLeft-direct-node":"ArrowRight");
+    const selected=await snapshot(key);
     await save("nested-sheet-reference-selection-restored",{parent,child,...selected});
     assert.equal(selected.tiptap?.selection.type,"node");
     assert.equal(selected.tiptap?.selection.anchor,0);
