@@ -28,7 +28,7 @@ const cases={
  '11':async q=>{await q.click('Подготовить макет выгрузки');await expect(q.widget.locator('#v11-receipt')).toBeVisible();},
  '12':async q=>{await q.click('Подготовить макет выгрузки');await expect(q.widget.locator('#n12-receipt')).toBeEnabled();},
  '13':async q=>{await q.click('Выбрать DT');await q.has('Маршрут: DT');await q.click('Источник не подтверждён');await q.has('Вернуться к сверке');},
- '14':async q=>{await q.fill('input[placeholder*="ДемоСотрудники"]','Документ.УчебныйПриём');await q.fill('textarea[placeholder*="XML объекта"]','XML формы и модуль BSL');await q.fill('textarea[placeholder*="другие объекты"]','XML формы и модуль BSL');await expect(q.button('Зафиксировать охват')).toBeDisabled();await q.has('нельзя включить и исключить');await q.fill('textarea[placeholder*="другие объекты"]','Остальные документы');await q.click('Зафиксировать охват');await q.has('Включено по плану: XML формы и модуль BSL');},
+ '14':async q=>{await q.fill('input[placeholder*="ДемоСотрудники"]','Документ.УчебныйПриём');await q.fill('textarea[placeholder*="XML объекта"]','XML формы и модуль BSL');await q.fill('textarea[placeholder*="Другие объекты"]','XML формы и модуль BSL');await expect(q.button('Зафиксировать охват')).toBeDisabled();await q.has('нельзя включить и исключить');await q.fill('textarea[placeholder*="Другие объекты"]','Остальные документы');await q.click('Зафиксировать охват');await q.has('Включено по плану: XML формы и модуль BSL');},
  '15':async q=>{await q.click('Изучить макет EDT');await q.click('Доказательства');await q.widget.getByRole('combobox').selectOption(second);await expect(q.button('Привязать квитанцию')).toBeDisabled();await q.click('Выбор пути');await q.click('Вернуться к XML/BSL');await q.click('Доказательства');await q.click('Привязать квитанцию');await q.has('bsl-analysis.html');},
  '16':async q=>{await q.click('03 · В 1С не проверено');await q.has('Открытый критерий');},
  '17':async q=>{await q.click('Макет печатной формы');await q.has('Доказательства · Макет печатной формы');},
@@ -71,9 +71,9 @@ try{
    assert.equal(target.payload.parentId,view.folder);assert.equal(target.payload.style.type,'applet');
    const widget=page.locator('[data-node-id="'+view.focus+'"]');
    await expect(widget.locator('.applet-root')).toBeVisible({timeout:20000});
-   const box=await widget.boundingBox();assert.ok(box);await page.mouse.click(box.x+Math.min(100,box.width/3),box.y+Math.min(22,box.height/10));
+   await expect(widget.locator('dialog.analyst-focus:modal')).toBeVisible(opt);
    const q={widget,button:n=>widget.getByRole('button',{name:n,exact:true}),
-    click:async n=>{const b=widget.getByRole('button',{name:n,exact:true});await expect(b).toBeEnabled(opt);try{await b.click({timeout:2500});}catch(e){await b.press('Enter',opt);}},
+    click:async n=>{const b=widget.getByRole('button',{name:n,exact:true});await expect(b).toBeEnabled(opt);await b.click(opt);},
     fill:async (loc,txt)=>{const field=widget.locator(loc);await field.fill(txt,opt);await expect(field).toHaveValue(txt,opt);},
     has:txt=>expect(widget).toContainText(txt,opt),
    };

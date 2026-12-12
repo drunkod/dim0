@@ -1,0 +1,32 @@
+/* This board has a native single-task surface, not a second preview writer. */
+.analyst-preview { z-index: 76; }
+:is(.analyst-native,.analyst-preview) .applet-root [data-slot=card-header] {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  justify-content:flex-start;
+  align-content:flex-start;
+  height:auto;
+  min-height:0;
+}
+:is(.analyst-native,.analyst-preview) .applet-root :is(.flex-col,[data-slot=card]) { flex-wrap:nowrap }
+:is(.analyst-native,.analyst-preview) .applet-root [data-slot=card] { height:auto; min-height:0 }
+:is(.analyst-native,.analyst-preview) .applet-root [data-slot=card-title] { line-height:1.35 }
+:is(.analyst-native,.analyst-preview) .applet-root { min-height:0 }
+@container (max-width:42rem) {
+  :is(.analyst-native,.analyst-preview) .applet-root [data-slot=card] { padding-block: .85rem; gap:.9rem }
+  :is(.analyst-native,.analyst-preview) .applet-root :is([data-slot=card-content],[data-slot=card-header],[data-slot=card-footer]) { padding-inline:.65rem }
+  :is(.analyst-native,.analyst-preview) .applet-root ol[aria-label="Шаги мастера"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+/* Escape returns to a usable canvas even for a note taller than the viewport.
+   Coordinates and zoom remain unchanged. Other Applets retain normal canvas controls. */
+.analyst-native:has(dialog.analyst-focus[open]:not(:modal)) > div:has(>dialog.analyst-focus) {
+  top:max(0px,calc(50% - 50dvh + 65px));
+  bottom:max(1.5rem,calc(50% - 50dvh + 124px));
+}
+.analyst-native:has(dialog.analyst-focus[open]:not(:modal)) > [title="Drag to move · click to select"] {
+  top:max(0px,calc(50% - 50dvh + 65px));
+}
+[data-theme="parchment"][data-mode="light"] :is(.analyst-native,.analyst-preview) {
+  --secondary-foreground:#713524;
+}

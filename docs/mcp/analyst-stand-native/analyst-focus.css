@@ -1,0 +1,85 @@
+/* One native Applet renderer. The dialog's top layer escapes the transformed
+   canvas, selection chrome, chat and toolbars. Sizing stays in CSS pixels. */
+dialog.analyst-focus {
+  pointer-events: auto;
+  user-select: text;
+  color: var(--foreground);
+  background: var(--background);
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  max-height: none;
+  max-width: none;
+  overflow: hidden;
+  padding: .5rem;
+  gap: .5rem;
+}
+dialog.analyst-focus:modal {
+  position: fixed;
+  margin: auto;
+  width: min(72rem,100dvw - 2rem);
+  height: calc(100dvh - 2rem);
+  padding: clamp(.5rem,1.3vw,1.25rem);
+  border-radius: 1.1rem;
+  box-shadow: 0 12px 50px #0004;
+}
+dialog.analyst-focus::backdrop { background: rgb(20 30 38 / .6) }
+.analyst-focus > header { display:flex; align-items:center; justify-content:space-between; gap:.75rem; min-width:0 }
+.analyst-focus > header strong { overflow-wrap:anywhere; font-size:1.04rem; line-height:1.25 }
+.analyst-focus > header button { background:var(--secondary); color:var(--secondary-foreground); border:1px solid currentColor; border-radius:.6rem; padding:.35rem .7rem; font-size:.875rem; flex:none; cursor:pointer }
+.analyst-focus > nav { display:flex; gap:.2rem .9rem; flex-wrap:wrap; font-size:.875rem; line-height:1.3; max-height:25dvh; overflow:auto; flex:none; padding:.25rem }
+.analyst-focus > nav a { min-height:1.85rem; display:inline-flex; align-items:center; text-decoration:underline; text-underline-offset:.2rem; font-weight:550; }
+.analyst-focus > nav small { width:100%; font-size:.8rem }
+.analyst-focus > div { flex:1 1 0; min-height:0; overscroll-behavior:contain; touch-action:pan-y; scroll-padding-block:1rem; padding:.4rem }
+.analyst-focus > div > :is([role=status],[role=alert]) { position:static; overflow-wrap:anywhere; width:fit-content; margin-left:auto }
+.analyst-focus :focus-visible { outline:3px solid var(--foreground); outline-offset:1px; box-shadow:0 0 0 1px var(--background) }
+.analyst-focus:modal .applet-root { padding:.3rem; }
+.analyst-native .applet-root, .analyst-preview .applet-root {
+  overflow-wrap:anywhere;
+  container-type:inline-size;
+  /* Independent of the selected board accent; applies to body text, warning badges and controls. */
+  --primary:#713524;
+  --primary-foreground:#fff;
+  --muted-foreground:#4a4b51;
+  --destructive:#8f2f28;
+  --foreground:#25262c;
+}
+[data-mode=dark] :is(.analyst-native,.analyst-preview) .applet-root {
+  --primary:#ffc4ac; --primary-foreground:#242327; --muted-foreground:#cfd1d7;
+  --destructive:#ffbea8; --foreground:#f4f4f5;
+}
+:is(.analyst-native,.analyst-preview) .applet-root :is(button,input,textarea,select) {
+  white-space: normal;
+  max-width:100%;
+  min-width:0;
+  height:auto;
+  min-height:2.5rem;
+  scroll-margin-block:.5rem;
+}
+:is(.analyst-native,.analyst-preview) .applet-root :is(input[type=checkbox],input[type=radio]) {
+  min-height:1.25rem; width:1.25rem; height:1.25rem; flex:none;
+}
+:is(.analyst-native,.analyst-preview) .applet-root :is(button,[role=alert],[role=status],label) { overflow-wrap:anywhere }
+:is(.analyst-native,.analyst-preview) .applet-root button:not(:disabled) { cursor:pointer }
+:is(.analyst-native,.analyst-preview) .applet-root button[aria-pressed=true] { outline:2px solid currentColor; outline-offset:-3px; font-weight:700 }
+:is(.analyst-native,.analyst-preview) .applet-root :is([class*=bg-amber],[class*=bg-red],[class*=bg-orange],[class*=bg-yellow]) { background-color:#ffefcf; color:#5b2c00 }
+:is(.analyst-native,.analyst-preview) .applet-root :is([class*=bg-amber],[class*=bg-red],[class*=bg-orange],[class*=bg-yellow]) :not(button) { color:inherit }
+:is(.analyst-native,.analyst-preview) .applet-root :is(code,pre) { white-space:pre-wrap; overflow-wrap:anywhere }
+:is(.analyst-native,.analyst-preview) .applet-root table { table-layout:fixed; width:100%; min-width:0 }
+:is(.analyst-native,.analyst-preview) .applet-root :is(th,td) { white-space:normal; overflow-wrap:anywhere }
+@container (max-width: 42rem) {
+  :is(.analyst-native,.analyst-preview) .applet-root :is(.grid,[class*="grid-cols-"]) { grid-template-columns:minmax(0,1fr) }
+  :is(.analyst-native,.analyst-preview) .applet-root :is(.flex,[class*="flex-row"]) { flex-wrap:wrap }
+  :is(.analyst-native,.analyst-preview) .applet-root :is(div,p,span,label) { min-width:0; max-width:100% }
+  :is(.analyst-native,.analyst-preview) .applet-root :is([class*="col-span-"], [class*="col-start-"]) { grid-column:auto }
+  :is(.analyst-native,.analyst-preview) .applet-root :is(select,textarea,input:not([type=checkbox],[type=radio])) { width:100% }
+  :is(.analyst-native,.analyst-preview) .applet-root :is(.p-5,.p-6,.px-6,.px-5) { padding-inline:.65rem }
+}
+@media (max-width:700px) {
+  dialog.analyst-focus:modal { width:100dvw; height:100dvh; border-radius:0 }
+  .analyst-focus > nav { gap:.125rem .7rem; font-size:.8rem }
+  .analyst-focus > div { padding:.2rem }
+}

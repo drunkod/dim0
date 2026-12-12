@@ -10,7 +10,7 @@
       "text": "",
       "x": -700,
       "y": -670,
-      "source": "<Widget data={{\"items\":[{\"title\":\"Запрос\",\"what\":\"Уточнить подписанта штатной печатной формы.\",\"proof\":\"Вход · синтетический сценарий\"},{\"title\":\"Экспорт\",\"what\":\"Буфер подготовленных XML и BSL; загрузки сырой базы нет.\",\"proof\":\"Макет · выход: подготовленный комплект\"},{\"title\":\"Анализ\",\"what\":\"Выбрать Demo или Prepared; подтвердить штатный запуск.\",\"proof\":\"Реально · Python, без исполнения 1С\"},{\"title\":\"Квитанция\",\"what\":\"Проверить идентификатор прогона и доступные отчёты.\",\"proof\":\"Реально · Sheet и файлы конкретного прогона\"},{\"title\":\"Решение\",\"what\":\"Макет согласования или возврата. Отказ блокирует дальнейшие стадии.\",\"proof\":\"Макет · доработка возвращает к запросу\"},{\"title\":\"Тест и передача\",\"what\":\"Собрать пакет, проверить печать и проверить готовность; реальной записи нет.\",\"proof\":\"Макет · нет внешней отправки\"}]}} state={{item:0}} persist>\n  <Card className=\"p-5\">\n    <CardHeader><CardTitle>Маршрут аналитика</CardTitle></CardHeader>\n    <CardContent>\n      <p className=\"text-sm\">Приём на работу · Подписант · Печатная форма</p><p className=\"text-xs\">Кнопки здесь открывают пояснение. Решение и прохождение этапов — только в общем пульте.</p>\n      <div className=\"flex flex-wrap gap-2\">\n         <Button variant={item===0?\"default\":\"outline\"} onClick={set(\"item\",0)}>{items[0].title}</Button><Button variant={item===1?\"default\":\"outline\"} onClick={set(\"item\",1)}>{items[1].title}</Button><Button variant={item===2?\"default\":\"outline\"} onClick={set(\"item\",2)}>{items[2].title}</Button><Button variant={item===3?\"default\":\"outline\"} onClick={set(\"item\",3)}>{items[3].title}</Button><Button variant={item===4?\"default\":\"outline\"} onClick={set(\"item\",4)}>{items[4].title}</Button><Button variant={item===5?\"default\":\"outline\"} onClick={set(\"item\",5)}>{items[5].title}</Button>\n      </div>\n      <h3 className=\"mt-4 font-semibold\">{items[item].title}</h3>\n      <p>{items[item].what}</p><p className=\"font-semibold\">{items[item].proof}</p>\n    </CardContent>\n  </Card>\n</Widget>",
+      "source": "<Widget data={{\"items\":[{\"title\":\"Запрос\",\"what\":\"Уточнить подписанта штатной печатной формы.\",\"proof\":\"Вход · синтетический сценарий\"},{\"title\":\"Экспорт\",\"what\":\"Буфер подготовленных XML и BSL; загрузки сырой базы нет.\",\"proof\":\"Макет · выход: подготовленный комплект\"},{\"title\":\"Анализ\",\"what\":\"Выбрать Demo или Prepared; подтвердить штатный запуск.\",\"proof\":\"Реально · Python, без исполнения 1С\"},{\"title\":\"Квитанция\",\"what\":\"Проверить идентификатор прогона и доступные отчёты.\",\"proof\":\"Реально · Sheet и файлы конкретного прогона\"},{\"title\":\"Решение\",\"what\":\"Макет согласования или возврата. Отказ блокирует дальнейшие стадии.\",\"proof\":\"Макет · доработка возвращает к запросу\"},{\"title\":\"Тест и выдача · макет\",\"what\":\"Собрать пакет, проверить печать и проверить готовность; реальной записи нет.\",\"proof\":\"Макет · нет внешней отправки\"}]}} state={{item:0}} persist>\n  <Card className=\"p-5\">\n    <CardHeader><CardTitle>Маршрут аналитика</CardTitle></CardHeader>\n    <CardContent>\n      <p className=\"text-sm\">Приём на работу · Подписант · Печатная форма</p><p className=\"text-xs\">Кнопки здесь открывают пояснение. Решение и прохождение этапов — только в общем пульте.</p>\n      <div className=\"flex flex-wrap gap-2\">\n         <Button aria-pressed={item===0} className=\"min-h-9 h-auto whitespace-normal\" variant={item===0?\"default\":\"outline\"} onClick={set(\"item\",0)}>{items[0].title}</Button><Button aria-pressed={item===1} className=\"min-h-9 h-auto whitespace-normal\" variant={item===1?\"default\":\"outline\"} onClick={set(\"item\",1)}>{items[1].title}</Button><Button aria-pressed={item===2} className=\"min-h-9 h-auto whitespace-normal\" variant={item===2?\"default\":\"outline\"} onClick={set(\"item\",2)}>{items[2].title}</Button><Button aria-pressed={item===3} className=\"min-h-9 h-auto whitespace-normal\" variant={item===3?\"default\":\"outline\"} onClick={set(\"item\",3)}>{items[3].title}</Button><Button aria-pressed={item===4} className=\"min-h-9 h-auto whitespace-normal\" variant={item===4?\"default\":\"outline\"} onClick={set(\"item\",4)}>{items[4].title}</Button><Button aria-pressed={item===5} className=\"min-h-9 h-auto whitespace-normal\" variant={item===5?\"default\":\"outline\"} onClick={set(\"item\",5)}>{items[5].title}</Button>\n      </div>\n      <p role=\"status\" className=\"mt-4 text-sm\">Выбрано: {items[item].title}</p>\n      <p>{items[item].what}</p><p className=\"font-semibold\">{items[item].proof}</p>\n      {item>=4 && <p className=\"mt-3 text-sm\">Передать коллеге: откройте «Передача кейса коллеге» в навигации этого вида. Запишите основание решения или причину отказа. Это не запускает сценарий.</p>}\n    </CardContent>\n  </Card>\n</Widget>",
       "w": 1020,
       "h": 445
     },
@@ -93,6 +93,16 @@
       "text": "[Запустить анализ штатным Python](@run) · [Открыть Sheet с квитанциями](@receipt) · [Открыть общий пульт](@console) · [Сверить источники](@sources)",
       "x": -700,
       "y": 400
+    },
+    {
+      "key": "case-handoff",
+      "kind": "sheet",
+      "title": "Передача кейса коллеге",
+      "x": -700,
+      "y": 670,
+      "w": 715,
+      "h": 350,
+      "text": "# Передача кейса коллеге\n\nЗаполните вручную по одному подтверждённому прогону. Этот лист не запускает анализ, не привязывает квитанцию и не принимает решения.\n\n| Что передаём | Запись аналитика |\n|---|---|\n| Вопрос | Откуда берётся подписант на дату документа? |\n| ID прогона и режим | — |\n| Доказательство (имя файла, фрагмент, ссылка на ту же квитанцию) | — |\n| Следующий вопрос и способ ручной проверки | — |\n\n[Открыть Sheet с квитанциями](@receipt) · [Открыть общий пульт](@console)"
     }
   ],
   "links": [
@@ -155,6 +165,16 @@
       "from": "review",
       "to": "@console",
       "label": "Решение"
+    },
+    {
+      "from": "route",
+      "to": "case-handoff",
+      "label": "Резюме для коллеги"
+    },
+    {
+      "from": "case-handoff",
+      "to": "@receipt",
+      "label": "Источник доказательства"
     }
   ]
 }
