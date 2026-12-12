@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import type { Node, RenderEnv } from "@canvas-harness/core"
+import { overviewMarkers } from "../chrome/overview-markers"
 import { drawOverviewTitle } from "./draw-overview-title"
 
 function fixture(title: string, w = 640, h = 500, zoom = 0.207513) {
@@ -37,6 +38,20 @@ describe("low-zoom canonical card title", () => {
     expect(draw()).toBe(false)
     expect(ctx.fillText).not.toHaveBeenCalled()
   })
+  it.each([[640, 500, 0.207513], [660, 435, 0.22898], [400, 180, 0.2]])(
+    "keeps the first title glyph clear of the compact marker on a %dx%d card at %f", (w, h, z) => {
+      const title = "02 · Граф"
+      const { ctx, draw } = fixture(title, w, h, z)
+      const bounds = { x: 0, y: 0, w, h }
+      const [marker] = overviewMarkers([{ id: "graph", title, bounds }], { x: 0, y: 0, z })
+      expect(draw()).toBe(true)
+      const [x, y, width, height] = ctx.rect.mock.calls[0]!
+      expect(x * z > marker!.x + 11 || y * z > marker!.y + 11).toBe(true)
+      expect(x + width).toBeLessThan(w)
+      expect(y + height).toBeLessThan(h)
+      expect(ctx.fillText.mock.calls[0]![0]).toMatch(/^02/)
+    },
+  )
   it("uses the glyph when no title is authored", () => {
     const { ctx, draw } = fixture(" ")
     expect(draw()).toBe(false)
