@@ -7,7 +7,7 @@ import {IndexedDbEngine} from "../persist/local/indexeddb-engine"
 import {createLocalStores,getLocalStores} from "@/features/local-stores"
 import {currentJazzIdentity} from "./jazz-auth-client"
 import {captureEntities,promoteLocalJazzBoard} from "./promote-local-jazz-board"
-import {validateProtectedAdoptionTail,type JazzAdoptionCommand,type JazzAdoptionReconcileCommand} from "./jazz-board-adoption"
+import {serializeCapturedImages,validateProtectedAdoptionTail,type JazzAdoptionCommand,type JazzAdoptionReconcileCommand} from "./jazz-board-adoption"
 
 vi.mock("@/features/local-stores",async original=>({
   ...(await original<typeof import("@/features/local-stores")>()),getLocalStores:vi.fn(),
@@ -121,4 +121,38 @@ it("preserves folder link parent and an absent stored creation stamp determinist
   expect(a).toEqual(b)
   expect(a.find(r=>r.payload.id===secondLinkId)?.payload).toMatchObject({parentId:folderId})
   expect(a.find(r=>r.payload.id===secondLinkId)?.payload.createdAt).toBeUndefined()
+})
+
+
+it("freezes a local PNG in the linked child folder without reparenting it", async () => {
+  const { boardId, content, folderId, outerId, childId } = fixture()
+  const imageId = crypto.randomUUID().replace(/-/g, "")
+  const localUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAWJVMogAAAAASUVORK5CYII="
+  const image = {
+    ...content.nodes[2]!, id: asNodeId(imageId), type: "image", content: "",
+    data: {
+      noteType: "note", styleType: "image", version: 1, graphUid: boardId, parentId: folderId,
+      properties: { imageUrl: { type: "image", image: { url: localUrl } } },
+    },
+  } as unknown as BoardContent["nodes"][number]
+  content.nodes.push(image)
+  const images = await serializeCapturedImages(content, boardId)
+  const entities = captureEntities(content, boardId, [], images)
+  expect(images).toHaveLength(1)
+  expect(entities.find(row => row.payload.id === imageId)?.payload).toMatchObject({
+    parentId: folderId, graphUid: boardId,
+    properties: { imageUrl: { image: {
+      url: "/patchboard-private/api/assets?board_id=" + boardId + "&asset_id=" + images[0]!.assetId,
+    } } },
+  })
+  const initial = { boardId, actorId: identity.accountId, title: "Test", requestId: "captured", capturedSeq: 4, entities, images }
+  const moved = entities.map(row => row.payload.id === imageId ? { ...row, payload: { ...row.payload, parentId: outerId } } : row)
+  expect(() => validateProtectedAdoptionTail(initial, versioned(entities), moved)).toThrow()
+  expect(() => captureEntities({ ...content, edges: [] }, boardId, [], images)).toThrow()
+  const invalid = structuredClone(content)
+  const invalidImage = invalid.nodes[invalid.nodes.length - 1]!
+  if (!invalidImage.data) throw new Error("Missing image metadata")
+  invalidImage.data.parentId = childId
+  expect(() => captureEntities(invalid, boardId, [], images)).toThrow()
+  expect(JSON.stringify(content)).toContain(localUrl)
 })
