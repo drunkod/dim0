@@ -158,6 +158,13 @@ export async function readScopedJazzThread(scope: JazzChatScope, threadId: strin
     throw new Error("Conversation unavailable")
   const messages = jazzThreadMessagesFromWire(result.messages,scope,threadId)
   const key = jazzChatKey({...scope,conversationId:threadId})
-  await (await getLocalStores()).chats.saveTranscript(key,key,messages,result.thread.label)
+  const { chats } = await getLocalStores()
+  try {
+    await chats.saveTranscript(key, key, messages, result.thread.label)
+  } catch (error) {
+    // A verified online transcript can still open on a full device. Never
+    // load an older projection or suppress failures in the command journal.
+    if (!(error instanceof DOMException && error.name === "QuotaExceededError")) throw error
+  }
   return result
 }
