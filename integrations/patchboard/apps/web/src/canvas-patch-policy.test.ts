@@ -6,7 +6,8 @@ import guestPermissions from "../../../packages/jazz-schema/jazz.permissions.jso
 import privatePermissions from "../../../packages/jazz-schema/private.permissions.json" with { type: "json" };
 
 for (const [name, permissions] of [["guest", guestPermissions], ["private", privatePermissions]] as const) {
-  test(name + " policy keeps canvas receipts and events server-only", async () => {
+  // Each case boots Jazz and checks reads and denied writes for four principals.
+  test(name + " policy keeps canvas receipts and events server-only", { timeout: 30_000 }, async () => {
     const harness = await createPolicyTestApp(app, permissions, expect);
     try {
       const boardId = randomUUID(), actorId = randomUUID(), entityId = randomUUID();

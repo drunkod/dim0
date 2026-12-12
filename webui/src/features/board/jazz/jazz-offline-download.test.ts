@@ -66,6 +66,53 @@ describe("downloadJazzOfflineBoard", () => {
     expect(getJazzBoardTitle).toHaveBeenCalledWith(boardId)
   })
 
+  it.each(["newer", "denied", "unavailable", "another board"] as const)(
+    "prevents stale refresh publication after %s", async (outcome) => {
+      const replica = new JazzOfflineReplica(engine)
+      await replica.save(scope, "Previous", snapshot)
+      const previous = await replica.read(scope)
+      let release!: (value: JazzCanvasSnapshot) => void
+      let notify!: () => void
+      const slow = new Promise<JazzCanvasSnapshot>((resolve) => { release = resolve })
+      const started = new Promise<void>((resolve) => { notify = resolve })
+      vi.mocked(loadJazzCanvas).mockImplementationOnce(() => {
+        notify()
+        return slow
+      })
+      const old = downloadJazzOfflineBoard(boardId)
+      await started
+
+      const other = outcome === "another board"
+      const target = other ? "another-board" : boardId
+      const fresh = {
+        ...snapshot, board_id: target,
+        entities: snapshot.entities.map((row) => ({
+          ...row, version: 3, boardId: target, payload: { ...row.payload, graphUid: target },
+        })),
+      }
+      if (outcome === "denied" || outcome === "unavailable") {
+        const error = outcome === "denied" ? new JazzCanvasApiError(403, "load") : new Error("network down")
+        vi.mocked(loadJazzCanvas).mockRejectedValueOnce(error)
+        await expect(downloadJazzOfflineBoard(target)).rejects.toBe(error)
+      } else {
+        vi.mocked(loadJazzCanvas).mockResolvedValueOnce(fresh)
+        vi.mocked(getJazzBoardTitle).mockResolvedValueOnce({ board_id: target, title: "Fresh", version: 3, origin: "user" })
+        await downloadJazzOfflineBoard(target)
+      }
+
+      release({ ...snapshot, entities: snapshot.entities.map((row) => ({ ...row, version: 2 })) })
+      if (other) {
+        expect((await old).snapshot.entities[0].version).toBe(2)
+      } else {
+        await expect(old).rejects.toThrow("superseded")
+      }
+      const result = await replica.read({ ...scope, boardId: target })
+      if (outcome === "denied") expect(result).toBeNull()
+      else if (outcome === "unavailable") expect(result).toEqual(previous)
+      else expect(result?.snapshot).toEqual(fresh)
+    },
+  )
+
   it("keeps the previous usable copy after a failed refresh", async () => {
     const replica = new JazzOfflineReplica(engine)
     await replica.save(scope, "Previous", snapshot)

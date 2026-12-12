@@ -90,6 +90,32 @@ describe("Jazz account model settings", () => {
     expect(loadJazzModelSettings(scope("s", "a"), store)).toEqual({ provider: "openai", models: {}, keys: { openai: "secret" }, rememberKey: true, visionEnabled:false })
   })
 
+  it("does not reactivate remembered BYOK on a malformed managed selection after reload", () => {
+    const store = storage()
+    const owner = scope("subject", "account")
+    const fallback: JazzModelSettings = {
+      ...emptyJazzModelSettings(), models: { openai: "fixture-model" },
+      keys: { openai: "fixture-key" }, rememberKey: true, visionEnabled: true,
+    }
+    const context = { scope: owner, capabilities: { auto: true, models: ["admitted"] } }
+    resolveAgentLlm.mockReturnValue({ complete: vi.fn() })
+    for (const managedModel of ["", "not a valid id", null, 3]) {
+      const raw = JSON.stringify({ ...fallback, managedModel })
+      store.setItem(jazzModelStorageKey(owner), raw)
+      const reloaded = loadJazzModelSettings(scope("subject", "account", "board-b"), store)
+      expect(jazzModelAvailable(reloaded, context.capabilities)).toBe(false)
+      expect(resolveJazzModel(reloaded, context)).toBeNull()
+      expect(reloaded.keys).toEqual({})
+      expect(reloaded.visionEnabled).toBe(false)
+      expect(store.getItem(jazzModelStorageKey(owner))).toBe(raw)
+    }
+    expect(resolveAgentLlm).not.toHaveBeenCalled()
+    expect(managedClient).not.toHaveBeenCalled()
+    // Valid legacy BYOK rows omit managedModel entirely.
+    saveJazzModelSettings(owner, fallback, store)
+    expect(jazzModelAvailable(loadJazzModelSettings(owner, store))).toBe(true)
+  })
+
   it("requires per-account screenshot opt-in and does not persist image content",()=>{
     const store=storage()
     const first=scope("s","a")

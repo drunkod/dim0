@@ -10,6 +10,22 @@
  * covers the no-selection case too.
  */
 
+
+const nonEditingTypes = new Set([
+  "button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit",
+])
+
+
+/** Copy-only share links and input buttons can receive focus, but cannot erase text. */
+function canErase(target: EventTarget | null): boolean {
+  if (target instanceof HTMLInputElement) {
+    return !target.readOnly && !target.disabled && !nonEditingTypes.has(target.type)
+  }
+  if (target instanceof HTMLTextAreaElement) return !target.readOnly && !target.disabled
+  return (target as HTMLElement | null)?.isContentEditable === true
+}
+
+
 /**
  * Cancel Backspace's default back-navigation whenever focus is not an editable
  * field (so typing/erasing in inputs, textareas, and contenteditable is
@@ -21,14 +37,7 @@ export function disableBackspaceNavigation(): void {
   window.addEventListener(
     "keydown",
     (e) => {
-      if (e.key !== "Backspace") return
-      const target = e.target as HTMLElement | null
-      const editable =
-        !!target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable)
-      if (!editable) e.preventDefault()
+      if (e.key === "Backspace" && !canErase(e.target)) e.preventDefault()
     },
     { capture: true },
   )

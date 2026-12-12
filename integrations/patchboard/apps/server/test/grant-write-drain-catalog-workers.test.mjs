@@ -1,11 +1,12 @@
 /** Disposable cross-process catalog recovery. No installed connector, live
  * OAuth tokens or pre-existing board/store. Exactly one Jazz authority open. */
+import {readWorkerMarker} from "./helpers/grant-worker-barrier.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {spawn} from "node:child_process";
 import {DatabaseSync} from "node:sqlite";
-import {mkdtemp,rm,writeFile,readFile,access} from "node:fs/promises";
+import {mkdtemp,rm,writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -20,7 +21,6 @@ import {changeSavedTypedView} from "../src/typed-shared-view.ts";
 
 process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
 const helper=fileURLToPath(new URL("./grant-drain-worker.mjs",import.meta.url));
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const zero={datasets:0,fields:0,views:0,receipts:0,events:0,records:0};
 const one={...zero,datasets:1,fields:1,views:1,receipts:1,events:1};
 const mismatch={status:"RECEIPT_MISMATCH",settled:false};
@@ -69,16 +69,7 @@ test("catalog leases: observed writer exit, conservative exact evidence, indepen
       child.once("error",reject);
       child.once("exit",(code,signal)=>{exitResult={code,signal,stderr};resolve(exitResult);});
     });
-    const get=async suffix=>{
-      const marker=join(root,label+"."+suffix);
-      const end=Date.now()+15000;
-      while(Date.now()<end){
-        try{await access(marker);return JSON.parse(await readFile(marker,"utf8"));}catch{}
-        if(exitResult)throw Error("Child exited before "+suffix+": "+JSON.stringify(exitResult));
-        await sleep(20);
-      }
-      throw Error("CATALOG_WORKER_TIMEOUT:"+suffix+": "+stderr);
-    };
+    const get=suffix=>readWorkerMarker(join(root,label+"."+suffix),child,mode+"/"+suffix);
     const worker={child,exit,get,release:suffix=>writeFile(join(root,label+"."+suffix),"ok",{mode:0o600}),observed:()=>exitResult};
     workers.push(worker);return worker;
   }

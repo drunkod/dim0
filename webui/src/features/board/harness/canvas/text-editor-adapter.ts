@@ -120,6 +120,12 @@ export const createHarnessTextareaEditor: EditorAdapterFactory = ({
   ta.style.fontFamily = getFontStack(fontFamily)
   ta.style.fontSize = `${fontPx * camera.z}px`
   ta.style.lineHeight = `${lineHeightPx * camera.z}px`
+  // Keep the node-wide font metrics used by paint, auto-fit and export.
+  // contentBounds already accounts for the inset; do not pad the editor again.
+  if (b.w < node.w || b.h < node.h) {
+    ta.style.fontWeight = style.textStyle === "bold" ? "700" : "400"
+    ta.style.fontStyle = style.textStyle === "italic" ? "italic" : "normal"
+  }
   ta.style.textAlign = align
   ta.style.whiteSpace = "pre-wrap"
   ta.style.wordBreak = "break-word"

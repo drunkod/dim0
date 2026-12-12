@@ -1,3 +1,4 @@
+import { localBoardCardAction } from "./local-board-card-actions.mjs";
 import assert from "node:assert/strict";
 import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
@@ -14,7 +15,7 @@ export async function emptyFolderAdoptionProof({owner,viewer,origin,api,authoriz
     try{return await new Promise((resolve,reject)=>{const s=db.transaction(store,"readonly").objectStore(store);const r=store==="oplog"?s.getAll(IDBKeyRange.bound([id,0],[id,Number.MAX_SAFE_INTEGER])):s.get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
     finally{db.close()}
   },{store,id});
-  const promote=async()=>{await card().hover();await card().getByRole("button",{name:/^(Enable|Resume) sync$/}).click()};
+  const promote=async()=>{await card().hover();await localBoardCardAction(card(),/^(Enable|Resume) sync$/).click()};
   const endpoint="**/patchboard-private/api/boards/adopt";
   try{
     await navigateStyled(a,dir);
@@ -49,7 +50,7 @@ export async function emptyFolderAdoptionProof({owner,viewer,origin,api,authoriz
     assert.equal((await api(a,"me")).body.signedIn,true);
     assert.equal((await readLocal("boards",id)).kind,"local-only");
     await expect(card()).toBeVisible(opt);await card().hover();
-    await expect(card().getByRole("button",{name:"Resume sync",exact:true})).toBeVisible(opt);
+    await expect(localBoardCardAction(card(),"Resume sync")).toBeVisible(opt);
     const replayRequests=[],tailRequests=[];let replayReceipt;
     const replayHandler=async route=>{replayRequests.push(route.request().postDataJSON());const response=await route.fetch();assert.equal(response.status(),200);replayReceipt=await response.json();await route.fulfill({response})};
     const tailHandler=async route=>{tailRequests.push(route.request().postDataJSON());await route.continue()};

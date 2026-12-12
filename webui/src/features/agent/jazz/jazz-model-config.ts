@@ -35,6 +35,10 @@ export function loadJazzModelSettings(scope: Pick<JazzChatScope, "subjectId" | "
     const value: unknown = JSON.parse(raw)
     if (!value || typeof value !== "object") return emptyJazzModelSettings()
     const source = value as Record<string, unknown>
+    // Only an absent selection means BYOK. A damaged managed route must
+    // not silently reactivate a remembered personal key or screenshot opt-in.
+    const managedModel = source.managedModel
+    if (managedModel !== undefined && !isJazzManagedModelId(managedModel)) return emptyJazzModelSettings()
     const provider: ByokProvider = source.provider === "openrouter" ? "openrouter" : "openai"
     const models: JazzModelSettings["models"] = {}
     // The form defaults to OpenAI, but an absent or unknown provider is
@@ -55,7 +59,6 @@ export function loadJazzModelSettings(scope: Pick<JazzChatScope, "subjectId" | "
         if (typeof entries[candidate] === "string" && entries[candidate].length <= 4096) keys[candidate] = entries[candidate]
       }
     }
-    const managedModel=isJazzManagedModelId(source.managedModel)?source.managedModel:undefined
     return { provider, models, keys, rememberKey, visionEnabled, ...(managedModel?{managedModel}:{}) }
   } catch {
     return emptyJazzModelSettings()

@@ -4,7 +4,8 @@ import {afterEach,describe,expect,it,vi} from "vitest"
 import {JazzBoardAssistant} from "./jazz-board-assistant"
 import {clearAccountLocale} from "@/i18n"
 import {useBoardAppStore} from "@/features/board/harness/store/board-app-store"
-import {resolveJazzModel} from "./jazz-model-config"
+import {resolveJazzModel,jazzModelStorageKey} from "./jazz-model-config"
+import {discoverJazzWebCapabilities} from "./jazz-web-services"
 import {createLocalStores,getLocalStores} from "@/features/local-stores"
 import {IndexedDbEngine} from "@/features/board/persist/local/indexeddb-engine"
 import {IDBFactory} from "fake-indexeddb"
@@ -134,6 +135,43 @@ async function submit(text=question){
 const picker=()=>screen.getByRole<HTMLSelectElement>("combobox",{name:"Conversation"})
 describe("Wave108 Jazz-only board conversation authority",()=>{
   afterEach(()=>{cleanup();engine?.close();vi.unstubAllEnvs();vi.unstubAllGlobals();clearAccountLocale()})
+  it("reports selected web search availability without dispatching from settings", async () => {
+    await prepare()
+    transport()
+    const key = jazzModelStorageKey(scope) + ":web"
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true)
+    try {
+      localStorage.setItem(key, JSON.stringify({ engine: "exa", fetchEnabled: true }))
+      vi.mocked(discoverJazzWebCapabilities).mockResolvedValueOnce({ search: ["tavily"], fetch: true, preview: true })
+      render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
+      await ready()
+      openDrawer()
+      fireEvent.click(screen.getByRole("button", { name: "Model settings" }))
+      const search = await screen.findByRole("button", { name: "Web search" })
+      fireEvent.click(search)
+      const select = screen.getByRole("combobox", { name: "Search provider" })
+      const status = () => search.getAttribute("aria-description")
+      expect(status()).toBe("Unavailable")
+      const before = vi.mocked(fetch).mock.calls.length
+      fireEvent.change(select, { target: { value: "tavily" } })
+      expect(status()).toBe("Available")
+      online.mockReturnValue(false)
+      act(() => { window.dispatchEvent(new Event("offline")) })
+      expect(status()).toBe("Unavailable")
+      online.mockReturnValue(true)
+      act(() => { window.dispatchEvent(new Event("online")) })
+      expect(status()).toBe("Available")
+      fireEvent.change(select, { target: { value: "" } })
+      expect(status()).toBe("Unavailable")
+      fireEvent.change(select, { target: { value: "parallel" } })
+      expect(status()).toBe("Available")
+      expect(fetch).toHaveBeenCalledTimes(before)
+      expect(complete).not.toHaveBeenCalled()
+    } finally {
+      online.mockRestore()
+      localStorage.removeItem(key)
+    }
+  })
   it("seeded legacy rows cannot select, supply model history, or receive new turns; last-delete returns to empty canonical scope",async()=>{
     const historical=await prepare(),service=transport()
     render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
