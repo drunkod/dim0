@@ -100,6 +100,7 @@ function useOfflineMarkdown(scope:ReplicaScope,online:boolean) {
       const rows=await listOfflineMarkdown(exact)
       if(!active||!sameOfflineIdentity(exact,readOfflineIdentity()))return
       setEntries(rows)
+      setSynced(false)
       if(!online||!rows.some(row=>row.state==="pending"))return
       const result=await replayOfflineMarkdown(exact)
       if(!active||!sameOfflineIdentity(exact,readOfflineIdentity()))return
@@ -107,7 +108,8 @@ function useOfflineMarkdown(scope:ReplicaScope,online:boolean) {
       const current=await listOfflineMarkdown(exact)
       if(active&&sameOfflineIdentity(exact,readOfflineIdentity())){
         setEntries(current)
-        if(result.synced)setSynced(true)
+        // Replay reports any acknowledged draft, not completion of the whole board.
+        setSynced(result.synced && current.length === 0)
       }
     }
     void run().catch(()=>{})
