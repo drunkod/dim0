@@ -228,6 +228,9 @@ for (const { label, make } of engineCases) describe(`BoardRegistry (${label})`, 
       expect((await persistence.capture()).content).toEqual(replacement)
 
       const current = await persistence.captureForAdoption()
+      // A structurally identical fold need not preserve object-key insertion order.
+      const { groups, ...rest } = current.content
+      await persistence.foldBase({ groups, ...rest }, current.seq)
       await expect(reg.markJazzAdopted(board.id, { ...opts, expectedContent: current.content }))
         .resolves.toMatchObject({ kind: "synced", jazzAdoptedAccountId: "acct" })
     } finally {

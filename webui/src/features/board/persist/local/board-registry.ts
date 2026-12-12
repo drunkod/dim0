@@ -21,7 +21,7 @@ import { emptyContent, replayCanvasTail } from "./codec"
 import type { Collection, StorageEngine } from "./engine"
 import { readAdoptionDocuments, type AdoptionDocument } from "./adoption-documents"
 import type { OplogRecord, SnapshotRecord, DocumentRecord } from "./idb"
-import {readAdoptionTranscript,stableAdoptionTranscript,type AdoptionTranscriptCapture} from "./adoption-transcript"
+import { readAdoptionTranscript, stableAdoptionTranscript as stableCapture, type AdoptionTranscriptCapture } from "./adoption-transcript"
 
 
 export type BoardRegistryOptions = { engine?: StorageEngine; dbName?: string }
@@ -199,11 +199,12 @@ export class BoardRegistry {
       if (opts.expectedContent) {
         const tail = ops.filter(op => op.seq > (snapshot?.seq ?? 0))
         const current = replayCanvasTail(snapshot?.content ?? emptyContent(), tail)
-        if (JSON.stringify(current) !== JSON.stringify(opts.expectedContent))
+        // Ignore object-key order, but preserve node, edge and frame order.
+        if (stableCapture(current) !== stableCapture(opts.expectedContent))
           throw new Error("Board content changed during promotion; your board is still local")
       }
       const transcript=await readAdoptionTranscript(t,id)
-      if(stableAdoptionTranscript(transcript)!==stableAdoptionTranscript(opts.expectedTranscript))
+      if (stableCapture(transcript) !== stableCapture(opts.expectedTranscript))
         throw new Error("Local assistant transcripts changed during promotion; original conversation retained")
       const documents = await t.list<DocumentRecord>("documents", { index: "by-board", range: { lower: id, upper: id } })
       if (opts.expectedDocuments) {
