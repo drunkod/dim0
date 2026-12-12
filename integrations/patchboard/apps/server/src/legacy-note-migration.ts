@@ -50,7 +50,7 @@ function payloadFor(row:Source,id:string,migratedAt:string):CanvasPayload{
 type Entry={
   sourceId:string;canvasId:string|null;collision:boolean;sourceHash:string|null;
   receiptIds:string[];status:"create"|"already_imported"|"rolled_back"|"blocked_collision"|
-    "invalid_source"|"source_changed"|"source_missing"|"target_missing"|"target_changed"|
+    "invalid_source"|"provenance_mismatch"|"source_changed"|"source_missing"|"target_missing"|"target_changed"|
     "target_referenced"|"rollback";
   targetHash?:string;
 };
@@ -94,7 +94,10 @@ async function collect(tx:Reader,boardId:string,actorId:string,rollback:boolean)
     const receiptIds=receiptsBySource.get(id)??[];
     const entry:Entry={sourceId:id,canvasId:prior?.canvasId??id,collision:!!prior&&prior.canvasId!==id,sourceHash,receiptIds,status:"create"};
     if(prior){
-      if(prior.state==="rolled_back")entry.status="rolled_back";
+      // The ledger copy carries historical attribution. Checking only the
+      // live shape cannot detect damage confined to that archived snapshot.
+      if(hash(prior.sourceSnapshot)!==prior.sourceHash)entry.status="provenance_mismatch";
+      else if(prior.state==="rolled_back")entry.status="rolled_back";
       else if(!source)entry.status="source_missing";
       else if(prior.sourceHash!==sourceHash||hash(prior.sourceReceiptIds)!==hash(receiptIds))entry.status="source_changed";
       else{
