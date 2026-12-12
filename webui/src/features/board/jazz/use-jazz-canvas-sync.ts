@@ -92,6 +92,7 @@ export function useJazzCanvasSync(
     let blocked = false
     let accessClosed = false
     let busy = false
+    let replayDeferred = false
     let exclusiveDraftFence = false
     let snapshotRole: BoardRole = null
     let publicRead=false
@@ -257,7 +258,7 @@ export function useJazzCanvasSync(
 
     /** Persist only the latest state of each locally changed entity. */
     const flush = async (): Promise<void> => {
-      if (disposed || accessClosed || !hydrated || busy || blocked || publicRead) return
+      if (disposed || accessClosed || !hydrated || busy || blocked || publicRead || replayDeferred) return
       busy = true
       writeEpoch++
       let attempted = false
@@ -322,6 +323,9 @@ export function useJazzCanvasSync(
               if(!isSheetBodyDraft(entry)||error.status===409)await outbox.markConflict(entry,isSheetBodyDraft(entry)&&error.code==="Canvas version conflict")
               suspendForConflict("position" in entry.patch || "size" in entry.patch,strictTextDraft(entry))
             } else {
+              // A successful GET does not mean writes have recovered. Keep the
+              // immutable head and let the existing poll pace the next attempt.
+              replayDeferred = true
               callbacksRef.current.onConnection?.("reconnecting")
             }
             if (error instanceof JazzCanvasApiError &&
@@ -402,7 +406,7 @@ export function useJazzCanvasSync(
         }
       } finally {
         busy = false
-        if (attempted && !disposed && !blocked && !accessClosed && dirty.size === 0) {
+        if (attempted && !replayDeferred && !disposed && !blocked && !accessClosed && dirty.size === 0) {
           // Read-after-write avoids regressing on an SSE snapshot captured
           // before this client finished its serial transaction(s).
           try {
@@ -469,9 +473,9 @@ export function useJazzCanvasSync(
     // An initial REST load prevents an upstream SSE proxy from blocking the
     // canvas entirely. Polling is a bounded fallback for edge proxies that
     // buffer event streams (the server still uses native Jazz Db.subscribe).
-    async function refresh(reason: "normal" | "after-write" | "access-check" = "normal"): Promise<void> {
+    async function refresh(reason: "normal" | "poll" | "after-write" | "access-check" = "normal"): Promise<void> {
       if (!boardId || disposed || accessClosed || !currentScope() || (busy && reason !== "access-check") ||
-          (reason === "normal" && inFlight.size >= 2)) return
+          ((reason === "normal" || reason === "poll") && inFlight.size >= 2)) return
       const sequence = ++readSequence
       const epoch = writeEpoch
       inFlight.add(sequence)
@@ -485,19 +489,24 @@ export function useJazzCanvasSync(
         if (snapshot.board_id !== boardId) throw new Error("Jazz snapshot board mismatch")
         const revision = snapshot.generation?.revision ?? -1
         if (revision < appliedGenerationRevision) return
-        callbacksRef.current.onConnection?.("live")
-        if (!blocked && dirty.size === 0 && reason !== "access-check") {
+        const resumeReplay = replayDeferred && reason === "poll" && !blocked &&
+          snapshot.public_read !== true && (snapshot.role === "owner" || snapshot.role === "member")
+        callbacksRef.current.onConnection?.(replayDeferred ? "reconnecting" : "live")
+        const canPaint = !blocked && dirty.size === 0 && reason !== "access-check"
+        if (canPaint) {
           if (!await applySnapshot(snapshot, () => stale() || revision < appliedGenerationRevision, () => {
             appliedGenerationRevision = revision
             acceptedRead = sequence
           })) return
           if (disposed || accessClosed || epoch !== writeEpoch || sequence !== acceptedRead) return
-          lastReadError = ""
-          void flush()
         } else {
           acceptedRead = sequence
-          lastReadError = ""
         }
+        lastReadError = ""
+        // A separate dirty edit prevents repainting, not replay. The normal
+        // flush drains the journal before persisting any such canvas edit.
+        if (resumeReplay) replayDeferred = false
+        if (canPaint || resumeReplay) void flush()
       } catch (error) {
         if (stale()) return
         if (closeRevokedBoard(error)) return
@@ -613,7 +622,7 @@ export function useJazzCanvasSync(
       }
     })
     void refresh()
-    const fallbackPoll = setInterval(() => { void refresh() }, 1500)
+    const fallbackPoll = setInterval(() => { void refresh("poll") }, 1500)
 
     // Jazz Db.subscribe drives this authenticated SSE stream. Stream initial
     // events are full snapshots; on reconnection the same projection converges.
