@@ -97,3 +97,56 @@ test("unmounted recovery uses actual migrated Better Auth and preserves the inde
     assert.ok(admitVerifiedMcpGrant(sql,grantB,scopes));assert.equal(admitVerifiedMcpGrant(sql,grantA,scopes),null);
   }finally{sql.close();closePrivateAuthDatabase();await server.close();await rm(root,{recursive:true,force:true})}
 });
+
+test("terminal replay verifies both receipts without re-entering cleanup",async()=>{
+  const sql=new DatabaseSync(":memory:");
+  try{
+    const subjectId=uid(),accountId=uid(),requestId=uid(),identity={subjectId,accountId,requestId};
+    const {installAccountDeletionFence}=await import("../src/account-adapters/account-deletion-fence.ts");
+    installAccountDeletionFence(sql);
+    installDeletionFinalizationLedger(sql);
+    sql.exec(`
+      CREATE TABLE session(userId TEXT);
+      CREATE TABLE patchboard_oauth_grant(id TEXT,user_id TEXT,revoked_at_ms INTEGER);
+      CREATE TABLE patchboard_mcp_write_lease(grant_id TEXT);
+    `);
+    sql.prepare("INSERT INTO patchboard_account_deletion_intent VALUES(?,?,?,'drained',1)").run(subjectId,accountId,requestId);
+    sql.prepare("INSERT INTO patchboard_account_deletion_finalized VALUES(?,?,?,2)").run(subjectId,accountId,requestId);
+    const writes=()=>sql.prepare("SELECT total_changes() AS n").get().n;
+    const before=writes();
+    let receipt=null,finalized=true;
+    const db={
+      one:async()=>receipt,
+      serializableTransaction:async()=>assert.fail("terminal replay must not reconstruct a cleanup receipt"),
+    };
+    const port={
+      assertGlobalQuiesced:async input=>assert.deepEqual(input,identity),
+      assertEligible:async subject=>assert.equal(subject,subjectId),
+      finalized:async subject=>{assert.equal(subject,subjectId);return finalized},
+      finalize:async()=>assert.fail("terminal replay must not reissue deletion"),
+    };
+    for(const missingOrForeign of [null,{accountId,requestId:uid()},{accountId:uid(),requestId}]){
+      receipt=missingOrForeign;
+      await assert.rejects(recoverPreparedDeletion(db,sql,identity,port),/PRIVATE_CLEANUP_UNCONFIRMED/);
+    }
+    receipt={accountId,requestId};
+    finalized=false;
+    await assert.rejects(recoverPreparedDeletion(db,sql,identity,port),/IDENTITY_FINALIZATION_UNCONFIRMED/);
+    finalized=true;
+    assert.deepEqual(await recoverPreparedDeletion(db,sql,identity,port),{
+      accountId,requestId,completedAtMs:2,privateCleanupComplete:true,identityFinalized:true,replayed:true,
+    });
+    assert.equal(writes(),before);
+    // A finalization record for a different request is not a blank slate.
+    sql.prepare("UPDATE patchboard_account_deletion_finalized SET request_id=? WHERE subject_id=?").run(uid(),subjectId);
+    const changed=writes();
+    await assert.rejects(recoverPreparedDeletion(db,sql,identity,port),/DELETION_INTENT_MISMATCH/);
+    assert.equal(writes(),changed);
+    sql.prepare("UPDATE patchboard_account_deletion_finalized SET request_id=? WHERE subject_id=?").run(requestId,subjectId);
+    // Do not report success if the SQL evidence disappears during an await.
+    await assert.rejects(recoverPreparedDeletion(db,sql,identity,{...port,finalized:async()=>{
+      sql.prepare("DELETE FROM patchboard_account_deletion_finalized WHERE subject_id=?").run(subjectId);
+      return true;
+    }}),/IDENTITY_FINALIZATION_UNCONFIRMED/);
+  }finally{sql.close()}
+});
