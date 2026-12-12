@@ -126,6 +126,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const [selecting,setSelecting] = useState(false)
   const selectionBusy=useRef(false)
   const [historyReady, setHistoryReady] = useState(false)
+  const [restoreFailed, setRestoreFailed] = useState(false)
   const {controller:observation,selected:observationSelection}=useJazzObservationMode()
   const observationScope=historyReady&&account.current?.boardId===boardId?jazzObservationScopeKey(account.current):null
   const observing=isJazzObservationEnabled()&&observationScope!==null&&observationSelection===observationScope
@@ -207,6 +208,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     threadVersions.current.clear();pendingCommands.current.clear()
     recoveringCommands.current = true
     setRecoveryBlocked(false)
+    setRestoreFailed(false)
     setTaggedModelSettings(null)
     setTaggedWeb(null)
     setWebCaps(disabledJazzWebCapabilities)
@@ -292,6 +294,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         if(cancelled||!alive.current||generation.current!==run)return
         recoveringCommands.current = true
         setRecoveryBlocked(true)
+        setRestoreFailed(true)
         account.current = null
         setHistoryReady(false)
         setMessages([])
@@ -891,7 +894,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
           {visibleNotice && !pending && <p role="status" className="text-xs text-muted-foreground pt-2">{t(visibleNotice)}</p>}
           <p className="p-2 text-center text-[11px] text-muted-foreground/80">{t("AI can make mistakes. Verify important details carefully.")}</p>
         </div>
-      </>:fullThread?<p role="status" className="p-6">{t(!historyReady||fullLoading?"Loading…":"Conversation unavailable")}</p>:null}
+      </>:fullThread?<p role="status" className="p-6">{t(fullLoading || (!historyReady && !restoreFailed) ? "Loading…" : "Conversation unavailable")}</p>:null}
     </Frame>
     <Dialog open={!!diagramRecovery} onOpenChange={open=>{if(!open)setDiagramRecovery(null)}}>
       <DialogContent>
