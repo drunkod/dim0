@@ -45,6 +45,17 @@ export const formatCanvasInput=z.object({
 }).strict();
 
 
+const artifactDomainErrors=new Set(["BOARD_ACCESS_DENIED","INVALID_ENTITY","VERSION_CONFLICT","REQUEST_ID_CONFLICT","COMMIT_OUTCOME_UNKNOWN: retry same request_id"])
+function artifactFailure(error:unknown){
+  if(error instanceof JazzCanvasApiError&&error.code&&artifactDomainErrors.has(error.code))return {error:error.code}
+  throw error
+}
+
+function widgetFailure(error:unknown){
+  if(error instanceof JazzCanvasApiError&&error.code==="WIDGET_SOURCE_INVALID")return {error:error.message}
+  return artifactFailure(error)
+}
+
 /** Bind the turn to one verified board/layer. Every write awaits a server commit. */
 const codeSandboxErrors=new Set(["BOARD_ACCESS_DENIED","INVALID_ENTITY","VERSION_CONFLICT","REQUEST_ID_CONFLICT","COMMIT_OUTCOME_UNKNOWN: retry same request_id","CODE_SANDBOX_LIMIT_REACHED"])
 
@@ -83,7 +94,7 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name:"learn_generate_html_widget",
-      description:"Read legacy HTML widget styling and capability limits. Use learn_generate_applet and write_note(note_type=applet) for supported custom visuals.",
+      description:"Read legacy HTML widget styling and authoring guidance before explicitly requested raw HTML creation or editing an existing widget. Prefer declarative applets for new custom visuals.",
       parameters:z.object({}).strict(),
       keepFullResult:true,
       run:async()=>{
@@ -356,28 +367,41 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
     }),
     defineTool({
       name: "write_note",
-      description: "Create an ordinary Markdown note, presentation frame (note_type=slide), or compiler-validated applet (note_type=applet; markdown contains JSX) with a supported type, fresh UUID, title, body and world coordinates. Omit parent_id for the working folder; use null for root. After an uncertain result read that ID before retrying.",
+      description: "Create an ordinary Markdown note, presentation frame (note_type=slide), compiler-validated applet (note_type=applet; markdown contains JSX), or legacy HTML widget (note_type=widget; markdown contains HTML, only when explicitly requested) with a supported type, fresh UUID, title, body and world coordinates. Omit parent_id for the working folder; use null for root. After an uncertain result read that ID before retrying.",
       parameters: z.object({ id: entityId, title: z.string().max(2000), markdown: z.string().max(16000),
-        x: z.number().finite(), y: z.number().finite(), note_type: z.enum([...markdownNoteTypes,"applet"]).optional(),
+        x: z.number().finite(), y: z.number().finite(), note_type: z.enum([...markdownNoteTypes,"applet","widget"]).optional(),
         parent_id: entityId.nullable().optional() }).strict(),
       run: async ({ parent_id, ...input }) => {
         checkScope()
-        return writeJazzNote(boardId, { ...input, parent_id: parent_id === undefined ? workingFolder : parent_id })
+        const command={ ...input, parent_id: parent_id === undefined ? workingFolder : parent_id }
+        if(input.note_type!=="widget")return writeJazzNote(boardId,command)
+        try{const result=await writeJazzNote(boardId,command);checkScope();return result}catch(error){checkScope();return widgetFailure(error)}
       },
     }),
     defineTool({
       name: "edit_note",
-      description: "Edit title, ordinary-note markdown body, or both atomically; validated applet_source or mini_app_source (existing legacy mini-app only) must be the sole field. Read the current version and reuse the request ID for identical retries. Optional sheet_ancestry binds two exact parent-first Sheet ancestor IDs and versions for a nested leaf body-only edit.",
+      description: "Edit title, ordinary-note markdown body, or both atomically; validated applet_source, widget_source (existing HTML widget only) or mini_app_source (existing legacy mini-app only) must be the sole field. Read the current version and reuse the request ID for identical retries. Optional sheet_ancestry binds two exact parent-first Sheet ancestor IDs and versions for a nested leaf body-only edit.",
       parameters: z.object({
         entity_id: entityId, expected_version: z.number().int().positive(),
         request_id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
-        title: z.string().max(2000).optional(), markdown: z.string().max(16000).optional(), applet_source:z.string().max(16000).optional(),mini_app_source:z.string().max(16000).optional(),sheet_ancestry:jazzSheetPatchAncestrySchema.optional(),
-      }).strict().refine(args => args.sheet_ancestry!==undefined ? args.markdown!==undefined&&args.title===undefined&&args.applet_source===undefined&&args.mini_app_source===undefined : args.applet_source !== undefined||args.mini_app_source!==undefined
+        title: z.string().max(2000).optional(), markdown: z.string().max(16000).optional(), applet_source:z.string().max(16000).optional(),widget_source:z.string().max(16000).optional(),mini_app_source:z.string().max(16000).optional(),sheet_ancestry:jazzSheetPatchAncestrySchema.optional(),
+      }).strict().refine(args => args.widget_source!==undefined ? args.title===undefined && args.markdown===undefined && args.applet_source===undefined && args.mini_app_source===undefined && args.sheet_ancestry===undefined
+        : args.sheet_ancestry!==undefined ? args.markdown!==undefined&&args.title===undefined&&args.applet_source===undefined&&args.mini_app_source===undefined : args.applet_source !== undefined||args.mini_app_source!==undefined
         ? args.title === undefined && args.markdown === undefined && !(args.applet_source!==undefined&&args.mini_app_source!==undefined)
         : args.title !== undefined || args.markdown !== undefined,
         "Supply title, markdown, both ordinary-note fields, or one source field alone"),
-      run: async ({ entity_id, expected_version, request_id, title, markdown, applet_source,mini_app_source,sheet_ancestry }) => {
+      run: async ({ entity_id, expected_version, request_id, title, markdown, applet_source,mini_app_source,widget_source,sheet_ancestry }) => {
         checkScope()
+        if (widget_source !== undefined) {
+          try {
+            const result = await patchJazzCanvasMarkdown(boardId, entity_id, expected_version, request_id, {widget_source})
+            checkScope()
+            return result
+          } catch (error) {
+            checkScope()
+            return widgetFailure(error)
+          }
+        }
         const patch = mini_app_source !== undefined ? {mini_app_source} : applet_source !== undefined ? {applet_source}
           : title !== undefined && markdown !== undefined ? {label_markdown:title,content_markdown:markdown}
           : title !== undefined ? {label_markdown:title} : {content_markdown:markdown!}

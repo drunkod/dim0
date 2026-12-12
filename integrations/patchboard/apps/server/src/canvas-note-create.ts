@@ -1,12 +1,13 @@
 import { assertAppletSource } from "./canvas-applet-source.ts";
+import {assertWidgetSource} from "./canvas-widget-source.ts";
 import { z } from "zod";
 import type { Db } from "jazz-tools";
 import templates from "@patchboard/jazz-schema/canvas-note-templates.json" with { type: "json" };
 import { canvasEntityIdPattern, createCanvasEntity, checkAccess, CanvasInvalid, type CanvasPayload } from "./canvas-entity-service.ts";
 
-type NoteType = Exclude<keyof typeof templates, "folder" | "applet" | "image" | "ink" | "code-sandbox">;
-export const markdownNoteTypes = Object.keys(templates).filter(type => type !== "folder" && type !== "applet" && type !== "image" && type !== "ink" && type !== "code-sandbox") as [NoteType, ...NoteType[]];
-const typedNoteTypes = [...markdownNoteTypes,"applet"] as const;
+type NoteType = Exclude<keyof typeof templates, "folder" | "applet" | "image" | "ink" | "code-sandbox" | "widget">;
+export const markdownNoteTypes = Object.keys(templates).filter(type => type !== "folder" && type !== "applet" && type !== "image" && type !== "ink" && type !== "code-sandbox" && type !== "widget") as [NoteType, ...NoteType[]];
+const typedNoteTypes = [...markdownNoteTypes,"applet","widget"] as const;
 const entityId = z.string().regex(canvasEntityIdPattern);
 
 const placement = {
@@ -44,18 +45,22 @@ export function buildTypedCanvasPayload(boardId: string,
 }
 
 function createTypedCanvasNode(db: Db, boardId: string, actorId: string,
-  input: Parameters<typeof buildTypedCanvasPayload>[1]) {
-  return createCanvasEntity(db, { boardId, actorId, kind: "node", payload: buildTypedCanvasPayload(boardId,input) });
+  input: Parameters<typeof buildTypedCanvasPayload>[1],options:{beforeWriteSubmit?:()=>void}={}) {
+  return createCanvasEntity(db, { boardId, actorId, kind: "node", payload: buildTypedCanvasPayload(boardId,input),...options });
 }
 
-export async function createTypedCanvasNote(db: Db, boardId: string, actorId: string, input: unknown) {
+export async function createTypedCanvasNote(db: Db, boardId: string, actorId: string, input: unknown,options:{beforeWriteSubmit?:()=>void}={}) {
   const parsed = writeNoteInput.safeParse(input);
   if (!parsed.success) throw new CanvasInvalid("Invalid typed note");
   if(parsed.data.note_type==="applet"){
     await checkAccess(db,boardId,actorId,true);
     assertAppletSource(parsed.data.markdown);
   }
-  return createTypedCanvasNode(db, boardId, actorId, parsed.data);
+  if(parsed.data.note_type==="widget"){
+    await checkAccess(db,boardId,actorId,true);
+    assertWidgetSource(parsed.data.markdown);
+  }
+  return createTypedCanvasNode(db, boardId, actorId, parsed.data,options);
 }
 
 export async function createCanvasFolder(db: Db, boardId: string, actorId: string, input: unknown) {
