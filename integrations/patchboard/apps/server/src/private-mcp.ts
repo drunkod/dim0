@@ -191,7 +191,7 @@ async function executePrivateMcp(
   // board:read OAuth scope. It never creates an OAuth or board membership.
   if(typedRecordQaEnabled() && canRead())mcpServer.registerTool(
     "read_typed_view",{
-      description:"Read a page of a saved table view in the test environment. The server filters results. Requires a current board:read OAuth grant and a separate revocable view share.",
+      description:"Read a server-filtered page of a saved table view when enabled. Requires a current board:read OAuth grant and a separate revocable view share.",
       annotations:{readOnlyHint:true},
       inputSchema:z.object({
         board_id:boardId,dataset_id:boardId,view_id:boardId,
@@ -656,7 +656,7 @@ async function executePrivateMcp(
   // QA only; the native persistent Data route is unchanged. Current Owner
   // is enforced inside addTextRow, not inferred from OAuth consent.
   if(typedRecordQaEnabled()&&canWrite())mcpServer.registerTool("add_text_row",{
-    description:"Add one row to an existing single-text-field table in the test environment as the current board Owner. Supply the current schema_version and field_id. Retry the same request_id to retrieve the original record and receipt.",
+    description:"Add one row to an existing single-text-field table when enabled. Requires board:write and current board ownership. Supply the current schema_version and field_id. Retry the same request_id to retrieve the original record and receipt.",
     annotations:{readOnlyHint:false,destructiveHint:false},
     inputSchema:z.object({board_id:boardId,dataset_id:boardId,field_id:boardId,
       schema_version:z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
@@ -686,7 +686,7 @@ async function executePrivateMcp(
   // versioned consent and full relational policy are separately approved.
   if(typedRecordQaEnabled() && canWrite())mcpServer.registerTool(
     "patch_typed_record",{
-      description:"Update one writable text field in the test environment if expected_version matches the record. The server derives computed cells and tracks the receipt separately from canvas changes.",
+      description:"Update one writable text field when enabled. Requires board:write and current Editor or Owner access. Supply schema_version and expected_version. The server derives computed cells and tracks the receipt separately from canvas changes.",
       annotations:{readOnlyHint:false,destructiveHint:false},
       inputSchema:z.object({
         board_id:boardId,dataset_id:boardId,record_id:boardId,

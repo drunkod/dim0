@@ -221,14 +221,15 @@ try{
   const main=await authorize(owner,A,scopes,"Scoped A Owner");
   const client=await connect(main);
   const catalog=(await client.listTools()).tools;
-  for(const name of ["call-api-write","read_typed_view","add_text_row","patch_typed_record"]){
-    const tool=catalog.find(t=>t.name===name);
-    assert.ok(tool?.description,name);
-    assert.doesNotMatch(tool.description,/QA only|Allowlisted/i);
+  const expectedDescriptions={
+    "read_typed_view": "Read a server-filtered page of a saved table view when enabled. Requires a current board:read OAuth grant and a separate revocable view share.",
+    "call-api-write": "Create one table with a primary text field and a default grid (dataset.create.v1). Only the current board Owner can use this operation. It requires explicit consent for table:create and board:write. Retry the same request_id to retrieve the original IDs.",
+    "add_text_row": "Add one row to an existing single-text-field table when enabled. Requires board:write and current board ownership. Supply the current schema_version and field_id. Retry the same request_id to retrieve the original record and receipt.",
+    "patch_typed_record": "Update one writable text field when enabled. Requires board:write and current Editor or Owner access. Supply schema_version and expected_version. The server derives computed cells and tracks the receipt separately from canvas changes."
+  };
+  for(const [name,description] of Object.entries(expectedDescriptions)){
+    assert.equal(catalog.find(tool=>tool.name===name)?.description,description,name);
   }
-  const desc=catalog.find(t=>t.name==="call-api-write");
-  assert.match(desc.description,/dataset[.]create[.]v1/);
-  for(const term of ["Owner","table:create","board:write","request_id"])assert.ok(desc.description.includes(term),term);
   const command=args(A,"catalog-rehearsal-"+randomUUID());
   const created=success(await invoke(client,command));assert.equal(created.operation,"dataset.create.v1");assert.equal(created.replayed,false);
   const replay=success(await invoke(client,command));assert.deepEqual(replay,{...created,replayed:true});
