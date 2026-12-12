@@ -12,6 +12,8 @@ import { CloseIcon, CloudCheckIcon, DeleteIcon, InstallAppIcon, MonitorIcon, Use
 import { SidebarMenuAction } from "@/components/ui/sidebar"
 import { ConfirmDeleteBoardAlert } from "./confirm-delete-board"
 import { deleteJazzBoard } from "@/features/board/jazz/jazz-board-deletion-api"
+import { isTauri } from "@/platform"
+import { jazzWorkspaceNavigation } from "@/routes/jazz-workspace-navigation"
 
 
 /** Original sidebar primitives, with a Jazz-authorized directory instead of legacy token hooks. */
@@ -19,6 +21,7 @@ export function JazzWorkspaceSidebar() {
   const { t } = useCopy()
   const navigate = useNavigate()
   const pathname = useRouterState({select: state => state.location.pathname})
+  const navigation = jazzWorkspaceNavigation(pathname, isTauri())
   const { setOpenMobile, setOpen, isMobile, open, openMobile } = useSidebar()
   const local = useLocalBoards()
   const [session,setSession] = useState<JazzIdentity | null>(null)
@@ -125,7 +128,7 @@ export function JazzWorkspaceSidebar() {
   }
 
   return <Sidebar variant="sidebar" collapsible="offcanvas">
-    {(isMobile ? openMobile : open) && <SidebarContent className="h-full overflow-hidden">
+    {(isMobile ? openMobile : open) && <SidebarContent className="h-full overflow-hidden [.tauri:not(.tauri-fullscreen)_&]:pt-11">
       <SidebarGroup className="shrink-0">
         <div className="flex items-center gap-2">
           <SidebarMenuButton onClick={goBoards} className="h-auto py-2 flex-1">
@@ -142,8 +145,8 @@ export function JazzWorkspaceSidebar() {
             {session && <SidebarMenuItem><SidebarMenuButton onClick={() => {setOpenMobile(false); void navigate({to:"/chats"})}} isActive={pathname==="/chats" || pathname.startsWith("/chats/")}>{t("New chat")}</SidebarMenuButton></SidebarMenuItem>}
             <JazzSubscriptionNavigation signedIn={!!session}/>
             <SidebarMenuItem><SidebarMenuButton onClick={() => { setOpenMobile(false); void navigate({to:"/local"}) }} isActive={pathname==="/local" || pathname==="/local/"}>{t("Local boards")}</SidebarMenuButton></SidebarMenuItem>
-            <SidebarMenuItem><SidebarMenuButton onClick={() => { setOpenMobile(false); void navigate({to:"/install"}) }} isActive={pathname==="/install" || pathname==="/install/"}><InstallAppIcon />{t("Install app")}</SidebarMenuButton></SidebarMenuItem>
-            {session && <SidebarMenuItem><SidebarMenuButton onClick={() => { setOpenMobile(false); void navigate({to:"/settings"}) }} isActive={pathname==="/settings"}>
+            {navigation.showInstall && <SidebarMenuItem><SidebarMenuButton onClick={() => { setOpenMobile(false); void navigate({to:"/install"}) }} isActive={navigation.installActive}><InstallAppIcon />{t("Install app")}</SidebarMenuButton></SidebarMenuItem>}
+            {session && <SidebarMenuItem><SidebarMenuButton onClick={() => { setOpenMobile(false); void navigate({to:"/settings"}) }} isActive={navigation.settingsActive}>
               <UserProfileIcon />{t("Settings")}
             </SidebarMenuButton></SidebarMenuItem>}
           </SidebarMenu></SidebarGroupContent>
