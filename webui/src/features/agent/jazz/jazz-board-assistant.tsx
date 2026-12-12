@@ -363,8 +363,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         updateSelectedThread(fullThread)
         setMessages(jazzThreadMessagesFromWire(result.messages,base,fullThread))
         setPartial("");setNotice("");setFullViewThread(fullThread)
-      }catch{if(valid())setNotice("Conversation unavailable")}
-      finally{if(!cancelled&&ownsSelection()){selectionBusy.current=false;setFullLoading(false)}}
+      } catch {
+        // The full-page fallback reports this failed route. Keep the prior thread's notice intact.
+      } finally {if(!cancelled&&ownsSelection()){selectionBusy.current=false;setFullLoading(false)}}
     })()
     return()=>{cancelled=true;if(ownsSelection()){selectionBusy.current=false;setFullLoading(false)}}
   },[fullThread,fullViewThread,historyReady,threads,boardId,pending,transforming,selecting])
