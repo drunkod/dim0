@@ -15,6 +15,11 @@ const scopeOf = (actor:Identity) => ({subjectId:actor.id,accountId:actor.account
 const denied = (error:unknown) => (error instanceof JazzCanvasApiError||error instanceof JazzBoardTitleError)&&
   [401,403,404].includes(error.status)
 
+// A remount can start a second refresh while an earlier one is still fetching.
+// Fence same-runtime publications per identity and board, not per button.
+const activeDownloads = new Map<string, symbol>()
+
+
 /** Fetch the whole authorized board, independent of the currently displayed folder.
  * Failed refreshes never replace a usable prior download. */
 export async function downloadJazzOfflineBoard(boardId: string): Promise<JazzBoardReplicaRecord> {
@@ -23,15 +28,24 @@ export async function downloadJazzOfflineBoard(boardId: string): Promise<JazzBoa
   const scope={...scopeOf(identity),boardId}
   const {engine}=await getLocalStores()
   const replica=new JazzOfflineReplica(engine)
+  const key = JSON.stringify([scope.subjectId, scope.accountId, boardId])
+  const request = Symbol()
+  activeDownloads.set(key, request)
+  const assertCurrent = () => {
+    if (activeDownloads.get(key) !== request) throw new Error("Offline download superseded")
+  }
+
   try {
     const snapshot=await loadJazzCanvas(boardId)
     if(snapshot.public_read===true)throw new JazzCanvasApiError(403,"download public board")
+    assertCurrent()
     const title=await getJazzBoardTitle(boardId)
     if(snapshot.board_id!==boardId||title.board_id!==boardId)throw new Error("Jazz snapshot board mismatch")
     const assets:JazzOfflineAsset[]=[]
     if(offlineRecordSize(snapshot,assets)>MAX_OFFLINE_RECORD_BYTES)throw new Error("Offline snapshot exceeds the device limit")
     const ids=referencedOfflineAssetIds(snapshot)
     for(const assetId of ids){
+      assertCurrent()
       const path="/patchboard-private/api/assets?board_id="+encodeURIComponent(boardId)+"&asset_id="+encodeURIComponent(assetId)
       const response=await fetch(path,{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error"})
       if(!response.ok){
@@ -67,18 +81,27 @@ export async function downloadJazzOfflineBoard(boardId: string): Promise<JazzBoa
       assets.push(await makeOfflineAsset(boardId,assetId,mime,bytes))
       if(offlineRecordSize(snapshot,assets)>MAX_OFFLINE_RECORD_BYTES)throw new Error("Offline snapshot exceeds the device limit")
     }
+    assertCurrent()
     const confirmed=await currentJazzIdentity()
     if(!confirmed||!sameOfflineIdentity(scope,scopeOf(confirmed)))throw new Error("Jazz identity changed during offline download")
     if(!sameOfflineIdentity(scope,readOfflineIdentity()))throw new Error("Jazz identity changed during offline download")
     await replica.save(scope,title.title,snapshot,assets,()=>{
+      assertCurrent()
       if(!sameOfflineIdentity(scope,readOfflineIdentity()))throw new Error("Jazz identity changed during offline download")
     })
     const record=await replica.read(scope)
+    assertCurrent()
     if(!record||!sameOfflineIdentity(scope,readOfflineIdentity()))throw new Error("Jazz identity changed during offline download")
     return record
   } catch(error) {
-    if(denied(error))await replica.remove(scope)
+    if (denied(error)) {
+      // Always honor a denial, even if a concurrent download is still pending.
+      activeDownloads.delete(key)
+      await replica.remove(scope)
+    }
     throw error
+  } finally {
+    if (activeDownloads.get(key) === request) activeDownloads.delete(key)
   }
 }
 
