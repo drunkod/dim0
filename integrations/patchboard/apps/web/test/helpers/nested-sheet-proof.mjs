@@ -1,4 +1,4 @@
-import { selectLeadingReference } from "./nested-sheet-selection.mjs";
+import { removeLeadingReference } from "./nested-sheet-selection.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { platform } from "node:os";
@@ -162,22 +162,14 @@ export async function nestedSheetProof({owner,viewer,board,origin,api,authorize,
     await save("nested-sheet-reference-selection-line-start",{parent,child,...afterLineStart});
 
     stage="observe ArrowLeft before reference removal";
-    const key=await selectLeadingReference(page,snapshot,options,async state=>{
-      await save("nested-sheet-reference-selection-arrow-left",{parent,child,...state});
-      await save("diagnostics/nested-sheet-selection",{
-        focused:state.focused,selection:state.tiptap?.selection,firstClass:state.dom[0]?.className
-      });
+    await removeLeadingReference({
+      page,snapshot,options,parent,child,save,
+      verifyClass:async()=>{
+        stage="verify focused leading reference selection";
+        await expect(block).toHaveClass(/ProseMirror-selectednode/,options);
+      },
+      beforeBackspace:()=>{stage="delete selected reference with normal keyboard";},
     });
-
-    stage="verify focused leading reference selection";
-    await expect(block).toHaveClass(/ProseMirror-selectednode/,options);
-    const selected=await snapshot(key);
-    await save("nested-sheet-reference-selection-restored",{parent,child,...selected});
-    assert.equal(selected.tiptap?.selection.type,"node");
-    assert.equal(selected.tiptap?.selection.anchor,0);
-    assert.ok(selected.focused);
-    stage="delete selected reference with normal keyboard";
-    await page.keyboard.press("Backspace");
     await expect(card).toHaveCount(0,options);
     await expect(editor(page)).toBeFocused(options);
     await expect.poll(async()=>String((await get(parent)).payload.content?.markdown??""),options).not.toContain(child);

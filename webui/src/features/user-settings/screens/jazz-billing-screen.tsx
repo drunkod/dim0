@@ -1,11 +1,11 @@
 import {Badge} from "@/components/ui/badge"
-import {useRef,useState} from "react"
+import {useLayoutEffect,useRef,useState,type RefObject} from "react"
 import {currentJazzIdentity} from "@/features/board/jazz/jazz-auth-client"
 import {JazzStripeCheckoutExpired,openJazzStripeTestSession} from "../api/jazz-billing"
 import {Button} from "@/components/ui/button"
 import {Card,CardContent,CardDescription,CardHeader,CardTitle} from "@/components/ui/card"
 import {TierBadge} from "../components/tier-badge"
-import {useJazzBilling} from "../api/jazz-billing-context"
+import {useJazzBilling,type JazzBillingScope} from "../api/jazz-billing-context"
 import {useCopy} from "@/i18n"
 import {useNavigate} from "@tanstack/react-router"
 const statusLabels={active:"Active",trialing:"Trialing",past_due:"Past due",canceled:"Canceled",incomplete:"Incomplete"} as const
@@ -14,7 +14,15 @@ const statusLabels={active:"Active",trialing:"Trialing",past_due:"Past due",canc
  * capabilities. Do not display guessed Stripe prices or working purchase
  * controls before the payment lifecycle has been implemented. */
 export function JazzBillingScreen(){
-  const {t,language}=useCopy(),navigate=useNavigate(),scope=useJazzBilling(),summary=scope.summary
+  const scope=useJazzBilling()
+  // Keep account-keyed retry IDs across transient summary failures, but never
+  // carry another identity's busy, error or expired state into this view.
+  const pending=useRef(new Map<string,string>())
+  return <AccountBillingView key={JSON.stringify([scope.identity?.id,scope.identity?.accountId])} scope={scope} pending={pending}/>
+}
+
+function AccountBillingView({scope,pending}:{scope:JazzBillingScope;pending:RefObject<Map<string,string>>}){
+  const {t,language}=useCopy(),navigate=useNavigate(),summary=scope.summary
   // The account summary supplies a period boundary, not a confirmed renewal
   // or a future charge. Do not infer either from the displayed calendar date.
   const periodEnd = summary?.current_period_end ? new Date(summary.current_period_end) : null
@@ -29,7 +37,8 @@ export function JazzBillingScreen(){
     return t("Billing period end: {{date}}", { date })
   })()
   const [busy,setBusy]=useState(false),[error,setError]=useState(false)
-  const pending=useRef(new Map<string,string>()),inFlight=useRef(false)
+  const inFlight=useRef(false)
+  useLayoutEffect(()=>()=>{inFlight.current=false},[])
   const [expired,setExpired]=useState<{accountId:string;requestId:string;plan:"basic"|"plus"}|null>(null)
   const replaceable=expired&&expired.accountId===scope.identity?.accountId&&expired.requestId===summary?.checkout_request_id?expired:null
   const start=async(plan?:"basic"|"plus",replaceExpired=false)=>{
@@ -43,12 +52,16 @@ export function JazzBillingScreen(){
     inFlight.current=true;setBusy(true);setError(false)
     try{
       const current=await currentJazzIdentity()
+      if(!inFlight.current)return
       if(current?.id!==identity.id||current.accountId!==identity.accountId)throw Error("Account changed")
       const url=await openJazzStripeTestSession(identity,{request_id:requestId,...(plan?{plan}:{}),...(oldRequest?{replace_expired_request_id:oldRequest}:{})})
+      if(!inFlight.current)return
       const after=await currentJazzIdentity()
+      if(!inFlight.current)return
       if(after?.id!==identity.id||after.accountId!==identity.accountId)throw Error("Account changed")
       window.location.assign(url)
     }catch(err){
+      if(!inFlight.current)return
       if(plan&&err instanceof JazzStripeCheckoutExpired)setExpired({accountId:identity.accountId,requestId,plan})
       setError(true);setBusy(false)
     }finally{inFlight.current=false}
