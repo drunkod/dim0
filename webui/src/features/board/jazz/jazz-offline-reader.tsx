@@ -123,7 +123,7 @@ function useOfflineMarkdown(scope:ReplicaScope,online:boolean) {
   return {entries,synced,onResolved,onSaved:(row:JazzNoteOutboxRecord)=>{setEntries(rows=>[...(rows??[]).filter(item=>item.id!==row.id),row]);setRevision(value=>value+1)}}
 }
 
-/** Keep unsaved text inside the editor until the user saves or cancels. */
+/** Keep uncommitted inputs in the editor until the user saves or cancels. */
 function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextHold}:{onTextHold:(held:boolean)=>void;entity:JazzCanvasRecord;record:JazzBoardReplicaRecord;scope:ReplicaScope;online:boolean;entries:JazzNoteOutboxRecord[]|null;onSaved:(entry:JazzNoteOutboxRecord)=>void}) {
   const {t}=useCopy()
   const [editing,setEditing]=useState<"markdown"|"position"|"size"|"title"|"title-body"|null>(null)
@@ -158,11 +158,14 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextH
       geometryParent===null&&(canAppendBodyAfterPosition(scope,entity.id,entity.version,noteEntries)||
         eligibleOfflineSize(entity)&&canAppendBodyAfterSize(scope,entity.id,entity.version,noteEntries))))
   const title=effective.title
-  // Invalid and intentionally empty text are still edits. Never enqueue on
-  // navigation, or release the editor before the journal transaction succeeds.
+  // An empty numeric input is also unsaved, even when the original was zero.
+  // Restoring an equivalent number releases navigation without a write.
+  const changedNumber = (input: string, original: number) => input.trim() === "" || Number(input) !== original
   const holdText = (editing==="markdown" && (saving || draft!==body)) ||
     (editing==="title" && (saving || draft!==title)) ||
-    (editing==="title-body" && (saving || draft!==title || bodyDraft!==body))
+    (editing==="title-body" && (saving || draft!==title || bodyDraft!==body)) ||
+    (editing==="position" && (saving || !!position && (changedNumber(x, position.x) || changedNumber(y, position.y)))) ||
+    (editing==="size" && (saving || !!size && (changedNumber(width, size.width) || changedNumber(height, size.height))))
   useLayoutEffect(()=>{
     if(!holdText)return
     onTextHold(true)
@@ -242,14 +245,14 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextH
       {error&&<p role="alert">{t("Could not save offline draft. Your text is retained in the editor.")}</p>}
     </div>}
     {editing==="position"&&offlineWritable&&eligibleOfflinePosition(entity,record.snapshot)&&<div className="grid gap-2">
-      <label>{t("Offline X")}<input aria-label={t("Offline X")} type="number" step="any" value={x} onChange={event=>setX(event.target.value)} className="ml-2 rounded border px-2"/></label>
-      <label>{t("Offline Y")}<input aria-label={t("Offline Y")} type="number" step="any" value={y} onChange={event=>setY(event.target.value)} className="ml-2 rounded border px-2"/></label>
+      <label>{t("Offline X")}<input aria-label={t("Offline X")} type="number" step="any" readOnly={saving} value={x} onChange={event=>setX(event.target.value)} className="ml-2 rounded border px-2"/></label>
+      <label>{t("Offline Y")}<input aria-label={t("Offline Y")} type="number" step="any" readOnly={saving} value={y} onChange={event=>setY(event.target.value)} className="ml-2 rounded border px-2"/></label>
       <Button variant="outline" disabled={saving||!validMove} onClick={()=>void save()}>{t("Save offline position")}</Button>
       {error&&<p role="alert">{t("Could not save offline position. The original position is unchanged.")}</p>}
     </div>}
     {editing==="size"&&offlineWritable&&eligibleOfflineSize(entity,record.snapshot)&&<div className="grid gap-2">
-      <label>{t("Offline width")}<input aria-label={t("Offline width")} type="number" step="any" value={width} onChange={event=>setWidth(event.target.value)} className="ml-2 rounded border px-2"/></label>
-      <label>{t("Offline height")}<input aria-label={t("Offline height")} type="number" step="any" value={height} onChange={event=>setHeight(event.target.value)} className="ml-2 rounded border px-2"/></label>
+      <label>{t("Offline width")}<input aria-label={t("Offline width")} type="number" step="any" readOnly={saving} value={width} onChange={event=>setWidth(event.target.value)} className="ml-2 rounded border px-2"/></label>
+      <label>{t("Offline height")}<input aria-label={t("Offline height")} type="number" step="any" readOnly={saving} value={height} onChange={event=>setHeight(event.target.value)} className="ml-2 rounded border px-2"/></label>
       <Button variant="outline" disabled={saving||!validResize} onClick={()=>void save()}>{t("Save offline size")}</Button>
       {error&&<p role="alert">{t("Could not save offline size. The original size is unchanged.")}</p>}
     </div>}
