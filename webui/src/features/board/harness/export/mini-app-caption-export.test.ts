@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
+import { asNodeId, createCanvasStore, exportSelectionSvg } from "@canvas-harness/core"
 import {
-  appendMiniAppCaptionImages, fitCaptionText, miniAppCaptionPlacement, overlayMiniAppCaptions,
+  appendMiniAppCaptionImages, clipMiniAppSvgText, fitCaptionText, miniAppCaptionPlacement, overlayMiniAppCaptions,
 } from "./mini-app-caption-export"
 
 const node = {
@@ -41,6 +42,25 @@ describe("mini-app selection caption", () => {
     const blob = new Blob(["base"], { type: "image/png" })
     expect(await overlayMiniAppCaptions(blob, [], 0, 0, 2)).toBe(blob)
     expect(appendMiniAppCaptionImages("<svg/>", [], 0, 0)).toBe("<svg/>")
+  })
+
+  it("clips only the fallback SVG source to its rotated mini-app rectangle", () => {
+    const store = createCanvasStore()
+    const card = {
+      ...node, angle: Math.PI / 2, id: asNodeId("C01"), z: 1, groups: [],
+      content: "function Widget() {\n" + "// Пример <source>\n".repeat(24) + "}",
+      style: { autoFit: false },
+    }
+    const other = { ...card, id: asNodeId("C11"), type: "widget", y: card.y + card.h + 26 }
+    store.addNode(card)
+    store.addNode(other)
+    store.setSelection([card.id, other.id])
+    const base = exportSelectionSvg(store)
+    const result = clipMiniAppSvgText(base, [card, other])
+    const viewport = '<svg x="-40" y="30" width="260" height="200" viewBox="-40 30 260 200" overflow="hidden">'
+    expect(result).toContain(viewport + "<text ")
+    expect(result.replace(viewport, "").replace("</text></svg>", "</text>")).toBe(base)
+    expect(clipMiniAppSvgText(base, [card, { ...other, y: card.y }])).toBe(base)
   })
 
   it("places the SVG bitmap with the original node center and escapes the full title", () => {

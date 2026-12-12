@@ -108,3 +108,40 @@ test("reversible legacy notes migration preserves source, identities, provenance
     console.log("LEGACY_CANVAS_MIGRATION_PASS",JSON.stringify({sources:5,created:4,collisions:2,blockedCollision:1,secondRunDuplicates:0,rolledBack:1,changedPreserved:1,linkedPreserved:1,sourceDriftPreserved:1,legacyReceiptsPreserved:5,restart:true}));
   }finally{await server.close();await rm(path,{recursive:true,force:true});}
 });
+
+test("legacy note reconciliation protects a damaged historical author snapshot from rollback",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"sashai-legacy-provenance-"));
+  const server=await createJazz({app,permissions:privatePermissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  const {db}=server,boardId=randomUUID(),owner=randomUUID(),editor=randomUUID();
+  const run=(mode,expectedPlanHash)=>migrateLegacyCanvasNotes(db,{mode,boardId,actorId:owner,expectedPlanHash});
+  try{
+    await db.insert(app.boards,{title:"Rehearsal",ownerId:owner},{id:boardId}).wait({tier:"global"});
+    await db.insert(app.boardMembers,{boardId,userId:editor,role:"editor"}).wait({tier:"global"});
+    const {note_id:id}=await Effect.runPromise(createMcpNote(db,{
+      boardId,actorId:editor,authorName:"Historical editor",text:"Keep the canonical copy",requestId:"provenance-copy",
+    }));
+    assert.equal((await run("apply",(await run("plan")).planHash)).created,1);
+    const approved=await run("rollback-plan");
+    assert.equal(approved.counts.rollback,1);
+    const ledger=await db.one(app.legacyCanvasNoteMigrations.where({id}));
+    assert.equal(ledger.sourceSnapshot.authorId,editor);
+    // Simulate damage in the rehearsal ledger alone; leave the original
+    // shape, receipt IDs, stored sourceHash and canonical copy untouched.
+    await db.update(app.legacyCanvasNoteMigrations,id,{
+      sourceSnapshot:{...ledger.sourceSnapshot,authorId:owner,authorName:"Incorrect attribution"},
+    }).wait({tier:"global"});
+    const inventory=()=>Promise.all([app.shapes,app.mcpRequests,app.canvasEntities,app.legacyCanvasNoteMigrations]
+      .map(table=>db.all(table.where({boardId}))));
+    const before=await inventory();
+    const rollback=await run("rollback-plan");
+    assert.equal(rollback.entries[0].status,"provenance_mismatch");
+    assert.notEqual(rollback.planHash,approved.planHash);
+    assert.equal(JSON.stringify(rollback).includes("Incorrect attribution"),false);
+    await assert.rejects(()=>run("rollback",approved.planHash),CanvasInvalid);
+    assert.equal((await run("rollback",rollback.planHash)).removed,0);
+    const plan=await run("plan");
+    assert.equal(plan.entries[0].status,"provenance_mismatch");
+    assert.equal((await run("apply",plan.planHash)).created,0);
+    assert.deepEqual(await inventory(),before);
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
+});
