@@ -46,9 +46,15 @@ const fetchSchema=z.object({url:urlSchema,title:z.string().nullable(),text:z.str
 const previewSchema=z.object({url:urlSchema,title:z.string().nullable(),description:z.string().max(500)})
 
 
+// Tool discovery can precede consent and asynchronous identity checks.
+function assertWebOnline() {
+  if (typeof navigator !== "undefined" && !navigator.onLine) throw new Error("Web service unavailable offline")
+}
+
 const jsonPost = async <T>(path: string, body: unknown, schema: z.ZodType<T>, expectedAccountId?:string, turn?:JazzServiceTurnContext, includeRun=true, localSearch=false): Promise<T> => {
   if(turn)await turn.verifyOrigin()
   const runHeaders=jazzServiceRunHeaders(turn,expectedAccountId)
+  assertWebOnline()
   const response = await fetch(path, {
     method: "POST", credentials: "include", cache: "no-store", ...(turn?{redirect:"error" as const}:{}),
     headers: { "Content-Type": "application/json", ...(expectedAccountId?{"X-Expected-Account-Id":expectedAccountId}:{}), ...(includeRun?runHeaders:{}),
@@ -87,6 +93,7 @@ export const createJazzWebTools = (
       // Direct anonymous keyless search never receives our account/run IDs.
       if(turn)await turn.verifyOrigin()
       jazzServiceRunHeaders(turn,expectedAccountId)
+      assertWebOnline()
       const result=await parallelSearchPost()(body)
       if(turn)await turn.verifyOrigin()
       return result
