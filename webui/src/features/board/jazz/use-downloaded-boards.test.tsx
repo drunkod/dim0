@@ -128,3 +128,25 @@ it("Wave106 access-loss refresh fences an older in-flight snapshot",async()=>{
   await act(async()=>resolve(row))
   expect(hook.result.current?.rows).toEqual([])
 })
+
+it("keeps the active offline board mounted on focus but clears on exact access loss",async()=>{
+  vi.spyOn(navigator,"onLine","get").mockReturnValue(false)
+  const hook=render()
+  await advance()
+  expect(hook.result.current?.rows).toEqual([row])
+  let settleFocus:(value:JazzBoardReplicaRecord)=>void=()=>{}
+  let settleRemoval:(value:null)=>void=()=>{}
+  vi.mocked(openOfflineBoard)
+    .mockImplementationOnce(()=>new Promise(r=>{settleFocus=r}))
+    .mockImplementationOnce(()=>new Promise(r=>{settleRemoval=r}))
+  await act(async()=>window.dispatchEvent(new Event("focus")))
+  expect(openOfflineBoard).toHaveBeenCalledTimes(2)
+  expect(hook.result.current?.rows).toEqual([row])
+  await act(async()=>window.dispatchEvent(new CustomEvent(offlineReplicaAccessLostEvent,{detail:{...binding,boardId:row.boardId}})))
+  expect(openOfflineBoard).toHaveBeenCalledTimes(3)
+  expect(hook.result.current).toBeNull()
+  await act(async()=>settleFocus(row))
+  expect(hook.result.current).toBeNull()
+  await act(async()=>settleRemoval(null))
+  expect(hook.result.current?.rows).toEqual([])
+})
