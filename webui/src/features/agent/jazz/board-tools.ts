@@ -1,4 +1,4 @@
-import { readJazzAppletState, writeJazzAppletState } from "@/features/applet/render/jazz-applet-state-client"
+import { JazzAppletStateError, readJazzAppletState, writeJazzAppletState } from "@/features/applet/render/jazz-applet-state-client"
 import { z } from "zod"
 import { getJazzBoardTitle, renameJazzBoardTitle, announceJazzBoardTitleChanged } from "@/features/board/jazz/jazz-board-title"
 import {writeArtifactInput,connectorAnchorsInput,imageReferenceInput,inkStrokeInput,createCodeSandboxInput} from "./artifact-tool-schemas"
@@ -319,7 +319,13 @@ export function jazzBoardTools(boardId: string, rootId: string | null, writable:
       }).strict(),
       run: async ({ note_id, expected_version, value }) => {
         checkScope()
-        return writeJazzAppletState(boardId, note_id, expected_version, value)
+        try {
+          return await writeJazzAppletState(boardId, note_id, expected_version, value)
+        } catch (error) {
+          if (error instanceof JazzAppletStateError && error.status === 409 && error.code === "VERSION_CONFLICT")
+            return { error: error.code }
+          throw error
+        }
       },
     }),
     defineTool({
