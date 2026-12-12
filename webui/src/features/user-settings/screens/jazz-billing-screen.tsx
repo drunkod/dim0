@@ -15,6 +15,19 @@ const statusLabels={active:"Active",trialing:"Trialing",past_due:"Past due",canc
  * controls before the payment lifecycle has been implemented. */
 export function JazzBillingScreen(){
   const {t,language}=useCopy(),navigate=useNavigate(),scope=useJazzBilling(),summary=scope.summary
+  // The account summary supplies a period boundary, not a confirmed renewal
+  // or a future charge. Do not infer either from the displayed calendar date.
+  const periodEnd = summary?.current_period_end ? new Date(summary.current_period_end) : null
+  const date = periodEnd && Number.isFinite(periodEnd.getTime()) ? periodEnd.toLocaleDateString(language) : null
+  const periodLabel = (() => {
+    if (!summary?.billing_enabled) return null
+    if (summary.cancel_at_period_end) {
+      if (summary.status === "canceled") return date ? t("Expired on {{date}}", { date }) : null
+      return date ? t("Expires on {{date}}", { date }) : t("Expires at period end")
+    }
+    if (!date || summary.plan === "free" || !["active", "trialing"].includes(summary.status)) return null
+    return t("Billing period end: {{date}}", { date })
+  })()
   const [busy,setBusy]=useState(false),[error,setError]=useState(false)
   const pending=useRef(new Map<string,string>()),inFlight=useRef(false)
   const [expired,setExpired]=useState<{accountId:string;requestId:string;plan:"basic"|"plus"}|null>(null)
@@ -51,7 +64,7 @@ export function JazzBillingScreen(){
           <CardContent className="space-y-3">
             <div className="flex items-center gap-2"><span className="text-sm text-muted-foreground font-bold">{t("Current plan")}</span><TierBadge plan={summary.plan} active/></div>
             <div className="flex items-center gap-2"><span className="text-sm text-muted-foreground font-bold">{t("Status")}</span><Badge variant="outline">{t(statusLabels[summary.status])}</Badge></div>
-            {summary.cancel_at_period_end&&summary.current_period_end&&<p role="status" className="text-sm">{t(summary.status==="canceled"?"Expired on {{date}}":"Expires on {{date}}",{date:new Date(summary.current_period_end).toLocaleDateString(language)})}</p>}
+            {periodLabel && <p role="status" className="text-sm">{periodLabel}</p>}
             <p className="text-sm">{t("Synced boards")}: {summary.owned_boards}{summary.owned_board_limit===null?" / "+t("Unlimited"):" / "+summary.owned_board_limit}</p>
           </CardContent>
         </Card>
@@ -59,11 +72,11 @@ export function JazzBillingScreen(){
           {(["free","basic","plus"] as const).map(plan=><Card key={plan}><CardHeader><CardTitle className="capitalize">{plan}{summary.plan===plan&&<Badge variant="outline" className="ml-2">{t("Current")}</Badge>}</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground space-y-3"><p>{t(plan==="free"?"5 synced boards":"Unlimited synced boards")}</p>{plan!=="free"&&summary.test_mode&&summary.checkout_available&&(!summary.checkout_pending_plan||summary.checkout_pending_plan===plan)&&<Button disabled={busy} onClick={()=>void start(plan)}>{t("Open test checkout")}</Button>}</CardContent></Card>)}
         </div>
         {summary.test_mode?<div className="space-y-3">
-          <p role="status" className="text-sm text-muted-foreground">{t("Stripe test mode only. No live payments. Other paid-tier quotas are not enforced yet.")}</p>
+          <p role="status" className="text-sm text-muted-foreground">{t("Stripe test mode only. No live payments.")}</p>
           {summary.portal_available&&<Button disabled={busy} variant="outline" onClick={()=>void start()}>{t("Open test billing portal")}</Button>}
           {replaceable&&summary.checkout_available&&<Button disabled={busy} onClick={()=>void start(replaceable.plan,true)}>{t("Start a new test checkout")}</Button>}
           {error&&<p role="alert">{t("Stripe test session unavailable. Retry the same checkout or use the portal.")}</p>}
-        </div>:<p role="status" className="text-sm text-muted-foreground">{t("Checkout and billing portal are not available in this Jazz billing increment. Other paid-tier quotas are not enforced yet.")}</p>}
+        </div>:<p role="status" className="text-sm text-muted-foreground">{t("Checkout and billing portal are not available.")}</p>}
       </>}
     </div>
   </div>
