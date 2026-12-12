@@ -4,6 +4,7 @@ import {atomicEditParityProof} from "./atomic-edit-parity-proof.mjs"
 import {shapeFormatParityProof} from "./shape-format-parity-proof.mjs"
 import {wave49CompactResponseProof} from "./wave49-compact-response-proof.mjs"
 import {historicalWidgetProof} from "./historical-widget-proof.mjs"
+import {typedWidgetParityProof} from "./wave144-typed-widget-parity-proof.mjs"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { expect } from "@playwright/test"
@@ -17,7 +18,8 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   const externalTools = new Set((await client.listTools()).tools.map(t => t.name))
   const htmlWidgetGuide = await call("learn_generate_html_widget",{})
   assert.equal(htmlWidgetGuide.version,1)
-  assert.match(htmlWidgetGuide.guidance,/raw HTML widget creation or source patching through the agent or MCP is not supported/i)
+  assert.match(htmlWidgetGuide.guidance,/write_note\(note_type=widget\)/)
+  assert.match(htmlWidgetGuide.guidance,/widget_source/)
   assert.match(htmlWidgetGuide.guidance,/warm-parchment/)
   const nativeGuide=await api(page,"canvas/learn-html-widget?board_id="+board)
   assert.equal(nativeGuide.status,200)
@@ -912,6 +914,7 @@ export async function nativeAssistantProof({ board, owner, viewer, origin, autho
   await sheetChildParityProof({page,viewer,board,origin,reader:titleReader,success,call,nativeTools});
   await atomicEditParityProof({page,viewer,board,origin,reader:titleReader,success,call,nativeTools,client});
   await shapeFormatParityProof({page,board,reader:titleReader,success,call,nativeTools,client});
+  await typedWidgetParityProof({page,viewer,board,origin,reader:titleReader,success,call,nativeTools,client,api});
   // Historical widget and compact UI are separate review checkpoints. Keep
   // them opt-in so the parity gate remains focused on shared board commands.
   if(process.env.DIM0_WAVE49_INTERFACE_REVIEW==="1"){
