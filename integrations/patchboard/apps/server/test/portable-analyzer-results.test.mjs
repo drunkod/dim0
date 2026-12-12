@@ -125,7 +125,7 @@ if(process.argv[2]==="publish"||process.argv[2]==="read"){
    DIM0_268_PORTABLE_ENABLE:"1",DIM0_268_PORTABLE_BOARD_ID:board,DIM0_268_PORTABLE_SHEET_ID:randomUUID(),
    DIM0_268_PORTABLE_ROOT:join(path,"isolated"),DIM0_268_PORTABLE_STORE:path,
    DIM0_268_PORTABLE_PYTHON:join(path,"no-executor"),DIM0_268_PORTABLE_MANIFEST_SHA256:"0".repeat(64)};
-  const previous=new Map(Object.keys(config).map(key=>[key,process.env[key]]));
+  const previous=new Map([...Object.keys(config),"DIM0_269_RESTRICTED_ANALYZER"].map(key=>[key,process.env[key]]));
   Object.assign(process.env,config);
   const server=await open(path),db=server.db;
   try {
@@ -139,7 +139,10 @@ if(process.argv[2]==="publish"||process.argv[2]==="read"){
     origin+"/patchboard-private/api/assistant-code/"+action+"?board_id="+board+"&expected_account_id="+actor,
     {method:"POST",headers:{origin,"x-run-id":id,"x-portable-consent":ticket},
      body:JSON.stringify({language:"python",code:'portable_pipeline("demo")'})}),db,actor);
+   process.env.DIM0_269_RESTRICTED_ANALYZER="1";
+   for(const action of ["authorize","run"])assert.equal((await invoke(viewer,action,randomUUID())).status,403);
    for(const actor of [owner,editor,viewer]){
+    if(actor===viewer)delete process.env.DIM0_269_RESTRICTED_ANALYZER;
     const id=randomUUID();
     const response=await invoke(actor,"authorize",id);
     assert.equal(response.status,200);
@@ -162,5 +165,41 @@ if(process.argv[2]==="publish"||process.argv[2]==="read"){
    await server.close();
    await rm(path,{recursive:true,force:true});
   }
+ });
+}
+
+if (!["publish","read"].includes(process.argv[2])) {
+ test("restricted analyzer keeps Viewer downloads but rechecks authority at commit",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"dim0-analyzer-candidate-"));
+  const server=await open(path),db=server.db;
+  const board=randomUUID(),owner=randomUUID(),editor=randomUUID(),viewer=randomUUID(),outsider=randomUUID();
+  const store=createPrototypeAnalyzerStore(db,board,"editor");
+  try{
+   await db.insert(app.boards,{title:"Restricted fixture",ownerId:owner},{id:board}).wait({tier:"global"});
+   for(const [userId,role] of [[editor,"editor"],[viewer,"viewer"]])
+    await db.insert(app.boardMembers,{boardId:board,userId,role}).wait({tier:"global"});
+   const files=names.map(name=>{const bytes=Buffer.from(name);return {name,bytes,sha256:hash(bytes)}});
+   const request={requestId:randomUUID(),executionId:randomUUID(),mode:"demo",analyzerVersion:"0.1",
+    analyzerSha256:"a".repeat(64),sourceCommit:"b".repeat(40),files};
+   for(const actorId of [viewer,outsider])
+    await assert.rejects(()=>store.publish({...request,actorId}),CanvasPermissionDenied);
+   const completed=[];
+   for(const actorId of [owner,editor]){
+    const input={...request,actorId,executionId:randomUUID()};
+    const result=await store.publish(input);
+    assert.deepEqual(await store.publish(input),result);
+    completed.push(result);
+    for(const file of files){
+     const download=await store.download(viewer,result.runId,file.name);
+     assert.deepEqual(Buffer.from(await download.arrayBuffer()),file.bytes);
+    }
+   }
+   const member=await db.one(app.boardMembers.where({boardId:board,userId:editor}));
+   await db.delete(app.boardMembers,member.id).wait({tier:"global"});
+   await assert.rejects(()=>store.publish({...request,actorId:editor,requestId:randomUUID()}),CanvasPermissionDenied);
+   await assert.rejects(()=>store.download(editor,completed[1].runId,names[0]),CanvasPermissionDenied);
+   assert.equal((await db.all(app.portableAnalyzerRuns.where({boardId:board}))).length,2);
+   assert.equal((await db.all(app.portableAnalyzerArtifacts.where({boardId:board}))).length,6);
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
  });
 }
