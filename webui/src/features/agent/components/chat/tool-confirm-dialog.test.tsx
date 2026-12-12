@@ -45,3 +45,18 @@ it("shows the entire three-connector approval with versions and only allows once
   fireEvent.click(modal.getByRole("button",{name:"Allow once"}))
   expect(await decision).toBe("once")
 })
+
+it("identifies the exact expected current version before restoring a shared note", async () => {
+  const entityId = "00000000-0000-4000-8000-000000000001"
+  const decision = useToolConfirm.getState().request({
+    name: "restore_latest_note_revision",
+    args: { entity_id: entityId, expected_version: 12 },
+  })
+  render(<ToolConfirmDialog />)
+  const modal = within(screen.getByRole("alertdialog"))
+  expect(modal.getByText(/Expected current version:/).textContent).toBe(`${entityId}\nExpected current version: 12`)
+  expect(modal.queryByRole("button", { name: "Allow for this request" })).toBeNull()
+  fireEvent.click(modal.getByRole("button", { name: "Allow once" }))
+  expect(await decision).toBe("once")
+  expect(useToolConfirm.getState().pending).toBeNull()
+})
