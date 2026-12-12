@@ -72,14 +72,25 @@ export const WindowControls = () => {
         if (cancelled) return
         const win = getCurrentWindow()
         winRef.current = win
-        const sync = (): void => void win.isMaximized().then((m) => setMaximized(m)).catch(() => {})
-        sync()
-        const un = await win.onResized(sync)
-        if (cancelled) un()
-        else unlisten = un
+        let revision = 0
+        // Resize IPC can settle out of order. An old answer must not swap
+        // Maximize and Restore after the newer action is already visible.
+        const sync = (): void => {
+          if (cancelled) return
+          const read = ++revision
+          void win.isMaximized().then((value) => {
+            if (!cancelled && read === revision) setMaximized(value)
+          }).catch(() => {})
+        }
+
+        const un = await win.onResized(sync).catch(() => undefined)
+        if (cancelled) un?.()
+        else {
+          unlisten = un
+          sync()
+        }
       })
-      // Listen setup can reject (permission/teardown); the glyph just stops
-      // tracking state — don't leave an unhandled rejection.
+      // The window can go away while the native API loads.
       .catch(() => {})
     return () => {
       cancelled = true

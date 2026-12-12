@@ -143,6 +143,26 @@ function escapeXml(value: string): string {
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
 
+
+/** Contain the core's multiline source fallback in the card, like its PNG raster.
+ * Core 0.2.1 emits custom nodes as a dashed rect followed by unbounded SVG text.
+ * A nested viewport preserves the world coordinates and parent rotation. */
+export function clipMiniAppSvgText(svg: string, nodes: readonly Node[]): string {
+  const box = (n: Node) => `x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}"`
+  const apps = new Map(nodes.filter(n => n.type === "mini-app").map(n => [box(n), n] as const))
+  if (!apps.size) return svg
+  // Do not guess ownership for coincident user-authored nodes of another type.
+  for (const n of nodes) if (n.type !== "mini-app") apps.delete(box(n))
+
+  const fallback = /(<rect (x="[^"]+" y="[^"]+" width="[^"]+" height="[^"]+") fill="none" [^>]*\/>)(<text\b[^>]*>[\s\S]*?<\/text>)/g
+  return svg.replace(fallback, (original: string, rect: string, bounds: string, text: string) => {
+    const n = apps.get(bounds)
+    if (!n || !(n.w > 0 && n.h > 0)) return original
+    return `${rect}<svg ${bounds} viewBox="${n.x} ${n.y} ${n.w} ${n.h}" overflow="hidden">${text}</svg>`
+  })
+}
+
+
 /** Insert a world-coordinate overlay without changing the existing viewBox,
  * vector primitives, applet images or padded text rasters. */
 export function appendMiniAppCaptionImages(
