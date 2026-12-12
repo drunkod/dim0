@@ -71,6 +71,7 @@ export function CopilotSheetFrame({ open, onOpenChange, onOpenFullChat, children
         side="right"
         showOverlay={false}
         showClose={false}
+        data-fit-portal={native ? "" : undefined}
         data-fit-edge={native ? "right" : undefined}
         className="md:w-[500px] md:max-w-[92vw] w-full bg-background text-sidebar-foreground border-l-1 border-border/70 p-0 shadow-sm z-[60]"
       >
