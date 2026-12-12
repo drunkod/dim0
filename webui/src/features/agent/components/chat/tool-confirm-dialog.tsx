@@ -38,7 +38,14 @@ const describe = (req: ToolConfirmRequest): { title: string; hint: string; previ
       Icon: GlobeIcon,
     }
   }
-  if(req.name==="restore_latest_note_revision")return {title:"Restore the previous note revision?",hint:"This restores the latest saved note revision and any retained connectors from a linked deletion when their endpoints are unchanged.",preview:asString(req.args.entity_id),Icon:GlobeIcon}
+  if (req.name === "restore_latest_note_revision") {
+    return {
+      title: "Restore the previous note revision?",
+      hint: "This restores the latest saved note revision and any retained connectors from a linked deletion when their endpoints are unchanged.",
+      preview: `${asString(req.args.entity_id)}\nExpected current version: ${asVersion(req.args.expected_version)}`,
+      Icon: GlobeIcon,
+    }
+  }
   if (req.name === "delete_canvas_entity") {
     const incident=req.args.incident_link as {entity_id?:unknown;expected_version?:unknown}|undefined
     const incidents=Array.isArray(req.args.incident_links)?req.args.incident_links as {entity_id?:unknown;expected_version?:unknown}[]:[]
