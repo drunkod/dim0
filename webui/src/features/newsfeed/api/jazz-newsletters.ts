@@ -19,14 +19,26 @@ export const jazzNewsletterRoot=(identity:Pick<JazzIdentity,"id"|"accountId">)=>
 const key=(identity:JazzIdentity,subscriptionId:string)=>[...jazzNewsletterRoot(identity),subscriptionId] as const
 const detailKey=(identity:JazzIdentity,subscriptionId:string,uid:string)=>[...key(identity,subscriptionId),"detail",uid] as const
 const idQuery=(subscriptionId:string,uid?:string)=>"?"+new URLSearchParams({subscription_id:subscriptionId,...(uid?{issue_id:uid}:{})})
+type GenerationReceipt={accountId:string;subscriptionId:string;issue:JazzNewsletter;replayed:boolean}
+const generationFailures=new Map<number,string>([
+  [429,"PROVIDER_QUOTA"],[503,"PROVIDER_UNAVAILABLE"],[409,"TOPIC_CHANGED"],[502,"GENERATION_FAILED"],
+])
+// /generate reports a committed v1 pending -> v2 failed transition as non-2xx.
+// Plain errors (including a pre-reservation 503) must stay on the same UID.
+// Account, topic and issue bindings are checked on the normal receipt path.
+function recordedGenerationFailure(status:number,body:unknown){
+  const result=body as (Partial<GenerationReceipt>&{error?:unknown;retry_same_request_only?:unknown})|null
+  const code=generationFailures.get(status),issue=result?.issue
+  return !!code&&result?.error===code&&result.replayed===false&&result.retry_same_request_only===undefined&&
+    issue?.type==="newsfeed"&&issue.version===2&&issue.status==="failed"&&issue.generated===false&&issue.failure===code
+}
 async function request<T extends {accountId:string}>(identity:JazzIdentity,path:string,input?:NewsletterCreate|NewsletterMutation,signal?:AbortSignal):Promise<T>{
   const response=await fetch(root+path,{method:input?"POST":"GET",credentials:"include",cache:"no-store",redirect:"error",signal,
     headers:{"x-expected-account-id":identity.accountId,...(input?{"content-type":"application/json"}:{})},...(input?{body:JSON.stringify(input)}:{})})
-  if(!response.ok){
-    const body=await response.json().catch(()=>({})) as {error?:unknown}
-    throw new NewsletterRequestError(response.status,typeof body.error==="string"?body.error:"NEWSLETTER_REQUEST_FAILED")
+  const result=await response.json().catch(error=>{if(response.ok)throw error;return null}) as T&{error?:unknown}
+  if(!response.ok&&!(path==="/generate"&&recordedGenerationFailure(response.status,result))){
+    throw new NewsletterRequestError(response.status,typeof result?.error==="string"?result.error:"NEWSLETTER_REQUEST_FAILED")
   }
-  const result=await response.json() as T
   if(result.accountId!==identity.accountId)throw Error("Account changed")
   return result
 }
@@ -51,7 +63,7 @@ export async function readJazzNewsletter(identity:JazzIdentity,subscriptionId:st
   return r.issue
 }
 export async function generateJazzNewsletter(identity:JazzIdentity,input:NewsletterCreate){
-  const r=await request<{accountId:string;subscriptionId:string;issue:JazzNewsletter;replayed:boolean}>(identity,"/generate",input)
+  const r=await request<GenerationReceipt>(identity,"/generate",input)
   if(r.subscriptionId!==input.subscriptionId||!owned(r.issue,identity,input.subscriptionId)||r.issue.id!==input.uid||typeof r.replayed!=="boolean")throw Error("Invalid newsletter reservation receipt")
   return r
 }
