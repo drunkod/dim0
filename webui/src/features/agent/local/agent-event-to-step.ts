@@ -99,9 +99,12 @@ const toOutput = (name: string, args: unknown, result: unknown, boardId: string)
     const ok = field(result, "ok") === true
     const stderr = asStr(field(result, "stderr")) ?? ""
     const error = asStr(field(result, "error")) ?? ""
+    // stderr can be arbitrary program text. Only old events lack the service status.
+    const failure = field(result, "failureStatus")
+    const timedOut = failure === "timeout" || (failure === undefined && error === "Code execution exceeded its time limit")
     return {
       type: "code_interpreter",
-      status: ok ? "success" : error === "Code execution exceeded its time limit" ? "timeout" : "error",
+      status: ok ? "success" : timedOut ? "timeout" : "error",
       stdout: asStr(field(result, "stdout")) ?? "",
       stderr: stderr || error,
     }

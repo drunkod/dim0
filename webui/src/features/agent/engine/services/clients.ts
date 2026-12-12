@@ -16,7 +16,14 @@ import { tauriFetch } from "./desktop-http"
 
 // ── forward-declared shapes for the non-LLM services ──
 export type SearchResult = { url: string; title?: string; snippet?: string; content?: string }
-export type CodeResult = { ok: boolean; stdout?: string; stderr?: string; error?: string }
+export type CodeResult = {
+  ok: boolean
+  stdout?: string
+  stderr?: string
+  error?: string
+  /** Optional for older transcript events and non-service implementations. */
+  failureStatus?: "error" | "timeout"
+}
 export type PageContent = { url: string; title?: string; text: string }
 
 
