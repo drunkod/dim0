@@ -51,6 +51,9 @@ export async function canvasCaptionEditProof({owner,board,origin,authorize,conne
         assert.deepEqual(await get(row.id),saved);
         await navigateStyled(page,url+"?center="+row.id);await page.keyboard.press("Escape");
         const title=host.getByRole("button",{name:long,exact:true});await expect(title).toBeVisible(opt);await expect(title).toHaveAttribute("title",long,opt);
+        // A clipped rectangle alone can mask wrapped lines below the title slot.
+        await expect(title).toHaveCSS("white-space","nowrap",opt);
+        await expect(title).toHaveCSS("text-overflow","ellipsis",opt);
         const measureBounds=locator=>locator.evaluate(el=>{
           const host=el.closest("[data-canvas-host]");let card=el.parentElement;while(card&&card.parentElement!==host.children[1])card=card.parentElement;
           const c=card.getBoundingClientRect(),t=el.getBoundingClientRect();let visible={left:t.left,top:t.top,right:t.right,bottom:t.bottom};
