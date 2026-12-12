@@ -387,3 +387,26 @@ test("three-file output with a different product identity is never replaced", as
   assert.equal(JSON.parse(await readFile(manifestPath, "utf8")).name, "not-dim0");
   assert.equal(sha(await readFile(archive(stage))), previousZip);
 });
+
+test("QA packages have distinct identities and exact digests without replacing the canonical ZIP", async () => {
+  const stage = join(qa, "isolated", "dim0-jazz");
+  assert.equal(build(canonical, stage).status, 0);
+  const original = await readFile(archive(stage));
+  const names = new Set();
+  for (const script of [canonical, compat]) {
+    const result = build(script, stage, { DIM0_PLUGIN_QA: "1" });
+    assert.equal(result.status, 0, result.stderr);
+    const file = result.stdout.match(/^DIM0_MCP_PLUGIN_PACKAGED (.+)$/m)[1];
+    const { name } = JSON.parse(unzipText(file, "plugin.json"));
+    assert.match(name, /^dim0-jazz-qa-[a-f0-9]{16}$/);
+    names.add(name);
+    assert.equal(file, join(dirname(stage), name + "-mcp-plugin.zip"));
+    assert.equal(unzipText(file, "mcp.json"), unzipText(archive(stage), "mcp.json"));
+    assert.ok(result.stdout.includes("DIM0_MCP_PLUGIN_SHA256 " + sha(await readFile(file))));
+  }
+  assert.equal(names.size, 2);
+  assert.deepEqual(await readFile(archive(stage)), original);
+  assert.equal(JSON.parse(await readFile(join(stage, "plugin.json"))).name, "dim0-jazz");
+  const release = build(canonical, stage, { DIM0_PLUGIN_QA: "1", DIM0_PLUGIN_RELEASE: "1" });
+  assert.match(release.stderr, /QA.*release/);
+});

@@ -20,11 +20,11 @@ export async function learnCanvasApplet(db:Db,boardId:string,actorId:string){
   };
 }
 
-/** Explain legacy HTML widget styling and the current applet authoring boundary. */
+/** Original supported legacy HTML authoring, with Jazz-specific typed contracts. */
 export async function learnCanvasHtmlWidget(db:Db,boardId:string,actorId:string){
   await checkAccess(db,boardId,actorId,false);
   return {
     version:1,
-    guidance:"Use declarative applets for new charts, dashboards, flashcards and other custom interactive visuals: call learn_generate_applet, then write_note(note_type=applet). This is the supported creation path. Existing historical note_type=widget notes may be preserved as-is and edited through the existing native widget surface where available. Raw HTML widget creation or source patching through the agent or MCP is not supported yet. Do not claim legacy raw widgets share applet runtime state.\n\nFor a historical widget, retain the original warm-parchment board style: use a restrained sienna accent, an educator's explanatory hierarchy, compact responsive layout, and handwriting only for a short title or callout. Keep body text readable and visual variety tied to meaning.\n\nCapability inventory: learn_generate_applet and write_note(note_type=applet) support validated declarative JSX applets; this guide supports reading the legacy authoring conventions; existing widget rendering and native editing remain available where implemented; agent/MCP raw widget creation and source patching are not available.\n\nOriginal HTML widget skill reference: webui/src/features/agent/prompts/skills/html-widget.md (its historical write instructions do not describe current tools).\n\n"+guides.htmlWidget,
+    guidance:"Follow this build guidance, never copy it into a note. Prefer declarative applets for new visuals. For explicitly requested raw HTML or existing legacy widget edits, use write_note(note_type=widget) with markdown containing complete HTML, or edit_note(widget_source) / patch_canvas_entity(field_patch.widget_source) with the observed version and stable request_id. Keep the warm-parchment board style. HTML is stored unchanged and rendered only by the existing isolated widget iframe. Mini-app creation remains unavailable; widget runtime is not shared applet state. When authorized, create_code_sandbox separately stores inert source. Its save receipt is not an execution result. Jazz exposes no saved-revision run or result lookup.\n\n"+guides.htmlWidget,
   };
 }

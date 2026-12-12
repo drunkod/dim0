@@ -141,7 +141,7 @@ At this baseline, the browser submit path includes 15 static tool definitions (7
 | `recall_memory` | No matching private tool | Same scope and evidence; #57 |
 | `learn_generate_diagram` | No equivalent guidance resource established | Versioned discoverable diagram guidance and validated authoring; #52, #57 |
 | `learn_generate_applet` | No equivalent guidance resource established | Supported grammar, guidance and source validation; #53 |
-| `learn_generate_html_widget` | Legacy guidance, no matching MCP resource | Record compatibility/deprecation rather than expand legacy creation; #53 |
+| HTML widget guidance, creation and source replacement | Shared authoring guide, `write_note` with `note_type=widget` and native `edit_note` or MCP `patch_canvas_entity` with `widget_source` | #128. The installed Helium rehearsal in `wave144-typed-widget-parity-proof.mjs` uses scripted chat and OAuth MCP on the same board. It covers native creation, MCP and native edits, independent Viewer reload, replay, stale versions and invalid source. The historical widget rehearsal checks an older raw fixture. Mini-app state and source remain separate. |
 | `web_search` (conditional) | No matching private tool | Client-owned web search may suffice; audit required board context and service policy; #57 |
 | `fetch` (conditional) | No matching private tool | Client-owned fetch or separately scoped service; keep confirmation and result contract; #57 |
 | `code_interpreter` (conditional) | No matching private tool | Audit service sandbox separately from persistent code-note execution (#54); scoped result transport or explicit unavailable; #57 |
@@ -220,6 +220,16 @@ Use `git show <pinned-sha>:<path>` to verify source anchors; CodeGraph links are
 **Definition of done:** full inventory with no unclassified rows; all in-scope supported board capabilities accepted through both entry points or explicitly reviewed exclusion with reason and replacement path. Use deterministic fixtures and compare board/entity/link/state outcomes, evidence, versions and role behavior, not generated prose. Exercise root/nested boards, cross-folder search, notes and diagrams, validated interactive applet state, data/table operations, execution where available, persistence/reload, simultaneous editors, stale writes and retry. Record unavailable features rather than giving them a passing mock status. Verify supported permissions without exposing credentials. For the 1C prototype acceptance scenario, a client must create an architecture with six folders, author linked components, inspect and update their state, and retrieve results via supported MCP tools; the embedded chat must reach equivalent domain outcomes. Previous issues [#48](https://github.com/drunkod/dim0/issues/48), [#49](https://github.com/drunkod/dim0/issues/49), [#50](https://github.com/drunkod/dim0/issues/50), [#51](https://github.com/drunkod/dim0/issues/51), [#52](https://github.com/drunkod/dim0/issues/52), [#53](https://github.com/drunkod/dim0/issues/53), [#54](https://github.com/drunkod/dim0/issues/54), [#55](https://github.com/drunkod/dim0/issues/55) are the initial backlog, not the complete inventory.
 
 Existing test anchors include `webui/src/features/agent/components/chat/input.test.tsx`, `engine/agent-loop.test.ts`, `engine/tools.test.ts`, `engine/board-mutator.test.ts`, `engine/tool-schema.test.ts`, and `integrations/patchboard/apps/server/test/canvas-entity.test.mjs` (paths under the agent directory where indicated). These were identified by CodeGraph; no suites were run for this documentation change. No new runtime tests, provider calls, dependency installation or code implementation are claimed here.
+
+## #54 — saved Code Sandbox source is not an execution
+
+An authorized writer can persist source in either catalog with `create_code_sandbox`. The
+`receiptId`, `entities` and `replayed` fields identify the original save, not a run.
+Use an authorized `get_canvas_entity` read to see the current source and version;
+a replayed save receipt does not prove that the note still exists or has not changed.
+There is no Jazz saved-revision run or result lookup. Do not treat interpreter output,
+an applet's shared state, or an analyzer report as output of a saved code note.
+A consumer must not display a successful run or fabricated stdout for a save.
 
 ## #268 — opt-in analyzer result reads over External MCP
 

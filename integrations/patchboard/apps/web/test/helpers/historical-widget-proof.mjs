@@ -14,8 +14,10 @@ export async function historicalWidgetProof({page,viewer,board,origin,reader,suc
   const initial=await call("get_canvas_entity",{entity_id:id});
   assert.equal(initial.payload.content.markdown,html);assert.equal(initial.payload.style.type,"widget");assert.equal(initial.version,1);
   assert.deepEqual(await read(),initial);
-  const denied=await client.callTool({name:"write_note",arguments:{board_id:board,id:randomUUID(),title,markdown:html,note_type:"widget",x:0,y:0}});
-  assert.equal(denied.isError,true);
+  const denied=await client.callTool({name:"write_note",arguments:{board_id:board,id:randomUUID(),title,markdown:"not HTML",note_type:"widget",x:0,y:0}});
+  assert.equal(denied.isError,true);assert.match(denied.content[0].text,/WIDGET_SOURCE_INVALID/);
+  const frozen=await client.callTool({name:"write_note",arguments:{board_id:board,id:randomUUID(),title,markdown:html,note_type:"mini-app",x:0,y:0}});
+  assert.equal(frozen.isError,true);
   const url=origin+"/boards/"+board+"/widgets/"+id,opt={timeout:30000};
   try{
     await navigateStyled(page,url);
@@ -47,7 +49,7 @@ export async function historicalWidgetProof({page,viewer,board,origin,reader,suc
     await navigateStyled(page,missing);
     await expect(page.getByText("This widget no longer exists.",{exact:true})).toBeVisible(opt);
     assert.equal(new URL(page.url()).pathname,new URL(missing).pathname);
-    console.log("HISTORICAL_WIDGET_RENDER_EDIT_PASS",JSON.stringify({id,version:saved.version,legacyRawFixture:true,typedCreateDenied:true,iframeSandbox:"allow-scripts",nativeEdit:true,independentViewerReload:true,viewerReadOnly:true,missingState:true}));
+    console.log("HISTORICAL_WIDGET_RENDER_EDIT_PASS",JSON.stringify({id,version:saved.version,legacyRawFixture:true,invalidTypedCreateDenied:true,frozenMiniAppDenied:true,iframeSandbox:"allow-scripts",nativeEdit:true,independentViewerReload:true,viewerReadOnly:true,missingState:true}));
   }finally{await navigateStyled(page,origin+"/boards/"+board);await navigateStyled(viewer.page,origin+"/boards/"+board);await page.bringToFront();
     if(!process.argv.includes("--wave50-widget")&&!process.argv.includes("--wave50-closeout")){await page.getByRole("button",{name:"Model settings",exact:true}).click();
     await page.getByLabel("Model ID",{exact:true}).fill("fixture-model");

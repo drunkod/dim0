@@ -3,7 +3,7 @@ import {PersistedWriteRejectedError,WriteWaitTimeoutError,type Db} from "jazz-to
 import { app } from "@patchboard/jazz-schema";
 import { uuidFromHash,CanvasPatchCommitUnknown } from "./canvas-commit-identity.ts";
 import {
-  checkAccess, canvasEntityIdPattern, jazzCanvasStorageId, projectCanvasEntity, validateCanvasPayload,
+  checkAccess, canvasEntityIdPattern, isCanvasFolder, jazzCanvasStorageId, projectCanvasEntity, validateCanvasPayload,
   CanvasConflict, CanvasInvalid, CanvasPermissionDenied,
   validateCanvasCreatePlacement,type CanvasEntity,type CanvasPayload,
 } from "./canvas-entity-service.ts";
@@ -69,28 +69,32 @@ const ordinaryRoot=(entity:CanvasEntity)=>isRevisionNote(entity)&&entity.payload
   entity.version>0&&entity.version<Number.MAX_SAFE_INTEGER-1;
 const referenceOf=(entity:CanvasEntity):RevisionPeer=>({id:entity.id,version:entity.version,updatedBy:entity.updatedBy,digest:revisionDigest(entity.payload)});
 
-/** The supported depth is root folder -> empty child folder. The parent
- * must itself be an eligible root folder, with its exact canonical ID. */
-async function nestedFolderParent(tx:RevisionTx,entity:CanvasEntity):Promise<CanvasEntity|null>{
+/** Resolve the exact root parent. A child note restores no folder state,
+ * so only a nested folder restore needs the stricter retention checks. */
+async function nestedFolderParent(tx:RevisionTx,entity:CanvasEntity,childNote=false):Promise<CanvasEntity|null>{
   const id=entity.payload.parentId;
   if(typeof id!=="string"||!canvasEntityIdPattern.test(id))return null;
   const row=await tx.one(app.canvasEntities.where({id:jazzCanvasStorageId(id),deleted:false}));
   if(!row||row.boardId!==entity.boardId)return null;
   const parent=projectCanvasEntity(row);
-  return parent.id===id&&parent.payload.parentId==null&&isEmptyFolderRevision(parent)?parent:null;
+  if(parent.id!==id||parent.payload.parentId!=null)return null;
+  const eligible=childNote?isCanvasFolder(parent.kind,parent.payload):isEmptyFolderRevision(parent);
+  return eligible?parent:null;
 }
-/** Anchor the parent's incarnation using the existing private revision head,
- * without adding history or changing the parent's public version/payload.
- * Subsequent ordinary updates, moves, deletion and recreation already
- * advance/fence that head. Never rely on ID or payload digest alone. */
+/** Return the durable folder generation. Edits advance lastVersion, not
+ * nextSequence. A deletion advances nextSequence, even without retention;
+ * re-creation preserves that fence. The anchor changes no visible state. */
 async function checkNestedFolderParentHead(tx:RevisionTx,parent:CanvasEntity,anchor:boolean){
   const entityId=jazzCanvasStorageId(parent.id);
   const head=await tx.one(app.canvasNoteRevisionHeads.where({id:entityId}));
   if(head){
     if(head.boardId!==parent.boardId||head.entityId!==entityId||head.deleted||head.lastVersion!==parent.version)throw new CanvasConflict();
-  }else if(anchor){
-    tx.insert(app.canvasNoteRevisionHeads,{boardId:parent.boardId,entityId,lastVersion:parent.version,nextSequence:1,deleted:false},{id:entityId});
-  }else throw new CanvasConflict();
+    if(!Number.isSafeInteger(head.nextSequence)||head.nextSequence<1)throw new CanvasConflict();
+    return head.nextSequence;
+  }
+  if(!anchor)throw new CanvasConflict();
+  tx.insert(app.canvasNoteRevisionHeads,{boardId:parent.boardId,entityId,lastVersion:parent.version,nextSequence:1,deleted:false},{id:entityId});
+  return 1;
 }
 function otherEndpoint(note:CanvasEntity,link:CanvasEntity):string{
   const {source,target}=link.payload;
@@ -187,12 +191,11 @@ export async function recordNoteRevision(
   if(head&&head.lastVersion!==entity.version)throw new CanvasConflict();
   if(linked&&(!deleted||!ordinaryRoot(entity)))throw new CanvasInvalid("Unsupported linked note revision");
   const eligibleFolder=deleted&&allowEmptyFolderDeletion&&!linked&&isEmptyFolderRevision(entity);
-  const parent=eligibleFolder&&entity.payload.parentId!=null?await nestedFolderParent(tx,entity):null;
+  const childNote=deleted&&!linked&&isRevisionNote(entity)&&entity.payload.parentId!=null;
+  const parent=(eligibleFolder||childNote)&&entity.payload.parentId!=null?await nestedFolderParent(tx,entity,childNote):null;
   const emptyFolder=eligibleFolder&&(entity.payload.parentId==null||parent!==null);
-  if(emptyFolder){
-    await assertEmptyFolderReferences(tx,entity);
-    if(parent)await checkNestedFolderParentHead(tx,parent,true);
-  }
+  if(emptyFolder)await assertEmptyFolderReferences(tx,entity);
+  const parentGeneration=parent?await checkNestedFolderParentHead(tx,parent,true):null;
   const groupedPeers=deleted&&!emptyFolder&&!isRevisionNote(entity)?await groupedDeletionPeers(tx,entity):null;
   const supported=isRevisionNote(entity)||groupedPeers!==null||emptyFolder;
   const compatible=deleted||!nextPayload||(isRevisionNote({...entity,payload:nextPayload})&&
@@ -203,6 +206,7 @@ export async function recordNoteRevision(
     if(groupedPeers||emptyFolder)await clearHistory(tx,entity.boardId,entityId);
     const snapshot=linked?{kind:"links" in linked?"linked-deletion-v2":"linked-deletion-v1",payload:entity.payload,...linked}:
       groupedPeers?{kind:"grouped-deletion-v1",payload:entity.payload,peers:groupedPeers}:
+      childNote&&parent?{kind:"folder-child-deletion-v1",payload:entity.payload,parentGeneration}:
       emptyFolder?(parent?{kind:"empty-nested-folder-deletion-v1",payload:entity.payload,parent:referenceOf(parent)}:
         {kind:"empty-folder-deletion-v1",payload:entity.payload}):entity.payload;
     tx.insert(app.canvasNoteRevisions,{boardId:entity.boardId,entityId,sequence,snapshotVersion:entity.version,
@@ -211,8 +215,11 @@ export async function recordNoteRevision(
     for(const row of await tx.all(app.canvasNoteRevisions.where({boardId:entity.boardId,entityId})))
       if(row.sequence<=sequence-HISTORY_LIMIT)tx.delete(app.canvasNoteRevisions,row.id);
   }else if(head)await clearHistory(tx,entity.boardId,entityId);
+  // A folder may have become ineligible for a retained deletion since a
+  // child was removed. Its private generation must still fence ID reuse.
+  const advance=(supported&&compatible)||(deleted&&isCanvasFolder(entity.kind,entity.payload));
   const next={boardId:entity.boardId,entityId,lastVersion:entity.version+1,
-    nextSequence:supported&&compatible?sequence+1:sequence,deleted};
+    nextSequence:advance?sequence+1:sequence,deleted};
   if(head)tx.update(app.canvasNoteRevisionHeads,entityId,next);
   else tx.insert(app.canvasNoteRevisionHeads,next,{id:entityId});
   return true;
@@ -276,7 +283,8 @@ export async function restoreLatestNoteRevision(db: Db, input: {
     const linked=linkedV2||!!saved&&!Object.hasOwn(saved,"id")&&saved.kind==="linked-deletion-v1";
     const nestedFolder=!!saved&&!Object.hasOwn(saved,"id")&&saved.kind==="empty-nested-folder-deletion-v1";
     const emptyFolder=nestedFolder||!!saved&&!Object.hasOwn(saved,"id")&&saved.kind==="empty-folder-deletion-v1";
-    const payload = structuredClone(grouped||linked||emptyFolder?saved.payload:saved) as CanvasPayload;
+    const childNote=!!saved&&!Object.hasOwn(saved,"id")&&saved.kind==="folder-child-deletion-v1";
+    const payload = structuredClone(grouped||linked||emptyFolder||childNote?saved.payload:saved) as CanvasPayload;
     validateCanvasPayload(input.boardId, "node", payload);
     const savedEntity:CanvasEntity={id:input.id,boardId:input.boardId,kind:"node",payload,version:revision.snapshotVersion,updatedBy:revision.previousWriter};
     if(payload.id!==input.id||payload.type!=="note")throw new CanvasInvalid("Incompatible note revision");
@@ -294,15 +302,20 @@ export async function restoreLatestNoteRevision(db: Db, input: {
         }
         if(linkIds.size!==saved.links.length||peerIds.size!==saved.links.length)throw new CanvasConflict();
       }else retainedLinks.push(await linkedRestore(tx,savedEntity,saved,revision.savedBy));
-    }else if(emptyFolder){
-      if(live||!head.deleted||!isEmptyFolderRevision(savedEntity)||currentVersion!==revision.snapshotVersion+1||
+    }else if(emptyFolder||childNote){
+      const nested=nestedFolder||childNote;
+      if(live||!head.deleted||currentVersion!==revision.snapshotVersion+1||
+        (childNote?!isRevisionNote(savedEntity):!isEmptyFolderRevision(savedEntity))||
         row.updatedBy!==revision.savedBy||revisionDigest(row.payload)!==revisionDigest(payload)||
-        (nestedFolder?payload.parentId==null:payload.parentId!=null))throw new CanvasConflict();
-      await assertEmptyFolderReferences(tx,savedEntity);
-      if(nestedFolder){
-        const parent=await nestedFolderParent(tx,savedEntity);
-        if(!parent||revisionDigest(referenceOf(parent))!==revisionDigest(readRevisionReference(saved.parent)))throw new CanvasConflict();
-        await checkNestedFolderParentHead(tx,parent,false);
+        (nested?payload.parentId==null:payload.parentId!=null))throw new CanvasConflict();
+      if(emptyFolder)await assertEmptyFolderReferences(tx,savedEntity);
+      if(nested){
+        const parent=await nestedFolderParent(tx,savedEntity,childNote);
+        if(!parent)throw new CanvasConflict();
+        const generation=await checkNestedFolderParentHead(tx,parent,false);
+        if(childNote){
+          if(generation!==saved.parentGeneration)throw new CanvasConflict();
+        }else if(revisionDigest(referenceOf(parent))!==revisionDigest(readRevisionReference(saved.parent)))throw new CanvasConflict();
       }
     }else if(grouped){
       if(live||!head.deleted||payload.version!==revision.snapshotVersion||

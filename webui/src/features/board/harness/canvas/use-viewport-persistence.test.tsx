@@ -34,6 +34,41 @@ describe("overview and manual camera persistence", () => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
   })
+  it("refits on sheet mount and removal while preserving manual pan", async () => {
+    const store = createCanvasStore()
+    const wrap = { current: host }
+    const board = document.createElement("div")
+    board.dataset.fitScope = ""
+    document.body.append(board)
+    board.append(host)
+    const sheet = document.createElement("div")
+    sheet.dataset.fitPortal = ""
+    sheet.dataset.fitEdge = "right"
+    sheet.getBoundingClientRect = () => new DOMRect(300, 0, 130, 756)
+    sheet.getClientRects = () => [sheet.getBoundingClientRect()] as unknown as DOMRectList
+    function Probe() { useViewportPersistence(store, "fixture", null, true, wrap); return null }
+    try {
+      store.addNode({ id: asNodeId("one"), type: "rect", x: 0, y: 0, w: 800, h: 200, z: 0, angle: 0, groups: [] })
+      act(() => root.render(<Probe />))
+      act(() => vi.advanceTimersByTime(250))
+      const initial = store.getCamera()
+      await act(async () => { document.body.append(sheet) })
+      act(() => vi.advanceTimersByTime(250))
+      expect(store.getCamera().z).toBeLessThan(initial.z)
+      await act(async () => { sheet.remove() })
+      act(() => vi.advanceTimersByTime(250))
+      expect(store.getCamera()).toEqual(initial)
+      const manual = { x: 40, y: 20, z: 0.8 }
+      act(() => store.setCamera(manual))
+      await act(async () => { document.body.append(sheet) })
+      act(() => vi.advanceTimersByTime(250))
+      expect(store.getCamera()).toEqual(manual)
+    } finally {
+      sheet.remove()
+      document.body.append(host)
+      board.remove()
+    }
+  })
   it("keeps a saved manual camera after mount and lets explicit Fit board clear it", () => {
     const store = createCanvasStore()
     let fit = () => {}

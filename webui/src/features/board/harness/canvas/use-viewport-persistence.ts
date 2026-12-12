@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import type { CameraState, CanvasStore } from "@canvas-harness/core"
 import { clearViewport, loadViewport, saveViewport, viewportScopeKey } from "./viewport-storage"
 import { isGenerationActive, subscribeGeneration } from "./generation-barrier"
-import { contentExtent, overviewCamera, usableScreen } from "./board-overview"
+import { contentExtent, fitControls, overviewCamera, usableScreen } from "./board-overview"
 import { useBoardAppStore } from "../store/board-app-store"
 import { isTypingTarget } from "@/lib/dom/is-typing-target"
 
@@ -127,8 +127,26 @@ export function useViewportPersistence(store: CanvasStore, boardId: string | nul
     })
     const offMode = store.subscribe("interaction", state => { if (state.mode !== "idle") cancelFit() })
     const observer = new ResizeObserver(settle)
-    observer.observe(host)
-    for (const element of host.querySelectorAll("[data-fit-edge]")) observer.observe(element)
+    // Rebind after conditional controls mount or unmount, including the portaled sheet.
+    const observeControls = () => {
+      observer.disconnect()
+      observer.observe(host)
+      for (const element of fitControls(host)) observer.observe(element)
+    }
+    observeControls()
+    const mutations = new MutationObserver(records => {
+      const changed = records.some(record => [...record.addedNodes, ...record.removedNodes].some(node =>
+        node instanceof Element && (node.matches("[data-fit-edge]") || node.querySelector("[data-fit-edge]"))))
+      if (changed) {
+        observeControls()
+        settle()
+      }
+    })
+    const scope = host.closest("[data-fit-scope]")
+    if (scope) {
+      mutations.observe(scope, { childList: true, subtree: true })
+      mutations.observe(host.ownerDocument.body, { childList: true })
+    }
     host.addEventListener("focusin", onFocus, true)
     host.addEventListener("pointerdown", onPointer, true)
     host.addEventListener("wheel", onPointer, { capture: true, passive: true })
@@ -137,7 +155,7 @@ export function useViewportPersistence(store: CanvasStore, boardId: string | nul
     return () => {
       clearTimeout(fitTimer); clearTimeout(saveTimer); flush()
       action.current = () => {}; restoreAction.current = () => {}
-      offGeneration(); offUi(); offMode(); offChange(); offCamera(); observer.disconnect()
+      offGeneration(); offUi(); offMode(); offChange(); offCamera(); observer.disconnect(); mutations.disconnect()
       host.removeEventListener("focusin", onFocus, true)
       host.removeEventListener("pointerdown", onPointer, true)
       host.removeEventListener("wheel", onPointer, true); window.removeEventListener("keydown", onKey)

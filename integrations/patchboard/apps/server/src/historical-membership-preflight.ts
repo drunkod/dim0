@@ -18,7 +18,7 @@ const inputSchema=z.object({
   mapping:z.array(z.object({sourceUserId:positiveId,sourceUserUid:sourceUid,targetAccountId:targetId}).strict()).min(1).max(500),
 }).strict();
 
-type PreflightCode="INVALID_SOURCE"|"SOURCE_SCOPE_MISMATCH"|"AMBIGUOUS_SOURCE"|"OWNER_NOT_UNIQUE"|
+type PreflightCode="INVALID_REVIEW"|"EXPORT_DIGEST_MISMATCH"|"PLAN_CHANGED"|"TARGET_MEMBERSHIP_INCOMPLETE"|"INVALID_SOURCE"|"SOURCE_SCOPE_MISMATCH"|"AMBIGUOUS_SOURCE"|"OWNER_NOT_UNIQUE"|
   "UNTRUSTED_OR_AMBIGUOUS_MAPPING"|"TARGET_DELETED"|"TARGET_OWNER_OR_VISIBILITY_CONFLICT"|
   "TARGET_MEMBERSHIP_CONFLICT"|"TARGET_MEMBERSHIP_ID_COLLISION";
 export class HistoricalMembershipPreflightError extends Error {
@@ -87,4 +87,34 @@ export async function planHistoricalBoardMemberships(reader:Pick<Db,"one"|"all">
   const plan={version:1,sourceGraphId:graph.id,sourceGraphUid:graph.uid,boardId,ownerId,
     visibility:"private" as const,boardStatus:board?"matched":"missing",members};
   return {...plan,planHash:createHash("sha256").update(JSON.stringify(plan)).digest("hex")};
+}
+
+const sha256=z.string().regex(/^[0-9a-f]{64}$/);
+const reviewSchema=z.object({
+  boardId:targetId,exportDigest:sha256,reviewedPlanHash:sha256,version:z.literal(1),
+}).strict();
+
+/** Read-only verification of the exact reviewed JSON slice. The review must
+ * come from a trusted source separate from the export. Supply the transaction
+ * reader used for the target check. This does not admit a write or replay.
+ * An existing board with a missing member could reflect a later revocation. */
+export async function verifyHistoricalMembershipReview(
+  reader:Pick<Db,"one"|"all">,bytes:Uint8Array,review:unknown,
+){
+  const approval=reviewSchema.safeParse(review);
+  if(!approval.success)return fail("INVALID_REVIEW");
+  const frozen=Buffer.from(bytes);
+  const exportDigest=createHash("sha256").update(frozen).digest("hex");
+  if(exportDigest!==approval.data.exportDigest)return fail("EXPORT_DIGEST_MISMATCH");
+  let source:unknown;
+  try{source=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(frozen));}
+  catch{return fail("INVALID_SOURCE");}
+  const parsed=inputSchema.safeParse(source);
+  if(!parsed.success)return fail("INVALID_SOURCE");
+  if(canonicalBoardId(parsed.data.graph.uid)!==approval.data.boardId)return fail("SOURCE_SCOPE_MISMATCH");
+  const plan=await planHistoricalBoardMemberships(reader,parsed.data);
+  if(plan.version!==approval.data.version||plan.planHash!==approval.data.reviewedPlanHash)return fail("PLAN_CHANGED");
+  if(plan.boardStatus==="matched"&&plan.members.some(member=>member.status==="missing"))
+    return fail("TARGET_MEMBERSHIP_INCOMPLETE");
+  return {exportDigest,plan};
 }

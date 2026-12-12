@@ -43,9 +43,14 @@ export async function initFullscreenClass(): Promise<void> {
     }
   }
 
+  // Subscribe before reading: a fullscreen transition during the first IPC
+  // would otherwise fall between the snapshot and the resize listener.
+  try {
+    await win.onResized(() => {
+      void apply()
+    })
+  } catch {
+    // Keep the initial snapshot even when resize events are unavailable.
+  }
   await apply()
-  // Entering/leaving macOS fullscreen resizes the window, so resize is the signal.
-  await win.onResized(() => {
-    void apply()
-  })
 }

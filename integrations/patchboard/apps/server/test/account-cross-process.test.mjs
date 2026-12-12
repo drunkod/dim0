@@ -128,8 +128,9 @@ if(process.argv[2]==="--wave71-worker"){
     const messages=[],waiters=[];
     proc.on("message",msg=>{const i=waiters.findIndex(w=>w.filter(msg));if(i>=0)waiters.splice(i,1)[0].resolve(msg);else messages.push(msg)});
     const exited=new Promise(r=>proc.once("exit",(code,signal)=>r({code,signal})));
-    const take=filter=>within(Promise.race([new Promise(resolve=>{const i=messages.findIndex(filter);if(i>=0)resolve(messages.splice(i,1)[0]);else waiters.push({filter,resolve})}),exited.then(v=>{throw Error("fixture child exited "+JSON.stringify(v)+": "+stderr.slice(-1000))})]),15000);
-    const ready=await take(m=>m.kind==="ready");
+    const take=(filter,timeoutMs=15000)=>within(Promise.race([new Promise(resolve=>{const i=messages.findIndex(filter);if(i>=0)resolve(messages.splice(i,1)[0]);else waiters.push({filter,resolve})}),exited.then(v=>{throw Error("fixture child exited "+JSON.stringify(v)+": "+stderr.slice(-1000))})]),timeoutMs);
+    // Cold boot includes Better Auth migrations and opening the Jazz store.
+    const ready=await take(m=>m.kind==="ready",45_000);
     return {proc,ready,take,exited,stop:async()=>{proc.send({kind:"stop"});assert.deepEqual(await within(exited,15000),{code:0,signal:null});if(child===proc)child=undefined}};
   };
   const count=(subject,operation)=>sql.prepare("SELECT COUNT(*) AS n FROM patchboard_account_work_lease WHERE subject_id=? AND operation=?").get(subject,operation).n;

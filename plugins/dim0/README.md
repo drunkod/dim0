@@ -23,6 +23,13 @@ DIM0_MCP_URL="https://YOUR-VERIFIED-HOST/patchboard-private-mcp" \
   node integrations/dim0-mcp-plugin/scripts/build.mjs
 ```
 
+For a disposable desktop install, set `DIM0_PLUGIN_QA=1` on either build
+command. Each build generates a fresh `dim0-jazz-qa-<16 hex digits>` manifest
+name and separate sibling directory and ZIP. The OAuth endpoint stays the same.
+QA mode cannot be combined with release mode. Before uploading the exact ZIP
+printed by the builder, compare `shasum -a 256 <zip-path>` with the printed
+`DIM0_MCP_PLUGIN_SHA256` value. Record that name and digest with the install.
+
 Default outputs: `integrations/dim0-mcp-plugin/dist/dim0-jazz/` (extracted
 portable root) and `integrations/dim0-mcp-plugin/dist/dim0-jazz-mcp-plugin.zip`.
 `DIM0_PLUGIN_OUTPUT_DIR` changes the extracted root; the ZIP is always placed

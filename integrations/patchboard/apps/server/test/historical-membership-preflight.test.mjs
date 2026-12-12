@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {randomUUID as uid} from "node:crypto";
+import {createHash,randomUUID as uid} from "node:crypto";
 import {mkdtemp,rm} from "node:fs/promises";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {createJazz,sqlite} from "jazz-tools/backend";
 import {app} from "@patchboard/jazz-schema";
 import permissions from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
-import {planHistoricalBoardMemberships,HistoricalMembershipPreflightError} from "../src/historical-membership-preflight.ts";
+import {verifyHistoricalMembershipReview,planHistoricalBoardMemberships,HistoricalMembershipPreflightError} from "../src/historical-membership-preflight.ts";
 import {checkAccess,CanvasPermissionDenied} from "../src/canvas-entity-service.ts";
 
 process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
@@ -36,6 +36,21 @@ test("synthetic original graphs and graph_user preflight is deterministic and ne
     assert.equal(first.boardId,boardId);assert.equal(first.sourceGraphUid,input.graph.uid);assert.equal(first.ownerId,owner);assert.equal(first.boardStatus,"missing");
     assert.deepEqual(first.members.map(m=>[m.sourceMembershipId,m.targetAccountId,m.targetRole,m.targetRoleVersion,m.status]),
       [[101,owner,"owner",null,"missing"],[102,editor,"editor",1,"missing"],[103,viewer,"viewer",1,"missing"]]);
+    const bytes=Buffer.from(JSON.stringify(input));
+    const digest=b=>createHash("sha256").update(b).digest("hex");
+    const approval={boardId,exportDigest:digest(bytes),reviewedPlanHash:first.planHash,version:1};
+    const verify=async(data=bytes,review=approval)=>(await server.db.serializableTransaction(
+      tx=>verifyHistoricalMembershipReview(tx,data,review))).value;
+    const verified=await verify();
+    assert.deepEqual(verified.plan,first);
+    assert.equal(verified.exportDigest,approval.exportDigest);
+    const changed=Buffer.concat([bytes,Buffer.from(" ")]);
+    await assert.rejects(()=>verify(changed),{code:"EXPORT_DIGEST_MISMATCH"});
+    await assert.rejects(()=>verify(bytes,{...approval,boardId:uid()}),{code:"SOURCE_SCOPE_MISMATCH"});
+    await assert.rejects(()=>verify(bytes,{...approval,reviewedPlanHash:"0".repeat(64)}),{code:"PLAN_CHANGED"});
+    await assert.rejects(()=>verify(bytes,{...approval,version:2}),{code:"INVALID_REVIEW"});
+    const bad=Buffer.from([0xff]);
+    await assert.rejects(()=>verify(bad,{...approval,exportDigest:digest(bad)}),{code:"INVALID_SOURCE"});
     assert.equal(first.members[0].targetMembershipId,null);
     assert.deepEqual(first.members.map(m=>m.sourceCreatedAt),input.graph_user.map(r=>r.created_at));
     assert.deepEqual(await plan({...input,users:[...input.users].reverse(),graph_user:[...input.graph_user].reverse(),mapping:[...input.mapping].reverse()}),first);
@@ -57,6 +72,10 @@ test("synthetic original graphs and graph_user preflight is deterministic and ne
     await server.db.insert(app.boardMembers,{boardId,userId:editor,role:"editor",roleVersion:2},{id:editorMemberId}).wait({tier:"global"});
     await server.db.insert(app.boardMembers,{boardId,userId:viewer,role:"viewer",roleVersion:1},{id:viewerMemberId}).wait({tier:"global"});
     const existing=await snapshot(),matched=await plan(input);
+    await assert.rejects(()=>verify(),{code:"PLAN_CHANGED"});
+    const currentReview={...approval,reviewedPlanHash:matched.planHash};
+    const existingReview=await verify(bytes,currentReview);
+    assert.deepEqual(existingReview.plan,matched);
     assert.equal(matched.boardStatus,"matched");
     assert.deepEqual(matched.members.map(m=>[m.targetMembershipId,m.targetRoleVersion,m.status]),
       [[null,null,"matched"],[editorMemberId,2,"matched"],[viewerMemberId,1,"matched"]]);
@@ -74,6 +93,13 @@ test("synthetic original graphs and graph_user preflight is deterministic and ne
     assert.deepEqual(await snapshot(),existing);
     await server.close();server=await open();
     assert.deepEqual(await plan(input),matched);assert.deepEqual(await snapshot(),existing);
+    assert.deepEqual(await verify(bytes,currentReview),existingReview);
+    await server.db.delete(app.boardMembers,viewerMemberId).wait({tier:"global"});
+    const revoked=await snapshot();
+    await assert.rejects(()=>verify(bytes,currentReview),{code:"PLAN_CHANGED"});
+    const missing=await plan(input);
+    await assert.rejects(()=>verify(bytes,{...approval,reviewedPlanHash:missing.planHash}),{code:"TARGET_MEMBERSHIP_INCOMPLETE"});
+    assert.deepEqual(await snapshot(),revoked);
     console.log("HISTORICAL_MEMBERSHIP_PREFLIGHT_ZERO_WRITE_PASS",JSON.stringify({synthetic:true,sourceMembers:3,owner:true,editor:true,viewer:true,deterministic:true,restart:true,missingMappingRejected:true,ambiguousOwnerRejected:true,roleEscalationRejected:true,plannerWrites:0}));
   }finally{await server.close();await rm(path,{recursive:true,force:true});}
 });

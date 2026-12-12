@@ -55,6 +55,16 @@ export const setNodeSurfaceNavigator = (
   _navigateClose = close
 }
 
+// A Jazz code editor flushes through its own canvas store before the shell
+// closes it. Cleanup only unregisters the particular mounted editor.
+let _flushCodeDraftBeforeClose: (() => void) | null = null
+export const registerCodeDraftBeforeClose = (flush: () => void): (() => void) => {
+  _flushCodeDraftBeforeClose = flush
+  return () => {
+    if (_flushCodeDraftBeforeClose === flush) _flushCodeDraftBeforeClose = null
+  }
+}
+
 
 export type OpenNodeSurface = {
   nodeId: string
@@ -305,6 +315,8 @@ export const useBoardAppStore = create<BoardAppState & BoardAppActions>((set, ge
     _navigateOpen(kind, boardId, nodeId)
   },
   closeNodeSurface: () => {
+    const { activeNodeSurface, canEdit } = get()
+    if (canEdit && activeNodeSurface?.kind === "code-sandbox") _flushCodeDraftBeforeClose?.()
     set({ activeNodeSurface: null, activeSurfaceRename: null, activeSurfaceLabel: null })
     const boardId = get().boardId
     if (!boardId || !_navigateClose) return
