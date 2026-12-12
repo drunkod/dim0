@@ -220,7 +220,15 @@ try{
   stage="owner SDK creation, retry, conflict";
   const main=await authorize(owner,A,scopes,"Scoped A Owner");
   const client=await connect(main);
-  const desc=(await client.listTools()).tools.find(t=>t.name==="call-api-write");assert.ok(desc);assert.match(desc.description,/dataset.create.v1/);
+  const catalog=(await client.listTools()).tools;
+  for(const name of ["call-api-write","read_typed_view","add_text_row","patch_typed_record"]){
+    const tool=catalog.find(t=>t.name===name);
+    assert.ok(tool?.description,name);
+    assert.doesNotMatch(tool.description,/QA only|Allowlisted/i);
+  }
+  const desc=catalog.find(t=>t.name==="call-api-write");
+  assert.match(desc.description,/dataset[.]create[.]v1/);
+  for(const term of ["Owner","table:create","board:write","request_id"])assert.ok(desc.description.includes(term),term);
   const command=args(A,"catalog-rehearsal-"+randomUUID());
   const created=success(await invoke(client,command));assert.equal(created.operation,"dataset.create.v1");assert.equal(created.replayed,false);
   const replay=success(await invoke(client,command));assert.deepEqual(replay,{...created,replayed:true});
