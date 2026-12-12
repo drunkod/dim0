@@ -6,15 +6,17 @@ import {JazzObservationModeSelector} from "./jazz-observation-mode-selector"
 import {applyAccountLocale,clearAccountLocale,localeSessionEpoch} from "@/i18n"
 import {useBoardAppStore} from "@/features/board/harness/store/board-app-store"
 import {resolveJazzModel} from "./jazz-model-config"
+import {portableDemoBoard} from "./portable-mac-demo"
 
 const fixtures=vi.hoisted(()=>({
   identity:{id:"subject-a",accountId:"account-a",name:"Fixture"},
-  boardId:"board-a",threadId:"123e4567-e89b-42d3-a456-426614174000",model:{provider:"openai",models:{openai:"fixture-model"},keys:{openai:"fixture-key"},rememberKey:false,visionEnabled:false},
+  boardId:"board-a",threadId:"123e4567-e89b-42d3-a456-426614174000",model:{managedModel:undefined as string|undefined,provider:"openai",models:{openai:"fixture-model"},keys:{openai:"fixture-key"},rememberKey:false,visionEnabled:false},
   history:[{id:"old-user",role:"user",chatUid:"fixture",createdAt:"2026-12-05T00:00:00Z",content:{markdown:"Earlier question"},properties:{}},
     {id:"old-answer",role:"assistant",chatUid:"fixture",createdAt:"2026-12-05T00:00:01Z",content:{markdown:"Earlier answer"},properties:{}}],
   store:{subscribe:()=>()=>{},getSelection:()=>[]},
   caps:{auto:false,models:[]},navigate:vi.fn(),
 }))
+vi.mock("./portable-mac-demo",async orig=>({...await orig<typeof import("./portable-mac-demo")>(),portableDemoBoard:vi.fn(()=>false)}))
 vi.mock("@/features/board/harness/store/board-app-store",async()=>{
   const {create}=await import("zustand")
   const useBoardAppStore=create<{
@@ -57,7 +59,31 @@ const openDrawer=()=>act(()=>useBoardAppStore.getState().setChatSheetOpen(true))
 const ready=()=>waitFor(()=>expect(ask().disabled).toBe(false))
 describe("board assistant M0 observation experiment",()=>{
   beforeEach(()=>{vi.clearAllMocks();clearAccountLocale();useBoardAppStore.getState().setChatSheetOpen(false)})
-  afterEach(()=>{cleanup();vi.unstubAllEnvs();clearAccountLocale()})
+  afterEach(()=>{cleanup();vi.unstubAllEnvs();clearAccountLocale();fixtures.model.managedModel=undefined;vi.mocked(portableDemoBoard).mockReturnValue(false)})
+  it("explains an unavailable managed route on the island and in the drawer without asking for a second key",async()=>{
+    fixtures.model.managedModel="auto"
+    render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
+    await waitFor(()=>expect(ask().placeholder).toBe("Managed model unavailable"))
+    expect(ask().disabled).toBe(true)
+    expect(screen.getByRole("button",{name:"Model settings"}).title).toBe(ask().placeholder)
+    openDrawer()
+    expect(ask().placeholder).toBe("Managed model unavailable")
+    expect(send().disabled).toBe(true)
+    act(()=>applyAccountLocale("ru-RU",1,localeSessionEpoch()))
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox").placeholder).toBe("Управляемая модель недоступна")
+    expect(resolveJazzModel).not.toHaveBeenCalled()
+  })
+  it("takes a fixed local board to interpreter settings, never to a provider key",async()=>{
+    vi.mocked(portableDemoBoard).mockReturnValue(true)
+    render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
+    await waitFor(()=>expect(ask().placeholder).toBe("Code interpreter: Unavailable"))
+    expect(ask().disabled).toBe(true)
+    fireEvent.click(screen.getByRole("button",{name:"Model settings"}))
+    const section=await screen.findByRole("button",{name:"Code interpreter"})
+    expect(section.getAttribute("aria-current")).toBe("page")
+    expect(screen.queryByLabelText("Provider API key")).toBeNull()
+    expect(resolveJazzModel).not.toHaveBeenCalled()
+  })
   it("flag off does not render mode chrome and preserves ordinary submit path",async()=>{
     vi.stubEnv("VITE_SASHAI_MCP_OBSERVE","0")
     render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
