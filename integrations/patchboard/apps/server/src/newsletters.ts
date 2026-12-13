@@ -3,7 +3,7 @@ import {z} from "zod";
 import {PersistedWriteRejectedError,WriteWaitTimeoutError,type Db,type JsonValue} from "jazz-tools";
 import {app} from "@patchboard/jazz-schema";
 import {uuidFromHash} from "./canvas-commit-identity.ts";
-import {savedTopicTracker} from "./topic-tracker.ts";
+import {effectiveTopicTracker,savedTopicTracker} from "./topic-tracker.ts";
 import {originalFingerprint} from "./topic-subscriptions.ts";
 import {generatedNewsletter,newsletterSources,newsletterTracker,NewsletterProviderError,type GeneratedNewsletter,type NewsletterProvider,type NewsletterGenerationInput} from "./newsletter-provider.ts";
 
@@ -140,13 +140,14 @@ export async function generateNewsletter(db:Db,accountId:string,input:unknown,pr
   });
 }
 /** A receipt never contains the deleted article. Replays return the original
- * mutation acknowledgement, not an outdated projection inserted into UI. */
+ * mutation acknowledgement, not an outdated projection inserted into UI.
+ * Preserve a legacy topic's effective tracker before clearing its source. */
 export async function mutateNewsletter(db:Db,accountId:string,input:unknown){
   const command=newsletterMutationInput.parse(input),{subscriptionId,uid}=command,id=issueKey(accountId,subscriptionId,uid);
   const receiptId=uuidFromHash("dim0:newsletter-mutation:v1",accountId,id,command.requestId),fingerprint=digest(command);
   return retryWrite(async()=>{
     const write=await db.serializableTransaction(async tx=>{
-      await requireTopic(tx,accountId,subscriptionId);
+      const topic=await requireTopic(tx,accountId,subscriptionId);
       const row=await tx.one(app.newsletterIssues.where({id}));
       if(!row||!matches(row,accountId,subscriptionId,uid))throw new NewsletterConflict("ISSUE_NOT_FOUND");
       const prior=await tx.one(app.newsletterIssueReceipts.where({id:receiptId}));
@@ -159,6 +160,13 @@ export async function mutateNewsletter(db:Db,accountId:string,input:unknown){
       if(row.version!==command.expectedVersion)throw new NewsletterConflict("STALE_VERSION");
       if(command.kind!=="delete"&&row.status!=="ready")throw new NewsletterConflict("ISSUE_NOT_READY");
       const version=row.version+1,deleted=command.kind==="delete";
+      if(deleted&&row.status==="ready"&&row.topicVersion===topic.version&&!topic.trackerJson){
+        // Wave65 subscriptions inherited the newest matching ready snapshot.
+        // Freeze the displayed value, not necessarily the issue being deleted.
+        // The topic projection is unchanged, so keep its version and timestamp.
+        const tracker=await effectiveTopicTracker(tx,topic);
+        if(tracker)tx.update(app.topicSubscriptions,topicKey(accountId,subscriptionId),{trackerJson:JSON.stringify(tracker)});
+      }
       tx.update(app.newsletterIssues,id,{version,updatedAtEpochMs:Math.max(Date.now(),row.updatedAtEpochMs+1),
         ...(command.kind==="edit"?{article:command.article}:command.kind==="read"?{markedAsRead:command.markedAsRead}:
           {status:"deleted" as const,article:"",sources:[],tracker:{},markedAsRead:false,failure:""})});

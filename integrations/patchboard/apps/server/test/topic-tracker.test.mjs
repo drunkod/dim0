@@ -8,6 +8,8 @@ import {createJazz,sqlite} from "jazz-tools/backend";
 import {app} from "@patchboard/jazz-schema";
 import permissions from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
 import {createTopicSubscription,listTopicSubscriptions,mutateTopicSubscription,TopicSubscriptionConflict} from "../src/topic-subscriptions.ts";
+import {uuidFromHash} from "../src/canvas-commit-identity.ts";
+import {newsletterRequest} from "../src/newsletter-routes.ts";
 import {generateNewsletter,readNewsletter,mutateNewsletter} from "../src/newsletters.ts";
 const initial={description:"Generated scope",subTopics:["Original subtopic"],keywords:["old keyword"],seedSources:["example.com"]};
 const result={article:"# Original\n\nVerbatim Markdown",sources:[{type:"url",url:"https://example.com/a",title:"A"}],tracker:initial};
@@ -65,5 +67,66 @@ test("existing Wave65 issue snapshot supplies tracker on first edit without modi
     const updated=(await server.db.all(app.topicSubscriptions.where({accountId:a})))[0];
     assert.deepEqual(JSON.parse(updated.trackerJson),{...initial,keywords:["new"]});assert.equal(updated.version,2);
     assert.deepEqual((await server.db.all(app.newsletterIssues.where({accountId:a,subscriptionId:sub})))[0],before);
+  }finally{await server.close();await rm(path,{recursive:true,force:true})}
+});
+
+test("deleting an inherited Wave65 issue preserves the displayed subscription tracker across restart and replay",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"dim0-wave65-delete-"));
+  const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  let server=await open();
+  const a=uid(),b=uid(),sub=uid(),latest=uid(),older=uid(),topic={uid:sub,topic:"Inherited topic",rawDescription:"Original"};
+  const previous={...initial,description:"Previous tracker",keywords:["previous"]};
+  const independent={...initial,description:"Other account",seedSources:["other.invalid"]};
+  const list=async account=>(await listTopicSubscriptions(server.db,account)).subscriptions[0];
+  const saved=async account=>(await server.db.all(app.topicSubscriptions.where({accountId:account})))[0].trackerJson;
+  // Wave65 stored tracking data on ready issues, not on their parent.
+  const seed=async(accountId,issueId,tracker,at)=>{
+    const id=uuidFromHash("dim0:newsletter:v1",accountId,sub.replaceAll("-",""),issueId.replaceAll("-",""));
+    await server.db.insert(app.newsletterIssues,{
+      accountId,subscriptionId:sub,issueId,topicVersion:1,version:2,status:"ready",
+      article:result.article,sources:result.sources,tracker,markedAsRead:false,failure:"",
+      createdAtEpochMs:at,updatedAtEpochMs:at,
+    },{id}).wait({tier:"global"});
+  };
+  const remove=async command=>{
+    const origin="https://fixture.invalid";
+    return newsletterRequest(new Request(origin+"/patchboard-private/api/subscriptions/newsfeeds/mutate",{
+      method:"POST",headers:{origin,"content-type":"application/json","x-expected-account-id":a},body:JSON.stringify(command),
+    }),server.db,a);
+  };
+  try{
+    const original=await createTopicSubscription(server.db,a,topic);
+    await createTopicSubscription(server.db,b,topic);
+    await seed(a,older,previous,1);
+    await seed(a,latest,initial,2);
+    await seed(b,latest,independent,3);
+    const before=await list(a),other=await list(b);
+    assert.equal(before.properties.description.text,initial.description);
+    assert.equal(other.properties.description.text,independent.description);
+    const deletion={kind:"delete",uid:latest,subscriptionId:sub,expectedVersion:2,requestId:"delete-latest"};
+    assert.equal((await remove({...deletion,expectedVersion:1})).status,409);
+    assert.equal(await saved(a),"");
+    const response=await remove(deletion);
+    assert.equal(response.status,200);
+    const receipt=await response.json();
+    assert.equal(receipt.deleted,true);
+    assert.deepEqual(await list(a),before);
+    assert.deepEqual(JSON.parse(await saved(a)),initial);
+    assert.deepEqual((await readNewsletter(server.db,a,sub,older)).issue.tracker,previous);
+    assert.equal((await remove({...deletion,uid:older,requestId:"delete-last"})).status,200);
+    await server.close();server=await open();
+    assert.deepEqual(await (await remove(deletion)).json(),{...receipt,replayed:true});
+    assert.deepEqual(await list(a),before);
+    assert.deepEqual(await createTopicSubscription(server.db,a,topic),{...original,replayed:true});
+    assert.deepEqual(await list(b),other);
+    assert.equal(await saved(b),"");
+    // A single inherited snapshot must not disappear along with the last issue.
+    await mutateNewsletter(server.db,b,deletion);
+    assert.deepEqual(await list(b),other);
+    assert.deepEqual(JSON.parse(await saved(b)),independent);
+    const calls=[];
+    const next=await generateNewsletter(server.db,a,{subscriptionId:sub,uid:uid()},provider(async input=>{calls.push(input);return result}));
+    assert.equal(next.issue.status,"ready");
+    assert.deepEqual(calls,[{topic:topic.topic,rawDescription:topic.rawDescription,tracker:initial,history:[]}]);
   }finally{await server.close();await rm(path,{recursive:true,force:true})}
 });
