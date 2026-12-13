@@ -151,8 +151,10 @@ export function clipMiniAppSvgText(svg: string, nodes: readonly Node[]): string 
   const box = (n: Node) => `x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}"`
   const apps = new Map(nodes.filter(n => n.type === "mini-app").map(n => [box(n), n] as const))
   if (!apps.size) return svg
-  // Do not guess ownership for coincident user-authored nodes of another type.
-  for (const n of nodes) if (n.type !== "mini-app") apps.delete(box(n))
+  // Core rectangles emit rx/ry before fill, so they cannot match the
+  // dashed fallback below, even when they share the mini-app's bounds.
+  // Leave ownership ambiguous for all other coincident, non-mini-app nodes.
+  for (const n of nodes) if (n.type !== "mini-app" && n.type !== "rect") apps.delete(box(n))
 
   const fallback = /(<rect (x="[^"]+" y="[^"]+" width="[^"]+" height="[^"]+") fill="none" [^>]*\/>)(<text\b[^>]*>[\s\S]*?<\/text>)/g
   return svg.replace(fallback, (original: string, rect: string, bounds: string, text: string) => {
