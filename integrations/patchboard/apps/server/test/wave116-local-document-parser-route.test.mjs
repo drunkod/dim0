@@ -51,6 +51,11 @@ test("Wave116 actual authenticated browser-local parser is default-off, actor-sc
     process.env.SASH_AI_MISTRAL_OCR_KEY=fixtureKey;
     assert.equal((await parse(a)).status,503);
     process.env.SASH_AI_LOCAL_MISTRAL_OCR="1";
+    process.env.SASH_AI_MISTRAL_OCR_KEY="invalid\nconfiguration";
+    assert.deepEqual(await (await call(a)).json(),{provider:"mistral",available:false});
+    assert.equal((await parse(a)).status,503);
+    assert.equal(calls,0);
+    process.env.SASH_AI_MISTRAL_OCR_KEY=fixtureKey;
     assert.deepEqual(await (await call(a)).json(),{provider:"mistral",available:true});
     for(const [extra,status] of [[{"x-expected-account-id":b.accountId},403],[{"x-expected-subject-id":b.subjectId},403],[{"x-expected-subject-id":null},403],[{"x-expected-account-id":null},403],[{"x-import-id":null},400],[{"x-import-id":"invalid"},400],[{"x-provider-key":"personal"},400],[{"content-type":"text/plain"},400],[{origin:"https://other.invalid"},403]]){
       assert.equal((await parse(a,initial,extra)).status,status);

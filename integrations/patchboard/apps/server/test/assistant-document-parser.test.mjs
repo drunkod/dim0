@@ -10,6 +10,35 @@ test("reports managed availability without exposing configured credentials",()=>
   assert.deepEqual(documentParserCapabilities({}),{provider:"mistral",managed:false,byok:true});
 });
 
+test("managed discovery and dispatch agree on unusable configuration without contacting OCR",async()=>{
+  let calls=0;
+  const fetchImpl=async()=>{calls++;return response([{index:0,markdown:"unexpected"}])};
+  for(const key of [undefined,"   ","split\nkey","split\rkey","two tokens","bad\0key","x".repeat(4097),"not-a-key-🔑"]){
+    const env={SASH_AI_MISTRAL_OCR_KEY:key};
+    assert.deepEqual(documentParserCapabilities(env),{provider:"mistral",managed:false,byok:true});
+    await assert.rejects(()=>parseConfiguredDocument(pdf,{env,fetchImpl}),
+      {status:503,message:"Document parsing is not configured"});
+  }
+  assert.equal(calls,0);
+});
+
+test("request credentials remain independent from managed discovery and never silently switch payers",async()=>{
+  const env={SASH_AI_MISTRAL_OCR_KEY:"invalid\nconfig"};
+  const valid={SASH_AI_MISTRAL_OCR_KEY:"  "+"x".repeat(4096)+"\n"};
+  const sent=[];
+  const fetchImpl=async(_url,init)=>{
+    sent.push(new Headers(init.headers).get("authorization"));
+    return response([{index:0,markdown:""},{index:1,markdown:"page two"}]);
+  };
+  assert.equal(documentParserCapabilities(valid).managed,true);
+  const result=await parseConfiguredDocument(pdf,{env,providerKey:"  temporary  ",fetchImpl});
+  assert.deepEqual(result.page_markdown,["","page two"]);
+  await parseConfiguredDocument(pdf,{env:valid,fetchImpl});
+  await assert.rejects(()=>parseConfiguredDocument(pdf,{env:valid,providerKey:"bad\nkey",fetchImpl}),
+    {status:400,message:"Invalid provider key"});
+  assert.deepEqual(sent,["Bearer temporary","Bearer "+"x".repeat(4096)]);
+});
+
 test("validates PDF bytes and returns contiguous page text",async()=>{
   const parsed=await parseConfiguredDocument(pdf,{env:{SASH_AI_MISTRAL_OCR_KEY:"managed"},fetchImpl:async(url,init)=>{
     assert.equal(url,"https://api.mistral.ai/v1/ocr");assert.equal(init.redirect,"error");

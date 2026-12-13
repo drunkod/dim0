@@ -16,9 +16,15 @@ type ParserEnv = { SASH_AI_MISTRAL_OCR_KEY?: string }
 type OcrPage = { index?: unknown; markdown?: unknown }
 type OcrResponse = { pages?: unknown }
 
+/** Use the same local checks for discovery and dispatch; only Mistral can verify the token. */
+function usableParserKey(raw: string | undefined): string | undefined {
+  const key = raw?.trim()
+  return key && key.length <= 4096 && /^[!-~]+$/.test(key) ? key : undefined
+}
+
 /** Report the configured managed parser without exposing its secret. */
 export function documentParserCapabilities(env: ParserEnv = process.env) {
-  return { provider: "mistral" as const, managed: Boolean(env.SASH_AI_MISTRAL_OCR_KEY?.trim()), byok: true as const }
+  return { provider: "mistral" as const, managed: Boolean(usableParserKey(env.SASH_AI_MISTRAL_OCR_KEY)), byok: true as const }
 }
 
 /** Read a bounded binary PDF body without buffering an unbounded request. */
@@ -83,8 +89,9 @@ export async function parseConfiguredDocument(
 ): Promise<{ markdown: string; pages: number; page_markdown: string[] }> {
   if (bytes.byteLength > MAX_PDF_BYTES) throw new DocumentParserError(400, "PDF exceeds the 5 MB limit")
   if (bytes.length < 5 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") throw new DocumentParserError(400, "Upload must be a PDF")
-  const apiKey = options.providerKey?.trim() || (options.env ?? process.env).SASH_AI_MISTRAL_OCR_KEY?.trim()
-  if (apiKey && (apiKey.length>4096 || /[\r\n]/.test(apiKey))) throw new DocumentParserError(400,"Invalid provider key")
+  const override = options.providerKey?.trim()
+  const apiKey = usableParserKey(override || (options.env ?? process.env).SASH_AI_MISTRAL_OCR_KEY)
+  if (override && !apiKey) throw new DocumentParserError(400, "Invalid provider key")
   if (!apiKey) throw new DocumentParserError(503, "Document parsing is not configured")
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
