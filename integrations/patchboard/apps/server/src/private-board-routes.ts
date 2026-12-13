@@ -1,3 +1,4 @@
+import type { MarkSessionPhase } from "./private-auth/session-probe.ts";
 import type {ExternalMcpActivityTracker} from "./external-mcp-activity.ts";
 import {runNativeAccountRequest} from "./account-adapters/account-native-work.ts";
 import type {AccountWorkLease} from "./account-adapters/account-deletion-fence.ts";
@@ -128,18 +129,25 @@ export async function privateBoardRequest(
   jazzAccountFor: (subject: string) => Promise<string>,
   activity?:ExternalMcpActivityTracker,
   localCodeServices?:LocalCodeServices,
+  mark?: MarkSessionPhase,
 ): Promise<Response> {
   const url = new URL(request.url);
   const pathname = url.pathname;
   if (!pathname.startsWith("/patchboard-private/api/")) return json({ error: "Not found" }, 404);
   const session = await auth.api.getSession({ headers: request.headers });
+  mark?.("deletion-fence");
   if(session&&deletionFenced(privateAuthDatabase(),session.user.id))return pathname==="/patchboard-private/api/me"?json({signedIn:false}):json({error:"ACCOUNT_UNAVAILABLE"},401);
   if (pathname === "/patchboard-private/api/me" && request.method === "GET") {
     if (!session) return json({ signedIn: false });
+    mark?.("admission");
     const response=await runNativeAccountRequest(privateAuthDatabase(),session.user.id,request,async()=>{
+      mark?.("jazz-account");
       const accountId = await jazzAccountFor(session.user.id);
+      mark?.("identity");
       tryRememberJazzMemberIdentity(privateAuthDatabase, accountId, session.user.id);
-      return json({ signedIn: true, id: session.user.id, accountId, name: session.user.name });
+      const identity = json({ signedIn: true, id: session.user.id, accountId, name: session.user.name });
+      mark?.("settlement");
+      return identity;
     },undefined,{trackRead:true});
     return response.status===401?json({signedIn:false}):response;
   }

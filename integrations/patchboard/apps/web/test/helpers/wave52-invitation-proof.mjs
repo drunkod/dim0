@@ -24,7 +24,7 @@ export async function wave52InvitationProof({browser,owner,outsider,origin,api,s
   await context.route("**/*",route=>{
     const u=new URL(route.request().url());return u.origin===origin||["data:","blob:"].includes(u.protocol)?route.continue():route.abort();
   });
-  const p=await context.newPage(),tracker=watchSessionResponses(p);
+  const p=await context.newPage(),tracker=watchSessionResponses(p,origin);
   diagnostics.watch(p,"Wave52 fresh invitation account",origin);
   p.setDefaultTimeout(30000);
   // The local TLS browser proxy can exhaust Chromium's retries for a built
@@ -59,8 +59,10 @@ export async function wave52InvitationProof({browser,owner,outsider,origin,api,s
   const accept=()=>p.getByRole("button",{name:"Accept invitation",exact:true});
   const signOut=async()=>{
     await navigateStyled(p,origin+"/boards");
+    tracker.setPhase("signing-out");
     await p.locator("main").getByRole("button",{name:"Sign out",exact:true}).click();
     await expect(p).toHaveURL(u=>u.pathname==="/signin",opt);
+    tracker.setPhase("signed-out");
   };
   try{
     reads.push(await read(op,"owner","owner",true));writes.push(await write(op,"owner",true));
@@ -76,6 +78,7 @@ export async function wave52InvitationProof({browser,owner,outsider,origin,api,s
     await p.getByRole("link",{name:"Create an account",exact:true}).click();
     const cdp=await context.newCDPSession(p);await cdp.send("WebAuthn.enable");
     await cdp.send("WebAuthn.addVirtualAuthenticator",{options:{protocol:"ctap2",transport:"internal",hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+    tracker.setPhase("clean");
     await p.getByRole("button",{name:"Create account with passkey",exact:true}).click();
     await expect(accept()).toBeVisible(opt);
     assert.equal(new URL(p.url()).pathname,"/jazz-invite/"+board);
@@ -92,6 +95,7 @@ export async function wave52InvitationProof({browser,owner,outsider,origin,api,s
     stages.push({stage:"explicit viewer acceptance",joins,members:2,roleVersion:initial.role_version});
     // Returning passkey session: same actual account, same tab, same reusable link.
     await signOut();await openInvite(p,viewerInvite.url);await expect(signIn()).toBeVisible(opt);await signIn().click();
+    tracker.setPhase("returning");
     await p.getByRole("button",{name:"Sign in with passkey",exact:true}).click();
     await expect(accept()).toBeVisible(opt);assert.equal(new URL(p.url()).pathname,"/jazz-invite/"+board);
     const returning=await verifySession(p,"returning",save,clean.accountId);
@@ -116,6 +120,7 @@ export async function wave52InvitationProof({browser,owner,outsider,origin,api,s
     assert.deepEqual(await roleRow(clean.accountId),promoted);assert.equal((await members()).length,2);
     await signOut();
     await navigateStyled(p,origin+"/signin?next="+encodeURIComponent("/boards/"+board));
+    tracker.setPhase("returning");
     await p.getByRole("button",{name:"Sign in with passkey",exact:true}).click();
     await expect(p).toHaveURL(origin+"/boards/"+board,opt);
     assert.equal(joins,4);assert.deepEqual(await roleRow(clean.accountId),promoted);

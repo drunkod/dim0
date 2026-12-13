@@ -63,8 +63,8 @@ const server = await startBoardServer({
     }
     return handlePrivateCanvasStream(request, response, db, (subject) => server.jazz.createAccountFor(subject), readStreams.signal) ||
     handlePrivateAuth(request, response, db, (subject) => server.jazz.createAccountFor(subject),
-      (received) => privateBoardRequest(received, db,
-        (subject) => server.jazz.createAccountFor(subject),activity),
+      (received, mark) => privateBoardRequest(received, db,
+        (subject) => server.jazz.createAccountFor(subject),activity,undefined,mark),
     ) || handlePrivateMcp(request, response, db, (subject) => server.jazz.createAccountFor(subject), readStreams.signal,activity);
   },
 });

@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Db } from "jazz-tools";
 import { auth } from "./auth.ts";
+import { beginSessionProbe, type MarkSessionPhase } from "./session-probe.ts";
 import { privateAuthDatabase } from "./db.ts";
 import { tryRememberJazzMemberIdentity } from "./member-directory.ts";
 import { privateAuthConfig } from "./config.ts";
@@ -29,8 +30,10 @@ async function toFetchRequest(req: IncomingMessage): Promise<Request> {
   } as RequestInit & { duplex: "half" });
 }
 
-async function sendFetchResponse(res: ServerResponse, response: Response) {
+/** Forward provider headers, keeping the server-issued session receipt authoritative. */
+async function sendFetchResponse(res: ServerResponse, response: Response, probeId?: string) {
   const headers = new Headers(response.headers);
+  if (probeId) headers.set("X-Request-Id", probeId);
   const cookies = headers.getSetCookie();
   headers.delete("set-cookie");
   for (const [key, value] of headers) res.setHeader(key, value);
@@ -39,12 +42,13 @@ async function sendFetchResponse(res: ServerResponse, response: Response) {
   res.end(Buffer.from(await response.arrayBuffer()));
 }
 
+/** Dispatch private HTTP routes; trace only the web identity probe. */
 export function handlePrivateAuth(
   req: IncomingMessage,
   res: ServerResponse,
   db: Db,
   jazzAccountFor: (subject: string) => Promise<string>,
-  afterAuth: (request: Request) => Promise<Response>,
+  afterAuth: (request: Request, mark?: MarkSessionPhase) => Promise<Response>,
 ): boolean {
   const pathname = new URL(req.url ?? "/", privateAuthConfig().origin).pathname;
   const wellKnown = pathname.startsWith("/.well-known/oauth-");
@@ -53,6 +57,7 @@ export function handlePrivateAuth(
       pathname !== "/patchboard-private/oauth-consent" && !wellKnown) {
     return false;
   }
+  const probe = beginSessionProbe(req.method, pathname, res);
   void (async () => {
     const request = await toFetchRequest(req);
     let response: Response;
@@ -186,12 +191,19 @@ export function handlePrivateAuth(
           }
         }
       } else {
-        response = await afterAuth(request);
+        probe?.mark("session");
+        response = await afterAuth(request, probe?.mark);
       }
     }
-    await sendFetchResponse(res, response);
+    if (response.status < 500) probe?.mark("response");
+    await sendFetchResponse(res, response, probe?.requestId);
   })().catch((error) => {
-    console.error("Private auth request failed", error instanceof Error ? error.name : "Unknown");
+    if (probe) {
+      probe.failed(error);
+      if (!res.headersSent) res.setHeader("cache-control", "no-store");
+    } else {
+      console.error("Private auth request failed", error instanceof Error ? error.name : "Unknown");
+    }
     if (!res.headersSent) res.writeHead(500, { "content-type": "application/json" });
     if (!res.writableEnded) res.end('{"error":"Authentication unavailable"}');
   });
