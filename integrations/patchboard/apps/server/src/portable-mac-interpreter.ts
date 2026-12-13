@@ -96,7 +96,8 @@ export async function portableMacRequest(request:Request,db:Db,account:string):P
  const u=new URL(request.url),p=u.searchParams,path=u.pathname;
  try{
   if(!enabled()||u.origin!==origin||p.get("board_id")!==board||p.has("scope"))return json({error:"BOARD_SCOPE_DENIED"},403);
-  const repository=createPrototypeAnalyzerStore(db,board,publishAccess());
+  const access=publishAccess();
+  const repository=createPrototypeAnalyzerStore(db,board,access);
   if(path===route+"report"){
    if(request.method!=="GET")return json({error:"METHOD_NOT_ALLOWED"},405);
    const rid=uuid.parse(p.get("run_id")),name=z.enum(filenames).parse(p.get("name"));
@@ -138,9 +139,10 @@ export async function portableMacRequest(request:Request,db:Db,account:string):P
     console.info("PORTABLE_MAC_EXECUTOR_DISPATCH",executionId,mode);
     return promisify(execFile)(python,["-I","-B",runner,mode,executionId],{cwd:root,env:{PATH:"/usr/bin:/bin",HOME:root,TMPDIR:root,DIM0_268_PORTABLE_ROOT:root,DIM0_268_PORTABLE_MANIFEST_SHA256:manifestSha},timeout:40_000,maxBuffer:64000});
    };
-   // Admission and staging checks above can outlast the one-time consent.
-   // Replays have already returned; a denial here must not start or clean up a run.
-   const started=publishAccess()==="editor"
+   // Membership can change during the asynchronous staging probe. Recheck
+   // the restricted role before sampling consent and starting synchronously.
+   if(access==="editor")await assertAnalyzerAccess(db,board,account,"editor");
+   const started=access==="editor"
     ?beginRestrictedAnalyzerDispatch(request.signal,t.expires,dispatch)
     :{result:dispatch()};
    if("error" in started)return json({error:started.error},started.status);
