@@ -1,5 +1,6 @@
 // components/trading-card.tsx
 import { useState, useCallback, useMemo } from 'react'
+import { useCopy } from '@/i18n'
 import TradingWidget, { TradingRangeSelector } from '../components/trading-widget'
 import { useTrading } from '../hooks/trading'
 import type { TimeRange } from '../utils/trading'
@@ -10,10 +11,12 @@ type Props = {
   initialRange?: TimeRange
 }
 
+/** Keep the selected ticker and range available when a Jazz quote fails. */
 export default function TradingCard({
   symbols = ['AAPL', 'MSFT', 'GOOGL'],
   initialRange = '1mo'
 }: Props) {
+  const { t } = useCopy()
   const [range, setRange] = useState<TimeRange>(initialRange)
   const [activeIdx, setActiveIdx] = useState(0)
 
@@ -22,7 +25,7 @@ export default function TradingCard({
     [symbols, activeIdx]
   )
 
-  const { data, isPending, isError, error } = useTrading({ symbol: activeSymbol, range })
+  const { data, isPending, isFetching, isError, error, retry } = useTrading({ symbol: activeSymbol, range })
 
   const handleRangeChange = useCallback((r: TimeRange) => {
     setRange(r)
@@ -66,7 +69,17 @@ export default function TradingCard({
       {isPending && <p role='status'>Loading trading data…</p>}
       {isError && <p role='alert'>{error?.message || 'Trading data unavailable'}</p>}
       {isError && import.meta.env.VITE_DIM0_JAZZ_CANVAS === '1' && (
-        <TradingRangeSelector currentRange={range} onPick={handleRangeChange} />
+        <div className='flex flex-wrap items-center gap-2'>
+          <button
+            type='button'
+            className='rounded-md border px-2.5 py-0.5 text-xs font-medium hover:underline disabled:opacity-50'
+            disabled={isFetching}
+            onClick={retry}
+          >
+            {t('Retry')}
+          </button>
+          <TradingRangeSelector currentRange={range} onPick={handleRangeChange} />
+        </div>
       )}
       {!isPending && !isError && data && (
         <TradingWidget

@@ -11,6 +11,8 @@ export type UseTradingResult = {
   data?: TradingData
   isPending: boolean
   isError: boolean
+  isFetching: boolean
+  retry: () => void
   error?: Error
   symbol: string
   range: TimeRange
@@ -21,6 +23,7 @@ const coerceRange = (v: string | undefined): TimeRange => {
   return allowed.includes(v as TimeRange) ? (v as TimeRange) : '1d'
 }
 
+/** Read one quote selection and allow an explicit retry of that exact query. */
 export const useTrading = (params: UseTradingParams = {}): UseTradingResult => {
   const symbol = useMemo(() => (params.symbol ?? 'AAPL').toUpperCase(), [params.symbol])
   const range = useMemo(() => coerceRange(params.range), [params.range])
@@ -28,7 +31,7 @@ export const useTrading = (params: UseTradingParams = {}): UseTradingResult => {
   const queryKey: QueryKey = ['trading', { symbol, range }]
 
   const jazzRuntime = import.meta.env.VITE_DIM0_JAZZ_CANVAS === '1'
-  const { data, isPending, isError, error } = useQuery<TradingData, Error>({
+  const { data, isPending, isFetching, isError, error, refetch } = useQuery<TradingData, Error>({
     queryKey,
     queryFn: () => getTrading(symbol, range),
     placeholderData: jazzRuntime ? undefined : keepPreviousData,
@@ -38,5 +41,8 @@ export const useTrading = (params: UseTradingParams = {}): UseTradingResult => {
     retry: jazzRuntime ? false : undefined
   })
 
-  return { data, isPending, isError, error: error || undefined, symbol, range }
+  return {
+    data, isPending, isFetching, isError, error: error || undefined, symbol, range,
+    retry: () => { void refetch({ cancelRefetch: false }) }
+  }
 }

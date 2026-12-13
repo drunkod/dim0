@@ -65,4 +65,40 @@ describe("Jazz trading card", () => {
       client.clear()
     }
   })
+
+  it.each([
+    [503, "Trading provider is not configured"],
+    [502, "Trading provider request failed"],
+  ] as const)("retries the same Jazz quote after a %i without switching range", async (status, error) => {
+    vi.stubEnv("VITE_DIM0_JAZZ_CANVAS", "1")
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ error }, { status }))
+      .mockResolvedValueOnce(Response.json({ trading_data: {
+        points: [{ t: 1700000000, v: 202.22 }],
+        snapshot: {
+          ticker: "MSFT", currency: "USD", price: 202.22, change: 1, change_pct: 1,
+          prev_close: 201.22, as_of: "2023-11-14T22:13:20.000Z",
+        },
+      }}))
+    vi.stubGlobal("fetch", fetcher)
+    const client = new QueryClient()
+    try {
+      render(<QueryClientProvider client={client}><TradingCard symbols={["MSFT"]} initialRange="5d" /></QueryClientProvider>)
+      expect((await screen.findByRole("alert")).textContent).toBe(error)
+      expect(fetcher).toHaveBeenCalledTimes(1)
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+      await waitFor(() => expect(screen.getAllByText(/202\.22/).length).toBeGreaterThan(0))
+      expect(screen.queryByRole("alert")).toBeNull()
+      expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
+      expect(screen.getByRole("button", { name: "5D", pressed: true })).toBeTruthy()
+      expect(fetcher).toHaveBeenCalledTimes(2)
+      expect(fetcher.mock.calls[1]).toEqual(fetcher.mock.calls[0])
+      expect(fetcher).toHaveBeenCalledWith(
+        "/patchboard-private/api/finance/trading?symbol=MSFT&range=5d",
+        { credentials: "include", cache: "no-store" },
+      )
+    } finally {
+      client.clear()
+    }
+  })
 })
