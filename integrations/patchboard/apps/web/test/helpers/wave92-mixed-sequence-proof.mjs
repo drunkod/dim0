@@ -4,8 +4,8 @@ import {join} from "node:path";
 import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
 
-// Real offline UI, durable browser journal, actual Jazz receipts. No provider.
-export async function offlineMixedSequenceProof({owner,browser,board,boardTitle,origin,api,save,evidence,restartOwner,order}){
+/** Exercise two durable saves with a lost ACK; optionally kill an isolated author while the ACK is held. */
+export async function offlineMixedSequenceProof({owner,browser,board,boardTitle,origin,api,save,evidence,restartOwner,order,crash}){
   const opt={timeout:30000},noteId=randomUUID(),originalTitle="Wave92 original "+order,originalBody="Wave92 original body";
   const textPatch={label_markdown:"Wave92 saved "+order,content_markdown:"Wave92 saved body"};
   const movePatch={position:{x:140,y:160}},boardUrl=origin+"/boards/"+board;
@@ -21,15 +21,15 @@ export async function offlineMixedSequenceProof({owner,browser,board,boardTitle,
     if(paths.includes(url.pathname))trace.push({path:url.pathname,input:request.postDataJSON(),account:request.headers()["x-expected-account-id"]});
     else if(url.pathname.startsWith("/patchboard-private/api/canvas")&&url.pathname!=="/patchboard-private/api/canvas/presence")unexpectedWrites.push(url.pathname);
   });
-  const journal=target=>target.evaluate(async({boardId,accountId,noteId})=>{
+  const journal=target=>target.evaluate(async({boardId,accountId,noteId,wholeBoard})=>{
     const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("dim0");r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result)});
     try{
       return await new Promise((resolve,reject)=>{
         const req=db.transaction("jazz_note_outbox","readonly").objectStore("jazz_note_outbox").index("by-account-board").getAll(IDBKeyRange.only(JSON.stringify([accountId,boardId])));
-        req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result.filter(row=>row.entityId===noteId).sort((a,b)=>a.expectedVersion-b.expectedVersion));
+        req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve((wholeBoard?req.result:req.result.filter(row=>row.entityId===noteId)).sort((a,b)=>a.expectedVersion-b.expectedVersion));
       });
     }finally{db.close()}
-  },{boardId:board,accountId:owner.identity.accountId,noteId});
+  },{boardId:board,accountId:owner.identity.accountId,noteId,wholeBoard:!!crash});
   const read=async target=>{
     const response=await api(target,"canvas?board_id="+board);assert.equal(response.status,200);
     const row=response.body.entities.find(item=>item.id===noteId);assert.ok(row);return row;
@@ -48,7 +48,8 @@ export async function offlineMixedSequenceProof({owner,browser,board,boardTitle,
     await expect.poll(()=>page.evaluate(()=>navigator.onLine),opt).toBe(!value);
   };
   const openOffline=async()=>{
-    await page.goto(origin+"/offline",{waitUntil:"domcontentloaded"});
+    const response=await page.goto(origin+"/offline",{waitUntil:"domcontentloaded"});
+    if(crash)assert.equal(response.fromServiceWorker(),true);
     await expect.poll(()=>page.evaluate(()=>navigator.onLine),opt).toBe(false);
     assert.equal(await page.evaluate(async()=>{try{await fetch("/patchboard-private/api/me",{cache:"no-store"});return false}catch{return true}}),true);
     await page.getByRole("link",{name:boardTitle,exact:true}).click();
@@ -80,20 +81,29 @@ export async function offlineMixedSequenceProof({owner,browser,board,boardTitle,
     else{assert.equal(receipt.id,noteId);assert.equal(receipt.version,row.expectedVersion+1);assert.equal(receipt.previousVersion,row.expectedVersion);assert.ok(receipt.eventId)}
   };
   try{
-    await navigateStyled(page,boardUrl);
+    if(!crash)await navigateStyled(page,boardUrl);
     const created=await api(page,"canvas/create",{board_id:board,kind:"node",payload:{id:noteId,graphUid:board,type:"note",version:1,
       label:{markdown:originalTitle,color:"#abcdef"},content:{markdown:originalBody},style:{type:"sheet"},
       properties:{nodePosition:{type:"position",position:{x:40,y:40}},nodeSize:{type:"size",size:{width:320,height:180}}}}});
     assert.equal(created.status,201,JSON.stringify(created));
     const original=await read(page);assert.equal(original.version,1);
-    observer=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:"block"});
-    await observer.addCookies(await owner.context.cookies(origin));
-    const online=await observer.newPage();await online.goto(boardUrl);
-    assert.equal((await api(online,"me")).body.accountId,owner.identity.accountId);
+    if(crash){
+      assert.equal(order,"text-first");
+      assert.equal(original.payload.parentId??null,null);assert.equal(original.payload.sheetParentId??null,null);
+    }
+    let online=crash?.observer;
+    if(!crash){
+      observer=await browser.newContext({ignoreHTTPSErrors:true,serviceWorkers:"block"});
+      await observer.addCookies(await owner.context.cookies(origin));
+      online=await observer.newPage();await online.goto(boardUrl);
+      assert.equal((await api(online,"me")).body.accountId,owner.identity.accountId);
+    }
     await page.getByRole("button",{name:"Download for offline use",exact:true}).click();
     await expect(page.getByText("Available offline",{exact:true})).toBeVisible(opt);
     await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller),opt).toBe(true);
     await navigateStyled(page,origin+"/offline");
+    // Flush sign-in and the PWA download *before* editing in the crash case.
+    if(crash)page=await restartOwner(true);
     measuring=true;offline=true;attach(page);
     await setOffline(true);await openOffline();
     const article=await openArticle();
@@ -111,20 +121,29 @@ export async function offlineMixedSequenceProof({owner,browser,board,boardTitle,
     await expect(article.getByRole("button",{name:"Edit title and body",exact:true})).toHaveCount(0);
     assert.deepEqual(await read(online),original);assert.deepEqual(trace,[]);
     await page.screenshot({path:join(evidence,"wave92-"+order+"-pending.png")});
-    page=await restartOwner(true);attach(page);await openOffline();
-    assert.deepEqual(await journal(page),rows);
-    const restored=await openArticle();
-    await expect(restored.getByText(textPatch.label_markdown,{exact:true})).toBeVisible(opt);
-    await expect(restored.getByText(textPatch.content_markdown,{exact:true})).toBeVisible(opt);
-    await expect(restored.getByText("Draft position: 140, 160",{exact:true})).toBeVisible(opt);
-    let lost;
+    if(!crash){
+      page=await restartOwner(true);attach(page);await openOffline();
+      assert.deepEqual(await journal(page),rows);
+      const restored=await openArticle();
+      await expect(restored.getByText(textPatch.label_markdown,{exact:true})).toBeVisible(opt);
+      await expect(restored.getByText(textPatch.content_markdown,{exact:true})).toBeVisible(opt);
+      await expect(restored.getByText("Draft position: 140, 160",{exact:true})).toBeVisible(opt);
+    }
+    let lost,headBytes,settled=false;
     await page.route(endpoint,async route=>{
       try{
         const request=route.request(),actual={path:new URL(request.url()).pathname,input:request.postDataJSON(),account:request.headers()["x-expected-account-id"]};
         assert.deepEqual(actual,sent(rows[0]));assert.equal(lost,undefined);
-        const response=await route.fetch();assert.equal(response.status(),200);
+        if(crash){
+          headBytes=request.postDataBuffer();assert.ok(headBytes?.length);
+          page.on("response",r=>{if(r.request()===request)settled=true});
+          page.on("requestfailed",r=>{if(r===request)settled=true});
+        }
+        const response=await route.fetch(crash?{maxRedirects:0,maxRetries:0}:{});assert.equal(response.status(),200);
         lost=await response.json();verifyReceipt(rows[0],lost,false);
-        await route.abort("failed");
+        // Keep the response pending in Chromium; do not fulfill or abort it.
+        if(crash)await new Promise(resolve=>page.once("close",resolve));
+        else await route.abort("failed");
       }catch(error){routeError=String(error);await route.abort("failed").catch(()=>{})}
     });
     offline=false;await setOffline(false);
@@ -132,14 +151,20 @@ export async function offlineMixedSequenceProof({owner,browser,board,boardTitle,
     assert.deepEqual(await journal(page),rows);
     assert.deepEqual(await read(online),expected(original,rows[0].patch));
     assert.deepEqual(trace,[sent(rows[0])]);
+    if(crash){
+      assert.deepEqual(lost.payload,expected(original,textPatch).payload);
+      assert.equal(lost.updatedBy,owner.identity.accountId);
+      await crash.kill(()=>{assert.equal(settled,false);assert.deepEqual(trace,[sent(rows[0])])});
+    }
     page=await restartOwner(false);owner.offlineCdp=undefined;attach(page);
     const receipts=[];
     await page.route(endpoint,async route=>{
       try{
         const i=receipts.length,request=route.request();assert.ok(i<2);
         assert.deepEqual({path:new URL(request.url()).pathname,input:request.postDataJSON(),account:request.headers()["x-expected-account-id"]},sent(rows[i]));
+        if(crash&&i===0)assert.deepEqual(request.postDataBuffer(),headBytes);
         assert.deepEqual(await journal(page),rows.slice(i));
-        const response=await route.fetch();assert.equal(response.status(),200);
+        const response=await route.fetch(crash?{maxRedirects:0,maxRetries:0}:{});assert.equal(response.status(),200);
         const receipt=await response.json();verifyReceipt(rows[i],receipt,i===0);
         if(i===0)assert.deepEqual(receipt,{...lost,replayed:true});
         receipts.push(receipt);await route.fulfill({response});
@@ -152,6 +177,12 @@ export async function offlineMixedSequenceProof({owner,browser,board,boardTitle,
     assert.notEqual(receipts[0].receiptId,receipts[1].receiptId);
     assert.deepEqual(trace,[sent(rows[0]),...rows.map(sent)]);
     assert.deepEqual(offlineWrites,[]);assert.deepEqual(unexpectedWrites,[]);
+    if(crash){
+      assert.deepEqual(await read(page),final);
+      const identity=await api(page,"me");assert.equal(identity.status,200);
+      assert.equal(identity.body.id,owner.identity.id);assert.equal(identity.body.accountId,owner.identity.accountId);
+      return {noteId,rows,receipts,headBytes,final};
+    }
     await save("wave92-mixed-"+order+"-result",{order,board,noteId,immutableRequestIds:rows.map(row=>row.requestId),versions:[1,2,3],rows,original,final,lost,receipts,trace,offlineWrites,unexpectedWrites,profileRestarts:2,externalMcp:false});
     console.log("WAVE92_MIXED_SEQUENCE_PASS",JSON.stringify({order,noteId,version:3,exactReplay:true,queueEmpty:true}));
   }finally{await observer?.close().catch(()=>{})}
