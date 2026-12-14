@@ -13,6 +13,8 @@ import { ToolConfirmDialog } from "../components/chat/tool-confirm-dialog"
 import { useToolConfirm, type ToolConfirmRequest } from "../engine/tool-confirm-store"
 import {disabledJazzCodeCapabilities,discoverJazzCodeCapabilities,jazzCodeAvailable,loadJazzCodeSettings,saveJazzCodeSettings,type JazzCodeSettings} from "./jazz-code-services"
 import { disabledJazzWebCapabilities, discoverJazzWebCapabilities, loadJazzWebSettings, saveJazzWebSettings, type JazzWebSettings } from "./jazz-web-services"
+import { confirmJazzSearch } from "./jazz-search-trust"
+import { JazzSearchTrustSetting } from "./jazz-search-trust-setting"
 import { listGlobalAttachmentBoards } from "./jazz-global-attachment"
 import type { JazzDirectoryBoard } from "@/features/board/jazz/jazz-board-directory"
 import type { ChatMessage } from "../types/chat"
@@ -108,15 +110,17 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
     await verifyGlobalScope(scope)
     if(!alive.current)throw Error("Account changed")
   }
-  const askConfirm=async(request:ToolConfirmRequest)=>{
+  const askConfirm=async(request:ToolConfirmRequest, admitted: readonly string[] = [])=>{
     await verify()
     if(request.name==="code_interpreter"&&codeSettings.autoAllow)return "once" as const
     const store=useToolConfirm.getState()
     if(store.pending)return "deny" as const
-    const result=store.request(request)
-    ownedConfirm.current=useToolConfirm.getState().pending
-    try{const decision=await result;await verify();return decision}
-    finally{ownedConfirm.current=null}
+    return confirmJazzSearch(request.name, accountKey, webSettings.engine, admitted, async () => {
+      const result=store.request(request)
+      ownedConfirm.current=useToolConfirm.getState().pending
+      try{const decision=await result;await verify();return decision}
+      finally{ownedConfirm.current=null}
+    })
   }
   const attach=async(id:string)=>{
     if(busy.current||blocked||!visible||id===attached)return
@@ -307,6 +311,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
             {webSettings.engine&&webSettings.engine!=="parallel"&&!webCaps.search.some(engine=>engine===webSettings.engine)&&<option value={webSettings.engine} disabled>{webSettings.engine} ({t("Unavailable")})</option>}
           </select>
         </label>
+        {ready && <JazzSearchTrustSetting accountKey={accountKey} engine={webSettings.engine} admitted={webCaps.search} />}
         <label className="flex gap-2 text-sm"><input type="checkbox" disabled={!webCaps.fetch} checked={webCaps.fetch&&webSettings.fetchEnabled} onChange={e=>updateWebSettings({...webSettings,fetchEnabled:e.target.checked})}/>{t("Enable URL fetch")}</label>
         <label className="flex gap-2 text-sm"><input type="checkbox" disabled={!webCaps.preview} checked={webCaps.preview&&!!webSettings.previewEnabled} onChange={e=>updateWebSettings({...webSettings,previewEnabled:e.target.checked})}/>{t("Enable URL previews")}</label>
         <h2 className="font-semibold">{t("Code interpreter")}</h2>
