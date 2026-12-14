@@ -188,7 +188,7 @@ for (const { label, make } of engineCases) describe(`BoardRegistry (${label})`, 
 
     await expect(reg.markJazzAdopted(board.id, { actorId: "acct", title: "stale", expectedSeq: captured.seq })).rejects.toThrow(/title changed/)
     await expect(reg.markJazzAdopted(board.id, { actorId: "acct", title: board.title, expectedSeq: captured.seq - 1 })).rejects.toThrow(/changed during promotion/)
-    const adopted = await reg.markJazzAdopted(board.id, { actorId: "acct", title: board.title, expectedSeq: captured.seq }, 2000)
+    const adopted = await reg.markJazzAdopted(board.id, { actorId: "acct", title: board.title, expectedSeq: captured.seq, expectedContent: captured.content }, 2000)
     expect(adopted).toMatchObject({ kind: "synced", ownerId: "acct", jazzAdoptedAccountId: "acct", title: "Frozen" })
     expect(adopted.syncEngine).toBeUndefined()
 
@@ -200,6 +200,43 @@ for (const { label, make } of engineCases) describe(`BoardRegistry (${label})`, 
     await expect(persistence.flush()).rejects.toThrow(/adopted/)
     await expect(persistence.flush()).rejects.toThrow(/adopted/)
     persistence.close()
+  })
+
+
+  it("keeps local authority when a snapshot is replaced at the same sequence before cutover", async () => {
+    const reg = new BoardRegistry({ engine })
+    const board = newLocalBoard("Same-sequence fold", 1000)
+    await reg.createBoard(board)
+    const persistence = new BoardPersistence(board.id, { engine })
+    const store = freshStore("c")
+    const detach = persistence.attach(store)
+    try {
+      addNode(store, "captured")
+      await persistence.flush()
+      const captured = await persistence.captureForAdoption()
+      const opts = { actorId: "acct", title: board.title, expectedSeq: captured.seq, expectedContent: captured.content }
+      const journal = { boardId: board.id, syncedSeq: 0, jazzAdoption: { acknowledgedSeq: captured.seq } }
+      await engine.put("sync_meta", journal)
+
+      // An equal seq does not identify the content that was verified remotely.
+      const replacement = structuredClone(captured.content)
+      replacement.nodes[0] = { ...replacement.nodes[0], content: "Saved after the final capture" }
+      await persistence.foldBase(replacement, captured.seq)
+      await expect(reg.markJazzAdopted(board.id, opts)).rejects.toThrow(/changed during promotion/)
+      expect(await reg.getBoard(board.id)).toEqual(board)
+      expect(await engine.get("sync_meta", board.id)).toEqual(journal)
+      expect((await persistence.capture()).content).toEqual(replacement)
+
+      const current = await persistence.captureForAdoption()
+      // A structurally identical fold need not preserve object-key insertion order.
+      const { groups, ...rest } = current.content
+      await persistence.foldBase({ groups, ...rest }, current.seq)
+      await expect(reg.markJazzAdopted(board.id, { ...opts, expectedContent: current.content }))
+        .resolves.toMatchObject({ kind: "synced", jazzAdoptedAccountId: "acct" })
+    } finally {
+      detach()
+      persistence.close()
+    }
   })
 
 
