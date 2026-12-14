@@ -5,6 +5,11 @@ import {mkdtemp,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {DatabaseSync} from "node:sqlite";
+import {fork} from "node:child_process";
+import {once} from "node:events";
+import {createServer} from "node:http";
+import {createJazzClient} from "jazz-tools";
+import {createAccountDeletionDrain} from "../src/account-adapters/account-deletion-global-drain.ts";
 import {createJazz,sqlite} from "jazz-tools/backend";
 import {getMigrations} from "better-auth/db/migration";
 import {app} from "@patchboard/jazz-schema";
@@ -19,6 +24,107 @@ import {rememberJazzMemberIdentity} from "../src/private-auth/member-directory.t
 import {readAccountDeletionPreflight} from "../src/account-adapters/account-deletion-preflight.ts";
 
 process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
+test("cold cleanup receipt recovery defers late data before finalizing exactly once",{timeout:90000},async()=>{
+  const scratch=await mkdtemp(join(tmpdir(),"dim0-cleanup-receipt-"));
+  const root=join(scratch,"fixture");
+  let server,sql,http,client;
+  try{
+    const child=fork(new URL("./helpers/account-cleanup-receipt-worker.mjs",import.meta.url),[scratch],{
+      execArgv:["--import","tsx"],timeout:30000,
+      env:{HOME:scratch,TMPDIR:scratch,PATH:process.env.PATH,JAZZ_APP_DIR:process.env.JAZZ_APP_DIR},
+    });
+    let checkpoint;
+    child.on("message",message=>{
+      if(message.kind!=="cleanup-receipted")return;
+      checkpoint=message;
+      child.kill("SIGKILL");
+    });
+    assert.deepEqual(await once(child,"close"),[null,"SIGKILL"]);
+    assert.equal(checkpoint.kind,"cleanup-receipted");
+    const {intent,receipt,other}=checkpoint;
+    const {subjectId:sa,accountId:a}=intent;
+    const b=other.board.ownerId,sb=other.subject,token=uid();
+    sql=new DatabaseSync(join(root,"ledger.sqlite"));
+    server=await createJazz({app,permissions,store:sqlite({path:join(root,"jazz")}),authenticate:request=>
+      request.headers.get("authorization")==="Bearer "+token&&!isAccountDeletionFenced(sql,sb)
+        ?{userId:sb,expiresAt:Math.floor(Date.now()/1000)+3600}:null}).ready();
+    const {db}=server;
+    http=createServer((req,res)=>server.nodeHandler(req,res,()=>res.writeHead(404).end()));
+    await server.attach(http);
+    http.listen(0,"127.0.0.1");
+    await once(http,"listening");
+    const checkIndependent=async()=>{
+      assert.deepEqual({...sql.prepare("SELECT * FROM session WHERE userId=?").get(sb)},other.session);
+      assert.equal(sql.prepare("SELECT jazz_account_id FROM patchboard_jazz_identity WHERE auth_user_id=?").get(sb).jazz_account_id,b);
+      assert.deepEqual(await db.one(app.accountPreferences.where({accountId:b})),other.preference);
+      assert.deepEqual(await db.one(app.boards.where({id:other.board.id})),other.board);
+      // A new SDK client must read B's board over loopback, not a warm client cache.
+      client=await createJazzClient({serverUrl:"http://127.0.0.1:"+http.address().port+server.basePath,
+        driver:{type:"memory"},bearer:()=>token});
+      assert.deepEqual(await client.db.one(app.boards.where({id:other.board.id})),other.board);
+      await client.close();client=undefined;
+    };
+    const checkReceipt=async()=>assert.deepEqual(await db.all(app.accountPrivateCleanupReceipts.where({})),[receipt]);
+    const terminal=()=>sql.prepare("SELECT * FROM patchboard_account_deletion_finalized").all();
+    const calls=[];
+    const recover=()=>recoverPreparedDeletion(db,sql,intent,{
+      assertEligible:async subject=>assert.equal(subject,sa),
+      assertGlobalQuiesced:createAccountDeletionDrain(sql,server,true),
+      finalized:async subject=>calls.includes(subject),
+      finalize:async subject=>{
+        calls.push(subject);
+        assert.equal(subject,sa);
+        assert.deepEqual(terminal(),[]);
+        await checkReceipt();
+      },
+    });
+    const checkDeferred=async()=>{
+      assert.deepEqual(calls,[]);
+      assert.deepEqual(terminal(),[]);
+      assert.equal(sql.prepare("SELECT jazz_account_id FROM patchboard_jazz_identity WHERE auth_user_id=?").get(sa).jazz_account_id,a);
+      assert.equal(isAccountDeletionFenced(sql,sa),true);
+      assert.equal(sql.prepare("SELECT id FROM session WHERE userId=?").get(sa),undefined);
+      await checkReceipt();
+      await checkIndependent();
+    };
+    await checkDeferred();
+    for(const [table,fields,expected,id=uid()] of [
+      [app.accountPreferences,{accountId:a,locale:"en",version:2,updatedAtEpochMs:Date.now()},/PRIVATE_CLEANUP_UNCONFIRMED/],
+      [app.boardMembers,{boardId:other.board.id,userId:a,role:"viewer"},/PRIVATE_CLEANUP_UNCONFIRMED/],
+      [app.boards,{ownerId:a,title:"Late ownership"},error=>error.blockers?.includes("OWNED_BOARDS_REQUIRE_EXPLICIT_DISPOSITION")],
+      [app.accountBillingStates,{accountId:a,plan:"basic",status:"active"},error=>error.blockers?.includes("BILLING_REQUIRES_RESOLUTION"),a],
+    ]){
+      await db.insert(table,fields,{id}).wait({tier:"global"});
+      const late=await db.one(table.where({id}));
+      assert.ok(late);
+      await assert.rejects(recover(),expected);
+      assert.deepEqual(await db.one(table.where({id})),late);
+      await checkDeferred();
+      // Only the harness removes its injected row to prepare the next control.
+      await db.delete(table,id).wait({tier:"global"});
+    }
+    const result=await recover();
+    assert.equal(result.identityFinalized,true);
+    assert.equal(result.replayed,false);
+    assert.deepEqual(calls,[sa]);
+    assert.equal(terminal().length,1);
+    await checkReceipt();
+    assert.deepEqual(await recover(),{...result,replayed:true});
+    assert.deepEqual(calls,[sa]);
+    assert.deepEqual(terminal().map(row=>({...row})),[
+      {subject_id:sa,account_id:a,request_id:intent.requestId,completed_at_ms:result.completedAtMs},
+    ]);
+    await checkReceipt();
+    await checkIndependent();
+  }finally{
+    await client?.close();
+    if(http?.listening)await new Promise(resolve=>http.close(resolve));
+    await server?.close();
+    sql?.close();
+    await rm(scratch,{recursive:true,force:true});
+  }
+});
+
 test("unmounted recovery uses actual migrated Better Auth and preserves the independent subject",async()=>{
   const root=await mkdtemp(join(tmpdir(),"dim0-wave68-deletion-"));
   process.env.PATCHBOARD_PRIVATE_ROOT=join(root,"auth-fixture");
