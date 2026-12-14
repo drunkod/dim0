@@ -30,7 +30,7 @@ import { SendButton } from "../components/chat/send-button"
 import type { ByokProvider } from "../engine/byok-client"
 import { emptyJazzModelSettings, jazzModelAvailable, jazzModelStorageKey, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
 import { useDeviceNetworkOnline } from "../engine/services/use-device-network"
-import { createJazzWebTools, discoverJazzWebCapabilities, disabledJazzWebCapabilities, emptyJazzWebSettings, loadJazzWebSettings, saveJazzWebSettings, type JazzWebSettings } from "./jazz-web-services"
+import { verifyJazzWebConnection, createJazzWebTools, discoverJazzWebCapabilities, disabledJazzWebCapabilities, emptyJazzWebSettings, loadJazzWebSettings, saveJazzWebSettings, type JazzWebSettings } from "./jazz-web-services"
 import { JazzModelIdInput } from "./jazz-model-id-input"
 import {JazzModelRouting} from "./jazz-managed-model-settings"
 import {jazzManagedFailureNotice} from "./jazz-managed-model"
@@ -284,7 +284,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         setHistoryReady(true)
         const capabilities = await discoverTypedData(boardId).catch(() => disabledTypedData)
         if (!cancelled && alive.current && generation.current === run) setTypedData(capabilities)
-        const web=await discoverJazzWebCapabilities()
+        const web=await discoverJazzWebCapabilities(scope.accountId)
         if(!cancelled&&alive.current&&generation.current===run)setWebCaps(web)
         const code=await discoverJazzCodeCapabilities(scope)
         if(!cancelled&&alive.current&&generation.current===run)setCodeCaps(code)
@@ -516,7 +516,11 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       const tools = (portableBoard?codeTools:[...codeTools,...createJazzWebTools(currentWebCaps,webSettings,verifyAccount,conversation.accountId,serviceTurn),...jazzBoardTools(boardId, scope.rootId, writable, checkScope), ...memoryTools, makeJazzTradingTool(),
         ...jazzTypedDataTools(boardId, capabilities, writable, checkScope, credential)]).map(tool => ({
         ...tool, run: async (...args: Parameters<typeof tool.run>) => {
-          await verifyAccount()
+          if (tool.name === "web_search" || tool.name === "fetch" || tool.name === "preview_link") {
+            await verifyJazzWebConnection(verifyAccount)
+          } else {
+            await verifyAccount()
+          }
           return tool.run(...args)
         },
       }))

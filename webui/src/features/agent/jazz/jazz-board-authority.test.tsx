@@ -151,6 +151,7 @@ describe("Wave108 Jazz-only board conversation authority",()=>{
       fireEvent.click(search)
       const select = screen.getByRole("combobox", { name: "Search provider" })
       const status = () => search.getAttribute("aria-description")
+      expect(discoverJazzWebCapabilities).toHaveBeenCalledExactlyOnceWith(scope.accountId)
       expect(status()).toBe("Unavailable")
       const before = vi.mocked(fetch).mock.calls.length
       fireEvent.change(select, { target: { value: "tavily" } })
