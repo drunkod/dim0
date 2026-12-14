@@ -121,6 +121,15 @@ export const makeCompleter = (config: ByokConfig): ChatCompleter => {
 }
 
 
+/** Never let upstream error text, response bodies, or headers reach logs or UI. */
+function safeByokFailure(error: unknown) {
+  const reported = error && typeof error === "object" && "status" in error ? error.status : undefined
+  const status = typeof reported === "number" && Number.isInteger(reported) && reported >= 400 && reported <= 599 ? reported : undefined
+  // Keep the HTTP code in the message for existing quota detection.
+  return Object.assign(new Error(status === undefined ? "BYOK request failed" : `BYOK request failed (HTTP ${status})`), { status })
+}
+
+
 export class ByokLlmClient implements LlmClient {
   private readonly completer: ChatCompleter
   private readonly model: string
@@ -150,10 +159,9 @@ export class ByokLlmClient implements LlmClient {
       agentLog.llmResponse(turn)
       return turn
     } catch (err) {
-      // Surface the real provider error (bad key, unknown model, rate limit)
-      // instead of letting it masquerade as an empty answer upstream.
-      agentLog.error(`llm.complete(${this.model})`, err)
-      throw err
+      const failure = safeByokFailure(err)
+      agentLog.error("BYOK complete", failure)
+      throw failure
     }
   }
 
@@ -181,8 +189,9 @@ export class ByokLlmClient implements LlmClient {
       const stream = await this.completer.createStream({ ...shared, stream: true })
       yield* assembleStreamedTurn(stream)
     } catch (err) {
-      agentLog.error(`llm.completeStream(${this.model})`, err)
-      throw err
+      const failure = safeByokFailure(err)
+      agentLog.error("BYOK completeStream", failure)
+      throw failure
     }
   }
 }
