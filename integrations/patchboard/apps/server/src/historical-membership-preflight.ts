@@ -32,6 +32,30 @@ const canonicalBoardId=(uid:string)=>{
   return [raw.slice(0,8),raw.slice(8,12),raw.slice(12,16),raw.slice(16,20),raw.slice(20)].join("-");
 };
 
+/** Decode only unambiguous JSON. Never expose source text or parser diagnostics. */
+export function decodeHistoricalMembershipJson(bytes:Uint8Array,code:"INVALID_SOURCE"|"INVALID_REVIEW"):unknown{
+  try{
+    // Preserve a leading BOM for JSON.parse to reject, rather than silently stripping it.
+    const text=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(bytes);
+    const value:unknown=JSON.parse(text);
+    // JSON.parse validates the grammar but drops earlier keys before a reviver runs.
+    // Scan the original, consuming whole strings so punctuation in values is inert.
+    // Only keys have a following colon; compare their decoded names per object.
+    const objects:Set<string>[]=[];
+    for(const [token,quoted,colon] of text.matchAll(/[{}]|("(?:[^"\\]|\\.)*")(\s*:)?/g)){
+      if(token==="{")objects.push(new Set());
+      else if(token==="}")objects.pop();
+      else if(colon){
+        const names=objects.at(-1)!;
+        const key:string=JSON.parse(quoted!);
+        if(names.has(key))return fail(code);
+        names.add(key);
+      }
+    }
+    return value;
+  }catch{return fail(code);}
+}
+
 /** Offline, read-only planning for ONE active private legacy board. No route,
  * apply method, account linking, invitation, or production export reader.
  * A caller must supply a frozen reviewed source snapshot and trusted mapping,
@@ -108,9 +132,7 @@ export async function verifyHistoricalMembershipReview(
   const frozen=Buffer.from(bytes);
   const exportDigest=createHash("sha256").update(frozen).digest("hex");
   if(exportDigest!==approval.data.exportDigest)return fail("EXPORT_DIGEST_MISMATCH");
-  let source:unknown;
-  try{source=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(frozen));}
-  catch{return fail("INVALID_SOURCE");}
+  const source=decodeHistoricalMembershipJson(frozen,"INVALID_SOURCE");
   const parsed=inputSchema.safeParse(source);
   if(!parsed.success)return fail("INVALID_SOURCE");
   if(canonicalBoardId(parsed.data.graph.uid)!==approval.data.boardId)return fail("SOURCE_SCOPE_MISMATCH");
