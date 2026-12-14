@@ -19,7 +19,7 @@ import {type StorageEngine} from "@/features/board/persist/local/engine"
 const fixtures=vi.hoisted(()=>({
   identity:{id:"123e4567-e89b-42d3-a456-426614174001",accountId:"123e4567-e89b-42d3-a456-426614174002",name:"Fixture"},
   boardId:"123e4567-e89b-42d3-a456-426614174003",model:{provider:"openai",models:{openai:"fixture-model"},keys:{openai:"fixture-key"},rememberKey:false,visionEnabled:false},
-  store:{subscribe:()=>()=>{},getSelection:()=>[]},
+  store:{subscribe:()=>()=>{},getSelection:()=>[],getAllNodes:()=>[]},
   caps:{auto:false,models:[]},navigate:vi.fn(),routeSuffix:"",
 }))
 vi.mock("@/features/board/harness/store/board-app-store",async()=>{
@@ -136,7 +136,57 @@ async function submit(text=question){
 }
 const picker=()=>screen.getByRole<HTMLSelectElement>("combobox",{name:"Conversation"})
 describe("Wave108 Jazz-only board conversation authority",()=>{
-  afterEach(()=>{fixtures.routeSuffix="";cleanup();engine?.close();vi.unstubAllEnvs();vi.unstubAllGlobals();clearAccountLocale()})
+  afterEach(()=>{fixtures.routeSuffix="";cleanup();useBoardAppStore.setState({rootId:null});engine?.close();vi.unstubAllEnvs();vi.unstubAllGlobals();clearAccountLocale()})
+  it.each(["same", "changed"])("binds an explicit Notify save to the original account (%s session at admission)", async session => {
+    await prepare()
+    const service = transport()
+    const threadId = crypto.randomUUID(), rootId = crypto.randomUUID()
+    const markdown = "# Saved answer\nOnly the selected text"
+    const message = { ...jazzMessage(scope, "assistant", markdown, "Private context"), chatUid: threadId }
+    service.records.set(threadId, {
+      thread: { threadId, scopeKey: scope.boardId, label: "Existing", version: 2, nextOrder: 1, createdAtEpochMs: 1, updatedAtEpochMs: 2, deleted: false },
+      messages: [message],
+    })
+    useBoardAppStore.setState({ rootId, chatSheetOpen: true })
+    render(<JazzBoardAssistant boardId={scope.boardId}/>)
+    await ready()
+    const save = screen.getByRole<HTMLButtonElement>("button", { name: "Notify" })
+    expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0)
+
+    // Let the real client finish verification and send the POST before choosing
+    // which session the synthetic server sees at its expected-account check.
+    let admit!: (accountId: string) => void
+    const actor = new Promise<string>(resolve => { admit = resolve })
+    const saved: string[] = []
+    const write = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const expected = new Headers(init?.headers).get("X-Expected-Account-Id")
+      const accountId = await actor
+      if (expected !== null && expected !== accountId)
+        return Response.json({ error: "ACCOUNT_CHANGED" }, { status: 403 })
+      const { id } = JSON.parse(String(init?.body)) as { id: string }
+      saved.push(id)
+      return Response.json({ id }, { status: 201 })
+    })
+    vi.stubGlobal("fetch", write)
+    fireEvent.click(save)
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+    expect(save.disabled).toBe(true)
+    expect(fixtures.navigate).not.toHaveBeenCalled()
+    admit(session === "same" ? scope.accountId : crypto.randomUUID())
+    await waitFor(() => expect(save.disabled).toBe(false))
+
+    expect(write).toHaveBeenCalledTimes(1)
+    const [url, init] = write.mock.calls[0]
+    expect(url).toBe("/patchboard-private/api/canvas/write-note")
+    expect(init?.method).toBe("POST")
+    expect.soft(new Headers(init?.headers).get("X-Expected-Account-Id")).toBe(scope.accountId)
+    const body = JSON.parse(String(init?.body)) as { id: string }
+    expect(body).toEqual({ board_id: scope.boardId, id: expect.any(String), parent_id: rootId,
+      note_type: "sheet", title: "Saved answer", markdown, x: 0, y: 0 })
+    expect(saved).toEqual(session === "same" ? [body.id] : [])
+    expect(fixtures.navigate).toHaveBeenCalledTimes(saved.length)
+    expect(complete).not.toHaveBeenCalled()
+  })
   it("reads a newly selected board chat after the initial listed chat returns 404",async()=>{
     await prepare()
     const service=transport(), missing=crypto.randomUUID(), available=crypto.randomUUID()
