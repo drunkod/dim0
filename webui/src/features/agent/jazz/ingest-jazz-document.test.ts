@@ -78,7 +78,7 @@ it("rejects a trailing-space PDF name with a different declared MIME type before
 it("normalizes an approved padded PDF before passing it to the real parser adapter", async () => {
   const selected = new File(["%PDF- synthetic fixture"], " Report.pdf ", { lastModified: 1 })
   expect(isJazzPdfUploadName(selected.name)).toBe(true)
-  const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({
+  const fetcher = vi.fn<typeof fetch>(async () => Response.json({
     markdown: "Page one\n\nPage two", pages: 2, page_markdown: ["Page one", "Page two"],
   }))
   vi.stubGlobal("fetch", fetcher)
@@ -95,7 +95,7 @@ it("normalizes an approved padded PDF before passing it to the real parser adapt
     await expect(upload(selected)).resolves.toEqual({ receiptId: "receipt" })
     expect(ports.confirm).toHaveBeenCalledExactlyOnceWith("Report.pdf")
     expect(fetcher).toHaveBeenCalledTimes(1)
-    const [url, init] = fetcher.mock.calls[0]!
+    const [url, init] = fetcher.mock.calls[0]
     expect(url).toBe("/patchboard-private/api/document-parser?board_id=board")
     expect(init?.body).toMatchObject({ name: "Report.pdf", size: selected.size, lastModified: selected.lastModified })
     expect(ports.write).toHaveBeenCalledExactlyOnceWith("board", {
