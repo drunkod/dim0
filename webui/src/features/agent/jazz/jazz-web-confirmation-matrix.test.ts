@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { freshStore } from "@/test/canvas"
 import { ScriptedLlm, toolTurn } from "@/test/llm"
 import { runAgent } from "../engine/agent-loop"
+import { createJazzServiceTurnContext } from "./jazz-service-turn-context"
 import { createJazzWebTools, disabledJazzWebCapabilities, discoverJazzWebCapabilities } from "./jazz-web-services"
 
 const url = "https://example.invalid/synthetic-source"
@@ -27,7 +28,11 @@ it.each(matrix)("$tool checks consent on each turn and does not retry quota fail
   expect(createJazzWebTools(caps, settings, verify)).toEqual([])
   online.mockReturnValue(true)
   expect(createJazzWebTools(disabledJazzWebCapabilities, settings, verify)).toEqual([])
-  const tools = createJazzWebTools(caps, settings, verify, "fixture-account")
+  const verifyOrigin = vi.fn(async () => {})
+  const origin = createJazzServiceTurnContext({
+    accountId: "fixture-account", subjectId: "fixture-subject", boardId: "fixture-board",
+  }, verifyOrigin)
+  const tools = createJazzWebTools(caps, settings, verify, "fixture-account", origin)
   async function turn(decision: "deny" | "once") {
     const confirmTool = vi.fn(async () => decision)
     const llm = new ScriptedLlm([toolTurn(row.tool, row.args), { kind: "text", text: "Done" }])
@@ -46,6 +51,18 @@ it.each(matrix)("$tool checks consent on each turn and does not retry quota fail
   expect(network).not.toHaveBeenCalled()
   expect(disconnected).toContain("offline")
   online.mockReturnValue(true)
+  // A fast reconnect can make onLine true again before either preflight resumes.
+  for (const guard of [verify, verifyOrigin]) {
+    guard.mockImplementationOnce(async () => {
+      online.mockReturnValue(false)
+      window.dispatchEvent(new Event("offline"))
+      await Promise.resolve()
+      online.mockReturnValue(true)
+      window.dispatchEvent(new Event("online"))
+    })
+    expect(await turn("once")).toContain("offline")
+    expect(network).not.toHaveBeenCalled()
+  }
   expect(await turn("once")).toContain(url)
   expect(network).toHaveBeenCalledTimes(1)
   network.mockResolvedValueOnce(Response.json({ detail: "private diagnostic" }, { status: 429 }))

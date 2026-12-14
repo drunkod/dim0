@@ -48,12 +48,27 @@ const previewSchema=z.object({url:urlSchema,title:z.string().nullable(),descript
 
 
 // Tool discovery can precede consent and asynchronous identity checks.
-function assertWebOnline() {
-  if (typeof navigator !== "undefined" && !navigator.onLine) throw new Error("Web service unavailable offline")
+function assertWebOnline(interrupted = false) {
+  if (interrupted || (typeof navigator !== "undefined" && !navigator.onLine)) throw new Error("Web service unavailable offline")
+}
+
+// A reconnect while an identity check is pending must not revive the old approval.
+// Watch only pre-dispatch checks; do not cancel a request already sent.
+export async function verifyJazzWebConnection(verify: () => Promise<void>) {
+  assertWebOnline()
+  let interrupted = false
+  const onOffline = () => { interrupted = true }
+  if (typeof window !== "undefined") window.addEventListener("offline", onOffline)
+  try {
+    await verify()
+    assertWebOnline(interrupted)
+  } finally {
+    if (typeof window !== "undefined") window.removeEventListener("offline", onOffline)
+  }
 }
 
 const jsonPost = async <T>(path: string, body: unknown, schema: z.ZodType<T>, expectedAccountId?:string, turn?:JazzServiceTurnContext, includeRun=true, localSearch=false): Promise<T> => {
-  if(turn)await turn.verifyOrigin()
+  if (turn) await verifyJazzWebConnection(turn.verifyOrigin)
   const runHeaders=jazzServiceRunHeaders(turn,expectedAccountId)
   assertWebOnline()
   const response = await fetch(path, {
@@ -80,11 +95,12 @@ const guarded = (tool: Tool): Tool => ({
 export const createJazzWebTools = (
   caps: JazzWebCapabilities,
   settings: JazzWebSettings,
-  verify: () => Promise<void>,
+  verifyAccount: () => Promise<void>,
   expectedAccountId?:string,
   turn?:JazzServiceTurnContext,
 ): Tool[] => {
   if (typeof navigator !== "undefined" && !navigator.onLine) return []
+  const verify = () => verifyJazzWebConnection(verifyAccount)
   const tools: Tool[] = []
   const engine = settings.engine
   if (engine === "parallel" || (engine && caps.search.includes(engine as JazzWebCapabilities["search"][number]))) {
@@ -92,7 +108,7 @@ export const createJazzWebTools = (
     if (engine === "parallel") post = async (body) => {
       await verify()
       // Direct anonymous keyless search never receives our account/run IDs.
-      if(turn)await turn.verifyOrigin()
+      if (turn) await verifyJazzWebConnection(turn.verifyOrigin)
       jazzServiceRunHeaders(turn,expectedAccountId)
       assertWebOnline()
       const result=await parallelSearchPost()(body)
