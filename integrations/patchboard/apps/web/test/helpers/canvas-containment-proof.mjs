@@ -107,6 +107,13 @@ export async function canvasContainmentProof({owner,board,origin,authorize,conne
       assert.ok(Math.abs(editor.width/mp.z-inner.w)<1&&Math.abs(editor.minHeight/mp.z-inner.h)<1,JSON.stringify(editor));
       assert.equal(editor.padding,"0px");assert.equal(editor.whiteSpace,"pre-wrap");assert.equal(editor.wordBreak,"break-word");
       assert.ok(editor.scrollWidth<=editor.clientWidth+1&&editor.scrollHeight<=inner.h*mp.z+2,JSON.stringify(editor));
+      // Geometry alone passes even when the floating style controls intercept the first line.
+      const sidebar=page.getByText("Border color",{exact:true});
+      await expect.poll(()=>edit.evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        return document.elementFromPoint(r.left+8,r.top+r.height/2)===el;
+      }),opt).toBe(true);
+      await expect(sidebar).toBeVisible({visible:width!==430,...opt});
       await page.screenshot({path:join(evidence,"diagnostics","multiline-editor-"+width+".png")});
       await edit.press("Escape");await expect(edit).toHaveCount(0,opt);
       // Reload the saved entity to remove transient selection decoration before sampling the actual canvas.
@@ -115,6 +122,7 @@ export async function canvasContainmentProof({owner,board,origin,authorize,conne
       // Deep-linking selects the node and opens the style sidebar. At 430px
       // it overlays the left half of this rectangle; capture that observation
       // separately, then deselect so the ink comparison measures the renderer.
+      await expect(sidebar).toBeVisible(opt);
       if(width===430)await page.screenshot({path:join(evidence,"diagnostics","multiline-selected-430.png")});
       await page.keyboard.press("Escape");
       await expect(page.getByText("Border color",{exact:true})).toHaveCount(0,opt);
