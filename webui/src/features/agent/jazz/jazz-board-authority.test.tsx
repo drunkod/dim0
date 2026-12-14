@@ -6,6 +6,8 @@ import {JazzBoardAssistant} from "./jazz-board-assistant"
 import {clearAccountLocale} from "@/i18n"
 import {useBoardAppStore} from "@/features/board/harness/store/board-app-store"
 import {resolveJazzModel,jazzModelStorageKey} from "./jazz-model-config"
+import {discoverJazzCodeCapabilities} from "./jazz-code-services"
+import {useToolConfirm} from "../engine/tool-confirm-store"
 import {discoverJazzWebCapabilities} from "./jazz-web-services"
 import {createLocalStores,getLocalStores} from "@/features/local-stores"
 import {IndexedDbEngine} from "@/features/board/persist/local/indexeddb-engine"
@@ -186,6 +188,71 @@ describe("Wave108 Jazz-only board conversation authority",()=>{
     expect(saved).toEqual(session === "same" ? [body.id] : [])
     expect(fixtures.navigate).toHaveBeenCalledTimes(saved.length)
     expect(complete).not.toHaveBeenCalled()
+  })
+  it("saves only the chosen scalar after a scripted calculation and an explicit click", async () => {
+    await prepare()
+    const service = transport(), folderId = crypto.randomUUID()
+    const fetcher = vi.mocked(fetch), delegate = fetcher.getMockImplementation()
+    if (!delegate) throw new Error("Missing fixture transport")
+    const runs: string[] = [], notes: RequestInit[] = []
+    const args = { language: "python", code: "print(6 * 7)" }
+    const capability = vi.mocked(discoverJazzCodeCapabilities)
+    capability.mockResolvedValue({ managed: true, byok: false })
+    complete.mockResolvedValueOnce({ kind: "tool_calls", calls: [
+      { id: crypto.randomUUID(), name: "code_interpreter", arguments: JSON.stringify(args) },
+    ] })
+    fetcher.mockImplementation(async (input, init) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, "https://fixture.invalid")
+      if (url.pathname === "/patchboard-private/api/assistant-code/run") {
+        runs.push(typeof init?.body === "string" ? init.body : "")
+        return Response.json({ status: "success", stdout: "42\n", stderr: "private diagnostic", duration_ms: 1 })
+      }
+      if (url.pathname === "/patchboard-private/api/canvas/write-note" && typeof init?.body === "string") {
+        notes.push(init)
+        const { id } = JSON.parse(init.body) as { id: string }
+        return Response.json({ id }, { status: 201 })
+      }
+      return delegate(input, init)
+    })
+    try {
+      useBoardAppStore.setState({ rootId: folderId, chatSheetOpen: true })
+      const view = render(<JazzBoardAssistant boardId={scope.boardId}/>)
+      await submit("Calculate the result")
+      await waitFor(() => expect(useToolConfirm.getState().pending?.name).toBe("code_interpreter"))
+      expect(runs).toHaveLength(0)
+      act(() => useToolConfirm.getState().resolve("once"))
+      await waitFor(() => expect(ask().disabled).toBe(false))
+      expect(runs.map(body => JSON.parse(body))).toEqual([args])
+      expect([...service.records.values()][0].messages[1].properties.reasoning?.reasoning[0])
+        .toMatchObject({ name: "code_interpreter", state: "completed" })
+      expect(screen.getByText(answer)).toBeTruthy()
+      expect(notes).toHaveLength(0)
+
+      // Restore the private trace without generating another answer, then choose its result.
+      view.unmount()
+      render(<JazzBoardAssistant boardId={scope.boardId}/>)
+      await ready()
+      openDrawer()
+      fireEvent.click(screen.getByText(/^Tool results/))
+      const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save as note" })
+      expect(notes).toHaveLength(0)
+      const turns = service.mutations.length
+      fireEvent.click(save)
+      await waitFor(() => expect(fixtures.navigate).toHaveBeenCalledTimes(1))
+      expect(notes).toHaveLength(1)
+      const [request] = notes
+      expect(request.method).toBe("POST")
+      expect(new Headers(request.headers).get("X-Expected-Account-Id")).toBe(scope.accountId)
+      if (typeof request.body !== "string") throw new Error("Expected a JSON note body")
+      expect(JSON.parse(request.body)).toEqual({ board_id: scope.boardId, id: expect.any(String), parent_id: folderId,
+        note_type: "sheet", x: 0, y: 0, title: "Code interpreter", markdown: "Code interpreter\n\n`42`" })
+      expect(service.mutations).toHaveLength(turns)
+      expect(runs).toHaveLength(1)
+      expect(complete).toHaveBeenCalledTimes(2)
+    } finally {
+      useToolConfirm.getState().resolve("deny")
+      capability.mockResolvedValue({ managed: false, byok: false })
+    }
   })
   it("reads a newly selected board chat after the initial listed chat returns 404",async()=>{
     await prepare()
