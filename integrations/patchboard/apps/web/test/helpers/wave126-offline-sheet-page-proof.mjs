@@ -103,10 +103,28 @@ export async function wave126OfflineSheetPageProof({owner,viewer,board,boardTitl
     measuring=true;offline=true;attach(page);
     await setOffline(true);await openOffline();
     const a=await article();await expect(a.getByText(originalBody,{exact:true})).toBeVisible(opt);await assertNoOtherEdits(a);
+    // A parent transition or article collapse must not silently discard the
+    // editor. Cancel unlocks both without creating a durable operation.
+    const up=page.getByRole("link",{name:"Parent Sheet",exact:true});
+    const toggle=a.getByRole("button",{name:"Open note "+pageTitle,exact:true});
+    const input=a.getByRole("textbox",{name:"Offline Markdown draft",exact:true});
     await a.getByRole("button",{name:"Edit offline Markdown",exact:true}).click();
+    await input.fill("Transient unsaved text");
+    await expect(up).toHaveAttribute("aria-disabled","true",opt);
+    assert.equal(await up.getAttribute("href"),null);
+    await expect(toggle).toBeDisabled(opt);
+    await expect(input).toHaveValue("Transient unsaved text",opt);
+    assert.deepEqual(await journal(page),[]);
+    await a.getByRole("button",{name:"Cancel",exact:true}).click();
+    await expect(toggle).toBeEnabled(opt);
+    await expect(up).toHaveAttribute("href",new RegExp("root_id="+parent),opt);
+    assert.deepEqual(await journal(page),[]);
+    await a.getByRole("button",{name:"Edit offline Markdown",exact:true}).click();
+    await expect(input).toHaveValue(originalBody,opt);
     await a.getByRole("textbox",{name:"Offline Markdown draft",exact:true}).fill(body);
     await a.getByRole("button",{name:"Save offline draft",exact:true}).click();
     await expect.poll(()=>journal(page).then(rows=>rows.length),opt).toBe(1);
+    await expect(up).toHaveAttribute("href",new RegExp("root_id="+parent),opt);
     const [row]=await journal(page);
     assert.deepEqual(row.patch,{content_markdown:body});assert.equal(row.expectedVersion,1);
     assert.equal(row.entityId,pageId);assert.equal(row.sheetParentId,mid);assert.deepEqual(row.sheetAncestry,[{id:mid,version:1},{id:parent,version:1}]);assert.equal(row.subjectId,owner.identity.id);
