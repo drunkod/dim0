@@ -27,16 +27,17 @@ import { JazzDesktopConnectionIndicator } from '@/features/connection/jazz-deskt
 import { isTauri } from '@/platform'
 import { DesktopBrand, WindowControls } from '@/features/desktop/desktop-chrome'
 import { AuthGraphTexture } from '@/features/signin/components/auth-graph-texture'
+import { jazzWorkspaceNavigation } from "./jazz-workspace-navigation"
 
 export function RootLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const desktop = isTauri()
-  const localWorkspaceRoute = pathname === "/" || pathname === "/local" || pathname.startsWith("/local/") || (!desktop && (pathname === "/install" || pathname === "/install/"))
+  const { installActive, settingsActive: settingsWorkspace } = jazzWorkspaceNavigation(pathname, desktop)
+  const localWorkspaceRoute = pathname === "/" || pathname === "/local" || pathname.startsWith("/local/") || installActive
   const accountRoute = /^\/(signin|signup|jazz-signin)\/?$/.test(pathname)
   const offlineRoute = pathname === "/offline" || pathname.startsWith("/offline/")
   const chatRoute = pathname === "/chats" || pathname.startsWith("/chats/")
   const topicRoute = pathname === "/subscriptions" || pathname.startsWith("/subscriptions/")
-  const settingsWorkspace = pathname==="/settings"||pathname==="/settings/"||pathname==="/settings/billing"||pathname==="/settings/billing/"
   const jazzRoute = settingsWorkspace || topicRoute || chatRoute || offlineRoute || accountRoute || localWorkspaceRoute ||
     pathname.startsWith("/shared-view/") || pathname.startsWith("/share/join/") || pathname.startsWith("/jazz-invite/") ||
     pathname === "/boards" || pathname.startsWith("/boards/")
