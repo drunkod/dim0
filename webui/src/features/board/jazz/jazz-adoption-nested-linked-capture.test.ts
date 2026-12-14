@@ -6,8 +6,9 @@ import {BoardRegistry,newLocalBoard} from "../persist/local/board-registry"
 import {IndexedDbEngine} from "../persist/local/indexeddb-engine"
 import {createLocalStores,getLocalStores} from "@/features/local-stores"
 import {currentJazzIdentity} from "./jazz-auth-client"
+import type {NoteNodeData} from "../harness/convert/note-to-node"
 import {captureEntities,promoteLocalJazzBoard} from "./promote-local-jazz-board"
-import {validateProtectedAdoptionTail,type JazzAdoptionCommand,type JazzAdoptionReconcileCommand} from "./jazz-board-adoption"
+import {serializeCapturedImages,validateProtectedAdoptionTail,type JazzAdoptionCommand,type JazzAdoptionReconcileCommand} from "./jazz-board-adoption"
 
 vi.mock("@/features/local-stores",async original=>({
   ...(await original<typeof import("@/features/local-stores")>()),getLocalStores:vi.fn(),
@@ -121,4 +122,118 @@ it("preserves folder link parent and an absent stored creation stamp determinist
   expect(a).toEqual(b)
   expect(a.find(r=>r.payload.id===secondLinkId)?.payload).toMatchObject({parentId:folderId})
   expect(a.find(r=>r.payload.id===secondLinkId)?.payload.createdAt).toBeUndefined()
+})
+
+
+it("freezes a local PNG in the linked child folder without reparenting it", async () => {
+  const { boardId, content, folderId, outerId, childId } = fixture()
+  const imageId = crypto.randomUUID().replace(/-/g, "")
+  const localUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAWJVMogAAAAASUVORK5CYII="
+  const image = {
+    ...content.nodes[2]!, id: asNodeId(imageId), type: "image", content: "",
+    data: {
+      noteType: "note", styleType: "image", version: 1, graphUid: boardId, parentId: folderId,
+      properties: { imageUrl: { type: "image", image: { url: localUrl } } },
+    },
+  } as unknown as BoardContent["nodes"][number]
+  content.nodes.push(image)
+  const images = await serializeCapturedImages(content, boardId)
+  const entities = captureEntities(content, boardId, [], images)
+  expect(images).toHaveLength(1)
+  expect(entities.find(row => row.payload.id === imageId)?.payload).toMatchObject({
+    parentId: folderId, graphUid: boardId,
+    properties: { imageUrl: { image: {
+      url: "/patchboard-private/api/assets?board_id=" + boardId + "&asset_id=" + images[0]!.assetId,
+    } } },
+  })
+  const initial = { boardId, actorId: identity.accountId, title: "Test", requestId: "captured", capturedSeq: 4, entities, images }
+  const moved = entities.map(row => row.payload.id === imageId ? { ...row, payload: { ...row.payload, parentId: outerId } } : row)
+  expect(() => validateProtectedAdoptionTail(initial, versioned(entities), moved)).toThrow()
+  expect(() => captureEntities({ ...content, edges: [] }, boardId, [], images)).toThrow()
+  const invalid = structuredClone(content)
+  const invalidImage = invalid.nodes[invalid.nodes.length - 1]!
+  if (!invalidImage.data) throw new Error("Missing image metadata")
+  invalidImage.data.parentId = childId
+  expect(() => captureEntities(invalid, boardId, [], images)).toThrow()
+  expect(JSON.stringify(content)).toContain(localUrl)
+})
+
+it("keeps local authority when a nested image changes at the same sequence after verification", async () => {
+  const name = "nested-image-cutover-" + crypto.randomUUID()
+  let engine = await IndexedDbEngine.open(name)
+  const { meta, boardId, folderId, outerId, content } = fixture()
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAWJVMogAAAAASUVORK5CYII="
+  const updatedPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+mgioAAAAASUVORK5CYII="
+  const jpeg = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q=="
+  const images = [
+    { id: asNodeId("a".repeat(32)), parentId: folderId, url: png },
+    { id: asNodeId("b".repeat(32)), parentId: outerId, url: jpeg },
+  ]
+  const imageNode = ({ id, parentId, url }: (typeof images)[number]) => {
+    const data: NoteNodeData = {
+      noteType: "note", styleType: "image", version: 1, graphUid: boardId, parentId,
+      properties: { imageUrl: { type: "image", image: { url } } },
+    }
+    return { ...content.nodes[2]!, id, type: "image", content: "", data } as unknown as BoardContent["nodes"][number]
+  }
+  content.nodes.push(...images.map(imageNode))
+  const replacement = structuredClone(content)
+  const changedImage = imageNode({ ...images[0]!, url: updatedPng })
+  replacement.nodes = replacement.nodes.map(node => node.id === changedImage.id ? changedImage : node)
+
+  const seq = 4
+  const adopt = "/patchboard-private/api/boards/adopt"
+  const read = "/patchboard-private/api/canvas?board_id=" + encodeURIComponent(boardId)
+  const calls: string[] = []
+  let frozen: string | undefined
+  let captured: JazzAdoptionCommand | undefined
+  try {
+    await new BoardRegistry({ engine }).createBoard(meta)
+    await engine.put("snapshots", { content, seq }, boardId)
+    setup(engine)
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      calls.push(url)
+      if (url === adopt) {
+        frozen = String(init?.body)
+        captured = JSON.parse(frozen) as JazzAdoptionCommand
+        expect(captured.capturedSeq).toBe(seq)
+        expect(captured.images).toHaveLength(2)
+        for (const { id, parentId, url: original } of images) {
+          const sidecar = captured.images?.find(row => row.entityId === id)
+          expect(sidecar?.base64).toBe(original.split(",")[1])
+          expect(captured.entities.find(row => row.payload.id === id)?.payload.parentId).toBe(parentId)
+        }
+        return Response.json({ boardId, adopted: true, replayed: false, capturedSeq: seq, entityCount: captured.entities.length })
+      }
+      if (url === adopt + "/verify-capture") {
+        expect(String(init?.body)).toBe(frozen)
+        return Response.json({ boardId, verified: true, documentCount: 0 })
+      }
+      if (url === read) {
+        if (!captured) throw new Error("Missing captured image command")
+        const competing = new BoardPersistence(boardId, { engine })
+        try {
+          // A local fold may replace the bytes without advancing the sequence.
+          await competing.foldBase(replacement, seq)
+          expect(await competing.captureForAdoption()).toMatchObject({ seq, content: replacement })
+        } finally {
+          competing.close()
+        }
+        return Response.json({ board_id: boardId, role: "owner", entities: versioned(captured.entities) })
+      }
+      throw new Error("Unexpected adoption route: " + url)
+    }))
+
+    await expect(promoteLocalJazzBoard(boardId, identity)).rejects.toThrow("Board content changed during promotion")
+    expect(calls).toEqual([adopt, adopt + "/verify-capture", read])
+    engine.close()
+    engine = await IndexedDbEngine.open(name)
+    expect(await new BoardRegistry({ engine }).getBoard(boardId)).toMatchObject({ kind: "local-only" })
+    expect(await engine.get("snapshots", boardId)).toEqual({ content: replacement, seq })
+    const pending = await engine.get<{ jazzAdoption: { initial: JazzAdoptionCommand } }>("sync_meta", boardId)
+    expect(JSON.stringify(pending?.jazzAdoption.initial)).toBe(frozen)
+  } finally {
+    engine.close()
+  }
 })
