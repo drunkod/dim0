@@ -60,6 +60,7 @@ export const managedCodeClient = (
         stdout: r.stdout,
         stderr: r.stderr,
         error: ok ? undefined : r.stderr || r.status,
+        ...(r.status === "error" || r.status === "timeout" ? { failureStatus: r.status } : {}),
       }
     },
   }

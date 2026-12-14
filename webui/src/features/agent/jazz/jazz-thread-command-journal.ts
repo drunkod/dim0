@@ -31,19 +31,45 @@ export function jazzCommandWireBody(command:JazzThreadCommand):string {
     : JSON.stringify({threadId,expectedVersion:"expectedVersion" in command?command.expectedVersion:undefined,requestId,change})
 }
 
+// The strict mutation route and the thread service measure the untrimmed JS string.
+const MAX_THREAD_LABEL_LENGTH = 120
+function isOversizedBoardRename(scope: JazzChatScope, command: JazzThreadCommand): boolean {
+  const change = command?.change
+  return scope.boardId !== "global" && change?.kind === "rename" &&
+    typeof change.label === "string" && change.label.length > MAX_THREAD_LABEL_LENGTH
+}
+
+/** Older clients journaled impossible renames before the server rejected them.
+ * Remove only an exact local match in the same transaction, never other pending work. */
+async function readAndRepairJournal(store: IDBObjectStore, scope: JazzChatScope): Promise<PendingJazzCommand[]> {
+  const entries = await requestResult(store.getAll()) as PendingJazzCommand[]
+  return entries.filter(entry => {
+    const { command, threadId, requestId } = entry
+    if (!isOversizedBoardRename(scope, command)) return true
+    const exactMatch = entry.subjectId === scope.subjectId && entry.accountId === scope.accountId &&
+      entry.boardId === scope.boardId && command.scopeKey === scope.boardId &&
+      typeof threadId === "string" && typeof requestId === "string" &&
+      command.threadId === threadId && command.requestId === requestId &&
+      entry.key === keyFor(scope, threadId, requestId) && entry.body === jazzCommandWireBody(command)
+    if (exactMatch) store.delete(entry.key)
+    return !exactMatch
+  })
+}
+
 /** Persist one immutable serialized command before any network request. */
 export async function journalJazzCommand(scope: JazzChatScope, command: JazzThreadCommand): Promise<PendingJazzCommand> {
   if(command.scopeKey!==scope.boardId)throw new Error("Conversation scope mismatch")
-  const db = await openJournal()
+  if (isOversizedBoardRename(scope, command)) throw new Error(`Conversation name cannot exceed ${MAX_THREAD_LABEL_LENGTH} characters`)
   const key = keyFor(scope, command.threadId, command.requestId)
   const immutable = structuredClone(command)
   const body = jazzCommandWireBody(immutable)
   const entry = { key, subjectId: scope.subjectId, accountId: scope.accountId, boardId: scope.boardId, threadId: command.threadId, requestId: command.requestId, body, command: immutable }
+  const db = await openJournal()
   try {
     const tx = db.transaction(STORE, "readwrite")
     const store = tx.objectStore(STORE)
     const done=transactionComplete(tx)
-    const entries = await requestResult(store.getAll()) as PendingJazzCommand[]
+    const entries = await readAndRepairJournal(store, scope)
     const existing=entries.find(row=>row.key===key)
     if (existing && existing.body !== entry.body) { await done;throw new Error("Journal command is immutable") }
     const blocked=entries.some(row=>row.key!==key&&row.subjectId===scope.subjectId&&row.accountId===scope.accountId&&row.boardId===scope.boardId&&
@@ -59,9 +85,9 @@ export async function journalJazzCommand(scope: JazzChatScope, command: JazzThre
 export async function listPendingJazzCommands(scope: JazzChatScope): Promise<PendingJazzCommand[]> {
   const db = await openJournal()
   try {
-    const tx = db.transaction(STORE, "readonly")
+    const tx = db.transaction(STORE, scope.boardId === "global" ? "readonly" : "readwrite")
     const done=transactionComplete(tx)
-    const entries = await requestResult(tx.objectStore(STORE).getAll()) as PendingJazzCommand[]
+    const entries = await readAndRepairJournal(tx.objectStore(STORE), scope)
     await done
     return entries.filter(entry => entry.subjectId === scope.subjectId && entry.accountId === scope.accountId && entry.boardId === scope.boardId).map(entry => structuredClone(entry))
   } finally { db.close() }

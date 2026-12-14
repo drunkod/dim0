@@ -41,12 +41,16 @@ export function jazzMessage(scope: JazzChatScope, role: "user" | "assistant", te
   }
 }
 
-// The existing ChatRepo accepts structured tool traces. Do not apply the
-// legacy name alias navigate->fetch: native Jazz navigate is a folder operation.
+/** Append a private tool trace without aliasing native Jazz navigation to fetch. */
 export function withJazzToolResult(message: ChatMessage, name: string, args: unknown, result: unknown): ChatMessage {
   const output = typeof result === "string" ? result : JSON.stringify(result) ?? "null"
-  const failed = result !== null && typeof result === "object" &&
-    ("error" in result || ("ok" in result && result.ok === false))
+  let failed = false
+  if (result !== null && typeof result === "object") {
+    const ok = "ok" in result ? result.ok : undefined
+    // managedCodeClient includes error: undefined on success, before JSON serialization.
+    const codeSuccess = name === "code_interpreter" && ok === true
+    failed = ok === false || ("error" in result && (!codeSuccess || result.error !== undefined))
+  }
   const step: ToolCallStep = {
     type: "tool_call", id: crypto.randomUUID(), name: name as ToolName, thought: "",
     arguments: { input: args }, output, state: failed ? "failed" : "completed", eventMessages: [],

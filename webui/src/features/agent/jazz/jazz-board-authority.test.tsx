@@ -1,3 +1,4 @@
+import * as threadJournal from "./jazz-thread-command-journal"
 import {act} from "react"
 import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react"
 import {afterEach,describe,expect,it,vi} from "vitest"
@@ -19,7 +20,7 @@ const fixtures=vi.hoisted(()=>({
   identity:{id:"123e4567-e89b-42d3-a456-426614174001",accountId:"123e4567-e89b-42d3-a456-426614174002",name:"Fixture"},
   boardId:"123e4567-e89b-42d3-a456-426614174003",model:{provider:"openai",models:{openai:"fixture-model"},keys:{openai:"fixture-key"},rememberKey:false,visionEnabled:false},
   store:{subscribe:()=>()=>{},getSelection:()=>[]},
-  caps:{auto:false,models:[]},navigate:vi.fn(),
+  caps:{auto:false,models:[]},navigate:vi.fn(),routeSuffix:"",
 }))
 vi.mock("@/features/board/harness/store/board-app-store",async()=>{
   const {create}=await import("zustand")
@@ -32,7 +33,7 @@ vi.mock("@/features/board/harness/store/board-app-store",async()=>{
 })
 vi.mock("@/features/board/harness/canvas-store-ref",()=>({getCanvasStoreRef:()=>fixtures.store}))
 vi.mock("@/features/board/jazz/jazz-auth-client",()=>({currentJazzIdentity:vi.fn(async()=>fixtures.identity)}))
-vi.mock("@tanstack/react-router",async orig=>({...await orig<typeof import("@tanstack/react-router")>(),useNavigate:()=>fixtures.navigate,useRouterState:({select}:{select:(state:{location:{pathname:string;searchStr:string}})=>unknown})=>select({location:{pathname:"/boards/"+fixtures.boardId,searchStr:""}})}))
+vi.mock("@tanstack/react-router",async orig=>({...await orig<typeof import("@tanstack/react-router")>(),useNavigate:()=>fixtures.navigate,useRouterState:({select}:{select:(state:{location:{pathname:string;searchStr:string}})=>unknown})=>select({location:{pathname:"/boards/"+fixtures.boardId+fixtures.routeSuffix,searchStr:""}})}))
 vi.mock("@/features/local-stores",async orig=>({...await orig<typeof import("@/features/local-stores")>(),getLocalStores:vi.fn()}))
 vi.mock("./jazz-model-config",async orig=>({...await orig<typeof import("./jazz-model-config")>(),loadJazzModelSettings:()=>fixtures.model,resolveJazzModel:vi.fn(()=>null)}))
 vi.mock("./use-jazz-managed-models",()=>({useJazzManagedModels:()=>fixtures.caps}))
@@ -118,7 +119,8 @@ function transport(){
         const byId=new Map(row.messages.map(m=>[m.id,m]))
         for(const m of messages){expect(m.chatUid).toBe(row.thread.threadId);byId.set(m.id,m)}
         row.messages=[...byId.values()];next.nextOrder=row.messages.length
-      }else if(command.change.kind==="delete"){next.deleted=true;row.messages=[]}
+      }else if(command.change.kind==="rename"){next.label=command.change.label}
+      else if(command.change.kind==="delete"){next.deleted=true;row.messages=[]}
       else throw Error("Unexpected mutation")
       row.thread=next
       return Response.json({thread:next,replayed:false})
@@ -134,7 +136,42 @@ async function submit(text=question){
 }
 const picker=()=>screen.getByRole<HTMLSelectElement>("combobox",{name:"Conversation"})
 describe("Wave108 Jazz-only board conversation authority",()=>{
-  afterEach(()=>{cleanup();engine?.close();vi.unstubAllEnvs();vi.unstubAllGlobals();clearAccountLocale()})
+  afterEach(()=>{fixtures.routeSuffix="";cleanup();engine?.close();vi.unstubAllEnvs();vi.unstubAllGlobals();clearAccountLocale()})
+  it("reads a newly selected board chat after the initial listed chat returns 404",async()=>{
+    await prepare()
+    const service=transport(), missing=crypto.randomUUID(), available=crypto.randomUUID()
+    for (const [threadId, text] of [[missing,"Stale fixture answer"],[available,"Allowed fixture answer"]]) {
+      service.records.set(threadId,{
+        thread:{threadId,scopeKey:scope.boardId,label:text+" thread",version:2,nextOrder:1,createdAtEpochMs:1,updatedAtEpochMs:2,deleted:false},
+        messages:[{...jazzMessage(scope,"assistant",text),chatUid:threadId}],
+      })
+    }
+    const reads:string[]=[]
+    const fetcher=vi.mocked(fetch), delegate=fetcher.getMockImplementation()
+    if(!delegate)throw new Error("Missing fixture transport")
+    fetcher.mockImplementation(async(input,init)=>{
+      const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url,"https://fixture.invalid")
+      if(url.pathname==="/patchboard-private/api/assistant/threads/read"){
+        const id=url.searchParams.get("thread_id")??""
+        reads.push(id)
+        if(id===missing)return Response.json({error:"THREAD_NOT_FOUND"},{status:404})
+      }
+      return delegate(input,init)
+    })
+    fixtures.routeSuffix="/chats/"+missing
+    const view=render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
+    expect(await screen.findByText("Conversation unavailable")).toBeTruthy()
+    expect(screen.queryByText("Stale fixture answer")).toBeNull()
+    expect(reads).toEqual([missing])
+    fixtures.routeSuffix="/chats/"+available
+    view.rerender(<JazzBoardAssistant boardId={fixtures.boardId}/>)
+    expect(await screen.findByText("Allowed fixture answer")).toBeTruthy()
+    expect(screen.queryByText("Stale fixture answer")).toBeNull()
+    expect(screen.queryByText("Conversation unavailable")).toBeNull()
+    expect(reads).toEqual([missing,available])
+    expect(fetcher.mock.calls.filter(([,init])=>init?.method==="POST")).toHaveLength(0)
+    expect(complete).not.toHaveBeenCalled()
+  })
   it("reports selected web search availability without dispatching from settings", async () => {
     await prepare()
     transport()
@@ -151,6 +188,7 @@ describe("Wave108 Jazz-only board conversation authority",()=>{
       fireEvent.click(search)
       const select = screen.getByRole("combobox", { name: "Search provider" })
       const status = () => search.getAttribute("aria-description")
+      expect(discoverJazzWebCapabilities).toHaveBeenCalledExactlyOnceWith(scope.accountId)
       expect(status()).toBe("Unavailable")
       const before = vi.mocked(fetch).mock.calls.length
       fireEvent.change(select, { target: { value: "tavily" } })
@@ -240,5 +278,28 @@ describe("Wave108 Jazz-only board conversation authority",()=>{
     expect(await inspectLegacy()).toEqual(historical)
     expect(await listPendingJazzCommands(scope)).toEqual([])
     expect(service.creates).toHaveLength(3)
+  })
+  it("clears a failed rename notice after the selected thread is successfully renamed",async()=>{
+    await prepare()
+    const service=transport()
+    const threadId=crypto.randomUUID()
+    service.records.set(threadId,{thread:{threadId,scopeKey:fixtures.boardId,label:"Earlier",version:4,nextOrder:0,createdAtEpochMs:1,updatedAtEpochMs:2,deleted:false},messages:[]})
+    render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
+    await ready();openDrawer()
+    const rename=screen.getByRole("button",{name:"Rename"})
+    const prompt=vi.spyOn(window,"prompt").mockReturnValueOnce("First attempt").mockReturnValueOnce("Corrected")
+    const journal=vi.spyOn(threadJournal,"journalJazzCommand").mockRejectedValueOnce(new Error("Local journal unavailable"))
+    try {
+      fireEvent.click(rename)
+      expect(await screen.findByText("Unable to update conversation")).toBeTruthy()
+      expect(service.mutations).toHaveLength(0)
+      fireEvent.click(rename)
+      expect(await screen.findByRole("option",{name:"Corrected"})).toBeTruthy()
+      expect(screen.queryByText("Unable to update conversation")).toBeNull()
+      expect(picker().value).toBe(threadId)
+      expect(service.mutations).toHaveLength(1)
+      expect(service.records.get(threadId)?.thread.version).toBe(5)
+      expect(complete).not.toHaveBeenCalled()
+    } finally {journal.mockRestore();prompt.mockRestore()}
   })
 })

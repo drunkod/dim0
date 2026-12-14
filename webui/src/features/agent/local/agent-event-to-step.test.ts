@@ -55,6 +55,18 @@ describe("stepsFromEvents", () => {
     expect(steps[1]).toMatchObject({ type: "tool_call", name: "code_interpreter", output: { type: "code_interpreter", status: "timeout", stdout: "", stderr: "Code execution exceeded its time limit" } })
   })
 
+  it("uses the interpreter result, not stderr text, for the tool card state", () => {
+    const stderr = "Warning: error estimate is unavailable"
+    const steps = stepsFromEvents([
+      { type: "tool_start", toolName: "code_interpreter", args: {} },
+      { type: "tool_result", toolName: "code_interpreter", result: { ok: false, failureStatus: "timeout", stderr, error: stderr } },
+      { type: "tool_start", toolName: "code_interpreter", args: {} },
+      { type: "tool_result", toolName: "code_interpreter", result: { ok: true, stderr, error: undefined } },
+    ], "local-board")
+    expect(steps[0]).toMatchObject({ state: "failed", output: { status: "timeout", stderr } })
+    expect(steps[1]).toMatchObject({ state: "completed", output: { status: "success", stderr } })
+  })
+
   it("maps update_note → edit_note and link_notes correctly", () => {
     const events: AgentEvent[] = [
       { type: "tool_start", toolName: "update_note", args: { id: "n1", title: "B" } },

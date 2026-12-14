@@ -53,6 +53,13 @@ note text or author names. Verify each collision and any blocked/invalid
 source. The planner refuses to silently truncate boards beyond the existing
 500-entity/500-note boundary or 5,000 legacy receipt bound.
 
+The ordinary plan also reports a `source_missing` entry with `canvasId: null`
+when a legacy `create_note` receipt has neither an eligible source note nor
+a migration ledger row on this board. Its source ID and sorted receipt IDs
+are included in the plan hash. These entries are **not** counted as live
+source notes, creation candidates or rollback targets. Reconcile them against
+the verified backup; never reconstruct text from a receipt or assume deletion.
+
 4. With the reviewed plan hash, apply to the **copy**. The command requires
    the same plan hash and recomputes it in the write transaction, so drift
    between plan and apply rejects the entire write. It also checks the

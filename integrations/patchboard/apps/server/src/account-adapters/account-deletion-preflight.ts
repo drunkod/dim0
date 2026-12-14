@@ -36,7 +36,9 @@ export async function collectAccountDeletionRows(db:Reader,accountId:string){
   // is not proof that provider-side obligations have ended.
   const stripeBinding=await db.one(app.accountStripeBindings.where({id:accountId}));
   const stripeEvents=await db.all(app.accountStripeEvents.where({accountId}));
-  if(stripeBinding||stripeEvents.length||billing&&billing.plan!=="free"&&["active","trialing","past_due"].includes(billing.status))blockers.push("BILLING_REQUIRES_RESOLUTION");
+  // A checkout retirement still links a customer and session even if its binding is missing.
+  const retirements=stripeBinding||stripeEvents.length?[]:await db.all(app.accountStripeCheckoutRetirements.where(account));
+  if(stripeBinding||stripeEvents.length||retirements.length||billing&&billing.plan!=="free"&&["active","trialing","past_due"].includes(billing.status))blockers.push("BILLING_REQUIRES_RESOLUTION");
   return {blockers,ownedBoards:boards.length,ownedWorkspaces:ownedWorkspaces.size,
     privateRows:{subscriptions,subscriptionReceipts,issues,issueReceipts,threads,messages,chatReceipts,memory,memoryReceipts,preferences,preferenceReceipts,activity},
     billing,relationships:{boardMembers,baseMembers,workspaceMembers,targetedInvites:invites.filter(row=>row.intendedUserId===accountId),cursors}};

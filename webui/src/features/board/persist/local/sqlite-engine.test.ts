@@ -10,12 +10,14 @@ import initSqlJs from "sql.js"
 import { runEngineContract } from "./engine-contract"
 import { SqliteEngine } from "./sqlite-engine"
 import type { SqlDb, SqlValue } from "./sqlite-engine"
+import { BoardRegistry, newLocalBoard } from "./board-registry"
 
 
 const require = createRequire(import.meta.url)
 
 
-const makeEngine = async (): Promise<SqliteEngine> => {
+/** Expose a shared SQLite adapter for the independent writer regression. */
+const makeAdapter = async (): Promise<SqlDb> => {
   const SQL = await initSqlJs({ locateFile: () => require.resolve("sql.js/dist/sql-wasm.wasm") })
   const db = new SQL.Database()
   const adapter: SqlDb = {
@@ -46,8 +48,12 @@ const makeEngine = async (): Promise<SqliteEngine> => {
       db.close()
     },
   }
-  return SqliteEngine.fromDb(adapter)
+  return adapter
 }
+
+
+/** Give each ordinary contract run a new, private database. */
+const makeEngine = async (): Promise<SqliteEngine> => SqliteEngine.fromDb(await makeAdapter())
 
 
 runEngineContract("SqliteEngine (sql.js)", makeEngine)
@@ -70,4 +76,76 @@ describe("SqliteEngine transaction isolation", () => {
     expect(final?.title).toBe("3")
     e.close()
   })
+})
+
+
+it("rejects a stale cutover across two independent SQLite writer handles (#112)", async () => {
+  const db = await makeAdapter()
+  try {
+    const writer = new BoardRegistry({ engine: await SqliteEngine.fromDb(db) })
+    const promoter = new BoardRegistry({ engine: await SqliteEngine.fromDb(db) })
+    const board = newLocalBoard("Captured", 1000)
+    await writer.createBoard(board)
+    const capture = await promoter.getBoard(board.id)
+    expect(capture).toMatchObject({ title: "Captured", kind: "local-only" })
+    await writer.renameBoard(board.id, "Flushed tail", 1100)
+    const opts = { actorId: "owner", title: capture!.title, expectedSeq: 0 }
+    await expect(promoter.markJazzAdopted(board.id, opts)).rejects.toThrow("title changed")
+    expect(await writer.getBoard(board.id)).toMatchObject({ kind: "local-only", title: "Flushed tail" })
+    const synced = await promoter.markJazzAdopted(board.id, { ...opts, title: "Flushed tail" }, 1200)
+    await writer.renameBoard(board.id, "Late edit", 1300)
+    expect(await writer.getBoard(board.id)).toEqual(synced)
+    expect(synced).toMatchObject({ id: board.id, title: "Flushed tail", jazzAdoptedAccountId: "owner" })
+  } finally {
+    await db.close()
+  }
+})
+
+
+it("prevents a delayed local rename from undoing adoption after its reads (#112 gap)", async () => {
+  const db = await makeAdapter()
+  try {
+    const board = newLocalBoard("Captured", 1000)
+    const promoter = new BoardRegistry({ engine: await SqliteEngine.fromDb(db) })
+    await promoter.createBoard(board)
+    // Inject the other registry between the writer read and its buffered SQL commit.
+    const writer = new BoardRegistry({ engine: await SqliteEngine.fromDb({
+      ...db,
+      batch: async statements => {
+        await promoter.markJazzAdopted(board.id, { actorId: "owner", title: board.title, expectedSeq: 0 }, 1100)
+        expect(await promoter.getBoard(board.id)).toMatchObject({ kind: "synced", jazzAdoptedAccountId: "owner" })
+        await db.batch(statements)
+      },
+    }) })
+    await expect(writer.renameBoard(board.id, "Late edit", 1200)).rejects.toThrow("board_changed")
+    expect(await promoter.getBoard(board.id)).toMatchObject({ kind: "synced", jazzAdoptedAccountId: "owner" })
+  } finally {
+    await db.close()
+  }
+})
+
+
+it("rejects all buffered writes on absent, changed or deleted board reads (#112)", async () => {
+  const db = await makeAdapter()
+  try {
+    const a = await SqliteEngine.fromDb(db)
+    const b = await SqliteEngine.fromDb(db)
+    const board = newLocalBoard("Synthetic", 1000)
+    for (const change of ["create", "update", "delete"]) {
+      await expect(a.tx(["boards", "sync_meta"], async tx => {
+        await tx.get("boards", board.id)
+        await tx.put("sync_meta", { boardId: board.id, syncedSeq: 3 })
+        await tx.put("boards", { ...board, title: "Stale" })
+        if (change === "delete") await b.delete("boards", board.id)
+        else await b.put("boards", { ...board, title: change })
+      })).rejects.toThrow("board_changed")
+      expect(await a.get("sync_meta", board.id)).toBeUndefined()
+      const current = await a.get<{ title: string }>("boards", board.id)
+      expect(current?.title).toBe(change === "delete" ? undefined : change)
+    }
+    expect(await db.select("SELECT * FROM temp.dim0_board_guard")).toEqual([])
+    expect(await db.select("SELECT name FROM main.sqlite_master WHERE name='dim0_board_guard'")).toEqual([])
+  } finally {
+    await db.close()
+  }
 })

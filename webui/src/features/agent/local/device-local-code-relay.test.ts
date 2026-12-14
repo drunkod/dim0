@@ -84,6 +84,20 @@ describe("Wave121 authenticated local interpreter",()=>{
     await vi.waitFor(()=>expect(posts()).toHaveLength(2));mocks.identity.mockResolvedValue({...actor,id:"other"});release(response(result))
     await expect(pending2).rejects.toThrow("account changed")
   })
+  it.each([
+    {status:"timeout",stderr:"Execution deadline reached"},
+    {status:"error",stderr:"Code execution exceeded its time limit"},
+  ])("preserves typed interpreter failures in the transcript: $status",async({status,stderr})=>{
+    const turn=await ready()
+    f.mockResolvedValueOnce(response({status,stdout:"partial",stderr,duration_ms:50}))
+    const events=await run(turn,"once")
+    const step=stepsFromEvents(events,"local-board").find(item=>item.type==="tool_call")
+    expect(posts()).toHaveLength(1)
+    expect(step).toMatchObject({
+      name:"code_interpreter",
+      output:{type:"code_interpreter",status,stdout:"partial",stderr},
+    })
+  })
   it("does not retry timeout, quota or a closed turn",async()=>{
     const turn=await ready()
     f.mockResolvedValueOnce(response({status:"timeout",stdout:"",stderr:"Code execution exceeded its time limit",duration_ms:60000}))

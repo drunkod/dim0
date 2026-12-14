@@ -26,11 +26,21 @@ const validThread = (value: unknown): value is Thread => {
 /** Avoid applying an async response to a different visible conversation. */
 export const isJazzThreadOriginSelected = (originId: string | null | undefined, selectedId: string | null): boolean => (originId ?? null) === selectedId
 
+export class JazzThreadRequestError extends Error {
+  readonly status: number
+
+  constructor(status: number) {
+    super(`Assistant threads request failed (${status})`)
+    this.name = "JazzThreadRequestError"
+    this.status = status
+  }
+}
+
 /** Reject malformed service responses rather than accepting partial private state. */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const send = () => fetch(path, { ...init, credentials: "same-origin", cache: "no-store", redirect: "error", headers: { Accept: "application/json", ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers } })
   const response = await send()
-  if (!response.ok) throw new Error(`Assistant threads request failed (${response.status})`)
+  if (!response.ok) throw new JazzThreadRequestError(response.status)
   const body: unknown = await response.json()
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid assistant threads response")
   return body as T

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { ConnectionIndicator } from "./connection-indicator"
 import type { ConnectionStatus } from "./connection-detector"
 import { readOfflineIdentity } from "@/features/board/jazz/jazz-offline-identity"
+import { canProbeJazzAccount } from "@/config/jazz-account-origin"
 
 /** Same-origin Jazz session availability, not the legacy /utils/ping service.
  * Signed-out or forbidden responses demonstrate reachability, not an outage. */
@@ -22,6 +23,7 @@ async function probeJazzSession(signal: AbortSignal): Promise<boolean> {
 export function JazzDesktopConnectionIndicator(){
   const [status,setStatus]=useState<ConnectionStatus>("online")
   useEffect(()=>{
+    if (!canProbeJazzAccount()) return
     let active=true,knownSignedIn=!!readOfflineIdentity(),generation=0
     let controller:AbortController|undefined
     const refresh=async()=>{

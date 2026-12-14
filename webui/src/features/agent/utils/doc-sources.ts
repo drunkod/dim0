@@ -86,16 +86,14 @@ export const linkifyDocTitles = (markdown: string, sources: DocSource[], message
   // Longest titles first so "Report v2.pdf" wins over "Report".
   const ordered = [...titled].sort((a, b) => b.docTitle.length - a.docTitle.length)
 
+  const word = String.raw`\p{L}\p{M}\p{N}_`
   let out = markdown
   for (const s of ordered) {
     const title = escapeRegExp(s.docTitle)
-    // Boundaries. Leading edge WITHOUT a lookbehind (Safari <16.4 lacks it):
-    // capture start-of-string or a char that is neither a word char nor "[",
-    // and re-emit it. Trailing edge is a lookahead (supported everywhere).
-    //  - leading `(^|[^\w[])` → not a substring ("notes.pdf" in "mynotes.pdf")
-    //    and not already inside a link ("[title]").
-    //  - trailing `(?![\w]|\]\()` → not "Report.pdfx", and no double-wrap.
-    const re = new RegExp(`(^|[^\\w[])(${title})(?![\\w]|\\]\\()`, "g")
+    // Use Unicode word boundaries: ASCII-only \w would cite "счёт.pdf" inside
+    // "расчёт.pdf". Re-emit the leading separator instead of using lookbehind
+    // (Safari <16.4), and retain the existing markdown-link guards.
+    const re = new RegExp(`(^|[^${word}\\[])(${title})(?![${word}]|\\]\\()`, "gu")
     const href = `#${docAnchorId(messageId, s.docId)}`
     out = out.replace(re, (_m, pre: string, match: string) => `${pre}[${escapeMarkdownLabel(match)}](${href})`)
   }

@@ -4,6 +4,33 @@ import { ChatRepo } from "../store/chat-repo"
 import { toLlmHistory } from "../local/chat-history"
 import { jazzChatKey, jazzMessage, jazzThreadScope, jazzTurnContext, withJazzToolResult } from "./jazz-chat-history"
 
+
+describe("Jazz interpreter result status", () => {
+  const scope = { subjectId: "subject", accountId: "actor", boardId: "board" }
+
+  it("records a successful calculation consistently before and after JSON serialization", () => {
+    const result = { ok: true, stdout: "42\n", stderr: "", error: undefined }
+    const output = JSON.stringify(result)
+    for (const value of [result, JSON.parse(output)]) {
+      const message = withJazzToolResult(jazzMessage(scope, "assistant", ""), "code_interpreter", {}, value)
+      expect(message.properties.reasoning?.reasoning[0]).toMatchObject({
+        name: "code_interpreter", state: "completed", output,
+      })
+    }
+  })
+
+  it.each([
+    { ok: false, error: "timeout" },
+    { ok: false, error: undefined },
+    { error: "declined" },
+    { ok: true, error: "unexpected failure" },
+  ])("keeps a failed or declined result failed: %o", result => {
+    const message = withJazzToolResult(jazzMessage(scope, "assistant", ""), "code_interpreter", {}, result)
+    expect(message.properties.reasoning?.reasoning[0]).toMatchObject({ state: "failed" })
+  })
+})
+
+
 for (const { label, make } of engineCases) {
   describe("Jazz assistant transcript (" + label + ")", () => {
     it("keeps legacy keys intact and isolates explicit conversation keys", async () => {

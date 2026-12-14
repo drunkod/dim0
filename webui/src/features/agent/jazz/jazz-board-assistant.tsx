@@ -30,7 +30,7 @@ import { SendButton } from "../components/chat/send-button"
 import type { ByokProvider } from "../engine/byok-client"
 import { emptyJazzModelSettings, jazzModelAvailable, jazzModelStorageKey, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
 import { useDeviceNetworkOnline } from "../engine/services/use-device-network"
-import { createJazzWebTools, discoverJazzWebCapabilities, disabledJazzWebCapabilities, emptyJazzWebSettings, loadJazzWebSettings, saveJazzWebSettings, type JazzWebSettings } from "./jazz-web-services"
+import { verifyJazzWebConnection, createJazzWebTools, discoverJazzWebCapabilities, disabledJazzWebCapabilities, emptyJazzWebSettings, loadJazzWebSettings, saveJazzWebSettings, type JazzWebSettings } from "./jazz-web-services"
 import { JazzModelIdInput } from "./jazz-model-id-input"
 import {JazzModelRouting} from "./jazz-managed-model-settings"
 import {jazzManagedFailureNotice} from "./jazz-managed-model"
@@ -59,7 +59,7 @@ import {portableDemoBoard,portableCommandClient} from "./portable-mac-demo"
 import {authorizePortableRun,createJazzCodeTools,disabledJazzCodeCapabilities,discoverJazzCodeCapabilities,emptyJazzCodeSettings,jazzCodeAvailable,loadJazzCodeSettings,saveJazzCodeSettings,type JazzCodeSettings} from "./jazz-code-services"
 import { registerJazzSelectionRunner, runJazzSelectionAction } from "./jazz-selection-actions"
 import { registerJazzTranslationUndo } from "@/features/board/jazz/jazz-translation-undo"
-import { isJazzThreadOriginSelected, jazzThreadMessagesFromWire, jazzThreadMessagesToWire, listJazzAssistantThreads, readScopedJazzThread, sendJournaledJazzCommand } from "./jazz-assistant-thread-api"
+import { JazzThreadRequestError, isJazzThreadOriginSelected, jazzThreadMessagesFromWire, jazzThreadMessagesToWire, listJazzAssistantThreads, readScopedJazzThread, sendJournaledJazzCommand } from "./jazz-assistant-thread-api"
 import { journalJazzCommand, listPendingJazzCommands, type PendingJazzCommand } from "./jazz-thread-command-journal"
 
 
@@ -126,6 +126,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
   const [selecting,setSelecting] = useState(false)
   const selectionBusy=useRef(false)
   const [historyReady, setHistoryReady] = useState(false)
+  const [restoreFailed, setRestoreFailed] = useState(false)
   const {controller:observation,selected:observationSelection}=useJazzObservationMode()
   const observationScope=historyReady&&account.current?.boardId===boardId?jazzObservationScopeKey(account.current):null
   const observing=isJazzObservationEnabled()&&observationScope!==null&&observationSelection===observationScope
@@ -207,6 +208,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     threadVersions.current.clear();pendingCommands.current.clear()
     recoveringCommands.current = true
     setRecoveryBlocked(false)
+    setRestoreFailed(false)
     setTaggedModelSettings(null)
     setTaggedWeb(null)
     setWebCaps(disabledJazzWebCapabilities)
@@ -263,14 +265,33 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         const requested=requestedThreadRef.current
         const chosen=requested?activeThreads.find(thread=>thread.threadId===requested):activeThreads[0]
         if (chosen) {
-          const result = await readScopedJazzThread(scope,chosen.threadId)
+          const hasNewerExplicitRoute = () => requested !== null && !!fullThreadRef.current &&
+            fullThreadRef.current !== chosen.threadId
+          let result: Awaited<ReturnType<typeof readScopedJazzThread>> | null = null
+          try {
+            result = await readScopedJazzThread(scope,chosen.threadId)
+          } catch (error) {
+            // A listed thread can disappear between list and read. Leave the
+            // verified board scope available, but don't retry or show that thread.
+            const missingExplicitThread = requested === chosen.threadId &&
+              error instanceof JazzThreadRequestError && error.status === 404
+            const staysOnMissingRoute = () => missingExplicitThread && fullThreadRef.current === chosen.threadId
+            if (!hasNewerExplicitRoute() && !staysOnMissingRoute()) throw error
+            const current = await currentJazzIdentity()
+            if (cancelled || !alive.current || generation.current !== run) return
+            if (!current || current.id !== scope.subjectId || current.accountId !== scope.accountId ||
+              (!hasNewerExplicitRoute() && !staysOnMissingRoute())) throw error
+            if (missingExplicitThread) setThreads(threads => threads.filter(thread => thread.threadId !== chosen.threadId))
+          }
           if (cancelled || !alive.current || generation.current !== run) return
-          scope.conversationId = chosen.threadId
           account.current = scope
-          updateSelectedThread(chosen.threadId)
-          threadVersions.current.set(chosen.threadId,result.thread.version)
-          setMessages(jazzThreadMessagesFromWire(result.messages, scope, chosen.threadId))
-          if(fullThreadRef.current===chosen.threadId)setFullViewThread(chosen.threadId)
+          if (result) {
+            scope.conversationId = chosen.threadId
+            updateSelectedThread(chosen.threadId)
+            threadVersions.current.set(chosen.threadId,result.thread.version)
+            setMessages(jazzThreadMessagesFromWire(result.messages, scope, chosen.threadId))
+            if(fullThreadRef.current===chosen.threadId)setFullViewThread(chosen.threadId)
+          }
         } else {
           account.current=scope
           updateSelectedThread(null)
@@ -284,7 +305,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         setHistoryReady(true)
         const capabilities = await discoverTypedData(boardId).catch(() => disabledTypedData)
         if (!cancelled && alive.current && generation.current === run) setTypedData(capabilities)
-        const web=await discoverJazzWebCapabilities()
+        const web=await discoverJazzWebCapabilities(scope.accountId)
         if(!cancelled&&alive.current&&generation.current===run)setWebCaps(web)
         const code=await discoverJazzCodeCapabilities(scope)
         if(!cancelled&&alive.current&&generation.current===run)setCodeCaps(code)
@@ -292,6 +313,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         if(cancelled||!alive.current||generation.current!==run)return
         recoveringCommands.current = true
         setRecoveryBlocked(true)
+        setRestoreFailed(true)
         account.current = null
         setHistoryReady(false)
         setMessages([])
@@ -363,8 +385,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
         updateSelectedThread(fullThread)
         setMessages(jazzThreadMessagesFromWire(result.messages,base,fullThread))
         setPartial("");setNotice("");setFullViewThread(fullThread)
-      }catch{if(valid())setNotice("Conversation unavailable")}
-      finally{if(!cancelled&&ownsSelection()){selectionBusy.current=false;setFullLoading(false)}}
+      } catch {
+        // The full-page fallback reports this failed route. Keep the prior thread's notice intact.
+      } finally {if(!cancelled&&ownsSelection()){selectionBusy.current=false;setFullLoading(false)}}
     })()
     return()=>{cancelled=true;if(ownsSelection()){selectionBusy.current=false;setFullLoading(false)}}
   },[fullThread,fullViewThread,historyReady,threads,boardId,pending,transforming,selecting])
@@ -516,7 +539,11 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
       const tools = (portableBoard?codeTools:[...codeTools,...createJazzWebTools(currentWebCaps,webSettings,verifyAccount,conversation.accountId,serviceTurn),...jazzBoardTools(boardId, scope.rootId, writable, checkScope), ...memoryTools, makeJazzTradingTool(),
         ...jazzTypedDataTools(boardId, capabilities, writable, checkScope, credential)]).map(tool => ({
         ...tool, run: async (...args: Parameters<typeof tool.run>) => {
-          await verifyAccount()
+          if (tool.name === "web_search" || tool.name === "fetch" || tool.name === "preview_link") {
+            await verifyJazzWebConnection(verifyAccount)
+          } else {
+            await verifyAccount()
+          }
           return tool.run(...args)
         },
       }))
@@ -823,6 +850,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
               if(generation.current!==run||account.current?.accountId!==base.accountId)return
               threadVersions.current.set(origin,result.thread.version)
               setThreads(current=>current.map(item=>item.threadId===origin?{...item,label,version:result.thread.version}:item))
+              if (result.confirmed && result.thread.label === label && isJazzThreadOriginSelected(origin, selectedThreadRef.current)) {
+                setNotice(current => current === "Unable to update conversation" ? "" : current)
+              }
             } catch { if(isJazzThreadOriginSelected(origin,selectedThreadRef.current))setNotice("Unable to update conversation") } finally {if(generation.current===run){selectionBusy.current=false;setSelecting(false)}}
           }}>{t("Rename")}</button>}
           {!fullThread&&selectedThread && <button type="button" className="text-xs underline" disabled={pending || transforming || selecting || pendingCommands.current.has(selectedThread)} onClick={async () => {
@@ -891,7 +921,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
           {visibleNotice && !pending && <p role="status" className="text-xs text-muted-foreground pt-2">{t(visibleNotice)}</p>}
           <p className="p-2 text-center text-[11px] text-muted-foreground/80">{t("AI can make mistakes. Verify important details carefully.")}</p>
         </div>
-      </>:fullThread?<p role="status" className="p-6">{t(!historyReady||fullLoading?"Loading…":"Conversation unavailable")}</p>:null}
+      </>:fullThread?<p role="status" className="p-6">{t(fullLoading || (!historyReady && !restoreFailed) ? "Loading…" : "Conversation unavailable")}</p>:null}
     </Frame>
     <Dialog open={!!diagramRecovery} onOpenChange={open=>{if(!open)setDiagramRecovery(null)}}>
       <DialogContent>

@@ -18,8 +18,7 @@
 import { createCanvasStore } from "@canvas-harness/core"
 import type { CanvasStore, OpBatch } from "@canvas-harness/core"
 import type { BoardContent } from "@/features/board/model"
-import { contentToScene, emptyContent, readContent } from "./codec"
-import { pruneDanglingEdges } from "./integrity"
+import { contentToScene, emptyContent, readContent, replayCanvasTail } from "./codec"
 import { IndexedDbEngine } from "./indexeddb-engine"
 import type { StorageEngine, Collection, Txn } from "./engine"
 import { readAdoptionDocuments, type AdoptionDocument } from "./adoption-documents"
@@ -388,22 +387,10 @@ export class BoardPersistence {
     const baseSeq = snap?.seq ?? 0
     const seq = records.length > 0 ? records[records.length - 1].seq : baseSeq
     if (records.length === 0) return { content: base, seq, ...(includeDocuments ? { documents } : {}),...(transcript?{transcript}:{}) }
-    // Replay in relay (`serverSeq`) order so a reload converges the same way live
-    // sync did; unacked-local ops (no `serverSeq`) sort last, then by local seq.
-    // Stable within a serverSeq bucket, so all-local logs keep append order.
-    const ordered = [...records].sort((a, b) => {
-      const sa = a.serverSeq ?? Number.MAX_SAFE_INTEGER
-      const sb = b.serverSeq ?? Number.MAX_SAFE_INTEGER
-      return sa !== sb ? sa - sb : a.seq - b.seq
-    })
-    const store = createCanvasStore({ initial: contentToScene(base) })
-    for (const r of ordered) {
-      store.applyBatch({ ...r.batch, origin: "remote" })
-    }
-    pruneDanglingEdges(store)
+    const content = replayCanvasTail(base, records)
     for (const r of records) this.seen.add(r.batch.id)
     this.seq = Math.max(this.seq, seq)
-    return { content: readContent(store), seq, ...(includeDocuments ? { documents } : {}),...(transcript?{transcript}:{}) }
+    return { content, seq, ...(includeDocuments ? { documents } : {}),...(transcript?{transcript}:{}) }
   }
 
 

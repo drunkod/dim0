@@ -22,3 +22,36 @@ it("separates coincident tiny cards and hides numbering at normal zoom", () => {
   expect(Math.abs(marks[0].y - marks[1].y)).toBeGreaterThanOrEqual(22)
   expect(overviewMarkers(items, { ...camera, z: 1 })).toEqual([])
 })
+
+it("keeps disjoint anchors beside a title at the same height while panning", () => {
+  const band = [
+    { id: "a", title: "01", bounds: { x: 100, y: 1000, w: 160, h: 120 } },
+    { id: "b", title: "02 · Граф", bounds: { x: 310, y: 1000, w: 640, h: 500 } },
+  ]
+  for (const x of [0, 30]) {
+    const marks = overviewMarkers(band, { x, y: 0, z: 0.2 })
+    expect(marks.map(m => [m.number, m.x, m.y - m.top])).toEqual([[1, 35 - x * 0.2, 0], [2, 77 - x * 0.2, 0]])
+  }
+})
+
+it("still separates close anchors across a column boundary", () => {
+  const marks = overviewMarkers([
+    { id: "a", title: "A", bounds: { x: 80, y: 1000, w: 160, h: 120 } },
+    { id: "b", title: "B", bounds: { x: 90, y: 1000, w: 160, h: 120 } },
+  ], { x: 0, y: 0, z: 0.2 })
+  expect(marks.map(m => [m.x, m.y - m.top])).toEqual([[31, 0], [33, 24]])
+})
+
+it("allows for tabular digits, padding and rings on large boards", () => {
+  for (const [number, separation, dy] of [[100, 28, 24], [1000, 35, 24], [1000, 42, 0]] as const) {
+    const prefix = Array.from({ length: number - 1 }, (_, i) => ({
+      id: "a" + i, title: "prior", bounds: { x: 2000 + i * 200, y: 2000, w: 160, h: 120 },
+    }))
+    const anchors = overviewMarkers([
+      ...prefix,
+      { id: "b", title: "A", bounds: { x: 100, y: 1000, w: 160, h: 120 } },
+      { id: "c", title: "B", bounds: { x: 100 + separation * 5, y: 1000, w: 160, h: 120 } },
+    ], { x: 0, y: 0, z: 0.2 })
+    expect(anchors.slice(-2).map(m => [m.number, m.y - m.top])).toEqual([[number, 0], [number + 1, dy]])
+  }
+})

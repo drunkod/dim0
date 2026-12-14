@@ -171,3 +171,27 @@ describe("JazzNoteOutbox (IndexedDB restart)", () => {
     }
   })
 })
+
+
+it("keeps a durable text draft intact when structural writes reach the patch outbox (#113)", async () => {
+  const name = "dim0-structural-" + crypto.randomUUID()
+  const scope = { accountId: "synthetic-account", boardId: "synthetic-board" }
+  const input = { ...scope, entityId: "leaf", baseVersion: 1 }
+  let engine = await IndexedDbEngine.open(name)
+  try {
+    const queue = new JazzNoteOutbox(engine)
+    const draft = await queue.enqueue({ ...input, requestId: "saved", patch: { content_markdown: "mine" } })
+    for (const [field, value] of Object.entries({
+      create: { id: "new" }, delete: true, sheetParentId: "other-parent", edge: { source: "leaf", target: "other" },
+    })) {
+      // A valid text field must not smuggle a structural mutation into the V1 journal.
+      const patch = { content_markdown: "not mine", [field]: value }
+      await expect(queue.enqueue({ ...input, requestId: "bad-" + field, patch })).rejects.toThrow("Invalid Jazz note patch")
+    }
+    engine.close()
+    engine = await IndexedDbEngine.open(name)
+    expect(await new JazzNoteOutbox(engine).list(scope)).toEqual([draft])
+  } finally {
+    engine.close()
+  }
+})

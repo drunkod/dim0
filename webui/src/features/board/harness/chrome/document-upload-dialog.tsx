@@ -20,6 +20,7 @@ import { isNodeTypeAtLimit, nodeLimitFor } from "@/features/board/lib/board-limi
 import { useAppStore } from "@/store"
 import { useHarnessParseDocument } from "../canvas/use-parse-document"
 import { useBoardAppStore } from "../store/board-app-store"
+import { isJazzPdfUploadName } from "@/features/agent/jazz/ingest-jazz-document"
 import { getJazzDocumentParserCapabilities, type JazzDocumentParserCapabilities } from "@/features/agent/jazz/jazz-document-parser"
 
 
@@ -66,6 +67,7 @@ const DocumentUploadDialogBody = ({
   const localPdfRelay=useDeviceLocalPdfRelay(localJazz,online)
   const localPdfAvailable=devicePdfAvailable(savedParseKey,{...currentDeviceTransport(),online},localPdfRelay)
   const [file, setFile] = useState<File | null>(null)
+  const jazzPdf = jazz && isJazzPdfUploadName(file?.name ?? "")
   const [submitting, setSubmitting] = useState(false)
   const [capabilities, setCapabilities] = useState<JazzDocumentParserCapabilities | null>(null)
   const [providerKey, setProviderKey] = useState("")
@@ -84,7 +86,7 @@ const DocumentUploadDialogBody = ({
       toast.error("PDF parsing is unavailable on this device")
       return
     }
-    if (jazz && /\.pdf$/i.test(file.name) && !capabilities?.managed && !providerKey.trim()) {
+    if (jazzPdf && !capabilities?.managed && !providerKey.trim()) {
       toast.error("Add a Mistral API key for this upload, or configure the server parser.")
       return
     }
@@ -156,7 +158,7 @@ const DocumentUploadDialogBody = ({
           <p role="status" className="text-xs text-muted-foreground">PDF parsing requires the desktop app with a configured Mistral key, or an online signed-in account with a configured browser parser. Markdown and text can still be imported.</p>}
         {localJazz && file && /\.pdf$/i.test(file.name) && localPdfAvailable &&
           <p className="text-xs text-muted-foreground">{localPdfRelay?"PDF pages are sent through the configured server to Mistral OCR. Searchable text stays on this device.":"PDF pages are sent directly to Mistral using your saved key."}</p>}
-        {jazz && file && /\.pdf$/i.test(file.name) && <>
+        {jazzPdf && <>
           <p className="text-xs text-muted-foreground">PDF pages are sent to Mistral OCR to extract searchable text. No OCR text is generated locally.</p>
           {!capabilities?.managed && <Input type="password" autoComplete="off" value={providerKey} onChange={event => setProviderKey(event.target.value)} placeholder="Mistral API key for this upload" aria-label="Mistral API key for this upload" />}
           {capabilities?.managed && <p className="text-xs text-muted-foreground">Managed Mistral OCR is available. You may also provide a key for this upload only.</p>}
@@ -172,7 +174,7 @@ const DocumentUploadDialogBody = ({
         >
           {t("Cancel")}
         </Button>
-        <Button type="submit" disabled={!file || !boardId || submitting || (localJazz && !/\.(md|markdown|txt)$/i.test(file?.name ?? "") && !localPdfAvailable) || (jazz && /\.pdf$/i.test(file?.name ?? "") && !capabilities?.managed && !providerKey.trim())}>
+        <Button type="submit" disabled={!file || !boardId || submitting || (localJazz && !/\.(md|markdown|txt)$/i.test(file?.name ?? "") && !localPdfAvailable) || (jazzPdf && !capabilities?.managed && !providerKey.trim())}>
           {t(submitting ? "Parsing…" : "Upload & Parse")}
         </Button>
       </div>

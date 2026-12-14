@@ -4,9 +4,11 @@
  * these are near-identity: arrays of nodes/edges/groups, with camera/selection
  * (per-device view state) defaulted in and stripped out.
  */
-import { SCHEMA_VERSION, fromSerialized } from "@canvas-harness/core"
+import { SCHEMA_VERSION, createCanvasStore, fromSerialized } from "@canvas-harness/core"
 import type { CanvasStore, Scene, SerializedScene } from "@canvas-harness/core"
 import type { BoardContent, DimEdge, DimNode } from "@/features/board/model"
+import type { OplogRecord } from "./idb"
+import { pruneDanglingEdges } from "./integrity"
 
 
 const DEFAULT_CAMERA = { x: 0, y: 0, z: 1 }
@@ -44,3 +46,23 @@ export const contentToScene = (content: BoardContent): Scene =>
       ? { frameOrder: content.frameOrder }
       : {}),
   } satisfies SerializedScene)
+
+
+/** Materialize the same logical canvas for capture and the final adoption transaction. */
+export function replayCanvasTail(base: BoardContent, records: readonly OplogRecord[]): BoardContent {
+  if (!records.length) return base
+  // Replay in relay (`serverSeq`) order so a reload converges the same way live
+  // sync did; unacked-local ops (no `serverSeq`) sort last, then by local seq.
+  // Stable within a serverSeq bucket, so all-local logs keep append order.
+  const ordered = [...records].sort((a, b) => {
+    const sa = a.serverSeq ?? Number.MAX_SAFE_INTEGER
+    const sb = b.serverSeq ?? Number.MAX_SAFE_INTEGER
+    return sa !== sb ? sa - sb : a.seq - b.seq
+  })
+  const store = createCanvasStore({ initial: contentToScene(base) })
+  for (const r of ordered) {
+    store.applyBatch({ ...r.batch, origin: "remote" })
+  }
+  pruneDanglingEdges(store)
+  return readContent(store)
+}
