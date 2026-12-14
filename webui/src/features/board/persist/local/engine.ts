@@ -79,8 +79,11 @@ export interface StorageEngine {
   put<T>(c: Collection, value: T, key?: Key): Promise<void>
   /** Delete a single key or every key in a range. */
   delete(c: Collection, key: Key | KeyRange): Promise<void>
-  /** Run `fn` in one atomic read/write transaction spanning `collections`. */
-  tx<R>(collections: Collection[], fn: (t: Txn) => Promise<R>): Promise<R>
+  /**
+   * Run `fn` atomically. For a terminal authority change, split-read engines
+   * must reject a stale snapshot; IndexedDB already holds one transaction.
+   */
+  tx<R>(collections: Collection[], fn: (t: Txn) => Promise<R>, options?: { guardCutover: true }): Promise<R>
   /** Release the backing connection. */
   close(): void
 }

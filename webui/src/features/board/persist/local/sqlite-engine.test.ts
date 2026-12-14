@@ -5,12 +5,15 @@
 // sql.js loads its wasm via fs. This is the parity check that makes the desktop
 // SQLite backend a safe swap for IndexedDB.
 import { createRequire } from "node:module"
+import { asClientId, asNodeId, createCanvasStore } from "@canvas-harness/core"
 import { describe, expect, it } from "vitest"
 import initSqlJs from "sql.js"
 import { runEngineContract } from "./engine-contract"
 import { SqliteEngine } from "./sqlite-engine"
 import type { SqlDb, SqlValue } from "./sqlite-engine"
 import { BoardRegistry, newLocalBoard } from "./board-registry"
+import { emptyContent, replayCanvasTail } from "./codec"
+import type { OplogRecord } from "./idb"
 
 
 const require = createRequire(import.meta.url)
@@ -145,6 +148,48 @@ it("rejects all buffered writes on absent, changed or deleted board reads (#112)
     }
     expect(await db.select("SELECT * FROM temp.dim0_board_guard")).toEqual([])
     expect(await db.select("SELECT name FROM main.sqlite_master WHERE name='dim0_board_guard'")).toEqual([])
+  } finally {
+    await db.close()
+  }
+})
+
+
+it("keeps local authority if the oplog advances after the final adoption read (#112)", async () => {
+  const db = await makeAdapter()
+  try {
+    const engine = await SqliteEngine.fromDb(db)
+    const board = newLocalBoard("Synthetic", 1000)
+    await new BoardRegistry({ engine }).createBoard(board)
+    const store = createCanvasStore({ clientId: asClientId("writer") })
+    const records: OplogRecord[] = []
+    const detach = store.subscribe("change", batch => records.push({ boardId: board.id, seq: 1, batch }))
+    let pending = true
+    const promoter = new BoardRegistry({ engine: await SqliteEngine.fromDb({
+      ...db,
+      batch: async statements => {
+        if (pending) {
+          pending = false
+          store.addNode({
+            id: asNodeId("tail"), type: "rect", x: 0, y: 0, w: 100, h: 50, angle: 0, groups: [],
+            data: { label: { markdown: "Durable edit" }, meta: { v: 1, createdAt: 0, updatedAt: 0 } },
+          })
+          expect(records).toHaveLength(1)
+          await engine.put("oplog", records[0])
+          expect(await engine.get("boards", board.id)).toEqual(board)
+        }
+        await db.batch(statements)
+      },
+    }) })
+    const adopt = (ops: OplogRecord[]) => promoter.markJazzAdopted(board.id, {
+      actorId: "owner", title: board.title, expectedSeq: ops.length,
+      expectedContent: replayCanvasTail(emptyContent(), ops), expectedDocuments: [],
+    })
+    await expect(adopt([])).rejects.toThrow("board_changed")
+    expect(await promoter.getBoard(board.id)).toEqual(board)
+    const after = await engine.list<OplogRecord>("oplog")
+    expect(after).toEqual(records)
+    await expect(adopt(after)).resolves.toMatchObject({ id: board.id, kind: "synced" })
+    detach()
   } finally {
     await db.close()
   }
