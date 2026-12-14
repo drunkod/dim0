@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest"
-import { ingestJazzDocument } from "./ingest-jazz-document"
+import { ingestJazzDocument, isJazzPdfUploadName } from "./ingest-jazz-document"
 
 const ports = vi.hoisted(() => ({
   parse: vi.fn(), load: vi.fn(), write: vi.fn(), billing: vi.fn(), identity: vi.fn(),
@@ -73,3 +73,35 @@ it("rejects a trailing-space PDF name with a different declared MIME type before
   expect(ports.parse).not.toHaveBeenCalled()
   expect(ports.write).not.toHaveBeenCalled()
 })
+
+
+it("normalizes an approved padded PDF before passing it to the real parser adapter", async () => {
+  const selected = new File(["%PDF- synthetic fixture"], " Report.pdf ", { lastModified: 1 })
+  expect(isJazzPdfUploadName(selected.name)).toBe(true)
+  const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({
+    markdown: "Page one\n\nPage two", pages: 2, page_markdown: ["Page one", "Page two"],
+  }))
+  vi.stubGlobal("fetch", fetcher)
+  try {
+    const actual = await vi.importActual<typeof import("./jazz-document-parser")>("./jazz-document-parser")
+    ports.parse.mockImplementation(actual.parseJazzDocument)
+    const existing = doc("original", 5)
+    ports.load.mockResolvedValue({ role: "owner", entities: [existing] })
+    ports.confirm.mockImplementation(async () => {
+      expect(ports.parse).not.toHaveBeenCalled()
+      expect(ports.write).not.toHaveBeenCalled()
+      return true
+    })
+    await expect(upload(selected)).resolves.toEqual({ receiptId: "receipt" })
+    expect(ports.confirm).toHaveBeenCalledExactlyOnceWith("Report.pdf")
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    const [url, init] = fetcher.mock.calls[0]!
+    expect(url).toBe("/patchboard-private/api/document-parser?board_id=board")
+    expect(init?.body).toMatchObject({ name: "Report.pdf", size: selected.size, lastModified: selected.lastModified })
+    expect(ports.write).toHaveBeenCalledExactlyOnceWith("board", {
+      id: "original", expected_version: 5, request_id: "new-id", title: "Report.pdf",
+      markdown: "Page one\n\nPage two", pages: 2, page_markdown: ["Page one", "Page two"],
+    }, "account")
+  } finally { vi.unstubAllGlobals() }
+})
+
