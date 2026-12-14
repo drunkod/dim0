@@ -120,6 +120,12 @@ export class SqliteEngine implements StorageEngine {
   static async fromDb(db: SqlDb): Promise<SqliteEngine> {
     const engine = new SqliteEngine(db)
     for (const stmt of ALL_DDL) await db.execute(stmt)
+    // sql_tx has no row-count result. This connection-local assertion table
+    // stays empty: a stale board read aborts the whole batch via CHECK instead
+    // of silently dropping one write. No persistent schema change.
+    await db.execute(
+      'CREATE TEMP TABLE IF NOT EXISTS "dim0_board_guard" ("changed" INTEGER CONSTRAINT "board_changed" CHECK ("changed" = 0))',
+    )
     return engine
   }
 
@@ -141,11 +147,9 @@ export class SqliteEngine implements StorageEngine {
 
 
   // Serialize every operation through one async queue so reads, writes, and whole
-  // transactions run one-at-a-time. This gives a `tx`'s read-modify-write the same
-  // isolation IndexedDB's readwrite transaction does — another op can't interleave
-  // between a tx's reads and its buffered flush and cause a lost update. Global
-  // serialization is free here: SQLite serializes writes anyway and this is a
-  // single-user local DB. The public methods queue; the `_`-prefixed impls don't,
+  // transactions run one-at-a-time within this engine, not across webviews.
+  // Board metadata reads are additionally checked in the SQL batch below.
+  // The public methods queue; the `_`-prefixed impls don't,
   // so a tx's internal reads (which run inside the queued slot) never self-deadlock.
   private tail: Promise<unknown> = Promise.resolve()
 
@@ -185,12 +189,21 @@ export class SqliteEngine implements StorageEngine {
   }
 
 
-  private async _get<T>(c: Collection, key: Key): Promise<T | undefined> {
+  private async _get<T>(c: Collection, key: Key, guards?: SqlStatement[]): Promise<T | undefined> {
     const p = this.plan(c)
     const rows = await this.db.select<{ data: string }>(
       `SELECT "data" FROM "${c}" WHERE ${eqClause(p.pk)} LIMIT 1`,
       keyToArray(key),
     )
+    if (c === "boards" && guards) {
+      // Compare the exact bytes seen by the caller, including a missing row.
+      // An adoption/rename/delete may have committed in another window since
+      // this read. Rechecking in JS would leave another read-to-flush race.
+      guards.push({
+        sql: 'INSERT INTO temp."dim0_board_guard" ("changed") SELECT 1 WHERE (SELECT "data" FROM "boards" WHERE "id" = ?) IS NOT ?',
+        params: [...keyToArray(key), rows[0]?.data ?? null],
+      })
+    }
     return rows[0] ? (JSON.parse(rows[0].data) as T) : undefined
   }
 
@@ -263,8 +276,9 @@ export class SqliteEngine implements StorageEngine {
    * the buffer is discarded and nothing is written. That buffering is what makes
    * `tx` truly atomic — issuing BEGIN/COMMIT as separate driver calls is not.
    *
-   * Isolation: the whole tx runs inside one `serialize` slot, so no other engine
-   * op interleaves between its reads and its flush (no lost updates).
+   * Isolation: one `serialize` slot per engine. Board point reads are checked
+   * again before any batch write. This is not a native lease or a snapshot of
+   * every collection: a concurrent content-only edit still needs writer fencing.
    *
    * Read-your-writes: `get` overlays this tx's buffered single-key puts/deletes.
    * NOT overlaid (committed reads only): `list` results, and `get` of a key covered
@@ -272,6 +286,7 @@ export class SqliteEngine implements StorageEngine {
    * and the contract doesn't require it; revisit if that changes.
    */
   private async _tx<R>(_collections: Collection[], fn: (t: Txn) => Promise<R>): Promise<R> {
+    const guards: SqlStatement[] = []
     const writes: SqlStatement[] = []
     const overlay = new Map<string, { value?: unknown; deleted?: boolean }>()
     const okey = (c: Collection, key: Key): string => `${c}:${JSON.stringify(keyToArray(key))}`
@@ -280,7 +295,7 @@ export class SqliteEngine implements StorageEngine {
       get: async <T>(c: Collection, key: Key): Promise<T | undefined> => {
         const o = overlay.get(okey(c, key))
         if (o) return o.deleted ? undefined : (o.value as T)
-        return this._get<T>(c, key)
+        return this._get<T>(c, key, guards)
       },
       list: (c, q) => this._list(c, q),
       put: async (c, value, key) => {
@@ -297,7 +312,7 @@ export class SqliteEngine implements StorageEngine {
     }
 
     const result = await fn(handle)
-    if (writes.length) await this.db.batch(writes)
+    if (writes.length) await this.db.batch([...guards, ...writes])
     return result
   }
 
