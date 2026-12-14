@@ -236,7 +236,7 @@ index f7a937b..3abcada 100644
 +  return {x: box.x + dx, y: box.y + dy, w: box.w - 2*dx, h: box.h - 2*dy}
 +}
 diff --git a/packages/core/src/text/estimate-height.ts b/packages/core/src/text/estimate-height.ts
-index 9a56acd..95765bc 100644
+index 9a56acd..f8154bc 100644
 --- a/packages/core/src/text/estimate-height.ts
 +++ b/packages/core/src/text/estimate-height.ts
 @@ -44,7 +44,7 @@ export const estimateMarkdownContentHeight = ({
@@ -244,7 +244,7 @@ index 9a56acd..95765bc 100644
    if (!normalizedText) return 0
  
 -  const resolvedWidth = Math.max(40, Math.ceil(width))
-+  const resolvedWidth = Math.max(1, Math.ceil(width))
++  const resolvedWidth = Math.max(1, width)
    const lines = layoutTokens(tokenize(text), {
      width: resolvedWidth,
      fontFamily,
@@ -314,16 +314,16 @@ index 0000000..2abb801
 +})
 diff --git a/packages/core/tests/shape-text-insets.browser.test.ts b/packages/core/tests/shape-text-insets.browser.test.ts
 new file mode 100644
-index 0000000..80d3c5e
+index 0000000..c9c7a0c
 --- /dev/null
 +++ b/packages/core/tests/shape-text-insets.browser.test.ts
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,83 @@
 +import { expect, test } from 'vitest'
 +import { asEdgeId, asNodeId, type Node } from '../src/types'
 +import { createCanvasStore } from '../src/store'
 +import { contentBounds } from '../src/render/shapes/content-bounds'
 +import { exportSelectionSvg, exportSelection } from '../src/export'
-+import { layoutTokens, measureText, tokenize } from '../src/text'
++import { getContentHeight, getLineHeightPx, layoutTokens, measureText, tokenize } from '../src/text'
 +import { computeAutoFitHeight } from '../src/edit/auto-fit'
 +import { drawEdge } from '../src/edges/draw'
 +
@@ -376,4 +376,28 @@ index 0000000..80d3c5e
 +  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,400,120)
 +  drawEdge(ctx,{...edge,style:{strokeWidth:0}},geom,null,null,1)
 +  expect(ctx.getImageData(100,50,1,1).data[3]).toBe(0)
++})
++
++test('auto-fit reserves every wrapped line at the exact fractional inset width', () => {
++  const typography = { fontFamily: 'sans-serif', fontSize: 'M', textStyle: 'bold' } as const
++  // Find a fractional threshold using the same browser font metric as paint;
++  // the test does not assume one OS will resolve the same fallback font.
++  const measured = ['ЖДXQZ', 'МеткаXYZ', 'ДлинныйIdentifier42'].map(text => ({
++    text, width: measureText({ ...typography, text, type: 'text' }),
++  })).find(({ width }) => width - Math.floor(width) > 0.05)
++  expect(measured).toBeDefined()
++  if (!measured) throw new Error('Could not measure a fractional glyph width')
++  const width = (measured.width + Math.floor(measured.width)) / 2
++  const text = `${measured.text}\nB`
++  const node: Node = {
++    id: asNodeId('fractional-inset'), type: 'rect', x: 10, y: 15, w: 26 + width, h: 45,
++    angle: 0.22, z: 0, groups: [], content: text, style: { ...typography, strokeWidth: 2 },
++  }
++  const fitted = computeAutoFitHeight(node)
++  const box = contentBounds({ ...node, h: fitted })
++  const realLines = layoutTokens(tokenize(text), { ...typography, width: box.w })
++  const roundedLines = layoutTokens(tokenize(text), { ...typography, width: Math.ceil(box.w) })
++  expect(realLines.length).toBeGreaterThan(roundedLines.length)
++  const height = getContentHeight(realLines, getLineHeightPx(typography.fontSize))
++  expect(box.h).toBeGreaterThanOrEqual(height)
 +})
