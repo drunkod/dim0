@@ -14,6 +14,7 @@ import {beginProtectedMcpWriteLease,settleProtectedMcpWriteLease} from "../src/a
 import {installAccountDeletionAdmission,beginAccountDeletionAdmission,isAccountDeletionFenced,drainAccountDeletionIdentity,assertAccountDeletionQuiesced} from "../src/account-adapters/account-deletion-identity.ts";
 import {readAccountDeletionPreflight,accountDeletionPreflightRequest} from "../src/account-adapters/account-deletion-preflight.ts";
 import {cleanupQuiescedAccount} from "../src/account-adapters/account-private-cleanup.ts";
+import {uuidFromHash} from "../src/canvas-commit-identity.ts";
 import {deletePrivateBoard} from "../src/board-deletion.ts";
 import {createTopicSubscription} from "../src/topic-subscriptions.ts";
 
@@ -87,6 +88,18 @@ test("unmounted account cleanup contract: drain, restart, exact receipt and inde
     assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM session WHERE userId=?").get(sa).n,0);
     assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM session WHERE userId=?").get(sb).n,1);
     assert.equal(admitVerifiedMcpGrant(sql,grantA,scopes),null);assert.ok(admitVerifiedMcpGrant(sql,grantB,scopes));
+    // Simulate a partially restored checkout: only its account-linked retirement survives.
+    const retirementId=uuidFromHash("sashai:stripe-expired-checkout:v1",a,"expired");
+    await put(app.accountStripeCheckoutRetirements,{accountId:a,requestId:"expired",customerId:"cus_fixture",
+      sessionId:"cs_test_fixture",replacementRequestId:"replacement",replacementPlan:"basic",
+      replacementPriceId:"price_fixture",replacementOrigin:"https://fixture.invalid"},retirementId);
+    const preview=await accountDeletionPreflightRequest(new Request(url,{headers:{"x-expected-account-id":a}}),server.db,a);
+    assert.deepEqual(await preview.json(),{...beforeA,blockers:["BILLING_REQUIRES_RESOLUTION"]});
+    await assert.rejects(cleanupQuiescedAccount(server.db,sql,intent),error=>error.blockers?.includes("BILLING_REQUIRES_RESOLUTION"));
+    assert.ok(await server.db.one(app.accountStripeCheckoutRetirements.where({id:retirementId})));
+    assert.equal(await server.db.one(app.accountPrivateCleanupReceipts.where({id:a})),null);
+    assert.deepEqual(await readAccountDeletionPreflight(server.db,b),beforeB);
+    await server.db.delete(app.accountStripeCheckoutRetirements,retirementId).wait({tier:"global"});
     const cleaned=await cleanupQuiescedAccount(server.db,sql,intent,now+1000);
     assert.equal(cleaned.privateRowsRemoved,beforeA.private_rows);assert.equal(cleaned.relationshipsRemoved,3);
     assert.equal(cleaned.identityFinalized,false);assert.equal(cleaned.replayed,false);
