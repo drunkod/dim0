@@ -6,6 +6,7 @@ import {BoardRegistry,newLocalBoard} from "../persist/local/board-registry"
 import {IndexedDbEngine} from "../persist/local/indexeddb-engine"
 import {createLocalStores,getLocalStores} from "@/features/local-stores"
 import {currentJazzIdentity} from "./jazz-auth-client"
+import type {NoteNodeData} from "../harness/convert/note-to-node"
 import {captureEntities,promoteLocalJazzBoard} from "./promote-local-jazz-board"
 import {serializeCapturedImages,validateProtectedAdoptionTail,type JazzAdoptionCommand,type JazzAdoptionReconcileCommand} from "./jazz-board-adoption"
 
@@ -168,17 +169,17 @@ it("keeps local authority when a nested image changes at the same sequence after
     { id: asNodeId("a".repeat(32)), parentId: folderId, url: png },
     { id: asNodeId("b".repeat(32)), parentId: outerId, url: jpeg },
   ]
-  for (const { id, parentId, url } of images) {
-    content.nodes.push({
-      ...content.nodes[2]!, id, type: "image", content: "",
-      data: { noteType: "note", styleType: "image", version: 1, graphUid: boardId, parentId,
-        properties: { imageUrl: { type: "image", image: { url } } } },
-    } as unknown as BoardContent["nodes"][number])
+  const imageNode = ({ id, parentId, url }: (typeof images)[number]) => {
+    const data: NoteNodeData = {
+      noteType: "note", styleType: "image", version: 1, graphUid: boardId, parentId,
+      properties: { imageUrl: { type: "image", image: { url } } },
+    }
+    return { ...content.nodes[2]!, id, type: "image", content: "", data } as unknown as BoardContent["nodes"][number]
   }
+  content.nodes.push(...images.map(imageNode))
   const replacement = structuredClone(content)
-  const image = replacement.nodes.find(node => node.id === images[0]!.id)
-  if (!image?.data) throw new Error("Missing image metadata")
-  image.data = { ...image.data, properties: { imageUrl: { type: "image", image: { url: updatedPng } } } }
+  const changedImage = imageNode({ ...images[0]!, url: updatedPng })
+  replacement.nodes = replacement.nodes.map(node => node.id === changedImage.id ? changedImage : node)
 
   const seq = 4
   const adopt = "/patchboard-private/api/boards/adopt"
