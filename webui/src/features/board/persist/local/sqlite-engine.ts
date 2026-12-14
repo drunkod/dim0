@@ -184,8 +184,27 @@ export class SqliteEngine implements StorageEngine {
   }
 
 
-  tx<R>(collections: Collection[], fn: (t: Txn) => Promise<R>): Promise<R> {
-    return this.serialize(() => this._tx(collections, fn))
+  tx<R>(collections: Collection[], fn: (t: Txn) => Promise<R>, options?: { guardCutover: true }): Promise<R> {
+    return this.serialize(() => this._tx(collections, fn, options?.guardCutover ?? false))
+  }
+
+
+  /**
+   * Reject a cutover if a durable edit landed between separate IPC reads
+   * and the atomic batch. data_version sees other connections; total_changes
+   * sees other webviews sharing this connection. An unrelated commit may
+   * require a retry, so only terminal adoption opts in. Not a writer lease.
+   */
+  private async captureCutoverGuard(): Promise<SqlStatement> {
+    const [stamp] = await this.db.select<{ version: number; changes: number }>(
+      'SELECT data_version AS version, total_changes() AS changes FROM pragma_data_version',
+    )
+    if (!stamp || !Number.isSafeInteger(stamp.version) || !Number.isSafeInteger(stamp.changes))
+      throw new Error("Cannot verify the local database before adoption")
+    return {
+      sql: 'INSERT INTO temp."dim0_board_guard" ("changed") SELECT 1 WHERE (SELECT data_version FROM pragma_data_version) IS NOT ? OR total_changes() IS NOT ?',
+      params: [stamp.version, stamp.changes],
+    }
   }
 
 
@@ -285,8 +304,9 @@ export class SqliteEngine implements StorageEngine {
    * by a buffered RANGE delete. No caller reads its own uncommitted writes that way,
    * and the contract doesn't require it; revisit if that changes.
    */
-  private async _tx<R>(_collections: Collection[], fn: (t: Txn) => Promise<R>): Promise<R> {
+  private async _tx<R>(_collections: Collection[], fn: (t: Txn) => Promise<R>, guardCutover: boolean): Promise<R> {
     const guards: SqlStatement[] = []
+    const cutoverGuard = guardCutover ? await this.captureCutoverGuard() : undefined
     const writes: SqlStatement[] = []
     const overlay = new Map<string, { value?: unknown; deleted?: boolean }>()
     const okey = (c: Collection, key: Key): string => `${c}:${JSON.stringify(keyToArray(key))}`
@@ -312,6 +332,8 @@ export class SqliteEngine implements StorageEngine {
     }
 
     const result = await fn(handle)
+    // Board point guards open the main DB snapshot before checking the stamp.
+    if (cutoverGuard) guards.push(cutoverGuard)
     if (writes.length) await this.db.batch([...guards, ...writes])
     return result
   }

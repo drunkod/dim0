@@ -217,7 +217,7 @@ export class BoardRegistry {
       const adopted: BoardMeta = { ...meta, kind: "synced", ownerId: opts.actorId, jazzAdoptedAccountId: opts.actorId, syncEngine: undefined, updatedAt: now }
       await t.put("boards", adopted)
       return adopted
-    })
+    }, { guardCutover: true })
   }
 
 
