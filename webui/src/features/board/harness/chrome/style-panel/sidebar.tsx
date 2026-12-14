@@ -7,7 +7,7 @@ import type {
   PathStyle,
   Style as CanvasStyle,
 } from "@canvas-harness/core"
-import { useCanvasStore, useEdges, useNodes, useSelection } from "@canvas-harness/react"
+import { useCanvasStore, useEdges, useInteractionMode, useNodes, useSelection } from "@canvas-harness/react"
 import { useTheme } from "@/components/theme-provider"
 import type { LinkEdgeData } from "../../convert/link-to-edge"
 import {
@@ -55,6 +55,7 @@ const storedEdgeColorsOf = (e: Edge): StoredEdgeColors => {
  * `style` — the dispatch helper routes them through the right slot.
  */
 export function StyleSidebar() {
+  const editing = useInteractionMode() === "editing"
   const selection = useSelection()
   const allNodes = useNodes()
   const allEdges = useEdges()
@@ -186,8 +187,9 @@ export function StyleSidebar() {
 
   if (!kind || !representativeStyle) return null
 
+  // On narrow boards the floating sidebar covers the start of the active text editor.
   return (
-    <div className="pointer-events-auto absolute left-3 top-1/2 z-50 w-[160px] -translate-y-1/2">
+    <div className={`pointer-events-auto absolute left-3 top-1/2 z-50 w-[160px] -translate-y-1/2 ${editing ? "max-md:hidden" : ""}`}>
       <StylePanel
         kind={kind}
         style={representativeStyle}
