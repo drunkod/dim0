@@ -101,19 +101,21 @@ describe("useJazzCanvasSync", () => {
 
   afterEach(async () => {
     await act(async () => root.unmount())
+    vi.useRealTimers()
     container.remove()
     engine.close()
     vi.restoreAllMocks()
   })
 
 
-  const mount = (): void => {
+  const mount = (onConnection?: (status: string) => void): void => {
     const Probe = (): null => {
       useJazzCanvasSync(store, BOARD_ID, true, null, {
         onRole: (role) => callbacks.roles.push(String(role)),
         onReady: () => { callbacks.ready += 1 },
         onError: (message) => callbacks.errors.push(message),
         onAccessRemoved: () => {},
+        onConnection,
       })
       return null
     }
@@ -375,6 +377,60 @@ describe("useJazzCanvasSync", () => {
       BOARD_ID, NOTE_ID, 3, expect.any(String), { content_markdown: "" },
     )
     expect(vi.mocked((await import("./jazz-canvas-api")).updateJazzCanvasEntity)).not.toHaveBeenCalled()
+  })
+
+
+  it.each([false, true])("paces failed body replay on the poll, with a dirty sibling: %s", async (moveSibling) => {
+    vi.useFakeTimers()
+    const outbox = new JazzNoteOutbox(engine)
+    const scope = { accountId: ACCOUNT_ID, boardId: BOARD_ID }
+    const connection: string[] = []
+    let note = record()
+    let sibling: JazzCanvasRecord = { ...record(), id: "note-b", payload: { ...record().payload, id: "note-b" } }
+    vi.mocked(loadJazzCanvas).mockImplementation(async () => ({ ...snapshot(), entities: [note, sibling] }))
+    vi.mocked(patchJazzCanvasMarkdown)
+      .mockRejectedValueOnce(new JazzCanvasApiError(503, "patch"))
+      .mockImplementationOnce(async () => {
+        note = { ...record(4, "draft"), updatedBy: ACCOUNT_ID }
+        return { ...note, previousVersion: 3, receiptId: "receipt", eventId: "event", replayed: false }
+      })
+    if (moveSibling) {
+      vi.mocked(updateJazzCanvasEntity).mockImplementationOnce(async (_board, _id, _version, payload) => {
+        sibling = { ...sibling, version: 4, payload: { ...payload, version: 4 } }
+        return sibling
+      })
+    }
+
+    mount(status => connection.push(status))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(callbacks.ready).toBe(1)
+    act(() => {
+      store.updateNode(asNodeId(NOTE_ID), { content: "draft" })
+      if (moveSibling) store.updateNode(asNodeId("note-b"), { x: 100 })
+    })
+    await vi.advanceTimersByTimeAsync(100)
+    const [saved] = await outbox.list(scope)
+    expect(saved).toMatchObject({ state: "pending", patch: { content_markdown: "draft" } })
+    // An SSE invalidation only proves that reads work. No recursive PATCH.
+    vi.mocked(subscribeJazzCanvas).mock.calls[0][1](snapshot())
+    await vi.advanceTimersByTimeAsync(1399)
+    expect(connection.at(-1)).toBe("reconnecting")
+    expect(patchJazzCanvasMarkdown).toHaveBeenCalledTimes(1)
+    expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+    expect(await outbox.list(scope)).toEqual([saved])
+
+    await vi.advanceTimersByTimeAsync(1)
+    const request = [BOARD_ID, NOTE_ID, 3, saved.requestId, saved.patch]
+    expect(vi.mocked(patchJazzCanvasMarkdown).mock.calls).toEqual([request, request])
+    expect(await outbox.list(scope)).toEqual([])
+    expect(connection.at(-1)).toBe("live")
+    expect(store.getNode(asNodeId(NOTE_ID))?.content).toBe("draft")
+    if (moveSibling) {
+      expect(updateJazzCanvasEntity).toHaveBeenCalledExactlyOnceWith(BOARD_ID, "note-b", 3, expect.any(Object))
+      expect(store.getNode(asNodeId("note-b"))?.x).toBe(100)
+    } else {
+      expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+    }
   })
 
 
