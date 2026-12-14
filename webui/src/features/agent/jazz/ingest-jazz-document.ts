@@ -10,6 +10,9 @@ import type {JazzServiceTurnContext} from "./jazz-service-turn-context"
  * Do not create a speculative canvas node: the authoritative Jazz live query
  * delivers it only after document metadata and chunks have committed together.
  */
+const normalizeJazzUploadName = (name:string) => name.trim()
+export const isJazzPdfUploadName = (name:string) => /\.pdf$/i.test(normalizeJazzUploadName(name))
+
 export async function ingestJazzDocument(options: {
   boardId: string; rootId: string | null; file: File; position: {x:number;y:number};
   providerKey?:string; serviceTurn?:JazzServiceTurnContext; confirmReplace: (title:string) => boolean | Promise<boolean>;
@@ -21,16 +24,24 @@ export async function ingestJazzDocument(options: {
     serviceTurn.assertScope({subjectId:identity.id,accountId:identity.accountId,boardId,conversationId:serviceTurn.scope.conversationId})
     await serviceTurn.verifyOrigin()
   }
+  // The canonical write schema trims the title before checking uniqueness.
+  const title=normalizeJazzUploadName(file.name)
+  const pdfName=isJazzPdfUploadName(file.name)
+  if(!title||title.length>2000)throw new Error("Document title must contain 1 to 2000 characters")
   if(file.size>5*1024*1024)throw new Error("Document must be under 5 MB")
-  if(file.name.toLowerCase().endsWith(".pdf")&&(file.type&&file.type!=="application/pdf"))throw new Error("Upload must be a PDF")
+  if(pdfName&&(file.type&&file.type!=="application/pdf"))throw new Error("Upload must be a PDF")
   const snapshot=await loadJazzCanvas(boardId,identity.accountId)
   if(snapshot.role==="viewer")throw new Error("Document upload requires edit permission")
-  const existing=snapshot.entities.find(entity=>{
+  const matching=snapshot.entities.filter(entity=>{
     const label=entity.payload.label
     return entity.kind==="node" && entity.payload.type==="document" &&
-      typeof label==="object" && label!==null && "markdown" in label && label.markdown===file.name
+      typeof label==="object" && label!==null && "markdown" in label && label.markdown===title
   })
-  if(existing&&!(await confirmReplace(file.name)))return null
+  // A caption edit can leave multiple old rows with this label. The server
+  // cannot replace an arbitrary one while another document has the same title.
+  if(matching.length>1)throw new Error("Several documents have this title. Rename one before replacing it.")
+  const [existing]=matching
+  if(existing&&!(await confirmReplace(title)))return null
   if(!existing){
     const billing=await getJazzBillingSummary(identity)
     const limit=jazzDocumentLimit(billing.plan,billing.billing_enabled)
@@ -38,8 +49,9 @@ export async function ingestJazzDocument(options: {
   }
   let parsed:{markdown:string;pages:number;page_markdown?:string[]}
   if(/\.(md|markdown|txt)$/i.test(file.name))parsed={markdown:await file.text(),pages:1}
-  else if(/\.pdf$/i.test(file.name)||file.type==="application/pdf"){
-    parsed=await parseJazzDocument(boardId,file,providerKey,serviceTurn)
+  else if(pdfName||file.type==="application/pdf"){
+    const pdf=file.name===title?file:new File([file],title,{type:file.type,lastModified:file.lastModified})
+    parsed=await parseJazzDocument(boardId,pdf,providerKey,serviceTurn)
   }else throw new Error("Upload a PDF, Markdown or text file")
   if(!parsed.markdown.trim())throw new Error("No readable text found")
   if(parsed.markdown.length>200000||parsed.pages<1||parsed.pages>30)
@@ -49,7 +61,7 @@ export async function ingestJazzDocument(options: {
   if(serviceTurn)await serviceTurn.verifyOrigin()
   return writeJazzDocument(boardId,{
     id:existing?.id??generateUuid(),expected_version:existing?.version??0,request_id:generateUuid(),
-    title:file.name,markdown:parsed.markdown,pages:parsed.pages,...(parsed.page_markdown?{page_markdown:parsed.page_markdown}:{}),
+    title,markdown:parsed.markdown,pages:parsed.pages,...(parsed.page_markdown?{page_markdown:parsed.page_markdown}:{}),
     ...(!existing?{...position,parent_id:rootId}:{}),
   },identity.accountId)
 }
