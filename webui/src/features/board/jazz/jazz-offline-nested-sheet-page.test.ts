@@ -180,3 +180,40 @@ it("Wave126 pending nested request retries original unguarded bytes; new guard d
     expect((await reviewOfflineTextConflict(scope,conflict)).canApply).toBe(false)
   }finally{forgetOfflineIdentity();engine.close();vi.restoreAllMocks();vi.unstubAllGlobals()}
 })
+
+
+it("a parent moved during cold restart cannot redirect the pending leaf draft (#113)", async () => {
+  vi.clearAllMocks()
+  const name = "dim0-sheet-move-" + crypto.randomUUID()
+  let engine = await IndexedDbEngine.open(name)
+  try {
+    setup(engine)
+    const record = await prepareNested(engine)
+    const row = await saveOfflineMarkdown(record, scope, leaf.id, body)
+    engine.close()
+    engine = await IndexedDbEngine.open(name)
+    vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(engine))
+    setOnline(true)
+    const moved = { ...page, version: 2, payload: { ...page.payload, version: 2, sheetParentId: other.id } }
+    nestedLive(leaf, [parent, other, moved])
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+
+    engine.close()
+    engine = await IndexedDbEngine.open(name)
+    vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(engine))
+    const conflict = { ...row, state: "conflict" as const }
+    expect(await new JazzNoteOutbox(engine).list(scope)).toEqual([conflict])
+    const review = await reviewOfflineTextConflict(scope, conflict)
+    expect(review.canApply).toBe(false)
+    expect(review.current.sheetAncestry).toEqual([{ id: page.id, version: 2 }, { id: other.id, version: 1 }])
+    await expect(resolveOfflineTextConflict(scope, review, "apply-draft")).rejects.toThrow()
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+    expect(await new JazzNoteOutbox(engine).list(scope)).toEqual([conflict])
+  } finally {
+    forgetOfflineIdentity()
+    engine.close()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
