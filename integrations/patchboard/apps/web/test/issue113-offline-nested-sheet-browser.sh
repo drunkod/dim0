@@ -16,7 +16,10 @@
 #   cd ..
 #   CHROMIUM=/absolute/path/to/installed/chromium bash integrations/patchboard/apps/web/test/issue113-offline-nested-sheet-browser.sh
 #
-# Results: expect two PASS lines. All stores/profiles are disposable. The script
+# To run only the post-save crash window, append "crash" to the command.
+# This sends SIGKILL only to the fixture's own Chromium child after the
+# reader shows Pending sync and a separate IndexedDB read sees that draft.
+# Results: expect two PASS lines by default, one in crash mode. All stores/profiles are disposable. The script
 # prints the private trial directory. Keep only the redacted transport.json and
 # synthetic screenshots for review; do not share db/ or browser profiles.
 # The parent move is a supported root-Sheet-to-folder move. The delete case
@@ -24,6 +27,11 @@
 # directly through the current Jazz API. Reviewer evidence is for #113 only.
 set -euo pipefail
 umask 077
+if [[ $# == 0 ]]; then
+  set -- delete move
+elif [[ $# != 1 || $1 != crash ]]; then
+  echo "Usage: $0 [crash]" >&2; exit 2
+fi
 : "${CHROMIUM:?Point CHROMIUM to a dedicated installed Chromium executable}"
 cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 if [[ "$CHROMIUM" != /* || ! -x "$CHROMIUM" ]]; then
@@ -38,7 +46,7 @@ git diff --quiet HEAD -- webui integrations/patchboard || {
 echo "Fixture revision: $(git rev-parse HEAD)"
 scratch=$(mktemp -d /tmp/dim0-issue113-XXXXXXXX)
 echo "Private trial: $scratch"
-env -i HOME="$scratch" PATH="$PATH" LANG=C.UTF-8 CHROMIUM="$CHROMIUM" bash -s <<'RUN_FIXTURE'
+env -i HOME="$scratch" PATH="$PATH" LANG=C.UTF-8 CHROMIUM="$CHROMIUM" bash -s -- "$@" <<'RUN_FIXTURE'
 set -eu
 export CI=1 VITE_DIM0_JAZZ_CANVAS=1 VITE_DIM0_QA_NATIVE_SAVED_VIEW=0 VITE_DIM0_QA_NATIVE_CATALOG_READONLY=0 VITE_DIM0_PERSISTENT_TEXT_CATALOG=1 VITE_DIM0_PERSISTENT_FILTERED_SHARING=0 VITE_DIM0_PERSISTENT_NATIVE_ROW_EDITING=0 DIM0_JAZZ_PUBLIC_HOST=localhost
 export PATCHBOARD_PRIVATE_PORT=20913 PATCHBOARD_PRIVATE_ROOT=$HOME/db PATCHBOARD_PRIVATE_ORIGIN=http://localhost:20914 PATCHBOARD_PRIVATE_DEV=1 PATCHBOARD_PRIVATE_DIM0_ONLY=1 PATCHBOARD_QA_TYPED_RECORD=0 PATCHBOARD_PERSISTENT_TEXT_CATALOG=0 PATCHBOARD_PERSISTENT_FILTERED_SHARING=0 PATCHBOARD_PERSISTENT_MCP_TABLE_CREATE=0 PATCHBOARD_PERSISTENT_NATIVE_ROW_EDITING=0 PATCHBOARD_ACC051_INFLIGHT_QA=0 BETTER_AUTH_TELEMETRY=0 DO_NOT_TRACK=1
@@ -63,13 +71,13 @@ ready
 kill -0 "$back"; kill -0 "$front"
 grep -q PRIVATE_AUTH_READY "$HOME/server.log"
 cd webui
-node --input-type=module - delete move <<'TEST_113'
+node --input-type=module - "$@" <<'TEST_113'
 // DIM0 #113: Chromium persistent profiles + actual PWA, Jazz/SQLite and WebAuthn.
 import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 const root = process.env.HOME, origin = process.env.PATCHBOARD_PRIVATE_ORIGIN;
 assert.equal(origin, 'http://localhost:20914');
 const opt = {timeout: 15000};
@@ -121,6 +129,28 @@ async function start(name,offline=false){
   return {ctx,page,network,name};
 }
 async function close(x){await x.ctx.close(); contexts.delete(x.ctx)}
+/** Kill only our direct Chromium child, never a renderer or a shared browser. */
+async function crashAuthor({ctx,name}){
+  assert.equal(name,'author-crash');
+  const browser=ctx.browser();
+  const cdp=await browser.newBrowserCDPSession();
+  const {processInfo}=await cdp.send('SystemInfo.getProcessInfo');
+  const [{id:pid}]=processInfo.filter(proc=>proc.type==='browser');
+  assert.ok(Number.isSafeInteger(pid)&&pid>1);
+  const proc='/proc/'+pid;
+  const args=(await readFile(proc+'/cmdline','utf8')).split('\0');
+  assert.ok(args.includes('--user-data-dir='+join(root,name)));
+  const status=await readFile(proc+'/status','utf8');
+  assert.equal(Number(status.match(/^PPid:\s+(\d+)/m)?.[1]),process.pid);
+  assert.equal(process.kill(pid,'SIGKILL'),true);
+  await expect.poll(()=>browser.isConnected(),opt).toBe(false);
+  await expect.poll(async()=>readFile(proc+'/status','utf8').then(()=>false,err=>{
+    if(err.code!=='ENOENT')throw err;
+    return true;
+  }),opt).toBe(true);
+  contexts.delete(ctx);
+  log('crash author SIGKILL confirmed: disconnected and process gone');
+}
 async function signup(name){
   log(name+' create personal WebAuthn fixture');
   const x=await start(name);
@@ -172,6 +202,12 @@ async function run(mode){
   await expect.poll(()=>p.evaluate(()=>!!navigator.serviceWorker.controller),opt).toBe(true);
   await p.goto(origin+'/offline');
   await owner.network(true);
+  if(mode==='crash'){
+    // Persist the synthetic sign-in and download first. Never close gracefully
+    // between saving the draft below and killing that separate browser.
+    await close(owner);
+    owner=await start(owner.name,true); p=owner.page;
+  }
   const mark=transport.length;
   const journal=()=>p.evaluate(async({board,account})=>{
     const db=await new Promise((ok,no)=>{const r=indexedDB.open('dim0');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -208,6 +244,68 @@ async function run(mode){
   assert.deepEqual(row.patch,{content_markdown:draft});assert.ok(row.requestId);
   assert.deepEqual(row.sheetAncestry,[{id:mid,version:1},{id:parent,version:1}]);
   await expect(article.getByText('Pending sync',{exact:true})).toBeVisible(opt);
+  if(mode==='crash'){
+    const hash=value=>createHash('sha256').update(value).digest('hex').slice(0,12);
+    const writes=()=>transport.slice(mark).filter(r=>r.name===owner.name&&r.method!=='GET');
+    const expected={board_id:board,entity_id:leaf,expected_version:row.expectedVersion,
+      request_id:row.requestId,field_patch:row.patch,sheet_ancestry:row.sheetAncestry};
+    const requestHash=hash(row.requestId),payloadHash=hash(JSON.stringify(expected));
+    log('crash Pending sync + committed IndexedDB row '+requestHash+' payload '+payloadHash);
+    await crashAuthor(owner);
+    log('crash cold restart offline, restore exact pending record');
+    owner=await start(owner.name,true); p=owner.page;
+    const restored=await open();
+    assert.deepEqual(await journal(),[row]);
+    await expect(restored.getByText(draft,{exact:true})).toBeVisible(opt);
+    await expect(restored.getByText('Pending sync',{exact:true})).toBeVisible(opt);
+    assert.deepEqual(await inventory(peer.page),baseline);
+    assert.deepEqual(writes(),[]);
+
+    log('crash reconnect, verify one fresh receipt and independent readback');
+    const [reply]=await Promise.all([
+      p.waitForResponse(r=>r.url()===origin+'/patchboard-private/api/canvas/patch'&&r.request().method()==='POST'),
+      owner.network(false)
+    ]);
+    assert.equal(reply.status(),200);
+    assert.deepEqual(reply.request().postDataJSON(),expected);
+    assert.equal(await reply.request().headerValue('x-expected-account-id'),me.accountId);
+    const receipt=await reply.json();
+    assert.equal(receipt.replayed,false);
+    assert.ok(receipt.receiptId&&receipt.eventId);
+    assert.equal(receipt.id,leaf);
+    assert.equal(receipt.previousVersion,1);
+    assert.equal(receipt.version,2);
+    assert.equal(receipt.updatedBy,me.accountId);
+    assert.equal(receipt.payload.content.markdown,draft);
+    await expect.poll(journal,opt).toEqual([]);
+    const after=await inventory(peer.page);
+    assert.deepEqual(after.filter(r=>r.id!==leaf),baseline.filter(r=>r.id!==leaf));
+    const saved=after.find(r=>r.id===leaf);
+    assert.equal(saved.version,2);
+    assert.equal(saved.updatedBy,me.accountId);
+    assert.deepEqual(saved.payload,receipt.payload);
+    await close(owner);
+
+    log('crash second cold open, verify empty outbox and no redispatch');
+    owner=await start(owner.name,true); p=owner.page;
+    await open();
+    assert.deepEqual(await journal(),[]);
+    await owner.network(false);
+    const identity=await checked(p,'me');
+    assert.equal(identity.id,me.id);
+    assert.equal(identity.accountId,me.accountId);
+    await expect(p.getByRole('heading',{name:midTitle,exact:true})).toBeVisible(opt);
+    assert.deepEqual(await inventory(p),after);
+    assert.deepEqual(await journal(),[]);
+    await close(owner);
+    assert.deepEqual(await inventory(peer.page),after);
+    assert.deepEqual(writes().map(r=>[r.method,r.route]),[['POST','canvas/patch']]);
+    assert.deepEqual(errors,[]);
+    await close(peer);
+    console.log('PASS',JSON.stringify({mode,requestHash,payloadHash,exit:'SIGKILL',preReconnectWrites:0,
+      authorWrites:1,replayed:receipt.replayed,revision:[receipt.previousVersion,saved.version],drafts:0}));
+    return;
+  }
   await close(owner);
   log(mode+' author fully closed; real second session mutates parent');
   assert.deepEqual(await inventory(peer.page),baseline);
