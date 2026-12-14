@@ -19,12 +19,17 @@ export function useDownloadedBoards(boardId: string | null) {
     let retryTimer:ReturnType<typeof setTimeout>|null=null
     const clearRetry=()=>{if(retryTimer!==null){clearTimeout(retryTimer);retryTimer=null}}
     const retryDelays=[250,750,1500]
-    const refresh=()=>{
+    const loadState=(quietOfflineFocus=false)=>{
       clearRetry()
       const run=++generation
       const online=navigator.onLine
       const binding=readOfflineIdentity()
-      setState(null)
+      // Refocusing the same downloaded board while offline is only a local
+      // read. Avoid unmounting its editor while the unchanged replica loads.
+      // Route, network, identity and access-loss refreshes still clear first.
+      setState(previous=>quietOfflineFocus&&!online&&boardId!==null&&
+        previous?.boardId===boardId&&!previous.online&&!previous.error&&
+        previous.rows[0]?.boardId===boardId&&sameOfflineIdentity(previous.identity,binding)?previous:null)
       const current=()=>active&&run===generation&&navigator.onLine===online&&
         (binding===null?readOfflineIdentity()===null:sameOfflineIdentity(binding,readOfflineIdentity()))
       const load=async(attempt:number):Promise<void>=>{
@@ -44,6 +49,8 @@ export function useDownloadedBoards(boardId: string | null) {
       }
       void load(0)
     }
+    const refresh=()=>loadState()
+    const focus=()=>loadState(true)
     const storage=(event:StorageEvent)=>{if(event.key===offlineIdentityKey||event.key===null)refresh()}
     const accessLost=(event:Event)=>{
       const scope=(event as CustomEvent<ReplicaScope>).detail
@@ -54,7 +61,7 @@ export function useDownloadedBoards(boardId: string | null) {
     window.addEventListener(offlineIdentityEvent,refresh)
     window.addEventListener("online",refresh)
     window.addEventListener("offline",refresh)
-    window.addEventListener("focus",refresh)
+    window.addEventListener("focus",focus)
     refresh()
     return ()=>{
       active=false;generation++;clearRetry()
@@ -63,7 +70,7 @@ export function useDownloadedBoards(boardId: string | null) {
       window.removeEventListener(offlineIdentityEvent,refresh)
       window.removeEventListener("online",refresh)
       window.removeEventListener("offline",refresh)
-      window.removeEventListener("focus",refresh)
+      window.removeEventListener("focus",focus)
     }
   },[boardId])
   if(!state||state.boardId!==boardId||state.online!==navigator.onLine) return null
