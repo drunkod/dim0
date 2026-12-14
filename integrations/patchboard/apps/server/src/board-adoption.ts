@@ -139,6 +139,7 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
   }else if(input.images===undefined&&entities.some(entry=>(entry.kind==="node"&&(entry.payload.style as {type?:string}|undefined)?.type==="image")||/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(entry.payload)))){
     throw new CanvasInvalid("Local asset references require a separate transfer");
   }
+  const linkedCapture=hasLinkedAdoptionCapture(input.entities);
   const preparedImages:Array<{entityId:string;assetId:string;mime:"image/png"|"image/jpeg";sha256:string;bytes:Uint8Array}>=[];
   if(input.images!==undefined){
     let previous="";const exactIds=new Set<string>(),canonicalIds=new Set<string>();
@@ -147,7 +148,11 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
       if(sidecar.entityId<=previous||exactIds.has(sidecar.entityId)||canonicalIds.has(jazzCanvasStorageId(sidecar.entityId)))throw new CanvasInvalid("Image sidecars must be uniquely sorted by entity ID");
       previous=sidecar.entityId;exactIds.add(sidecar.entityId);canonicalIds.add(jazzCanvasStorageId(sidecar.entityId));
       const matches=entities.filter(entry=>entry.kind==="node"&&entry.payload.id===sidecar.entityId),image=matches[0]?.payload;
-      if(matches.length!==1||!image||image.type!=="note"||image.parentId!=null||Object.hasOwn(image,"sheetParentId")||(image.style as Record<string,unknown>|undefined)?.type!=="image"||((image.style as {groupIds?:unknown[]}).groupIds?.length??0)>0)throw new CanvasInvalid("Image sidecar must match exactly one root image node");
+      // Only linked captures validate and freeze exact folder parents below.
+      if(matches.length!==1||!image||image.type!=="note"||(!linkedCapture&&image.parentId!=null)||
+        Object.hasOwn(image,"sheetParentId")||(image.style as Record<string,unknown>|undefined)?.type!=="image"||
+        ((image.style as {groupIds?:unknown[]}).groupIds?.length??0)>0)
+        throw new CanvasInvalid("Image sidecar must match exactly one root or linked-folder image node");
       const decoded=decodeCanvasAssetBase64(sidecar.base64,sidecar.mime),expectedId=canvasAssetId(input.boardId,decoded.sha256);
       if(decoded.sha256!==sidecar.sha256||expectedId!==sidecar.assetId)throw new CanvasInvalid("Image sidecar digest or asset ID does not match its bytes");
       const url=`/patchboard-private/api/assets?board_id=${input.boardId}&asset_id=${expectedId}`;
@@ -160,7 +165,7 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
     if(entities.some(entry=>!exactIds.has(String(entry.payload.id))&&assetRefs(entry.payload).length))throw new CanvasInvalid("Image nodes must be the only canvas asset references");
   }
   if(byDoc.size)throw new CanvasInvalid("Captured text is missing its document node");
-  if(hasLinkedAdoptionCapture(input.entities)&&(input.image!==undefined||input.images!==undefined)){
+  if(linkedCapture&&(input.image!==undefined||input.images!==undefined)){
     if(input.documents!==undefined)throw new CanvasInvalid("Linked image promotion cannot contain document sidecars");
     const images=input.images??(input.image?[input.image]:[]);
     try{linkedAdoptionWithFrozenImagesTailIds(input.entities,input.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),input.entities,input.boardId,images);}

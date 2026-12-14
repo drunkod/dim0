@@ -18,23 +18,32 @@ const originals=[
   ["image/png",Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAWJVMogAAAAASUVORK5CYII=","base64")],
   ["image/jpeg",Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==","base64")],
 ];
-function mixed(){
+/** Freeze two distinct image sidecars, either at root or across both folder levels. */
+function mixed(nested){
   const f=fixture();
   const images=originals.map(([mime,bytes])=>{
     const sha256=createHash("sha256").update(bytes).digest("hex");
     return {entityId:uid(),mime,base64:bytes.toString("base64"),sha256,assetId:canvasAssetId(f.boardId,sha256)};
   }).sort((a,b)=>a.entityId.localeCompare(b.entityId));
   const rows=images.map(image=>({kind:"node",payload:{id:image.entityId,graphUid:f.boardId,type:"note",version:7,style:{type:"image",groupIds:[]},label:{markdown:"Root image"},properties:{imageUrl:{type:"image",image:{url:"/patchboard-private/api/assets?board_id="+f.boardId+"&asset_id="+image.assetId}},nodePosition:{type:"position",position:{x:10,y:15}}}}}));
+  if(nested){
+    rows[0].payload.parentId=f.folder;
+    rows[1].payload.parentId=f.outer;
+  }
   const initial={...f.initial,entities:[...f.entities,...rows],images};
   const previous=initial.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}}));
   const command={...f.command,initial,previous,entities:[...f.desired,...rows]};
   return {...f,initial,previous,command,images,rows};
 }
-test("D112 frozen root PNG/JPEG and nested linked graph: atomic adoption, exact tail, verification, restart",async()=>{
+test("D112 frozen root PNG/JPEG and nested linked graph: atomic adoption, exact tail, verification, restart",()=>verifyMixed(false));
+test("D112 frozen folder PNG/JPEG: exact parents, atomic rejection, tail, replay and restart",()=>verifyMixed(true));
+
+/** Exercise the same receipt and byte invariants for both image placements. */
+async function verifyMixed(nested){
   const path=await mkdtemp(join(tmpdir(),"d112-mixed-"));
   const open=()=>createJazz({app,permissions,store:sqlite({path}),authenticate:()=>null}).ready();
   let server=await open();
-  const {boardId,actorId,initial,command,images,leaf,middle,root,folder,outer,secondLink,third}=mixed();
+  const {boardId,actorId,initial,command,images,leaf,middle,root,folder,outer,secondLink,third}=mixed(nested);
   const viewer=uid(),outsider=uid();
   const db=()=>server.db;
   const current=()=>listCanvasEntities(db(),boardId,actorId);
@@ -47,10 +56,14 @@ test("D112 frozen root PNG/JPEG and nested linked graph: atomic adoption, exact 
   };
   try{
     // Reject malformed initial input before publishing even the board row.
+    const withParent=parentId=>({...initial,entities:initial.entities.map(row=>
+      row.payload.id===images[0].entityId?{...row,payload:{...row.payload,parentId}}:row)});
+    const alias=folder.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,"$1-$2-$3-$4-$5");
     for(const invalid of [
       {...initial,images:images.map((image,i)=>i===0?{...image,sha256:"0".repeat(64)}:image)},
       {...initial,entities:initial.entities.map(row=>row.payload.id===middle?{...row,payload:{...row.payload,target:images[0].entityId}}:row)},
-      {...initial,entities:initial.entities.map(row=>row.payload.id===images[0].entityId?{...row,payload:{...row.payload,parentId:folder}}:row)},
+      withParent(leaf),withParent(alias),withParent(uid()),
+      ...(nested?[{...initial,entities:initial.entities.filter(row=>row.kind!=="link")}]:[]),
     ]){
       await assert.rejects(()=>adoptCapturedBoard(db(),invalid),CanvasInvalid);
       assert.equal(await db().one(app.boards.where({id:boardId})),null);
@@ -59,11 +72,16 @@ test("D112 frozen root PNG/JPEG and nested linked graph: atomic adoption, exact 
     const receipt=await adoptCapturedBoard(db(),initial);
     assert.deepEqual(receipt,{boardId,adopted:true,replayed:false,capturedSeq:4,entityCount:9});
     const before=await current();assert.equal(before.length,9);assert.ok(before.every(row=>row.version===1));
+    assert.equal(before.find(row=>row.id===images[0].entityId).payload.parentId,nested?folder:undefined);
+    assert.equal(before.find(row=>row.id===images[1].entityId).payload.parentId,nested?outer:undefined);
     await assertBytes(actorId);
     for(const image of images)await assert.rejects(()=>readCanvasAsset(db(),boardId,outsider,image.assetId),CanvasPermissionDenied);
     assert.deepEqual(await verifyAdoptedDocumentCapture(db(),initial),{boardId,verified:true,documentCount:0});
     const frozen=await proof();
     await assert.rejects(()=>reconcileBoardAdoptionTail(db(),{...command,entities:command.entities.map(row=>row.payload.id===images[0].entityId?{...row,payload:{...row.payload,label:{markdown:"Changed frozen image"}}}:row)}),CanvasInvalid);
+    const moved=command.entities.map(row=>row.payload.id===images[0].entityId?
+      {...row,payload:{...row.payload,parentId:nested?outer:folder}}:row);
+    await assert.rejects(()=>reconcileBoardAdoptionTail(db(),{...command,entities:moved}),CanvasInvalid);
     assert.deepEqual(await proof(),frozen);
     const ack=await reconcileBoardAdoptionTail(db(),command);
     const fence={capturedSeq:ack.capturedSeq,snapshotHash:ack.snapshotHash};
@@ -97,4 +115,4 @@ test("D112 frozen root PNG/JPEG and nested linked graph: atomic adoption, exact 
     await assert.rejects(()=>verifyAdoptedDocumentCapture(db(),initial,fence),CanvasConflict);
     assert.deepEqual(await proof(),corrupted);
   }finally{await server.close();await rm(path,{recursive:true,force:true});}
-});
+}
