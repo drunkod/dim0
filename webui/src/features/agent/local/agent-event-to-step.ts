@@ -208,7 +208,7 @@ export const stepsFromEvents = (events: AgentEvent[], boardId: string): Reasonin
           open.state = "failed"
         } else {
           open.output = toOutput(ev.toolName, open.arguments?.input, ev.result, boardId)
-          open.state = "completed"
+          open.state = ev.toolName === "code_interpreter" && field(ev.result, "ok") === false ? "failed" : "completed"
         }
         openByTool.delete(ev.toolName)
       }
