@@ -163,7 +163,9 @@ describe("Wave108 Jazz-only board conversation authority",()=>{
       const accountId = await actor
       if (expected !== null && expected !== accountId)
         return Response.json({ error: "ACCOUNT_CHANGED" }, { status: 403 })
-      const { id } = JSON.parse(String(init?.body)) as { id: string }
+      const jsonBody = init?.body
+      if (typeof jsonBody !== "string") throw new Error("Expected a JSON request body")
+      const { id } = JSON.parse(jsonBody) as { id: string }
       saved.push(id)
       return Response.json({ id }, { status: 201 })
     })
@@ -180,7 +182,9 @@ describe("Wave108 Jazz-only board conversation authority",()=>{
     expect(url).toBe("/patchboard-private/api/canvas/write-note")
     expect(init?.method).toBe("POST")
     expect.soft(new Headers(init?.headers).get("X-Expected-Account-Id")).toBe(scope.accountId)
-    const body = JSON.parse(String(init?.body)) as { id: string }
+    const jsonBody = init?.body
+    if (typeof jsonBody !== "string") throw new Error("Expected a JSON request body")
+    const body = JSON.parse(jsonBody) as { id: string }
     expect(body).toEqual({ board_id: scope.boardId, id: expect.any(String), parent_id: rootId,
       note_type: "sheet", title: "Saved answer", markdown, x: 0, y: 0 })
     expect(saved).toEqual(session === "same" ? [body.id] : [])
