@@ -1,3 +1,4 @@
+import { localBoardCardAction } from "./local-board-card-actions.mjs";
 import assert from "node:assert/strict";
 import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
@@ -32,7 +33,7 @@ export async function wave132LinkedBoardAdoptionProof({owner,viewer,origin,api,a
   const promote=async resume=>{
     await expect(page).toHaveURL(dir,opt);
     await expect(card()).toBeVisible(opt);await card().hover();
-    const button=card().getByRole("button",{name:resume?"Resume sync":"Enable sync",exact:true});
+    const button=localBoardCardAction(card(),resume?"Resume sync":"Enable sync");
     await expect(button).toBeVisible(opt);await button.click();
   };
   const typeBody=async(p,body)=>{

@@ -1,3 +1,4 @@
+import { localBoardCardAction } from "./local-board-card-actions.mjs";
 import assert from "node:assert/strict";
 import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
@@ -101,7 +102,7 @@ export async function wave124FolderPdfTextProof({owner,viewer,origin,api,authori
     assert.equal(await req.headerValue("x-provider-key"),null);
     return Promise.race([response.json(),new Promise((_,reject)=>{const timer=setTimeout(()=>reject(Error("PDF response timed out")),15000);timer.unref()})]);
   };
-  const promote=async()=>{await card().hover();await card().getByRole("button",{name:/^(Enable|Resume) sync$/}).click()};
+  const promote=async()=>{await card().hover();await localBoardCardAction(card(),/^(Enable|Resume) sync$/).click()};
   try{
     markAction("Wave124 local board creation");
     await navigateStyled(a,dir);await list().getByText("New Board",{exact:true}).click();

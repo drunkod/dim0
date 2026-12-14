@@ -1,3 +1,4 @@
+import { localBoardCardAction } from "./local-board-card-actions.mjs";
 import assert from "node:assert/strict";
 import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
@@ -15,7 +16,7 @@ export async function resumeFolderPdfBody({getPage,restart,dir,boardId,first,fir
     replayResponse=await response.json();assert.deepEqual(replayResponse,{...receipt.body,replayed:true});
     await route.fulfill({response});
   }));
-  const resume=async()=>{await card().hover();await expect(card().getByRole("button",{name:"Resume sync",exact:true})).toBeVisible(opt);await promote()};
+  const resume=async()=>{await card().hover();await expect(localBoardCardAction(card(),"Resume sync")).toBeVisible(opt);await promote()};
   markAction("Wave126 restart after initial acknowledgement loss");
   await restart();await navigateStyled(getPage(),dir);
   const reopened=await readState();assert.equal(reopened.board.kind,"local-only");assert.deepEqual(reopened.sync.jazzAdoption.initial,first);

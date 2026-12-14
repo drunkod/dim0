@@ -1,3 +1,4 @@
+import { localBoardCardAction } from "./local-board-card-actions.mjs";
 import assert from "node:assert/strict";
 import {expect} from "@playwright/test";
 import {navigateStyled} from "./styled-navigation.mjs";
@@ -100,7 +101,7 @@ export async function wave117PagedPdfAdoptionProof({owner,viewer,browser,origin,
     assert.equal(await req.headerValue("x-provider-key"),null);
     return Promise.race([response.json(),new Promise((_,reject)=>{const timer=setTimeout(()=>reject(Error("PDF response timed out")),15000);timer.unref()})]);
   };
-  const promote=async()=>{await card().hover();await card().getByRole("button",{name:/^(Enable|Resume) sync$/}).click()};
+  const promote=async()=>{await card().hover();await localBoardCardAction(card(),/^(Enable|Resume) sync$/).click()};
   try{
     markAction("Wave117 local board creation");
     await navigateStyled(a,dir);await list().getByText("New Board",{exact:true}).click();
@@ -178,7 +179,7 @@ export async function wave117PagedPdfAdoptionProof({owner,viewer,browser,origin,
         verified={status:response.status(),body:await response.json()};await route.fulfill({response});
       }catch(error){routeError=error;await route.abort().catch(()=>{})}
     });
-    await card().hover();await expect(card().getByRole("button",{name:"Resume sync",exact:true})).toBeVisible(opt);
+    await card().hover();await expect(localBoardCardAction(card(),"Resume sync")).toBeVisible(opt);
     await promote();await expect(a).toHaveURL(dir+"/"+boardId,opt);if(routeError)throw routeError;
     assert.deepEqual(replays,[first]);assert.equal(replayResponse.status,200);assert.deepEqual(replayResponse.body,{...receipt.body,replayed:true});
     assert.deepEqual(verifications,[first]);assert.deepEqual(verified,{status:200,body:{boardId,verified:true,documentCount:1,threadId}});
