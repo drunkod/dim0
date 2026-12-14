@@ -71,7 +71,6 @@ async function collect(tx:Reader,boardId:string,actorId:string,rollback:boolean)
     throw new CanvasInvalid("Legacy migration exceeds reviewed snapshot limit");
   const sources=new Map(shapes.map(row=>[row.id,row]));
   const mappings=new Map(ledger.map(row=>[row.id,row]));
-  const ids=[...new Set([...sources.keys(),...mappings.keys()])].sort();
   const entries:Entry[]=[];
   const reserved=new Set<string>();
   const receiptsBySource=new Map<string,string[]>();
@@ -79,7 +78,10 @@ async function collect(tx:Reader,boardId:string,actorId:string,rollback:boolean)
     const list=receiptsBySource.get(receipt.noteId)??[];
     list.push(receipt.id);receiptsBySource.set(receipt.noteId,list);
   }
-  for(const ids of receiptsBySource.values())ids.sort();
+  for(const receiptIds of receiptsBySource.values())receiptIds.sort();
+  // mcpRequests is the legacy create_note table, not a generic canvas
+  // command log. Its noteId can outlive the corresponding source shape.
+  const ids=[...new Set([...sources.keys(),...mappings.keys(),...receiptsBySource.keys()])].sort();
   const linked=new Set<string>();
   for(const entity of canvas){
     if(!entity.payload||typeof entity.payload!=="object"||Array.isArray(entity.payload))continue;
@@ -92,7 +94,7 @@ async function collect(tx:Reader,boardId:string,actorId:string,rollback:boolean)
     const source=sources.get(id),prior=mappings.get(id);
     const sourceHash=source?hash(snapshot(source)):null;
     const receiptIds=receiptsBySource.get(id)??[];
-    const entry:Entry={sourceId:id,canvasId:prior?.canvasId??id,collision:!!prior&&prior.canvasId!==id,sourceHash,receiptIds,status:"create"};
+    const entry:Entry={sourceId:id,canvasId:prior?.canvasId??(source?id:null),collision:!!prior&&prior.canvasId!==id,sourceHash,receiptIds,status:"create"};
     if(prior){
       // The ledger copy carries historical attribution. Checking only the
       // live shape cannot detect damage confined to that archived snapshot.

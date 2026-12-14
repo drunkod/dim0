@@ -145,3 +145,37 @@ test("legacy note reconciliation protects a damaged historical author snapshot f
     assert.deepEqual(await inventory(),before);
   }finally{await server.close();await rm(path,{recursive:true,force:true});}
 });
+
+test("dry plan reports only this board's unattached legacy note receipts without guessing a destination",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"sashai-legacy-receipts-"));
+  const server=await createJazz({app,permissions:privatePermissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  const {db}=server,boardId=randomUUID(),other=randomUUID(),actorId=randomUUID(),noteId=randomUUID();
+  const plan=(mode="plan")=>migrateLegacyCanvasNotes(db,{mode,boardId,actorId});
+  const inventory=()=>Promise.all([app.shapes,app.mcpRequests,app.canvasBatchReceipts,app.canvasEntities,app.legacyCanvasNoteMigrations]
+    .map(async table=>(await db.all(table)).sort((a,b)=>a.id.localeCompare(b.id))));
+  try{
+    // Fixture only. Neither a same-board diagram nor a foreign-board note
+    // receipt is a legacy note on this board, even with matching IDs.
+    for(const id of [boardId,other])
+      await db.insert(app.boards,{title:"Rehearsal",ownerId:actorId},{id}).wait({tier:"global"});
+    const requestId="synthetic-request",textHash="a".repeat(64);
+    await db.insert(app.canvasBatchReceipts,{boardId,actorId,requestId,operation:"answer_diagram",
+      fingerprint:"b".repeat(64),committedEntities:[{id:noteId,version:1}]}).wait({tier:"global"});
+    await db.insert(app.mcpRequests,{boardId:other,requestId,noteId,textHash}).wait({tier:"global"});
+    const empty=await plan(),rollback=await plan("rollback-plan");
+    assert.deepEqual(empty.entries,[]);
+    const receiptIds=[randomUUID(),randomUUID()].sort();
+    for(const [index,id] of [...receiptIds].reverse().entries())
+      await db.insert(app.mcpRequests,{boardId,noteId,requestId:requestId+index,textHash},{id}).wait({tier:"global"});
+    const before=await inventory(),report=await plan();
+    assert.equal(report.sourceCount,0);
+    assert.deepEqual(report.counts,{source_missing:1});
+    assert.deepEqual(report.entries,[{sourceId:noteId,sourceHash:null,canvasId:null,collision:false,receiptIds,status:"source_missing"}]);
+    assert.notEqual(report.planHash,empty.planHash);
+    assert.equal(JSON.stringify(report).includes(requestId),false);
+    assert.equal(JSON.stringify(report).includes(textHash),false);
+    assert.deepEqual(await plan(),report);
+    assert.deepEqual(await plan("rollback-plan"),rollback);
+    assert.deepEqual(await inventory(),before);
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
+});
