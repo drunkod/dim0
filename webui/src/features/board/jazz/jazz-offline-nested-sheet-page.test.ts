@@ -1,3 +1,4 @@
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { afterEach,beforeEach,describe,expect,it,vi } from "vitest"
 import { engineCases } from "@/test/engines"
 import { createLocalStores,getLocalStores } from "@/features/local-stores"
@@ -5,14 +6,15 @@ import type { StorageEngine } from "../persist/local/engine"
 import { IndexedDbEngine } from "../persist/local/indexeddb-engine"
 import type { JazzBoardReplicaRecord,JazzNoteOutboxRecord } from "../persist/local/idb"
 import { currentJazzIdentity } from "./jazz-auth-client"
-import { JazzCanvasApiError,loadJazzCanvas,patchJazzCanvasMarkdown,type JazzCanvasRecord,type JazzCanvasSnapshot } from "./jazz-canvas-api"
+import { JazzCanvasApiError,loadJazzCanvas,formatJazzCanvasEntity,patchJazzCanvasMarkdown,type JazzCanvasRecord,type JazzCanvasSnapshot } from "./jazz-canvas-api"
 import { rememberVerifiedOfflineIdentity,forgetOfflineIdentity } from "./jazz-offline-identity"
 import { JazzOfflineReplica } from "./jazz-offline-replica"
 import { JazzNoteOutbox,validSheetBodyDraft,folderBodyReceiptIds } from "./jazz-note-outbox"
 import { eligibleOfflineSheetMarkdown,offlineSheetAncestry,matchesOfflineSheetAncestry } from "./jazz-offline-sheet-page"
 import { reviewOfflineTextConflict,resolveOfflineTextConflict } from "./jazz-offline-conflicts"
 import { offlineLayer } from "./jazz-offline-access"
-import { saveOfflineTitle,saveOfflinePosition,saveOfflineSize,saveOfflineMarkdown,replayOfflineMarkdown } from "./jazz-offline-markdown"
+import { useDownloadedBoards } from "./use-downloaded-boards"
+import { saveOfflineTitle,saveOfflinePosition,saveOfflineSize,saveOfflineMarkdown,listOfflineMarkdown,replayOfflineMarkdown } from "./jazz-offline-markdown"
 
 vi.mock("./jazz-auth-client",()=>({currentJazzIdentity:vi.fn()}))
 vi.mock("./jazz-canvas-api",async original=>({
@@ -156,6 +158,64 @@ it("nested Sheet cold IndexedDB reopen and one matching receipt",async()=>{
     expect(await new JazzNoteOutbox(engine).list(scope)).toEqual([])
   }finally{forgetOfflineIdentity();engine.close();vi.restoreAllMocks();vi.unstubAllGlobals()}
 })
+
+
+it.each([403, 404])("nested Sheet access ends (%i): cold reader retains only the local draft", async code => {
+  vi.clearAllMocks()
+  const name = "nested-sheet-ended-" + crypto.randomUUID()
+  let engine = await IndexedDbEngine.open(name)
+  try {
+    setup(engine)
+    const record = await prepareNested(engine)
+    const reader = renderHook(() => useDownloadedBoards(scope.boardId))
+    await waitFor(() => expect(reader.result.current?.rows).toEqual([record]))
+    expect(offlineLayer(record, page.id)?.nodes).toEqual([leaf.payload])
+    const saved = structuredClone(await saveOfflineMarkdown(record, scope, leaf.id, body))
+    expect(saved).toMatchObject({
+      ...scope, entityId: leaf.id, state: "pending", expectedVersion: 1,
+      sheetParentId: page.id, sheetAncestry: ancestry, sheetAncestryGuard: true,
+      boundBody: true, patch: { content_markdown: body },
+    })
+    expect(saved.requestId).toBeTruthy()
+
+    // The denial must invalidate the mounted reader, not just future opens.
+    setOnline(true)
+    vi.mocked(loadJazzCanvas).mockRejectedValue(new JazzCanvasApiError(code, "load"))
+    await act(async () => { expect((await replayOfflineMarkdown(scope)).synced).toBe(false) })
+    await waitFor(() => expect(reader.result.current).toMatchObject({ online: true, rows: [], error: false }))
+    expect(await new JazzOfflineReplica(engine).read(scope)).toBeNull()
+    expect(await listOfflineMarkdown(scope)).toEqual([saved])
+    reader.unmount()
+
+    setOnline(false)
+    engine.close()
+    engine = await IndexedDbEngine.open(name)
+    vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(engine))
+    const cold = renderHook(() => useDownloadedBoards(scope.boardId))
+    const directory = renderHook(() => useDownloadedBoards(null))
+    await waitFor(() => expect(cold.result.current).toMatchObject({
+      online: false, rows: [], error: false,
+      identity: { subjectId: scope.subjectId, accountId: scope.accountId },
+    }))
+    await waitFor(() => expect(directory.result.current).toMatchObject({ rows: [], error: false }))
+    expect(await listOfflineMarkdown(scope)).toEqual([saved])
+    expect(loadJazzCanvas).toHaveBeenCalledTimes(1)
+
+    setOnline(true)
+    expect((await replayOfflineMarkdown(scope)).synced).toBe(false)
+    expect(loadJazzCanvas).toHaveBeenCalledTimes(2)
+    expect(await new JazzNoteOutbox(engine).list(scope)).toEqual([saved])
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+    expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
+  } finally {
+    cleanup()
+    forgetOfflineIdentity()
+    engine.close()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
 
 it("Wave126 pending nested request retries original unguarded bytes; new guard denial never enables Apply",async()=>{
   vi.clearAllMocks();const name="wave127-wire-"+crypto.randomUUID();const engine=await IndexedDbEngine.open(name)
