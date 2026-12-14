@@ -1,6 +1,7 @@
 import {act} from "react"
 import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react"
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest"
+import {readScopedJazzThread} from "./jazz-assistant-thread-api"
 import {JazzBoardAssistant} from "./jazz-board-assistant"
 import {JazzObservationModeSelector} from "./jazz-observation-mode-selector"
 import {applyAccountLocale,clearAccountLocale,localeSessionEpoch} from "@/i18n"
@@ -14,7 +15,7 @@ const fixtures=vi.hoisted(()=>({
   history:[{id:"old-user",role:"user",chatUid:"fixture",createdAt:"2026-12-05T00:00:00Z",content:{markdown:"Earlier question"},properties:{}},
     {id:"old-answer",role:"assistant",chatUid:"fixture",createdAt:"2026-12-05T00:00:01Z",content:{markdown:"Earlier answer"},properties:{}}],
   store:{subscribe:()=>()=>{},getSelection:()=>[]},
-  caps:{auto:false,models:[]},navigate:vi.fn(),
+  caps:{auto:false,models:[]},navigate:vi.fn(),fullChat:false,
 }))
 vi.mock("./portable-mac-demo",async orig=>({...await orig<typeof import("./portable-mac-demo")>(),portableDemoBoard:vi.fn(()=>false)}))
 vi.mock("@/features/board/harness/store/board-app-store",async()=>{
@@ -28,7 +29,7 @@ vi.mock("@/features/board/harness/store/board-app-store",async()=>{
 })
 vi.mock("@/features/board/harness/canvas-store-ref",()=>({getCanvasStoreRef:()=>fixtures.store}))
 vi.mock("@/features/board/jazz/jazz-auth-client",()=>({currentJazzIdentity:vi.fn(async()=>fixtures.identity)}))
-vi.mock("@tanstack/react-router",async orig=>({...await orig<typeof import("@tanstack/react-router")>(),useNavigate:()=>fixtures.navigate,useRouterState:({select}:{select:(state:{location:{pathname:string;searchStr:string}})=>unknown})=>select({location:{pathname:"/boards/"+fixtures.boardId,searchStr:""}})}))
+vi.mock("@tanstack/react-router",async orig=>({...await orig<typeof import("@tanstack/react-router")>(),useNavigate:()=>fixtures.navigate,useRouterState:({select}:{select:(state:{location:{pathname:string;searchStr:string}})=>unknown})=>select({location:{pathname:"/boards/"+fixtures.boardId+(fixtures.fullChat?"/chats/"+fixtures.threadId:""),searchStr:""}})}))
 vi.mock("@/features/local-stores",()=>({getLocalStores:vi.fn()}))
 vi.mock("./jazz-assistant-thread-api",async orig=>{
   const thread=()=>({threadId:fixtures.threadId,scopeKey:fixtures.boardId,label:"Existing conversation",version:2,nextOrder:2,createdAtEpochMs:1,updatedAtEpochMs:2,deleted:false})
@@ -59,7 +60,20 @@ const openDrawer=()=>act(()=>useBoardAppStore.getState().setChatSheetOpen(true))
 const ready=()=>waitFor(()=>expect(ask().disabled).toBe(false))
 describe("board assistant M0 observation experiment",()=>{
   beforeEach(()=>{vi.clearAllMocks();clearAccountLocale();useBoardAppStore.getState().setChatSheetOpen(false)})
-  afterEach(()=>{cleanup();vi.unstubAllEnvs();clearAccountLocale();fixtures.model.managedModel=undefined;vi.mocked(portableDemoBoard).mockReturnValue(false)})
+  afterEach(()=>{fixtures.fullChat=false;cleanup();vi.unstubAllEnvs();clearAccountLocale();fixtures.model.managedModel=undefined;vi.mocked(portableDemoBoard).mockReturnValue(false)})
+  it("stops showing loading when a listed full-page conversation can no longer be read",async()=>{
+    fixtures.fullChat=true
+    vi.mocked(readScopedJazzThread).mockRejectedValueOnce(new Error("Assistant threads request failed (403)"))
+    render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
+    expect(screen.getByText("Loading…")).toBeTruthy()
+    expect(await screen.findByText("Conversation unavailable")).toBeTruthy()
+    expect(screen.queryByText("Earlier answer")).toBeNull()
+    expect(screen.queryByRole("textbox")).toBeNull()
+    expect(readScopedJazzThread).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole("button",{name:"Back to board"}))
+    expect(fixtures.navigate).toHaveBeenCalledWith(expect.objectContaining({to:"/boards/$id",params:{id:fixtures.boardId}}))
+    expect(resolveJazzModel).not.toHaveBeenCalled()
+  })
   it("explains an unavailable managed route on the island and in the drawer without asking for a second key",async()=>{
     fixtures.model.managedModel="auto"
     render(<JazzBoardAssistant boardId={fixtures.boardId}/>)
