@@ -11,7 +11,7 @@ import { formatJazzCanvasEntity,loadJazzCanvas,patchJazzCanvasMarkdown,type Jazz
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { forgetOfflineIdentity, rememberVerifiedOfflineIdentity } from "./jazz-offline-identity"
 import { JazzNoteOutbox } from "./jazz-note-outbox"
-import { JazzOfflineReplica } from "./jazz-offline-replica"
+import { JazzOfflineReplica, offlineReplicaAccessLostEvent } from "./jazz-offline-replica"
 
 vi.mock("@/features/local-stores",async original=>({
   ...(await original<typeof import("@/features/local-stores")>()),getLocalStores:vi.fn(),
@@ -190,4 +190,71 @@ it("preserves offline reader drafts and reports success only after the geometry 
   expect(canonical.entities.filter(e=>e.id===a.id||e.id===b.id).map(e=>[e.id,e.version])).toEqual([[a.id,2],[b.id,2]])
   expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
   expect((await replica.read(scope))?.snapshot).toEqual(snapshot)
+})
+
+
+it("discards a late offline focus read after access loss, including after reopening IndexedDB", async () => {
+  vi.clearAllMocks()
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+  vi.stubGlobal("fetch", vi.fn(async () => { throw Error("Unexpected network request") }))
+  const name = "offline-focus-loss-" + crypto.randomUUID()
+  db = await IndexedDbEngine.open(name)
+  vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(db))
+  rememberVerifiedOfflineIdentity(scope)
+  const replica = new JazzOfflineReplica(db)
+  const enqueue = vi.spyOn(JazzNoteOutbox.prototype, "enqueue")
+  await replica.save(scope, "Focus fixture", snapshot)
+  const reader = mountReader()
+  fireEvent.click(await screen.findByRole("button", { name: "Open note Move note" }))
+  fireEvent.click(await screen.findByRole("button", { name: "Edit offline Markdown" }))
+  const draft = screen.getByRole("textbox", { name: "Offline Markdown draft" }) as HTMLTextAreaElement
+  fireEvent.change(draft, { target: { value: "Not saved" } })
+
+  // Capture the actual local row before removal. Delay only the return, not the read.
+  const read = JazzOfflineReplica.prototype.read
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  let captured = false
+  const focusRead = vi.spyOn(JazzOfflineReplica.prototype, "read").mockImplementationOnce(async function (
+    this: JazzOfflineReplica, ...args
+  ) {
+    const row = await read.apply(this, args)
+    captured = row?.boardId === scope.boardId
+    await gate
+    return row
+  })
+  const unavailable = "This board is not available offline."
+  try {
+    await act(async () => { window.dispatchEvent(new Event("focus")) })
+    await waitFor(() => expect(captured).toBe(true))
+    expect(draft.isConnected).toBe(true)
+    expect(draft.value).toBe("Not saved")
+    // Same identity, route and network: only the scoped revocation invalidates the old read.
+    await replica.remove(scope)
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent(offlineReplicaAccessLostEvent, { detail: scope }))
+    })
+    expect(draft.isConnected).toBe(false)
+    await screen.findByText(unavailable)
+  } finally {
+    release()
+  }
+  await act(async () => { expect(await focusRead.mock.results[0]?.value).toMatchObject({ snapshot }) })
+  focusRead.mockRestore()
+  expect(screen.getByText(unavailable)).toBeTruthy()
+  expect(screen.queryByText("Geometry folder")).toBeNull()
+  expect(await new JazzNoteOutbox(db).list(scope)).toEqual([])
+
+  reader.unmount()
+  db.close()
+  db = await IndexedDbEngine.open(name)
+  vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(db))
+  mountReader()
+  await screen.findByText(unavailable)
+  expect(await new JazzOfflineReplica(db).read(scope)).toBeNull()
+  expect(await new JazzNoteOutbox(db).list(scope)).toEqual([])
+  expect(enqueue).not.toHaveBeenCalled()
+  expect(loadJazzCanvas).not.toHaveBeenCalled()
+  expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
+  expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
 })
