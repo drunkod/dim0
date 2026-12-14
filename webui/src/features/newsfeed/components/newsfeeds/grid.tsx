@@ -21,11 +21,19 @@ export function NewsfeedGrid({ annotations, viewMode = "grid" }: { annotations: 
   )
 
   const sortedAnnotations = useMemo(() => {
-    return [...annotations].sort((a, b) => {
-      if (!a.publishedAt) return 1
-      if (!b.publishedAt) return -1
-      return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+    // Keep undated sources in feed order after dated ones. Never render an
+    // invalid date or change the saved annotation when preparing the preview.
+    const previews = annotations.map(annotation => {
+      const time = Date.parse(annotation.publishedAt ?? "")
+      return Number.isFinite(time)
+        ? { annotation, time }
+        : { annotation: { ...annotation, publishedAt: undefined }, time: null }
     })
+    return previews.sort((a, b) => {
+      if (a.time === null) return b.time === null ? 0 : 1
+      if (b.time === null) return -1
+      return b.time - a.time
+    }).map(preview => preview.annotation)
   }, [annotations])
 
   return (
