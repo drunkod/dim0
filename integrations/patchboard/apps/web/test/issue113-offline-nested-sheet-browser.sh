@@ -19,7 +19,10 @@
 # To run only the post-save crash window, append "crash" to the command.
 # This sends SIGKILL only to the fixture's own Chromium child after the
 # reader shows Pending sync and a separate IndexedDB read sees that draft.
-# Results: expect two PASS lines by default, one in crash mode. All stores/profiles are disposable. The script
+# "crash-ack" targets the separate mixed outbox window: text committed on the
+# server, response held, position still pending. Confirms both receipts after
+# reopening Jazz/SQLite. Only the dedicated author Chromium child is killed.
+# Results: expect two PASS lines by default, one in either crash mode. The script
 # prints the private trial directory. Keep only the redacted transport.json and
 # synthetic screenshots for review; do not share db/ or browser profiles.
 # The parent move is a supported root-Sheet-to-folder move. The delete case
@@ -29,8 +32,8 @@ set -euo pipefail
 umask 077
 if [[ $# == 0 ]]; then
   set -- delete move
-elif [[ $# != 1 || $1 != crash ]]; then
-  echo "Usage: $0 [crash]" >&2; exit 2
+elif [[ $# != 1 || ( $1 != crash && $1 != crash-ack ) ]]; then
+  echo "Usage: $0 [crash|crash-ack]" >&2; exit 2
 fi
 : "${CHROMIUM:?Point CHROMIUM to a dedicated installed Chromium executable}"
 cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
@@ -50,6 +53,9 @@ env -i HOME="$scratch" PATH="$PATH" LANG=C.UTF-8 CHROMIUM="$CHROMIUM" bash -s --
 set -eu
 export CI=1 VITE_DIM0_JAZZ_CANVAS=1 VITE_DIM0_QA_NATIVE_SAVED_VIEW=0 VITE_DIM0_QA_NATIVE_CATALOG_READONLY=0 VITE_DIM0_PERSISTENT_TEXT_CATALOG=1 VITE_DIM0_PERSISTENT_FILTERED_SHARING=0 VITE_DIM0_PERSISTENT_NATIVE_ROW_EDITING=0 DIM0_JAZZ_PUBLIC_HOST=localhost
 export PATCHBOARD_PRIVATE_PORT=20913 PATCHBOARD_PRIVATE_ROOT=$HOME/db PATCHBOARD_PRIVATE_ORIGIN=http://localhost:20914 PATCHBOARD_PRIVATE_DEV=1 PATCHBOARD_PRIVATE_DIM0_ONLY=1 PATCHBOARD_QA_TYPED_RECORD=0 PATCHBOARD_PERSISTENT_TEXT_CATALOG=0 PATCHBOARD_PERSISTENT_FILTERED_SHARING=0 PATCHBOARD_PERSISTENT_MCP_TABLE_CREATE=0 PATCHBOARD_PERSISTENT_NATIVE_ROW_EDITING=0 PATCHBOARD_ACC051_INFLIGHT_QA=0 BETTER_AUTH_TELEMETRY=0 DO_NOT_TRACK=1
+if [[ $1 == crash-ack ]]; then
+  export NODE_OPTIONS='--max-old-space-size=320 --max-semi-space-size=6' GOMAXPROCS=2 RAYON_NUM_THREADS=2
+fi
 # Refuse to reuse any service already running on either port.
 node --input-type=module -e 'import {createServer} from "node:net"; for(const port of [20913,20914]){const server=createServer();server.listen(port,"127.0.0.1",()=>server.close())}'
 ( cd integrations/patchboard/apps/server; node node_modules/auth/dist/index.mjs migrate --config ./src/private-auth/auth.ts --yes > "$HOME/migration.log" 2>&1 )
@@ -70,10 +76,19 @@ done
 ready
 kill -0 "$back"; kill -0 "$front"
 grep -q PRIVATE_AUTH_READY "$HOME/server.log"
-cd webui
+# Load the same pinned Playwright as the Wave92 helper for this mode.
+if [[ $1 == crash-ack ]]; then
+  for asset in sw.js $(sed -n 's|.*type="module".*src="/\(assets/index-[^"]*\.js\)".*|\1|p' webui/dist/index.html); do
+    curl --noproxy '*' --max-time 10 -fsS "http://127.0.0.1:20914/$asset" | cmp - "webui/dist/$asset"
+    sha256sum "webui/dist/$asset"
+  done
+  cd integrations/patchboard/apps/web
+else
+  cd webui
+fi
 node --input-type=module - "$@" <<'TEST_113'
 // DIM0 #113: Chromium persistent profiles + actual PWA, Jazz/SQLite and WebAuthn.
-import { chromium, expect } from '@playwright/test';
+import { chromium, expect, request } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -98,7 +113,7 @@ async function checked(page,path,body,status=200){
 async function start(name,offline=false){
   const ctx=await chromium.launchPersistentContext(join(root,name),{
     headless:true,executablePath:process.env.CHROMIUM,serviceWorkers:'allow',locale:'en-US',
-    viewport:{width:1440,height:900},args:['--disable-background-networking','--disable-dev-shm-usage','--no-default-browser-check','--disable-gpu','--host-resolver-rules=MAP localhost 127.0.0.1, MAP * ~NOTFOUND']
+    viewport:{width:1440,height:900},args:[...(name.endsWith('crash-ack')?['--renderer-process-limit=1','--js-flags=--optimize-for-size']:[]),'--disable-background-networking','--disable-dev-shm-usage','--no-default-browser-check','--disable-gpu','--host-resolver-rules=MAP localhost 127.0.0.1, MAP * ~NOTFOUND']
   });
   contexts.add(ctx);
   if(offline)await ctx.setOffline(true);
@@ -106,7 +121,7 @@ async function start(name,offline=false){
     const url=new URL(route.request().url());
     return url.origin===origin||['data:','blob:'].includes(url.protocol)?route.continue():route.abort();
   });
-  const page=await ctx.newPage(); lastPage=page;
+  const page=(name.endsWith('crash-ack')&&ctx.pages()[0])||await ctx.newPage(); lastPage=page;
   page.setDefaultTimeout(15000);
   const cdp=await ctx.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
@@ -130,8 +145,8 @@ async function start(name,offline=false){
 }
 async function close(x){await x.ctx.close(); contexts.delete(x.ctx)}
 /** Kill only our direct Chromium child, never a renderer or a shared browser. */
-async function crashAuthor({ctx,name}){
-  assert.equal(name,'author-crash');
+async function crashAuthor({ctx,name},beforeKill){
+  assert.ok(name==='author-crash'||name==='author-crash-ack');
   const browser=ctx.browser();
   const cdp=await browser.newBrowserCDPSession();
   const {processInfo}=await cdp.send('SystemInfo.getProcessInfo');
@@ -142,6 +157,7 @@ async function crashAuthor({ctx,name}){
   assert.ok(args.includes('--user-data-dir='+join(root,name)));
   const status=await readFile(proc+'/status','utf8');
   assert.equal(Number(status.match(/^PPid:\s+(\d+)/m)?.[1]),process.pid);
+  beforeKill?.();
   assert.equal(process.kill(pid,'SIGKILL'),true);
   await expect.poll(()=>browser.isConnected(),opt).toBe(false);
   await expect.poll(async()=>readFile(proc+'/status','utf8').then(()=>false,err=>{
@@ -164,10 +180,25 @@ async function signup(name){
   assert.equal(x.me.signedIn,true);
   return x;
 }
+/** Keep the independent Viewer online in an isolated HTTP session, not the author's process. */
+async function viewerSession(){
+  const viewer=await signup('viewer-crash-ack');
+  const http=await request.newContext({baseURL:origin,extraHTTPHeaders:{origin},
+    storageState:{cookies:await viewer.ctx.cookies(origin),origins:[]}});
+  await close(viewer);
+  const read=async(path,body)=>{
+    const r=await http.fetch('/patchboard-private/api/'+path,{maxRedirects:0,
+      ...(body===undefined?{}:{method:'POST',data:body})});
+    return {status:r.status(),body:await r.json()};
+  };
+  assert.deepEqual(await read('me'),{status:200,body:viewer.me});
+  return {me:viewer.me,read,dispose:()=>http.dispose()};
+}
 async function run(mode){
+  const viewer=mode==='crash-ack'?await viewerSession():null;
   let owner=await signup('author-'+mode);
   const me=owner.me;
-  const peer=await signup('editor-'+mode);
+  const peer=viewer??await signup('editor-'+mode);
   assert.notEqual(me.id,peer.me.id); assert.notEqual(me.accountId,peer.me.accountId);
   log(mode+' create board in native UI');
   const boardTitle='Incident 113 '+mode;
@@ -177,8 +208,44 @@ async function run(mode){
   await p.getByRole('button',{name:'Create board',exact:true}).click();
   const response=await created;assert.equal(response.status(),201);
   const board=(await response.json()).board_id;
-  await p.goto(origin+'/boards/'+board);
+  if(mode==='crash-ack')await expect(p).toHaveURL(origin+'/boards/'+board,opt);
+  else await p.goto(origin+'/boards/'+board);
   await expect(p.getByRole('button',{name:'Share this board'})).toBeVisible(opt);
+  if(mode==='crash-ack'){
+    const {offlineMixedSequenceProof}=await import('./test/helpers/wave92-mixed-sequence-proof.mjs');
+    const invite=await checked(p,'invite',{board_id:board,role:'viewer'},201);
+    const token=new URL(invite.invite_url).searchParams.get('invite');assert.ok(token);
+    const joined=await viewer.read('join',{board_id:board,token});assert.equal(joined.status,200);
+    let mark;
+    log('crash-ack save title/body then position in offline reader');
+    const proof=await offlineMixedSequenceProof({
+      owner:{page:p,identity:me},board,boardTitle,origin,evidence:root,order:'text-first',
+      api:(target,...args)=>target===viewer?viewer.read(...args):api(target,...args),
+      crash:{observer:viewer,kill:check=>{
+        log('crash-ack Viewer sees revision 2; ACK held, both rows pending');
+        return crashAuthor(owner,check);
+      }},
+      restartOwner:async beforeEdits=>{
+        if(beforeEdits){await close(owner);mark=transport.length}
+        else assert.ok(!contexts.has(owner.ctx),'Author was not killed');
+        owner=await start(owner.name);
+        return owner.page;
+      }
+    });
+    await close(owner);
+    await viewer.dispose();
+    const writes=transport.slice(mark).filter(r=>r.method!=='GET'&&r.route!=='canvas/presence');
+    assert.deepEqual(writes.map(r=>[r.name,r.method,r.route]),
+      ['patch','patch','format'].map(kind=>[owner.name,'POST','canvas/'+kind]));
+    assert.deepEqual(errors,[]);
+    const {noteId,rows,receipts,headBytes,final}=proof;
+    const hash=bytes=>createHash('sha256').update(bytes).digest('hex').slice(0,12);
+    console.log('crash-ack request hashes',rows.map(r=>hash(r.requestId)),'head bytes',hash(headBytes));
+    await writeFile(join(root,'expected.json'),JSON.stringify({
+      boardId:board,actorId:me.accountId,noteId,requests:rows.map(r=>r.requestId),receipts,final
+    }));
+    return;
+  }
   log(mode+' create tree and join remote editor');
   const parent=randomUUID(),mid=randomUUID(),leaf=randomUUID(),folder=randomUUID();
   const rootTitle='Downloaded Sheet',midTitle='Subpage',leafTitle='Nested leaf';
@@ -373,4 +440,44 @@ try{
   await Promise.all([...contexts].map(c=>c.close().catch(()=>{})));
 }
 TEST_113
+if [[ $1 == crash-ack ]]; then
+  # Prove receipt cardinality from disk, not just HTTP responses.
+  kill "$back" "$front"
+  trap - EXIT
+  wait "$back"
+  wait "$front" || true
+  grep -q PRIVATE_AUTH_STOPPED "$HOME/server.log"
+  cd ../server
+  node --import tsx --input-type=module - <<'CHECK_RECEIPTS'
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {join,resolve} from 'node:path';
+import {createJazz,sqlite} from 'jazz-tools/backend';
+import {app} from '@patchboard/jazz-schema';
+import permissions from '@patchboard/jazz-schema/private.permissions.json' with {type:'json'};
+const {boardId,actorId,noteId,requests,receipts,final}=JSON.parse(await readFile(join(process.env.HOME,'expected.json'),'utf8'));
+process.env.JAZZ_APP_DIR=resolve('../../packages/jazz-schema');
+const store=sqlite({path:join(process.env.PATCHBOARD_PRIVATE_ROOT,'jazz')});
+const jazz=await createJazz({app,permissions,store,authenticate:()=>null}).ready();
+try{
+  const single=async table=>{
+    const rows=await jazz.db.all(table.where({boardId}));
+    assert.equal(rows.length,1);return rows[0];
+  };
+  const head=await single(app.canvasPatchReceipts),event=await single(app.canvasPatchEvents);
+  const move=await single(app.canvasBatchReceipts),entity=await single(app.canvasEntities);
+  for(const [i,row] of [head,move].entries()){
+    assert.equal(row.id,receipts[i].receiptId);assert.equal(row.actorId,actorId);assert.equal(row.requestId,requests[i]);
+  }
+  assert.equal(head.entityId,noteId);assert.equal(head.previousVersion,1);assert.equal(head.committedVersion,2);
+  assert.deepEqual(head.committedPayload,receipts[0].payload);
+  assert.equal(event.id,receipts[0].eventId);assert.equal(event.receiptId,head.id);
+  assert.equal(move.operation,'format');assert.deepEqual(move.committedEntities,receipts[1].entities);
+  assert.equal(entity.id,noteId);assert.equal(entity.version,3);assert.equal(entity.updatedBy,actorId);
+  assert.deepEqual(entity.payload,final.payload);
+  console.log('PASS',JSON.stringify({mode:'crash-ack',exit:'SIGKILL',versions:[1,2,3],posts:3,
+    replayed:[false,true,false],durableReceipts:2,drafts:0}));
+}finally{await jazz.close()}
+CHECK_RECEIPTS
+fi
 RUN_FIXTURE
