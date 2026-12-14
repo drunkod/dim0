@@ -703,6 +703,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     try{
       await verify()
       const result=await runJazzAnswerTransform({kind,answer,boardId,rootId:scope.rootId,store,verify,
+        expectedAccountId:kind==="Notify"?conversation.accountId:undefined,
         pendingKey,retargetRequestId:confirmation?.requestId,
         llm:kind==="Notify"||retry?undefined:resolveJazzModel(modelSettings,{scope:conversation,capabilities:managedCaps,verify}) ?? undefined,
         onCreated:id=>created.push(id)})
