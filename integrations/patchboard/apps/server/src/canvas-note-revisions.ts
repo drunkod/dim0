@@ -1,3 +1,4 @@
+import {retireHistoricalImports} from "./historical-note-revision-retention.ts";
 import { createHash } from "node:crypto";
 import {PersistedWriteRejectedError,WriteWaitTimeoutError,type Db} from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
@@ -161,6 +162,7 @@ async function groupedDeletionPeers(tx:RevisionTx,entity:CanvasEntity):Promise<R
 }
 
 async function clearHistory(tx:RevisionTx,boardId:string,entityId:string){
+  await retireHistoricalImports(tx,{boardId,entityId},"cleared");
   for(const row of await tx.all(app.canvasNoteRevisions.where({boardId,entityId})))tx.delete(app.canvasNoteRevisions,row.id);
 }
 /** Direct insertion paths must not reuse a retired note identity. */
@@ -204,6 +206,7 @@ export async function recordNoteRevision(
   const sequence=head?.nextSequence??1;
   if(supported&&compatible){
     if(groupedPeers||emptyFolder)await clearHistory(tx,entity.boardId,entityId);
+    else if(deleted)await retireHistoricalImports(tx,{boardId:entity.boardId,entityId},"deleted");
     const snapshot=linked?{kind:"links" in linked?"linked-deletion-v2":"linked-deletion-v1",payload:entity.payload,...linked}:
       groupedPeers?{kind:"grouped-deletion-v1",payload:entity.payload,peers:groupedPeers}:
       childNote&&parent?{kind:"folder-child-deletion-v1",payload:entity.payload,parentGeneration}:
@@ -212,8 +215,13 @@ export async function recordNoteRevision(
     tx.insert(app.canvasNoteRevisions,{boardId:entity.boardId,entityId,sequence,snapshotVersion:entity.version,
       snapshot,previousWriter:entity.updatedBy,savedBy:actorId,consumed:false},
       {id:uuidFromHash("dim0:note-revision:v1",entity.boardId,entityId,String(sequence))});
+    const expired=new Set<string>();
     for(const row of await tx.all(app.canvasNoteRevisions.where({boardId:entity.boardId,entityId})))
-      if(row.sequence<=sequence-HISTORY_LIMIT)tx.delete(app.canvasNoteRevisions,row.id);
+      if(row.sequence<=sequence-HISTORY_LIMIT){
+        tx.delete(app.canvasNoteRevisions,row.id);
+        expired.add(row.id);
+      }
+    if(!deleted&&expired.size)await retireHistoricalImports(tx,{boardId:entity.boardId,entityId},expired);
   }else if(head)await clearHistory(tx,entity.boardId,entityId);
   // A folder may have become ineligible for a retained deletion since a
   // child was removed. Its private generation must still fence ID reuse.

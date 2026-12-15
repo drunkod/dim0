@@ -1,0 +1,21 @@
+{
+  "format": "dim0.legacy-note-revisions.v1",
+  "graphId": "11111111-1111-4111-8111-111111111111",
+  "noteId": "22222222-2222-4222-8222-222222222222",
+  "revisions": [
+    {
+      "id": "0000000000000000000000000000000b",
+      "userUid": "legacy-writer-1",
+      "createdAt": "2026-01-02T03:04:05.123456Z",
+      "snapshotHash": "4c87271bf4b96776c3e475e7f8ad38d50ba8d259b7e0fe80d5f15e24b16f3bbc",
+      "snapshotJson": "{\"content\":{\"markdown\":\"First note\",\"searchable\":true},\"created_at\":\"2026-01-01T10:00:00.000000\",\"graph_uid\":\"11111111-1111-4111-8111-111111111111\",\"id\":\"22222222-2222-4222-8222-222222222222\",\"properties\":{\"emoji\":{\"icon\":{\"emoji\":\"\",\"type\":\"emoji\"},\"id\":\"00000000000000000000000000000001\",\"type\":\"icon\"},\"icon_data\":{\"id\":\"00000000000000000000000000000002\",\"type\":\"icon\"},\"image_url\":{\"id\":\"00000000000000000000000000000003\",\"type\":\"image\"},\"list_order\":{\"id\":\"00000000000000000000000000000004\",\"number\":0.0,\"type\":\"number\"},\"node_position\":{\"id\":\"00000000000000000000000000000005\",\"is_local_offset\":false,\"position\":{\"x\":10.0,\"y\":-15.0},\"type\":\"position\"},\"node_size\":{\"id\":\"00000000000000000000000000000006\",\"size\":{\"height\":130.0,\"width\":250.0},\"type\":\"size\"},\"node_z_index\":{\"id\":\"00000000000000000000000000000007\",\"number\":0,\"type\":\"number\"},\"pinned\":{\"boolean\":false,\"id\":\"00000000000000000000000000000008\",\"type\":\"boolean\"},\"programming_language\":{\"id\":\"00000000000000000000000000000009\",\"text\":\"python\",\"type\":\"text\"},\"slide_name\":{\"id\":\"0000000000000000000000000000000a\",\"type\":\"text\"},\"slide_number\":{\"id\":\"0000000000000000000000000000000b\",\"type\":\"number\"},\"url\":{\"id\":\"0000000000000000000000000000000c\",\"type\":\"url\"}},\"style\":{\"angle\":0.0,\"background_color\":\"#cbeaf3\",\"fill_style\":\"solid\",\"font_family\":\"handwriting\",\"font_size\":\"M\",\"group_ids\":[],\"opacity\":100,\"roughness\":0.5,\"roundness\":0.0,\"stroke_color\":\"#00000000\",\"stroke_style\":\"solid\",\"stroke_width\":2,\"text_align\":\"center\",\"text_color\":\"#000000\",\"text_style\":\"normal\",\"type\":\"text\"},\"type\":\"note\",\"version\":1}"
+    },
+    {
+      "id": "0000000000000000000000000000000c",
+      "userUid": "legacy-writer-2",
+      "createdAt": "2026-01-03T03:04:05.123456Z",
+      "snapshotHash": "ea66bb01c0fc1ff1821430d6dba718d1a2ae86fd37e9c0a1eb3fbf5f10484dcf",
+      "snapshotJson": "{\"content\":{\"markdown\":\"Second note ✍\",\"searchable\":true},\"created_at\":\"2026-01-01T10:00:00.000000\",\"graph_uid\":\"11111111-1111-4111-8111-111111111111\",\"id\":\"22222222-2222-4222-8222-222222222222\",\"properties\":{\"emoji\":{\"icon\":{\"emoji\":\"\",\"type\":\"emoji\"},\"id\":\"00000000000000000000000000000001\",\"type\":\"icon\"},\"icon_data\":{\"id\":\"00000000000000000000000000000002\",\"type\":\"icon\"},\"image_url\":{\"id\":\"00000000000000000000000000000003\",\"type\":\"image\"},\"list_order\":{\"id\":\"00000000000000000000000000000004\",\"number\":0.0,\"type\":\"number\"},\"node_position\":{\"id\":\"00000000000000000000000000000005\",\"is_local_offset\":false,\"position\":{\"x\":20.0,\"y\":-30.0},\"type\":\"position\"},\"node_size\":{\"id\":\"00000000000000000000000000000006\",\"size\":{\"height\":140.0,\"width\":260.0},\"type\":\"size\"},\"node_z_index\":{\"id\":\"00000000000000000000000000000007\",\"number\":0,\"type\":\"number\"},\"pinned\":{\"boolean\":false,\"id\":\"00000000000000000000000000000008\",\"type\":\"boolean\"},\"programming_language\":{\"id\":\"00000000000000000000000000000009\",\"text\":\"python\",\"type\":\"text\"},\"slide_name\":{\"id\":\"0000000000000000000000000000000a\",\"type\":\"text\"},\"slide_number\":{\"id\":\"0000000000000000000000000000000b\",\"type\":\"number\"},\"url\":{\"id\":\"0000000000000000000000000000000c\",\"type\":\"url\"}},\"style\":{\"angle\":0.0,\"background_color\":\"#cbeaf3\",\"fill_style\":\"solid\",\"font_family\":\"handwriting\",\"font_size\":\"M\",\"group_ids\":[],\"opacity\":100,\"roughness\":0.5,\"roundness\":0.0,\"stroke_color\":\"#00000000\",\"stroke_style\":\"solid\",\"stroke_width\":2,\"text_align\":\"center\",\"text_color\":\"#000000\",\"text_style\":\"normal\",\"type\":\"text\"},\"type\":\"note\",\"version\":1}"
+    }
+  ]
+}

@@ -138,6 +138,13 @@ export const schema = s.defineSchema({
   boardAdoptionReceipts:s.table({
     boardId:s.uuid(),actorId:s.uuid(),requestId:s.string(),fingerprint:s.string(),capturedSeq:s.int(),entityCount:s.int(),
   }).indexOnly(["boardId","actorId","requestId"]),
+  /** Server-only stopped-copy ledger. The entity storage ID is the primary
+   * key. Retain source provenance and the reviewed receipt, never note text. */
+  historicalNoteRevisionImports:s.table({
+    boardId:s.uuid(),entityId:s.uuid(),actorId:s.uuid(),planHash:s.string(),requestHash:s.string(),
+    sourceHash:s.string(),targetHash:s.string(),targetVersion:s.int(),targetWriter:s.uuid(),
+    revisionIds:s.json(),provenance:s.json(),state:s.enum("applied","rolled_back"),
+  }).indexOnly(["boardId","entityId"]),
   canvasNoteRevisionHeads:s.table({
     boardId:s.uuid(),entityId:s.uuid(),lastVersion:s.int(),nextSequence:s.int(),deleted:s.boolean(),
   }).indexOnly(["boardId","entityId"]),
@@ -476,6 +483,7 @@ export const permissions = definePermissions({
   assistantMemoryReceipts: { read: false, insert: false, update: false, delete: false },
   boardAdoptionReceipts: { read: false, insert: false, update: false, delete: false },
   boardDeletionReceipts: { read: false, insert: false, update: false, delete: false },
+  historicalNoteRevisionImports: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisionHeads: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisions: { read: false, insert: false, update: false, delete: false },
   canvasNoteRestoreReceipts: { read: false, insert: false, update: false, delete: false },
