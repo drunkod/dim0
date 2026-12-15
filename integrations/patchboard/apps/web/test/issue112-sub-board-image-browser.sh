@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DIM0 #112: ordinary sub-board + one PNG or a PNG/JPEG pair, no connectors, production PWA.
+# DIM0 #112: ordinary sub-board + one PNG or a PNG/JPEG pair (+ optional Text), no connectors, production PWA.
 # From a disposable checkout, install dependencies and build webui/dist with
 # the Vite flags in issue113-offline-nested-sheet-browser.sh, then from repo root:
 # CHROMIUM=/absolute/path/to/chromium bash integrations/patchboard/apps/web/test/issue112-sub-board-image-browser.sh
@@ -126,11 +126,12 @@ async function dropImage(page, mime) {
 }
 
 /** Confirm the Viewer painted the PNG and, for the pair, a separate JPEG.
+ * The fixture adds black text below the images, within a blank region of the pair control.
  * Use broad color tolerances for canvas filtering, grain and JPEG compression. */
-async function checkPaint(viewer, pair) {
+async function checkPaint(viewer, pair, withText) {
   await expect.poll(async () => {
     const screenshot = await viewer.screenshot({type: "png", animations: "disabled"});
-    return viewer.evaluate(async ({base64, pair}) => {
+    return viewer.evaluate(async ({base64, pair, withText}) => {
       const bytes = Uint8Array.from(atob(base64), ch => ch.charCodeAt(0));
       const image = await createImageBitmap(new Blob([bytes], {type: "image/png"}));
       const canvas = new OffscreenCanvas(image.width, image.height);
@@ -139,24 +140,46 @@ async function checkPaint(viewer, pair) {
       image.close();
       const {width, height} = canvas;
       const pixels = ctx.getImageData(0, 0, width, height).data;
-      let blue = 0, pink = 0;
+      let blue = 0, pink = 0, ink = 0;
+      const columns = new Set();
       for (let y = 80; y < height - 90; y++) {
         for (let x = 0; x < width; x++) {
           const i = 4 * (y * width + x);
           const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
           if (r < 45 && g > 65 && g < 110 && b > 150 && b < 200 && (!pair || x < width / 2)) blue++;
           if (r > 160 && r < 210 && g < 65 && b > 80 && b < 120 && x > width / 2) pink++;
+          if (pair && x > 600 && x < 820 && y > 540 && y < 690 && Math.max(r, g, b) < 120) {
+            ink++; columns.add(x);
+          }
         }
       }
-      return blue > 5000 && (!pair || pink > 5000);
-    }, {base64: screenshot.toString("base64"), pair});
+      const textPainted = ink > 80 && columns.size > 45;
+      return blue > 5000 && (!pair || (pink > 5000 && (withText ? textPainted : ink === 0)));
+    }, {base64: screenshot.toString("base64"), pair, withText});
   }, opt).toBe(true);
 }
 
-/** Compare the root and single-child controls with the two direct siblings. */
-async function verify(owner, viewer, nested, pair = false) {
+/** Double-click blank canvas to create Text. The toolbar's Note action creates a Sheet. */
+async function createText(owner, id, parent, added) {
+  const markdown = "DIM0 board 112";
+  await owner.keyboard.press("Escape");
+  await owner.mouse.dblclick(705, 600);
+  const editor = owner.locator("textarea:focus");
+  await expect(editor).toBeVisible(opt);
+  await editor.fill(markdown);
+  await editor.press("Escape");
+  await expect.poll(() => added("text"), opt).toHaveLength(1);
+  const [text] = await added("text");
+  assert.ok(text.id); assert.equal(text.data.parentId, parent);
+  await expect.poll(async () => (await readLocal(owner, id, "oplog")).flatMap(row => row.batch.ops)
+    .some(op => op.type === "node.update" && op.id === text.id && op.patch.content === markdown), opt).toBe(true);
+  return {id: text.id, markdown};
+}
+
+/** Compare the three controls with a folder containing two images and one Text. */
+async function verify(owner, viewer, nested, pair = false, withText = false) {
   const list = owner.getByRole("list", {name: "On this device"});
-  const title = pair ? "Sub-board + PNG and JPEG" : nested ? "Sub-board + PNG" : "Root PNG";
+  const title = withText ? "Sub-board + PNG, JPEG and Text" : pair ? "Sub-board + PNG and JPEG" : nested ? "Sub-board + PNG" : "Root PNG";
   await navigateStyled(owner, dir);
   await list.getByText("New Board", {exact: true}).click();
   await expect(owner).toHaveURL(/\/local\/.+/, opt);
@@ -185,6 +208,7 @@ async function verify(owner, viewer, nested, pair = false) {
     assert.equal(header, "data:" + mime + ";base64");
     images.push({id: image.id, mime, bytes: Buffer.from(data, "base64")});
   }
+  const text = withText ? await createText(owner, id, parent, added) : null;
   assert.equal(new Set(images.map(image => image.id)).size, images.length);
   assert.equal(new Set(images.map(image => sha(image.bytes))).size, images.length);
   await navigateStyled(owner, dir);
@@ -220,7 +244,13 @@ async function verify(owner, viewer, nested, pair = false) {
   });
   // Match local IDs and direct parent in both the wire command and server snapshots.
   const checkNodes = rows => {
-    assert.equal(rows.length, images.length + (nested ? 1 : 0));
+    assert.equal(rows.length, images.length + (nested ? 1 : 0) + (text ? 1 : 0));
+    assert.equal(new Set(rows.map(r => r.payload.id)).size, rows.length);
+    if (text) {
+      const note = rows.find(row => row.payload.id === text.id).payload;
+      assert.equal(note.type, "note"); assert.equal(note.style.type, "text");
+      assert.equal(note.parentId, parent); assert.equal(note.content.markdown, text.markdown);
+    }
     assert.ok(rows.every(r => r.kind === "node" && r.payload.graphUid === id));
     if (nested) {
       const folder = rows.find(r => r.payload.id === parent).payload;
@@ -245,14 +275,25 @@ async function verify(owner, viewer, nested, pair = false) {
     return {status: r.status, mime: r.headers.get("content-type"), bytes: [...new Uint8Array(await r.arrayBuffer())]};
   }, path);
   for (const {path} of assets) assert.equal((await fetchImage(path)).status, 403);
-  const invite = await api(owner, "invite", {board_id: id, role: "viewer"}, 201);
-  await api(viewer, "join", {board_id: id, token: new URL(invite.invite_url).searchParams.get("invite")});
+  await api(viewer, "canvas?board_id=" + id, undefined, 403);
+  await owner.getByRole("button", {name: "Share this board", exact: true}).click(opt);
+  const dialog = owner.getByRole("dialog");
+  await dialog.getByRole("radio", {name: "View", exact: true}).click(opt);
+  await dialog.getByRole("button", {name: "Create link", exact: true}).click(opt);
+  const invite = new URL(await dialog.getByLabel("Invitation link").inputValue(opt));
+  assert.equal(invite.origin, origin);
+  assert.equal(invite.pathname, "/share/join/" + id);
+  assert.ok(invite.hash.startsWith("#invite="));
+  await navigateStyled(viewer, invite.href);
+  await viewer.getByRole("button", {name: "Accept invitation", exact: true}).click(opt);
+  await expect(viewer).toHaveURL(synced, opt);
   await navigateStyled(viewer, synced + (nested ? "?root_id=" + parent : ""));
   for (let n = 0; n < 2; n++) {
     if (n) await viewer.reload({waitUntil: "load"});
     await expect(viewer.locator("[data-canvas-host]")).toBeVisible(opt);
     if (nested) assert.equal(new URL(viewer.url()).searchParams.get("root_id"), parent);
-    await checkPaint(viewer, pair);
+    await expect(viewer.getByText("Read-only", {exact: true})).toBeVisible(opt);
+    await checkPaint(viewer, pair, withText);
     await checkSnapshot(viewer, "viewer");
     for (const {path, mime, bytes} of assets) {
       const result = await fetchImage(path);
@@ -270,7 +311,8 @@ async function verify(owner, viewer, nested, pair = false) {
   owner.off("request", listener);
   assert.equal(posts.length, 1);
   console.log(title, "PASS", JSON.stringify({assets: assets.map(({mime, bytes}) => ({mime, bytes: bytes.length, sha256: sha(bytes)})),
-    edges: 0, viewerPaintedBeforeAndAfterReload: true,
+    ...(text && {text: text.markdown, textPaintedBeforeAndAfterReload: true}),
+    uiInviteAndAccept: true, edges: 0, viewerPaintedBeforeAndAfterReload: true,
     adoptions: posts.length, captureVerifications: verifies.length, sameIdsAndParent: true, redirect: true, listings: 1, viewer: [403, 200, 200]}));
 }
 
@@ -280,6 +322,7 @@ try {
   await verify(owner.page, viewer.page, false);
   await verify(owner.page, viewer.page, true);
   await verify(owner.page, viewer.page, true, true);
+  await verify(owner.page, viewer.page, true, true, true);
   assert.deepEqual(errors, []);
 } finally {
   for (const ctx of contexts) await ctx.close();

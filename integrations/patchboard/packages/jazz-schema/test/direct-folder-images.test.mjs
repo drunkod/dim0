@@ -99,3 +99,67 @@ test("freeze both images and their folder across acknowledged and proposed snaps
     assert.throws(() => assertFrozenDirectFolderImageCapture(rows, prior, rows, boardId, images));
   }
 });
+
+/** Text notes serialized by nodeToNote include empty URL/image/icon slots. */
+function sibling(fields = {}) {
+  return {
+    kind: "node",
+    payload: {
+      type: "note", id: "c".repeat(32), graphUid: boardId, parentId: folderId,
+      style: { type: "text", groupIds: [] }, label: { markdown: "Legend" },
+      content: { markdown: "**Photo**\n- One\n- Two" },
+      properties: {
+        url: { type: "url" }, imageUrl: { type: "image" }, iconData: { type: "icon" },
+        emoji: { type: "icon", icon: { type: "emoji", emoji: "" } },
+        nodePosition: { type: "position", position: { x: 8, y: 12 } },
+      },
+      ...fields,
+    },
+  };
+}
+
+test("admit exactly one direct plain text sibling alongside one or two images", () => {
+  for (const pair of [[png], [jpeg], images]) {
+    const rows = [sibling(), ...capture(pair).reverse()];
+    assert.equal(isDirectFolderImageCapture(rows, boardId, pair), true);
+    assertFrozenDirectFolderImageCapture(rows, baseline(rows).reverse(), [...rows].reverse(), boardId, pair);
+    assert.equal(isDirectFolderImageCapture([...rows, sibling({ id: "d".repeat(32) })], boardId, pair), false);
+    assert.equal(isDirectFolderImageCapture([sibling(), ...capture([])], boardId, []), false);
+  }
+});
+
+test("reject non-direct, non-text, linked, asset-bearing or aliased siblings", () => {
+  for (const fields of [
+    { type: "link" }, { id: png.entityId }, { id: jpeg.entityId.replaceAll("-", "").toUpperCase() },
+    { id: folderId.replaceAll("-", "") }, { graphUid: folderId }, { deletedAt: "yesterday" },
+    { parentId: null }, { parentId: png.entityId }, { parentId: folderId.replaceAll("-", "") },
+    { sheetParentId: folderId }, { style: { type: "text", groupIds: ["group"] } },
+    { style: { type: "rectangle" } }, { style: { type: "svg" } }, { style: { type: "folder" } },
+    { content: { markdown: 42 } }, { content: { markdown: "x".repeat(16001) } },
+    { content: { markdown: "body", image: {} } }, { label: { markdown: "[photo](relative)" } },
+    { properties: { imageUrl: { type: "image", image: { url: "photo.png" } } } },
+    { properties: { url: { type: "url", url: "https://example.test/" } } },
+    { properties: { iconData: { type: "icon", icon: { type: "image", url: "x" } } } },
+    ...[":::page child", "![a](x)", "asset:abc", "blob:x", "data:image/svg+xml,test",
+      "<svg></svg>", "[ref]: x", "https://example.test/", "file:///x"].map(markdown => ({ content: { markdown } })),
+  ]) assert.equal(isDirectFolderImageCapture([...capture(), sibling(fields)], boardId, images), false);
+  assert.equal(isDirectFolderImageCapture([...capture(), { ...sibling(), kind: "link" }], boardId, images), false);
+});
+
+test("sequence-only acknowledgement cannot add, drop, replace or edit the text sibling", () => {
+  const rows = [...capture(), sibling()];
+  for (const edited of [
+    capture(), [...capture(), sibling({ id: "d".repeat(32) })],
+    [...capture(), sibling({ content: { markdown: "new" } })],
+    [...capture(), sibling({ label: { markdown: "new" } })],
+    [...capture(), sibling({ minWidth: 42 })],
+  ]) {
+    assert.throws(() => assertFrozenDirectFolderImageCapture(rows, baseline(rows), edited, boardId, images));
+    assert.throws(() => assertFrozenDirectFolderImageCapture(rows, baseline(edited), rows, boardId, images));
+  }
+  assert.throws(() => assertFrozenDirectFolderImageCapture(capture(), baseline(capture()), rows, boardId, images));
+  assert.throws(() => assertFrozenDirectFolderImageCapture(capture(), baseline(rows), capture(), boardId, images));
+  const prior = baseline(rows);
+  prior.at(-1).version = prior.at(-1).payload.version = 2;
+  assert.throws(() => assertFrozenDirectFolderImageCapture(rows, prior, rows, boardId, images));
+});
