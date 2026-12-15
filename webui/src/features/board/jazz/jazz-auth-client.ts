@@ -1,5 +1,5 @@
 import { clearAccountLocale } from "@/i18n"
-import { forgetOfflineIdentity, rememberVerifiedOfflineIdentity } from "./jazz-offline-identity"
+import { forgetOfflineIdentity, offlineIdentityKey, rememberVerifiedOfflineIdentity } from "./jazz-offline-identity"
 import { createAuthClient } from "better-auth/client"
 import { passkeyClient } from "@better-auth/passkey/client"
 import { redeemJazzInvite, type JazzInviteRedemption } from "./jazz-invite-lifecycle"
@@ -35,56 +35,188 @@ function getClient(): ReturnType<typeof makeClient> {
 export type JazzIdentity = { id: string; name: string; accountId: string }
 
 let identityCheck = 0
+let cancelPasskey: (() => void) | undefined
 
-export async function currentJazzIdentity(): Promise<JazzIdentity | null> {
+
+/** A transport failure on the read only. Never classify a ceremony or parsing error as retryable. */
+class IdentityUnavailable extends Error {
+  constructor() { super("Jazz authentication is temporarily unavailable") }
+}
+
+
+/** Single-use continuation for an explicitly requested identity read, not a credential. */
+export class JazzSessionPending extends Error {
+  readonly signal: AbortSignal
+  readonly cancel: () => void
+  #read?: () => Promise<JazzIdentity>
+
+  constructor(operation: ReturnType<typeof beginPasskey>, subject: string) {
+    super("Unable to check the passkey session")
+    this.signal = operation.signal
+    this.cancel = operation.cancel
+    this.#read = () => confirmSession(operation, subject)
+  }
+
+  /** Only a fresh transient failure can issue another continuation. */
+  async retry(): Promise<JazzIdentity> {
+    const read = this.#read
+    this.#read = undefined
+    if (!read || this.signal.aborted) throw new Error("Passkey check expired")
+    return read()
+  }
+}
+
+
+/** Invalidate pending/late work on another tab's partition change, sign-out or route exit. */
+function beginPasskey(owner?: AbortSignal) {
+  const origin = jazzHttpOrigin()
+  owner?.throwIfAborted()
+  cancelPasskey?.()
+  identityCheck++
+  const controller = new AbortController()
+  const storage = (event: StorageEvent) => {
+    if (event.key === null || event.key === offlineIdentityKey) cancel()
+  }
+  const close = () => {
+    if (cancelPasskey === cancel) cancelPasskey = undefined
+    owner?.removeEventListener("abort", cancel)
+    window.removeEventListener?.("storage", storage)
+  }
+  const cancel = () => { close(); controller.abort() }
+  cancelPasskey = cancel
+  owner?.addEventListener("abort", cancel)
+  window.addEventListener?.("storage", storage)
+  return { origin, signal: controller.signal, cancel, close }
+}
+
+
+/** Read the server's canonical subject/account pair before selecting any offline partition. */
+async function readIdentity(signal?: AbortSignal, subject?: string): Promise<JazzIdentity | null> {
   jazzHttpOrigin()
+  signal?.throwIfAborted()
   const check = ++identityCheck
-  const response = await fetch("/patchboard-private/api/me", {
-    credentials: "include", cache: "no-store",
-  })
+  let response: Response
+  try {
+    response = await fetch("/patchboard-private/api/me", {
+      credentials: "include", cache: "no-store", ...(signal ? { signal } : {}),
+    })
+  } catch (error) {
+    signal?.throwIfAborted()
+    if (error instanceof TypeError || (error instanceof Error && error.name === "NetworkError")) {
+      throw new IdentityUnavailable()
+    }
+    throw new Error("Unable to check Jazz session")
+  }
+  signal?.throwIfAborted()
   if (!response.ok) {
     if (check === identityCheck && (response.status === 401 || response.status === 403)) forgetOfflineIdentity()
+    if (response.status >= 500 && response.status < 600) throw new IdentityUnavailable()
     throw new Error("Jazz authentication is temporarily unavailable")
   }
-  const data = await response.json() as { signedIn?: boolean } & Partial<JazzIdentity>
-  if (!data.signedIn) {
+  const data = await response.json().catch(() => null) as ({ signedIn?: boolean } & Partial<JazzIdentity>) | null
+  signal?.throwIfAborted()
+  if (signal && check !== identityCheck) throw new Error("Jazz session changed")
+  if (data?.signedIn === false) {
     if (check === identityCheck) forgetOfflineIdentity()
     return null
   }
-  if (!data.id || !data.name || !data.accountId) throw new Error("Incomplete Jazz account")
+  if (data?.signedIn !== true || typeof data.id !== "string" || !data.id.trim() ||
+      typeof data.name !== "string" || !data.name.trim() ||
+      typeof data.accountId !== "string" || !data.accountId.trim()) throw new Error("Incomplete Jazz account")
+  if (subject !== undefined && data.id !== subject) throw new Error("Jazz session changed")
   if (check === identityCheck) rememberVerifiedOfflineIdentity({ subjectId: data.id, accountId: data.accountId })
   return { id: data.id, name: data.name, accountId: data.accountId }
 }
 
-export async function createJazzAccount(): Promise<JazzIdentity> {
-  const auth = getClient()
-  const response = await fetch("/patchboard-private/api/registration-intent", {
-    method: "POST", credentials: "include",
-    headers: { "content-type": "application/json" }, body: "{}",
-  })
-  if (!response.ok) throw new Error("Unable to create passkey registration (" + response.status + ")")
-  const intent = await response.json() as { context?: string }
-  if (!intent.context) throw new Error("Missing verified registration intent")
-  const result = await auth.passkey.addPasskey({
-    context: intent.context, createSession: true, name: "SashAI passkey",
-  })
-  if (result.error) throw new Error(result.error.message ?? "Passkey creation failed")
-  const identity = await currentJazzIdentity()
-  if (!identity) throw new Error("Passkey did not establish an authenticated session")
-  return identity
+
+/** A new top-level check supersedes any previous passkey continuation. */
+export async function currentJazzIdentity(signal?: AbortSignal): Promise<JazzIdentity | null> {
+  signal?.throwIfAborted()
+  cancelPasskey?.()
+  return readIdentity(signal)
 }
 
-export async function signInToJazz(): Promise<JazzIdentity> {
-  const result = await getClient().signIn.passkey()
-  if (result.error) throw new Error(result.error.message ?? "Passkey sign-in failed")
-  const identity = await currentJazzIdentity()
-  if (!identity) throw new Error("Passkey did not establish an authenticated session")
-  return identity
+
+/** Retain only the provider-confirmed subject, not the response, session or challenge. */
+async function confirmSession(operation: ReturnType<typeof beginPasskey>, subject: string): Promise<JazzIdentity> {
+  try {
+    if (operation.origin !== jazzHttpOrigin()) throw new Error("Jazz session changed")
+    const identity = await readIdentity(operation.signal, subject)
+    operation.signal.throwIfAborted()
+    if (!identity) throw new Error("Passkey did not establish an authenticated session")
+    operation.close()
+    return identity
+  } catch (error) {
+    if (!operation.signal.aborted && error instanceof IdentityUnavailable) {
+      throw new JazzSessionPending(operation, subject)
+    }
+    operation.close()
+    throw error
+  }
 }
 
+
+type VerifiedPasskey = { session?: { userId: string }; user?: { id: string } }
+
+
+/** Better Auth 1.7.1 returns both IDs for verify-authentication and createSession registration. */
+async function authenticate(signal: AbortSignal | undefined, verify: (signal: AbortSignal) => Promise<VerifiedPasskey | null>) {
+  const operation = beginPasskey(signal)
+  let subject
+  try {
+    const data = await verify(operation.signal)
+    operation.signal.throwIfAborted()
+    subject = data?.user?.id
+    if (typeof subject !== "string" || !subject.trim() || subject !== data?.session?.userId) {
+      throw new Error("Passkey did not establish an authenticated session")
+    }
+  } catch (error) {
+    operation.close()
+    throw error
+  }
+  return confirmSession(operation, subject)
+}
+
+
+/** Create the account once; retrying a failed identity read never creates a second intent. */
+export async function createJazzAccount(signal?: AbortSignal): Promise<JazzIdentity> {
+  return authenticate(signal, async active => {
+    const auth = getClient()
+    const response = await fetch("/patchboard-private/api/registration-intent", {
+      method: "POST", credentials: "include",
+      headers: { "content-type": "application/json" }, body: "{}",
+    })
+    if (!response.ok) throw new Error("Unable to create passkey registration (" + response.status + ")")
+    const intent = await response.json() as { context?: string }
+    active.throwIfAborted()
+    if (!intent.context) throw new Error("Missing verified registration intent")
+    const result = await auth.passkey.addPasskey({
+      context: intent.context, createSession: true, name: "SashAI passkey",
+    })
+    if (result.error) throw new Error("Passkey creation failed")
+    return result.data
+  })
+}
+
+
+/** Complete the ceremony once, then verify the matching online account. */
+export async function signInToJazz(signal?: AbortSignal): Promise<JazzIdentity> {
+  return authenticate(signal, async () => {
+    const result = await getClient().signIn.passkey()
+    if (result.error) throw new Error("Passkey sign-in failed")
+    return result.data
+  })
+}
+
+
+/** Fence pending reads immediately, even while the sign-out request is in flight. */
 export async function signOutOfJazz(): Promise<void> {
-  const result = await getClient().signOut()
+  const auth = getClient()
+  cancelPasskey?.()
+  identityCheck++
+  const result = await auth.signOut()
   if (result.error) throw new Error(result.error.message ?? "Unable to sign out")
+  cancelPasskey?.()
   identityCheck++
   forgetOfflineIdentity()
   clearAccountLocale()
