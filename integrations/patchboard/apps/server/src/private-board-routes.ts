@@ -14,7 +14,7 @@ import {localAssistantCodeRequest,type LocalCodeServices} from "./assistant-loca
 import {assistantManagedModelRequest} from "./assistant-managed-model-route.ts";
 import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoptionImagesSchema,BoardAdoptionConflict} from "./board-adoption.ts";
 import {reconcileBoardAdoptionTail,verifyAdoptedDocumentCapture} from "./board-adoption-reconcile.ts";
-import {folderNestedAdoptionTailIds,isFolderDocumentCapture,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
+import {isDirectFolderImageCapture,folderNestedAdoptionTailIds,isFolderDocumentCapture,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {deletePrivateBoard} from "./board-deletion.ts";
 import {jazzBillingRequest} from "./jazz-billing.ts";
 import {stripeTestSessionRequest} from "./stripe-test-sessions.ts";
@@ -507,9 +507,10 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
           }).strict().parse({capturedSeq:seqHeader,snapshotHash:hashHeader}):undefined;
           return json(await verifyAdoptedDocumentCapture(db,{...command,actorId:accountId},tail));
         }
-        // Root-only captures retain the existing admission. A bounded asset-free
-        // folder and its one ordinary child use the same reconciliation validator.
-        // Refuse all other shapes before creating any Jazz board.
+        // Keep root-only admission separate from bounded nested snapshots.
+        // A direct folder image is not a general unlinked-graph exception.
+        const directFolderImage=command.images!==undefined&&command.image===undefined&&command.documents===undefined&&
+          isDirectFolderImageCapture(command.entities,command.boardId,command.images);
         let rootCapture=true;
         for(const entry of command.entities){
           const p=entry.payload,style=p.style;
@@ -529,7 +530,7 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
           if(command.documents!==undefined||command.image!==undefined||command.images!==undefined)return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);
           try{sheetSubpageAdoptionTailIds(command.entities,command.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),command.entities,command.boardId);}
           catch{return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);}
-        }else if(!rootCapture&&!isFolderDocumentCapture(command.entities,command.documents??[])){
+        }else if(!rootCapture&&!directFolderImage&&!isFolderDocumentCapture(command.entities,command.documents??[])){
           if(command.documents!==undefined||command.image!==undefined||command.images!==undefined)
             return json({error:"ADOPTION_CONTENT_NOT_SUPPORTED"},400);
           try{folderNestedAdoptionTailIds(command.entities,command.entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),command.entities,true);}

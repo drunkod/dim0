@@ -1,4 +1,4 @@
-import {assertFrozenFolderDocumentCapture,isFolderDocumentCapture,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
+import {isDirectFolderImageCapture,assertFrozenFolderDocumentCapture,isFolderDocumentCapture,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {prepareAdoptedAssistantTranscript,stageAdoptedAssistantTranscript} from "./assistant-chat-threads.ts";
 import type {AdoptionTranscriptCapture} from "@patchboard/jazz-schema/adoption-transcript";
 import {assertAdoptedNodeCountsWithinQuota} from "./jazz-document-quota.ts";
@@ -140,6 +140,8 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
     throw new CanvasInvalid("Local asset references require a separate transfer");
   }
   const linkedCapture=hasLinkedAdoptionCapture(input.entities);
+  const directFolderImage=input.images!==undefined&&input.documents===undefined&&
+    isDirectFolderImageCapture(entities,input.boardId,input.images);
   const preparedImages:Array<{entityId:string;assetId:string;mime:"image/png"|"image/jpeg";sha256:string;bytes:Uint8Array}>=[];
   if(input.images!==undefined){
     let previous="";const exactIds=new Set<string>(),canonicalIds=new Set<string>();
@@ -148,11 +150,11 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
       if(sidecar.entityId<=previous||exactIds.has(sidecar.entityId)||canonicalIds.has(jazzCanvasStorageId(sidecar.entityId)))throw new CanvasInvalid("Image sidecars must be uniquely sorted by entity ID");
       previous=sidecar.entityId;exactIds.add(sidecar.entityId);canonicalIds.add(jazzCanvasStorageId(sidecar.entityId));
       const matches=entities.filter(entry=>entry.kind==="node"&&entry.payload.id===sidecar.entityId),image=matches[0]?.payload;
-      // Only linked captures validate and freeze exact folder parents below.
-      if(matches.length!==1||!image||image.type!=="note"||(!linkedCapture&&image.parentId!=null)||
+      // A parent requires either the exact two-row pair or a validated linked graph.
+      if(matches.length!==1||!image||image.type!=="note"||(!linkedCapture&&!directFolderImage&&image.parentId!=null)||
         Object.hasOwn(image,"sheetParentId")||(image.style as Record<string,unknown>|undefined)?.type!=="image"||
         ((image.style as {groupIds?:unknown[]}).groupIds?.length??0)>0)
-        throw new CanvasInvalid("Image sidecar must match exactly one root or linked-folder image node");
+        throw new CanvasInvalid("Image sidecar must match exactly one root or admitted folder image node");
       const decoded=decodeCanvasAssetBase64(sidecar.base64,sidecar.mime),expectedId=canvasAssetId(input.boardId,decoded.sha256);
       if(decoded.sha256!==sidecar.sha256||expectedId!==sidecar.assetId)throw new CanvasInvalid("Image sidecar digest or asset ID does not match its bytes");
       const url=`/patchboard-private/api/assets?board_id=${input.boardId}&asset_id=${expectedId}`;
@@ -173,7 +175,7 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
   }
   const fingerprint = createHash("sha256").update(JSON.stringify({ title, capturedSeq: input.capturedSeq,
     entities: entities.map(({ kind, payload }) => ({ kind, payload })), ...(input.documents===undefined?{}:{documents}), ...(input.image===undefined?{}:{image:input.image}), ...(input.images===undefined?{}:{images:input.images}),...(transcript?{transcript}:{}) })).digest("hex");
-  return { title, entities, documents, image: input.image, images:preparedImages, transcript, fingerprint };
+  return { title, entities, documents, image: input.image, images:preparedImages, directFolderImage, transcript, fingerprint };
 }
 
 /** Commit the final local snapshot and its immutable receipt atomically. */

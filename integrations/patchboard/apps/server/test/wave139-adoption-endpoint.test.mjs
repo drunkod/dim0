@@ -106,10 +106,99 @@ test("V1 authenticated adoption endpoint: real PNG limits, privacy, atomic rejec
     const bad=capture(a,[small,png(65,49,1)]);
     bad.images[1].sha256="0".repeat(64);
     await reject("second sidecar digest mismatch",bad,400);
-    const mixed=capture(a,[small]),folder=uid();
-    mixed.entities.push({kind:"node",payload:{id:folder,graphUid:mixed.boardId,type:"note",version:1,label:{markdown:"Folder"},content:{markdown:""},style:{type:"folder"},properties:{}}});
-    mixed.entities[0].payload.parentId=folder;
-    await reject("V1 nested image unsupported",mixed,400);
+
+    // D112: an ordinary root folder with a single direct image, not a linked graph.
+    const direct = (bytes, mime) => {
+      const command = capture(a, [bytes]);
+      const folder = uid();
+      command.images[0].mime = mime;
+      command.entities[0].payload.parentId = folder;
+      // Child first: no accidental dependence on insertion order.
+      command.entities.push({kind:"node", payload:{
+        id:folder, graphUid:command.boardId, type:"note", version:1,
+        label:{markdown:"Folder"}, style:{type:"folder"}, properties:{}
+      }});
+      return command;
+    };
+    const pair = direct(small, "image/png");
+    const [image, folder] = pair.entities;
+    const child = patch => ({...image, payload:{...image.payload, ...patch}});
+    const extra = {...folder, payload:{...folder.payload, id:uid()}};
+    const nested = {...folder, payload:{...folder.payload, parentId:extra.payload.id}};
+    const sidecar = pair.images[0];
+    const {images, ...legacy} = pair;
+    await reject("nested legacy image", {...legacy, image:images[0]}, 400);
+    await reject("changed bytes with original digest", {...pair, images:[{...sidecar, base64:png(64,48,1).toString("base64")}]}, 400);
+    await reject("missing direct parent", {...pair, entities:[child({parentId:uid()}), folder]}, 400);
+    await reject("parent ID alias", {...pair, entities:[child({parentId:folder.payload.id.replaceAll("-", "")}), folder]}, 400);
+    await reject("grouped image", {...pair, entities:[child({style:{type:"image", groupIds:[uid()]}}), folder]}, 400);
+    await reject("sheet parent", {...pair, entities:[child({sheetParentId:folder.payload.id}), folder]}, 400);
+    await reject("multi-level image", {...pair, entities:[image, nested, extra]}, 400);
+    await reject("extra unlinked folder", {...pair, entities:[image, folder, extra]}, 400);
+    await reject("missing sidecar", legacy, 400);
+
+    const jpeg = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABAb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCSAKwN/9k=", "base64");
+    for (const input of [pair, direct(jpeg, "image/jpeg")]) {
+      const {boardId, entities, images:[asset]} = input;
+      const adopted = await post(sa, input);
+      assert.equal(adopted.status, 200, "direct " + asset.mime);
+      const ack = await adopted.json();
+      assert.deepEqual(ack, {boardId, adopted:true, replayed:false, capturedSeq:1, entityCount:2});
+      const saved = await inventory(boardId);
+      assert.equal(saved.boards.length, 1);
+      assert.equal(saved.boardAdoptionReceipts.length, 1);
+      assert.equal(saved.canvasEntities.length, 2);
+      assert.equal(saved.canvasAssets.length, 1);
+      assert.equal(saved.canvasAssetChunks.length, 1);
+      const canvas = await read(sa, "canvas?board_id=" + boardId);
+      assert.equal(canvas.entities.find(row => row.id === asset.entityId).payload.parentId, entities[1].payload.id);
+      const path = "assets?board_id=" + boardId + "&asset_id=" + asset.assetId;
+      assert.equal((await dispatch(sb, path)).status, 403);
+      const bytes = await dispatch(sa, path);
+      assert.equal(bytes.status, 200);
+      assert.equal(bytes.headers.get("content-type"), asset.mime);
+      assert.equal(Buffer.from(await bytes.arrayBuffer()).toString("base64"), asset.base64);
+      const verify = () => dispatch(sa, "boards/adopt/verify-capture", "POST", input);
+      assert.equal((await verify()).status, 200);
+      const replay = await post(sa, input);
+      assert.equal(replay.status, 200);
+      assert.deepEqual(await replay.json(), {...ack, replayed:true});
+      const replaced = structuredClone(input);
+      replaced.entities[0].payload.parentId = replaced.entities[1].payload.id = uid();
+      assert.equal((await post(sa, replaced)).status, 409);
+      const tail = {
+        initial:input, previousCapturedSeq:1, previous:entities.map(row => ({...row, version:1})),
+        capturedSeq:2, requestId:uid(), entities:replaced.entities
+      };
+      assert.equal((await dispatch(sa, "boards/adopt/reconcile", "POST", tail)).status, 400);
+      assert.deepEqual(await inventory(boardId), saved);
+      // Only a sequence bump is allowed; its receipt must fence final verification.
+      const unchanged = {...tail, entities};
+      const reconcile = () => dispatch(sa, "boards/adopt/reconcile", "POST", unchanged);
+      const ackTail = await reconcile();
+      assert.equal(ackTail.status, 200);
+      const fence = await ackTail.json();
+      assert.equal(fence.capturedSeq, 2);
+      assert.equal(fence.replayed, false);
+      assert.deepEqual(await (await reconcile()).json(), {...fence, replayed:true});
+      const verifyTail = hash => {
+        const req = request(sa, "boards/adopt/verify-capture", "POST", input);
+        req.headers.set("x-adoption-captured-seq", "2");
+        req.headers.set("x-adoption-snapshot-hash", hash);
+        return privateBoardRequest(req, server.db, resolve);
+      };
+      assert.equal((await verify()).status, 409);
+      assert.equal((await verifyTail("0".repeat(64))).status, 409);
+      assert.equal((await verifyTail(fence.snapshotHash)).status, 200);
+      assert.deepEqual(await inventory(boardId), saved);
+      // A receipt alone must not permit cutover if stored bytes have drifted.
+      const chunk = saved.canvasAssetChunks[0];
+      await server.db.update(app.canvasAssetChunks, chunk.id, {data:"AA=="}).wait({tier:"global"});
+      const drifted = await inventory(boardId);
+      assert.equal((await verifyTail(fence.snapshotHash)).status, 409);
+      assert.deepEqual(await inventory(boardId), drifted);
+    }
+
     // Existing linked graph plus one root PNG: exact supported composition.
     const linked=nestedLinkedFixture(),linkedCapture=capture(a,[small]);
     const linkedBoard=linkedCapture.boardId;

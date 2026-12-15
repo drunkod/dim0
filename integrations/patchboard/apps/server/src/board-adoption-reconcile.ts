@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import {assertAdoptedAssistantTranscript} from "./assistant-chat-threads.ts";
 import {adoptionTranscriptVerification} from "@patchboard/jazz-schema/adoption-transcript";
-import { folderNestedAdoptionTailIds,isFolderDocumentCapture,folderDocumentTextTailIds,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
+import { assertFrozenDirectFolderImageCapture,folderNestedAdoptionTailIds,isFolderDocumentCapture,folderDocumentTextTailIds,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds } from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import { WriteWaitTimeoutError, type Db, type JsonValue } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { recordNoteRevision } from "./canvas-note-revisions.ts";
@@ -103,10 +103,11 @@ export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInpu
     try{sheetSubpageAdoptionTailIds(prepared.entities,prepared.entities.map(row=>({...row,version:1,payload:normalize(row.payload,1)})),prepared.entities,input.boardId);}
     catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid Sheet subpage capture");}
   }
-  if(!prepared.documents.length&&!prepared.transcript&&!sheetCapture&&!linkedCapture)throw new CanvasInvalid("Document, transcript or protected canvas capture is required");
+  const protectedCapture=sheetCapture||linkedCapture||prepared.directFolderImage;
+  if(!prepared.documents.length&&!prepared.transcript&&!protectedCapture)throw new CanvasInvalid("Document, transcript or protected canvas capture is required");
   const {boardId,actorId,requestId,capturedSeq}=input;
   const folderPdf=isFolderDocumentCapture(prepared.entities,prepared.documents);
-  if(tail&&(!(folderPdf||sheetCapture||linkedCapture)||!Number.isSafeInteger(tail.capturedSeq)||tail.capturedSeq<=capturedSeq||
+  if(tail&&(!(folderPdf||protectedCapture)||!Number.isSafeInteger(tail.capturedSeq)||tail.capturedSeq<=capturedSeq||
     !/^[a-f0-9]{64}$/.test(tail.snapshotHash)))throw new CanvasInvalid("Invalid adoption verification fence");
   const read=await db.serializableTransaction(async tx=>{
     await checkAccess(tx,boardId,actorId,false);
@@ -115,14 +116,14 @@ export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInpu
     const receipt=await tx.one(app.boardAdoptionReceipts.where({id:boardId}));
     if(!receipt||receipt.boardId!==boardId||receipt.actorId!==actorId||receipt.requestId!==requestId||
       receipt.capturedSeq!==capturedSeq||receipt.fingerprint!==prepared.fingerprint||
-      (sheetCapture||linkedCapture)&&(receipt.entityCount!==prepared.entities.length||board.title!==prepared.title))throw new CanvasConflict();
+      protectedCapture&&(receipt.entityCount!==prepared.entities.length||board.title!==prepared.title))throw new CanvasConflict();
     await assertCapturedDocumentRows(tx,boardId,prepared.documents);
-    if(linkedCapture&&(input.image!==undefined||input.images!==undefined))await assertCapturedImageRows(tx,boardId,prepared);
-    if(folderPdf||sheetCapture||linkedCapture){
+    if((linkedCapture||prepared.directFolderImage)&&(input.image!==undefined||input.images!==undefined))await assertCapturedImageRows(tx,boardId,prepared);
+    if(folderPdf||protectedCapture){
       const rows=(await tx.all(app.canvasEntities.where({boardId,deleted:false}))).map(projectCanvasEntity);
       const actual=rows.map(row=>({kind:row.kind,version:row.version,payload:row.payload}));
       let expectedHash=snapshotDigest(prepared.entities.map(row=>({kind:row.kind,version:1,payload:normalize(row.payload,1)})));
-      if(tail||sheetCapture||linkedCapture){
+      if(tail||protectedCapture){
         const tails=(await tx.all(app.canvasBatchReceipts.where({boardId,actorId}))).filter(r=>r.operation===operation).map(r=>receiptValue(r.committedEntities));
         if(tails.some(r=>r.initialRequestId!==requestId))throw new CanvasConflict();
         const latest=tails.sort((a,b)=>b.capturedSeq-a.capturedSeq)[0];
@@ -141,6 +142,10 @@ export async function verifyAdoptedDocumentCapture(db:Db,input:BoardAdoptionInpu
       if(linkedCapture){
         if(actual.length!==prepared.entities.length)throw new CanvasConflict();
         try{linkedAdoptionWithFrozenImagesTailIds(prepared.entities,actual,actual,boardId,input.images??(input.image?[input.image]:[]));}
+        catch{throw new CanvasConflict();}
+      }
+      if(prepared.directFolderImage){
+        try{assertFrozenDirectFolderImageCapture(prepared.entities,actual,actual,boardId,prepared.images);}
         catch{throw new CanvasConflict();}
       }
       if(snapshotDigest(actual)!==expectedHash)throw new CanvasConflict();
@@ -177,7 +182,11 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
   let nestedNoteIds:string[]=[];
   const sheetCapture=hasSheetSubpageCapture([...initial.entities,...baseline,...desired]);
   const linkedCapture=hasLinkedAdoptionCapture([...initial.entities,...baseline,...desired]);
-  if(linkedCapture){
+  if(initial.directFolderImage){
+    // Sequence-only acknowledgement: neither original row may change.
+    try{assertFrozenDirectFolderImageCapture(initial.entities,baseline,desired,boardId,initial.images);}
+    catch{throw new CanvasInvalid("Direct folder image capture must remain unchanged");}
+  }else if(linkedCapture){
     if(input.initial.documents!==undefined)throw new CanvasInvalid("Linked promotion cannot contain document sidecars");
     try{nestedNoteIds=linkedAdoptionWithFrozenImagesTailIds(initial.entities,baseline,desired,boardId,input.initial.images??(input.initial.image?[input.initial.image]:[]));}
     catch(error){throw new CanvasInvalid(error instanceof Error?error.message:"Invalid linked tail");}
@@ -245,7 +254,7 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
       if(!adoption||adoption.boardId!==boardId||adoption.actorId!==actorId||adoption.requestId!==initialRequestId||adoption.capturedSeq!==initialSeq||adoption.fingerprint!==initial.fingerprint)throw new CanvasConflict();
       const prior=await tx.one(app.canvasBatchReceipts.where({id:receiptId}));
       if(prior)return replay(prior);
-      if((hasSheetSubpageCapture(initial.entities)||linkedCapture)&&(adoption.entityCount!==initial.entities.length||board.title!==initial.title))throw new CanvasConflict();
+      if((hasSheetSubpageCapture(initial.entities)||linkedCapture||initial.directFolderImage)&&(adoption.entityCount!==initial.entities.length||board.title!==initial.title))throw new CanvasConflict();
       if(initial.transcript)await assertAdoptedAssistantTranscript(tx,actorId,boardId,initial.transcript);
       if(assetBearing){
         await assertCapturedDocumentRows(tx,boardId,initial.documents);
@@ -273,7 +282,7 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
         }
         // The shared Sheet validator determines the exact changed leaf, not
         // merely an eligible node kind. Keep the write loop fenced to it.
-        if((sheetCapture||linkedCapture)&&(!row||!nestedNoteIds.includes(String(next.payload.id))))throw new CanvasInvalid("Only the admitted existing note body may change");
+        if((sheetCapture||linkedCapture||initial.directFolderImage)&&(!row||!nestedNoteIds.includes(String(next.payload.id))))throw new CanvasInvalid("Only the admitted existing note body may change");
         if(!isSafeNote(next)&&!(row&&nestedNoteIds.includes(String(next.payload.id))))throw new CanvasInvalid("Only ordinary root notes or the admitted existing folder-nested notes may be changed by this reconciliation slice");
         const version=(row?.version??0)+1,payload=normalize(next.payload,version);
         validateCanvasPayload(boardId,"node",payload);
