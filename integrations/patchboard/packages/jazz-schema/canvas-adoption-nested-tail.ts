@@ -619,33 +619,44 @@ export function linkedAdoptionWithFrozenImagesTailIds(
   return linkedAdoptionTailIds(graph(initial),graph(previous),graph(desired),boardId)
 }
 
-/** A single unlinked root folder and its direct PNG/JPEG child. No unrelated
- * rows, canonical ID aliases, nested folders or additional asset references.
- * The server independently decodes the bytes and verifies the digest and ID. */
 type DirectImageSidecar = {entityId:string;assetId:string;mime:string}
+
+/** One root folder and one or two distinct direct PNG/JPEG children, without links.
+ * Rows can be reordered, but sidecars must be sorted by raw entity ID. The server
+ * independently checks that each asset ID matches its bytes and digest. */
 export function isDirectFolderImageCapture(
   rows:readonly Entry[], boardId:string, images:readonly DirectImageSidecar[],
 ):boolean{
-  if(rows.length!==2||images.length!==1)return false
-  const sidecar=images[0]!
-  if((sidecar.mime!=="image/png"&&sidecar.mime!=="image/jpeg")||!sheetId.test(sidecar.assetId))return false
+  if(images.length<1||images.length>2||rows.length!==images.length+1)return false
+  const ids=new Set<string>()
   for(const {kind,payload:p} of rows){
     const groups=style(p).groupIds
     if(kind!=="node"||p.type!=="note"||p.graphUid!==boardId||p.deletedAt!=null||
       typeof p.id!=="string"||!sheetId.test(p.id)||Object.hasOwn(p,"sheetParentId")||
       !(groups===undefined||Array.isArray(groups)&&groups.length===0)||!validLabel(p))return false
+    ids.add(normalizedSheetId(p.id))
   }
   const folder=rows.find(row=>style(row.payload).type==="folder")?.payload
-  const image=rows.find(row=>style(row.payload).type==="image")?.payload
-  if(!folder||!image||folder.parentId!=null||hasAsset(folder)||image.parentId!==folder.id||
-    image.id!==sidecar.entityId||normalizedSheetId(sidecar.entityId)===normalizedSheetId(String(folder.id)))return false
-  const ref=object(object(image.properties).imageUrl)
-  const url="/patchboard-private/api/assets?board_id="+boardId+"&asset_id="+sidecar.assetId
-  return ref.type==="image"&&object(ref.image).url===url&&
-    (JSON.stringify(image).match(/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/gi)??[]).length===1
+  if(ids.size!==rows.length||!folder||folder.parentId!=null||hasAsset(folder))return false
+
+  const assets=new Set<string>()
+  let previousId=""
+  for(const {entityId,assetId,mime} of images){
+    if(entityId<=previousId||(mime!=="image/png"&&mime!=="image/jpeg")||
+      typeof assetId!=="string"||!sheetId.test(assetId))return false
+    previousId=entityId
+    assets.add(normalizedSheetId(assetId))
+    const image=rows.find(row=>row.payload.id===entityId)?.payload
+    if(!image||style(image).type!=="image"||image.parentId!==folder.id)return false
+    const ref=object(object(image.properties).imageUrl)
+    const url="/patchboard-private/api/assets?board_id="+boardId+"&asset_id="+assetId
+    if(ref.type!=="image"||object(ref.image).url!==url||
+      (JSON.stringify(image).match(/(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/gi)??[]).length!==1)return false
+  }
+  return assets.size===images.length
 }
 
-/** A sequence may advance, but neither member of this pair is editable. */
+/** A sequence may advance, but the folder and every image stay frozen. */
 export function assertFrozenDirectFolderImageCapture(
   initial:readonly Entry[], previous:readonly Previous[], desired:readonly Entry[], boardId:string,
   images:readonly DirectImageSidecar[],
@@ -654,5 +665,5 @@ export function assertFrozenDirectFolderImageCapture(
   if(!valid||previous.some(row=>row.version!==1||row.payload.version!==1)||
     !initial.every(({payload})=>[previous,desired].every(rows=>rows.some(row=>
       row.payload.id===payload.id&&stable(normalize(row.payload))===stable(normalize(payload))))))
-    throw new Error("A direct folder image capture must preserve both original rows and their exact parent relationship")
+    throw new Error("A direct folder image capture must preserve all original rows and their exact parent relationship")
 }

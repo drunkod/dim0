@@ -183,7 +183,7 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
   const sheetCapture=hasSheetSubpageCapture([...initial.entities,...baseline,...desired]);
   const linkedCapture=hasLinkedAdoptionCapture([...initial.entities,...baseline,...desired]);
   if(initial.directFolderImage){
-    // Sequence-only acknowledgement: neither original row may change.
+    // Sequence-only acknowledgement: no original row may change.
     try{assertFrozenDirectFolderImageCapture(initial.entities,baseline,desired,boardId,initial.images);}
     catch{throw new CanvasInvalid("Direct folder image capture must remain unchanged");}
   }else if(linkedCapture){

@@ -118,7 +118,7 @@ export function validateProtectedAdoptionTail(
   }
   if (images.length && initial.entities.some(row => row.payload.parentId != null)) {
     if (initial.image !== undefined || initial.documents !== undefined)
-      throw new Error("A direct folder image requires a single image sidecar without documents")
+      throw new Error("Direct folder images require one or two distinct image sidecars and no documents")
     assertFrozenDirectFolderImageCapture(initial.entities, previous, entities, initial.boardId, images)
     return
   }
@@ -267,7 +267,7 @@ export function jazzAdoptionPayload(content: BoardContent, boardId: string, docu
   if (entities.length !== content.nodes.length + content.edges.length)
     throw new Error("The canvas snapshot contains entities that could not be adopted")
   if (unlinkedFolderImage && (documents.length || !isDirectFolderImageCapture(entities, boardId, images)))
-    throw new Error("Without links, a nested image requires exactly one root folder and one direct PNG or JPEG")
+    throw new Error("Without links, sync supports one root folder containing only one or two distinct PNG or JPEG images")
   if(isFolderDocumentCapture(entities,documents))
     assertFrozenFolderDocumentCapture(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,documents,images.length>0)
   return entities

@@ -6,7 +6,7 @@ import { BoardRegistry, newLocalBoard } from "../persist/local/board-registry"
 import { IndexedDbEngine } from "../persist/local/indexeddb-engine"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { serializeCapturedImages, validateProtectedAdoptionTail, type JazzAdoptionCommand } from "./jazz-board-adoption"
-import { captureEntities, promoteLocalJazzBoard } from "./promote-local-jazz-board"
+import { adoptionSnapshotHash, captureEntities, promoteLocalJazzBoard } from "./promote-local-jazz-board"
 
 
 vi.mock("@/features/local-stores", async original => ({
@@ -24,16 +24,16 @@ const baseline = (rows: JazzAdoptionCommand["entities"]) =>
 
 
 /** Local image properties carry the data URL, not a reference to a Jazz asset. */
-function fixture(url = png) {
+function fixture(url = png, secondUrl?: string) {
   const meta = newLocalBoard("One ordinary folder", 1000)
   const boardId = meta.id
   const folderId = nodeId()
-  const imageId = nodeId()
-  const node = (id: DimNode["id"], type: "folder" | "image", parentId?: string): DimNode => {
+  const imageId = asNodeId("1".repeat(32))
+  const node = (id: DimNode["id"], type: "folder" | "image", parentId?: string, source = url): DimNode => {
     const data = {
       meta: { v: 1, createdAt: 1, updatedAt: 1 },
       noteType: "note", styleType: type, version: 1, graphUid: boardId, parentId,
-      properties: type === "image" ? { imageUrl: { type: "image", image: { url } } } : {},
+      properties: type === "image" ? { imageUrl: { type: "image", image: { url: source } } } : {},
     }
     return { id, type, x: 5, y: 7, w: 100, h: 80, z: 0, angle: 0, content: "", style: {}, groups: [], data }
   }
@@ -42,6 +42,7 @@ function fixture(url = png) {
   const content: BoardContent = {
     schemaVersion: 1 as BoardContent["schemaVersion"], nodes: [folder, image], edges: [], groups: [],
   }
+  if (secondUrl) content.nodes.push(node(asNodeId("2".repeat(32)), "image", folderId, secondUrl))
   return { meta, boardId, content, folderId, imageId, folder, image, node }
 }
 
@@ -79,6 +80,33 @@ it.each([["image/png", png], ["image/jpeg", jpeg]])("captures one direct %s and 
 })
 
 
+it("binds two distinct sibling images by ID, independent of canvas ordering", async () => {
+  const { boardId, content, folderId, node } = fixture(png, jpeg)
+  content.nodes.reverse()
+  const images = await serializeCapturedImages(content, boardId)
+  const entities = captureEntities(content, boardId, [], images)
+  expect(images).toMatchObject([
+    { entityId: content.nodes[1]!.id, mime: "image/png", base64: png.split(",")[1] },
+    { entityId: content.nodes[0]!.id, mime: "image/jpeg", base64: jpeg.split(",")[1] },
+  ])
+  expect(images[0]!.assetId).not.toBe(images[1]!.assetId)
+  for (const { entityId, assetId } of images) {
+    const row = entities.find(entry => entry.payload.id === entityId)
+    expect(row?.payload).toMatchObject({
+      parentId: folderId, graphUid: boardId, properties: {
+        imageUrl: { image: { url: `/patchboard-private/api/assets?board_id=${boardId}&asset_id=${assetId}` } },
+      },
+    })
+  }
+  expect(() => captureEntities(content, boardId, [], [...images].reverse())).toThrow()
+  expect(() => captureEntities(content, boardId, [], images, true)).toThrow()
+  const extra = node(nodeId(), "image", folderId, "data:image/png;base64,iVBORw0KGgo=")
+  const three = { ...content, nodes: [...content.nodes, extra] }
+  const sidecars = await serializeCapturedImages(three, boardId)
+  expect(() => captureEntities(three, boardId, [], sidecars)).toThrow()
+})
+
+
 it("does not generalize to other unlinked images, subtrees, groups or boards", async () => {
   const { content, boardId, folder, image, node } = fixture()
   const images = await serializeCapturedImages(content, boardId)
@@ -91,19 +119,21 @@ it("does not generalize to other unlinked images, subtrees, groups or boards", a
     [folder, { ...image, data: { ...image.data!, deletedAt: "2026-01-01T00:00:00Z" } }],
     [folder, { ...image, groups: ["group"] as DimNode["groups"] }],
   ]) expect(() => captureEntities({ ...content, nodes }, boardId, [], images)).toThrow()
+  // Two nodes with identical bytes still alias the same asset.
   const two = { ...content, nodes: [folder, image, node(nodeId(), "image", folder.id)] }
   const both = await serializeCapturedImages(two, boardId)
   expect(() => captureEntities(two, boardId, [], both)).toThrow()
 })
 
 
-it.each(["parent", "bytes"])("retains the journal and local authority after a same-sequence %s change", async change => {
-  const { meta, boardId, content, image, folder } = fixture()
+const changes = [[1, "parent"], [1, "bytes"], [2, "parent"], [2, "bytes"]] as const
+
+
+it.each(changes)("keeps local authority after image %i changes its %s at the same sequence", async (index, change) => {
+  const { meta, boardId, content, node, folder } = fixture(png, index === 2 ? jpeg : undefined)
   const changed = structuredClone(content)
-  if (change === "parent") changed.nodes[1]!.data!.parentId = nodeId()
-  else changed.nodes[1] = {
-    ...image, data: { ...image.data!, properties: { imageUrl: { type: "image", image: { url: jpeg } } } },
-  } as DimNode
+  if (change === "parent") changed.nodes[index]!.data!.parentId = nodeId()
+  else changed.nodes[index] = node(changed.nodes[index]!.id, "image", folder.id, "data:image/jpeg;base64,/9j/AQID")
 
   const name = "direct-folder-" + crypto.randomUUID()
   let engine = await IndexedDbEngine.open(name)
@@ -130,7 +160,7 @@ it.each(["parent", "bytes"])("retains the journal and local authority after a sa
       throw new Error("Lost adoption response")
     }
     if (path === adopt || path === verify) expect(init?.body).toBe(frozen)
-    if (path === adopt) return Response.json({ boardId, adopted: true, replayed: true, capturedSeq: seq, entityCount: 2 })
+    if (path === adopt) return Response.json({ boardId, adopted: true, replayed: true, capturedSeq: seq, entityCount: content.nodes.length })
     if (path === verify) return Response.json({ boardId, verified: true, documentCount: 0 })
     if (path !== read) throw new Error("Unexpected route: " + path)
     const { entities } = JSON.parse(frozen) as JazzAdoptionCommand
@@ -146,7 +176,14 @@ it.each(["parent", "bytes"])("retains the journal and local authority after a sa
     await reopen()
     const pending = await engine.get<{ jazzAdoption: { initial: JazzAdoptionCommand } }>("sync_meta", boardId)
     expect(JSON.stringify(pending?.jazzAdoption.initial)).toBe(frozen)
-    expect(pending?.jazzAdoption.initial.entities[1]!.payload.parentId).toBe(folder.id)
+    expect(pending?.jazzAdoption.initial.entities[index]!.payload.parentId).toBe(folder.id)
+    expect(pending?.jazzAdoption.initial.images).toEqual(await serializeCapturedImages(content, boardId))
+    // Same sequence, different local bytes or parent: no retry POST, even after reopening.
+    await engine.put("snapshots", { seq, content: changed }, boardId)
+    await expect(promote()).rejects.toThrow()
+    expect(calls).toEqual([adopt])
+    expect(await engine.get("sync_meta", boardId)).toEqual(pending)
+    await engine.put("snapshots", { seq, content }, boardId)
     await expect(promote()).rejects.toThrow("Board content changed during promotion")
     await reopen()
     await expect(promote()).rejects.toThrow()
@@ -163,6 +200,75 @@ it.each(["parent", "bytes"])("retains the journal and local authority after a sa
     expect(await new BoardRegistry({ engine }).listBoards()).toMatchObject([
       { id: boardId, kind: "synced", jazzAdoptedAccountId: owner.accountId },
     ])
+  } finally {
+    engine.close()
+  }
+})
+
+
+it("replays a two-image sequence-only tail and verifies the exact receipt before switching", async () => {
+  const { boardId, content, meta } = fixture(png, jpeg)
+  const engine = await IndexedDbEngine.open("sibling-images-" + crypto.randomUUID())
+  const registry = new BoardRegistry({ engine })
+  const promote = () => promoteLocalJazzBoard(boardId, owner)
+  const adopt = "/patchboard-private/api/boards/adopt"
+  const calls: string[] = []
+  let frozen = ""
+  let tail = ""
+  let verified = false
+  vi.mocked(currentJazzIdentity).mockResolvedValue(owner)
+  vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(engine))
+  vi.stubGlobal("navigator", { locks: { request: async (_: string, _options: unknown, run: (lock: object) => Promise<unknown>) => run({}) } })
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input)
+    calls.push(path)
+    if (!frozen) {
+      frozen = String(init?.body)
+      await engine.put("snapshots", { seq: 5, content }, boardId)
+    }
+    const initial = JSON.parse(frozen) as JazzAdoptionCommand
+    const rows = baseline(initial.entities)
+    const snapshotHash = await adoptionSnapshotHash(rows)
+    if (path === adopt) {
+      expect(init?.body).toBe(frozen)
+      return Response.json({ boardId, adopted: true, capturedSeq: 4, entityCount: 3 })
+    }
+    if (path === adopt + "/reconcile") {
+      if (!tail) {
+        tail = String(init?.body)
+        expect(JSON.parse(tail)).toMatchObject({ initial, previous: rows, capturedSeq: 5, entities: initial.entities })
+        throw new Error("Lost tail response")
+      }
+      expect(init?.body).toBe(tail)
+      return Response.json({ receiptId: "tail", capturedSeq: 5, replayed: true, snapshotHash })
+    }
+    if (path === adopt + "/verify-capture") {
+      expect(init?.body).toBe(frozen)
+      const headers = new Headers(init?.headers)
+      expect(headers.get("x-adoption-captured-seq")).toBe("5")
+      expect(headers.get("x-adoption-snapshot-hash")).toBe(snapshotHash)
+      return Response.json({ boardId, verified, documentCount: 0 })
+    }
+    expect(path).toBe("/patchboard-private/api/canvas?board_id=" + boardId)
+    return Response.json({ board_id: boardId, role: "owner", entities: rows })
+  })
+  try {
+    await registry.createBoard(meta)
+    await engine.put("snapshots", { seq: 4, content }, boardId)
+    await expect(promote()).rejects.toThrow("Lost tail response")
+    const pending = await engine.get<{ jazzAdoption: { initial: JazzAdoptionCommand } }>("sync_meta", boardId)
+    const broken = structuredClone(pending!)
+    broken.jazzAdoption.initial.images!.reverse()
+    await engine.put("sync_meta", broken)
+    await expect(promote()).rejects.toThrow()
+    expect(calls).toEqual([adopt, adopt + "/reconcile"])
+    await engine.put("sync_meta", pending)
+    await expect(promote()).rejects.toThrow("changed independently")
+    expect((await registry.getBoard(boardId))?.kind).toBe("local-only")
+    verified = true
+    await expect(promote()).resolves.toEqual({ boardId, capturedSeq: 5 })
+    expect(calls.filter(path => path.endsWith("/reconcile"))).toHaveLength(2)
+    expect((await registry.getBoard(boardId))?.kind).toBe("synced")
   } finally {
     engine.close()
   }
