@@ -203,11 +203,27 @@ export function jazzAdoptionPayload(content: BoardContent, boardId: string, docu
   if(imageById.size!==images.length)throw new Error("Duplicate local image sidecar")
   const nodes = new Map(content.nodes.map(node => [String(node.id), node]))
   const entities: JazzAdoptionCommand["entities"] = []
-  let unlinkedFolderImage = false
+  // Select from the raw canvas first: the Text sibling can precede both
+  // images, and conversion overwrites graphUid and drops local-only fields.
+  const unlinkedFolderImage = !content.edges.length && content.nodes.some(node =>
+    node.type === "image" && (node.data as Partial<NoteNodeData> | undefined)?.parentId != null)
   const docs = new Map(documents.map(doc => [doc.id,doc]))
   if(docs.size!==documents.length)throw new Error("Duplicate local document")
   for (const node of content.nodes) {
     const note = nodeToNote(node)
+    if (unlinkedFolderImage) {
+      if (note.graphUid !== "" && note.graphUid !== boardId)
+        throw new Error("The folder and all its children must belong to this board")
+      if (Object.hasOwn(node.data ?? {}, "sheetParentId"))
+        throw new Error("Folder image sync cannot include Sheet children")
+      if (node.type !== note.style.type || !["folder", "image", "text"].includes(node.type))
+        throw new Error("Folder image sync supports only direct images and one optional plain Text note")
+      // Flat local fields are not serialized by nodeToNote for Text. Do
+      // not mistake a dropped media source or link for an asset-free note.
+      if (node.type === "text" && (node.data?.src || node.data?.url || Object.keys(node.data?.props ?? {}).length ||
+        Object.hasOwn(node.data ?? {}, "ink") || (node.data as Partial<NoteNodeData> | undefined)?.properties?.inkData != null))
+        throw new Error("The Text note must be plain, without links, media or custom fields")
+    }
     const payload = { ...note, graphUid: boardId } as CanvasPayload
     const parent=note.parentId?nodes.get(note.parentId):undefined
     if(parent&&nodeToNote(parent).style.type==="sheet"){
@@ -230,15 +246,6 @@ export function jazzAdoptionPayload(content: BoardContent, boardId: string, docu
       if (note.type !== "note" || note.style.type !== "image" || note.style.groupIds?.length ||
         (note.parentId != null && (!parent || nodeToNote(parent).style.type !== "folder")) || Object.hasOwn(payload, "sheetParentId"))
         throw new Error("Images must be at root or in an existing folder")
-      if (!content.edges.length && note.parentId != null) {
-        // Check the source before graphUid is normalized and the wire shape loses local-only fields.
-        if (parent?.type !== "folder" || [parent, node].some(item => {
-          const data = item.data as Partial<NoteNodeData> | undefined
-          return (data?.graphUid != null && data.graphUid !== "" && data.graphUid !== boardId) ||
-            Object.hasOwn(data ?? {}, "sheetParentId")
-        })) throw new Error("The image and its folder must belong to this board")
-        unlinkedFolderImage = true
-      }
       const originalUrl=note.properties?.imageUrl?.image?.url
       if(originalUrl!==`data:${sidecar.mime};base64,${sidecar.base64}`)throw new Error("Image node and captured sidecar do not match")
       const url=`/patchboard-private/api/assets?board_id=${boardId}&asset_id=${sidecar.assetId}`
@@ -267,7 +274,7 @@ export function jazzAdoptionPayload(content: BoardContent, boardId: string, docu
   if (entities.length !== content.nodes.length + content.edges.length)
     throw new Error("The canvas snapshot contains entities that could not be adopted")
   if (unlinkedFolderImage && (documents.length || !isDirectFolderImageCapture(entities, boardId, images)))
-    throw new Error("Without links, sync supports one root folder containing only one or two distinct PNG or JPEG images")
+    throw new Error("Without links, sync supports one root folder with one or two distinct PNG or JPEG images and at most one asset-free Text note, all direct children")
   if(isFolderDocumentCapture(entities,documents))
     assertFrozenFolderDocumentCapture(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,documents,images.length>0)
   return entities

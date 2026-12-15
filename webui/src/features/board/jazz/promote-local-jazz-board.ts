@@ -107,7 +107,6 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
       })
     }
     let journal=(await read())?.jazzAdoption
-    const resuming = !!journal
     if(!journal){
       const capture=await persistence.captureForAdoption(),images=await serializeCapturedImages(capture.content,boardId),entities=captureEntities(capture.content,boardId,capture.documents,images,false,capture.transcript)
       const initial:JazzAdoptionCommand={boardId,actorId:identity.accountId,title:meta.title.trim(),requestId:crypto.randomUUID(),capturedSeq:capture.seq,entities,...(capture.documents.length?{documents:capture.documents}:{}),...(images.length?{images}:{}),...(capture.transcript?{transcript:capture.transcript}:{})}
@@ -122,8 +121,9 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
     const directFolderImage = initialImages.length > 0 && !hasLinkedAdoptionCapture(journal.initial.entities) &&
       journal.initial.entities.some(row => row.payload.parentId != null)
     if(journal.initial.image!==undefined&&journal.initial.documents!==undefined)throw new Error("Legacy image adoption commands cannot contain documents")
-    // A resumed request may never have reached the server. Do not send a
-    // stale folder/image snapshot, and check again under the final writer fence.
+    // Even the first POST can race a local edit during the account check.
+    // Recheck the frozen folder (including Text) after that await and again
+    // under the final writer fence; the registry CAS compares raw content.
     const recapture=async(active:PromotionJournal)=>{
       const capture=await persistence.captureForAdoption()
       const images=await serializeCapturedImages(capture.content,boardId)
@@ -135,8 +135,8 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
       if(!active.pending||directFolderImage)validateProtectedAdoptionTail(active.initial,active.baseline,desired)
       return {capture,desired}
     }
-    if(resuming&&directFolderImage)await recapture(journal)
     await assertAccount(identity)
+    if(directFolderImage)await recapture(journal)
     const receipt=await post<JazzAdoptionReceipt>("",journal.initial)
     if(receipt.adopted!==true||receipt.boardId!==boardId||receipt.capturedSeq!==journal.initial.capturedSeq||
       receipt.entityCount!==journal.initial.entities.length)throw new Error("Unexpected adoption receipt.")
@@ -191,7 +191,7 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
           const expected=adoptionTranscriptVerification(active.initial.transcript)
           if(verified.boardId!==boardId||verified.verified!==true||verified.documentCount!==(active.initial.documents?.length??0)||verified.threadId!==expected.threadId||
             stableAdoptionTranscript(verified.threadIds)!==stableAdoptionTranscript(expected.threadIds))
-            throw new Error(directFolderImage?"The Jazz folder or image changed independently. Local data was not switched.":linkedCapture?"The Jazz linked board changed independently. Local data was not switched.":sheetCapture?"The Jazz Sheet hierarchy changed independently. Local data was not switched.":"The Jazz documents or conversation changed independently. Local data was not switched.")
+            throw new Error(directFolderImage?"The Jazz folder, image or Text note changed independently. Local data was not switched.":linkedCapture?"The Jazz linked board changed independently. Local data was not switched.":sheetCapture?"The Jazz Sheet hierarchy changed independently. Local data was not switched.":"The Jazz documents or conversation changed independently. Local data was not switched.")
           await assertAccount(identity)
         }
         const canonicalSnapshot=await loadJazzCanvas(boardId)

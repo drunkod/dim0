@@ -159,10 +159,35 @@ test("V1 authenticated adoption endpoint: real PNG limits, privacy, atomic rejec
     await reject("shared asset in one folder", direct(pngItem, pngItem), 400);
     await reject("three direct images", direct(pngItem, jpegItem, {...pngItem, bytes:png(65,49,1)}), 400);
 
-    for (const input of [pair, direct(jpegItem), siblings]) {
+    const withText = (...items) => {
+      const input = direct(...items);
+      input.entities.unshift({kind:"node", payload:{
+        id:uid(), graphUid:input.boardId, parentId:input.entities.at(-1).payload.id,
+        type:"note", version:1, style:{type:"text"}, properties:{},
+        label:{markdown:"Caption"}, content:{markdown:"До встречи!\n**One** ordinary note."}
+      }});
+      return input;
+    };
+    const captioned = withText(pngItem, jpegItem);
+    const rejectText = async (reason, mutate) => {
+      const invalid = structuredClone(captioned);
+      mutate(invalid.entities[0].payload, invalid);
+      await reject("direct text: " + reason, invalid, 400);
+    };
+    await rejectText("wrong board", note => {note.graphUid = uid()});
+    await rejectText("missing parent", note => {delete note.parentId});
+    await rejectText("parent alias", note => {note.parentId = note.parentId.replaceAll("-", "")});
+    await rejectText("second note", (note, input) => {input.entities.push({kind:"node", payload:{...note, id:uid()}})});
+    await rejectText("asset reference", note => {note.content.markdown = "blob:local"});
+    await rejectText("malformed body", note => {note.content.markdown = {}});
+    await rejectText("oversize body", note => {note.content.markdown = "a".repeat(16001)});
+    await rejectText("bad second image", (_, input) => {input.images[1].sha256 = "0".repeat(64)});
+
+    for (const input of [pair, direct(jpegItem), siblings, withText(pngItem), captioned]) {
       const {boardId, entities, images:assets} = input;
+      const note = entities.find(row => row.payload.style.type === "text")?.payload;
       const adopted = await post(sa, input);
-      assert.equal(adopted.status, 200, "direct " + assets.map(asset => asset.mime).join(" + "));
+      assert.equal(adopted.status, 200, (note ? "text + " : "direct ") + assets.map(asset => asset.mime).join(" + "));
       const ack = await adopted.json();
       assert.deepEqual(ack, {boardId, adopted:true, replayed:false, capturedSeq:1, entityCount:entities.length});
       const saved = await inventory(boardId);
@@ -171,27 +196,46 @@ test("V1 authenticated adoption endpoint: real PNG limits, privacy, atomic rejec
       assert.equal(saved.canvasEntities.length, entities.length);
       assert.equal(saved.canvasAssets.length, assets.length);
       assert.equal(saved.canvasAssetChunks.length, assets.length);
-      const canvas = await read(sa, "canvas?board_id=" + boardId);
+      const canvasPath = "canvas?board_id=" + boardId;
+      const canvas = await read(sa, canvasPath);
+      if (note) {
+        assert.deepEqual(canvas.entities.find(row => row.id === note.id)?.payload, note);
+        assert.equal((await dispatch(sb, canvasPath)).status, 403);
+      }
+      const checkAsset = async (subject, asset) => {
+        const path = "assets?board_id=" + boardId + "&asset_id=" + asset.assetId;
+        const bytes = await dispatch(subject, path);
+        assert.equal(bytes.status, 200);
+        assert.equal(bytes.headers.get("content-type"), asset.mime);
+        assert.equal(Buffer.from(await bytes.arrayBuffer()).toString("base64"), asset.base64);
+      };
       for (const asset of assets) {
         const node = canvas.entities.find(row => row.id === asset.entityId);
         assert.equal(node.payload.parentId, entities.at(-1).payload.id);
         const path = "assets?board_id=" + boardId + "&asset_id=" + asset.assetId;
         assert.equal(node.payload.properties.imageUrl.image.url, "/patchboard-private/api/" + path);
         assert.equal((await dispatch(sb, path)).status, 403);
-        const bytes = await dispatch(sa, path);
-        assert.equal(bytes.status, 200);
-        assert.equal(bytes.headers.get("content-type"), asset.mime);
-        assert.equal(Buffer.from(await bytes.arrayBuffer()).toString("base64"), asset.base64);
+        await checkAsset(sa, asset);
       }
       const verify = () => dispatch(sa, "boards/adopt/verify-capture", "POST", input);
       assert.equal((await verify()).status, 200);
-      if (input === siblings) {
+      if (input === siblings || note) {
         await server.close();
         server = await open();
       }
       const replay = await post(sa, input);
       assert.equal(replay.status, 200);
       assert.deepEqual(await replay.json(), {...ack, replayed:true});
+      if (note) {
+        await server.db.insert(app.boardMembers, {boardId,userId:b,role:"viewer"}, {id:uid()}).wait({tier:"global"});
+        const viewer = await read(sb, canvasPath);
+        assert.equal(viewer.entities.length, entities.length);
+        for (const {payload} of entities) {
+          assert.deepEqual(viewer.entities.find(row => row.id === payload.id)?.payload, payload);
+        }
+        for (const asset of assets) await checkAsset(sb, asset);
+        assert.equal((await post(sb, input)).status, 403);
+      }
       const replaced = structuredClone(input);
       const newParent = uid();
       replaced.entities.at(-1).payload.id = newParent;
@@ -202,9 +246,10 @@ test("V1 authenticated adoption endpoint: real PNG limits, privacy, atomic rejec
         capturedSeq:2, requestId:uid(), entities:replaced.entities
       };
       assert.equal((await dispatch(sa, "boards/adopt/reconcile", "POST", tail)).status, 400);
-      if (input === siblings) {
+      if (input === siblings || note) {
         const changed = structuredClone(entities);
-        changed[1].payload.label.markdown = "Changed second image";
+        if (note) changed.find(row => row.payload.id === note.id).payload.content.markdown = "Changed text";
+        else changed[1].payload.label.markdown = "Changed second image";
         assert.equal((await post(sa, {...input, entities:changed})).status, 409);
         assert.equal((await dispatch(sa, "boards/adopt/reconcile", "POST", {...tail, entities:changed})).status, 400);
       }
@@ -228,11 +273,22 @@ test("V1 authenticated adoption endpoint: real PNG limits, privacy, atomic rejec
       assert.equal((await verifyTail("0".repeat(64))).status, 409);
       assert.equal((await verifyTail(fence.snapshotHash)).status, 200);
       assert.deepEqual(await inventory(boardId), saved);
-      // A receipt alone must not permit cutover if stored bytes have drifted.
-      const chunk = saved.canvasAssetChunks.find(row => row.assetId === assets.at(-1).assetId);
-      const data = input === siblings ? changedJpeg.toString("base64") : "AA==";
-      await server.db.update(app.canvasAssetChunks, chunk.id, {data}).wait({tier:"global"});
+      // A receipt alone must not permit cutover if stored bytes or same-version text drifted.
+      if (note) {
+        const row = saved.canvasEntities.find(row => row.payload.id === note.id);
+        const payload = {...row.payload, content:{markdown:"Changed after ACK"}};
+        await server.db.update(app.canvasEntities, row.id, {payload}).wait({tier:"global"});
+      } else {
+        const chunk = saved.canvasAssetChunks.find(row => row.assetId === assets.at(-1).assetId);
+        const data = input === siblings ? changedJpeg.toString("base64") : "AA==";
+        await server.db.update(app.canvasAssetChunks, chunk.id, {data}).wait({tier:"global"});
+      }
       const drifted = await inventory(boardId);
+      if (note) {
+        const row = drifted.canvasEntities.find(row => row.payload.id === note.id);
+        assert.equal(row.version, 1);
+        assert.equal(row.payload.content.markdown, "Changed after ACK");
+      }
       assert.equal((await verifyTail(fence.snapshotHash)).status, 409);
       const next = {...unchanged, requestId:uid(), previousCapturedSeq:2, capturedSeq:3};
       assert.equal((await dispatch(sa, "boards/adopt/reconcile", "POST", next)).status, 409);
@@ -316,6 +372,6 @@ test("V1 authenticated adoption endpoint: real PNG limits, privacy, atomic rejec
     const largeAsset=await dispatch(sa,"assets?board_id="+large.boardId+"&asset_id="+large.images[0].assetId);
     assert.equal(largeAsset.status,200);
     assert.deepEqual(Buffer.from(await largeAsset.arrayBuffer()),near);
-    console.log("WAVE139_ADOPTION_ENDPOINT_PASS",JSON.stringify({validPng:true,directPngJpegColdReplay:true,secondChunkDriftBlocked:true,nearLimitAssetBytes:near.length,snapshotBytes,nearLimitChunks:largeBefore.canvasAssetChunks.length,sharedAssetDeduplicated:true,privateTranscriptViewerDenied:true,exactColdReplay:true,rejected,scope:"V1 authenticated Request handler and actual persisted local Jazz; not V2 or desktop qualification"}));
+    console.log("WAVE139_ADOPTION_ENDPOINT_PASS",JSON.stringify({validPng:true,directPngJpegColdReplay:true,directTextColdReplay:true,viewerTextAndAssets:true,textDriftBlocked:true,secondChunkDriftBlocked:true,nearLimitAssetBytes:near.length,snapshotBytes,nearLimitChunks:largeBefore.canvasAssetChunks.length,sharedAssetDeduplicated:true,privateTranscriptViewerDenied:true,exactColdReplay:true,rejected,scope:"V1 authenticated Request handler and actual persisted local Jazz; not V2 or desktop qualification"}));
   }finally{await server.close();closePrivateAuthDatabase();await rm(root,{recursive:true,force:true})}
 });

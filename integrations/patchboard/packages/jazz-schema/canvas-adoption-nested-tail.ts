@@ -621,13 +621,32 @@ export function linkedAdoptionWithFrozenImagesTailIds(
 
 type DirectImageSidecar = {entityId:string;assetId:string;mime:string}
 
+/** A text sibling carries Markdown, not page directives, links or media.
+ * nodeToNote emits type-only URL, image and icon slots even on ordinary text. */
+function directTextSibling(p:Payload,folderId:unknown):boolean{
+  const body=object(p.content),label=labelMarkdown(p)
+  if(p.parentId!==folderId||hasAsset(p)||Object.keys(body).length!==1||
+    typeof body.markdown!=="string"||!validSheetContent(p,true)||
+    (typeof label==="string"&&label.length>2000))return false
+  const rich=/(?:\]\s*[(\[:]|\[\[|<\/?[a-z]|(?:https?|data|mailto|file|ftp):|www\.)/i
+  if(rich.test(body.markdown)||typeof label==="string"&&(rich.test(label)||pageDirective.test(label)))return false
+  const props=object(p.properties)
+  for(const [key,type] of Object.entries({url:"url",imageUrl:"image",iconData:"icon"})){
+    if(props[key]!==undefined&&stable(props[key])!==stable({type}))return false
+  }
+  const emoji=object(props.emoji).icon
+  return (emoji===undefined||object(emoji).type==="emoji"&&typeof object(emoji).emoji==="string")&&
+    props.inkData===undefined&&props.mimeType===undefined
+}
+
 /** One root folder and one or two distinct direct PNG/JPEG children, without links.
+ * At most one additional child may be a frozen, asset-free text note.
  * Rows can be reordered, but sidecars must be sorted by raw entity ID. The server
  * independently checks that each asset ID matches its bytes and digest. */
 export function isDirectFolderImageCapture(
   rows:readonly Entry[], boardId:string, images:readonly DirectImageSidecar[],
 ):boolean{
-  if(images.length<1||images.length>2||rows.length!==images.length+1)return false
+  if(images.length<1||images.length>2||rows.length<images.length+1||rows.length>images.length+2)return false
   const ids=new Set<string>()
   for(const {kind,payload:p} of rows){
     const groups=style(p).groupIds
@@ -638,6 +657,10 @@ export function isDirectFolderImageCapture(
   }
   const folder=rows.find(row=>style(row.payload).type==="folder")?.payload
   if(ids.size!==rows.length||!folder||folder.parentId!=null||hasAsset(folder))return false
+  if(rows.length===images.length+2){
+    const text=rows.find(row=>style(row.payload).type==="text")?.payload
+    if(!text||!directTextSibling(text,folder.id))return false
+  }
 
   const assets=new Set<string>()
   let previousId=""
@@ -656,12 +679,12 @@ export function isDirectFolderImageCapture(
   return assets.size===images.length
 }
 
-/** A sequence may advance, but the folder and every image stay frozen. */
+/** A sequence may advance, but the folder, images and optional text stay frozen. */
 export function assertFrozenDirectFolderImageCapture(
   initial:readonly Entry[], previous:readonly Previous[], desired:readonly Entry[], boardId:string,
   images:readonly DirectImageSidecar[],
 ):void{
-  const valid=[initial,previous,desired].every(rows=>isDirectFolderImageCapture(rows,boardId,images))
+  const valid=[initial,previous,desired].every(rows=>rows.length===initial.length&&isDirectFolderImageCapture(rows,boardId,images))
   if(!valid||previous.some(row=>row.version!==1||row.payload.version!==1)||
     !initial.every(({payload})=>[previous,desired].every(rows=>rows.some(row=>
       row.payload.id===payload.id&&stable(normalize(row.payload))===stable(normalize(payload))))))

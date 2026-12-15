@@ -24,12 +24,12 @@ const baseline = (rows: JazzAdoptionCommand["entities"]) =>
 
 
 /** Local image properties carry the data URL, not a reference to a Jazz asset. */
-function fixture(url = png, secondUrl?: string) {
+function fixture(url = png, secondUrl?: string, withText = false) {
   const meta = newLocalBoard("One ordinary folder", 1000)
   const boardId = meta.id
   const folderId = nodeId()
   const imageId = asNodeId("1".repeat(32))
-  const node = (id: DimNode["id"], type: "folder" | "image", parentId?: string, source = url): DimNode => {
+  const node = (id: DimNode["id"], type: "folder" | "image" | "text", parentId?: string, source = url): DimNode => {
     const data = {
       meta: { v: 1, createdAt: 1, updatedAt: 1 },
       noteType: "note", styleType: type, version: 1, graphUid: boardId, parentId,
@@ -43,6 +43,7 @@ function fixture(url = png, secondUrl?: string) {
     schemaVersion: 1 as BoardContent["schemaVersion"], nodes: [folder, image], edges: [], groups: [],
   }
   if (secondUrl) content.nodes.push(node(asNodeId("2".repeat(32)), "image", folderId, secondUrl))
+  if (withText) content.nodes.push({ ...node(nodeId(), "text", folderId), content: "До и после **обновления**" })
   return { meta, boardId, content, folderId, imageId, folder, image, node }
 }
 
@@ -126,13 +127,53 @@ it("does not generalize to other unlinked images, subtrees, groups or boards", a
 })
 
 
-const changes = [[1, "parent"], [1, "bytes"], [2, "parent"], [2, "bytes"]] as const
+it.each([1, 2])("preserves one direct Text sibling alongside %i image(s), regardless of canvas order", async count => {
+  const { boardId, content, folderId } = fixture(png, count === 2 ? jpeg : undefined, true)
+  content.nodes.reverse()
+  const text = content.nodes[0]!
+  const images = await serializeCapturedImages(content, boardId)
+  const entities = captureEntities(content, boardId, [], images)
+  expect(images).toHaveLength(count)
+  expect(entities).toHaveLength(count + 2)
+  expect(entities[0]).toMatchObject({ kind: "node", payload: {
+    id: text.id, type: "note", style: { type: "text" }, parentId: folderId, graphUid: boardId,
+    content: { markdown: text.content },
+  } })
+  expect(() => captureEntities(content, boardId, [], images, true)).toThrow()
+})
 
 
-it.each(changes)("keeps local authority after image %i changes its %s at the same sequence", async (index, change) => {
-  const { meta, boardId, content, node, folder } = fixture(png, index === 2 ? jpeg : undefined)
+it("rejects foreign or disguised Text before normalization, and rejects unsupported siblings", async () => {
+  const { boardId, content, folderId, imageId, node } = fixture()
+  const images = await serializeCapturedImages(content, boardId)
+  const text = { ...node(nodeId(), "text", folderId), content: "Ordinary note" }
+  const capture = (...extra: DimNode[]) => captureEntities({ ...content, nodes: [...extra, ...content.nodes] }, boardId, [], images)
+  const withData = (fields: Record<string, unknown>) => ({ ...text, data: { ...text.data!, ...fields } })
+  expect(() => capture(withData({ graphUid: crypto.randomUUID() }))).toThrow(/this board/)
+  expect(() => capture(withData({ sheetParentId: folderId }))).toThrow(/Sheet/)
+  expect(() => capture({ ...text, type: "sheet" })).toThrow(/Text/)
+  for (const invalid of [
+    withData({ parentId: null }),
+    withData({ parentId: imageId }),
+    withData({ src: png }),
+    withData({ url: "https://example.test/" }),
+    withData({ properties: { imageUrl: { type: "image", image: { url: "https://example.test/a.jpg" } } } }),
+    { ...text, content: "data:image/png;base64,abc" },
+    { ...text, content: "x".repeat(16001) },
+    { ...text, groups: ["group"] as DimNode["groups"] },
+  ]) expect(() => capture(invalid)).toThrow(/Text/)
+  expect(() => capture(text, { ...text, id: nodeId() })).toThrow(/Text/)
+})
+
+
+const changes = [[1, "parent"], [1, "bytes"], [2, "parent"], [2, "bytes"], [3, "body"], [3, "parent"]] as const
+
+
+it.each(changes)("keeps local authority after child %i changes its %s at the same sequence", async (index, change) => {
+  const { meta, boardId, content, node, folder } = fixture(png, index >= 2 ? jpeg : undefined, index === 3)
   const changed = structuredClone(content)
   if (change === "parent") changed.nodes[index]!.data!.parentId = nodeId()
+  else if (change === "body") changed.nodes[index]!.content = "Local edit"
   else changed.nodes[index] = node(changed.nodes[index]!.id, "image", folder.id, "data:image/jpeg;base64,/9j/AQID")
 
   const name = "direct-folder-" + crypto.randomUUID()
@@ -178,12 +219,23 @@ it.each(changes)("keeps local authority after image %i changes its %s at the sam
     expect(JSON.stringify(pending?.jazzAdoption.initial)).toBe(frozen)
     expect(pending?.jazzAdoption.initial.entities[index]!.payload.parentId).toBe(folder.id)
     expect(pending?.jazzAdoption.initial.images).toEqual(await serializeCapturedImages(content, boardId))
-    // Same sequence, different local bytes or parent: no retry POST, even after reopening.
+    // Same sequence, different local bytes, text or parent: no retry POST, even after reopening.
     await engine.put("snapshots", { seq, content: changed }, boardId)
     await expect(promote()).rejects.toThrow()
     expect(calls).toEqual([adopt])
     expect(await engine.get("sync_meta", boardId)).toEqual(pending)
     await engine.put("snapshots", { seq, content }, boardId)
+    if (change === "body") {
+      // The final identity check can yield to another tab before the retry.
+      vi.mocked(currentJazzIdentity).mockResolvedValueOnce(owner).mockImplementationOnce(async () => {
+        await engine.put("snapshots", { seq, content: changed }, boardId)
+        return owner
+      })
+      await expect(promote()).rejects.toThrow()
+      expect(calls).toEqual([adopt])
+      expect(await engine.get("sync_meta", boardId)).toEqual(pending)
+      await engine.put("snapshots", { seq, content }, boardId)
+    }
     await expect(promote()).rejects.toThrow("Board content changed during promotion")
     await reopen()
     await expect(promote()).rejects.toThrow()
@@ -206,8 +258,8 @@ it.each(changes)("keeps local authority after image %i changes its %s at the sam
 })
 
 
-it("replays a two-image sequence-only tail and verifies the exact receipt before switching", async () => {
-  const { boardId, content, meta } = fixture(png, jpeg)
+it.each([false, true])("replays a two-image sequence-only tail and verifies the exact receipt (Text: %s)", async withText => {
+  const { boardId, content, meta } = fixture(png, jpeg, withText)
   const engine = await IndexedDbEngine.open("sibling-images-" + crypto.randomUUID())
   const registry = new BoardRegistry({ engine })
   const promote = () => promoteLocalJazzBoard(boardId, owner)
@@ -231,7 +283,7 @@ it("replays a two-image sequence-only tail and verifies the exact receipt before
     const snapshotHash = await adoptionSnapshotHash(rows)
     if (path === adopt) {
       expect(init?.body).toBe(frozen)
-      return Response.json({ boardId, adopted: true, capturedSeq: 4, entityCount: 3 })
+      return Response.json({ boardId, adopted: true, capturedSeq: 4, entityCount: content.nodes.length })
     }
     if (path === adopt + "/reconcile") {
       if (!tail) {
@@ -257,6 +309,16 @@ it("replays a two-image sequence-only tail and verifies the exact receipt before
     await engine.put("snapshots", { seq: 4, content }, boardId)
     await expect(promote()).rejects.toThrow("Lost tail response")
     const pending = await engine.get<{ jazzAdoption: { initial: JazzAdoptionCommand } }>("sync_meta", boardId)
+    if (withText) {
+      const changed = structuredClone(content)
+      changed.nodes[3]!.content = "Edited while waiting for the tail receipt"
+      await engine.put("snapshots", { seq: 5, content: changed }, boardId)
+      await expect(promote()).rejects.toThrow()
+      expect(calls).toEqual([adopt, adopt + "/reconcile"])
+      expect(await engine.get("sync_meta", boardId)).toEqual(pending)
+      expect((await registry.getBoard(boardId))?.kind).toBe("local-only")
+      await engine.put("snapshots", { seq: 5, content }, boardId)
+    }
     const broken = structuredClone(pending!)
     broken.jazzAdoption.initial.images!.reverse()
     await engine.put("sync_meta", broken)
