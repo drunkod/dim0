@@ -51,7 +51,7 @@ describe("Jazz auth origin boundary",()=>{
       expect(await auth.currentJazzIdentity()).toEqual(identity)
       expect(fetch).toHaveBeenCalledWith("/patchboard-private/api/me",{credentials:"include",cache:"no-store"})
       expect(fixtures.createAuthClient).not.toHaveBeenCalled()
-      fixtures.signIn.mockResolvedValue({error:null})
+      fixtures.signIn.mockResolvedValue({error:null,data:{user:{id:identity.id},session:{userId:identity.id}}})
       expect(await auth.signInToJazz()).toEqual(identity)
       expect(fixtures.createAuthClient).toHaveBeenCalledWith({baseURL:origin,basePath:"/patchboard-auth",plugins:[{id:"passkey"}]})
       await auth.signInToJazz()

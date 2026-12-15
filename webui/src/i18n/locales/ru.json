@@ -368,6 +368,8 @@
   "Sign in to read this view.": "Войдите для просмотра представления.",
   "Sign in with passkey": "Войти с ключом доступа",
   "Create account with passkey": "Создать аккаунт с ключом доступа",
+  "Check session again": "Проверить сессию снова",
+  "Passkey verified. We could not check your session.": "Ключ доступа подтверждён. Не удалось проверить сессию.",
   "Passkey authentication failed. Retry.": "Не удалось войти с ключом доступа. Повторите попытку.",
   "Share": "Поделиться",
   "Share this board": "Поделиться",
