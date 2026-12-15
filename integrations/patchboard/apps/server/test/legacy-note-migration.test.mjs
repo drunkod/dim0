@@ -179,3 +179,23 @@ test("dry plan reports only this board's unattached legacy note receipts without
     assert.deepEqual(await inventory(),before);
   }finally{await server.close();await rm(path,{recursive:true,force:true});}
 });
+
+test("a historical head protects an unchanged legacy target from copy rollback",async()=>{
+  const path=await mkdtemp(join(tmpdir(),"dim0-legacy-history-head-"));
+  const server=await createJazz({app,permissions:privatePermissions,store:sqlite({path}),authenticate:()=>null}).ready();
+  const {db}=server,boardId=randomUUID(),actorId=randomUUID();
+  const run=(mode,expectedPlanHash)=>migrateLegacyCanvasNotes(db,{mode,boardId,actorId,expectedPlanHash});
+  try{
+    await db.insert(app.boards,{title:"History",ownerId:actorId},{id:boardId}).wait({tier:"global"});
+    const {note_id:id}=await Effect.runPromise(createMcpNote(db,{boardId,text:"Live",requestId:"head-fence"}));
+    assert.equal((await run("apply",(await run("plan")).planHash)).created,1);
+    const approved=await run("rollback-plan");
+    assert.equal(approved.counts.rollback,1);
+    await db.insert(app.canvasNoteRevisionHeads,{boardId,entityId:id,lastVersion:1,nextSequence:3,deleted:false},{id}).wait({tier:"global"});
+    await assert.rejects(run("rollback",approved.planHash),CanvasInvalid);
+    const current=await run("rollback-plan");
+    assert.equal(current.counts.target_referenced,1);
+    assert.equal((await run("rollback",current.planHash)).removed,0);
+    assert.equal((await db.one(app.canvasEntities.where({id}))).payload.content.markdown,"Live");
+  }finally{await server.close();await rm(path,{recursive:true,force:true});}
+});

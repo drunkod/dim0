@@ -34,6 +34,7 @@ export const privatePermissions = definePermissions({
   assistantMemoryBuckets: { read: false, insert: false, update: false, delete: false },
   assistantMemoryReceipts: { read: false, insert: false, update: false, delete: false },
   boardAdoptionReceipts: { read: false, insert: false, update: false, delete: false },
+  historicalNoteRevisionImports: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisionHeads: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisions: { read: false, insert: false, update: false, delete: false },
   canvasNoteRestoreReceipts: { read: false, insert: false, update: false, delete: false },

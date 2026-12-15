@@ -110,11 +110,14 @@ async function collect(tx:Reader,boardId:string,actorId:string,rollback:boolean)
           if(target.version!==1||target.kind!=="node"||target.updatedBy!==prior.migratedBy||
             hash(target.payload)!==prior.initialPayloadHash)entry.status="target_changed";
           else if(rollback){
-            const [state,text]=await Promise.all([
+            const [state,text,history]=await Promise.all([
               tx.one(app.appletStates.where({id:prior.canvasId})),
               tx.one(app.canvasDocumentTexts.where({id:prior.canvasId})),
+              // Importing history leaves the live payload untouched; a
+              // rollback of the older copy must not orphan its head.
+              tx.one(app.canvasNoteRevisionHeads.where({id:prior.canvasId})),
             ]);
-            entry.status=linked.has(prior.canvasId)||state||text?"target_referenced":"rollback";
+            entry.status=linked.has(prior.canvasId)||state||text||history?"target_referenced":"rollback";
           }else entry.status="already_imported";
         }
       }

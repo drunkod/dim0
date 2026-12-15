@@ -1,3 +1,4 @@
+import {retireHistoricalImports} from "./historical-note-revision-retention.ts";
 import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { CanvasInvalid, CanvasPermissionDenied } from "./canvas-entity-service.ts";
@@ -10,7 +11,7 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const requestIdPattern = /^[A-Za-z0-9_-]{1,128}$/;
 
 /** Delete a board for its owner and persist an immutable board-ID tombstone.
- * Board scoped live rows are removed atomically; revision and operation receipts remain private history.
+ * Board scoped live rows are removed atomically; native revision and operation receipts remain private history.
  */
 export async function deletePrivateBoard(db: Db, input: BoardDeletionInput, attempt=0): Promise<BoardDeletionResult> {
   if (!uuid.test(input.boardId) || !uuid.test(input.actorId) || !requestIdPattern.test(input.requestId))
@@ -61,7 +62,9 @@ export async function deletePrivateBoard(db: Db, input: BoardDeletionInput, atte
     // marked deleted and access still requires the live board.
     for(const row of await tx.all(app.assistantChatThreads.where({scopeKey:input.boardId,deleted:false})))
       tx.update(app.assistantChatThreads,row.id,{deleted:true,updatedAtEpochMs:Date.now(),version:row.version+1});
-    // Immutable receipts/revisions are retained, server-only. Board ID is
+    // Imported source history follows its board; retain only native history.
+    await retireHistoricalImports(tx,{boardId:input.boardId},"deleted");
+    // Immutable native receipts/revisions are retained, server-only. Board ID is
     // permanently reserved by the deletion receipt below.
     tx.delete(app.boards, input.boardId);
     tx.insert(app.boardDeletionReceipts, {
