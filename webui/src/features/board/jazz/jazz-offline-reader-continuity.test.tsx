@@ -12,6 +12,8 @@ import { formatJazzCanvasEntity,loadJazzCanvas,patchJazzCanvasMarkdown,type Jazz
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { forgetOfflineIdentity, rememberVerifiedOfflineIdentity } from "./jazz-offline-identity"
 import { JazzNoteOutbox } from "./jazz-note-outbox"
+import { JazzOfflineReparentJournal } from "./jazz-offline-reparent-journal"
+import { notifyOfflineReparent } from "./jazz-offline-reparent-notify"
 import { JazzOfflineReplica } from "./jazz-offline-replica"
 
 vi.mock("@/features/local-stores",async original=>({
@@ -41,13 +43,13 @@ function receiptId(row:JazzNoteOutboxRecord){
   const h=bytes.toString("hex")
   return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join("-")
 }
-function mountReader(){
+function mountReader(route="/offline/offline-continuity-board?root_id=geometry-folder"){
   const root=createRootRoute()
   const board=createRoute({getParentRoute:()=>root,path:"/offline/$id",
     validateSearch:(raw:Record<string,unknown>)=>({root_id:typeof raw.root_id==="string"?raw.root_id:undefined}),component:JazzOfflineReader})
   const downloads=createRoute({getParentRoute:()=>root,path:"/offline"})
   const online=createRoute({getParentRoute:()=>root,path:"/boards"})
-  const history=createMemoryHistory({initialEntries:["/offline/offline-continuity-board?root_id=geometry-folder"]})
+  const history=createMemoryHistory({initialEntries:[route]})
   const router=createRouter({routeTree:root.addChildren([board,downloads,online]),history})
   return render(React.createElement(RouterProvider,{router}))
 }
@@ -217,10 +219,166 @@ it.each([
     expect(!!note.queryByRole("button", { name })).toBe(writable)
   }
   expect(screen.getByRole("status").textContent).toContain(writable ? "local drafts only" : "read only")
-  expect(!!screen.queryByText(/can’t move notes between folders offline/)).toBe(writable)
+  expect(!!screen.queryByText(/Only a plain Text note can move between downloaded top-level folders/)).toBe(writable)
 
   act(() => applyAccountLocale("ru-RU", 1, localeSessionEpoch()))
   expect(screen.getByRole("status").textContent).toContain(writable ? "только локальные черновики" : "только чтение")
-  expect(!!screen.queryByText(/нельзя переносить заметки между папками/)).toBe(writable)
+  expect(!!screen.queryByText(/между скачанными папками верхнего уровня/)).toBe(writable)
   expect(await new JazzNoteOutbox(db).list(scope)).toEqual([])
+})
+
+
+/** Build a real downloaded board with colliding folder labels; placement is by ID. */
+async function mover(role: JazzCanvasSnapshot["role"] = "member", publicRead = false) {
+  const local = { ...scope, boardId: crypto.randomUUID() }
+  const node = (title: string, type = "folder", parentId: string | null = null): JazzCanvasRecord => {
+    const id = crypto.randomUUID()
+    return { ...a, id, boardId: local.boardId, payload: {
+      ...a.payload, graphUid: local.boardId, id, label: { markdown: title }, style: { type }, parentId,
+    } }
+  }
+  const source = node("Source")
+  const target = node("Twin")
+  const other = node("Twin")
+  const note = node("Plain", "text", source.id)
+  const sheet = node("Book", "sheet", source.id)
+  const board = { board_id: local.boardId, role, public_read: publicRead, entities: [source, target, other, note, sheet] }
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+  vi.stubGlobal("fetch", vi.fn(async () => { throw Error("No writes during offline reader test") }))
+  db = await IndexedDbEngine.open("folder-picker-" + crypto.randomUUID())
+  vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(db))
+  vi.mocked(currentJazzIdentity).mockResolvedValue(identity)
+  rememberVerifiedOfflineIdentity(local)
+  const replica = new JazzOfflineReplica(db)
+  const moves = new JazzOfflineReparentJournal(db)
+  await replica.save(local, "Board", board)
+  const open = (id: string) => mountReader("/offline/" + local.boardId + "?root_id=" + id)
+  return { local, board, source, target, other, note, replica, moves, online, open }
+}
+
+
+it("saves one folder transfer, projects it after offline restart, then cancels only the unsent move", async () => {
+  const { local, board, source, target, other, replica, moves, open } = await mover()
+  const enqueue = vi.spyOn(JazzOfflineReparentJournal.prototype, "enqueue")
+  const reader = open(source.id)
+  fireEvent.click(await screen.findByRole("button", { name: "Open note Book" }))
+  await screen.findByText(/Only a plain Text note/)
+  expect(screen.queryByRole("combobox")).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "Open note Plain" }))
+  const picker = await screen.findByRole("combobox", { name: "Destination folder" })
+  const options = within(picker).getAllByRole("option") as HTMLOptionElement[]
+  expect(options.map(option => option.value)).toEqual(["", target.id, other.id])
+  expect(options[1].textContent).toContain(target.id)
+  const save = screen.getByRole("button", { name: "Save folder move" }) as HTMLButtonElement
+  expect(save.disabled).toBe(true)
+  fireEvent.change(picker, { target: { value: target.id } })
+  expect(await moves.read(local)).toBeNull()
+  fireEvent.click(save)
+  fireEvent.click(save)
+  await screen.findByText("Folder move pending")
+  expect(enqueue).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole("button", { name: "Open note Plain" })).toBeNull()
+  const entry = await moves.read(local)
+  expect(entry).toMatchObject({ destinationParentId: target.id, state: "pending" })
+  expect((await replica.read(local))?.snapshot).toEqual(board)
+  reader.unmount()
+
+  open(target.id)
+  fireEvent.click(await screen.findByRole("button", { name: "Open note Plain" }))
+  expect(screen.queryByRole("combobox")).toBeNull()
+  expect(screen.queryByRole("button", { name: "Edit offline Markdown" })).toBeNull()
+  expect(await moves.read(local)).toEqual(entry)
+  fireEvent.click(screen.getByRole("button", { name: "Cancel folder move" }))
+  await waitFor(() => expect(screen.queryByText("Folder move pending")).toBeNull())
+  expect(screen.queryByRole("button", { name: "Open note Plain" })).toBeNull()
+  expect(await moves.read(local)).toBeNull()
+  expect((await replica.read(local))?.snapshot).toEqual(board)
+})
+
+
+it("an attempted move has no cancel; a rejected move shows the original location and needs attention", async () => {
+  const { local, source, target, note, replica, moves, open } = await mover("owner")
+  const pending = await moves.enqueue((await replica.read(local))!, note.id, target.id)
+  const attempted = await moves.markAttempt(pending)
+  open(source.id)
+  await screen.findByText("Folder move pending")
+  expect(screen.queryByRole("button", { name: "Cancel folder move" })).toBeNull()
+  expect(screen.queryByRole("button", { name: "Open note Plain" })).toBeNull()
+  await moves.reject(attempted)
+  act(() => notifyOfflineReparent(local))
+  await screen.findByText("Folder move needs attention")
+  expect(screen.getByRole("button", { name: "Open note Plain" })).toBeTruthy()
+  expect(screen.queryByRole("button", { name: "Cancel folder move" })).toBeNull()
+  expect(screen.queryByRole("button", { name: "Retry folder move" })).toBeNull()
+})
+
+
+it("revalidates access on reconnect and stops on a viewer downgrade before sending", async () => {
+  const { local, board, source, target, note, replica, moves, open, online } = await mover()
+  await moves.enqueue((await replica.read(local))!, note.id, target.id)
+  open(source.id)
+  await screen.findByText("Folder move pending")
+  vi.mocked(loadJazzCanvas).mockResolvedValue({ ...board, role: "viewer" })
+  online.mockReturnValue(true)
+  act(() => window.dispatchEvent(new Event("online")))
+  await screen.findByText("Folder move needs attention")
+  expect((await moves.read(local))?.state).toBe("conflict")
+  expect(screen.queryByRole("button", { name: "Cancel folder move" })).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "Discard rejected move and refresh" }))
+  await screen.findByText("Could not update the folder move. Reopen this board.")
+  expect((await moves.read(local))?.state).toBe("conflict")
+  expect((await replica.read(local))?.snapshot).toEqual(board)
+})
+
+
+it("uses the committed replica after another tab acknowledges the move", async () => {
+  const { local, source, target, note, replica, moves, open } = await mover()
+  const pending = await moves.enqueue((await replica.read(local))!, note.id, target.id)
+  open(source.id)
+  await screen.findByText("Folder move pending")
+  await moves.acknowledge(await moves.markAttempt(pending), {
+    id: note.id, version: 2, parent_id: target.id, updatedBy: local.accountId,
+  })
+  act(() => notifyOfflineReparent(local, true))
+  await screen.findByText(/Only a plain Text note/)
+  expect(screen.queryByRole("button", { name: "Open note Plain" })).toBeNull()
+  expect(screen.queryByText("Folder move pending")).toBeNull()
+})
+
+
+it.each([["viewer", false], ["owner", true]] as const)(
+  "offers no folder transfer to %s (public read %s)", async (role, publicRead) => {
+    const { source, open } = await mover(role, publicRead)
+    const read = vi.spyOn(JazzOfflineReparentJournal.prototype, "read")
+    open(source.id)
+    fireEvent.click(await screen.findByRole("button", { name: "Open note Plain" }))
+    await waitFor(() => expect(read).toHaveBeenCalled())
+    await act(async () => { await read.mock.results[0].value })
+    expect(screen.queryByRole("combobox")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Save folder move" })).toBeNull()
+  },
+)
+
+
+it("clears only a rejected move after an explicit refresh with live write access", async () => {
+  const { local, board, source, target, note, replica, moves, open, online } = await mover()
+  const pending = await moves.enqueue((await replica.read(local))!, note.id, target.id)
+  await moves.reject(await moves.markAttempt(pending))
+  open(source.id)
+  await screen.findByText("Folder move needs attention")
+  const discard = "Discard rejected move and refresh"
+  expect(screen.queryByRole("button", { name: discard })).toBeNull()
+  const fresh = { ...board, entities: board.entities.map(row => row.id === target.id ?
+    { ...row, version: 2, payload: { ...row.payload, version: 2, label: { markdown: "Updated" } } } : row) }
+  vi.mocked(loadJazzCanvas).mockResolvedValue(fresh)
+  online.mockReturnValue(true)
+  act(() => window.dispatchEvent(new Event("online")))
+  fireEvent.click(await screen.findByRole("button", { name: discard }))
+  await waitFor(async () => expect(await moves.read(local)).toBeNull())
+  expect((await replica.read(local))?.snapshot).toEqual(fresh)
+  await waitFor(() => expect(screen.queryByText("Folder move needs attention")).toBeNull())
+  online.mockReturnValue(false)
+  act(() => window.dispatchEvent(new Event("offline")))
+  fireEvent.click(await screen.findByRole("button", { name: "Open note Plain" }))
+  await screen.findByRole("option", { name: "Updated (" + target.id + ")" })
 })

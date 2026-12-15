@@ -165,5 +165,50 @@ test("stale move adapter returns VERSION_CONFLICT without changing canonical sta
     for(const row of [a,currentB,link,folder])
       assert.deepEqual(await getCanvasEntity(db,boardId,viewer,row.id),row);
     console.log("STALE_MOVE_HTTP_PARITY_PASS");
+    // Reuse the real authenticated route, receipts and Jazz transaction above.
+    const source=await createCanvasFolder(db,boardId,owner,{id:randomUUID(),title:"Source",x:0,y:0});
+    const text=await createTypedCanvasNote(db,boardId,owner,{id:randomUUID().replaceAll("-",""),title:"Plain",
+      note_type:"text",markdown:"Keep me",parent_id:source.id,x:4,y:9});
+    const guard={source_id:source.id,source_version:source.version,target_version:folder.version};
+    const body={board_id:boardId,entities:[{entity_id:text.id,expected_version:text.version}],
+      parent_id:folder.id,request_id:randomUUID(),offline_guard:guard};
+    const beforeMove=await snapshot();
+    const denied={status:403,body:{error:"ACCOUNT_CHANGED"}};
+    assert.deepEqual(await post("move",body),denied);
+    headers.get(owner).set("x-expected-subject-id",subjects.get(viewer));
+    assert.deepEqual(await post("move",body),denied);
+    for(const actor of [owner,viewer]) headers.get(actor).set("x-expected-subject-id",subjects.get(actor));
+    headers.get(owner).delete("x-expected-account-id");
+    assert.deepEqual(await post("move",body),denied);
+    headers.get(owner).set("x-expected-account-id",owner);
+    assert.equal((await post("move",body,viewer)).status,403);
+    for(const bad of [{offline_guard:null},{offline_guard:{...guard,unknown:1}},{parent_id:null},
+      {parent_id:source.id.replaceAll("-","")},{entities:[...body.entities,...body.entities]}])
+      assert.equal((await post("move",{...body,...bad})).status,400);
+    const staleGuard={status:409,body:{error:"VERSION_CONFLICT"}};
+    for(const bad of [{offline_guard:{...guard,source_version:2}},{offline_guard:{...guard,target_version:2}},
+      {offline_guard:{...guard,source_id:source.id.replaceAll("-","")}},{parent_id:folder.id.replaceAll("-","")},
+      {entities:[{entity_id:text.id,expected_version:2}]}])
+      assert.deepEqual(await post("move",{...body,...bad}),staleGuard);
+    assert.deepEqual(await snapshot(),beforeMove);
+    const committed=await post("move",body);
+    assert.equal(committed.status,200);
+    const {offlineReparentReceiptId}=await import("@patchboard/jazz-schema/canvas-offline-reparent");
+    assert.deepEqual(committed.body,{receiptId:await offlineReparentReceiptId(boardId,owner,body.request_id),
+      request_id:body.request_id,replayed:false,entities:[{id:text.id,version:2,updatedBy:owner,parent_id:folder.id}]});
+    assert.deepEqual(await getCanvasEntity(db,boardId,viewer,text.id),{...text,version:2,
+      payload:{...text.payload,version:2,parentId:folder.id}});
+    const afterMove=await snapshot();
+    assert.equal(afterMove.canvasBatchReceipts.length,beforeMove.canvasBatchReceipts.length+1);
+    assert.deepEqual(await post("move",body),{status:200,body:{...committed.body,replayed:true}});
+    headers.get(owner).set("x-expected-subject-id",subjects.get(viewer));
+    assert.deepEqual(await post("move",body),denied);
+    headers.get(owner).set("x-expected-subject-id",subjects.get(owner));
+    for(const change of [{offline_guard:undefined},{offline_guard:{...guard,source_version:2}},
+      {offline_guard:{...guard,target_version:2}},{offline_guard:{...guard,source_id:source.id.replaceAll("-","")}},
+      {parent_id:folder.id.replaceAll("-","")}])
+      assert.deepEqual(await post("move",{...body,...change}),{status:409,body:{error:"Request ID conflict"}});
+    assert.deepEqual(await snapshot(),afterMove);
+
   }finally{await server.close();closePrivateAuthDatabase();await rm(root,{recursive:true,force:true});}
 });

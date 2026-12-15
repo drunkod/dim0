@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useReducer, useState } from "react"
 import { Link, useParams, useSearch } from "@tanstack/react-router"
 import { exportViewport } from "@canvas-harness/core"
 import { useCopy } from "@/i18n"
@@ -16,6 +16,9 @@ import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identit
 import { offlineAssetDataUrl, offlineAssetIdFromUrl, offlineImageUrls, type ReplicaScope } from "./jazz-offline-replica"
 import { eligibleOfflineMarkdown, readOfflineNoteBody, offlineGeometryParent, eligibleOfflinePosition, eligibleOfflineSize, readOfflineNotePosition, readOfflineNoteSize, listOfflineMarkdown, replayOfflineMarkdown, saveOfflineMarkdown, saveOfflinePosition, saveOfflineSize, eligibleOfflineTitle, offlineSavedText, validOfflineTitle, saveOfflineTitle, validOfflineTitleBody, saveOfflineTitleBody } from "./jazz-offline-markdown"
 
+import { OfflineFolderPicker, OfflineFolderStatus } from "./jazz-offline-folder-move"
+import { allowsLocalDrafts, useOfflineFolderMove, type FolderMove } from "./use-offline-folder-move"
+import { reparentOverlay } from "./jazz-offline-reparent-journal"
 import { useDownloadedBoards } from "./use-downloaded-boards"
 import { OfflineConflictControls } from "./jazz-offline-conflict-controls"
 import { validConflictTextPatch,validConflictGeometryPatch,canAppendTitleDrafts,canAppendTitleAfterPosition,canAppendBodyAfterPosition,canAppendBodyAfterSize,canAppendTitleAfterSize,canAppendPositionDraft,canAppendSizeDraft,canAppendFolderGeometry,MAX_PENDING_TITLE_DRAFTS,isTitleConflictChain,isMixedConflictSuffix,type TitleConflictChain } from "./jazz-note-outbox"
@@ -125,13 +128,8 @@ function useOfflineMarkdown(scope:ReplicaScope,online:boolean) {
   return {entries,synced,onResolved,onSaved:(row:JazzNoteOutboxRecord)=>{setEntries(rows=>[...(rows??[]).filter(item=>item.id!==row.id),row]);setRevision(value=>value+1)}}
 }
 
-/** The downloaded role permits local drafts only. Replay rechecks live access. */
-function allowsLocalDrafts({ snapshot }: JazzBoardReplicaRecord, online: boolean) {
-  return !online && snapshot.public_read !== true && (snapshot.role === "owner" || snapshot.role === "member")
-}
-
 /** Keep uncommitted inputs in the editor until the user saves or cancels. */
-function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextHold}:{onTextHold:(held:boolean)=>void;entity:JazzCanvasRecord;record:JazzBoardReplicaRecord;scope:ReplicaScope;online:boolean;entries:JazzNoteOutboxRecord[]|null;onSaved:(entry:JazzNoteOutboxRecord)=>void}) {
+function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextHold,move}:{move:FolderMove;onTextHold:(held:boolean)=>void;entity:JazzCanvasRecord;record:JazzBoardReplicaRecord;scope:ReplicaScope;online:boolean;entries:JazzNoteOutboxRecord[]|null;onSaved:(entry:JazzNoteOutboxRecord)=>void}) {
   const {t}=useCopy()
   const [editing,setEditing]=useState<"markdown"|"position"|"size"|"title"|"title-body"|null>(null)
   const [draft,setDraft]=useState("")
@@ -150,7 +148,8 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextH
   const sizeEntry=noteEntries.find(row=>"size" in row.patch&&(row.geometryParentId??null)===geometryParent)
   const position=readOfflineNotePosition(entity.payload)
   const size=readOfflineNoteSize(entity.payload)
-  const offlineWritable=entries!==null&&allowsLocalDrafts(record,online)
+  // A move owns the board journal. Keep a dirty editor mounted if another tab queues one.
+  const offlineWritable=entries!==null&&allowsLocalDrafts(record,online)&&(move.available||!!editing)
   const effective=offlineSavedText(entity,noteEntries)
   const body=effective.body
   // Paired drafts already appear in the card summary. Keep its downloaded
@@ -235,6 +234,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextH
       {canMove&&position&&<Button variant="outline" onClick={()=>{setPredecessor(structuredClone(noteEntries));setX(String(position.x));setY(String(position.y));setEditing("position");setError(false)}}>{t("Move offline note")}</Button>}
       {canResize&&size&&<Button variant="outline" onClick={()=>{setPredecessor(structuredClone(noteEntries));setWidth(String(size.width));setHeight(String(size.height));setEditing("size");setError(false)}}>{t("Resize offline note")}</Button>}
     </div>}
+    {!editing&&entries?.length===0&&<OfflineFolderPicker record={record} scope={scope} note={entity.id} move={move}/>}
     {editing==="title"&&offlineWritable&&eligibleOfflineTitle(entity)&&<div className="grid gap-2">
       <input aria-label={t("Rename")} value={draft} readOnly={saving} maxLength={2000} onChange={event=>setDraft(event.target.value)} className="w-full rounded-md border bg-background p-2"/>
       <Button variant="outline" disabled={saving||!validRename} onClick={()=>void save()}>{t("Save offline draft")}</Button>
@@ -326,16 +326,17 @@ function OfflineConflictList({scope,entries,onResolved}:{scope:ReplicaScope;entr
 }
 
 /** Avoid unmounting a dirty editor when switching notes or layers. */
-function OfflineLayerView({record,scope,rootId,holdText,onTextHold}:{holdText:boolean;onTextHold:(held:boolean)=>void;record:JazzBoardReplicaRecord;scope:ReplicaScope;rootId:string|null}) {
+function OfflineLayerView({record,scope,rootId,holdText,onTextHold,move}:{move:FolderMove;holdText:boolean;onTextHold:(held:boolean)=>void;record:JazzBoardReplicaRecord;scope:ReplicaScope;rootId:string|null}) {
   const {t}=useCopy()
   const [opened,setOpened]=useState<string|null>(null)
   const journal=useOfflineMarkdown(scope,navigator.onLine)
   const entries=journal.entries,onSaved=journal.onSaved
-  const layer=offlineLayer(record,rootId)
   if(!sameOfflineIdentity(scope,readOfflineIdentity()))return null
+  const projected=!holdText&&move.entry&&allowsLocalDrafts(record,false)?reparentOverlay(record,move.entry):record
+  const layer=offlineLayer(projected,rootId)
   if(!layer)return <><p role="alert">{t("This folder is not in the downloaded copy.")}</p><OfflineConflictList scope={scope} entries={entries} onResolved={journal.onResolved}/></>
   return <>
-    {entries !== null && allowsLocalDrafts(record, navigator.onLine) && <p className="text-sm text-muted-foreground">{t("Depending on the note, you can edit its text, title, position or size. You can’t move notes between folders offline.")}</p>}
+    {entries !== null && move.available && allowsLocalDrafts(record, navigator.onLine) && <p className="text-sm text-muted-foreground">{t("Depending on the note, you can edit its text, title, position or size. Only a plain Text note can move between downloaded top-level folders.")}</p>}
     <nav aria-label={t("Board layers")} className="flex flex-wrap gap-3 text-sm">
       <Link disabled={holdText} to="/offline/$id" params={{id:record.boardId}} search={{root_id:undefined}} className="underline">{t("Board root")}</Link>
       {rootId&&layer.sheetPages&&layer.parentId!==null&&<Link disabled={holdText} to="/offline/$id" params={{id:record.boardId}} search={{root_id:layer.parentId}} className="underline">{t("Parent Sheet")}</Link>}
@@ -365,7 +366,7 @@ function OfflineLayerView({record,scope,rootId,holdText,onTextHold}:{holdText:bo
               {opened!==id&&textEntries.length>0&&<p className="mt-1 text-sm" role="status">{t(textEntries.some(row=>row.state==="conflict")?"Draft needs attention":"Pending sync")}</p>}
               {opened===id&&<div className="mt-2 whitespace-pre-wrap text-sm" role="region" aria-label={title}>
                 <OfflineImages node={node} record={record} scope={scope} title={title}/>
-                <OfflineMarkdownNote entity={record.snapshot.entities.find(candidate=>candidate.id===id)!} record={record} scope={scope} online={navigator.onLine} entries={entries} onSaved={onSaved} onTextHold={onTextHold}/>
+                <OfflineMarkdownNote entity={record.snapshot.entities.find(candidate=>candidate.id===id)!} record={record} scope={scope} move={move} online={navigator.onLine} entries={entries} onSaved={onSaved} onTextHold={onTextHold}/>
                 <p className="mt-2 break-all text-xs text-muted-foreground">{t("Note ID")}: {id}</p>
               </div>}
             </>}
@@ -403,9 +404,13 @@ export function JazzOfflineReader() {
   const {t}=useCopy()
   const {id}=useParams({strict:false}) as {id?:string}
   const {root_id:rootId}=useSearch({strict:false}) as {root_id?:string}
-  const state=useDownloadedBoards(id??null)
+  const [revision,reloadReplica]=useReducer(value=>value+1,0)
+  const state=useDownloadedBoards(id??null,revision)
   const record=state?.rows[0]
   const visibleRecord=record&&state?.identity&&sameOfflineIdentity(record,state.identity)&&sameOfflineIdentity(state.identity,readOfflineIdentity())?record:undefined
+  const scope=id&&state?.identity&&!state.error&&sameOfflineIdentity(state.identity,readOfflineIdentity())
+    ? {...state.identity,boardId:id}:null
+  const move=useOfflineFolderMove(scope,navigator.onLine,reloadReplica)
   const localDrafts = id && visibleRecord && allowsLocalDrafts(visibleRecord, navigator.onLine)
   return <main className="absolute inset-0 overflow-y-auto">
     <div className="mx-auto flex max-w-5xl flex-col gap-4 px-5 py-8">
@@ -415,9 +420,10 @@ export function JazzOfflineReader() {
       </nav>
       <h1 className="text-2xl font-semibold">{id&&visibleRecord?visibleRecord.title:t("Downloaded boards")}</h1>
       <p role="status" className="text-sm text-muted-foreground">{t(localDrafts?"Offline copy — local drafts only":"Offline copy — read only")}. {t("This is a saved snapshot, not a live board.")}</p>
+      {scope&&<OfflineFolderStatus scope={scope} record={visibleRecord} move={move}/>}
       {!state?<p role="status">{t("Loading…")}</p>:state.error?<p role="alert">{t("Could not verify access to downloaded boards.")}</p>:
         id?visibleRecord?<><p className="text-sm text-muted-foreground">{t("Last downloaded")}: {new Date(visibleRecord.downloadedAt).toLocaleString()}</p>
-          <OfflineLayerView holdText={holdText} onTextHold={setHoldText} key={JSON.stringify([visibleRecord.id,rootId??null,visibleRecord.downloadedAt])} record={visibleRecord} scope={{subjectId:visibleRecord.subjectId,accountId:visibleRecord.accountId,boardId:visibleRecord.boardId}} rootId={rootId??null}/></>:
+          <OfflineLayerView move={move} holdText={holdText} onTextHold={setHoldText} key={JSON.stringify([visibleRecord.id,rootId??null,visibleRecord.downloadedAt])} record={visibleRecord} scope={{subjectId:visibleRecord.subjectId,accountId:visibleRecord.accountId,boardId:visibleRecord.boardId}} rootId={rootId??null}/></>:
           <><p role="alert">{t("This board is not available offline.")}</p>{state.identity&&sameOfflineIdentity(state.identity,readOfflineIdentity())&&<OfflineDraftRecovery scope={{...state.identity,boardId:id}}/>}</>:
           <div className="flex flex-col gap-2">
             {state.rows.map(row=><Link key={row.id} to="/offline/$id" params={{id:row.boardId}} search={{root_id:undefined}}

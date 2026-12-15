@@ -123,7 +123,8 @@ async function validateRecordAssets(record:JazzBoardReplicaRecord):Promise<boole
   for(const asset of assets)if(!await validateAsset(asset,record.boardId))return false
   return true
 }
-async function readRecord(record: JazzBoardReplicaRecord | undefined, scope: ReplicaScope): Promise<JazzBoardReplicaRecord | null> {
+/** Verify scope, snapshot and asset bytes before exposing or adopting a downloaded copy. */
+export async function validatedOfflineReplica(record: JazzBoardReplicaRecord | undefined, scope: ReplicaScope): Promise<JazzBoardReplicaRecord | null> {
   if (!record || record.id !== key(scope) || record.subjectId !== scope.subjectId ||
       record.accountId !== scope.accountId || record.boardId !== scope.boardId ||
       !Number.isSafeInteger(record.downloadedAt) || record.downloadedAt < 0) return null
@@ -164,12 +165,12 @@ export class JazzOfflineReplica {
   }
   async read(scope: ReplicaScope): Promise<JazzBoardReplicaRecord | null> {
     if (!validScope(scope)) return null
-    return readRecord(await this.engine.get<JazzBoardReplicaRecord>(store,key(scope)),scope)
+    return validatedOfflineReplica(await this.engine.get<JazzBoardReplicaRecord>(store,key(scope)),scope)
   }
   async list(identity: ReplicaIdentity): Promise<JazzBoardReplicaRecord[]> {
     if (!validId(identity.accountId) || !validId(identity.subjectId)) return []
     const rows=await this.engine.list<JazzBoardReplicaRecord>(store,{index:"by-account",range:eq(identity.accountId)})
-    const valid=await Promise.all(rows.map(row=>readRecord(row,{...identity,boardId:row.boardId})))
+    const valid=await Promise.all(rows.map(row=>validatedOfflineReplica(row,{...identity,boardId:row.boardId})))
     return valid.filter((row):row is JazzBoardReplicaRecord=>!!row).sort((a,b)=>a.boardId.localeCompare(b.boardId))
   }
   async remove(scope: ReplicaScope): Promise<void> { if (validScope(scope)) await this.engine.delete(store,key(scope)) }

@@ -49,6 +49,7 @@ import { searchCanvasNotes, searchInput } from "./canvas-note-search.ts";
 import { createTypedCanvasNote, writeNoteInput, createCanvasFolder, createFolderInput } from "./canvas-note-create.ts";
 import { navigateCanvasFolder, navigateFolderInput } from "./canvas-folder-navigation.ts";
 import { moveCanvasEntities, moveCanvasInput } from "./canvas-reparent.ts";
+import { isOfflineReparentRequest } from "@patchboard/jazz-schema/canvas-offline-reparent";
 import { createCanvasLink, createLinkInput } from "./canvas-link-create.ts";
 import { groupCanvasEntities, groupCanvasInput } from "./canvas-group.ts";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -1106,8 +1107,17 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
       }));
     }
     if (pathname === "/patchboard-private/api/canvas/move" && request.method === "POST") {
-      const { board_id, ...input } = moveCanvasInput.extend({ board_id: boardIdSchema }).parse(await safeJson(request, 32_768));
+      const raw = await safeJson(request, 32_768);
       try {
+        if (raw && typeof raw === "object" && Object.hasOwn(raw, "offline_guard")) {
+          if (!isOfflineReparentRequest(raw)) throw new CanvasInvalid("Invalid offline move");
+          if (expectedAccount !== accountId || request.headers.get("x-expected-subject-id") !== session.user.id)
+            return json({ error: "ACCOUNT_CHANGED" }, 403);
+          const { board_id, offline_guard, ...input } = raw;
+          const result = await moveCanvasEntities(db, boardIdSchema.parse(board_id), accountId, input, { offlineGuard: offline_guard });
+          return json({ ...result, request_id: input.request_id });
+        }
+        const { board_id, ...input } = moveCanvasInput.extend({ board_id: boardIdSchema }).parse(raw);
         return json(await moveCanvasEntities(db, board_id, accountId, input));
       } catch (error) {
         if (error instanceof CanvasConflict) return json({ error: "VERSION_CONFLICT" }, 409);

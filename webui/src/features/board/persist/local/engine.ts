@@ -27,6 +27,7 @@ export type Collection =
   | "chunks"
   | "memories"
   | "jazz_note_outbox"
+  | "jazz_reparent_journal"
   | "jazz_board_replicas"
 
 

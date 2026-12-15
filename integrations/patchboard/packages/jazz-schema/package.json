@@ -12,6 +12,7 @@
     "./canvas-folder-limits.json": "./canvas-folder-limits.json",
     "./canvas-link-template.json": "./canvas-link-template.json",
     "./canvas-layout-core": "./canvas-layout-core.ts",
+    "./canvas-offline-reparent": "./canvas-offline-reparent.ts",
     "./canvas-adoption-nested-tail": "./canvas-adoption-nested-tail.ts",
     "./adoption-transcript": "./adoption-transcript.ts",
     "./canvas-authoring-guides.json": "./canvas-authoring-guides.json",

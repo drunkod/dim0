@@ -476,7 +476,11 @@ export class JazzNoteOutbox {
     }
     const accountBoard = accountBoardKey(input)
     const id = JSON.stringify([input.accountId, input.boardId, input.entityId, input.requestId])
-    return this.engine.tx(sheet?["jazz_note_outbox","jazz_board_replicas"]:["jazz_note_outbox"], async (tx) => {
+    const stores = ["jazz_note_outbox", "jazz_reparent_journal"] as const
+    return this.engine.tx(sheet ? [...stores, "jazz_board_replicas"] : [...stores], async (tx) => {
+      // Serialize even legacy subject-less edits against an offline folder move.
+      if (await tx.get("jazz_reparent_journal", accountBoard) !== undefined)
+        throw new Error("Complete the offline folder move before editing this board")
       if(sheet){
         const record=await tx.get<JazzBoardReplicaRecord>("jazz_board_replicas",JSON.stringify([input.subjectId,input.accountId,input.boardId]))
         const row=record?.snapshot.entities.find(candidate=>candidate.id===input.entityId)

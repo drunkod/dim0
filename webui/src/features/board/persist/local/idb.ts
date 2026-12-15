@@ -19,6 +19,7 @@ import type { LocalChat, LocalMessage } from "@/features/agent/types/chat"
 import type { BoardContent, BoardMeta, BoardView } from "@/features/board/model"
 import { COLLECTIONS } from "./schema"
 import type { JazzCanvasSnapshot } from "@/features/board/jazz/jazz-canvas-api"
+import type { ReparentEntry } from "@/features/board/jazz/jazz-offline-reparent-journal"
 
 
 export type SnapshotRecord = { content: BoardContent; seq: number }
@@ -186,6 +187,7 @@ interface Dim0DB extends DBSchema {
   memories: { key: string; value: MemoryRecord; indexes: { "by-bucket": string } }
   jazz_board_replicas: { key: string; value: JazzBoardReplicaRecord; indexes: { "by-account": string } }
   jazz_note_outbox: { key: string; value: JazzNoteOutboxRecord; indexes: { "by-account-board": string } }
+  jazz_reparent_journal: { key: string; value: ReparentEntry }
 }
 
 
@@ -193,7 +195,7 @@ export type Dim0Database = IDBPDatabase<Dim0DB>
 
 
 const DB_NAME = "dim0"
-const DB_VERSION = 10
+const DB_VERSION = 11
 
 
 // Minimal loose shapes for the upgrade loop (see the cast note in `upgrade`).
