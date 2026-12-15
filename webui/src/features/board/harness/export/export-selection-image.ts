@@ -28,7 +28,7 @@ import { fetchAppletState } from "@/features/applet/render"
 import { snapshotApplet } from "@/features/applet/render/snapshot"
 
 import { blobToImage, canvasToBlob } from "../canvas/canvas-blob"
-import { appendMiniAppCaptionImages, captureMiniAppCaptions, clipMiniAppSvgText, overlayMiniAppCaptions } from "./mini-app-caption-export"
+import { appendMiniAppCaptionImages, captureMiniAppCaptions, overlayMiniAppCaptions, prepareMiniAppSvg } from "./mini-app-caption-export"
 
 
 // Must match what we pass to `exportSelection`, so the composited overlay lines up with the
@@ -189,19 +189,28 @@ export async function compositeAppletsOverBase(base: Blob, shots: AppletShot[], 
  * transparent applet export.
  */
 export async function exportSelectionSvgWithApplets(store: CanvasStore, opts: ExportImageOptions = {}): Promise<string> {
-  const baseSvg = exportSelectionSvg(store, {
+  // Core reads selection and node geometry several times, but emits no node ids.
+  // Feed it and the ownership pass the same snapshot, including edge endpoints.
+  const byId = new Map(selectedNodes(store).map(node => [node.id, Object.freeze({ ...node })] as const))
+  const nodes = Object.freeze([...byId.values()])
+  const baseSvg = exportSelectionSvg({
+    ...store,
+    getSelection: () => [...byId.keys()],
+    getNode: id => byId.get(id),
+    getAllEdges: () => store.getAllEdges(),
+  }, {
     padding: EXPORT_PADDING,
     transparentBackground: opts.transparentBackground,
   })
 
-  const nodes = selectedNodes(store)
   const domNodes = nodes.filter((n) => DOM_CAPTURE_TYPES.has(n.type))
   const bbox = unionRects(nodes.map(nodeAABB))
   if (!bbox) return baseSvg
-  const svg = clipMiniAppSvgText(baseSvg, nodes)
-  const [shots, captions] = await Promise.all([
+  const { svg, captionNodes } = prepareMiniAppSvg(baseSvg, nodes)
+  // Resolve native labels before applet progress callbacks can change the board.
+  const [captions, shots] = await Promise.all([
+    captureMiniAppCaptions(captionNodes, EXPORT_SCALE),
     domNodes.length ? captureAppletShots(domNodes, opts.onProgress) : Promise.resolve([]),
-    captureMiniAppCaptions(nodes, EXPORT_SCALE),
   ])
 
   // Preserve the existing applet source stripping and compositing contract.

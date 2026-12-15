@@ -1,5 +1,6 @@
 import type { Node } from "@canvas-harness/core"
 import { blobToImage, canvasToBlob } from "../canvas/canvas-blob"
+import { miniAppSvgTextRanges } from "./mini-app-svg-node-ownership"
 
 // Match MiniAppView's absolute left-20 right-4 top-2 h-6 title slot.
 // No iframe access: this is only the native editable chrome.
@@ -144,24 +145,32 @@ function escapeXml(value: string): string {
 }
 
 
-/** Contain the core's multiline source fallback in the card, like its PNG raster.
- * Core 0.2.1 emits custom nodes as a dashed rect followed by unbounded SVG text.
- * A nested viewport preserves the world coordinates and parent rotation. */
-export function clipMiniAppSvgText(svg: string, nodes: readonly Node[]): string {
-  const box = (n: Node) => `x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}"`
-  const apps = new Map(nodes.filter(n => n.type === "mini-app").map(n => [box(n), n] as const))
-  if (!apps.size) return svg
-  // Core rectangles emit rx/ry before fill, so they cannot match the
-  // dashed fallback below, even when they share the mini-app's bounds.
-  // Leave ownership ambiguous for all other coincident, non-mini-app nodes.
-  for (const n of nodes) if (n.type !== "mini-app" && n.type !== "rect") apps.delete(box(n))
+/** Add viewports only at verified mini-app text offsets. Preserve the exact bytes
+ * of all siblings (including coincident widgets) and the enclosing transforms.
+ * If the core export shape drifts, skip both clipping and the caption overlay. */
+export function prepareMiniAppSvg(svg: string, nodes: readonly Node[]) {
+  const ranges = miniAppSvgTextRanges(svg, nodes)
+  if (!ranges) return { svg, captionNodes: [] }
+  if (!ranges.length) return { svg, captionNodes: nodes }
 
-  const fallback = /(<rect (x="[^"]+" y="[^"]+" width="[^"]+" height="[^"]+") fill="none" [^>]*\/>)(<text\b[^>]*>[\s\S]*?<\/text>)/g
-  return svg.replace(fallback, (original: string, rect: string, bounds: string, text: string) => {
-    const n = apps.get(bounds)
-    if (!n || !(n.w > 0 && n.h > 0)) return original
-    return `${rect}<svg ${bounds} viewBox="${n.x} ${n.y} ${n.w} ${n.h}" overflow="hidden">${text}</svg>`
-  })
+  const parts: string[] = []
+  let offset = 0
+  for (const { node: { x, y, w, h }, start, end } of ranges) {
+    parts.push(
+      svg.slice(offset, start),
+      `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}" overflow="hidden">`,
+      svg.slice(start, end), "</svg>",
+    )
+    offset = end
+  }
+  parts.push(svg.slice(offset))
+  return { svg: parts.join(""), captionNodes: nodes }
+}
+
+
+/** Clip fallback text without adding a bitmap caption. */
+export function clipMiniAppSvgText(svg: string, nodes: readonly Node[]): string {
+  return prepareMiniAppSvg(svg, nodes).svg
 }
 
 
