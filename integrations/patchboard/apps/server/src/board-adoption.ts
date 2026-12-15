@@ -150,7 +150,7 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
       if(sidecar.entityId<=previous||exactIds.has(sidecar.entityId)||canonicalIds.has(jazzCanvasStorageId(sidecar.entityId)))throw new CanvasInvalid("Image sidecars must be uniquely sorted by entity ID");
       previous=sidecar.entityId;exactIds.add(sidecar.entityId);canonicalIds.add(jazzCanvasStorageId(sidecar.entityId));
       const matches=entities.filter(entry=>entry.kind==="node"&&entry.payload.id===sidecar.entityId),image=matches[0]?.payload;
-      // A parent requires either the exact two-row pair or a validated linked graph.
+      // A parent requires either the bounded direct image capture or a validated linked graph.
       if(matches.length!==1||!image||image.type!=="note"||(!linkedCapture&&!directFolderImage&&image.parentId!=null)||
         Object.hasOwn(image,"sheetParentId")||(image.style as Record<string,unknown>|undefined)?.type!=="image"||
         ((image.style as {groupIds?:unknown[]}).groupIds?.length??0)>0)

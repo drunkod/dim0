@@ -71,7 +71,7 @@ export function captureEntities(content:Awaited<ReturnType<BoardPersistence["cap
     if(documents.length||images.length)throw new Error("Sheet subpage promotion must be asset-free. Your board is still local.")
     sheetSubpageAdoptionTailIds(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,id)
   }else if(isDirectFolderImageCapture(entities,id,images)){
-    if(documents.length||legacyImage)throw new Error("A direct folder image requires a single current image sidecar and no documents.")
+    if(documents.length||legacyImage)throw new Error("Direct folder images require one or two distinct image sidecars and no documents.")
     assertFrozenDirectFolderImageCapture(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,id,images)
   }else if(!isFolderDocumentCapture(entities,documents)&&entities.some(entry=>!ordinaryNote(entry)&&!(entry.kind==="node"&&entry.payload.type==="document"&&documents.some(doc=>doc.id===entry.payload.id))&&!(entry.kind==="node"&&entry.payload.type==="note"&&imageIds.has(String(entry.payload.id))))){
     if(documents.length||images.length)throw new Error("Only ordinary root notes can be synced in this version. Your board is still local.")
@@ -117,7 +117,10 @@ export async function promoteLocalJazzBoard(boardId:string,identity:JazzIdentity
     if(journal.initial.boardId!==boardId||journal.initial.actorId!==identity.accountId||journal.initial.title!==meta.title)
       throw new Error("The pending sync belongs to another account or title. Your board is still local.")
     const initialImages=adoptionCommandImages(journal.initial)
-    const directFolderImage=isDirectFolderImageCapture(journal.initial.entities,boardId,initialImages)
+    // Select before validation: invalid sidecar order in a resumed journal must
+    // not skip recapture and allow a stale POST, even with a pending tail.
+    const directFolderImage = initialImages.length > 0 && !hasLinkedAdoptionCapture(journal.initial.entities) &&
+      journal.initial.entities.some(row => row.payload.parentId != null)
     if(journal.initial.image!==undefined&&journal.initial.documents!==undefined)throw new Error("Legacy image adoption commands cannot contain documents")
     // A resumed request may never have reached the server. Do not send a
     // stale folder/image snapshot, and check again under the final writer fence.
