@@ -49,6 +49,7 @@ import type { ChatMessage } from "../types/chat"
 import { buildJazzTurnContext } from "./jazz-turn-context"
 import { jazzChatKey, jazzChatScope, jazzMessage, withJazzToolResult, type JazzChatScope } from "./jazz-chat-history"
 import { confirmJazzSearch } from "./jazz-search-trust"
+import { JazzFetchSetting } from "./jazz-fetch-setting"
 import { JazzSearchTrustSetting } from "./jazz-search-trust-setting"
 import { jazzBoardTools } from "./board-tools"
 import { memoryTools } from "../engine/tools"
@@ -1038,9 +1039,8 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
               </label>
               {!portableBoard && role && modelScopeKey && <JazzSearchTrustSetting accountKey={modelScopeKey}
                 engine={webSettings.engine} admitted={webCaps.search} />}
-              <label className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady||pending||!webCaps.fetch}
-                checked={webSettings.fetchEnabled&&webCaps.fetch} onChange={e=>updateWebSettings({...webSettings,fetchEnabled:e.target.checked})}/>{t("Enable URL fetch")}</label>
-              {!webCaps.fetch&&<p className="text-sm text-muted-foreground">{t("URL fetch provider is not configured.")}</p>}
+              <JazzFetchSetting available={webCaps.fetch} enabled={webSettings.fetchEnabled} disabled={!historyReady || pending}
+                onChange={fetchEnabled => updateWebSettings({ ...webSettings, fetchEnabled })} />
               <label className="flex items-center gap-2"><input type="checkbox" disabled={!historyReady||pending||!webCaps.preview}
                 checked={!!webSettings.previewEnabled&&webCaps.preview} onChange={e=>updateWebSettings({...webSettings,previewEnabled:e.target.checked})}/>{t("Enable URL previews")}</label>
               {!webCaps.preview&&<p className="text-sm text-muted-foreground">{t("URL preview provider is not configured.")}</p>}

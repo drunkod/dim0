@@ -14,6 +14,7 @@ import { useToolConfirm, type ToolConfirmRequest } from "../engine/tool-confirm-
 import {disabledJazzCodeCapabilities,discoverJazzCodeCapabilities,jazzCodeAvailable,loadJazzCodeSettings,saveJazzCodeSettings,type JazzCodeSettings} from "./jazz-code-services"
 import { disabledJazzWebCapabilities, discoverJazzWebCapabilities, loadJazzWebSettings, saveJazzWebSettings, type JazzWebSettings } from "./jazz-web-services"
 import { confirmJazzSearch } from "./jazz-search-trust"
+import { JazzFetchSetting } from "./jazz-fetch-setting"
 import { JazzSearchTrustSetting } from "./jazz-search-trust-setting"
 import { listGlobalAttachmentBoards } from "./jazz-global-attachment"
 import type { JazzDirectoryBoard } from "@/features/board/jazz/jazz-board-directory"
@@ -312,7 +313,8 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
           </select>
         </label>
         {ready && <JazzSearchTrustSetting accountKey={accountKey} engine={webSettings.engine} admitted={webCaps.search} />}
-        <label className="flex gap-2 text-sm"><input type="checkbox" disabled={!webCaps.fetch} checked={webCaps.fetch&&webSettings.fetchEnabled} onChange={e=>updateWebSettings({...webSettings,fetchEnabled:e.target.checked})}/>{t("Enable URL fetch")}</label>
+        <JazzFetchSetting available={webCaps.fetch} enabled={webSettings.fetchEnabled}
+          onChange={fetchEnabled => updateWebSettings({ ...webSettings, fetchEnabled })} />
         <label className="flex gap-2 text-sm"><input type="checkbox" disabled={!webCaps.preview} checked={webCaps.preview&&!!webSettings.previewEnabled} onChange={e=>updateWebSettings({...webSettings,previewEnabled:e.target.checked})}/>{t("Enable URL previews")}</label>
         <h2 className="font-semibold">{t("Code interpreter")}</h2>
         <p className="text-sm text-muted-foreground">{t("Runs in an isolated Daytona sandbox.")}</p>
