@@ -125,6 +125,11 @@ function useOfflineMarkdown(scope:ReplicaScope,online:boolean) {
   return {entries,synced,onResolved,onSaved:(row:JazzNoteOutboxRecord)=>{setEntries(rows=>[...(rows??[]).filter(item=>item.id!==row.id),row]);setRevision(value=>value+1)}}
 }
 
+/** The downloaded role permits local drafts only. Replay rechecks live access. */
+function allowsLocalDrafts({ snapshot }: JazzBoardReplicaRecord, online: boolean) {
+  return !online && snapshot.public_read !== true && (snapshot.role === "owner" || snapshot.role === "member")
+}
+
 /** Keep uncommitted inputs in the editor until the user saves or cancels. */
 function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextHold}:{onTextHold:(held:boolean)=>void;entity:JazzCanvasRecord;record:JazzBoardReplicaRecord;scope:ReplicaScope;online:boolean;entries:JazzNoteOutboxRecord[]|null;onSaved:(entry:JazzNoteOutboxRecord)=>void}) {
   const {t}=useCopy()
@@ -145,7 +150,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextH
   const sizeEntry=noteEntries.find(row=>"size" in row.patch&&(row.geometryParentId??null)===geometryParent)
   const position=readOfflineNotePosition(entity.payload)
   const size=readOfflineNoteSize(entity.payload)
-  const offlineWritable=!online&&entries!==null&&record.snapshot.public_read!==true&&["owner","member"].includes(record.snapshot.role??"")
+  const offlineWritable=entries!==null&&allowsLocalDrafts(record,online)
   const effective=offlineSavedText(entity,noteEntries)
   const body=effective.body
   // Paired drafts already appear in the card summary. Keep its downloaded
@@ -330,6 +335,7 @@ function OfflineLayerView({record,scope,rootId,holdText,onTextHold}:{holdText:bo
   if(!sameOfflineIdentity(scope,readOfflineIdentity()))return null
   if(!layer)return <><p role="alert">{t("This folder is not in the downloaded copy.")}</p><OfflineConflictList scope={scope} entries={entries} onResolved={journal.onResolved}/></>
   return <>
+    {entries !== null && allowsLocalDrafts(record, navigator.onLine) && <p className="text-sm text-muted-foreground">{t("Depending on the note, you can edit its text, title, position or size. You can’t move notes between folders offline.")}</p>}
     <nav aria-label={t("Board layers")} className="flex flex-wrap gap-3 text-sm">
       <Link disabled={holdText} to="/offline/$id" params={{id:record.boardId}} search={{root_id:undefined}} className="underline">{t("Board root")}</Link>
       {rootId&&layer.sheetPages&&layer.parentId!==null&&<Link disabled={holdText} to="/offline/$id" params={{id:record.boardId}} search={{root_id:layer.parentId}} className="underline">{t("Parent Sheet")}</Link>}
@@ -400,6 +406,7 @@ export function JazzOfflineReader() {
   const state=useDownloadedBoards(id??null)
   const record=state?.rows[0]
   const visibleRecord=record&&state?.identity&&sameOfflineIdentity(record,state.identity)&&sameOfflineIdentity(state.identity,readOfflineIdentity())?record:undefined
+  const localDrafts = id && visibleRecord && allowsLocalDrafts(visibleRecord, navigator.onLine)
   return <main className="absolute inset-0 overflow-y-auto">
     <div className="mx-auto flex max-w-5xl flex-col gap-4 px-5 py-8">
       <nav className="flex flex-wrap gap-4 text-sm">
@@ -407,7 +414,7 @@ export function JazzOfflineReader() {
         <Link disabled={holdText} to="/boards" className="underline">{t("Online boards")}</Link>
       </nav>
       <h1 className="text-2xl font-semibold">{id&&visibleRecord?visibleRecord.title:t("Downloaded boards")}</h1>
-      <p role="status" className="text-sm text-muted-foreground">{t(!navigator.onLine&&visibleRecord&&["owner","member"].includes(visibleRecord.snapshot.role??"")?"Offline copy — local drafts only":"Offline copy — read only")}. {t("This is a saved snapshot, not a live board.")}</p>
+      <p role="status" className="text-sm text-muted-foreground">{t(localDrafts?"Offline copy — local drafts only":"Offline copy — read only")}. {t("This is a saved snapshot, not a live board.")}</p>
       {!state?<p role="status">{t("Loading…")}</p>:state.error?<p role="alert">{t("Could not verify access to downloaded boards.")}</p>:
         id?visibleRecord?<><p className="text-sm text-muted-foreground">{t("Last downloaded")}: {new Date(visibleRecord.downloadedAt).toLocaleString()}</p>
           <OfflineLayerView holdText={holdText} onTextHold={setHoldText} key={JSON.stringify([visibleRecord.id,rootId??null,visibleRecord.downloadedAt])} record={visibleRecord} scope={{subjectId:visibleRecord.subjectId,accountId:visibleRecord.accountId,boardId:visibleRecord.boardId}} rootId={rootId??null}/></>:

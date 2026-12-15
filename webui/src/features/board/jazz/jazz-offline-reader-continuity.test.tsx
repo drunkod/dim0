@@ -3,6 +3,7 @@ import { createHash } from "node:crypto"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { RouterProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router"
 import { afterEach, expect, it, vi } from "vitest"
+import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
 import { createLocalStores, getLocalStores } from "@/features/local-stores"
 import { IndexedDbEngine } from "../persist/local/indexeddb-engine"
 import type { JazzNoteOutboxRecord } from "../persist/local/idb"
@@ -56,6 +57,7 @@ const status=(name:string)=>within(screen.getByRole("button",{name:"Open note "+
 let db:IndexedDbEngine|undefined
 afterEach(()=>{
   cleanup()
+  clearAccountLocale()
   expect(fetch).not.toHaveBeenCalled()
   forgetOfflineIdentity();db?.close()
   vi.restoreAllMocks();vi.unstubAllGlobals()
@@ -190,4 +192,35 @@ it("preserves offline reader drafts and reports success only after the geometry 
   expect(canonical.entities.filter(e=>e.id===a.id||e.id===b.id).map(e=>[e.id,e.version])).toEqual([[a.id,2],[b.id,2]])
   expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
   expect((await replica.read(scope))?.snapshot).toEqual(snapshot)
+})
+
+it.each([
+  { role: "member", publicRead: false, writable: true },
+  { role: "owner", publicRead: false, writable: true },
+  { role: "viewer", publicRead: false, writable: false },
+  { role: "member", publicRead: true, writable: false },
+] as const)("matches offline edit guidance to the open note for $role (public: $publicRead)", async ({ role, publicRead, writable }) => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+  vi.stubGlobal("fetch", vi.fn(async () => { throw Error("Unexpected request") }))
+  db = await IndexedDbEngine.open("offline-guidance-" + crypto.randomUUID())
+  vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(db))
+  rememberVerifiedOfflineIdentity(scope)
+  await new JazzOfflineReplica(db).save(scope, "Downloaded board", { ...snapshot, role, public_read: publicRead })
+  const list = vi.spyOn(JazzNoteOutbox.prototype, "list")
+
+  mountReader()
+  fireEvent.click(await screen.findByRole("button", { name: "Open note Move note" }))
+  await waitFor(() => expect(list).toHaveBeenCalled())
+  await act(async () => { await list.mock.results[0].value })
+  const note = within(screen.getByRole("region", { name: "Move note" }))
+  for (const name of ["Rename", "Edit offline Markdown", "Move offline note", "Resize offline note"]) {
+    expect(!!note.queryByRole("button", { name })).toBe(writable)
+  }
+  expect(screen.getByRole("status").textContent).toContain(writable ? "local drafts only" : "read only")
+  expect(!!screen.queryByText(/can’t move notes between folders offline/)).toBe(writable)
+
+  act(() => applyAccountLocale("ru-RU", 1, localeSessionEpoch()))
+  expect(screen.getByRole("status").textContent).toContain(writable ? "только локальные черновики" : "только чтение")
+  expect(!!screen.queryByText(/нельзя переносить заметки между папками/)).toBe(writable)
+  expect(await new JazzNoteOutbox(db).list(scope)).toEqual([])
 })
