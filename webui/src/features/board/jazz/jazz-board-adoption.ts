@@ -5,7 +5,7 @@ import type { NoteNodeData } from "../harness/convert/note-to-node"
 type CanvasPayload=Record<string,unknown>
 import { nodeToNote } from "../harness/convert/node-to-note"
 import { edgeToLink } from "../harness/convert/edge-to-link"
-import { folderNestedAdoptionTailIds,isFolderDocumentCapture,assertFrozenFolderDocumentCapture,folderDocumentTextTailIds,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
+import { folderNestedAdoptionTailIds,isFolderDocumentCapture,assertFrozenFolderDocumentCapture,folderDocumentTextTailIds,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds, isDirectFolderImageCapture, assertFrozenDirectFolderImageCapture } from "../../../../../integrations/patchboard/packages/jazz-schema/canvas-adoption-nested-tail"
 
 export type JazzAdoptionCommand = {
   boardId: string
@@ -116,6 +116,12 @@ export function validateProtectedAdoptionTail(
     sheetSubpageAdoptionTailIds(initial.entities,previous,entities,initial.boardId)
     return
   }
+  if (images.length && initial.entities.some(row => row.payload.parentId != null)) {
+    if (initial.image !== undefined || initial.documents !== undefined)
+      throw new Error("A direct folder image requires a single image sidecar without documents")
+    assertFrozenDirectFolderImageCapture(initial.entities, previous, entities, initial.boardId, images)
+    return
+  }
   if(isFolderDocumentCapture(initial.entities,initial.documents??[])){
     folderDocumentTextTailIds(initial.entities,previous,entities,initial.documents??[],images.length>0)
     return
@@ -197,6 +203,7 @@ export function jazzAdoptionPayload(content: BoardContent, boardId: string, docu
   if(imageById.size!==images.length)throw new Error("Duplicate local image sidecar")
   const nodes = new Map(content.nodes.map(node => [String(node.id), node]))
   const entities: JazzAdoptionCommand["entities"] = []
+  let unlinkedFolderImage = false
   const docs = new Map(documents.map(doc => [doc.id,doc]))
   if(docs.size!==documents.length)throw new Error("Duplicate local document")
   for (const node of content.nodes) {
@@ -220,10 +227,18 @@ export function jazzAdoptionPayload(content: BoardContent, boardId: string, docu
     if ((node.type === "image" && !sidecarImage) || node.type === "icon" || (!sidecarImage && /(?:file:\/\/|blob:|asset:|data:image\/|\/patchboard-private\/api\/assets)/i.test(JSON.stringify(note.properties??{}))))
       throw new Error("Asset-backed nodes are not supported by Jazz board adoption yet")
     if(sidecarImage){
-      const linkedFolder = content.edges.length > 0 && parent && nodeToNote(parent).style.type === "folder"
       if (note.type !== "note" || note.style.type !== "image" || note.style.groupIds?.length ||
-        (note.parentId != null && !linkedFolder) || Object.hasOwn(payload, "sheetParentId"))
-        throw new Error("Images must be at root or in a folder of the linked graph")
+        (note.parentId != null && (!parent || nodeToNote(parent).style.type !== "folder")) || Object.hasOwn(payload, "sheetParentId"))
+        throw new Error("Images must be at root or in an existing folder")
+      if (!content.edges.length && note.parentId != null) {
+        // Check the source before graphUid is normalized and the wire shape loses local-only fields.
+        if (parent?.type !== "folder" || [parent, node].some(item => {
+          const data = item.data as Partial<NoteNodeData> | undefined
+          return (data?.graphUid != null && data.graphUid !== "" && data.graphUid !== boardId) ||
+            Object.hasOwn(data ?? {}, "sheetParentId")
+        })) throw new Error("The image and its folder must belong to this board")
+        unlinkedFolderImage = true
+      }
       const originalUrl=note.properties?.imageUrl?.image?.url
       if(originalUrl!==`data:${sidecar.mime};base64,${sidecar.base64}`)throw new Error("Image node and captured sidecar do not match")
       const url=`/patchboard-private/api/assets?board_id=${boardId}&asset_id=${sidecar.assetId}`
@@ -251,6 +266,8 @@ export function jazzAdoptionPayload(content: BoardContent, boardId: string, docu
   }
   if (entities.length !== content.nodes.length + content.edges.length)
     throw new Error("The canvas snapshot contains entities that could not be adopted")
+  if (unlinkedFolderImage && (documents.length || !isDirectFolderImageCapture(entities, boardId, images)))
+    throw new Error("Without links, a nested image requires exactly one root folder and one direct PNG or JPEG")
   if(isFolderDocumentCapture(entities,documents))
     assertFrozenFolderDocumentCapture(entities,entities.map(row=>({...row,version:1,payload:{...row.payload,version:1}})),entities,documents,images.length>0)
   return entities
