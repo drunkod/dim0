@@ -61,7 +61,7 @@ const ControlButton = ({
  * module never touches the native API on the web build; a no-op until it resolves.
  */
 export const WindowControls = () => {
-  const winRef = useRef<Window | null>(null)
+  const winRef = useRef<{ win: Window; toggleMaximize: () => void } | null>(null)
   const [maximized, setMaximized] = useState(false)
 
   useEffect(() => {
@@ -71,29 +71,39 @@ export const WindowControls = () => {
       .then(async ({ getCurrentWindow }) => {
         if (cancelled) return
         const win = getCurrentWindow()
-        winRef.current = win
         let revision = 0
-        // Resize IPC can settle out of order. An old answer must not swap
-        // Maximize and Restore after the newer action is already visible.
-        const sync = (): void => {
+        let minRevision = 0
+        const syncMaximized = (since?: number): void => {
           if (cancelled) return
           const read = ++revision
+          // A resize invalidates older snapshots immediately. A button's
+          // extra confirmation must not discard its own resize on failure.
+          minRevision = Math.max(minRevision, since ?? read)
           void win.isMaximized().then((value) => {
-            if (!cancelled && read === revision) setMaximized(value)
+            if (!cancelled && read >= minRevision) {
+              minRevision = read
+              setMaximized(value)
+            }
           }).catch(() => {})
         }
 
-        const un = await win.onResized(sync).catch(() => undefined)
+        const toggleMaximize = (): void => {
+          const afterClick = revision + 1
+          void win.toggleMaximize().then(() => syncMaximized(afterClick)).catch(() => {})
+        }
+        winRef.current = { win, toggleMaximize }
+        const un = await win.onResized(() => syncMaximized()).catch(() => undefined)
         if (cancelled) un?.()
         else {
           unlisten = un
-          sync()
+          syncMaximized()
         }
       })
       // The window can go away while the native API loads.
       .catch(() => {})
     return () => {
       cancelled = true
+      winRef.current = null
       unlisten?.()
     }
   }, [])
@@ -102,14 +112,14 @@ export const WindowControls = () => {
     // Not a drag region — these are interactive. Kept slightly inset from the
     // rounded window corner rather than flush to the edge.
     <div className="flex items-center self-stretch">
-      <ControlButton label="Minimize" onClick={() => void winRef.current?.minimize()}>
+      <ControlButton label="Minimize" onClick={() => void winRef.current?.win.minimize()}>
         <Glyph>
           <line x1={0} y1={5} x2={10} y2={5} />
         </Glyph>
       </ControlButton>
       <ControlButton
         label={maximized ? "Restore" : "Maximize"}
-        onClick={() => void winRef.current?.toggleMaximize()}
+        onClick={() => winRef.current?.toggleMaximize()}
       >
         {maximized ? (
           <Glyph>
@@ -122,7 +132,7 @@ export const WindowControls = () => {
           </Glyph>
         )}
       </ControlButton>
-      <ControlButton label="Close" danger onClick={() => void winRef.current?.close()}>
+      <ControlButton label="Close" danger onClick={() => void winRef.current?.win.close()}>
         <Glyph>
           <line x1={0.5} y1={0.5} x2={9.5} y2={9.5} />
           <line x1={9.5} y1={0.5} x2={0.5} y2={9.5} />
