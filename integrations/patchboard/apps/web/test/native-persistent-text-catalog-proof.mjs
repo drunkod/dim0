@@ -1,3 +1,4 @@
+import { restrictBrowserOrigins } from "./helpers/restrict-browser-origins.mjs";
 import {selectionActionProof} from "./helpers/selection-action-proof.mjs";
 import {pdfDocumentProof} from "./helpers/pdf-document-proof.mjs";
 import {runOfflineNoteConflictProof} from "./helpers/offline-note-conflict-proof.mjs";
@@ -501,10 +502,7 @@ async function account(role,persistent=false){
     : await browser.newContext({viewport:{width:1440,height:900},ignoreHTTPSErrors:true,serviceWorkers:pwaEnabled?"allow":"block",args:pwaLaunchArgs(),permissions:["clipboard-read","clipboard-write"]});
   if(userDataDir)persistentContexts.add(context);
   audit?.attach(context,role);
-  await context.route("**/*",route=>{
-    const u=new URL(route.request().url());
-    return u.origin===origin||["data:","blob:"].includes(u.protocol)?route.continue():route.abort();
-  });
+  await restrictBrowserOrigins(context, origin);
   const page=await context.newPage();page.setDefaultTimeout(30000);
   diagnostics.watch(page,role,origin);
   page.on("pageerror",error=>console.error("LOCAL_BROWSER_ERROR",role,(process.argv.includes("--runnable-format")||sharedMiniAppState||threadRetry)?JSON.stringify(safeException(error)):""));
@@ -546,10 +544,7 @@ async function restartOwnerProfile(owner,offline=false,credential){
   persistentContexts.add(context);
   audit?.attach(context,"Owner restarted");
   if(offline)await context.setOffline(true);
-  await context.route("**/*",route=>{
-    const u=new URL(route.request().url());
-    return u.origin===origin||["data:","blob:"].includes(u.protocol)?route.continue():route.abort();
-  });
+  await restrictBrowserOrigins(context, origin);
   const page=await context.newPage();page.setDefaultTimeout(30000);
   diagnostics.watch(page,"Owner restarted",origin);
   page.on("pageerror",()=>console.error("LOCAL_BROWSER_ERROR","Owner restarted"));
