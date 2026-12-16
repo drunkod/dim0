@@ -8,9 +8,19 @@ type Props = {
   /** List of tickers to switch between */
   symbols?: string[]
   initialRange?: TimeRange
+  jazzScopeKey?: string
 }
 
-export default function TradingCard({
+/** Never mount a credentialed chart until Jazz has a verified cache scope. */
+export default function TradingCard(props: Props) {
+  if (import.meta.env.VITE_DIM0_JAZZ_CANVAS === '1' && !props.jazzScopeKey) return null
+  return <TradingCardView {...props} />
+}
+
+
+/** Keep symbol and range selection local to the mounted card. */
+function TradingCardView({
+  jazzScopeKey,
   symbols = ['AAPL', 'MSFT', 'GOOGL'],
   initialRange = '1mo'
 }: Props) {
@@ -22,7 +32,7 @@ export default function TradingCard({
     [symbols, activeIdx]
   )
 
-  const { data, isPending, isError, error } = useTrading({ symbol: activeSymbol, range })
+  const { data, isPending, isError, error } = useTrading({ symbol: activeSymbol, range, jazzScopeKey })
 
   const handleRangeChange = useCallback((r: TimeRange) => {
     setRange(r)

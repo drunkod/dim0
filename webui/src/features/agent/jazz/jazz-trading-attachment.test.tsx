@@ -73,8 +73,8 @@ describe("native Jazz trading attachment",()=>{
       expect(newSteps[0]).toMatchObject({ output: JSON.stringify(output) })
       expect(getJazzTradingSymbols([...oldSteps, ...newSteps])).toEqual(["AAPL"])
       render(<QueryClientProvider client={client}>
-        <JazzTradingAttachment steps={oldSteps} />
-        <JazzTradingAttachment steps={newSteps} />
+        <JazzTradingAttachment scope={scope} steps={oldSteps} />
+        <JazzTradingAttachment scope={scope} steps={newSteps} />
       </QueryClientProvider>)
       const buttons = screen.getAllByRole("button", { name: "Trading attachment · AAPL", expanded: false })
       expect(buttons).toHaveLength(2)
@@ -107,7 +107,7 @@ describe("native Jazz trading attachment",()=>{
     vi.stubGlobal("fetch",fetcher)
     const client=new QueryClient({defaultOptions:{queries:{retry:false}}})
     try{
-      render(<QueryClientProvider client={client}><JazzTradingAttachment steps={[step("AAPL"),step("MSFT")]} /></QueryClientProvider>)
+      render(<QueryClientProvider client={client}><JazzTradingAttachment scope={{subjectId:"subject",accountId:"owner"}} steps={[step("AAPL"),step("MSFT")]} /></QueryClientProvider>)
       expect(fetcher).not.toHaveBeenCalled()
       fireEvent.click(screen.getByRole("button",{name:/Trading attachment/}))
       await waitFor(()=>expect(screen.getAllByText(/101\.11/).length).toBeGreaterThan(0))

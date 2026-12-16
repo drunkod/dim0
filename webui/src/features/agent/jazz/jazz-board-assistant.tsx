@@ -770,6 +770,9 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
     </span>
   </div> : null
 
+  const tradingScope = historyReady && role && account.current?.boardId === boardId
+    ? { subjectId: account.current.subjectId, accountId: account.current.accountId }
+    : null
   const memoryScope=historyReady&&account.current?.boardId===boardId?{...account.current}:null
   const privateMemoryControl=memoryScope&&<MemoryButton key={memoryScope.subjectId+":"+memoryScope.accountId+":"+boardId} boardId={boardId} loadRecords={async()=>{
     const run=generation.current
@@ -935,7 +938,7 @@ export function JazzBoardAssistant({ boardId }: { boardId: string }) {
                 })}
               </details>}
               {m.content.markdown && <MarkdownView content={m.content.markdown} />}
-              <JazzTradingAttachment steps={m.properties.reasoning?.reasoning} />
+              {tradingScope && <JazzTradingAttachment scope={tradingScope} steps={m.properties.reasoning?.reasoning} />}
               {m.content.markdown && responseActions(m.content.markdown,m.id)}
             </div>)}
           {partial && <MarkdownView content={partial} isStreaming />}
