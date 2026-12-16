@@ -58,8 +58,10 @@ export const nodeToNote = (node: Node): Note => {
     minHeight: data.minHeight,
     roughSeed: data.roughSeed,
     label: asRichLabel(data.label),
-    // An empty source is an intentional edit, not an absent body.
-    content: node.type === "code-sandbox" || node.content ? { markdown: node.content ?? "" } : undefined,
+    // Keep an explicitly empty MiniApp source separate from its display title.
+    content: node.type === "code-sandbox" || (node.type === "mini-app" && node.content === "") || node.content
+      ? { markdown: node.content ?? "" }
+      : undefined,
     // `node.style.{bg,stroke,text}` may carry dark-mode display values;
     // `_storedColors` holds what the user actually picked. Prefer stored
     // when present so a theme toggle never round-trips adapted colors

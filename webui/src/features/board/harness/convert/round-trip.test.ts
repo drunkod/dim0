@@ -222,6 +222,45 @@ describe("note ↔ node round-trip", () => {
     expect(nodeToNote(node).label).toEqual(note.label)
   })
 
+  it("keeps a named MiniApp's explicitly empty source through save and reopen", () => {
+    const note = createDefaultNote({ boardId: BOARD_ID, nodeType: "mini-app" })
+    note.label = { markdown: "Named MiniApp" }
+    note.content = { markdown: "" }
+    note.properties.nodeSize = { type: "size", size: { width: 96, height: 150 } }
+
+    const mounted = noteToNode(note)
+    expect(mounted.type).toBe("mini-app")
+    expect(mounted.content).toBe("")
+
+    const saved = JSON.parse(JSON.stringify(nodeToNote(mounted))) as Note
+    expect(saved.content).toEqual({ markdown: "" })
+    expect(saved.label).toEqual(note.label)
+    expect(saved.properties.nodeSize).toEqual(note.properties.nodeSize)
+    expect(noteToNode(saved).content).toBe("")
+  })
+
+  it("keeps absent and nonempty MiniApp source behavior", () => {
+    const note = createDefaultNote({ boardId: BOARD_ID, nodeType: "mini-app" })
+    note.label = { markdown: "Historical title" }
+    note.content = undefined
+    const historical = noteToNode(note)
+
+    expect(historical.content).toBe("Historical title")
+    expect(nodeToNote({ ...historical, content: undefined }).content).toBeUndefined()
+    expect(nodeToNote({ ...historical, content: "Stored source" }).content).toEqual({ markdown: "Stored source" })
+  })
+
+  it("does not change empty-source serialization for Applet", () => {
+    const note = createDefaultNote({ boardId: BOARD_ID, nodeType: "applet" })
+    note.label = { markdown: "Applet title" }
+    note.content = { markdown: "" }
+    const mounted = noteToNode(note)
+
+    expect(mounted.type).toBe("applet")
+    expect(mounted.content).toBe("")
+    expect(nodeToNote(mounted).content).toBeUndefined()
+  })
+
   it("preserves label (title) separately from content (body)", () => {
     const note = createDefaultNote({ boardId: BOARD_ID, nodeType: "sheet" })
     note.label = { markdown: "Daily notes" }
