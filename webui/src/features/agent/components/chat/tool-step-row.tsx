@@ -16,6 +16,9 @@ import { ImageGenView } from "./image-gen-view"
 import { NoteWidgetPreview } from "./note-widget-preview"
 import { useChat } from "../../hooks/chat-context"
 import { BoardUrl } from "@/routes"
+import { useCopy } from "@/i18n"
+import { useJazzLocalAgentMode } from "../../local/jazz-local-agent-mode"
+import { jazzTradingSymbolSchema } from "../../jazz/jazz-trading-tool"
 
 
 /**
@@ -118,6 +121,22 @@ export const NoteToolResult = ({
 }
 
 
+/** Keep historical tickers visible on a device-local board without fetching live quotes. */
+function LocalTradingDescriptor({ symbols }: { symbols: string[] }) {
+  const { t } = useCopy()
+  const tickers = [...new Set(symbols.flatMap(symbol => {
+    const result = jazzTradingSymbolSchema.safeParse(symbol)
+    return result.success ? [result.data] : []
+  }))].slice(0, 10)
+  if (!tickers.length) return null
+
+  return <section aria-label={t("Trading attachment")} className='space-y-2 rounded-lg border p-3 text-sm'>
+    <p>{t("Trading attachment")} · {tickers.join(", ")}</p>
+    <p role='status'>{t("Trading data unavailable")}</p>
+  </section>
+}
+
+
 /**
  * Renders widget cards underneath the last step of each widget tool family.
  */
@@ -126,6 +145,7 @@ const ToolStepWidgetView = ({
 }: {
   attachment?: ToolStepWidgetAttachment
 }) => {
+  const localJazz = useJazzLocalAgentMode()
   if (!attachment) {
     return null
   }
@@ -158,7 +178,9 @@ const ToolStepWidgetView = ({
       )}
       {attachment.tradingSymbols && attachment.tradingSymbols.length > 0 && (
         <div className='w-full min-w-0 overflow-hidden p-1'>
-          <TradingCard symbols={attachment.tradingSymbols} initialRange='1d' />
+          {localJazz
+            ? <LocalTradingDescriptor symbols={attachment.tradingSymbols} />
+            : <TradingCard symbols={attachment.tradingSymbols} initialRange='1d' />}
         </div>
       )}
     </div>

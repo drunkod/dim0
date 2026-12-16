@@ -171,7 +171,7 @@ export function MiniAppView({ id }: MiniAppViewProps) {
   return (
     <div
       ref={wrapRef}
-      className="pointer-events-none relative h-full w-full select-none"
+      className="@container/mini-app pointer-events-none relative h-full w-full select-none"
     >
       <div
         className={cn(
@@ -207,17 +207,19 @@ export function MiniAppView({ id }: MiniAppViewProps) {
       </div>
 
       <NodeTrafficLights
+        className="@max-[128px]/mini-app:h-5"
         onDelete={canEdit ? () => removeNodeSubtree(store, id) : undefined}
         onExpand={canEdit ? () => openNodeSurface(id as unknown as string, "mini-app") : undefined}
       />
 
-      <div className="pointer-events-auto absolute left-20 right-4 top-2 z-40 h-6 overflow-hidden">
+      {/* Two compact rows fit in the existing 40 px header, without moving the card body. */}
+      <div className="pointer-events-auto absolute left-20 right-4 top-2 z-40 h-6 overflow-hidden @max-[128px]/mini-app:inset-x-3 @max-[128px]/mini-app:top-5 @max-[128px]/mini-app:h-5">
         <NodeTitleCaption
           maxLines={1}
           nodeId={id}
           label={label}
           placeholder="Untitled mini-app"
-          textClassName="text-center text-sm font-handwriting text-foreground"
+          textClassName="text-center text-sm font-handwriting text-foreground @max-[128px]/mini-app:py-0 @max-[128px]/mini-app:leading-[18px]"
         />
       </div>
     </div>
