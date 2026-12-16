@@ -35,8 +35,10 @@ export async function recoverGlobalThreads(scope: JazzChatScope) {
   await verifyGlobalScope(scope)
   for(const entry of await listPendingJazzCommands(scope))await sendJournaledJazzCommand(scope,entry.command,entry)
 }
-export async function createGlobalThread(scope: JazzChatScope,label: string,attachedBoardId?:string) {
+/** Create the thread only after confirming the account and any caller-supplied model gate. */
+export async function createGlobalThread(scope: JazzChatScope,label: string,attachedBoardId?:string,verifyModel?:()=>void) {
   await verifyGlobalScope(scope)
+  verifyModel?.()
   const threadId=crypto.randomUUID()
   const result=await sendJournaledJazzCommand(scope,{threadId,scopeKey:"global",requestId:crypto.randomUUID(),change:{kind:"create",label:label.slice(0,120),...(attachedBoardId?{attachedBoardId}:{})}})
   return result.thread
@@ -55,6 +57,8 @@ export type GlobalTurnOptions={
   webSettings?:JazzWebSettings
   codeSettings?:JazzCodeSettings
   verify?:()=>Promise<void>
+  /** Before initial admission and each model dispatch; not a transcript or account guard. */
+  verifyModel?:()=>void
   confirmTool?:(request: Parameters<NonNullable<ToolContext["confirmTool"]>>[0], admitted?: readonly string[]) => ReturnType<NonNullable<ToolContext["confirmTool"]>>
   submissionId?:string
   serviceTurn?:JazzServiceTurnContext
@@ -107,20 +111,28 @@ export async function runGlobalTurn(scope: JazzChatScope,threadId:string,questio
     ...externalTools,
     ...(associated&&membership?globalBoardTools(associated,membership.role,guardBoard):[]),
   ]
-  const persist=async(messages:ChatMessage[])=>{
+  const persist=async(messages:ChatMessage[],firstSubmission=false)=>{
     await verify()
+    if(firstSubmission)options.verifyModel?.()
     const result=await sendJournaledJazzCommand(scope,{threadId,scopeKey:"global",expectedVersion:version,requestId:crypto.randomUUID(),change:{kind:"merge",messages:jazzThreadMessagesToWire(messages,threadId)}})
     version=result.thread.version
     await verify()
     onSaved()
   }
-  await persist([user])
+  await persist([user],true)
   const messages=globalModelMessages(prior.messages,question,attachment,!!membership&&globalBoardWritable(membership.role))
   if(externalTools.some(tool=>tool.name==="web_search"||tool.name==="fetch"))messages[0].content+=" Cite only URLs returned by successful web tools; distinguish a failed or declined request from retrieved evidence."
   const guardedLlm:LlmClient={
-    complete:async(...args)=>{await verify();const result=await llm.complete(...args);await verify();return result},
+    complete:async(...args)=>{
+      await verify()
+      options.verifyModel?.()
+      const result=await llm.complete(...args)
+      await verify()
+      return result
+    },
     ...(llm.completeStream?{completeStream:async function*(...args:Parameters<NonNullable<LlmClient["completeStream"]>>){
       await verify()
+      options.verifyModel?.()
       for await(const event of llm.completeStream!(...args))yield event
       await verify()
     }}:{})

@@ -29,7 +29,12 @@ import {useJazzManagedModels} from "./use-jazz-managed-models"
 import {beginManagedTurnOrigin,completeManagedTurnOrigin} from "./jazz-managed-turn-origin"
 import {createJazzServiceTurnContext,type JazzServiceTurnContext} from "./jazz-service-turn-context"
 import {useJazzManagedTurnRecovery} from "./use-jazz-managed-turn-recovery"
-import { jazzModelStorageKey, jazzModelAvailable, loadJazzModelSettings, resolveJazzModel, saveJazzModelSettings, type JazzModelSettings } from "./jazz-model-config"
+import { jazzModelStorageKey, jazzModelAvailable, jazzModelCredential, resolveJazzModel } from "./jazz-model-config"
+import { useJazzGlobalModelSettings } from "./use-jazz-global-model-settings"
+
+
+/** The chosen BYOK route is no longer the route the user agreed to use. */
+class GlobalModelSettingsChanged extends Error {}
 
 export function JazzGlobalChatScreen() {
   const {t}=useCopy()
@@ -87,7 +92,7 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
   const blocked=!!(failureNotice||turnFailure)
   const [notice,setNotice]=useState("")
   const [revision,setRevision]=useState(0)
-  const [settings,setSettings]=useState(()=>loadJazzModelSettings(scope))
+  const {settings,currentSettings,updateSettings}=useJazzGlobalModelSettings(scope)
   const [settingsOpen,setSettingsOpen]=useState(false)
   const managedCaps=useJazzManagedModels(scope,settingsOpen)
   const [boards,setBoards]=useState<JazzDirectoryBoard[]>([])
@@ -193,28 +198,44 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
     }catch{if(active){setView(null);setNotice("Unable to load conversation")}}})()
     return()=>{active=false}
   },[scope,ready,selected,revision])
-  function updateSettings(next:JazzModelSettings){setSettings(next);saveJazzModelSettings(scope,next)}
   async function submit(){
     const question=prompt.trim(),origin=selected
     if(!question||!jazzModelAvailable(settings,managedCaps)||!ready||blocked||!visible||!attachmentValid||busy.current)return
+    const credential=jazzModelCredential(settings)
+    const verifyModel=credential?()=>{
+      const current=jazzModelCredential(currentSettings())
+      if(!current||current.provider!==credential.provider||current.model!==credential.model||current.apiKey!==credential.apiKey)
+        throw new GlobalModelSettingsChanged()
+    }:undefined
     busy.current=true;setPending(true);setNotice("")
     let threadId=origin
     let serviceTurn:JazzServiceTurnContext|undefined
+    let userSaved=false,refreshNeeded=true
+    const clearDraft=()=>{if(alive.current)setDrafts(current=>({...current,[origin??"new"]:""}))}
     try{
+      verifyModel?.()
       await verifyGlobalScope(scope)
+      verifyModel?.()
       if(!threadId){
-        const thread=await createGlobalThread(scope,question,attached||undefined)
+        const thread=await createGlobalThread(scope,question,attached||undefined,verifyModel)
         threadId=thread.threadId
+        verifyModel?.()
         if(alive.current&&selectedRef.current===origin)await navigate({to:"/chats/$id",params:{id:threadId},search:attached?{board_id:attached}:{}})
       }
       const frozenId=threadId
       const frozenScope={...scope,conversationId:frozenId}
       const managedOrigin=settings.managedModel!==undefined?await beginManagedTurnOrigin(frozenScope,crypto.randomUUID(),verify):undefined
       serviceTurn=createJazzServiceTurnContext(frozenScope,verify,managedOrigin?.runId)
+      verifyModel?.()
       const llm=resolveJazzModel(settings,{scope:frozenScope,capabilities:managedCaps,verify:serviceTurn.verifyOrigin,runId:serviceTurn.runId})
       if(!llm)throw Error("Model unavailable")
-      if(alive.current)setDrafts(current=>({...current,[origin??"new"]:""}))
-      const committedVersion=await runGlobalTurn(scope,frozenId,question,llm,text=>{if(alive.current)setPartial({id:frozenId,text})},refresh,{attachedBoardId:attached||undefined,webSettings,codeSettings,verify,confirmTool:askConfirm,submissionId:managedOrigin?.submissionId,serviceTurn})
+      if(!verifyModel)clearDraft()
+      const onSaved=()=>{
+        if(verifyModel&&!userSaved)clearDraft()
+        userSaved=true
+        refresh()
+      }
+      const committedVersion=await runGlobalTurn(scope,frozenId,question,llm,text=>{if(alive.current)setPartial({id:frozenId,text})},onSaved,{attachedBoardId:attached||undefined,webSettings,codeSettings,verify,verifyModel,confirmTool:askConfirm,submissionId:managedOrigin?.submissionId,serviceTurn})
       if(managedOrigin)await completeManagedTurnOrigin(managedOrigin,verify)
       // Streaming text is not a committed thread revision. Hydrate the actual
       // confirmed transcript before enabling the next attachment or rename.
@@ -229,12 +250,17 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
       // An interrupted originating turn must not publish its notice in a
       // different selected thread. The durable metadata remains at origin.
       if(alive.current){
-        const message=jazzManagedFailureNotice(error)??"Turn interrupted. Reload to reconcile a saved conversation command before retrying."
-        if(settings.managedModel!==undefined)setTurnFailure({threadId,notice:message})
-        else setFailureNotice(message)
+        if(error instanceof GlobalModelSettingsChanged&&!userSaved){
+          refreshNeeded=threadId!==origin
+          setNotice("Model settings changed. Review them before sending again.")
+        }else{
+          const message=jazzManagedFailureNotice(error)??"Turn interrupted. Reload to reconcile a saved conversation command before retrying."
+          if(settings.managedModel!==undefined)setTurnFailure({threadId,notice:message})
+          else setFailureNotice(message)
+        }
       }
     }
-    finally{serviceTurn?.close();busy.current=false;if(alive.current){setPending(false);setPartial(null);refresh()}}
+    finally{serviceTurn?.close();busy.current=false;if(alive.current){setPending(false);setPartial(null);if(refreshNeeded)refresh()}}
   }
   async function changeThread(kind:"rename"|"delete"){
     if(!selected||!visible||busy.current||blocked)return
@@ -299,12 +325,12 @@ function GlobalChat({identity}:{identity:JazzIdentity}) {
     <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
       <DialogContent className="max-w-[calc(100vw-2rem)] max-h-[85vh] overflow-y-auto sm:max-w-md">
         <DialogTitle>{t("Model settings")}</DialogTitle>
-        <JazzModelRouting caps={managedCaps} model={settings.managedModel} onChange={managedModel=>updateSettings({...settings,managedModel})}/>
-        {settings.managedModel===undefined&&<><label className="grid gap-1">{t("Provider")}<select aria-label={t("Provider")} className="rounded-md border bg-background p-2" value={settings.provider} onChange={e=>updateSettings({...settings,provider:e.target.value==="openrouter"?"openrouter":"openai"})}><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option></select></label>
-        <label className="grid gap-1">{t("Model ID")}<JazzModelIdInput label={t("Model ID")} provider={settings.provider} className="rounded-md border bg-background p-2" value={settings.models[settings.provider]??""} onChange={value=>updateSettings({...settings,models:{...settings.models,[settings.provider]:value}})}/></label>
-        <label className="grid gap-1">{t("Provider API key")}<input aria-label={t("Provider API key")} type="password" autoComplete="off" className="rounded-md border bg-background p-2" maxLength={4096} value={settings.keys[settings.provider]??""} onChange={e=>updateSettings({...settings,keys:{...settings.keys,[settings.provider]:e.target.value}})}/></label></>}
-        <label className="flex gap-2 text-sm"><input type="checkbox" checked={settings.rememberKey} onChange={e=>updateSettings({...settings,rememberKey:e.target.checked})}/>{t("Remember provider keys on this device")}</label>
-        <Button variant="ghost" onClick={()=>updateSettings({...settings,keys:{},rememberKey:false})}>{t("Forget keys on this device")}</Button>
+        <JazzModelRouting caps={managedCaps} model={settings.managedModel} onChange={managedModel=>updateSettings(current=>({...current,managedModel}))}/>
+        {settings.managedModel===undefined&&<><label className="grid gap-1">{t("Provider")}<select aria-label={t("Provider")} className="rounded-md border bg-background p-2" value={settings.provider} onChange={e=>updateSettings(current=>({...current,provider:e.target.value==="openrouter"?"openrouter":"openai"}))}><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option></select></label>
+        <label className="grid gap-1">{t("Model ID")}<JazzModelIdInput label={t("Model ID")} provider={settings.provider} className="rounded-md border bg-background p-2" value={settings.models[settings.provider]??""} onChange={value=>updateSettings(current=>({...current,models:{...current.models,[settings.provider]:value}}))}/></label>
+        <label className="grid gap-1">{t("Provider API key")}<input aria-label={t("Provider API key")} type="password" autoComplete="off" className="rounded-md border bg-background p-2" maxLength={4096} value={settings.keys[settings.provider]??""} onChange={e=>updateSettings(current=>({...current,keys:{...current.keys,[settings.provider]:e.target.value}}))}/></label></>}
+        <label className="flex gap-2 text-sm"><input type="checkbox" checked={settings.rememberKey} onChange={e=>updateSettings(current=>({...current,rememberKey:e.target.checked}),"remember")}/>{t("Remember provider keys on this device")}</label>
+        <Button variant="ghost" onClick={()=>updateSettings(current=>({...current,keys:{},rememberKey:false}),"forget")}>{t("Forget keys on this device")}</Button>
         <label className="grid gap-1">{t("Search provider")}
           <select aria-label={t("Search provider")} className="rounded-md border bg-background p-2" value={webSettings.engine??""} onChange={e=>updateWebSettings({...webSettings,engine:e.target.value||null})}>
             <option value="">{t("Disabled")}</option><option value="parallel">Parallel</option>
