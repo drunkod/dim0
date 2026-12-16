@@ -21,6 +21,33 @@ describe("Jazz trading card", () => {
     vi.unstubAllGlobals()
   })
 
+  it("mounts no unscoped chart in Jazz and preserves the legacy query key", () => {
+    const fetcher = vi.fn()
+    vi.stubGlobal("fetch", fetcher)
+    const client = new QueryClient()
+    const symbols = ["AAPL"]
+    const quote = { points: [{ t: 1700000000, v: 101.11 }], snapshot: {
+      ticker: "AAPL", currency: "USD", price: 101.11, change: 1, changePct: 1,
+      prevClose: 100.11, asOf: "2023-11-14T22:13:20.000Z",
+    } }
+    client.setQueryData(["trading", { symbol: "AAPL", range: "1d" }], quote)
+    const card = () => <QueryClientProvider client={client}><TradingCard symbols={symbols} initialRange="1d" /></QueryClientProvider>
+    try {
+      vi.stubEnv("VITE_DIM0_JAZZ_CANVAS", "1")
+      const view = render(card())
+      expect(view.container.childElementCount).toBe(0)
+      expect(fetcher).not.toHaveBeenCalled()
+
+      vi.stubEnv("VITE_DIM0_JAZZ_CANVAS", "0")
+      view.rerender(card())
+      expect(screen.getAllByText(/101\.11/).length).toBeGreaterThan(0)
+      expect(client.getQueryCache().getAll()).toHaveLength(1)
+      expect(fetcher).not.toHaveBeenCalled()
+    } finally {
+      client.clear()
+    }
+  })
+
   it("requests the selected symbol and range and shows unavailable quotes", async () => {
     vi.stubEnv("VITE_DIM0_JAZZ_CANVAS", "1")
     const requests: string[] = []
@@ -45,7 +72,7 @@ describe("Jazz trading card", () => {
     vi.stubGlobal("fetch", fetcher)
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     try {
-      render(<QueryClientProvider client={client}><TradingCard symbols={["AAPL", "MSFT"]} initialRange="1d" /></QueryClientProvider>)
+      render(<QueryClientProvider client={client}><TradingCard jazzScopeKey={JSON.stringify(["subject","owner"])} symbols={["AAPL", "MSFT"]} initialRange="1d" /></QueryClientProvider>)
       await waitFor(() => expect(screen.getAllByText(/101\.11/).length).toBeGreaterThan(0))
       fireEvent.click(screen.getByRole("button", { name: "MSFT" }))
       await waitFor(() => expect(screen.getAllByText(/202\.22/).length).toBeGreaterThan(0))

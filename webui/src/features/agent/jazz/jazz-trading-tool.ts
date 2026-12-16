@@ -2,14 +2,14 @@ import { z } from "zod"
 import { defineTool } from "../engine/types"
 import type { ReasoningStep } from "../types/stream"
 
-const symbolSchema = z.string().trim().toUpperCase().regex(/^[A-Z0-9.^=-]{1,24}$/)
-const descriptorSchema = z.object({ type: z.literal("display_stock_widget"), symbol: symbolSchema }).strict()
+export const jazzTradingSymbolSchema = z.string().trim().toUpperCase().regex(/^[A-Z0-9.^=-]{1,24}$/)
+const descriptorSchema = z.object({ type: z.literal("display_stock_widget"), symbol: jazzTradingSymbolSchema }).strict()
 
 /** Produce a native chat attachment, not a quote or a Jazz board mutation. */
 export const makeJazzTradingTool = () => defineTool({
   name: "display_stock_widget",
   description: "Attach an interactive trading chart for a requested ticker. This tool does not return quotes or current market prices. Use one call per requested ticker.",
-  parameters: z.object({symbol:symbolSchema}),
+  parameters: z.object({symbol:jazzTradingSymbolSchema}),
   run: async ({symbol}) => ({type:"display_stock_widget" as const,symbol}),
 })
 

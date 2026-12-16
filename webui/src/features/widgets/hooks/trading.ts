@@ -5,6 +5,7 @@ import { getTrading, type TradingData, type TimeRange } from '../utils/trading'
 export type UseTradingParams = {
   symbol?: string
   range?: TimeRange
+  jazzScopeKey?: string
 }
 
 export type UseTradingResult = {
@@ -21,15 +22,19 @@ const coerceRange = (v: string | undefined): TimeRange => {
   return allowed.includes(v as TimeRange) ? (v as TimeRange) : '1d'
 }
 
+/** Partition cached and pending Jazz quotes by account without changing the legacy key. */
 export const useTrading = (params: UseTradingParams = {}): UseTradingResult => {
   const symbol = useMemo(() => (params.symbol ?? 'AAPL').toUpperCase(), [params.symbol])
   const range = useMemo(() => coerceRange(params.range), [params.range])
 
-  const queryKey: QueryKey = ['trading', { symbol, range }]
-
   const jazzRuntime = import.meta.env.VITE_DIM0_JAZZ_CANVAS === '1'
+  const queryKey: QueryKey = jazzRuntime
+    ? ['trading', 'jazz', params.jazzScopeKey, { symbol, range }]
+    : ['trading', { symbol, range }]
+
   const { data, isPending, isError, error } = useQuery<TradingData, Error>({
     queryKey,
+    enabled: !jazzRuntime || !!params.jazzScopeKey,
     queryFn: () => getTrading(symbol, range),
     placeholderData: jazzRuntime ? undefined : keepPreviousData,
     staleTime: 30_000,
