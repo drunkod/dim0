@@ -1,10 +1,10 @@
-import { type MouseEvent, useEffect, useRef, useState } from "react"
+import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { bindPasskeyVisit, usePasskeyVisit } from "@/features/board/jazz/use-passkey-visit"
 import { useCopy } from "@/i18n"
 import { Button } from "@/components/ui/button"
 import {jazzPasskeyReturn} from "./passkey-return"
-import { continueJazzOAuth, createJazzAccount, currentJazzIdentity, JazzSessionPending, readPendingJazzInvitation, signInToJazz } from "@/features/board/jazz/jazz-auth-client"
+import { continueJazzOAuth, createJazzAccount, currentJazzIdentity, IdentityUnavailable, JazzSessionPending, readPendingJazzInvitation, signInToJazz } from "@/features/board/jazz/jazz-auth-client"
 
 
 /** Continue OAuth first, review an explicit pending invitation, then honor a safe local return. */
@@ -35,7 +35,7 @@ export function PasskeyForm({ mode }: { mode: "signin" | "signup" }) {
 }
 
 
-/** Recheck only a provider-verified passkey; all other failures require a new explicit sign-in. */
+/** Initial session reads and provider-verified passkey continuations stay separate. */
 function PasskeyCard({ signup }: { signup: boolean }) {
   const { t } = useCopy()
   const [href] = useState(() => location.href)
@@ -43,22 +43,37 @@ function PasskeyCard({ signup }: { signup: boolean }) {
   const locked = useRef(false)
   const [busy, setBusy] = useState(true)
   const [pending, setPending] = useState<JazzSessionPending | null>(null)
-  const [error, setError] = useState<"account" | "passkey" | null>(null)
+  const [error, setError] = useState<"account" | "account-retry" | "passkey" | null>(null)
+
+  /** Read the current session without creating or invoking a passkey. */
+  const checkAccount = useCallback(async (owner: AbortController) => {
+    const stale = () => scope.current !== owner || owner.signal.aborted || href !== location.href
+    if (stale() || locked.current) return
+    locked.current = true
+    setBusy(true)
+    try {
+      const identity = await currentJazzIdentity(owner.signal)
+      if (stale()) return
+      if (identity) {
+        enterWorkspace()
+        return
+      }
+      setError(null)
+    } catch (cause) {
+      if (stale()) return
+      setError(cause instanceof IdentityUnavailable ? "account-retry" : "account")
+    }
+    locked.current = false
+    setBusy(false)
+  }, [href])
 
   useEffect(() => {
     const owner = new AbortController()
     scope.current = owner
-    currentJazzIdentity(owner.signal).then(identity => {
-      if (owner.signal.aborted || href !== location.href) return
-      if (identity) enterWorkspace()
-      else setBusy(false)
-    }).catch(() => {
-      if (owner.signal.aborted || href !== location.href) return
-      setError("account")
-      setBusy(false)
-    })
+    locked.current = false
+    void checkAccount(owner)
     return bindPasskeyVisit(owner)
-  }, [href])
+  }, [checkAccount])
 
   // The account client invalidates the continuation on sign-out or session change.
   useEffect(() => {
@@ -114,11 +129,16 @@ function PasskeyCard({ signup }: { signup: boolean }) {
       {new URLSearchParams(location.search).has("client_id") && <p className="text-sm">Sign in to continue connecting ChatGPT.</p>}
       {readPendingJazzInvitation() && <p className="text-sm">Sign in to join the shared board.</p>}
       {error && <p role="alert" className="text-sm text-destructive">
-        {error === "account" ? t("Unable to check account.") : t("Passkey authentication failed. Retry.")}
+        {error === "passkey" ? t("Passkey authentication failed. Retry.") : t("Unable to check account.")}
       </p>}
       {pending && <p role="status" className="text-sm">{t("Passkey verified. We could not check your session.")}</p>}
-      <Button disabled={busy} className="w-full" onClick={() => void submit()}>
-        {pending ? t("Check session again") : signup ? "Create account with passkey" : "Sign in with passkey"}
+      <Button disabled={busy} className="w-full" onClick={() => {
+        if (error === "account-retry") {
+          const owner = scope.current
+          if (owner) void checkAccount(owner)
+        } else void submit()
+      }}>
+        {error === "account-retry" ? t("Check account again") : pending ? t("Check session again") : signup ? "Create account with passkey" : "Sign in with passkey"}
       </Button>
       <a className="text-sm underline" href={(signup ? "/signin" : "/signup") + location.search} onClick={leave}>
         {signup ? "Sign in" : "Create an account"}

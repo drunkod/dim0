@@ -39,7 +39,7 @@ let cancelPasskey: (() => void) | undefined
 
 
 /** A transport failure on the read only. Never classify a ceremony or parsing error as retryable. */
-class IdentityUnavailable extends Error {
+export class IdentityUnavailable extends Error {
   constructor() { super("Jazz authentication is temporarily unavailable") }
 }
 
@@ -95,6 +95,7 @@ async function readIdentity(signal?: AbortSignal, subject?: string): Promise<Jaz
   jazzHttpOrigin()
   signal?.throwIfAborted()
   const check = ++identityCheck
+  const supersededInitialRead = () => !!signal && subject === undefined && check !== identityCheck
   let response: Response
   try {
     response = await fetch("/patchboard-private/api/me", {
@@ -102,6 +103,7 @@ async function readIdentity(signal?: AbortSignal, subject?: string): Promise<Jaz
     })
   } catch (error) {
     signal?.throwIfAborted()
+    if (supersededInitialRead()) throw new Error("Jazz session changed")
     if (error instanceof TypeError || (error instanceof Error && error.name === "NetworkError")) {
       throw new IdentityUnavailable()
     }
@@ -109,6 +111,7 @@ async function readIdentity(signal?: AbortSignal, subject?: string): Promise<Jaz
   }
   signal?.throwIfAborted()
   if (!response.ok) {
+    if (supersededInitialRead()) throw new Error("Jazz session changed")
     if (check === identityCheck && (response.status === 401 || response.status === 403)) forgetOfflineIdentity()
     if (response.status >= 500 && response.status < 600) throw new IdentityUnavailable()
     throw new Error("Jazz authentication is temporarily unavailable")
