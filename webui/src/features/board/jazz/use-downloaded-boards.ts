@@ -11,7 +11,8 @@ type ReaderState = {
   rows: JazzBoardReplicaRecord[]
   error: boolean
 }
-export function useDownloadedBoards(boardId: string | null) {
+/** Reload the canonical replica after a durable folder move receipt. */
+export function useDownloadedBoards(boardId: string | null, revision = 0) {
   const [state,setState]=useState<ReaderState|null>(null)
   useEffect(()=>{
     let active=true
@@ -72,7 +73,7 @@ export function useDownloadedBoards(boardId: string | null) {
       window.removeEventListener("offline",refresh)
       window.removeEventListener("focus",focus)
     }
-  },[boardId])
+  },[boardId,revision])
   if(!state||state.boardId!==boardId||state.online!==navigator.onLine) return null
   const binding=readOfflineIdentity()
   if(state.identity&&!sameOfflineIdentity(state.identity,binding))return null

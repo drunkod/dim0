@@ -3,6 +3,9 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
+import {
+  isOfflineReparentEligible, isOfflineReparentRequest, type OfflineReparentGuard, type OfflineReparentRequest,
+} from "@patchboard/jazz-schema/canvas-offline-reparent";
 import limits from "@patchboard/jazz-schema/canvas-folder-limits.json" with { type: "json" };
 import {
   canvasEntityIdPattern, jazzCanvasStorageId, checkAccess, projectCanvasEntity, isCanvasFolder,
@@ -53,6 +56,18 @@ export function canvasReparentIdentity(boardId: string, actorId: string, input: 
 }
 type Identity = ReturnType<typeof canvasReparentIdentity>;
 
+/** Same receipt namespace as V1 (no downgrade on retry), but pin every raw ID
+ * and version in stable order. MCP and unguarded callers keep the V1 hash. */
+function guardedIdentity(op: Identity, body: OfflineReparentRequest): Identity {
+  const { source_id, source_version, target_version } = body.offline_guard;
+  const { entity_id, expected_version } = body.entities[0];
+  const fingerprint = createHash("sha256").update(JSON.stringify({
+    operation: "offline-reparent-v1", entity_id, expected_version, parent_id: body.parent_id,
+    source_id, source_version, target_version,
+  })).digest("hex");
+  return { ...op, fingerprint };
+}
+
 /** Verify the final tree, including descendants of any moved folders. */
 function validateTree(rows: ReadonlyMap<string, CanvasEntity>, selected: ReadonlySet<string>) {
   const counts = new Map<string | null, number>();
@@ -95,18 +110,30 @@ function validateLinks(rows: ReadonlyMap<string, CanvasEntity>, selected: Readon
   }
 }
 
-function replayReceipt(prior: {boardId:string;actorId:string;requestId:string;operation:string;fingerprint:string;committedEntities:unknown}, op: Identity) {
+function replayReceipt(prior: {boardId:string;actorId:string;requestId:string;operation:string;fingerprint:string;committedEntities:unknown}, op: Identity, guard?: OfflineReparentRequest) {
   if (prior.boardId !== op.boardId || prior.actorId !== op.actorId || prior.requestId !== op.requestId ||
       prior.operation !== "reparent" || prior.fingerprint !== op.fingerprint) throw new CanvasPatchRequestConflict();
   const result = receiptProjection.safeParse(prior.committedEntities);
   if (!result.success) throw new CanvasInvalid("Invalid committed batch receipt");
+  if (guard) {
+    const row = result.data[0], note = guard.entities[0];
+    if (result.data.length !== 1 || !row || row.id !== note.entity_id || row.version !== note.expected_version + 1 ||
+        row.parent_id !== guard.parent_id || row.updatedBy !== op.actorId) throw new CanvasPatchRequestConflict();
+  }
   return { receiptId: op.receiptId, entities: result.data, replayed: true };
 }
 
 /** Atomic versioned reparent. Descendant IDs, content, geometry and applet state are not rewritten. */
 export async function moveCanvasEntities(db: Db, boardId: string, actorId: string, input: MoveInput,
-  options: { beforeWriteSubmit?: () => void } = {}) {
-  const op = canvasReparentIdentity(boardId, actorId, input);
+  options: { beforeWriteSubmit?: () => void; offlineGuard?: OfflineReparentGuard } = {}) {
+  let guard: OfflineReparentRequest | undefined;
+  if (options.offlineGuard !== undefined) {
+    const body = { ...input, board_id: boardId, offline_guard: options.offlineGuard };
+    if (!isOfflineReparentRequest(body)) throw new CanvasInvalid("Invalid offline move");
+    guard = body;
+  }
+  const base = canvasReparentIdentity(boardId, actorId, input);
+  const op = guard ? guardedIdentity(base, guard) : base;
   const command = canonical(input);
   const selected = new Set(command.entities.map(entity => entity.entity_id));
   if (selected.size !== command.entities.length) throw new CanvasInvalid("Duplicate entity ID in move");
@@ -115,12 +142,14 @@ export async function moveCanvasEntities(db: Db, boardId: string, actorId: strin
     await checkAccess(tx, boardId, actorId, true);
     options.beforeWriteSubmit?.();
     const prior = await tx.one(app.canvasBatchReceipts.where({ id: op.receiptId }));
-    if (prior) return replayReceipt(prior, op);
+    if (prior) return replayReceipt(prior, op, guard);
 
     const path = await resolveCanvasFolderPath(tx, boardId, command.parent_id);
     const parentId = path.at(-1)?.id ?? null;
     const all = await tx.all(app.canvasEntities.where({ boardId,deleted:false }));
     const rows = new Map(all.map(row => [row.id, projectCanvasEntity(row)]));
+    // Check the fresh graph only for a new write. A prior commit already changed the parent.
+    if (guard && !isOfflineReparentEligible(guard, [...rows.values()])) throw new CanvasConflict();
     for (const { entity_id, expected_version } of command.entities) {
       const entity = rows.get(entity_id);
       if (!entity) throw new CanvasPermissionDenied();
@@ -188,7 +217,11 @@ export async function moveCanvasEntities(db: Db, boardId: string, actorId: strin
     if (error instanceof PersistedWriteRejectedError) {
       await checkAccess(db, boardId, actorId, true);
       const prior = await db.one(app.canvasBatchReceipts.where({ id: op.receiptId }), { tier: "remote" });
-      if (prior) return replayReceipt(prior, op);
+      if (prior) return replayReceipt(prior, op, guard);
+      if (guard) {
+        const live = await db.all(app.canvasEntities.where({ boardId, deleted: false }), { tier: "remote" });
+        if (!isOfflineReparentEligible(guard, live.map(projectCanvasEntity))) throw new CanvasConflict();
+      }
       for (const entity of command.entities) {
         const current = await db.one(app.canvasEntities.where({ id: entity.entity_id,deleted:false }), { tier: "remote" });
         if (current?.boardId === boardId && current.version !== entity.expected_version) throw new CanvasConflict();

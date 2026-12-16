@@ -38,4 +38,5 @@ export const COLLECTIONS: Record<Collection, CollectionSchema> = {
   memories: { keyPath: "id", indexes: { "by-bucket": "bucket" } },
   jazz_board_replicas: { keyPath: "id", indexes: { "by-account": "accountId" } },
   jazz_note_outbox: { keyPath: "id", indexes: { "by-account-board": "accountBoard" } },
+  jazz_reparent_journal: { keyPath: "id" },
 }
