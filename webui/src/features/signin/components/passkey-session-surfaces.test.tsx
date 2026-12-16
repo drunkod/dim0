@@ -175,3 +175,112 @@ test("switch to a local app origin cannot turn a pending check into remote acces
   expect(replace).not.toHaveBeenCalled()
   expect(readOfflineIdentity()).toBeNull()
 })
+
+
+describe("initial session check", () => {
+  const accountRetry = "Check account again"
+  const accountError = "Unable to check account."
+  const transient = () => Response.json({ error: secret }, { status: 503 })
+
+  test.each(["signin", "signup"] as const)("rechecks a transient initial %s read once and resumes the same destination", async mode => {
+    open("/" + mode + "?next=%2Fchats%2Froom%3Fid%3D9")
+    let finish!: (response: Response) => void
+    me.mockReset().mockResolvedValueOnce(transient()).mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    await act(async () => { render(<PasskeyForm mode={mode} />) })
+    expect(screen.getByRole("alert").textContent).toBe(accountError)
+    expect(screen.queryByText("Passkey verified. We could not check your session.")).toBeNull()
+    expect(calls()).toEqual([probe])
+    expect(screen.queryByRole("button", { name: /with passkey/i })).toBeNull()
+
+    doubleCheck(accountRetry)
+    expect(calls()).toEqual([probe, probe])
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: accountRetry }).disabled).toBe(true)
+    await act(async () => finish(identity()))
+
+    expect(calls()).toEqual([probe, probe])
+    expect(auth.signin).not.toHaveBeenCalled()
+    expect(auth.signup).not.toHaveBeenCalled()
+    expect(replace).toHaveBeenCalledExactlyOnceWith(origin + "/chats/room?id=9")
+  })
+
+  test("a repeated transport outage waits for another click; confirmed sign-out restores passkey", async () => {
+    open("/signup")
+    me.mockReset().mockRejectedValueOnce(new TypeError("fixture transport unavailable"))
+      .mockResolvedValueOnce(transient()).mockResolvedValueOnce(Response.json({ signedIn: false }))
+    await act(async () => { render(<PasskeyForm mode="signup" />) })
+    expect(calls()).toEqual([probe])
+    await act(async () => screen.getByRole("button", { name: accountRetry }).click())
+    expect(calls()).toEqual([probe, probe])
+    expect(screen.getByRole("alert").textContent).toBe(accountError)
+    await act(async () => screen.getByRole("button", { name: accountRetry }).click())
+    expect(calls()).toEqual([probe, probe, probe])
+    expect(screen.queryByRole("button", { name: accountRetry })).toBeNull()
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Create account with passkey" }).disabled).toBe(false)
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(auth.signin).not.toHaveBeenCalled()
+    expect(auth.signup).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  test.each([401, 403, 429, 200])("does not offer retry or navigate after an initial terminal HTTP %i", async status => {
+    open("/signin")
+    me.mockReset().mockResolvedValueOnce(Response.json({ signedIn: true, id: "incomplete" }, { status }))
+    await act(async () => { render(<PasskeyForm mode="signin" />) })
+    expect(calls()).toEqual([probe])
+    expect(screen.getByRole("alert").textContent).toBe(accountError)
+    expect(screen.queryByRole("button", { name: accountRetry })).toBeNull()
+    expect(screen.getByRole("button", { name: "Sign in with passkey" })).toBeTruthy()
+    expect(auth.signin).not.toHaveBeenCalled()
+    expect(auth.signup).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
+    expect(readOfflineIdentity()).toBeNull()
+  })
+
+  test("late initial recheck cannot finish when the account page is replaced", async () => {
+    open("/signin?next=%2Fchats%2Foriginal")
+    let finish!: (response: Response) => void
+    me.mockReset().mockResolvedValueOnce(transient()).mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+      .mockResolvedValueOnce(Response.json({ signedIn: false }))
+    let unmount!: () => void
+    await act(async () => { unmount = render(<PasskeyForm mode="signin" />).unmount })
+    await act(async () => screen.getByRole("button", { name: accountRetry }).click())
+    const signal = request.mock.calls[1][1]?.signal
+    expect(signal?.aborted).toBe(false)
+    unmount()
+    open("/signup?next=%2Fchats%2Fother")
+    await act(async () => { render(<PasskeyForm mode="signup" />) })
+    expect(signal?.aborted).toBe(true)
+    await act(async () => finish(identity()))
+    expect(calls()).toEqual([probe, probe, probe])
+    expect(replace).not.toHaveBeenCalled()
+    expect(readOfflineIdentity()).toBeNull()
+    expect(auth.signin).not.toHaveBeenCalled()
+    expect(auth.signup).not.toHaveBeenCalled()
+  })
+
+  test("a superseded initial failure cannot offer a read retry", async () => {
+    open("/signin")
+    let finish!: (response: Response) => void
+    me.mockReset().mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+      .mockResolvedValueOnce(Response.json({ signedIn: false }))
+    await act(async () => { render(<PasskeyForm mode="signin" />) })
+    await act(async () => { await currentJazzIdentity() })
+    await act(async () => finish(transient()))
+    expect(calls()).toEqual([probe, probe])
+    expect(screen.getByRole("alert").textContent).toBe(accountError)
+    expect(screen.queryByRole("button", { name: accountRetry })).toBeNull()
+    expect(replace).not.toHaveBeenCalled()
+    expect(auth.signin).not.toHaveBeenCalled()
+    expect(auth.signup).not.toHaveBeenCalled()
+  })
+
+  test("translates initial account retry without calling it a verified passkey session", async () => {
+    open("/signin")
+    applyAccountLocale("ru", 1, localeSessionEpoch())
+    me.mockReset().mockResolvedValueOnce(transient())
+    await act(async () => { render(<PasskeyForm mode="signin" />) })
+    expect(screen.getByRole("button", { name: "Повторить проверку аккаунта" })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Проверить сессию снова" })).toBeNull()
+    expect(calls()).toEqual([probe])
+  })
+})

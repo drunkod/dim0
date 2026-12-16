@@ -10,6 +10,7 @@ const auth = vi.hoisted(() => ({
   createJazzAccount: vi.fn(),
   continueJazzOAuth: vi.fn(),
   readPendingJazzInvitation: vi.fn(),
+  IdentityUnavailable: class extends Error {},
   JazzSessionPending: class extends Error {
     controller = new AbortController()
     signal = this.controller.signal
