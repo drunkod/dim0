@@ -2,7 +2,7 @@ import {useEffect,useState,type ReactNode} from "react"
 import {currentJazzIdentity,type JazzIdentity} from "@/features/board/jazz/jazz-auth-client"
 import {offlineIdentityEvent,offlineIdentityKey} from "@/features/board/jazz/jazz-offline-identity"
 import {getJazzBillingSummary} from "./jazz-billing"
-import {checkingBilling,JazzBillingContext,type JazzBillingScope} from "./jazz-billing-context"
+import {checkingBilling,jazzBillingRefreshEvent,jazzBillingRefreshRevision,JazzBillingContext,type JazzBillingScope} from "./jazz-billing-context"
 const same=(a:JazzIdentity|null,b:JazzIdentity|null)=>!!a&&!!b&&a.id===b.id&&a.accountId===b.accountId
 
 /** Only a verified online identity can select an account summary. Never
@@ -16,6 +16,7 @@ export function JazzBillingScopeProvider({active,pathname,children}:{active:bool
     const refresh=async(clear=false)=>{
       startedAt=performance.now()
       const run=++generation
+      const refreshRevision=jazzBillingRefreshRevision()
       controller?.abort()
       const request=new AbortController();controller=request
       if(clear)setScope(checkingBilling)
@@ -28,7 +29,7 @@ export function JazzBillingScopeProvider({active,pathname,children}:{active:bool
         const current=await currentJazzIdentity()
         if(!alive||run!==generation)return
         if(!same(identity,current)){setScope(checkingBilling);return}
-        setScope({status:"ready",identity,summary})
+        setScope({status:"ready",identity,summary,refreshRevision})
       }catch{if(alive&&run===generation)setScope({status:"unavailable",identity:null,summary:null})}
       finally{if(controller===request)controller=undefined}
     }
@@ -37,6 +38,7 @@ export function JazzBillingScopeProvider({active,pathname,children}:{active:bool
     const visible=()=>{if(document.visibilityState==="visible")void refresh()}
     void refresh(true)
     window.addEventListener(offlineIdentityEvent,invalidate)
+    window.addEventListener(jazzBillingRefreshEvent,invalidate)
     window.addEventListener("storage",storage)
     window.addEventListener("focus",visible)
     window.addEventListener("sashai:jazz-board-title-changed",visible)
@@ -52,6 +54,7 @@ export function JazzBillingScopeProvider({active,pathname,children}:{active:bool
     return ()=>{
       alive=false;generation++;controller?.abort();window.clearInterval(timer)
       window.removeEventListener(offlineIdentityEvent,invalidate)
+      window.removeEventListener(jazzBillingRefreshEvent,invalidate)
       window.removeEventListener("storage",storage)
       window.removeEventListener("focus",visible)
       window.removeEventListener("sashai:jazz-board-title-changed",visible)

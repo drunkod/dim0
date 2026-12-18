@@ -1,5 +1,5 @@
 import { useCopy } from "@/i18n"
-import {useJazzBilling} from "@/features/user-settings/api/jazz-billing-context"
+import {requestJazzBillingRefresh,useJazzBilling} from "@/features/user-settings/api/jazz-billing-context"
 import {syncedBoardQuotaReached} from "@/features/user-settings/api/jazz-billing"
 import { JazzLogoutButton } from "@/features/signin/components/jazz-logout-button"
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
@@ -11,6 +11,7 @@ import {
 } from "./jazz-auth-client"
 import { continueJazzSignIn } from "./jazz-invite-lifecycle"
 import { listJazzDirectory, type JazzDirectoryBoard } from "./jazz-board-directory"
+import { offlineIdentityEvent, offlineIdentityKey } from "./jazz-offline-identity"
 import {canPromoteLocalJazzBoard,promoteLocalJazzBoard} from "./promote-local-jazz-board"
 import { useLocalBoards } from "../local/use-local-boards"
 import { LocalBoardCard, NewLocalBoardCard } from "../local/local-dashboard"
@@ -22,6 +23,13 @@ import { CloudCheckIcon } from "@/components/icons"
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+
+/** Match both halves of the identity returned by the online account route. */
+function sameAccount(a: JazzIdentity | null | undefined, b: JazzIdentity | null | undefined) {
+  return !!a && !!b && a.id === b.id && a.accountId === b.accountId
+}
+
+
 /**
  * Board list and invitation recovery for signed-in members.
  * Does not load the old Patchboard application or legacy Dim0 SQL endpoints.
@@ -30,16 +38,32 @@ export function JazzBoardsPage() {
   const { t } = useCopy()
   const navigate = useNavigate()
   const [session, setSession] = useState<JazzIdentity | null | undefined>(undefined)
+  // The object is also the lifetime token: leaving and returning to A creates a
+  // new object, so work from the first A session cannot update the second.
+  const activeSession = useRef<JazzIdentity | null>(null)
+  const refreshSession = useRef<((invalidate?: boolean) => void) | null>(null)
   const [boards, setBoards] = useState<JazzDirectoryBoard[]>([])
   const billing=useJazzBilling()
-  const sameSession = !!session && billing.identity?.id === session.id && billing.identity.accountId === session.accountId
+  const sameSession = sameAccount(session, billing.identity)
+  const billingIdentityChanged = !!billing.identity && !sameSession
   const summary = sameSession ? billing.summary : null
   const quotaReached=syncedBoardQuotaReached(summary)
-  // A 402 can arrive before the next usage snapshot. Replace its temporary
-  // warning with the next verified summary, not a second persistent error.
-  const [quotaRefusedFor, setQuotaRefusedFor] = useState<JazzIdentity | null>(null)
-  const quotaRefused = sameSession && quotaRefusedFor?.id === session.id && quotaRefusedFor.accountId === session.accountId
-  useEffect(() => { if (summary || !sameSession) setQuotaRefusedFor(null) }, [summary, sameSession])
+  // Keep the 402 only for the lifetime that received it. A failed quota read
+  // cannot lift that refusal; a newer verified read showing room can.
+  const [quotaRefusedFor, setQuotaRefusedFor] = useState<{ requester: JazzIdentity; revision: number } | null>(null)
+  const confirmedSinceRefusal = !!quotaRefusedFor && !!summary && billing.status === "ready"
+    && (billing.refreshRevision ?? 0) >= quotaRefusedFor.revision
+  const quotaRefused = !!session && quotaRefusedFor?.requester === session
+    && !billingIdentityChanged && billing.status !== "signed-out"
+    && (!confirmedSinceRefusal || quotaReached)
+  const awaitingQuota = quotaRefused && !confirmedSinceRefusal
+  useEffect(() => { if (quotaRefusedFor && !quotaRefused) setQuotaRefusedFor(null) }, [quotaRefused, quotaRefusedFor])
+
+  /** Refresh this session's quota without resubmitting its create request. */
+  const refreshRefusedQuota = (requester: JazzIdentity) => {
+    if (activeSession.current === requester)
+      setQuotaRefusedFor({ requester, revision: requestJazzBillingRefresh() })
+  }
   const local = useLocalBoards()
   const onDevice = local.boards.filter(board => board.kind === "local-only")
   const visibleBoards=boards.filter(board=>!onDevice.some(row=>row.id===board.board_id))
@@ -49,9 +73,11 @@ export function JazzBoardsPage() {
   const titleEdited=useRef(false)
   const [boardId, setBoardId] = useState("")
   const [busy, setBusy] = useState(false)
+  const creating = useRef<JazzIdentity | null>(null)
   const [error, setError] = useState("")
   const [pendingInvite, setPendingInvite] = useState(() => readPendingJazzInvitation())
   const [sessionUnavailable, setSessionUnavailable] = useState(false)
+  const createBlocked = busy || billingIdentityChanged || !title.trim() || quotaReached || quotaRefused
 
   const openBoard = (id: string) => {
     if (!UUID.test(id)) { setError("Enter a valid Jazz board ID"); return }
@@ -59,99 +85,182 @@ export function JazzBoardsPage() {
   }
 
   const loadGeneration = useRef(0)
-  const loadBoards = useCallback(async () => {
-    const run=++loadGeneration.current
-    try { const result=await listJazzDirectory(); if(run===loadGeneration.current)setBoards(result) }
-    catch (error) { if(run===loadGeneration.current)setBoards([]); throw error }
-  },[])
-  useEffect(()=>()=>{loadGeneration.current++},[])
-
-  const afterIdentity = async (identity: JazzIdentity) => {
-    setSession(identity)
-    // An explicitly requested ChatGPT OAuth consent always takes precedence
-    // over a stale invitation left in this tab.
-    const outcome = await continueJazzSignIn(continueJazzOAuth,
-      () => Boolean(readPendingJazzInvitation()), loadBoards)
-    if (outcome.status === "pending") {
-      // Keep link in this tab only; no membership until a SECOND, explicit
-      // action on the role-preview invitation page.
-      setPendingInvite(readPendingJazzInvitation())
+  /** Scope every directory read to the same account shown by the page. */
+  const loadBoards = useCallback(async (requester: JazzIdentity) => {
+    if (activeSession.current !== requester) return
+    const run = ++loadGeneration.current
+    const current = () => activeSession.current === requester && run === loadGeneration.current
+    try {
+      const result = await listJazzDirectory(undefined, requester.accountId)
+      if (current()) setBoards(result)
+    } catch (cause) {
+      if (current()) {
+        setBoards([])
+        setError(cause instanceof Error ? cause.message : "Cannot load your Jazz boards")
+      }
     }
-  }
-
-  useEffect(() => {
-    let cancelled = false
-    void currentJazzIdentity().then(async (identity) => {
-      if (cancelled) return
-      if (!identity) { window.location.replace("/signin"); return }
-      setSession(identity)
-      if (identity) {
-        try { await afterIdentity(identity) }
-        catch (cause) { if (!cancelled) setError(cause instanceof Error ? cause.message : "Unable to load Jazz boards") }
-      }
-    }).catch((cause) => {
-      if (!cancelled) {
-        setError(cause instanceof Error ? cause.message : "Jazz sign-in unavailable")
-        setSessionUnavailable(true)
-      }
-    })
-    return () => { cancelled = true }
-    // The landing page handles changes by navigation, not by re-running effects.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
-    if (!session) return
-    const refresh = () => { if (document.visibilityState === "visible") void loadBoards().catch(() => setError("Cannot load your Jazz boards")) }
-    window.addEventListener("focus", refresh)
-    window.addEventListener("sashai:jazz-board-title-changed",refresh)
-    document.addEventListener("visibilitychange", refresh)
-    return () => { window.removeEventListener("focus",refresh); window.removeEventListener("sashai:jazz-board-title-changed",refresh); document.removeEventListener("visibilitychange",refresh) }
-  }, [session,loadBoards])
+    let alive = true
+    let generation = 0
+    let initial = true
+    let lastVerified: JazzIdentity | null = null
+    const clearSession = () => {
+      activeSession.current = null
+      loadGeneration.current++
+      creating.current = null
+      setSession(undefined)
+      setBoards([])
+      setBusy(false)
+      setPromoting(null)
+      setQuotaRefusedFor(null)
+      setError("")
+    }
+    const refresh = async (invalidate = false) => {
+      const run = ++generation
+      if (invalidate) clearSession()
+      let identity: JazzIdentity | null
+      try {
+        identity = await currentJazzIdentity()
+      } catch {
+        if (alive && run === generation) {
+          clearSession()
+          setSessionUnavailable(true)
+          setError("Jazz sign-in unavailable")
+        }
+        return
+      }
+      if (!alive || run !== generation) return
+      setSessionUnavailable(false)
+      if (!identity) {
+        clearSession()
+        setSession(null)
+        window.location.replace("/signin")
+        return
+      }
+      if (lastVerified && !sameAccount(lastVerified, identity)) {
+        setTitle("Untitled board")
+        titleEdited.current = false
+        setBoardId("")
+      }
+      lastVerified = identity
+      const existing = activeSession.current
+      const requester = existing && sameAccount(existing, identity) ? existing : identity
+      if (requester !== existing) {
+        clearSession()
+        activeSession.current = requester
+        setSession(requester)
+      }
+      if (!initial) {
+        await loadBoards(requester)
+        return
+      }
+      initial = false
+      // Consent and invite review are entry actions, never automatic on refresh.
+      try {
+        const outcome = await continueJazzSignIn(continueJazzOAuth,
+          () => Boolean(readPendingJazzInvitation()), () => loadBoards(requester))
+        if (activeSession.current === requester && outcome.status === "pending") {
+          setPendingInvite(readPendingJazzInvitation())
+        }
+      } catch (cause) {
+        if (activeSession.current === requester) {
+          setError(cause instanceof Error ? cause.message : "Unable to load Jazz boards")
+        }
+      }
+    }
+    const invalidate = () => { void refresh(true) }
+    const storage = (event: StorageEvent) => {
+      if (event.key === offlineIdentityKey || event.key === null) invalidate()
+    }
+    const visible = () => {
+      if (document.visibilityState === "visible") void refresh()
+    }
+    const reloadCatalogue = () => {
+      const requester = activeSession.current
+      if (requester && document.visibilityState === "visible") void loadBoards(requester)
+    }
+    refreshSession.current = (invalidate = false) => { void refresh(invalidate) }
+    window.addEventListener(offlineIdentityEvent, invalidate)
+    window.addEventListener("storage", storage)
+    window.addEventListener("focus", visible)
+    window.addEventListener("sashai:jazz-board-title-changed", reloadCatalogue)
+    document.addEventListener("visibilitychange", visible)
+    void refresh()
+    return () => {
+      alive = false
+      activeSession.current = null
+      refreshSession.current = null
+      window.removeEventListener(offlineIdentityEvent, invalidate)
+      window.removeEventListener("storage", storage)
+      window.removeEventListener("focus", visible)
+      window.removeEventListener("sashai:jazz-board-title-changed", reloadCatalogue)
+      document.removeEventListener("visibilitychange", visible)
+    }
+  }, [loadBoards])
 
   const promote = async (id:string) => {
-    if(!session||promoting||!canPromoteLocalJazzBoard())return
+    if(!session||activeSession.current!==session||billingIdentityChanged||promoting||!canPromoteLocalJazzBoard())return
     setPromoting(id);setError("")
     try{
       const result=await promoteLocalJazzBoard(id,session)
       window.dispatchEvent(new Event("sashai:local-board-adopted"))
       try { localStorage.setItem("sashai:local-board-adopted", crypto.randomUUID()) } catch { /* focus refresh remains available */ }
-      await local.refresh();await loadBoards()
+      await local.refresh()
+      if(activeSession.current!==session)return
+      await loadBoards(session)
       window.dispatchEvent(new Event("sashai:jazz-board-title-changed"))
-      openBoard(result.boardId)
-    }catch(cause){setError(cause instanceof Error?t(cause.message):t("Could not enable sync"));await local.refresh().catch(()=>{})}
-    finally{await local.refresh().catch(()=>{});setPromoting(null)}
+      if(activeSession.current===session)openBoard(result.boardId)
+    }catch(cause){if(activeSession.current===session)setError(cause instanceof Error?t(cause.message):t("Could not enable sync"))}
+    finally{await local.refresh().catch(()=>{});if(activeSession.current===session)setPromoting(null)}
   }
 
   const createBoard = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!title.trim() || busy || quotaReached) return
-    const requester = session ?? null
+    const requester = session
+    if (!requester || activeSession.current !== requester || creating.current || createBlocked) return
+    creating.current = requester
     setBusy(true)
     setQuotaRefusedFor(null)
     setError("")
     try {
       const response = await fetch("/patchboard-private/api/boards", {
         method: "POST", credentials: "include",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "X-Expected-Account-Id": requester.accountId },
         body: JSON.stringify({ title: title.trim(),title_origin:!titleEdited.current&&title.trim()==="Untitled board"?"default":"user" }),
       })
+      if (activeSession.current !== requester) return
+      if (response.status === 401 || response.status === 403) {
+        const body: { error?: string } | null = response.status === 403 ? await response.json().catch(() => null) : null
+        if (activeSession.current !== requester) return
+        if (response.status === 401 || body?.error === "ACCOUNT_CHANGED") {
+          refreshSession.current?.(true)
+          return
+        }
+      }
       if (response.status === 402) {
-        setQuotaRefusedFor(requester)
-        window.dispatchEvent(new Event("sashai:jazz-board-title-changed"))
+        refreshRefusedQuota(requester)
+        if (document.visibilityState === "visible") void loadBoards(requester)
         return
       }
       if (!response.ok) throw new Error("Could not create board (HTTP " + response.status + ")")
       const created = await response.json() as { board_id?: string }
+      if (activeSession.current !== requester) return
       if (!created.board_id || !UUID.test(created.board_id)) throw new Error("Invalid new board ID")
       openBoard(created.board_id)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not create board")
-    } finally { setBusy(false) }
+      if (activeSession.current === requester) setError(cause instanceof Error ? cause.message : "Could not create board")
+    } finally {
+      if (creating.current === requester) {
+        creating.current = null
+        setBusy(false)
+      }
+    }
   }
 
   const reviewInvite = () => {
-    if (!session || busy) return
+    if (!session || activeSession.current !== session || billingIdentityChanged || busy) return
     const current = readPendingJazzInvitation()
     if (!current) { setPendingInvite(null); return }
     // Fragment never travels in HTTP referrer/server request URL. The landing
@@ -166,7 +275,7 @@ export function JazzBoardsPage() {
     clearPendingJazzInvitation()
     setPendingInvite(null)
     setError("")
-    if (session) void loadBoards().catch((cause) => setError(String(cause)))
+    if (session) void loadBoards(session)
   }
 
   return (
@@ -240,9 +349,16 @@ export function JazzBoardsPage() {
             <label htmlFor="jazz-board-title" className="font-medium">{t("Create a board")}</label>
             <input id="jazz-board-title" className="rounded-lg border bg-background px-3 py-3"
               value={title} maxLength={80} onChange={(event) => {titleEdited.current=true;setTitle(event.target.value)}} />
-            {!quotaRefused&&summary?.billing_enabled&&summary.owned_board_limit!==null&&<p className="text-sm text-muted-foreground">{t("Synced boards")}: {summary.owned_boards} / {summary.owned_board_limit}</p>}
-            {(quotaReached||quotaRefused)&&<p role={quotaRefused?"alert":"status"} className="text-sm">{t("Synced-board limit reached. Delete a synced board to continue.")}</p>}
-            <button type="submit" disabled={busy || !title.trim() || quotaReached}
+            {!awaitingQuota&&summary?.billing_enabled&&summary.owned_board_limit!==null&&<p className="text-sm text-muted-foreground">{t("Synced boards")}: {summary.owned_boards} / {summary.owned_board_limit}</p>}
+            {(quotaReached||quotaRefused)&&<p role={awaitingQuota?"alert":"status"} className="text-sm">{t("Synced-board limit reached. Delete a synced board to continue.")}</p>}
+            {awaitingQuota && billing.status === "unavailable" && (
+              <p className="text-sm">{t("Billing summary unavailable")}{" "}
+                <button type="button" className="underline" onClick={() => refreshRefusedQuota(session)}>
+                  {t("Retry connection")}
+                </button>
+              </p>
+            )}
+            <button type="submit" disabled={createBlocked}
               className="rounded-lg bg-primary px-4 py-3 font-medium text-primary-foreground disabled:opacity-50">
               {busy ? t("Creating…") : t("Create board")}
             </button>
