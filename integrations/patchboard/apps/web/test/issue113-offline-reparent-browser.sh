@@ -14,8 +14,8 @@
 # prior limitation run this file with "baseline" from a separate dc96714b checkout.
 # For `rollback`, build A as above (default admissions) into webui/dist. Build B
 # with the same options plus VITE_DIM0_NEW_OFFLINE_FOLDER_MOVES=0 and
-# --outDir dist-drain. Run only in this throwaway checkout: the harness promotes B
-# to webui/dist on the same origin, saving A in webui/dist-admit.
+# --outDir dist-drain. Run only in the throwaway checkout. The fixture serves B
+# on the same origin without modifying either build directory.
 # Keep the fixture's temporary auth data private. Never publish the profiles or db.
 set -euo pipefail
 umask 077
@@ -33,8 +33,8 @@ if [[ ! -f webui/dist/sw.js || ! -f integrations/patchboard/apps/server/node_mod
 fi
 echo "PWA service worker: $(sha256sum webui/dist/sw.js)"
 if [[ "$1" == rollback ]]; then
-  if [[ ! -f webui/dist-drain/sw.js || -e webui/dist-admit ]] || cmp -s webui/dist/sw.js webui/dist-drain/sw.js; then
-    echo "Rollback needs distinct A/B PWA builds and no previous webui/dist-admit" >&2; exit 2
+  if [[ ! -f webui/dist-drain/sw.js ]] || cmp -s webui/dist/sw.js webui/dist-drain/sw.js; then
+    echo "Rollback needs distinct A/B PWA builds" >&2; exit 2
   fi
   echo "Drain service worker: $(sha256sum webui/dist-drain/sw.js)"
 fi
@@ -52,7 +52,7 @@ node --input-type=module -e 'import {createServer} from "node:net"; for(const po
 back=$!
 ( cd webui; exec node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 20914 --strictPort ) > "$HOME/ui.log" 2>&1 &
 front=$!
-trap 'kill "$back" "$front" 2>/dev/null || true; wait "$back" "$front" || true' EXIT
+trap 'for pid in $(jobs -pr); do kill "$pid" 2>/dev/null || true; done; wait "$back" "$front" || true' EXIT
 ready() {
   curl --noproxy '*' --max-time 1 -sf -o /dev/null http://127.0.0.1:20913/health &&
     curl --noproxy '*' --max-time 1 -sf -o /dev/null http://127.0.0.1:20914/signup
@@ -73,7 +73,7 @@ import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { readFile, rename } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 const root = process.env.HOME, origin = process.env.PATCHBOARD_PRIVATE_ORIGIN;
 assert.equal(origin, 'http://localhost:20914');
@@ -81,6 +81,10 @@ const opt = {timeout: 15000};
 const contexts = new Set();
 const transport = [], errors = [];
 let lastPage, replacementFront, phase = 'start';
+const stopReplacementPreview=()=>replacementFront?.kill();
+process.once('exit',stopReplacementPreview);
+process.once('SIGINT',()=>process.exit(130));
+process.once('SIGTERM',()=>process.exit(143));
 const log = (msg) => {phase = msg; console.log(msg)};
 const api = (page, path, body) => page.evaluate(async ({path,body})=>{
   const r = await fetch('/patchboard-private/api/'+path,{credentials:'same-origin',cache:'no-store',
@@ -327,9 +331,8 @@ async function run(mode){
       try{await fetch('http://127.0.0.1:20914/sw.js');return false}catch{return true}
     },opt).toBe(true);
     const bWorker=await readFile('dist-drain/sw.js','utf8');
-    await rename('dist','dist-admit');
-    await rename('dist-drain','dist');
-    replacementFront=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','20914','--strictPort'],{stdio:'inherit'});
+    replacementFront=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview',
+      '--outDir','dist-drain','--host','127.0.0.1','--port','20914','--strictPort'],{stdio:'inherit'});
     await expect.poll(async()=>{
       try{return (await (await fetch('http://127.0.0.1:20914/sw.js')).text())===bWorker}catch{return false}
     },opt).toBe(true);
@@ -565,8 +568,8 @@ try{
   console.error(error.message.slice(-850),(error.stack??'').split('\n').filter(l=>l.includes('eval')).slice(-3));
   process.exitCode=1;
 } finally {
+  stopReplacementPreview();
   await Promise.all([...contexts].map(c=>c.close().catch(()=>{})));
-  replacementFront?.kill();
 }
 TEST_113
 RUN_FIXTURE
