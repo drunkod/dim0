@@ -152,15 +152,16 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
   const [localHydratedScope, setLocalHydratedScope] = useState<string | null>(null)
   const localScopeKey = JSON.stringify([boardId, rootId ?? null])
   const jazzCreation = useJazzCreationReadiness(jazzEnabled, boardId, rootId ?? null)
-  // Never queue a Note selected before its scope has hydrated or after a
-  // downgrade. The rendered tool also falls back immediately before effects.
-  const effectiveTool = jazzEnabled && !jazzCreation.allowed && tool === "sheet" ? "select" : tool
+  // Do not keep a creation mode armed across a role downgrade or scope change.
+  const creationBlocked = (tool === "sheet" && !jazzCreation.allowed) ||
+    (tool === "text" && (!canEdit || !jazzCreation.allowed))
+  const effectiveTool = creationBlocked ? "select" : tool
   useLayoutEffect(() => {
-    if (jazzEnabled && !jazzCreation.allowed && useBoardAppStore.getState().tool === "sheet") {
+    if (creationBlocked && useBoardAppStore.getState().tool === tool) {
       useBoardAppStore.getState().setTool("select")
       if (store.getInteractionState().mode === "creating-shape") store.resetInteractionState()
     }
-  }, [jazzEnabled, jazzCreation.allowed, tool, store])
+  }, [creationBlocked, tool, store])
   const wrapRef = useRef<HTMLDivElement>(null)
   // Captured via `<Canvas onRenderer>`; presentation mode toggles
   // `setHideFrames` on this so slide chrome (border + label) drops out

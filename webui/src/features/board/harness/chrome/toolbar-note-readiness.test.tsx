@@ -62,3 +62,54 @@ describe("Note readiness affordance", () => {
     act(() => useBoardAppStore.getState().setTool("select"))
   })
 })
+
+describe("canvas Text affordance", () => {
+  it.each([false, true])("Viewer keeps navigation and Editor can activate Text (responsiveWeb=%s)", responsiveWeb => {
+    const app = () => useBoardAppStore.getState()
+    const setEditor = (editable: boolean) => act(() => {
+      app().setBoardRole(editable ? "member" : "viewer")
+      app().setCanEdit(editable)
+    })
+    setEditor(false)
+    const store = createCanvasStore()
+    renderHook(() => useBoardKeyboard(store))
+    render(<HarnessToolbar responsiveWeb={responsiveWeb} />)
+    const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement
+    const text = button("Text")
+    expect(text.disabled).toBe(true)
+    expect(text.getAttribute("aria-description")).toMatch(/editing access/i)
+    fireEvent.click(button("Pan"))
+    fireEvent.click(text)
+    fireEvent.keyDown(window, { key: "t" })
+    expect(app().tool).toBe("pan")
+    expect(text.getAttribute("aria-pressed")).toBe("false")
+    fireEvent.keyDown(window, { key: "v" })
+    expect(app().tool).toBe("select")
+
+    setEditor(true)
+    expect(text.disabled).toBe(false)
+    fireEvent.click(text)
+    expect(text.getAttribute("aria-pressed")).toBe("true")
+    fireEvent.click(button("Select"))
+    fireEvent.keyDown(window, { key: "t" })
+    expect(app().tool).toBe("text")
+    setEditor(false)
+    expect(text.getAttribute("aria-pressed")).toBe("false")
+  })
+
+  it("does not queue Text before the Jazz scope is ready", () => {
+    let ready = false
+    const store = createCanvasStore()
+    renderHook(() => useBoardKeyboard(store, () => ready))
+    const { rerender } = render(<HarnessToolbar noteCreationAllowed={false} />)
+    const text = screen.getByRole("button", { name: "Text" }) as HTMLButtonElement
+    fireEvent.keyDown(window, { key: "t" })
+    expect(useBoardAppStore.getState().tool).toBe("select")
+    expect(text.disabled).toBe(true)
+    ready = true
+    rerender(<HarnessToolbar noteCreationAllowed />)
+    expect(text.getAttribute("aria-pressed")).toBe("false")
+    fireEvent.keyDown(window, { key: "t" })
+    expect(text.getAttribute("aria-pressed")).toBe("true")
+  })
+})
