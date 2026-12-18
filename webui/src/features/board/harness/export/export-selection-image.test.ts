@@ -137,17 +137,21 @@ describe("stripAppletSourceText — entity decoding", () => {
 describe("exportSelectionSvgWithApplets: coincident mini-app and widget", () => {
   afterEach(() => { vi.restoreAllMocks() })
 
-  it.each([
-    { z: 1, index: 0, transparentBackground: false },
-    { z: 3, index: 1, transparentBackground: true },
-    { z: 2, index: 0, transparentBackground: true },
-  ])("clips only the mini-app text for z=$z, even with identical source", async ({ z, index, transparentBackground }) => {
+  function mockCaptionCanvas() {
     // JSDOM has no caption canvas. Keep both the store and the SVG exporter real.
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
       scale: vi.fn(), beginPath: vi.fn(), rect: vi.fn(), clip: vi.fn(), fillRect: vi.fn(), fillText: vi.fn(),
       measureText: (s: string) => ({ width: s.length * 8 }),
     } as unknown as CanvasRenderingContext2D)
     vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(HREF)
+  }
+
+  it.each([
+    { z: 1, index: 0, transparentBackground: false },
+    { z: 3, index: 1, transparentBackground: true },
+    { z: 2, index: 0, transparentBackground: true },
+  ])("clips only the mini-app text for z=$z, even with identical source", async ({ z, index, transparentBackground }) => {
+    mockCaptionCanvas()
 
     const store = createCanvasStore()
     const card = {
@@ -184,17 +188,19 @@ describe("exportSelectionSvgWithApplets: coincident mini-app and widget", () => 
     expect(store.getSelection()).toEqual([widget, app, frame, edge])
   })
 
-  it("uses the same selected nodes for the base and the clipping pass", async () => {
+  it("uses the same selected compact node for the base, clipping and caption", async () => {
+    mockCaptionCanvas()
     const store = createCanvasStore()
     const app = store.addNode({
-      id: asNodeId("tiny"), type: "mini-app", z: 1, groups: [], x: 4, y: 5, w: 90, h: 50, angle: 0,
+      id: asNodeId("tiny"), type: "mini-app", z: 1, groups: [], x: 4, y: 5, w: 96, h: 50, angle: 0,
       content: "long\n".repeat(20), style: { autoFit: false },
     })
     store.setSelection([app])
     const selection = vi.spyOn(store, "getSelection").mockReturnValueOnce([app]).mockReturnValue([])
     const svg = await exportSelectionSvgWithApplets(store)
-    expect(svg).toContain('viewBox="4 5 90 50" overflow="hidden"><text ')
-    expect(svg).not.toContain("data-mini-app-caption")
+    expect(svg).toContain('viewBox="4 5 96 50" overflow="hidden"><text ')
+    expect(svg).toContain('data-mini-app-caption="true"')
+    expect(svg).toContain('<image x="16" y="25" width="72" height="20"')
     expect(selection).toHaveBeenCalledOnce()
   })
 

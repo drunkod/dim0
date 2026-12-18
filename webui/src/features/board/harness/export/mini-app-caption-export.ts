@@ -2,14 +2,11 @@ import type { Node } from "@canvas-harness/core"
 import { blobToImage, canvasToBlob } from "../canvas/canvas-blob"
 import { miniAppSvgTextRanges } from "./mini-app-svg-node-ownership"
 
-// Match MiniAppView's absolute left-20 right-4 top-2 h-6 title slot.
-// No iframe access: this is only the native editable chrome.
-const LEFT = 80
-const RIGHT = 16
-const TOP = 8
-const HEIGHT = 24
+// World-pixel equivalents of MiniAppView's two header rows. Its Tailwind
+// @max-[128px] container query is strict (<128), independent of canvas zoom.
+const WIDE = { left: 80, right: 16, top: 8, height: 24, lineHeight: 20 } as const
+const COMPACT = { left: 12, right: 12, top: 20, height: 20, lineHeight: 18 } as const
 const FONT_SIZE = 14
-const LINE_HEIGHT = 20
 
 type CaptionNode = Pick<Node, "type" | "x" | "y" | "w" | "h" | "angle" | "data">
 
@@ -18,6 +15,7 @@ export interface MiniAppCaptionPlacement {
   y: number
   w: number
   h: number
+  lineHeight: number
   cx: number
   cy: number
   angle: number
@@ -27,13 +25,14 @@ export interface MiniAppCaptionPlacement {
 
 export function miniAppCaptionPlacement(node: CaptionNode): MiniAppCaptionPlacement | null {
   if (node.type !== "mini-app" || ![node.x, node.y, node.w, node.h, node.angle].every(Number.isFinite)) return null
-  const w = node.w - LEFT - RIGHT
-  const h = Math.min(HEIGHT, node.h - TOP)
-  if (w <= 0 || h < LINE_HEIGHT) return null
+  const slot = node.w < 128 ? COMPACT : WIDE
+  const w = node.w - slot.left - slot.right
+  const h = Math.min(slot.height, node.h - slot.top)
+  if (w <= 0 || h < slot.lineHeight) return null
   const label = (node.data as { label?: { markdown?: unknown } } | undefined)?.label?.markdown
   const title = (typeof label === "string" ? label.trim() : "") || "Untitled mini-app"
   return {
-    x: node.x + LEFT, y: node.y + TOP, w, h,
+    x: node.x + slot.left, y: node.y + slot.top, w, h, lineHeight: slot.lineHeight,
     cx: node.x + node.w / 2, cy: node.y + node.h / 2,
     angle: node.angle, title, text: title.replace(/[\t\r\n\f ]+/g, " "),
   }
@@ -105,7 +104,7 @@ export async function captureMiniAppCaptions(nodes: readonly Node[], scale: numb
     ctx.textAlign = "center"
     ctx.textBaseline = "middle"
     const visible = fitCaptionText(text, w, value => ctx.measureText(value).width)
-    if (visible) ctx.fillText(visible, w / 2, LINE_HEIGHT / 2)
+    if (visible) ctx.fillText(visible, w / 2, placement.lineHeight / 2)
     return { placement, canvas }
   })
 }
