@@ -11,6 +11,7 @@ import type { Graph } from "../types/board"
 import type { JazzBoardReplicaRecord, JazzNoteOutboxRecord } from "../persist/local/idb"
 import type { JazzCanvasRecord } from "./jazz-canvas-api"
 import { eligibleOfflineSheetMarkdown,offlineSheetPages } from "./jazz-offline-sheet-page"
+import { MarkdownSession, useMarkdownSession } from "./jazz-offline-markdown-session"
 import { offlineLayer, offlineNodeKind, offlineNodeTitle } from "./jazz-offline-access"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import { offlineAssetDataUrl, offlineAssetIdFromUrl, offlineImageUrls, type ReplicaScope } from "./jazz-offline-replica"
@@ -133,10 +134,12 @@ function allowsLocalDrafts({ snapshot }: JazzBoardReplicaRecord, online: boolean
 /** Keep uncommitted inputs in the editor until the user saves or cancels. */
 function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextHold}:{onTextHold:(held:boolean)=>void;entity:JazzCanvasRecord;record:JazzBoardReplicaRecord;scope:ReplicaScope;online:boolean;entries:JazzNoteOutboxRecord[]|null;onSaved:(entry:JazzNoteOutboxRecord)=>void}) {
   const {t}=useCopy()
-  const [editing,setEditing]=useState<"markdown"|"position"|"size"|"title"|"title-body"|null>(null)
-  const [draft,setDraft]=useState("")
+  const session = useMarkdownSession()
+  const restored = session?.restore?.noteId === entity.id ? session.restore : null
+  const [editing,setEditing]=useState<"markdown"|"position"|"size"|"title"|"title-body"|null>(restored ? "markdown" : null)
+  const [draft,setDraft]=useState(restored?.text ?? "")
   const [bodyDraft,setBodyDraft]=useState("")
-  const [predecessor,setPredecessor]=useState<readonly JazzNoteOutboxRecord[]|undefined>(undefined)
+  const [predecessor,setPredecessor]=useState<readonly JazzNoteOutboxRecord[]|undefined>(restored?.tracksPredecessors ? [] : undefined)
   const [x,setX]=useState("")
   const [y,setY]=useState("")
   const [width,setWidth]=useState("")
@@ -205,8 +208,18 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextH
   const next={x:Number(x),y:Number(y)}
   const validMove=!!position&&x.trim()!==""&&y.trim()!==""&&Number.isFinite(next.x)&&Number.isFinite(next.y)&&
     Math.abs(next.x)<=1e6&&Math.abs(next.y)<=1e6&&(next.x!==position.x||next.y!==position.y)
+  // Only an ordinary, standalone body edit has a single revision to validate.
+  const changeMarkdown = (text: string) => {
+    setDraft(text)
+    session?.remember(!sheetPage && !noteEntries.length && text !== body ? {
+      ...scope, noteId: entity.id, version: entity.version, base: body, text,
+      parentId: typeof entity.payload.parentId === "string" ? entity.payload.parentId : null,
+      tracksPredecessors: predecessor !== undefined,
+    } : null)
+  }
   const save=async()=>{
     if(saving||editing==="markdown"&&(!offlineWritable||!markdownEligible)||editing==="title"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validRename)||editing==="title-body"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validPair)||editing==="position"&&(!offlineWritable||!eligibleOfflinePosition(entity,record.snapshot)||!validMove)||editing==="size"&&(!offlineWritable||!eligibleOfflineSize(entity,record.snapshot)||!validResize)||!editing)return
+    if (editing === "markdown") session?.remember(null)
     setSaving(true);setError(false)
     try{
       const saved=editing==="markdown"?await saveOfflineMarkdown(record,scope,entity.id,draft,predecessor):editing==="title"?await saveOfflineTitle(record,scope,entity.id,draft,predecessor):editing==="title-body"?await saveOfflineTitleBody(record,scope,entity.id,draft,bodyDraft,predecessor):editing==="position"?await saveOfflinePosition(record,scope,entity.id,next,predecessor):await saveOfflineSize(record,scope,entity.id,nextSize,predecessor)
@@ -246,9 +259,9 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextH
       <Button variant="outline" disabled={saving||!validPair} onClick={()=>void save()}>{t("Save offline draft")}</Button>
       {error&&<p role="alert">{t("Could not save offline draft. Your text is retained in the editor.")}</p>}
     </div>}
-    {editing==="markdown"&&offlineWritable&&markdownEligible&&<div className="grid gap-2">
-      <textarea aria-label={t("Offline Markdown draft")} value={draft} readOnly={saving} maxLength={16000} onChange={event=>setDraft(event.target.value)} className="min-h-40 w-full rounded-md border bg-background p-2"/>
-      <Button variant="outline" disabled={saving||draft===body} onClick={()=>void save()}>{t("Save offline draft")}</Button>
+    {editing==="markdown"&&(offlineWritable||restored)&&markdownEligible&&<div className="grid gap-2">
+      <textarea aria-label={t("Offline Markdown draft")} value={draft} readOnly={saving||!offlineWritable} maxLength={16000} onChange={event=>changeMarkdown(event.target.value)} className="min-h-40 w-full rounded-md border bg-background p-2"/>
+      {offlineWritable&&<Button variant="outline" disabled={saving||draft===body} onClick={()=>void save()}>{t("Save offline draft")}</Button>}
       {error&&<p role="alert">{t("Could not save offline draft. Your text is retained in the editor.")}</p>}
     </div>}
     {editing==="position"&&offlineWritable&&eligibleOfflinePosition(entity,record.snapshot)&&<div className="grid gap-2">
@@ -263,8 +276,8 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextH
       <Button variant="outline" disabled={saving||!validResize} onClick={()=>void save()}>{t("Save offline size")}</Button>
       {error&&<p role="alert">{t("Could not save offline size. The original size is unchanged.")}</p>}
     </div>}
-    {holdText&&<p role="status">{t("Save your offline draft or cancel your changes before leaving this note.")}</p>}
-    {editing&&<Button variant="ghost" disabled={saving} onClick={()=>{setEditing(null);setPredecessor(undefined);setError(false)}}>{t("Cancel")}</Button>}
+    {holdText&&!online&&<p role="status">{t("Save your offline draft or cancel your changes before leaving this note.")}</p>}
+    {editing&&<Button variant="ghost" disabled={saving} onClick={()=>{session?.remember(null);setEditing(null);setPredecessor(undefined);setError(false)}}>{t("Cancel")}</Button>}
   </>
 }
 
@@ -328,7 +341,8 @@ function OfflineConflictList({scope,entries,onResolved}:{scope:ReplicaScope;entr
 /** Avoid unmounting a dirty editor when switching notes or layers. */
 function OfflineLayerView({record,scope,rootId,holdText,onTextHold}:{holdText:boolean;onTextHold:(held:boolean)=>void;record:JazzBoardReplicaRecord;scope:ReplicaScope;rootId:string|null}) {
   const {t}=useCopy()
-  const [opened,setOpened]=useState<string|null>(null)
+  const session = useMarkdownSession()
+  const [opened,setOpened]=useState<string|null>(session?.restore?.parentId === rootId ? session.restore.noteId : null)
   const journal=useOfflineMarkdown(scope,navigator.onLine)
   const entries=journal.entries,onSaved=journal.onSaved
   const layer=offlineLayer(record,rootId)
@@ -407,7 +421,7 @@ export function JazzOfflineReader() {
   const record=state?.rows[0]
   const visibleRecord=record&&state?.identity&&sameOfflineIdentity(record,state.identity)&&sameOfflineIdentity(state.identity,readOfflineIdentity())?record:undefined
   const localDrafts = id && visibleRecord && allowsLocalDrafts(visibleRecord, navigator.onLine)
-  return <main className="absolute inset-0 overflow-y-auto">
+  return <MarkdownSession.Provider key={state?.editEpoch} value={state}><main className="absolute inset-0 overflow-y-auto">
     <div className="mx-auto flex max-w-5xl flex-col gap-4 px-5 py-8">
       <nav className="flex flex-wrap gap-4 text-sm">
         <Link disabled={holdText} to="/offline" className="underline">{t("Downloaded boards")}</Link>
@@ -425,5 +439,5 @@ export function JazzOfflineReader() {
             {!state.rows.length&&<p>{t("No downloaded boards for this account.")}</p>}
           </div>}
     </div>
-  </main>
+  </main></MarkdownSession.Provider>
 }

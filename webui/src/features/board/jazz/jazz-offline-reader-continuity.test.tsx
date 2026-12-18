@@ -8,7 +8,7 @@ import { createLocalStores, getLocalStores } from "@/features/local-stores"
 import { IndexedDbEngine } from "../persist/local/indexeddb-engine"
 import type { JazzNoteOutboxRecord } from "../persist/local/idb"
 import { JazzOfflineReader } from "./jazz-offline-reader"
-import { formatJazzCanvasEntity,loadJazzCanvas,patchJazzCanvasMarkdown,type JazzCanvasRecord,type JazzCanvasSnapshot } from "./jazz-canvas-api"
+import { JazzCanvasApiError,formatJazzCanvasEntity,loadJazzCanvas,patchJazzCanvasMarkdown,type JazzCanvasRecord,type JazzCanvasSnapshot } from "./jazz-canvas-api"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { forgetOfflineIdentity, rememberVerifiedOfflineIdentity } from "./jazz-offline-identity"
 import { JazzNoteOutbox } from "./jazz-note-outbox"
@@ -193,6 +193,120 @@ it("preserves offline reader drafts and reports success only after the geometry 
   expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
   expect((await replica.read(scope))?.snapshot).toEqual(snapshot)
 })
+
+it("keeps an unsaved Markdown edit only across verified reconnects to the same downloaded note", async () => {
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+  vi.stubGlobal("fetch", vi.fn(async () => { throw Error("Unexpected request") }))
+  db = await IndexedDbEngine.open("unsaved-reconnect-" + crypto.randomUUID())
+  const replica = new JazzOfflineReplica(db)
+  const queue = new JazzNoteOutbox(db)
+  const enqueue = vi.spyOn(JazzNoteOutbox.prototype, "enqueue")
+  vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(db))
+  vi.mocked(currentJazzIdentity).mockResolvedValue(identity)
+  const load = vi.mocked(loadJazzCanvas).mockReset().mockResolvedValue(snapshot)
+  vi.mocked(formatJazzCanvasEntity).mockClear()
+  vi.mocked(patchJazzCanvasMarkdown).mockClear()
+  rememberVerifiedOfflineIdentity(scope)
+  await replica.save(scope, "Board", snapshot)
+  const firstDownload = (await replica.read(scope))!.downloadedAt
+  mountReader()
+
+  const name = "Offline Markdown draft"
+  const text = "Not saved\nВторая строка"
+  const open = () => screen.findByRole("button", { name: "Open note Move note" })
+  const edit = async () => {
+    fireEvent.click(await open())
+    fireEvent.click(await screen.findByRole("button", { name: "Edit offline Markdown" }))
+    const field = screen.getByRole("textbox", { name }) as HTMLTextAreaElement
+    expect(field.value).toBe("Unchanged body")
+    fireEvent.change(field, { target: { value: text } })
+  }
+  const network = (value: boolean) => {
+    online.mockReturnValue(value)
+    act(() => { window.dispatchEvent(new Event(value ? "online" : "offline")) })
+  }
+  const hidden = () => {
+    expect(screen.queryByRole("textbox", { name })).toBeNull()
+    expect(document.body.textContent).not.toContain(text)
+  }
+  const restored = async (readOnly: boolean) => {
+    if (!readOnly) await screen.findByRole("button", { name: "Save offline draft" })
+    const field = await screen.findByRole("textbox", { name }) as HTMLTextAreaElement
+    expect(field.value).toBe(text)
+    expect(field.readOnly).toBe(readOnly)
+    expect(!!screen.queryByRole("button", { name: "Save offline draft" })).toBe(!readOnly)
+  }
+
+  await edit()
+  let release!: () => void
+  load.mockImplementationOnce(() => new Promise(resolve => { release = () => resolve(snapshot) }))
+  network(true)
+  await waitFor(() => expect(load).toHaveBeenCalledTimes(1))
+  hidden()
+  await act(async () => { release() })
+  await restored(true)
+  expect(load).toHaveBeenCalledWith(scope.boardId, scope.accountId)
+  act(() => { window.dispatchEvent(new Event("focus")) })
+  await restored(true)
+  network(false)
+  await restored(false)
+  await replica.save(scope, "Board refreshed", snapshot)
+  expect((await replica.read(scope))!.downloadedAt).not.toBe(firstDownload)
+  act(() => { window.dispatchEvent(new Event("focus")) })
+  await screen.findByRole("heading", { name: "Board refreshed" })
+  await restored(false)
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+  network(true)
+  await open()
+  hidden()
+
+  // Neither stale local data nor reinstated rights should resurrect a rejected draft.
+  network(false)
+  for (const live of [
+    { ...snapshot, entities: [folder, { ...a, version: 2, payload: { ...a.payload, version: 2 } }, b] },
+    { ...snapshot, entities: [folder, b] },
+    { ...snapshot, role: "viewer" as const },
+  ]) {
+    await edit()
+    load.mockResolvedValueOnce(live)
+    network(true)
+    await open()
+    hidden()
+    network(false)
+    await open()
+    hidden()
+  }
+
+  // A late successful response cannot revive text across a batched A → B → A switch.
+  await edit()
+  load.mockImplementationOnce(() => new Promise(resolve => { release = () => resolve(snapshot) }))
+  const calls = load.mock.calls.length
+  network(true)
+  await waitFor(() => expect(load).toHaveBeenCalledTimes(calls + 1))
+  act(() => {
+    rememberVerifiedOfflineIdentity({ ...scope, accountId: "other-account" })
+    rememberVerifiedOfflineIdentity(scope)
+  })
+  await open()
+  await act(async () => { release() })
+  hidden()
+  network(false)
+  await edit()
+  load.mockRejectedValueOnce(new JazzCanvasApiError(403, "load"))
+  network(true)
+  await screen.findByText("This board is not available offline.")
+  hidden()
+  await replica.save(scope, "Board restored", snapshot)
+  network(false)
+  await open()
+  hidden()
+  expect(enqueue).not.toHaveBeenCalled()
+  expect(await queue.list(scope)).toEqual([])
+  expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+  expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
+  expect(screen.queryByText(banner)).toBeNull()
+})
+
 
 it.each([
   { role: "member", publicRead: false, writable: true },
