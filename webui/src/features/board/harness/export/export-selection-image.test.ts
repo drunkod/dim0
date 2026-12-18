@@ -137,17 +137,21 @@ describe("stripAppletSourceText — entity decoding", () => {
 describe("exportSelectionSvgWithApplets: coincident mini-app and widget", () => {
   afterEach(() => { vi.restoreAllMocks() })
 
-  it.each([
-    { z: 1, index: 0, transparentBackground: false },
-    { z: 3, index: 1, transparentBackground: true },
-    { z: 2, index: 0, transparentBackground: true },
-  ])("clips only the mini-app text for z=$z, even with identical source", async ({ z, index, transparentBackground }) => {
+  function mockCaptionCanvas() {
     // JSDOM has no caption canvas. Keep both the store and the SVG exporter real.
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
       scale: vi.fn(), beginPath: vi.fn(), rect: vi.fn(), clip: vi.fn(), fillRect: vi.fn(), fillText: vi.fn(),
       measureText: (s: string) => ({ width: s.length * 8 }),
     } as unknown as CanvasRenderingContext2D)
     vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(HREF)
+  }
+
+  it.each([
+    { z: 1, index: 0, transparentBackground: false },
+    { z: 3, index: 1, transparentBackground: true },
+    { z: 2, index: 0, transparentBackground: true },
+  ])("clips only the mini-app text for z=$z, even with identical source", async ({ z, index, transparentBackground }) => {
+    mockCaptionCanvas()
 
     const store = createCanvasStore()
     const card = {
@@ -178,25 +182,95 @@ describe("exportSelectionSvgWithApplets: coincident mini-app and widget", () => 
     const end = at + blocks[index][0].length
     const clipped = base.slice(0, at) + viewport + blocks[index][0] + "</svg>" + base.slice(end)
     // Apart from one viewport and the caption overlay, all bytes must match.
-    expect(svg.startsWith(clipped.slice(0, -"</svg>".length))).toBe(true)
+    expect(svg.replace(/<g data-mini-app-caption="true">[\s\S]*?<\/g>/, "")).toBe(clipped)
     expect(svg.match(/data-mini-app-caption="true"/g)).toHaveLength(1)
     expect(svg).toContain("<title>A &amp; B</title>")
     expect(store.getSelection()).toEqual([widget, app, frame, edge])
   })
 
-  it("uses the same selected nodes for the base and the clipping pass", async () => {
+  it("uses the same selected compact node for the base, clipping and caption", async () => {
+    mockCaptionCanvas()
     const store = createCanvasStore()
     const app = store.addNode({
-      id: asNodeId("tiny"), type: "mini-app", z: 1, groups: [], x: 4, y: 5, w: 90, h: 50, angle: 0,
+      id: asNodeId("tiny"), type: "mini-app", z: 1, groups: [], x: 4, y: 5, w: 96, h: 50, angle: 0,
       content: "long\n".repeat(20), style: { autoFit: false },
     })
     store.setSelection([app])
     const selection = vi.spyOn(store, "getSelection").mockReturnValueOnce([app]).mockReturnValue([])
     const svg = await exportSelectionSvgWithApplets(store)
-    expect(svg).toContain('viewBox="4 5 90 50" overflow="hidden"><text ')
-    expect(svg).not.toContain("data-mini-app-caption")
+    expect(svg).toContain('viewBox="4 5 96 50" overflow="hidden"><text ')
+    expect(svg).toContain('data-mini-app-caption="true"')
+    expect(svg).toContain('<image x="16" y="25" width="72" height="20"')
     expect(selection).toHaveBeenCalledOnce()
   })
+
+  it.each([true, false])("places the caption in its own node group, opaque cover above=%s", async (above) => {
+    mockCaptionCanvas()
+    const store = createCanvasStore()
+    const card = { x: 0, y: 0, w: 96, h: 64, angle: 0, groups: [], content: "" }
+    const mini = store.addNode({
+      ...card, id: asNodeId("mini"), type: "mini-app", z: 10,
+      data: { label: { markdown: "Compact <title>" } },
+    })
+    const cover = store.addNode({
+      ...card, id: asNodeId("cover"), type: "rect", x: 12, y: 20, w: 36, h: 20,
+      z: above ? 20 : 2, style: { backgroundColor: "#e61e28" },
+    })
+    store.setSelection([mini, cover])
+    const before = [store.getNode(mini), store.getNode(cover)]
+    const svg = await exportSelectionSvgWithApplets(store)
+    const caption = svg.indexOf('data-mini-app-caption="true"')
+    const shape = svg.indexOf('fill="#e61e28"')
+    expect(caption).toBeGreaterThan(0)
+    expect(shape).toBeGreaterThan(0)
+    expect(caption < shape).toBe(above)
+    expect(svg).toContain("<title>Compact &lt;title&gt;</title>")
+    expect([store.getNode(mini), store.getNode(cover)]).toEqual(before)
+    expect(store.getSelection()).toEqual([mini, cover])
+  })
+
+  it.each(["missing 2D context", "empty encode", "unavailable encode"] as const)(
+    "keeps the neighboring vector and valid caption when one caption has %s",
+    async (problem) => {
+      mockCaptionCanvas()
+      const brokenWidth = 144 // 96px compact node, 72px caption slot, export scale 2
+      const validContext = document.createElement("canvas").getContext("2d")
+      vi.mocked(HTMLCanvasElement.prototype.getContext).mockImplementation(function (this: HTMLCanvasElement) {
+        return problem === "missing 2D context" && this.width === brokenWidth ? null : validContext
+      })
+      vi.mocked(HTMLCanvasElement.prototype.toDataURL).mockImplementation(function (this: HTMLCanvasElement) {
+        if (this.width === brokenWidth) {
+          if (problem === "empty encode") return "data:,"
+          if (problem === "unavailable encode") throw new DOMException("Test encoder unavailable", "SecurityError")
+        }
+        return HREF
+      })
+
+      const store = createCanvasStore()
+      const card = { x: 0, y: 0, w: 96, h: 64, angle: 0, groups: [], content: "" }
+      const unavailable = store.addNode({
+        ...card, id: asNodeId("unavailable"), type: "mini-app", z: 1, content: "Ordinary fallback",
+        data: { label: { markdown: "Unavailable caption" } }, style: { autoFit: false },
+      })
+      const healthy = store.addNode({
+        ...card, id: asNodeId("healthy"), type: "mini-app", x: 110, w: 104, z: 2,
+        data: { label: { markdown: "Healthy caption" } },
+      })
+      const neighbor = store.addNode({
+        ...card, id: asNodeId("neighbor"), type: "rect", x: 220, z: 3, style: { backgroundColor: "#e61e28" },
+      })
+      store.setSelection([unavailable, healthy, neighbor])
+
+      const svg = await exportSelectionSvgWithApplets(store)
+      expect(svg).toContain('fill="#e61e28"')
+      expect(svg).toContain('viewBox="0 0 96 64" overflow="hidden"><text ')
+      expect(svg).toContain("Ordinary fallback")
+      expect(svg).toContain("<title>Healthy caption</title>")
+      expect(svg).not.toContain("<title>Unavailable caption</title>")
+      expect(svg).not.toContain('href="data:,"')
+      expect(store.getSelection()).toEqual([unavailable, healthy, neighbor])
+    },
+  )
 
   it("leaves an ordinary widget export byte-identical", async () => {
     const store = createCanvasStore()
