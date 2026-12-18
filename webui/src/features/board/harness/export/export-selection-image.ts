@@ -28,7 +28,7 @@ import { fetchAppletState } from "@/features/applet/render"
 import { snapshotApplet } from "@/features/applet/render/snapshot"
 
 import { blobToImage, canvasToBlob } from "../canvas/canvas-blob"
-import { appendMiniAppCaptionImages, captureMiniAppCaptions, overlayMiniAppCaptions, prepareMiniAppSvg } from "./mini-app-caption-export"
+import { captureMiniAppCaptions, miniAppSvgContent, paintMiniAppCaptionInNode } from "./mini-app-caption-export"
 
 
 // Must match what we pass to `exportSelection`, so the composited overlay lines up with the
@@ -82,34 +82,37 @@ export type AppletShot = { node: Node; img: HTMLImageElement }
  * harness canvas export. Falls back to the plain harness export when no applet is selected.
  */
 export async function exportSelectionImage(store: CanvasStore, opts: ExportImageOptions = {}): Promise<Blob> {
-  const nodes = selectedNodes(store)
+  const { nodes, snapshot } = snapshotSelection(store)
   const domNodes = nodes.filter((n) => DOM_CAPTURE_TYPES.has(n.type))
   const bbox = unionRects(nodes.map(nodeAABB))
 
-  // Base raster and applet captures are independent — run them concurrently.
-  const basePromise = exportSelection(store, {
-    padding: EXPORT_PADDING,
-    scale: EXPORT_SCALE,
-    transparentBackground: opts.transparentBackground,
-    assetCache: opts.assetCache,
+  const captionsPromise = captureMiniAppCaptions(nodes, EXPORT_SCALE)
+  const basePromise = captionsPromise.then(captions => {
+    const byId = new Map(captions.map(shot => [shot.nodeId, shot] as const))
+    return exportSelection(snapshot, {
+      padding: EXPORT_PADDING,
+      scale: EXPORT_SCALE,
+      transparentBackground: opts.transparentBackground,
+      assetCache: opts.assetCache,
+      afterPaintNode: captions.length ? (ctx, node) => {
+        const shot = byId.get(node.id)
+        if (shot) paintMiniAppCaptionInNode(ctx, node, shot)
+      } : undefined,
+    })
   })
   const shotsPromise = domNodes.length > 0 && bbox ? captureAppletShots(domNodes, opts.onProgress) : Promise.resolve<AppletShot[]>([])
-  const captionsPromise = bbox ? captureMiniAppCaptions(nodes, EXPORT_SCALE) : Promise.resolve([])
-  const [base, shots, captions] = await Promise.all([basePromise, shotsPromise, captionsPromise])
-  if (!bbox) return base
+  const [base, shots] = await Promise.all([basePromise, shotsPromise])
+  if (!bbox || !shots.length) return base
 
-  // Keep the existing applet body compositor unchanged; then paint only
-  // native mini-app captions in their reserved chrome slots.
-  const originX = bbox.x - EXPORT_PADDING, originY = bbox.y - EXPORT_PADDING
-  const composed = shots.length ? await compositeAppletsOverBase(base, shots, {
-    originX,
-    originY,
+  // Keep the existing applet body compositor unchanged.
+  return compositeAppletsOverBase(base, shots, {
+    originX: bbox.x - EXPORT_PADDING,
+    originY: bbox.y - EXPORT_PADDING,
     cssW: bbox.w + EXPORT_PADDING * 2,
     cssH: bbox.h + EXPORT_PADDING * 2,
     scale: EXPORT_SCALE,
     backgroundColor: opts.transparentBackground ? undefined : EXPORT_BG,
-  }) : base
-  return overlayMiniAppCaptions(composed, captions, originX, originY, EXPORT_SCALE)
+  })
 }
 
 
@@ -189,40 +192,26 @@ export async function compositeAppletsOverBase(base: Blob, shots: AppletShot[], 
  * transparent applet export.
  */
 export async function exportSelectionSvgWithApplets(store: CanvasStore, opts: ExportImageOptions = {}): Promise<string> {
-  // Core reads selection and node geometry several times, but emits no node ids.
-  // Feed it and the ownership pass the same snapshot, including edge endpoints.
-  const byId = new Map(selectedNodes(store).map(node => [node.id, Object.freeze({ ...node })] as const))
-  const nodes = Object.freeze([...byId.values()])
-  const baseSvg = exportSelectionSvg({
-    ...store,
-    getSelection: () => [...byId.keys()],
-    getNode: id => byId.get(id),
-    getAllEdges: () => store.getAllEdges(),
-  }, {
-    padding: EXPORT_PADDING,
-    transparentBackground: opts.transparentBackground,
-  })
-
+  const { nodes, snapshot } = snapshotSelection(store)
   const domNodes = nodes.filter((n) => DOM_CAPTURE_TYPES.has(n.type))
-  const bbox = unionRects(nodes.map(nodeAABB))
-  if (!bbox) return baseSvg
-  const { svg, captionNodes } = prepareMiniAppSvg(baseSvg, nodes)
-  // Resolve native labels before applet progress callbacks can change the board.
   const [captions, shots] = await Promise.all([
-    captureMiniAppCaptions(captionNodes, EXPORT_SCALE),
+    captureMiniAppCaptions(nodes, EXPORT_SCALE),
     domNodes.length ? captureAppletShots(domNodes, opts.onProgress) : Promise.resolve([]),
   ])
+  const byId = new Map(captions.map(shot => [shot.nodeId, shot] as const))
+  const svg = exportSelectionSvg(snapshot, {
+    padding: EXPORT_PADDING,
+    transparentBackground: opts.transparentBackground,
+    mapNodeContent: (node, content) => miniAppSvgContent(node, content, byId.get(node.id)),
+  })
 
   // Preserve the existing applet source stripping and compositing contract.
   const cleaned = domNodes.length ? stripAppletSourceText(svg, domNodes.map((n) => n.content ?? "")) : svg
-  const composed = shots.length ? injectAppletImages(
+  return shots.length ? injectAppletImages(
     cleaned,
     shots.map(({ node: n, img }) => ({ x: n.x, y: n.y, w: n.w, h: n.h, angle: n.angle, href: img.src })),
     EXPORT_BG,
   ) : cleaned
-  return appendMiniAppCaptionImages(composed, captions.map(({ placement, canvas }) => ({
-    placement, href: canvas.toDataURL("image/png"),
-  })), bbox.x - EXPORT_PADDING, bbox.y - EXPORT_PADDING)
 }
 
 
@@ -422,14 +411,23 @@ async function fetchAppletInitialState(id: NodeId): Promise<AppletRendererProps[
 
 // ---- helpers --------------------------------------------------------------
 
-/** The selection's node objects (edge ids resolve to undefined via getNode → filtered out). */
-function selectedNodes(store: CanvasStore): Node[] {
-  const out: Node[] = []
-  for (const id of store.getSelection()) {
-    const n = store.getNode(id as NodeId)
-    if (n) out.push(n)
+/** Freeze the selection before caption-font and applet waits, including the edge set. */
+function snapshotSelection(store: CanvasStore): { nodes: Node[]; snapshot: CanvasStore } {
+  const ids = store.getSelection().slice()
+  const byId = new Map(ids.flatMap(id => {
+    const node = store.getNode(id as NodeId)
+    return node ? [[node.id, Object.freeze({ ...node })] as const] : []
+  }))
+  const edges = store.getAllEdges().slice()
+  return {
+    nodes: [...byId.values()],
+    snapshot: {
+      ...store,
+      getSelection: () => ids,
+      getNode: id => byId.get(id),
+      getAllEdges: () => edges,
+    },
   }
-  return out
 }
 
 
