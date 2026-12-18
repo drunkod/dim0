@@ -83,13 +83,15 @@ export async function captureMiniAppCaptions(nodes: readonly Node[], scale: numb
   } finally {
     if (timer !== undefined) clearTimeout(timer)
   }
-  return placements.map(({ nodeId, placement }) => {
+  const shots: MiniAppCaptionShot[] = []
+  for (const { nodeId, placement } of placements) {
     const { w, h, text } = placement
     const canvas = document.createElement("canvas")
     canvas.width = Math.max(1, Math.ceil(w * scale))
     canvas.height = Math.max(1, Math.ceil(h * scale))
     const ctx = canvas.getContext("2d")
-    if (!ctx) throw new Error("Mini-app caption canvas unavailable")
+    // A caption is optional: keep the core export and the other shots if its bitmap is unavailable.
+    if (!ctx || ctx.isContextLost?.()) continue
     ctx.scale(canvas.width / w, canvas.height / h)
     ctx.beginPath()
     ctx.rect(0, 0, w, h)
@@ -108,8 +110,9 @@ export async function captureMiniAppCaptions(nodes: readonly Node[], scale: numb
     ctx.textBaseline = "middle"
     const visible = fitCaptionText(text, w, value => ctx.measureText(value).width)
     if (visible) ctx.fillText(visible, w / 2, placement.lineHeight / 2)
-    return { nodeId, placement, canvas }
-  })
+    shots.push({ nodeId, placement, canvas })
+  }
+  return shots
 }
 
 /** Overlay only the bounded title slot, with the same node-centered rotation
@@ -150,7 +153,13 @@ function escapeXml(value: string): string {
 /** Paint in the transform Canvas Core already established for this node. */
 export function paintMiniAppCaptionInNode(ctx: CanvasRenderingContext2D, node: Node, shot: MiniAppCaptionShot) {
   const { placement: p, canvas } = shot
-  ctx.drawImage(canvas, p.x - node.x, p.y - node.y, p.w, p.h)
+  if (!canvas.width || !canvas.height) return
+  try {
+    ctx.drawImage(canvas, p.x - node.x, p.y - node.y, p.w, p.h)
+  } catch (error) {
+    // The core content was already painted and remains available if this source became unusable.
+    if (!(error instanceof DOMException) || error.name !== "InvalidStateError") throw error
+  }
 }
 
 
@@ -162,9 +171,18 @@ export function miniAppSvgContent(node: Node, content: string, shot?: MiniAppCap
   const bounded = content ? `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}" overflow="hidden">${content}</svg>` : ""
   if (!shot) return bounded
   const { placement: p, canvas } = shot
-  const href = escapeXml(canvas.toDataURL("image/png"))
+  let href: string
+  try {
+    href = canvas.toDataURL("image/png")
+  } catch (error) {
+    if (!(error instanceof DOMException) || !["SecurityError", "InvalidStateError"].includes(error.name)) throw error
+    return bounded
+  }
+  const pngPrefix = "data:image/png;base64,"
+  // An unencodable canvas can return "data:," rather than throwing.
+  if (!href.startsWith(pngPrefix) || href.length <= pngPrefix.length) return bounded
   return bounded + '<g data-mini-app-caption="true"><title>' + escapeXml(p.title) + '</title>'
-    + `<image x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" preserveAspectRatio="none" href="${href}" /></g>`
+    + `<image x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" preserveAspectRatio="none" href="${escapeXml(href)}" /></g>`
 }
 
 
