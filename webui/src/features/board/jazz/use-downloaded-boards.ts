@@ -23,6 +23,16 @@ export function useDownloadedBoards(boardId: string | null) {
     held.current = edit
     if (!edit) setState(previous => previous?.restore ? { ...previous, restore: null } : previous)
   }
+  // A finished save must not clear a draft that replaced the one it submitted.
+  const captureSave = (scope: ReplicaScope, noteId: string, text: string) => {
+    const edit = held.current
+    return () => {
+      if (!edit || held.current !== edit || edit.boardId !== scope.boardId ||
+          edit.noteId !== noteId || edit.text !== text || !sameOfflineIdentity(edit, scope)) return
+      held.current = null
+      setState(previous => previous?.restore === edit ? { ...previous, restore: null } : previous)
+    }
+  }
   useEffect(()=>{
     let active=true
     let generation=0
@@ -106,5 +116,5 @@ export function useDownloadedBoards(boardId: string | null) {
   if(!state||state.boardId!==boardId||state.online!==navigator.onLine) return null
   const binding=readOfflineIdentity()
   if(state.identity&&!sameOfflineIdentity(state.identity,binding))return null
-  return { ...state, remember }
+  return { ...state, remember, captureSave }
 }

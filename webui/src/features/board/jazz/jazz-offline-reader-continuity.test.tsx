@@ -308,6 +308,48 @@ it("keeps an unsaved Markdown edit only across verified reconnects to the same d
 })
 
 
+it("keeps an unqueued Markdown edit after a local save fails and the owner reconnects", async () => {
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+  vi.stubGlobal("fetch", vi.fn(async () => { throw Error("Unexpected request") }))
+  db = await IndexedDbEngine.open("failed-markdown-save-" + crypto.randomUUID())
+  const replica = new JazzOfflineReplica(db)
+  const queue = new JazzNoteOutbox(db)
+  const enqueue = vi.spyOn(JazzNoteOutbox.prototype, "enqueue")
+  const local = vi.mocked(getLocalStores).mockResolvedValue(createLocalStores(db))
+  vi.mocked(currentJazzIdentity).mockResolvedValue(identity)
+  const ownerSnapshot = { ...snapshot, role: "owner" as const }
+  vi.mocked(loadJazzCanvas).mockReset().mockResolvedValue(ownerSnapshot)
+  vi.mocked(patchJazzCanvasMarkdown).mockClear()
+  vi.mocked(formatJazzCanvasEntity).mockClear()
+  rememberVerifiedOfflineIdentity(scope)
+  await replica.save(scope, "Board", ownerSnapshot)
+  mountReader()
+
+  const name = "Offline Markdown draft"
+  const text = "Keep this unsaved Markdown"
+  fireEvent.click(await screen.findByRole("button", { name: "Open note Move note" }))
+  fireEvent.click(await screen.findByRole("button", { name: "Edit offline Markdown" }))
+  fireEvent.change(screen.getByRole("textbox", { name }), { target: { value: text } })
+  local.mockRejectedValueOnce(new Error("Local storage temporarily unavailable"))
+  fireEvent.click(screen.getByRole("button", { name: "Save offline draft" }))
+  await screen.findByText("Could not save offline draft. Your text is retained in the editor.")
+  expect(enqueue).not.toHaveBeenCalled()
+  expect(await queue.list(scope)).toEqual([])
+
+  online.mockReturnValue(true)
+  act(() => { window.dispatchEvent(new Event("online")) })
+  const restored = await screen.findByRole("textbox", { name }) as HTMLTextAreaElement
+  expect(restored.value).toBe(text)
+  expect(restored.readOnly).toBe(true)
+  expect(screen.queryByRole("button", { name: "Save offline draft" })).toBeNull()
+  expect(screen.getByText("This draft is read-only while online. Copy it before choosing Cancel, or go offline to save it.")).toBeTruthy()
+  expect(enqueue).not.toHaveBeenCalled()
+  expect(await queue.list(scope)).toEqual([])
+  expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+  expect(formatJazzCanvasEntity).not.toHaveBeenCalled()
+})
+
+
 it.each([
   { role: "member", publicRead: false, writable: true },
   { role: "owner", publicRead: false, writable: true },

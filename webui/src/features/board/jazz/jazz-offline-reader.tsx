@@ -171,7 +171,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextH
   // An empty numeric input is also unsaved, even when the original was zero.
   // Restoring an equivalent number releases navigation without a write.
   const changedNumber = (input: string, original: number) => input.trim() === "" || Number(input) !== original
-  const holdText = (editing==="markdown" && (saving || draft!==body)) ||
+  const holdText = (editing==="markdown" && (!online || restored!==null) && (saving || draft!==body)) ||
     (editing==="title" && (saving || draft!==title)) ||
     (editing==="title-body" && (saving || draft!==title || bodyDraft!==body)) ||
     (editing==="position" && (saving || !!position && (changedNumber(x, position.x) || changedNumber(y, position.y)))) ||
@@ -219,11 +219,11 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextH
   }
   const save=async()=>{
     if(saving||editing==="markdown"&&(!offlineWritable||!markdownEligible)||editing==="title"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validRename)||editing==="title-body"&&(!offlineWritable||!eligibleOfflineTitle(entity)||!validPair)||editing==="position"&&(!offlineWritable||!eligibleOfflinePosition(entity,record.snapshot)||!validMove)||editing==="size"&&(!offlineWritable||!eligibleOfflineSize(entity,record.snapshot)||!validResize)||!editing)return
-    if (editing === "markdown") session?.remember(null)
+    const finishMarkdownSave = editing === "markdown" ? session?.captureSave(scope, entity.id, draft) : undefined
     setSaving(true);setError(false)
     try{
       const saved=editing==="markdown"?await saveOfflineMarkdown(record,scope,entity.id,draft,predecessor):editing==="title"?await saveOfflineTitle(record,scope,entity.id,draft,predecessor):editing==="title-body"?await saveOfflineTitleBody(record,scope,entity.id,draft,bodyDraft,predecessor):editing==="position"?await saveOfflinePosition(record,scope,entity.id,next,predecessor):await saveOfflineSize(record,scope,entity.id,nextSize,predecessor)
-      if(sameOfflineIdentity(scope,readOfflineIdentity())){onSaved(saved);setEditing(null);setPredecessor(undefined)}
+      if(sameOfflineIdentity(scope,readOfflineIdentity())){finishMarkdownSave?.();onSaved(saved);setEditing(null);setPredecessor(undefined)}
     }catch{setError(true)}
     finally{setSaving(false)}
   }
@@ -276,7 +276,9 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextH
       <Button variant="outline" disabled={saving||!validResize} onClick={()=>void save()}>{t("Save offline size")}</Button>
       {error&&<p role="alert">{t("Could not save offline size. The original size is unchanged.")}</p>}
     </div>}
-    {holdText&&!online&&<p role="status">{t("Save your offline draft or cancel your changes before leaving this note.")}</p>}
+    {holdText&&<p role="status">{t(online
+      ? "This draft is read-only while online. Copy it before choosing Cancel, or go offline to save it."
+      : "Save your offline draft or cancel your changes before leaving this note.")}</p>}
     {editing&&<Button variant="ghost" disabled={saving} onClick={()=>{session?.remember(null);setEditing(null);setPredecessor(undefined);setError(false)}}>{t("Cancel")}</Button>}
   </>
 }

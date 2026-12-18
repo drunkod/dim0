@@ -17,6 +17,7 @@ export type UnsavedMarkdown = ReplicaScope & {
 export const MarkdownSession = createContext<{
   restore?: UnsavedMarkdown | null
   remember: (edit: UnsavedMarkdown | null) => void
+  captureSave: (scope: ReplicaScope, noteId: string, text: string) => () => void
 } | null>(null)
 
 
