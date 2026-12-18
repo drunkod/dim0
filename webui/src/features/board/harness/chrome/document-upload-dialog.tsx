@@ -115,10 +115,20 @@ const DocumentUploadDialogBody = ({
         duration: Infinity,
       })
     }, 1000)
+    // The form unmounts immediately. Retire only this PDF's notifications
+    // when the board changes; the authorized origin write may still finish.
+    let retired = false
+    const unsubscribe = jazzPdf ? useBoardAppStore.subscribe((scope) => {
+      if (retired || scope.boardId === boardId) return
+      retired = true
+      window.clearInterval(timer)
+      toast.dismiss(id)
+    }) : undefined
     onOpenChange(false)
 
     try {
       const result=await parseDocument(file)
+      if (retired) return
       window.clearInterval(timer)
       toast.dismiss(id)
       if(result)toast.success(`Document parsed. (${formatElapsed()})`, {
@@ -128,6 +138,7 @@ const DocumentUploadDialogBody = ({
       setFile(null)
       setProviderKey("")
     } catch (err) {
+      if (retired) return
       // Do not log provider credentials or document text.
       window.clearInterval(timer)
       toast.dismiss(id)
@@ -136,6 +147,7 @@ const DocumentUploadDialogBody = ({
         duration: 4000,
       })
     } finally {
+      unsubscribe?.()
       window.clearInterval(timer)
       setSubmitting(false)
       setProviderKey("")
