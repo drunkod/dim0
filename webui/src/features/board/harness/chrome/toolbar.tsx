@@ -245,6 +245,10 @@ function FlaredTray({
 export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreationAllowed = true, runnableFormat }: { local?: boolean; responsiveWeb?: boolean; noteCreationAllowed?: boolean; runnableFormat?: { open: boolean; toggle: () => void } } = {}) {
   const { t } = useCopy()
   const tool = useBoardAppStore((s) => s.tool)
+  const canEdit = useBoardAppStore((s) => s.canEdit)
+  const textAllowed = canEdit && noteCreationAllowed
+  const textUnavailable = textAllowed ? undefined : t("Text requires editing access on a ready board")
+  const textActive = textAllowed && tool === "text"
   const setTool = useBoardAppStore((s) => s.setTool)
   const inkColor = useBoardAppStore((s) => s.inkColor)
   const setInkColor = useBoardAppStore((s) => s.setInkColor)
@@ -445,19 +449,22 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreat
             type="button"
             onClick={() => setTool("text")}
             aria-label="Text"
-            aria-pressed={tool === "text"}
-            className={tool === "text" ? activeClass : inactiveClass}
+            disabled={!textAllowed}
+            aria-description={textUnavailable}
+            title={textUnavailable}
+            aria-pressed={textActive}
+            className={cn(textActive ? activeClass : inactiveClass, !textAllowed && "cursor-not-allowed opacity-50")}
           >
             <div className="relative">
               <TextTIcon
                 className="size-4 shrink-0"
-                weight={tool === "text" ? "fill" : undefined}
+                weight={textActive ? "fill" : undefined}
               />
               <ShortcutHint shortcut="T" />
             </div>
           </button>
         </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={10}>Text</TooltipContent>
+        <TooltipContent side="bottom" sideOffset={10}>{textUnavailable ?? "Text"}</TooltipContent>
       </Tooltip>
 
       <Tooltip>
