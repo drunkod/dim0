@@ -256,6 +256,7 @@
   "Billing period end: {{date}}": "Конец расчётного периода: {{date}}",
   "Expires at period end": "Истекает в конце периода",
   "Synced boards": "Синхронизированные доски",
+  "Owned synced boards": "Синхронизированные доски во владении",
   "Unlimited": "Без ограничений",
   "Current": "Текущий",
   "5 synced boards": "5 синхронизированных досок",
