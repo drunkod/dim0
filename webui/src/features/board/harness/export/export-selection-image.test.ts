@@ -229,6 +229,49 @@ describe("exportSelectionSvgWithApplets: coincident mini-app and widget", () => 
     expect(store.getSelection()).toEqual([mini, cover])
   })
 
+  it.each(["missing 2D context", "empty encode", "unavailable encode"] as const)(
+    "keeps the neighboring vector and valid caption when one caption has %s",
+    async (problem) => {
+      mockCaptionCanvas()
+      const brokenWidth = 144 // 96px compact node, 72px caption slot, export scale 2
+      const validContext = document.createElement("canvas").getContext("2d")
+      vi.mocked(HTMLCanvasElement.prototype.getContext).mockImplementation(function (this: HTMLCanvasElement) {
+        return problem === "missing 2D context" && this.width === brokenWidth ? null : validContext
+      })
+      vi.mocked(HTMLCanvasElement.prototype.toDataURL).mockImplementation(function (this: HTMLCanvasElement) {
+        if (this.width === brokenWidth) {
+          if (problem === "empty encode") return "data:,"
+          if (problem === "unavailable encode") throw new DOMException("Test encoder unavailable", "SecurityError")
+        }
+        return HREF
+      })
+
+      const store = createCanvasStore()
+      const card = { x: 0, y: 0, w: 96, h: 64, angle: 0, groups: [], content: "" }
+      const unavailable = store.addNode({
+        ...card, id: asNodeId("unavailable"), type: "mini-app", z: 1, content: "Ordinary fallback",
+        data: { label: { markdown: "Unavailable caption" } }, style: { autoFit: false },
+      })
+      const healthy = store.addNode({
+        ...card, id: asNodeId("healthy"), type: "mini-app", x: 110, w: 104, z: 2,
+        data: { label: { markdown: "Healthy caption" } },
+      })
+      const neighbor = store.addNode({
+        ...card, id: asNodeId("neighbor"), type: "rect", x: 220, z: 3, style: { backgroundColor: "#e61e28" },
+      })
+      store.setSelection([unavailable, healthy, neighbor])
+
+      const svg = await exportSelectionSvgWithApplets(store)
+      expect(svg).toContain('fill="#e61e28"')
+      expect(svg).toContain('viewBox="0 0 96 64" overflow="hidden"><text ')
+      expect(svg).toContain("Ordinary fallback")
+      expect(svg).toContain("<title>Healthy caption</title>")
+      expect(svg).not.toContain("<title>Unavailable caption</title>")
+      expect(svg).not.toContain('href="data:,"')
+      expect(store.getSelection()).toEqual([unavailable, healthy, neighbor])
+    },
+  )
+
   it("leaves an ordinary widget export byte-identical", async () => {
     const store = createCanvasStore()
     const widget = store.addNode({
