@@ -1,7 +1,7 @@
 import { getLocalStores } from "@/features/local-stores"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { listJazzDirectory } from "./jazz-board-directory"
-import { JazzCanvasApiError, loadJazzCanvas, splitJazzCanvasEntities } from "./jazz-canvas-api"
+import { JazzCanvasApiError, loadJazzCanvas, splitJazzCanvasEntities, type JazzCanvasSnapshot } from "./jazz-canvas-api"
 import { JazzOfflineReplica, type ReplicaIdentity } from "./jazz-offline-replica"
 import { readOfflineIdentity, sameOfflineIdentity } from "./jazz-offline-identity"
 import type { JazzBoardReplicaRecord } from "../persist/local/idb"
@@ -16,6 +16,7 @@ type AccessDeps = {
   identity: typeof currentJazzIdentity
   directory: typeof listJazzDirectory
   snapshot: typeof loadJazzCanvas
+  onVerified?: (snapshot: JazzCanvasSnapshot) => void
 }
 async function resolveIdentity(deps: AccessDeps): Promise<ReplicaIdentity | null> {
   if (!deps.online()) return deps.boundIdentity()
@@ -43,6 +44,7 @@ export async function listOfflineBoards(deps: AccessDeps): Promise<JazzBoardRepl
   return stillBound(deps,scope,online) ? rows.filter(row => authorized.has(row.boardId)) : []
 }
 
+/** Check online access and expose the live revision for comparison, never as the saved replica. */
 export async function openOfflineBoard(boardId: string, deps: AccessDeps): Promise<JazzBoardReplicaRecord | null> {
   const online = deps.online(), identity = await resolveIdentity(deps)
   if (!identity) return null
@@ -51,9 +53,10 @@ export async function openOfflineBoard(boardId: string, deps: AccessDeps): Promi
   if (!row || !stillBound(deps,identity,online)) return null
   if (online) {
     try {
-      const current = await deps.snapshot(boardId)
+      const current = await deps.snapshot(boardId, identity.accountId)
       if(current.public_read===true){await deps.repository.remove(scope);return null}
-      if (current.board_id !== boardId || !["owner","member","viewer"].includes(current.role ?? "")) return null
+      if (current.board_id !== boardId || !["owner","member","viewer"].includes(current.role ?? "") || !stillBound(deps, identity, online)) return null
+      deps.onVerified?.(current)
     } catch (error) {
       if (error instanceof JazzCanvasApiError && (error.status === 401 || error.status === 403 || error.status === 404)) {
         await deps.repository.remove(scope)
