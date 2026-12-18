@@ -1,5 +1,5 @@
 import { useCopy } from "@/i18n"
-import {useJazzBilling} from "@/features/user-settings/api/jazz-billing-context"
+import {requestJazzBillingRefresh,useJazzBilling} from "@/features/user-settings/api/jazz-billing-context"
 import {syncedBoardQuotaReached} from "@/features/user-settings/api/jazz-billing"
 import { JazzLogoutButton } from "@/features/signin/components/jazz-logout-button"
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
@@ -35,11 +35,22 @@ export function JazzBoardsPage() {
   const sameSession = !!session && billing.identity?.id === session.id && billing.identity.accountId === session.accountId
   const summary = sameSession ? billing.summary : null
   const quotaReached=syncedBoardQuotaReached(summary)
-  // A 402 can arrive before the next usage snapshot. Replace its temporary
-  // warning with the next verified summary, not a second persistent error.
-  const [quotaRefusedFor, setQuotaRefusedFor] = useState<JazzIdentity | null>(null)
-  const quotaRefused = sameSession && quotaRefusedFor?.id === session.id && quotaRefusedFor.accountId === session.accountId
-  useEffect(() => { if (summary || !sameSession) setQuotaRefusedFor(null) }, [summary, sameSession])
+  // Keep the 402 authoritative while billing is checking or unavailable.
+  // Only a newer verified read showing available quota releases the refusal.
+  const [quotaRefusedFor, setQuotaRefusedFor] = useState<{ identity: JazzIdentity; revision: number } | null>(null)
+  const confirmedSinceRefusal = !!quotaRefusedFor && !!summary && billing.status === "ready"
+    && (billing.refreshRevision ?? 0) >= quotaRefusedFor.revision
+  const quotaRefused = !!quotaRefusedFor && quotaRefusedFor.identity.id === session?.id
+    && quotaRefusedFor.identity.accountId === session?.accountId
+    && (!billing.identity || sameSession) && billing.status !== "signed-out"
+    && (!confirmedSinceRefusal || quotaReached)
+  const awaitingQuota = quotaRefused && !confirmedSinceRefusal
+  useEffect(() => { if (quotaRefusedFor && !quotaRefused) setQuotaRefusedFor(null) }, [quotaRefused, quotaRefusedFor])
+
+  /** Recheck this account without resubmitting its create request. */
+  const refreshRefusedQuota = (requester: JazzIdentity) => {
+    setQuotaRefusedFor({ identity: requester, revision: requestJazzBillingRefresh() })
+  }
   const local = useLocalBoards()
   const onDevice = local.boards.filter(board => board.kind === "local-only")
   const visibleBoards=boards.filter(board=>!onDevice.some(row=>row.id===board.board_id))
@@ -125,8 +136,8 @@ export function JazzBoardsPage() {
 
   const createBoard = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!title.trim() || busy || quotaReached) return
-    const requester = session ?? null
+    if (!session || !title.trim() || busy || quotaReached || quotaRefused) return
+    const requester = session
     setBusy(true)
     setQuotaRefusedFor(null)
     setError("")
@@ -137,8 +148,9 @@ export function JazzBoardsPage() {
         body: JSON.stringify({ title: title.trim(),title_origin:!titleEdited.current&&title.trim()==="Untitled board"?"default":"user" }),
       })
       if (response.status === 402) {
-        setQuotaRefusedFor(requester)
-        window.dispatchEvent(new Event("sashai:jazz-board-title-changed"))
+        refreshRefusedQuota(requester)
+        if (document.visibilityState === "visible")
+          void loadBoards().catch(() => setError("Cannot load your Jazz boards"))
         return
       }
       if (!response.ok) throw new Error("Could not create board (HTTP " + response.status + ")")
@@ -240,9 +252,16 @@ export function JazzBoardsPage() {
             <label htmlFor="jazz-board-title" className="font-medium">{t("Create a board")}</label>
             <input id="jazz-board-title" className="rounded-lg border bg-background px-3 py-3"
               value={title} maxLength={80} onChange={(event) => {titleEdited.current=true;setTitle(event.target.value)}} />
-            {!quotaRefused&&summary?.billing_enabled&&summary.owned_board_limit!==null&&<p className="text-sm text-muted-foreground">{t("Synced boards")}: {summary.owned_boards} / {summary.owned_board_limit}</p>}
-            {(quotaReached||quotaRefused)&&<p role={quotaRefused?"alert":"status"} className="text-sm">{t("Synced-board limit reached. Delete a synced board to continue.")}</p>}
-            <button type="submit" disabled={busy || !title.trim() || quotaReached}
+            {!awaitingQuota&&summary?.billing_enabled&&summary.owned_board_limit!==null&&<p className="text-sm text-muted-foreground">{t("Synced boards")}: {summary.owned_boards} / {summary.owned_board_limit}</p>}
+            {(quotaReached||quotaRefused)&&<p role={awaitingQuota?"alert":"status"} className="text-sm">{t("Synced-board limit reached. Delete a synced board to continue.")}</p>}
+            {quotaRefused && billing.status === "unavailable" && (
+              <p className="text-sm">{t("Billing summary unavailable")}{" "}
+                <button type="button" className="underline" onClick={() => refreshRefusedQuota(session)}>
+                  {t("Retry connection")}
+                </button>
+              </p>
+            )}
+            <button type="submit" disabled={busy || !title.trim() || quotaReached || quotaRefused}
               className="rounded-lg bg-primary px-4 py-3 font-medium text-primary-foreground disabled:opacity-50">
               {busy ? t("Creating…") : t("Create board")}
             </button>
