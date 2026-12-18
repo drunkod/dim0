@@ -182,7 +182,7 @@ describe("exportSelectionSvgWithApplets: coincident mini-app and widget", () => 
     const end = at + blocks[index][0].length
     const clipped = base.slice(0, at) + viewport + blocks[index][0] + "</svg>" + base.slice(end)
     // Apart from one viewport and the caption overlay, all bytes must match.
-    expect(svg.startsWith(clipped.slice(0, -"</svg>".length))).toBe(true)
+    expect(svg.replace(/<g data-mini-app-caption="true">[\s\S]*?<\/g>/, "")).toBe(clipped)
     expect(svg.match(/data-mini-app-caption="true"/g)).toHaveLength(1)
     expect(svg).toContain("<title>A &amp; B</title>")
     expect(store.getSelection()).toEqual([widget, app, frame, edge])
@@ -202,6 +202,31 @@ describe("exportSelectionSvgWithApplets: coincident mini-app and widget", () => 
     expect(svg).toContain('data-mini-app-caption="true"')
     expect(svg).toContain('<image x="16" y="25" width="72" height="20"')
     expect(selection).toHaveBeenCalledOnce()
+  })
+
+  it.each([true, false])("places the caption in its own node group, opaque cover above=%s", async (above) => {
+    mockCaptionCanvas()
+    const store = createCanvasStore()
+    const card = { x: 0, y: 0, w: 96, h: 64, angle: 0, groups: [], content: "" }
+    const mini = store.addNode({
+      ...card, id: asNodeId("mini"), type: "mini-app", z: 10,
+      data: { label: { markdown: "Compact <title>" } },
+    })
+    const cover = store.addNode({
+      ...card, id: asNodeId("cover"), type: "rect", x: 12, y: 20, w: 36, h: 20,
+      z: above ? 20 : 2, style: { backgroundColor: "#e61e28" },
+    })
+    store.setSelection([mini, cover])
+    const before = [store.getNode(mini), store.getNode(cover)]
+    const svg = await exportSelectionSvgWithApplets(store)
+    const caption = svg.indexOf('data-mini-app-caption="true"')
+    const shape = svg.indexOf('fill="#e61e28"')
+    expect(caption).toBeGreaterThan(0)
+    expect(shape).toBeGreaterThan(0)
+    expect(caption < shape).toBe(above)
+    expect(svg).toContain("<title>Compact &lt;title&gt;</title>")
+    expect([store.getNode(mini), store.getNode(cover)]).toEqual(before)
+    expect(store.getSelection()).toEqual([mini, cover])
   })
 
   it("leaves an ordinary widget export byte-identical", async () => {

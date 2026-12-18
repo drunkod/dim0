@@ -55,14 +55,17 @@ export function fitCaptionText(text: string, width: number, measure: (text: stri
   return chars.slice(0, lo).join("") + ellipsis
 }
 
-export type MiniAppCaptionShot = { placement: MiniAppCaptionPlacement; canvas: HTMLCanvasElement }
+export type MiniAppCaptionShot = { nodeId: Node["id"]; placement: MiniAppCaptionPlacement; canvas: HTMLCanvasElement }
 export type MiniAppCaptionImage = { placement: MiniAppCaptionPlacement; href: string }
 
 /** Capture the native caption from immutable node data, not a mounted DOM/iframe.
  * One bitmap serves both formats, so an exported SVG needs no external font. */
 export async function captureMiniAppCaptions(nodes: readonly Node[], scale: number): Promise<MiniAppCaptionShot[]> {
   const placements = nodes.slice().sort((a, b) => a.z - b.z || String(a.id).localeCompare(String(b.id)))
-    .map(miniAppCaptionPlacement).filter((p): p is MiniAppCaptionPlacement => p !== null)
+    .flatMap(node => {
+      const placement = miniAppCaptionPlacement(node)
+      return placement ? [{ nodeId: node.id, placement }] : []
+    })
   if (!placements.length) return []
   const css = getComputedStyle(document.documentElement)
   const family = css.getPropertyValue("--font-handwriting").trim() || "'Architects Daughter', cursive"
@@ -74,13 +77,13 @@ export async function captureMiniAppCaptions(nodes: readonly Node[], scale: numb
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     if (document.fonts) await Promise.race([
-      document.fonts.load(font, placements.map(p => p.text.slice(0, 256)).join(" ").slice(0, 4096)).catch(() => []),
+      document.fonts.load(font, placements.map(p => p.placement.text.slice(0, 256)).join(" ").slice(0, 4096)).catch(() => []),
       new Promise<void>(resolve => { timer = setTimeout(resolve, 700) }),
     ])
   } finally {
     if (timer !== undefined) clearTimeout(timer)
   }
-  return placements.map(placement => {
+  return placements.map(({ nodeId, placement }) => {
     const { w, h, text } = placement
     const canvas = document.createElement("canvas")
     canvas.width = Math.max(1, Math.ceil(w * scale))
@@ -105,7 +108,7 @@ export async function captureMiniAppCaptions(nodes: readonly Node[], scale: numb
     ctx.textBaseline = "middle"
     const visible = fitCaptionText(text, w, value => ctx.measureText(value).width)
     if (visible) ctx.fillText(visible, w / 2, placement.lineHeight / 2)
-    return { placement, canvas }
+    return { nodeId, placement, canvas }
   })
 }
 
@@ -141,6 +144,27 @@ export async function overlayMiniAppCaptions(
 function escapeXml(value: string): string {
   return value.replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "\uFFFD")
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+}
+
+
+/** Paint in the transform Canvas Core already established for this node. */
+export function paintMiniAppCaptionInNode(ctx: CanvasRenderingContext2D, node: Node, shot: MiniAppCaptionShot) {
+  const { placement: p, canvas } = shot
+  ctx.drawImage(canvas, p.x - node.x, p.y - node.y, p.w, p.h)
+}
+
+
+/** Preserve bounded fallback content and put the native title inside its own SVG node group. */
+export function miniAppSvgContent(node: Node, content: string, shot?: MiniAppCaptionShot): string {
+  if (node.type !== "mini-app") return content
+  const { x, y, w, h } = node
+  if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) return content
+  const bounded = content ? `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}" overflow="hidden">${content}</svg>` : ""
+  if (!shot) return bounded
+  const { placement: p, canvas } = shot
+  const href = escapeXml(canvas.toDataURL("image/png"))
+  return bounded + '<g data-mini-app-caption="true"><title>' + escapeXml(p.title) + '</title>'
+    + `<image x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" preserveAspectRatio="none" href="${href}" /></g>`
 }
 
 

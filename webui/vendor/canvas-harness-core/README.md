@@ -15,3 +15,8 @@ dependency once a compatible upstream release contains the fixes.
 SVG exports of padded shapes embed the rendered text bitmap with a plain title;
 the surrounding shape remains vector. This is a deliberate fidelity trade-off,
 not a claim that the text stays editable as SVG text.
+
+The optional PNG `afterPaintNode` and SVG `mapNodeContent` hooks let the
+selection exporter draw MiniApp captions at the same stacking position as their
+native nodes. Callers that do not pass these hooks retain the original renderer.
+The separate Applet snapshot compositor is not changed by these hooks.
