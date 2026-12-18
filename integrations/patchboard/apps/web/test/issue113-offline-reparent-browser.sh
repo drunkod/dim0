@@ -12,13 +12,17 @@
 #   CHROMIUM=/absolute/path/to/chromium bash integrations/patchboard/apps/web/test/issue113-offline-reparent-browser.sh
 # Default: all candidate cases. Pass a case name to isolate it. To demonstrate the
 # prior limitation run this file with "baseline" from a separate dc96714b checkout.
+# For `rollback`, build A as above (default admissions) into webui/dist. Build B
+# with the same options plus VITE_DIM0_NEW_OFFLINE_FOLDER_MOVES=0 and
+# --outDir dist-drain. Run only in this throwaway checkout: the harness promotes B
+# to webui/dist on the same origin, saving A in webui/dist-admit.
 # Keep the fixture's temporary auth data private. Never publish the profiles or db.
 set -euo pipefail
 umask 077
 if [[ $# == 0 ]]; then
   set -- move lost-ack stale downgrade
-elif [[ $# != 1 || ! "$1" =~ ^(baseline|move|lost-ack|stale|downgrade)$ ]]; then
-  echo "Usage: $0 [baseline|move|lost-ack|stale|downgrade]" >&2; exit 2
+elif [[ $# != 1 || ! "$1" =~ ^(baseline|move|lost-ack|stale|downgrade|rollback)$ ]]; then
+  echo "Usage: $0 [baseline|move|lost-ack|stale|downgrade|rollback]" >&2; exit 2
 fi
 : "${CHROMIUM:?Point CHROMIUM at an installed Chromium executable}"
 if [[ "$CHROMIUM" != /* || ! -x "$CHROMIUM" ]]; then
@@ -28,6 +32,12 @@ if [[ ! -f webui/dist/sw.js || ! -f integrations/patchboard/apps/server/node_mod
   echo "Run from the checkout root with pinned dependencies and a fresh PWA build" >&2; exit 2
 fi
 echo "PWA service worker: $(sha256sum webui/dist/sw.js)"
+if [[ "$1" == rollback ]]; then
+  if [[ ! -f webui/dist-drain/sw.js || -e webui/dist-admit ]] || cmp -s webui/dist/sw.js webui/dist-drain/sw.js; then
+    echo "Rollback needs distinct A/B PWA builds and no previous webui/dist-admit" >&2; exit 2
+  fi
+  echo "Drain service worker: $(sha256sum webui/dist-drain/sw.js)"
+fi
 scratch=$(mktemp -d /tmp/dim0-113-reparent-trial-XXXXXXXX)
 trap 'rm -rf -- "$scratch"' EXIT
 env -i HOME="$scratch" PATH="$PATH" LANG=C.UTF-8 CHROMIUM="$CHROMIUM" bash -s -- "$@" <<'RUN_FIXTURE'
@@ -57,18 +67,20 @@ kill -0 "$back"; kill -0 "$front"
 grep -q PRIVATE_AUTH_READY "$HOME/server.log"
 curl --noproxy '*' --max-time 10 -fsS http://127.0.0.1:20914/sw.js | cmp - webui/dist/sw.js
 cd webui
-node --input-type=module - "$@" <<'TEST_113'
+FRONT_PID=$front node --input-type=module - "$@" <<'TEST_113'
 // DIM0 #113: Chromium persistent profiles + actual PWA, Jazz/SQLite and WebAuthn.
 import { chromium, expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { join } from 'node:path';
+import { readFile, rename } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
 const root = process.env.HOME, origin = process.env.PATCHBOARD_PRIVATE_ORIGIN;
 assert.equal(origin, 'http://localhost:20914');
 const opt = {timeout: 15000};
 const contexts = new Set();
 const transport = [], errors = [];
-let lastPage, phase = 'start';
+let lastPage, replacementFront, phase = 'start';
 const log = (msg) => {phase = msg; console.log(msg)};
 const api = (page, path, body) => page.evaluate(async ({path,body})=>{
   const r = await fetch('/patchboard-private/api/'+path,{credentials:'same-origin',cache:'no-store',
@@ -145,12 +157,13 @@ async function run(mode){
   await expect(p).toHaveURL(origin+'/boards/'+board,opt);
   await expect(p.getByRole('button',{name:'Share this board'})).toBeVisible(opt);
   log(mode+' create sibling folders, one Text and independent account');
-  const source=randomUUID(),target=randomUUID(),note=randomUUID();
+  const source=randomUUID(),target=randomUUID(),note=randomUUID(),control=mode==='rollback'?randomUUID():null;
   const title='One plain Text',body='Сохранить текст и координаты '+mode;
   const write=(path,data,status=200)=>checked(p,'canvas/'+path,{board_id:board,...data},status);
   await write('create-folder',{id:source,title:'From',x:10,y:15},201);
   await write('create-folder',{id:target,title:'To',x:830,y:60},201);
   await write('write-note',{id:note,title,markdown:body,note_type:'text',x:42,y:68,parent_id:source},201);
+  if(control)await write('write-note',{id:control,title:'Control plain Text',markdown:'Original control text',note_type:'text',x:42,y:240,parent_id:source},201);
   const role=conflict?'editor':'viewer';
   const invite=await checked(p,'invite',{board_id:board,role},201);
   const token=new URL(invite.invite_url).searchParams.get('invite'); assert.ok(token);
@@ -159,7 +172,7 @@ async function run(mode){
   const baseline=await inventory(p);
   assert.deepEqual(await inventory(peer.page),baseline);
   const initial=id=>baseline.find(e=>e.id===id);
-  assert.equal(baseline.length,3);
+  assert.equal(baseline.length,control?4:3);
   assert.equal(initial(note).payload.parentId,source);
   assert.equal(initial(note).payload.style.type,'text');
   assert.equal(initial(note).payload.content.markdown,body);
@@ -207,6 +220,18 @@ async function run(mode){
   await folder(p,'From',true);
   await expect(p.getByText(/Offline copy — local drafts only/)).toBeVisible(opt);
   const select=page=>article(page).getByLabel('Destination folder',{exact:true});
+  const controlCard=page=>page.locator('article[data-entity-id="'+control+'"]');
+  const controlButton=page=>controlCard(page).getByRole('button',{name:'Open note Control plain Text',exact:true});
+  const mainScript=page=>page.evaluate(()=>document.querySelector('script[type="module"][src]')?.getAttribute('src'));
+  const distScript=async folder=>(await readFile(folder+'/index.html','utf8')).match(/<script[^>]+type="module"[^>]+src="([^"]+)"/)?.[1];
+  const scriptA=control?await distScript('dist'):null, scriptB=control?await distScript('dist-drain'):null;
+  if(control){
+    assert.ok(scriptA&&scriptB);assert.notEqual(scriptA,scriptB);
+    assert.equal(await mainScript(p),scriptA);
+    await controlButton(p).click();
+    await expect(controlCard(p).getByRole('option',{name:'To ('+target+')',exact:true})).toHaveCount(1,opt);
+    await folder(p,'From',true);
+  }
   if(mode==='baseline'){
     await expect(p.getByText(/can’t move notes between folders offline/)).toBeVisible(opt);
     await expect(select(p)).toHaveCount(0,opt);
@@ -280,6 +305,44 @@ async function run(mode){
   assert.deepEqual(writes(),[]);
   await close(actor);
 
+  if(control){
+    log('rollback same-origin promotion from A to B; do not clear the profile');
+    const installed=await start(actor.name);
+    lastPage=installed.page;
+    await installed.page.goto(origin+'/offline'); // list only: never drain here
+    assert.equal(await mainScript(installed.page),scriptA);
+    await installed.page.evaluate(()=>{
+      const a=navigator.serviceWorker.controller;
+      if(!a||a.state!=='activated')throw Error('Missing active A controller');
+      sessionStorage.setItem('proof:controller-replaced','no');
+      navigator.serviceWorker.addEventListener('controllerchange',()=>{
+        if(navigator.serviceWorker.controller&&navigator.serviceWorker.controller!==a)
+          sessionStorage.setItem('proof:controller-replaced','yes');
+      });
+    });
+    const frontend=Number(process.env.FRONT_PID);
+    assert.ok(Number.isInteger(frontend)&&frontend>1);
+    process.kill(frontend); // only this fixture's own A preview process
+    await expect.poll(async()=>{
+      try{await fetch('http://127.0.0.1:20914/sw.js');return false}catch{return true}
+    },opt).toBe(true);
+    const bWorker=await readFile('dist-drain/sw.js','utf8');
+    await rename('dist','dist-admit');
+    await rename('dist-drain','dist');
+    replacementFront=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','20914','--strictPort'],{stdio:'inherit'});
+    await expect.poll(async()=>{
+      try{return (await (await fetch('http://127.0.0.1:20914/sw.js')).text())===bWorker}catch{return false}
+    },opt).toBe(true);
+    // Explicit update at the same origin; leave the scope-free A page open to see change.
+    await installed.page.evaluate(async()=>{const reg=await navigator.serviceWorker.ready;await reg.update()}).catch(error=>{
+      if(!String(error).includes('Execution context was destroyed'))throw error;
+    });
+    await expect.poll(()=>installed.page.evaluate(()=>sessionStorage.getItem('proof:controller-replaced')).catch(()=>null),{timeout:45000}).toBe('yes');
+    // autoUpdate reloads A when B claims it. Do not race that navigation.
+    await expect.poll(()=>mainScript(installed.page).catch(()=>null),opt).toBe(scriptB);
+    assert.equal(await installed.page.evaluate(()=>navigator.serviceWorker.controller?.state),'activated');
+    await close(installed);
+  }
   log(mode+' cold restart offline, verify byte-identical journal and restored folder');
   let session=await start(actor.name,true);
   p=session.page;
@@ -288,7 +351,19 @@ async function run(mode){
   assert.deepEqual(await journal(),[queued]);
   assert.deepEqual(await replica(),initialReplica);
   await verifyPlacement(p,true);
-  const extra=mode==='move'?await session.ctx.newPage():null;
+  if(control){
+    assert.equal(await mainScript(p),scriptB); // open() already proves this document came from SW offline
+    assert.equal(await p.evaluate(()=>navigator.serviceWorker.controller?.state),'activated');
+    const version=await p.evaluate(()=>new Promise((resolve,reject)=>{
+      const req=indexedDB.open('dim0');req.onerror=()=>reject(req.error);req.onsuccess=()=>{const db=req.result;resolve(db.version);db.close()};
+    }));
+    assert.equal(version,11);
+    await folder(p,'From',false);
+    await controlButton(p).click();
+    await expect(controlCard(p).getByRole('button',{name:'Edit offline Markdown',exact:true})).toHaveCount(0,opt);
+    await verifyPlacement(p,true);
+  }
+  const extra=mode==='move'||mode==='rollback'?await session.ctx.newPage():null;
   if(extra){
     await open(extra);
     await expect(status(extra)).toHaveAttribute('data-state','pending',opt);
@@ -433,7 +508,28 @@ async function run(mode){
       await expect(select(witness.page)).toHaveCount(0,opt);
     }
   }
-  const codes={move:[200],'lost-ack':[200,200],stale:[409],downgrade:[]}[mode];
+  if(control){
+    log('rollback empty journal: B still declines eligible fresh Move but saves ordinary Markdown');
+    await p.reload();
+    await expect(status(p)).toHaveCount(0,opt);
+    assert.deepEqual(await journal(),[]);
+    await session.network(true);
+    await open(p);
+    assert.equal(await mainScript(p),scriptB);
+    await folder(p,'From',false);
+    await controlButton(p).click();
+    await expect(controlCard(p).getByLabel('Destination folder',{exact:true})).toHaveCount(0,opt);
+    await expect(controlCard(p).getByRole('button',{name:'Save folder move',exact:true})).toHaveCount(0,opt);
+    await controlCard(p).getByRole('button',{name:'Edit offline Markdown',exact:true}).click();
+    await controlCard(p).getByRole('textbox',{name:'Offline Markdown draft',exact:true}).fill('Ordinary draft still saves');
+    await controlCard(p).getByRole('button',{name:'Save offline draft',exact:true}).click();
+    await expect.poll(async()=>(await readStore('jazz_note_outbox')).length,opt).toBe(1);
+    const [normal]=await readStore('jazz_note_outbox');
+    assert.equal(normal.entityId,control);assert.deepEqual(normal.patch,{content_markdown:'Ordinary draft still saves'});
+    assert.deepEqual(await journal(),[]);
+    console.log('rollback proof',JSON.stringify({scriptA,scriptB,controllerChanged:true,offlineDocumentFromWorker:true,idb:11,noNewMove:true,normalDrafts:1}));
+  }
+  const codes={move:[200],rollback:[200],'lost-ack':[200,200],stale:[409],downgrade:[]}[mode];
   await expect.poll(()=>outcomes.length,opt).toBe(codes.length);
   await close(session);
   await close(witness);
@@ -470,6 +566,7 @@ try{
   process.exitCode=1;
 } finally {
   await Promise.all([...contexts].map(c=>c.close().catch(()=>{})));
+  replacementFront?.kill();
 }
 TEST_113
 RUN_FIXTURE

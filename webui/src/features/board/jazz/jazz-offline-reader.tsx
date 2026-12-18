@@ -149,7 +149,7 @@ function OfflineMarkdownNote({entity,record,scope,online,entries,onSaved,onTextH
   const position=readOfflineNotePosition(entity.payload)
   const size=readOfflineNoteSize(entity.payload)
   // A move owns the board journal. Keep a dirty editor mounted if another tab queues one.
-  const offlineWritable=entries!==null&&allowsLocalDrafts(record,online)&&(move.available||!!editing)
+  const offlineWritable=entries!==null&&allowsLocalDrafts(record,online)&&(move.journalClear||!!editing)
   const effective=offlineSavedText(entity,noteEntries)
   const body=effective.body
   // Paired drafts already appear in the card summary. Keep its downloaded
@@ -336,7 +336,9 @@ function OfflineLayerView({record,scope,rootId,holdText,onTextHold,move}:{move:F
   const layer=offlineLayer(projected,rootId)
   if(!layer)return <><p role="alert">{t("This folder is not in the downloaded copy.")}</p><OfflineConflictList scope={scope} entries={entries} onResolved={journal.onResolved}/></>
   return <>
-    {entries !== null && move.available && allowsLocalDrafts(record, navigator.onLine) && <p className="text-sm text-muted-foreground">{t("Depending on the note, you can edit its text, title, position or size. Only a plain Text note can move between downloaded top-level folders.")}</p>}
+    {entries !== null && move.journalClear && allowsLocalDrafts(record, navigator.onLine) && <p className="text-sm text-muted-foreground">{move.canStartFolderMove
+      ? t("Depending on the note, you can edit its text, title, position or size. Only a plain Text note can move between downloaded top-level folders.")
+      : t("Depending on the note, you can edit its text, title, position or size.")}</p>}
     <nav aria-label={t("Board layers")} className="flex flex-wrap gap-3 text-sm">
       <Link disabled={holdText} to="/offline/$id" params={{id:record.boardId}} search={{root_id:undefined}} className="underline">{t("Board root")}</Link>
       {rootId&&layer.sheetPages&&layer.parentId!==null&&<Link disabled={holdText} to="/offline/$id" params={{id:record.boardId}} search={{root_id:layer.parentId}} className="underline">{t("Parent Sheet")}</Link>}

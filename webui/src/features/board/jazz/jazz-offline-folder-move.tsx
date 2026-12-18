@@ -15,7 +15,7 @@ export function OfflineFolderPicker({ record, scope, note, move }: {
 }) {
   const { t } = useCopy()
   const [target, setTarget] = useState("")
-  if (!move.available || navigator.onLine || !ownsCopy(record, scope)) return null
+  if (!move.canStartFolderMove || navigator.onLine || !ownsCopy(record, scope)) return null
   const targets = reparentTargets(record, note)
   if (!targets.length) return null
   return <div className="mt-2 grid gap-2">

@@ -30,6 +30,10 @@ export function ownsCopy(record: JazzBoardReplicaRecord, scope: ReplicaScope) {
 type MoveState = { key: string, entry: ReparentEntry | null, error?: boolean }
 
 
+/** A compatible drain-only build keeps the v11 reader and replay intact. */
+const allowsNewFolderMoves = () => import.meta.env.VITE_DIM0_NEW_OFFLINE_FOLDER_MOVES !== "0"
+
+
 /** Subscribe once per open board, not per folder. Only reconnect, reopen and
  * explicit retry authorize one replay; notifications merely invalidate reads. */
 export function useOfflineFolderMove(scope: ReplicaScope | null, online: boolean, reloadReplica: () => void) {
@@ -94,6 +98,7 @@ export function useOfflineFolderMove(scope: ReplicaScope | null, online: boolean
     if (!scope || busy.current || !current || current.error || sending) return
     const guard = () => {
       if (navigator.onLine !== (action.kind === "resolve") || !ownsCopy(record, scope)) throw Error("Offline copy changed")
+      if (action.kind === "save" && !allowsNewFolderMoves()) throw Error("New offline folder moves are paused")
     }
     let committed = false
     busy.current = true
@@ -132,8 +137,9 @@ export function useOfflineFolderMove(scope: ReplicaScope | null, online: boolean
     }
   }
 
+  const journalClear = !!current && !current.error && !current.entry && !writing
   return {
-    entry: current?.entry, available: !!current && !current.error && !current.entry && !writing,
+    entry: current?.entry, journalClear, canStartFolderMove: journalClear && allowsNewFolderMoves(),
     busy: writing || sending, failed: failed || current?.error, write,
     retry: () => setRetry(value => value + 1),
   }

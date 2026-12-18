@@ -62,7 +62,7 @@ afterEach(()=>{
   clearAccountLocale()
   expect(fetch).not.toHaveBeenCalled()
   forgetOfflineIdentity();db?.close()
-  vi.restoreAllMocks();vi.unstubAllGlobals()
+  vi.restoreAllMocks();vi.unstubAllGlobals();vi.unstubAllEnvs()
 })
 
 it("preserves offline reader drafts and reports success only after the geometry queue drains",async()=>{
@@ -381,4 +381,67 @@ it("clears only a rejected move after an explicit refresh with live write access
   act(() => window.dispatchEvent(new Event("offline")))
   fireEvent.click(await screen.findByRole("button", { name: "Open note Plain" }))
   await screen.findByRole("option", { name: "Updated (" + target.id + ")" })
+})
+
+
+it("retains an accepted folder move in drain-only mode and keeps ordinary Markdown after the journal drains", async () => {
+  const { local, source, target, note, replica, moves, open } = await mover("owner")
+  const reader = open(source.id)
+  fireEvent.click(await screen.findByRole("button", { name: "Open note Plain" }))
+  fireEvent.change(await screen.findByRole("combobox", { name: "Destination folder" }), { target: { value: target.id } })
+  fireEvent.click(screen.getByRole("button", { name: "Save folder move" }))
+  await screen.findByText("Folder move pending")
+  const accepted = await moves.read(local)
+  if (!accepted) throw Error("No accepted journal row")
+  reader.unmount()
+
+  vi.stubEnv("VITE_DIM0_NEW_OFFLINE_FOLDER_MOVES", "0")
+  open(target.id)
+  await screen.findByText("Folder move pending")
+  expect(await moves.read(local)).toEqual(accepted)
+  fireEvent.click(await screen.findByRole("button", { name: "Open note Plain" }))
+  expect(screen.queryByRole("button", { name: "Edit offline Markdown" })).toBeNull()
+
+  // Model the existing replayer acknowledging the same command, not a second Move.
+  const attempted = await moves.markAttempt(accepted)
+  expect(attempted).toEqual({ ...accepted, state: "attempted" })
+  await moves.acknowledge(attempted, {
+    id: note.id, version: 2, parent_id: target.id, updatedBy: local.accountId,
+  })
+  act(() => notifyOfflineReparent(local, true))
+  await screen.findByText("Depending on the note, you can edit its text, title, position or size.")
+  expect(await moves.read(local)).toBeNull()
+  expect((await replica.read(local))?.snapshot.entities.find(row => row.id === note.id)?.payload.parentId).toBe(target.id)
+  fireEvent.click(await screen.findByRole("button", { name: "Open note Plain" }))
+  expect(screen.queryByRole("combobox", { name: "Destination folder" })).toBeNull()
+  expect(screen.queryByRole("button", { name: "Save folder move" })).toBeNull()
+  fireEvent.click(await screen.findByRole("button", { name: "Edit offline Markdown" }))
+  fireEvent.change(screen.getByRole("textbox", { name: "Offline Markdown draft" }), { target: { value: "Normal draft in drain-only mode" } })
+  fireEvent.click(screen.getByRole("button", { name: "Save offline draft" }))
+  await screen.findByText("Normal draft in drain-only mode")
+  const outbox = new JazzNoteOutbox(db!)
+  expect(await outbox.list(local)).toMatchObject([{ entityId: note.id, patch: { content_markdown: "Normal draft in drain-only mode" } }])
+  expect(await moves.read(local)).toBeNull()
+})
+
+it("rechecks the folder-move admission immediately before the journal put", async () => {
+  const { local, source, target, moves, open } = await mover("owner")
+  const enqueue = JazzOfflineReparentJournal.prototype.enqueue
+  const commitGate = vi.fn()
+  vi.spyOn(JazzOfflineReparentJournal.prototype, "enqueue").mockImplementation(function (
+    this: JazzOfflineReparentJournal, record, id, parent, beforeCommit,
+  ) {
+    return enqueue.call(this, record, id, parent, () => {
+      commitGate()
+      vi.stubEnv("VITE_DIM0_NEW_OFFLINE_FOLDER_MOVES", "0")
+      beforeCommit?.()
+    })
+  })
+  open(source.id)
+  fireEvent.click(await screen.findByRole("button", { name: "Open note Plain" }))
+  fireEvent.change(await screen.findByRole("combobox", { name: "Destination folder" }), { target: { value: target.id } })
+  fireEvent.click(screen.getByRole("button", { name: "Save folder move" }))
+  await screen.findByText("Could not update the folder move. Reopen this board.")
+  expect(commitGate).toHaveBeenCalledTimes(1)
+  expect(await moves.read(local)).toBeNull()
 })
