@@ -78,7 +78,7 @@ function AccountBillingView({scope,pending}:{scope:JazzBillingScope;pending:RefO
             <div className="flex items-center gap-2"><span className="text-sm text-muted-foreground font-bold">{t("Current plan")}</span><TierBadge plan={summary.plan} active/></div>
             <div className="flex items-center gap-2"><span className="text-sm text-muted-foreground font-bold">{t("Status")}</span><Badge variant="outline">{t(statusLabels[summary.status])}</Badge></div>
             {periodLabel && <p role="status" className="text-sm">{periodLabel}</p>}
-            <p className="text-sm">{t("Synced boards")}: {summary.owned_boards}{summary.owned_board_limit===null?" / "+t("Unlimited"):" / "+summary.owned_board_limit}</p>
+            <p className="text-sm">{t("Owned synced boards")}: {summary.owned_boards}{summary.owned_board_limit===null?" / "+t("Unlimited"):" / "+summary.owned_board_limit}</p>
           </CardContent>
         </Card>
         <div className="grid gap-3 sm:grid-cols-3">

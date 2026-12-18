@@ -31,6 +31,21 @@ afterEach(() => {
   vi.mocked(currentJazzIdentity).mockReset()
 })
 
+it("labels the current plan's owned synced-board count and omits the quota in OSS", () => {
+  const fetcher = vi.fn()
+  vi.stubGlobal("fetch", fetcher)
+  const { rerender } = render(view({ plan: "free", owned_boards: 3, owned_board_limit: 5 }))
+  expect(screen.getByText("Owned synced boards: 3 / 5")).toBeTruthy()
+
+  act(() => applyAccountLocale("ru", 1, localeSessionEpoch()))
+  expect(screen.getByText("Синхронизированные доски во владении: 3 / 5")).toBeTruthy()
+
+  rerender(view({ billing_enabled: false, plan: "plus", owned_boards: 3, owned_board_limit: null }))
+  expect(screen.getByText("Оплата отключена")).toBeTruthy()
+  expect(screen.queryByText(/доски во владении/)).toBeNull()
+  expect(fetcher).not.toHaveBeenCalled()
+})
+
 it("shows the recorded period, not a payment promise, and distinguishes cancellation from expiry", () => {
   const fetcher = vi.fn()
   vi.stubGlobal("fetch", fetcher)
