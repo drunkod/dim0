@@ -12,8 +12,23 @@ const node = {
 describe("mini-app selection caption", () => {
   it("uses the native bounded header slot and keeps the full title for SVG metadata", () => {
     expect(miniAppCaptionPlacement(node)).toEqual({
-      x: 40, y: 38, w: 164, h: 24, cx: 90, cy: 130, angle: 0,
+      x: 40, y: 38, w: 164, h: 24, lineHeight: 20, cx: 90, cy: 130, angle: 0,
       title: "Long caption\nВторая строка", text: "Long caption Вторая строка",
+    })
+  })
+
+  it.each([
+    [88, 12, 20, 64, 20, 18],
+    [96, 12, 20, 72, 20, 18],
+    [127.5, 12, 20, 103.5, 20, 18],
+    [128, 80, 8, 32, 24, 20],
+    [129, 80, 8, 33, 24, 20],
+  ])("matches the live caption slot at width %d without changing authored geometry", (width, left, top, w, h, lineHeight) => {
+    const card = Object.freeze({ ...node, w: width })
+    expect(miniAppCaptionPlacement(card)).toMatchObject({
+      x: card.x + left, y: card.y + top, w, h, lineHeight,
+      cx: card.x + width / 2, cy: card.y + card.h / 2,
+      title: "Long caption\nВторая строка",
     })
   })
 
@@ -23,7 +38,7 @@ describe("mini-app selection caption", () => {
   })
 
   it("does not paint outside undersized cards or affect other node types", () => {
-    expect(miniAppCaptionPlacement({ ...node, w: 96 })).toBeNull()
+    expect(miniAppCaptionPlacement({ ...node, w: 24 })).toBeNull()
     expect(miniAppCaptionPlacement({ ...node, h: 27 })).toBeNull()
     expect(miniAppCaptionPlacement({ ...node, h: 29 })?.h).toBe(21)
     expect(miniAppCaptionPlacement({ ...node, type: "rect" })).toBeNull()
