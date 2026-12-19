@@ -1,0 +1,128 @@
+--- a/webui/src/features/applet/compile/index.ts
++++ b/webui/src/features/applet/compile/index.ts
+@@ -32,6 +32,13 @@
+ }
+ 
+ 
++/** Only the validated, closed-form grammar opts out of legacy state hydration. */
++export function isFixedExplicitSaveApplet(source: string): boolean {
++  if (!source.includes("renderer")) return false
++  const result = compileApplet(source)
++  return result.ok && result.tree.renderer === "explicit-save-v1"
++}
++
+ export type Validation = { ok: true } | { ok: false; message: string; line?: number; column?: number }
+ 
+ 
+--- a/webui/src/features/board/harness/node-types/applet/view.tsx
++++ b/webui/src/features/board/harness/node-types/applet/view.tsx
+@@ -16,7 +16,7 @@
+ import { type NodeId } from "@canvas-harness/core"
+ import { useCanvasStore, useNode, useSelection } from "@canvas-harness/react"
+ 
+-import { compileApplet } from "@/features/applet/compile"
++import { isFixedExplicitSaveApplet } from "@/features/applet/compile"
+ import { AppletExplicitSaveRenderer } from "./explicit-save-seam"
+ import { AppletRenderer, deleteAppletState, useAppletInitialState } from "@/features/applet/render"
+ import { removeNodeSubtree } from "@/features/board/harness/graph/subtree"
+@@ -120,11 +120,7 @@
+   // an interacting applet always hydrates immediately regardless of the pool.
+   const { shouldMount, isInView } = useAppletMount(noteId, wrapRef)
+ 
+-  const flagged = useMemo(() => {
+-    if (!source.includes("renderer")) return false
+-    const compiled = compileApplet(source)
+-    return compiled.ok && compiled.tree.renderer === "explicit-save-v1"
+-  }, [source])
++  const flagged = useMemo(() => isFixedExplicitSaveApplet(source), [source])
+   const active = shouldMount || isSelected
+ 
+   // Hydrate persisted state before mounting the renderer, so the applet inits with
+@@ -148,9 +144,11 @@
+   const appletEl = useMemo(
+     () => Explicit && boardId
+       ? <Explicit key={explicitKey} boardId={boardId} noteId={noteId} canEdit={canEdit} />
++      : flagged
++      ? <AppletRenderer source={source} className="h-full w-full" />
+       : <AppletRenderer source={source} initialState={initialState}
+           stateRevision={stateRevision} onPersist={persistState} className="h-full w-full" />,
+-    [Explicit, boardId, noteId, canEdit, explicitKey, source, initialState, stateRevision, persistState],
++    [Explicit, boardId, noteId, canEdit, explicitKey, flagged, source, initialState, stateRevision, persistState],
+   )
+ 
+   if (!node) return null
+--- a/webui/src/features/board/harness/chrome/node-surface-host/applet-panel.tsx
++++ b/webui/src/features/board/harness/chrome/node-surface-host/applet-panel.tsx
+@@ -14,7 +14,7 @@
+ // saved, so the Preview shows the applet's declared defaults, not the live
+ // on-canvas state.
+ 
+-import { memo, useCallback, useEffect, useState } from "react"
++import { memo, useCallback, useEffect, useMemo, useState } from "react"
+ 
+ import { ChartLineIcon } from "@phosphor-icons/react"
+ import { useNode } from "@canvas-harness/react"
+@@ -24,6 +24,7 @@
+ import { Button } from "@/components/ui/button"
+ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+ import { CodeArea } from "@/features/board/components/flow/code-area"
++import { isFixedExplicitSaveApplet } from "@/features/applet/compile"
+ import { AppletRenderer, useAppletInitialState } from "@/features/applet/render"
+ import { downloadTextFile } from "@/lib/download-file"
+ 
+@@ -64,9 +65,9 @@
+ 
+   // Hydrate the preview from persisted state; `stateLoaded` gates the render so we
+   // don't flash defaults then re-mount (shared with the on-canvas node view).
+-  const { initialState, stateLoaded, stateRevision } = useAppletInitialState(nodeId)
+-
+   const source = (node?.content ?? "").trim()
++  const fixed = useMemo(() => isFixedExplicitSaveApplet(source), [source])
++  const { initialState, stateLoaded, stateRevision } = useAppletInitialState(nodeId, !fixed)
+   const displayTitle = label?.trim() || "Untitled applet"
+ 
+   const handleDownloadSource = useCallback(() => {
+@@ -127,7 +128,9 @@
+         <div className="relative min-h-0 flex-1">
+           <div className={activeTab === "preview" ? "flex h-full flex-col overflow-auto scrollbar-thin p-4" : "hidden h-full"}>
+             {source ? (
+-              stateLoaded ? (
++              fixed ? (
++                <AppletRenderer source={source} className="w-full" />
++              ) : stateLoaded ? (
+                 // Natural height (not h-full): each applet visual carries a definite height
+                 // (chart 220px; graph/map definiteHeight), so letting the content flow lets the
+                 // `overflow-auto` container above scroll. h-full pinned it to the viewport and
+--- a/webui/src/features/board/harness/export/export-selection-image.ts
++++ b/webui/src/features/board/harness/export/export-selection-image.ts
+@@ -23,6 +23,7 @@
+ import { exportSelection, exportSelectionSvg, nodeAABB, unionRects } from "@canvas-harness/core"
+ import type { AssetCache, CanvasStore, Node, NodeId } from "@canvas-harness/core"
+ 
++import { isFixedExplicitSaveApplet } from "@/features/applet/compile"
+ import { AppletRenderer, type AppletRendererProps } from "@/features/applet/render"
+ import { fetchAppletState } from "@/features/applet/render"
+ import { snapshotApplet } from "@/features/applet/render/snapshot"
+@@ -338,6 +339,10 @@
+ /** Capture one applet: reuse its live overlay DOM if it's mounted (free), else render it into
+  *  a hidden container so capture is independent of the board's zoom/viewport. */
+ async function captureApplet(node: Node): Promise<HTMLImageElement | null> {
++  // A fixed form outside the board must never snapshot the editor's live controls/draft.
++  if (typeof node.content === "string" && isFixedExplicitSaveApplet(node.content)) {
++    return captureViaHiddenMount(node, true)
++  }
+   const live = findLiveAppletRoot(node.id)
+   if (live) return snapshotApplet(live)
+   return captureViaHiddenMount(node)
+@@ -368,9 +373,9 @@
+  *     live state to read. An off-screen applet with unsaved interactive state exports its
+  *     last-persisted state.
+  */
+-async function captureViaHiddenMount(node: Node): Promise<HTMLImageElement | null> {
++async function captureViaHiddenMount(node: Node, staticOnly = false): Promise<HTMLImageElement | null> {
+   if (typeof node.content !== "string" || node.content.length === 0) return null
+-  const initialState = await fetchAppletInitialState(node.id)
++  const initialState = staticOnly ? undefined : await fetchAppletInitialState(node.id)
+ 
+   const container = document.createElement("div")
+   container.setAttribute("data-applet-export", "")
