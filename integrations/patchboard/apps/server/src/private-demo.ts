@@ -18,7 +18,10 @@ import privatePermissions from "@patchboard/jazz-schema/private.permissions.json
 const httpsCatalog = qaHttpsCatalogProfile();
 const config = privateAuthConfig();
 const activity=configuredLocalMcpActivity(config.origin,process.env.PATCHBOARD_MCP_OBSERVE);
-const staticDir = resolve(fileURLToPath(new URL("../../web/dist", import.meta.url)));
+// Only the native launcher opts in. Standalone private demos and test pages
+// retain their previous static hosting without changing their environment.
+const nativePrivateMount = process.env.PATCHBOARD_PRIVATE_DIM0_ONLY === "1"
+  && process.argv.includes("--native-no-foldkit");
 const jazzDataPath = join(config.root, "jazz");
 if (jazzDataPath === config.databasePath || jazzDataPath.includes("/patchboard-nov21/")) {
   throw new Error("Private Jazz and Better Auth stores must be separate from the guest demo");
@@ -28,7 +31,9 @@ const readStreams = new AbortController();
 setMaxListeners(0, readStreams.signal);
 const server = await startBoardServer({
   port: config.port,
-  staticDir,
+  ...(nativePrivateMount ? { nativePrivateMount: true } : {
+    staticDir: resolve(fileURLToPath(new URL("../../web/dist", import.meta.url))),
+  }),
   publicPath: "/patchboard-private",
   publicOrigin: config.origin,
   dataPath: jazzDataPath,

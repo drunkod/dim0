@@ -29,20 +29,10 @@ test -d "$ROOT/integrations/patchboard/apps/server/node_modules" || {
   echo "Install Patchboard dependencies first: cd integrations/patchboard && pnpm install" >&2; exit 1;
 }
 
-if [[ ! -f "$ROOT/integrations/patchboard/apps/web/dist/index.html" ]]; then
-  echo "Building backend Jazz WebSocket asset base (legacy UI redirects to Dim0)..."
-  (
-    cd "$ROOT/integrations/patchboard"
-    PATCHBOARD_WEB_BASE=/patchboard-private/ \
-      VITE_JAZZ_SERVER_URL=/patchboard-private/jazz \
-      VITE_PATCHBOARD_PRIVATE=1 pnpm --filter @patchboard/web build
-  )
-fi
-
 (
   cd "$ROOT/integrations/patchboard"
   pnpm auth:migrate:private
-  pnpm --filter @patchboard/server exec tsx src/private-demo.ts
+  pnpm --filter @patchboard/server exec tsx src/private-demo.ts --native-no-foldkit
 ) &
 backend_pid=$!
 cleanup() { kill "$backend_pid" 2>/dev/null || true; wait "$backend_pid" 2>/dev/null || true; }

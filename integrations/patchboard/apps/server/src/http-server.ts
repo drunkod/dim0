@@ -18,6 +18,8 @@ export async function startBoardServer(
     webPort?: number;
     dataPath?: string;
     staticDir?: string;
+    /** Native Dim0 serves the UI separately; mount private Jazz and invite redirects without assets. */
+    nativePrivateMount?: boolean;
     publicPath?: string;
     publicOrigin?: string;
     /** Only the dedicated private entry point supplies these overrides. */
@@ -35,8 +37,9 @@ export async function startBoardServer(
   const webPort = options.webPort ?? Number(process.env.PATCHBOARD_WEB_PORT ?? "4173");
   const dataPath = options.dataPath ?? process.env.PATCHBOARD_DATA_PATH ?? ".jazz/m1";
   const staticDir = options.staticDir;
-  const publicPath = options.publicPath ?? "/patchboard";
-  const jazzPath = staticDir ? publicPath + "/jazz" : "/jazz";
+  const publicPath = options.nativePrivateMount ? "/patchboard-private" : options.publicPath ?? "/patchboard";
+  const prefixedJazz = Boolean(options.nativePrivateMount || staticDir);
+  const jazzPath = prefixedJazz ? publicPath + "/jazz" : "/jazz";
   const resolveDemoBoard = () =>
     typeof options.demoBoardId === "function" ? options.demoBoardId() : options.demoBoardId;
   const jazz = await createJazz({
@@ -44,10 +47,8 @@ export async function startBoardServer(
     permissions: options.privatePermissions ?? permissions,
     store: sqlite({ path: dataPath }),
     authenticate: options.authenticate ?? acceptDeviceAccounts,
-    ...(staticDir ? { basePath: jazzPath } : {}),
-    publicUrl: staticDir
-      ? [options.publicOrigin ? options.publicOrigin + jazzPath : `http://127.0.0.1:${webPort}${jazzPath}`, `http://127.0.0.1:${port}${jazzPath}`]
-      : [options.publicOrigin ? options.publicOrigin + "/jazz" : `http://127.0.0.1:${webPort}/jazz`, `http://127.0.0.1:${port}/jazz`],
+    ...(prefixedJazz ? { basePath: jazzPath } : {}),
+    publicUrl: [(options.publicOrigin ?? `http://127.0.0.1:${webPort}`) + jazzPath, `http://127.0.0.1:${port}${jazzPath}`],
     allowedOrigins: [options.publicOrigin ?? `http://127.0.0.1:${webPort}`, `http://127.0.0.1:${port}`],
   }).ready();
 
@@ -58,7 +59,7 @@ export async function startBoardServer(
       void handleBoardMcp(request, response, jazz.db, () => demoBoardId);
       return;
     }
-    if (staticDir && request.url?.startsWith(jazzPath)) {
+    if (prefixedJazz && request.url?.startsWith(jazzPath)) {
       response.setHeader("Access-Control-Allow-Origin", options.publicOrigin ?? `http://127.0.0.1:${webPort}`);
       response.setHeader("Access-Control-Allow-Credentials", "true");
       response.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
@@ -81,7 +82,7 @@ export async function startBoardServer(
     }
     // In the Dim0 unified deployment, the old Patchboard frontend must not
     // appear during sign-in. Its Jazz WebSocket and auth APIs remain available.
-    if (process.env.PATCHBOARD_PRIVATE_DIM0_ONLY === "1" && staticDir &&
+    if ((options.nativePrivateMount || (process.env.PATCHBOARD_PRIVATE_DIM0_ONLY === "1" && staticDir)) &&
         request.method === "GET" &&
         /^\/patchboard-private(?:\/|\/index\.html)?(?:\?.*)?$/.test(request.url ?? "")) {
       const location = dim0EntryLocation(request.url ?? "/");
