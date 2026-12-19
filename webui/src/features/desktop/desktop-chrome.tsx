@@ -61,7 +61,7 @@ const ControlButton = ({
  * module never touches the native API on the web build; a no-op until it resolves.
  */
 export const WindowControls = () => {
-  const winRef = useRef<{ win: Window; toggleMaximize: () => void } | null>(null)
+  const winRef = useRef<{ win: Window; toggleMaximize: (target: boolean) => void } | null>(null)
   const [maximized, setMaximized] = useState(false)
 
   useEffect(() => {
@@ -87,9 +87,21 @@ export const WindowControls = () => {
           }).catch(() => {})
         }
 
-        const toggleMaximize = (): void => {
+        let pending: { target: boolean } | undefined
+        const toggleMaximize = async (target: boolean): Promise<void> => {
+          if (pending?.target === target) return
+          const action = { target }
+          pending = action
           const afterClick = revision + 1
-          void win.toggleMaximize().then(() => syncMaximized(afterClick)).catch(() => {})
+          try {
+            await win.toggleMaximize()
+            syncMaximized(afterClick)
+          } catch {
+            // The window can go away while a native action is pending.
+          } finally {
+            // A resize can expose the opposite action before this one settles.
+            if (pending === action) pending = undefined
+          }
         }
         winRef.current = { win, toggleMaximize }
         const un = await win.onResized(() => syncMaximized()).catch(() => undefined)
@@ -119,7 +131,7 @@ export const WindowControls = () => {
       </ControlButton>
       <ControlButton
         label={maximized ? "Restore" : "Maximize"}
-        onClick={() => winRef.current?.toggleMaximize()}
+        onClick={() => winRef.current?.toggleMaximize(!maximized)}
       >
         {maximized ? (
           <Glyph>

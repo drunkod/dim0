@@ -142,3 +142,72 @@ it.each([true, false])("keeps a confirmed resize if the extra button read fails,
   expect(screen.getByRole("button", { name: after }).title).toBe(after)
   expect(read).toHaveBeenCalledTimes(3)
 })
+
+
+it.each(["success", "failure"] as const)("coalesces repeated maximize clicks and unlocks after %s", async (outcome) => {
+  let maximized = false
+  let finish!: () => void
+  const toggleMaximize = vi.fn(async () => { maximized = !maximized })
+    .mockImplementationOnce(() => new Promise<void>((resolve, reject) => {
+      finish = () => {
+        if (outcome === "failure") reject(new Error("Native toggle unavailable"))
+        else {
+          maximized = true
+          resolve()
+        }
+      }
+    }))
+  const read = vi.fn(async () => maximized)
+  getWindow.mockReturnValue({
+    isMaximized: read,
+    onResized: async () => () => {},
+    toggleMaximize,
+  })
+
+  render(<WindowControls />)
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(1))
+  const button = screen.getByRole("button", { name: "Maximize" })
+  fireEvent.click(button)
+  fireEvent.click(button)
+  expect(toggleMaximize).toHaveBeenCalledTimes(1)
+
+  await act(async () => { finish() })
+  const succeeded = outcome === "success"
+  const next = succeeded ? "Restore" : "Maximize"
+  fireEvent.click(await screen.findByRole("button", { name: next }))
+  expect(await screen.findByRole("button", { name: succeeded ? "Maximize" : "Restore" })).toBeTruthy()
+  expect(toggleMaximize).toHaveBeenCalledTimes(2)
+})
+
+
+it("does not unlock an explicit restore when the earlier maximize settles", async () => {
+  let maximized = false
+  let resize!: () => void
+  const completions: Array<() => void> = []
+  const toggleMaximize = vi.fn(() => new Promise<void>((resolve) => { completions.push(resolve) }))
+  const read = vi.fn(async () => maximized)
+  getWindow.mockReturnValue({
+    isMaximized: read,
+    onResized: async (cb: () => void) => {
+      resize = cb
+      return () => {}
+    },
+    toggleMaximize,
+  })
+
+  render(<WindowControls />)
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(1))
+  fireEvent.click(screen.getByRole("button", { name: "Maximize" }))
+  maximized = true
+  await act(async () => { resize() })
+  const restore = await screen.findByRole("button", { name: "Restore" })
+  fireEvent.click(restore)
+  expect(toggleMaximize).toHaveBeenCalledTimes(2)
+  await act(async () => { completions[0]() })
+  fireEvent.click(restore)
+  expect(toggleMaximize).toHaveBeenCalledTimes(2)
+
+  maximized = false
+  await act(async () => { completions[1]() })
+  expect((await screen.findByRole("button", { name: "Maximize" })).title).toBe("Maximize")
+})
