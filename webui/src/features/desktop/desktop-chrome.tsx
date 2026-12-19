@@ -61,7 +61,7 @@ const ControlButton = ({
  * module never touches the native API on the web build; a no-op until it resolves.
  */
 export const WindowControls = () => {
-  const winRef = useRef<{ win: Window; toggleMaximize: () => void } | null>(null)
+  const winRef = useRef<{ win: Window; toggleMaximize: (target: boolean) => void } | null>(null)
   const [maximized, setMaximized] = useState(false)
 
   useEffect(() => {
@@ -87,16 +87,34 @@ export const WindowControls = () => {
           }).catch(() => {})
         }
 
-        const toggleMaximize = (): void => {
+        let pending: { target: boolean } | undefined
+        const toggleMaximize = async (target: boolean): Promise<void> => {
+          if (pending?.target === target) return
+          const action = { target }
+          pending = action
           const afterClick = revision + 1
-          void win.toggleMaximize().then(() => syncMaximized(afterClick)).catch(() => {})
+          try {
+            await win.toggleMaximize()
+            syncMaximized(afterClick)
+          } catch {
+            // The window can go away while a native action is pending.
+          } finally {
+            // A resize can expose the opposite action before this one settles.
+            if (pending === action) pending = undefined
+          }
         }
         winRef.current = { win, toggleMaximize }
+        // Registration is an independent native request and can take time.
+        // Show the current action without waiting for its acknowledgement.
+        const initialRead = revision + 1
+        syncMaximized()
         const un = await win.onResized(() => syncMaximized()).catch(() => undefined)
         if (cancelled) un?.()
         else {
           unlisten = un
-          syncMaximized()
+          // Catch a change in the attachment gap. If this extra read fails,
+          // keep a valid initial or resize result rather than invalidating it.
+          if (un) syncMaximized(initialRead)
         }
       })
       // The window can go away while the native API loads.
@@ -119,7 +137,7 @@ export const WindowControls = () => {
       </ControlButton>
       <ControlButton
         label={maximized ? "Restore" : "Maximize"}
-        onClick={() => winRef.current?.toggleMaximize()}
+        onClick={() => winRef.current?.toggleMaximize(!maximized)}
       >
         {maximized ? (
           <Glyph>
