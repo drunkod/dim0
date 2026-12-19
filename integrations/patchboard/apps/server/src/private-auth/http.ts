@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Db } from "jazz-tools";
 import { auth } from "./auth.ts";
@@ -29,14 +30,21 @@ async function toFetchRequest(req: IncomingMessage): Promise<Request> {
   } as RequestInit & { duplex: "half" });
 }
 
-async function sendFetchResponse(res: ServerResponse, response: Response) {
+/** Forward the response unchanged, except for an opted-in account-read diagnostic. */
+async function sendFetchResponse(
+  res: ServerResponse,
+  response: Response,
+  reportAccountReadFailure?: () => void,
+) {
   const headers = new Headers(response.headers);
   const cookies = headers.getSetCookie();
   headers.delete("set-cookie");
   for (const [key, value] of headers) res.setHeader(key, value);
   if (cookies.length) res.setHeader("Set-Cookie", cookies);
   res.statusCode = response.status;
-  res.end(Buffer.from(await response.arrayBuffer()));
+  const body = Buffer.from(await response.arrayBuffer());
+  if (response.status === 500) reportAccountReadFailure?.();
+  res.end(body);
 }
 
 export function handlePrivateAuth(
@@ -53,6 +61,20 @@ export function handlePrivateAuth(
       pathname !== "/patchboard-private/oauth-consent" && !wellKnown) {
     return false;
   }
+  // Server-only opt-in for #278. Match a fixed phase, never log request or exception data.
+  let diagnosticAttached = false;
+  const reportAccountReadFailure = process.env.PATCHBOARD_PRIVATE_ACCOUNT_DIAGNOSTICS === "1" &&
+    req.method === "GET" && pathname === "/patchboard-private/api/me" ? () => {
+    if (diagnosticAttached || res.destroyed || res.headersSent || res.writableEnded) return;
+    const requestId = randomUUID();
+    res.setHeader("X-Request-Id", requestId);
+    diagnosticAttached = true;
+    res.once("finish", () => {
+      if (res.statusCode === 500) console.error("PRIVATE_ACCOUNT_READ_HTTP_500", JSON.stringify({
+        at: new Date().toISOString(), requestId, phase: "account-read",
+      }));
+    });
+  } : undefined;
   void (async () => {
     const request = await toFetchRequest(req);
     let response: Response;
@@ -189,9 +211,10 @@ export function handlePrivateAuth(
         response = await afterAuth(request);
       }
     }
-    await sendFetchResponse(res, response);
+    await sendFetchResponse(res, response, reportAccountReadFailure);
   })().catch((error) => {
-    console.error("Private auth request failed", error instanceof Error ? error.name : "Unknown");
+    if (reportAccountReadFailure) reportAccountReadFailure();
+    else console.error("Private auth request failed", error instanceof Error ? error.name : "Unknown");
     if (!res.headersSent) res.writeHead(500, { "content-type": "application/json" });
     if (!res.writableEnded) res.end('{"error":"Authentication unavailable"}');
   });
