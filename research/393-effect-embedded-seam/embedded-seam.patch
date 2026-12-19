@@ -1,0 +1,622 @@
+diff --git a/.fixture393/README.md b/.fixture393/README.md
+new file mode 100644
+index 0000000..1a4c592
+--- /dev/null
++++ b/.fixture393/README.md
+@@ -0,0 +1,12 @@
++# DIM0 #393: embedded explicit-save island (research overlay only)
++
++Apply this overlay only to a disposable checkout of 8105f4fe0f640b93dfc1215a1a386b18d133e877. Keep its exact WebUI npm dependencies, Patchboard pnpm server/browser dependencies and Node 24. Install effect@4.2.0 independently outside the project. Make QA_CHROME point to an existing Chromium. Do not copy any package cache, browser profile, SQLite output or generated browser assets into the project.
++
++    (cd webui && node scripts/generate-jazz-applet-validator.mjs --check)
++    webui/node_modules/.bin/esbuild .fixture393/validator.ts --bundle --platform=node --format=esm --outfile=.fixture393/validator.mjs
++    node .fixture393/validator.mjs
++    QA_EFFECT_PACKAGE=/absolute/path/to/independent/node_modules/effect QA_CHROME=/absolute/path/to/chromium bash .fixture393/run.sh
++
++Set QA_393_STALE=1 for the distinct competing-editor continuation after the lifecycle scenario. No production pin, CI, deployment, or real profile/account is used. .fixture393/run.sh initializes its own private loopback Jazz/SQLite and auth migrations, runs positive OAuth consent with synthetic Owner and invited Reader, then stops the server. It outputs its private logs path; do not commit generated evidence that contains credentials or token data.
++
++The actual AppletNodeView opts in only to a compiler-validated, static, self-closing Widget renderer="explicit-save-v1". The server validator comes from that same compiler. The unapproved provider is absent by default; opted-in cards have a static React preview fallback if no host supplies a renderer. Ordinary React Applets behave as before. No authored event/action escapes the declared fixed form. The fixture injects the actual Effect UI renderer but substitutes a simple Canvas store/selection/chrome and always-mounted in-view gate. Tests do not qualify installed Helium, full Canvas/DIM0 product routing/rollout, move/pan lifecycle, live model authoring, retry or production React-to-Effect compatibility. No change is proposed to runtime dependencies by this research packet.
+diff --git a/.fixture393/build.mjs b/.fixture393/build.mjs
+new file mode 100644
+index 0000000..90cee80
+--- /dev/null
++++ b/.fixture393/build.mjs
+@@ -0,0 +1,11 @@
++import {build} from "../webui/node_modules/esbuild/lib/main.js";
++import {resolve} from "node:path";
++const cwd=process.cwd();
++await build({
++ entryPoints:[".fixture393/entry.tsx"],bundle:true,format:"esm",platform:"browser",outfile:process.argv[2],tsconfig:"webui/tsconfig.app.json",
++ define:{"import.meta.env.VITE_DIM0_JAZZ_CANVAS":'"1"'},
++ plugins:[{name:"research-shell",setup(b){
++ b.onResolve({filter:/^@canvas-harness\/react$/},()=>({path:resolve(cwd,".fixture393/harness.ts")}));
++ b.onResolve({filter:/^\.\.\/\.\.\/shared-views$/},a=>a.importer.endsWith("/node-types/applet/view.tsx")?{path:resolve(cwd,".fixture393/chrome.tsx")}:undefined);
++ }}],
++})
+diff --git a/.fixture393/chrome.tsx b/.fixture393/chrome.tsx
+new file mode 100644
+index 0000000..1d0db17
+--- /dev/null
++++ b/.fixture393/chrome.tsx
+@@ -0,0 +1,4 @@
++export { useStopCanvasGesture } from "../webui/src/features/board/harness/shared-views/use-stop-canvas-gesture"
++export const NodeTitleCaption=()=>null
++export const NodeTrafficLights=()=>null
++export const createDeferredMount=()=>()=>({shouldMount:true,isInView:true})
+diff --git a/.fixture393/entry.tsx b/.fixture393/entry.tsx
+new file mode 100644
+index 0000000..611fdb1
+--- /dev/null
++++ b/.fixture393/entry.tsx
+@@ -0,0 +1,67 @@
++import React,{useEffect,useRef} from "react"
++import {createRoot} from "react-dom/client"
++import {Effect,Fiber,Layer,Schema} from "effect"
++import {Command,Component,Head,UiSchema} from "effect/ui"
++import {BrowserHost,Html} from "effect/ui/html"
++import {AppletNodeView} from "../webui/src/features/board/harness/node-types/applet/view"
++import {AppletExplicitSaveRenderer,type AppletExplicitSaveProps} from "../webui/src/features/board/harness/node-types/applet/explicit-save-seam"
++import {useBoardAppStore} from "../webui/src/features/board/harness/store/board-app-store"
++import {readJazzAppletState,writeJazzAppletState} from "../webui/src/features/applet/render/jazz-applet-state-client"
++import {register} from "../integrations/patchboard/apps/web/src/private-auth-client"
++import {put,select} from "./harness"
++const btn=document.getElementById("register")
++btn?.addEventListener("click",()=>register().then(()=>{btn.textContent="Registered"}).catch(e=>{btn.textContent=String(e)}))
++const M=UiSchema.TaggedEnum({Changed:{text:Schema.String},Submit:{},Saved:{text:Schema.String,v:Schema.Number},Failed:{reason:Schema.String}})
++const props=Schema.Struct({initial:Schema.String,version:Schema.Number,writable:Schema.Boolean})
++class Save extends Command.Service<Save>()("research/393/ExplicitSave",{
++ args:{text:Schema.String,v:Schema.Number},success:M
++}){}
++const Form=Html.component({name:"FixedSavedText",props,model:Schema.Struct({draft:Schema.String,saved:Schema.String,v:Schema.Number,error:Schema.String,saving:Schema.Boolean}),message:M}).make({
++ init:$=>({draft:$.props.initial,saved:$.props.initial,v:$.props.version,error:"",saving:false}),
++ update:{Changed:($,{text})=>$.evolve({draft:text}),Submit:$=>$.props.writable&&!$.model.saving&&$.model.draft.trim()&&$.model.draft!==$.model.saved
++ ?$.evolve({saving:true,error:""}).run(Save.make({text:$.model.draft,v:$.model.v})):$.evolve({}),
++ Saved:($,{text,v})=>$.evolve({saved:text,v,saving:false}),Failed:($,{reason})=>$.evolve({error:reason,saving:false})},
++ head:()=>[Head.title("Island must not own board head")],
++ view:(h,m)=>h.div(
++  h.label.attr("for",h.id("draft")).children("Draft"),
++  h.input.attr("id",h.id("draft")).disabled(!h.props.writable).value(m.draft).on("input",({value})=>M.Changed({text:value})),
++  h.button.disabled(!h.props.writable||m.saving).on("click",M.Submit()).children("Save"),
++  h.p.attr("data-research-saved","").children(m.saved),h.p.attr("data-research-version","").children(String(m.v)),
++  m.error&&h.p.attr("role","alert").children(m.error))
++})
++function Island({boardId,noteId,canEdit}:AppletExplicitSaveProps){
++ const node=useRef<HTMLDivElement>(null)
++ useEffect(()=>{
++  if(!node.current)return
++  const owner=node.current, host=document.createElement("div"), key=boardId+"_"+noteId
++  host.dataset.mountKey=key
++  owner.appendChild(host)
++  const mount=Effect.gen(function*(){
++   const state=yield* Effect.tryPromise(()=>readJazzAppletState(boardId,noteId)), snap=state.value??{}
++   const save=Save.toLayer(Effect.succeed(({text,v})=>Effect.tryPromise(()=>writeJazzAppletState(boardId,noteId,v,{...snap,saved:text})).pipe(Effect.match({
++    onSuccess:r=>M.Saved({text,v:r.version}),onFailure:()=>M.Failed({reason:"Save not confirmed. Draft retained."})
++   }))))
++   yield* Form.pipe(Component.provide(save)).pipe(
++    component=>BrowserHost.mount(component,{initial:typeof snap.saved==="string"?snap.saved:"",version:state.version,writable:canEdit},host,{head:false,key}),
++    Layer.launch)
++  }).pipe(Effect.ensuring(Effect.sync(()=>{host.replaceChildren(); host.remove()})))
++  const fiber=Effect.runFork(mount)
++  return ()=>{void Effect.runPromise(Fiber.interrupt(fiber))}
++ },[boardId,noteId,canEdit])
++ return <div data-island="" ref={node}/>
++}
++const app=createRoot(document.querySelector("#mount")!)
++async function show(boardId:string, ids:string[]){
++ const query=(note:string)=>"/patchboard-private/api/canvas/entity?"+new URLSearchParams({board_id:boardId,entity_id:note})
++ const nodes=Object.fromEntries(await Promise.all(ids.map(async id=>{const r=await fetch(query(id));if(!r.ok)throw Error("Entity read failed: "+r.status);const n=await r.json();return [id,{content:n.payload.content.markdown,data:{label:n.payload.label}}]})))
++ const r=await fetch("/patchboard-private/api/boards")
++ const info=(await r.json()).boards.find((x:any)=>x.board_id===boardId)
++ useBoardAppStore.setState({boardId,canEdit:info.role!=="viewer"})
++ put(nodes)
++ app.render(<AppletExplicitSaveRenderer.Provider value={Island}>
++  {ids.map(id=><section aria-label={nodes[id].data.label.markdown} key={id} onPointerDown={()=>select(id)} style={{width:420,minHeight:140,border:"1px solid",padding:4,position:"relative"}}><div>Select card</div><AppletNodeView id={id as never}/></section>)}
++ </AppletExplicitSaveRenderer.Provider>)
++}
++;(window as any).showResearchBoard=show
++const q=new URLSearchParams(location.search),board=q.get("board"),ids=q.getAll("note")
++if(board&&ids.length){show(board,ids).catch(e=>document.getElementById("mount")!.textContent=String(e))}
+diff --git a/.fixture393/harness.ts b/.fixture393/harness.ts
+new file mode 100644
+index 0000000..f78e456
+--- /dev/null
++++ b/.fixture393/harness.ts
+@@ -0,0 +1,10 @@
++import {useSyncExternalStore} from "react"
++let state: {nodes:Record<string,{content:string,data:unknown}>, selection:string[]}={nodes:{},selection:[]}
++const listeners=new Set<()=>void>()
++const sub=(f:()=>void)=>{listeners.add(f);return()=>listeners.delete(f)}
++export function put(nodes:typeof state.nodes, selection:string[]=[]){state={nodes,selection};for(const f of listeners)f()}
++export function select(id:string){put(state.nodes,[id])}
++const read=()=>state
++export const useNode=(id:string)=>useSyncExternalStore(sub,read).nodes[id]
++export const useSelection=()=>useSyncExternalStore(sub,read).selection
++export const useCanvasStore=()=>({})
+diff --git a/.fixture393/run.sh b/.fixture393/run.sh
+new file mode 100644
+index 0000000..b9155eb
+--- /dev/null
++++ b/.fixture393/run.sh
+@@ -0,0 +1,31 @@
++#!/bin/bash
++set -euo pipefail
++repo=$(git rev-parse --show-toplevel); cd "$repo"
++test "$(git rev-parse HEAD)" = 8105f4fe0f640b93dfc1215a1a386b18d133e877 || { echo 'Apply research against the pinned disposable base' >&2; exit 1; }
++: "${QA_CHROME:?Set QA_CHROME to a disposable Chromium executable}"
++if [[ ! -e .fixture393/node_modules/effect ]]; then
++ : "${QA_EFFECT_PACKAGE:?Point QA_EFFECT_PACKAGE to an independently installed effect@4.2.0 package directory}"
++ mkdir -p .fixture393/node_modules
++ ln -s "$QA_EFFECT_PACKAGE" .fixture393/node_modules/effect
++fi
++node -e 'if(require("./.fixture393/node_modules/effect/package.json").version!=="4.2.0") process.exit(1)'
++for dep in react react-dom; do
++ if [[ ! -e ".fixture393/node_modules/$dep" ]]; then ln -s "$repo/webui/node_modules/$dep" ".fixture393/node_modules/$dep"; fi
++done
++mkdir -p integrations/patchboard/apps/web/dist
++static=$(mktemp -d "$repo/integrations/patchboard/apps/web/dist/qa393-XXXXXX")
++fixture=$(mktemp -d "/tmp/dim0-embedded-qa-XXXXXX")
++echo "QA logs $fixture"
++echo '<!doctype html><meta charset=utf-8><title>Native board title sentinel</title><meta name=qa-board content=untouched><style>.pointer-events-none{pointer-events:none}.pointer-events-auto{pointer-events:auto}.h-full{height:100%}.w-full{width:100%}</style><button id=register>Register synthetic user</button><main id=mount></main><script type=module src="./island.js"></script>' > "$static/index.html"
++node .fixture393/build.mjs "$static/island.js"
++export QA_393_PAGE="/patchboard-private/$(basename "$static")/index.html"
++cd "$repo/integrations/patchboard/apps/server"
++export PATCHBOARD_PRIVATE_DEV=1 PATCHBOARD_PRIVATE_ROOT="$fixture"
++export PATCHBOARD_PRIVATE_PORT=$(node -e 'const s=require("node:net").createServer(); s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')
++export PATCHBOARD_PRIVATE_ORIGIN="http://localhost:$PATCHBOARD_PRIVATE_PORT"
++node_modules/.bin/auth migrate --config ./src/private-auth/auth.ts --yes > "$fixture/migrate.log" 2>&1
++node --import tsx src/private-demo.ts > "$fixture/server.log" 2>&1 & srv=$!
++trap 'kill -TERM "$srv" 2>/dev/null || true; wait "$srv" || true; rm -rf -- "$static"' EXIT
++for i in {1..100}; do if ! kill -0 "$srv" 2>/dev/null; then echo 'Private fixture server exited' >&2; exit 1; fi; if grep -q '^PRIVATE_AUTH_READY ' "$fixture/server.log"; then break; fi; sleep .2; done
++grep -q '^PRIVATE_AUTH_READY ' "$fixture/server.log" || { echo 'No private fixture listener' >&2; exit 1; }
++node .fixture393-proof.mjs
+diff --git a/.fixture393/validator.ts b/.fixture393/validator.ts
+new file mode 100644
+index 0000000..f797e47
+--- /dev/null
++++ b/.fixture393/validator.ts
+@@ -0,0 +1,22 @@
++import assert from "node:assert/strict";
++import {compileApplet,validateApplet} from "../webui/src/features/applet/compile/index";
++import * as generated from "../integrations/patchboard/apps/server/src/generated/applet-validator.mjs";
++const cases:[string,boolean][]=[
++ ['<Widget renderer="explicit-save-v1" />',true],
++ ['<Widget renderer="explicit-save-v2" />',false],
++ ['<Widget renderer={"explicit-save-v1"} />',false],
++ ['<Widget renderer="explicit-save-v1" persist />',false],
++ ['<Widget renderer="explicit-save-v1" renderer="explicit-save-v1" />',false],
++ ['<Widget renderer="explicit-save-v1" state={{ saved: "" }} />',false],
++ ['<Widget renderer="explicit-save-v1"><p>Not part of fixed form</p></Widget>',false],
++ ['<Widget state={{ count: 0 }} persist><button onClick={set("count", count + 1)}>Count</button></Widget>',true]
++];
++for(const [source,ok] of cases){
++ assert.equal(validateApplet(source).ok,ok,source);
++ assert.deepEqual(generated.validateApplet(source),validateApplet(source),source);
++}
++const opt=compileApplet(cases[0][0]);
++assert.ok(opt.ok&&opt.tree.renderer==="explicit-save-v1"&&!opt.tree.persist);
++const legacy=compileApplet(cases.at(-1)![0]);
++assert.ok(legacy.ok&&legacy.tree.persist&&!legacy.tree.renderer);
++console.log("PASS identical Web/shared-server validator matrix: "+cases.length+" cases; legacy React contract unchanged");
+diff --git a/integrations/patchboard/apps/server/.fixture393-proof.mjs b/integrations/patchboard/apps/server/.fixture393-proof.mjs
+new file mode 100644
+index 0000000..1d764a6
+--- /dev/null
++++ b/integrations/patchboard/apps/server/.fixture393-proof.mjs
+@@ -0,0 +1,247 @@
++import assert from 'node:assert/strict';import {createHash,randomBytes,randomUUID} from 'node:crypto';
++import {chromium,expect} from '../../../../webui/node_modules/@playwright/test/index.mjs';
++import {Client} from '@modelcontextprotocol/sdk/client/index.js';import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
++const origin=process.env.PATCHBOARD_PRIVATE_ORIGIN,mcpURL=origin+'/patchboard-private-mcp',issuedTokens=new Map();const page=null;
++async function discoverFromMcpResource(resourceUrl) {
++  const challenge = await fetch(resourceUrl, { method: "GET", redirect: "manual" });
++  assert.equal(challenge.status, 401, "MCP must challenge unauthenticated clients");
++  const header = challenge.headers.get("www-authenticate") ?? "";
++  const resourceMetadataMatch = header.match(/resource_metadata="([^"]+)"/);
++  assert.ok(resourceMetadataMatch, "401 must advertise RFC 9728 resource metadata");
++  const resourceMetadataUrl = new URL(resourceMetadataMatch[1]);
++  assert.equal(resourceMetadataUrl.origin, new URL(resourceUrl).origin);
++  const resourceResponse = await fetch(resourceMetadataUrl);
++  assert.equal(resourceResponse.status, 200, "Protected resource metadata must be public");
++  const resource = await resourceResponse.json();
++  assert.equal(resource.resource, resourceUrl);
++  assert.ok(Array.isArray(resource.authorization_servers) &&
++    resource.authorization_servers.length, "Resource must advertise an issuer");
++  const issuer = resource.authorization_servers[0];
++  const issuerUrl = new URL(issuer);
++  assert.equal(issuerUrl.origin, new URL(resourceUrl).origin);
++  assert.ok(issuerUrl.pathname !== "/", "Test the RFC 8414 issuer-path rule");
++  const metadataUrl = new URL(
++    "/.well-known/oauth-authorization-server" + issuerUrl.pathname,
++    issuerUrl.origin,
++  );
++  const metadataResponse = await fetch(metadataUrl);
++  assert.equal(metadataResponse.status, 200,
++    "RFC 8414 discovery failed at " + metadataUrl.href);
++  const provider = await metadataResponse.json();
++  assert.equal(provider.issuer, issuer, "OAuth metadata must preserve issuer");
++  for (const endpoint of ["registration_endpoint","authorization_endpoint","token_endpoint"]) {
++    assert.ok(typeof provider[endpoint] === "string", "Missing " + endpoint);
++    assert.equal(new URL(provider[endpoint]).origin, issuerUrl.origin);
++    assert.ok(new URL(provider[endpoint]).pathname.startsWith(issuerUrl.pathname + "/"),
++      "Provider endpoint must belong to the discovered issuer path");
++  }
++  assert.ok(provider.code_challenge_methods_supported?.includes("S256"));
++  const registrationEndpoint = new URL(provider.registration_endpoint);
++  const tokenEndpoint = new URL(provider.token_endpoint);
++  const authEndpoint = new URL(provider.authorization_endpoint);
++  console.log("PRIVATE_OAUTH_DISCOVERY_FROM_MCP_ONLY_PASS", JSON.stringify({
++    resourceMetadata: resourceMetadataUrl.href, issuer, metadataUrl: metadataUrl.href,
++    registrationEndpoint: registrationEndpoint.href, tokenEndpoint: tokenEndpoint.href,
++    authorizationEndpoint: authEndpoint.href,
++  }));
++  return provider;
++}
++const discoveredOAuth = await discoverFromMcpResource(mcpURL);
++async function oauthGrant(grantScopes, targetPage = page, selectedBoardId) {
++  const response = await fetch(discoveredOAuth.registration_endpoint, {
++    method: "POST", headers: { "content-type": "application/json" },
++    body: JSON.stringify({
++      client_name: "Patchboard OAuth acceptance",
++      application_type: "native",
++      redirect_uris: ["http://127.0.0.1:7432/callback"],
++      token_endpoint_auth_method: "none",
++      grant_types: ["authorization_code", "refresh_token"],
++      response_types: ["code"],
++      scope: grantScopes,
++    }),
++  });
++  const registrationBody = await response.text();
++  assert.equal(response.status, 201, registrationBody);
++  const { client_id } = JSON.parse(registrationBody);
++  assert.ok(client_id);
++
++  const verifier = randomBytes(32).toString("base64url");
++  const challenge = createHash("sha256").update(verifier).digest("base64url");
++  const state = randomUUID();
++  const authorize = new URL(discoveredOAuth.authorization_endpoint);
++  for (const [key, value] of Object.entries({
++    response_type: "code", client_id,
++    redirect_uri: "http://127.0.0.1:7432/callback",
++    code_challenge: challenge, code_challenge_method: "S256",
++    scope: grantScopes, state, resource: mcpURL,
++  })) authorize.searchParams.set(key, value);
++  // An existing Foldkit navigation may race OAuth's 302 on Linux.
++  // A stale dashboard/login URL is NEVER evidence that a new OAuth flow
++  // started. Require this newly registered client ID in the signed URL.
++  const expectedConsentRedirect = location => location.origin === origin &&
++    location.searchParams.get("client_id") === client_id &&
++    (location.pathname === "/patchboard-private/" ||
++      location.pathname === "/patchboard-private/oauth-consent");
++  // Allow any prior sign-out or Foldkit redirect to settle before beginning
++  // this unique OAuth client request. Never interpret a stale URL as consent.
++  await targetPage.waitForLoadState("domcontentloaded");
++  let arrived = false;
++  for (let attempt = 0; attempt < 4 && !arrived; attempt++) {
++    try {
++      await targetPage.goto(authorize.href, { waitUntil: "domcontentloaded" });
++    } catch (error) {
++      if (!/ERR_ABORTED|interrupted by another navigation/.test(String(error))) throw error;
++    }
++    try {
++      await targetPage.waitForURL(expectedConsentRedirect, { timeout: 4500 });
++      arrived = true;
++    } catch {
++      if (attempt === 3) throw new Error("OAuth redirect not reached for selected client");
++    }
++  }
++  if (new URL(targetPage.url()).pathname === "/patchboard-private/") {
++    await expect(targetPage.getByRole("heading", { name: "Sign in to your private board" }))
++      .toBeVisible({ timeout: 15000 });
++    await targetPage.getByRole("button", { name: "Sign in with passkey" }).click();
++  }
++  await expect(targetPage.getByRole("heading", { name: "Authorize a Patchboard connection" }))
++    .toBeVisible({ timeout: 15000 });
++  assert.ok(targetPage.url().includes("/patchboard-private/oauth-consent"));
++  assert.ok((await targetPage.textContent("main")).includes(grantScopes.split(" ")[0]));
++  assert.ok(selectedBoardId, "OAuth consent must select one board");
++  await targetPage.getByLabel("Approved board").selectOption(selectedBoardId);
++  await targetPage.getByRole("button", { name: "Authorize selected board" }).click();
++  await targetPage.waitForURL(u => u.hostname === "127.0.0.1" && u.port === "7432",
++    { timeout: 9000, waitUntil: "commit" });
++  const callback = new URL(targetPage.url());
++  assert.equal(callback.searchParams.get("state"), state);
++  const code = callback.searchParams.get("code");
++  assert.ok(code, callback.toString());
++  const result = await fetch(discoveredOAuth.token_endpoint, {
++    method: "POST",
++    headers: { "content-type": "application/x-www-form-urlencoded" },
++    body: new URLSearchParams({
++      grant_type: "authorization_code", code, client_id,
++      redirect_uri: "http://127.0.0.1:7432/callback",
++      code_verifier: verifier, resource: mcpURL,
++    }),
++  });
++  const raw = await result.text();
++  assert.equal(result.status, 200, raw);
++  const tokens = JSON.parse(raw);
++  assert.ok(tokens.access_token && tokens.token_type.toLowerCase() === "bearer");
++  issuedTokens.set(tokens.access_token, {
++    refreshToken: tokens.refresh_token, clientId: client_id,
++  });
++  console.log("OAUTH_CODE_PKCE_CONSENT_PASS", JSON.stringify({
++    scope: grantScopes, tokenExpiresIn: tokens.expires_in,
++  }));
++  return tokens.access_token;
++}
++
++const browser=await chromium.launch({executablePath:process.env.QA_CHROME||'/usr/bin/chromium',headless:true,args:['--disable-dev-shm-usage','--disable-gpu']});
++assert.equal(new URL(origin).hostname,'localhost');
++const form='<Widget renderer="explicit-save-v1" />';
++async function actor(){const ctx=await browser.newContext(), p=await ctx.newPage(), cdp=await ctx.newCDPSession(p);
++ await cdp.send('WebAuthn.enable');await cdp.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
++ await ctx.route('http://127.0.0.1:7432/**',route=>route.fulfill({status:200,body:'QA callback'}));
++ p.on('pageerror',err=>console.log('PAGEERROR',err.message)); await p.goto(origin+process.env.QA_393_PAGE);await p.getByRole('button',{name:'Register synthetic user'}).click();await expect(p.locator('#register')).toHaveText('Registered',{timeout:15000});
++ return p;}
++async function call(p,path,data){return p.evaluate(async ({path,data})=>{const r=await fetch('/patchboard-private/api/'+path,data?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)}:{});if(!r.ok)throw Error(path.split('?')[0]+': HTTP '+r.status); return r.json();},{path,data});}
++async function conn(token){const c=new Client({name:'dim0-393-positive',version:'1'},{capabilities:{}});await c.connect(new StreamableHTTPClientTransport(new URL(mcpURL),{requestInit:{headers:{authorization:'Bearer '+token}}}));return c;}
++async function tool(c,name,args){const reply=await c.callTool({name,arguments:args});if(reply.isError)throw Error(name+': '+reply.content[0].text);return JSON.parse(reply.content[0].text);}
++try {const owner=await actor(), viewer=await actor();console.log('PASS synthetic owner/viewer passkey');
++ const {board_id:b}=await call(owner,'boards',{title:'#393 isolated explicit form'});
++ const inv=await call(owner,'invite',{board_id:b,role:'viewer'});await call(viewer,'join',{board_id:b,token:new URL(inv.invite_url).searchParams.get('invite')});
++ const writer=await conn(await oauthGrant('board:read board:write',owner,b));
++ try{
++ const list=await writer.listTools();assert.ok(['learn_generate_applet','write_note'].every(n=>list.tools.some(t=>t.name===n)));
++
++ await tool(writer,'learn_generate_applet',{board_id:b});
++ const n=randomUUID(), n2=randomUUID(), legacy=randomUUID();
++ const create=(id,title,source,x)=>tool(writer,'write_note',{board_id:b,parent_id:null,id,note_type:'applet',x,y:40,title,markdown:source});
++ const ent=await create(n,'First fixed form',form,30),
++       ent2=await create(n2,'Second fixed form',form,600);
++ assert.equal(ent.id,n);assert.equal(ent2.id,n2);
++ await create(legacy,'Unchanged React',"<Widget><div>Existing React Applet</div></Widget>",1200);
++ const snapshot = () => call(owner,'canvas?board_id='+b);
++ const listed=await tool(writer,'list_canvas_entities',{board_id:b,parent_id:null});
++ assert.deepEqual(new Set(listed.entities.map(x=>x.id)),new Set([n,n2,legacy]));
++ console.log('PASS production server generated validator accepts two fixed opt-in cards, ordinary React legacy retained');
++ const u=new URL(origin+process.env.QA_393_PAGE);u.searchParams.set('board',b);for(const n3 of [n,n2,legacy])u.searchParams.append('note',n3);
++ let writes=[];owner.on('request',req=>{if(req.method()==='POST'&&new URL(req.url()).pathname==='/patchboard-private/api/applet-state')writes.push(req.postDataJSON())});
++ await owner.goto(u.href); await viewer.goto(u.href);
++ const initialBoard=await snapshot();
++ const first=owner.getByRole('region',{name:'First fixed form'});
++ const second=owner.getByRole('region',{name:'Second fixed form'});
++ const readState=(page,id)=>call(page,'applet-state?board_id='+b+'&note_id='+id);
++ const saved=card=>card.locator('[data-research-saved]');
++ const edit=async(card,text)=>{await card.getByText('Select card',{exact:true}).click();await card.getByRole('textbox').click();await owner.keyboard.type(text);};
++ await expect(first.getByRole('textbox')).toHaveValue('',{timeout:10000});
++ await expect(second.getByRole('textbox')).toHaveValue('');
++ await expect(owner.getByText('Existing React Applet')).toBeVisible();
++ assert.notEqual(await first.getByRole('textbox').getAttribute('id'),await second.getByRole('textbox').getAttribute('id'));
++ assert.equal(await first.locator('[data-island] [data-mount-key]').getAttribute('data-mount-key'),b+'_'+n);
++ assert.equal(await second.locator('[data-island] [data-mount-key]').getAttribute('data-mount-key'),b+'_'+n2);
++ const head='Native board title sentinel';
++ await expect(owner).toHaveTitle(head);
++ await edit(first,'Private first');await edit(second,'Private second');await owner.waitForTimeout(420);
++ assert.equal(writes.length,0);
++ await expect(first.getByRole('textbox')).toHaveValue('Private first');
++ await expect(second.getByRole('textbox')).toHaveValue('Private second');
++ for (const id of [n,n2]) {const st=await readState(viewer,id); assert.equal(st.version,0); assert.equal(st.value,null);}
++ let persisted,release;const committed=new Promise(ok=>{persisted=ok}),released=new Promise(ok=>{release=ok});
++ await owner.route('**/patchboard-private/api/applet-state', async route=>{
++  if(route.request().method()!=='POST'||route.request().postDataJSON().note_id!==n) return route.continue();
++  const response=await route.fetch();assert.equal(response.status(),200);
++  persisted();
++  await released;await route.fulfill({response}).catch(()=>{});
++ });
++ await first.getByText('Select card',{exact:true}).click();
++ await first.getByRole('button',{name:'Save',exact:true}).click();
++ await committed;
++ // Unmount only this card; the peer island remains alive with its draft intact.
++ const removed=await first.locator('[data-island]').elementHandle();
++ await owner.evaluate(([board,a,legacy])=>window.showResearchBoard(board,[a,legacy]),[b,n2,legacy]);
++ await expect(first).toHaveCount(0);
++ await expect(second.getByRole('textbox')).toHaveValue('Private second');
++ await expect.poll(()=>removed.evaluate(el=>({children:el.childElementCount,key:el.hasAttribute('data-mount-key')}))).toEqual({children:0,key:false});
++ release();
++ const st=await readState(viewer,n);
++ assert.equal(st.version,1); assert.deepEqual(st.value,{saved:'Private first'});
++ await expect(second.getByRole('textbox')).toHaveValue('Private second');await expect(saved(second)).toBeEmpty();
++ const peer=await readState(viewer,n2);assert.equal(peer.version,0);assert.equal(peer.value,null);
++ assert.deepEqual(writes,[{board_id:b,note_id:n,expected_version:0,value:{saved:'Private first'}}]);
++ assert.deepEqual(await snapshot(),initialBoard);
++ await expect(owner).toHaveTitle(head);assert.equal(await owner.locator('meta[name=qa-board]').getAttribute('content'),'untouched');
++ await viewer.reload();
++ await expect(saved(viewer.getByRole('region',{name:'First fixed form'}))).toHaveText('Private first');
++ await expect(viewer.getByRole('region',{name:'First fixed form'}).getByRole('button',{name:'Save',exact:true})).toBeDisabled();
++ console.log('PASS_actual_AppletNodeView 2 isolated Effect mounts; board title, meta, canonical canvas snapshot unchanged; one scoped state CAS; scene cleanup before late committed acknowledgement; peer draft preserved; authorized reopened Viewer');
++ if(process.env.QA_393_STALE==='1'){
++  // Separate card, independently signed in Editor. Ordinary competing edits.
++  const editor=await actor();
++  const invited=await call(owner,'invite',{board_id:b,role:'editor'});
++  await call(editor,'join',{board_id:b,token:new URL(invited.invite_url).searchParams.get('invite')});
++  await editor.goto(u.href);
++  const remote=editor.getByRole('region',{name:'Second fixed form'});
++  await remote.getByText('Select card',{exact:true}).click();
++  await remote.getByRole('textbox').click();
++  await editor.keyboard.type('Editor first wins');
++  await remote.getByRole('button',{name:'Save',exact:true}).click();
++  await expect(saved(remote)).toHaveText('Editor first wins');
++  await second.getByText('Select card',{exact:true}).click();
++  const denied=owner.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/patchboard-private/api/applet-state'&&r.request().postDataJSON().note_id===n2);
++  await second.getByRole('button',{name:'Save',exact:true}).click();
++  const rejection=await denied;assert.equal(rejection.status(),409);
++  await expect(second.getByRole('alert')).toHaveText('Save not confirmed. Draft retained.');
++  await expect(second.getByRole('textbox')).toHaveValue('Private second');
++  const actual=await readState(viewer,n2);
++  assert.equal(actual.version,1);assert.deepEqual(actual.value,{saved:'Editor first wins'});
++  assert.deepEqual(writes.slice(1),[{board_id:b,note_id:n2,expected_version:0,value:{saved:'Private second'}}]);
++  assert.deepEqual(await snapshot(),initialBoard);
++  console.log('PASS separate real Jazz stale CAS: independent Editor wins at v1; Owner v0 receives 409 and retains draft; no automatic retry; board head unchanged');
++ }
++
++ }finally{await writer.close()}
++}finally{await browser.close()}
+diff --git a/integrations/patchboard/apps/server/src/generated/applet-validator.mjs b/integrations/patchboard/apps/server/src/generated/applet-validator.mjs
+index acfec3d..b0ac59a 100644
+--- a/integrations/patchboard/apps/server/src/generated/applet-validator.mjs
++++ b/integrations/patchboard/apps/server/src/generated/applet-validator.mjs
+@@ -1167,7 +1167,20 @@ function transform(root) {
+   const opening = root.openingElement;
+   const name = jsxName(opening.name, root);
+   if (name !== "Widget") throw new CompileError(`the root element must be <Widget>, not <${name}>`, locOf(root));
+-  const { scopes, persist } = readWidgetAttrs(opening.attributes);
++  const attrs = opening.attributes;
++  const kind = attrs.find((attr) => attr.type === "JSXAttribute" && jsxAttrName(attr) === "renderer");
++  if (kind) {
++    const value = kind.value;
++    if (attrs.length !== 1 || !opening.selfClosing || value?.type !== "Literal" || value.value !== "explicit-save-v1") {
++      throw new CompileError('the fixed form must be exactly <Widget renderer="explicit-save-v1" />', locOf(root));
++    }
++    return { v: 1, renderer: "explicit-save-v1", scopes: {}, root: {
++      k: "el",
++      tag: "p",
++      children: [{ k: "txt", v: "Explicit-save preview unavailable" }]
++    } };
++  }
++  const { scopes, persist } = readWidgetAttrs(attrs);
+   const kids = elementChildren(root.children);
+   if (kids.length !== 1) throw new CompileError("<Widget> must wrap exactly one child element", locOf(root));
+   const tree = { v: 1, scopes, root: compileNode(kids[0]) };
+diff --git a/webui/src/features/applet/compile/transform.ts b/webui/src/features/applet/compile/transform.ts
+index 696b4d0..0f7fc34 100644
+--- a/webui/src/features/applet/compile/transform.ts
++++ b/webui/src/features/applet/compile/transform.ts
+@@ -37,7 +37,20 @@ export function transform(root: RawNode): AppletTree {
+   const name = jsxName(opening.name as RawNode, root)
+   if (name !== "Widget") throw new CompileError(`the root element must be <Widget>, not <${name}>`, locOf(root))
+ 
+-  const { scopes, persist } = readWidgetAttrs(opening.attributes as RawNode[])
++  const attrs = opening.attributes as RawNode[]
++  const kind = attrs.find(attr => attr.type === "JSXAttribute" && jsxAttrName(attr) === "renderer")
++  if (kind) {
++    const value = kind.value as RawNode | null
++    if (attrs.length !== 1 || !opening.selfClosing || value?.type !== "Literal" || value.value !== "explicit-save-v1") {
++      throw new CompileError('the fixed form must be exactly <Widget renderer="explicit-save-v1" />', locOf(root))
++    }
++    // A renderer without the opt-in host never invokes editable form behavior.
++    return { v: 1, renderer: "explicit-save-v1", scopes: {}, root: {
++      k: "el", tag: "p", children: [{ k: "txt", v: "Explicit-save preview unavailable" }],
++    } }
++  }
++
++  const { scopes, persist } = readWidgetAttrs(attrs)
+   const kids = elementChildren(root.children as RawNode[])
+   if (kids.length !== 1) throw new CompileError("<Widget> must wrap exactly one child element", locOf(root))
+ 
+diff --git a/webui/src/features/applet/tree.ts b/webui/src/features/applet/tree.ts
+index 227f469..468ddb8 100644
+--- a/webui/src/features/applet/tree.ts
++++ b/webui/src/features/applet/tree.ts
+@@ -16,6 +16,7 @@ export interface AppletTree {
+     derived?: Record<string, Expr>
+   }
+   persist?: boolean
++  renderer?: "explicit-save-v1"
+   root: Node
+ }
+ 
+diff --git a/webui/src/features/board/harness/node-types/applet/explicit-save-seam.ts b/webui/src/features/board/harness/node-types/applet/explicit-save-seam.ts
+new file mode 100644
+index 0000000..6b77c4a
+--- /dev/null
++++ b/webui/src/features/board/harness/node-types/applet/explicit-save-seam.ts
+@@ -0,0 +1,11 @@
++import { createContext, type ComponentType } from "react"
++
++export type AppletExplicitSaveProps = Readonly<{
++  boardId: string
++  noteId: string
++  canEdit: boolean
++}>
++
++// Only an explicitly composed host supplies a renderer. Applet source cannot
++// select arbitrary code or supply props/handlers to the host-owned renderer.
++export const AppletExplicitSaveRenderer = createContext<ComponentType<AppletExplicitSaveProps> | null>(null)
+diff --git a/webui/src/features/board/harness/node-types/applet/view.tsx b/webui/src/features/board/harness/node-types/applet/view.tsx
+index 3ef464b..8803e65 100644
+--- a/webui/src/features/board/harness/node-types/applet/view.tsx
++++ b/webui/src/features/board/harness/node-types/applet/view.tsx
+@@ -10,12 +10,14 @@
+ // exactly like the `sheet` node type — no snapshot bitmaps in the LOD path. (`snapshotApplet`
+ // exists only for on-demand PNG/SVG export of selected nodes, not for this placeholder.)
+ 
+-import { useMemo, useRef } from "react"
++import { useContext, useMemo, useRef } from "react"
+ 
+ import { ChartLineIcon } from "@phosphor-icons/react"
+ import { type NodeId } from "@canvas-harness/core"
+ import { useCanvasStore, useNode, useSelection } from "@canvas-harness/react"
+ 
++import { compileApplet } from "@/features/applet/compile"
++import { AppletExplicitSaveRenderer } from "./explicit-save-seam"
+ import { AppletRenderer, deleteAppletState, useAppletInitialState } from "@/features/applet/render"
+ import { removeNodeSubtree } from "@/features/board/harness/graph/subtree"
+ import { cn } from "@/lib/utils"
+@@ -93,6 +95,8 @@ export function AppletNodeView({ id }: AppletViewProps) {
+   const node = useNode(id)
+   const store = useCanvasStore()
+   const canEdit = useBoardAppStore((s) => s.canEdit)
++  const boardId = useBoardAppStore((s) => s.boardId)
++  const explicitRenderer = useContext(AppletExplicitSaveRenderer)
+   const openNodeSurface = useBoardAppStore((s) => s.openNodeSurface)
+   const selection = useSelection()
+   const isSelected = selection.includes(id)
+@@ -116,26 +120,37 @@ export function AppletNodeView({ id }: AppletViewProps) {
+   // an interacting applet always hydrates immediately regardless of the pool.
+   const { shouldMount, isInView } = useAppletMount(noteId, wrapRef)
+ 
++  const flagged = useMemo(() => {
++    if (!source.includes("renderer")) return false
++    const compiled = compileApplet(source)
++    return compiled.ok && compiled.tree.renderer === "explicit-save-v1"
++  }, [source])
++  const active = shouldMount || isSelected
++
+   // Hydrate persisted state before mounting the renderer, so the applet inits with
+   // saved state instead of flashing defaults then re-mounting (shared with the
+   // inspect surface).
+   const { initialState, stateLoaded, stateRevision, persistState, hasConflict,
+     refreshSharedState, saveStatus, retrySave, copyLocalDraft,
+-    conflictingSharedValue } = useAppletInitialState(noteId, shouldMount || isSelected)
++    conflictingSharedValue } = useAppletInitialState(noteId, active && !flagged)
+ 
+   // Persistence and remote revision checks are coordinated in one hook.
+   // A stale writer gets an explicit conflict instead of overwriting a peer.
+ 
+   // Live iff mounted-by-the-pool (or selected) and ready to render.
+-  const live = (shouldMount || isSelected) && !!source && stateLoaded
++  const live = active && !!source && (flagged || stateLoaded)
++  const explicitKey = JSON.stringify([boardId, noteId])
++  const Explicit = boardId && flagged ? explicitRenderer : null
+ 
+   // Memoize the renderer element (stable across re-renders driven by isInView/isSelected,
+   // e.g. a pan settle or a select) so React skips re-reconciling the interpreted subtree —
+   // AppletRenderer isn't memoized and would otherwise re-interpret on every such re-render.
+   const appletEl = useMemo(
+-    () => <AppletRenderer source={source} initialState={initialState}
+-      stateRevision={stateRevision} onPersist={persistState} className="h-full w-full" />,
+-    [source, initialState, stateRevision, persistState],
++    () => Explicit && boardId
++      ? <Explicit key={explicitKey} boardId={boardId} noteId={noteId} canEdit={canEdit} />
++      : <AppletRenderer source={source} initialState={initialState}
++          stateRevision={stateRevision} onPersist={persistState} className="h-full w-full" />,
++    [Explicit, boardId, noteId, canEdit, explicitKey, source, initialState, stateRevision, persistState],
+   )
+ 
+   if (!node) return null
+@@ -162,14 +177,14 @@ export function AppletNodeView({ id }: AppletViewProps) {
+             isSelected ? "pointer-events-auto" : "pointer-events-none",
+           )}
+         >
+-          {hasConflict && (
++          {!flagged && hasConflict && (
+             <AppletConflictNotice
+               shared={conflictingSharedValue}
+               onCopy={() => { void copyLocalDraft() }}
+               onRefresh={() => { void refreshSharedState() }}
+             />
+           )}
+-          {!hasConflict && saveStatus !== "idle" && (
++          {!flagged && !hasConflict && saveStatus !== "idle" && (
+             <AppletSaveNotice status={saveStatus} onRetry={() => { void retrySave() }} />
+           )}
+           {live ? (
