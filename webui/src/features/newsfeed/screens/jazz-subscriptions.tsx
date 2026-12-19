@@ -1,4 +1,4 @@
-import {useState} from "react"
+import {useLayoutEffect,useRef,useState} from "react"
 import {useNavigate,useRouterState} from "@tanstack/react-router"
 import {Button} from "@/components/ui/button"
 import {useCopy} from "@/i18n"
@@ -32,10 +32,26 @@ function JazzTopicCollection({identity}:{identity:JazzIdentity}){
   const path=useRouterState({select:state=>state.location.pathname})
   const segments=path.split("/").filter(Boolean),selectedId=segments[1],issueId=segments[3],issuePage=!!issueId
   const list=useJazzListSubscriptions(identity),create=useJazzCreateSubscription(identity),initial=useJazzGenerateNewsletter(identity)
+  // A fresh signal per committed account/route visit, including A → B → A.
+  const visit=useRef<AbortController|null>(null)
+  useLayoutEffect(()=>{
+    const controller=new AbortController()
+    visit.current=controller
+    return ()=>{controller.abort();visit.current=null}
+  },[identity.id,identity.accountId,path])
+
   const createTopic=async(input:Parameters<typeof create.mutateAsync>[0])=>{
+    const signal=visit.current?.signal
     const row=await create.mutateAsync(input)
-    const available=await getJazzNewsletterCapabilities(identity).catch(()=>false)
-    if(available)initial.mutate({subscriptionId:row.id,uid:await initialNewsletterId(row.id)})
+    // The topic is already committed. The optional newsletter must neither keep
+    // the create form open nor start after the user has left this visit.
+    if(signal&&!signal.aborted){
+      void getJazzNewsletterCapabilities(identity,signal).then(async available=>{
+        if(!available||signal.aborted)return
+        const uid=await initialNewsletterId(row.id)
+        if(!signal.aborted)initial.mutate({subscriptionId:row.id,uid})
+      }).catch(()=>{/* Capability or ID unavailable: keep the canonical topic. */})
+    }
     return row
   }
   const [action,setAction]=useState<{row:JazzTopicSubscription;kind:"edit"|"delete"}|null>(null)
