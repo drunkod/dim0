@@ -46,19 +46,27 @@ const ErrorIcon = () => <CancelStatusIcon className="size-4 text-destructive" />
  * open. Closes immediately on submit and surfaces parse progress via
  * toasts (same UX as prod) so a long PDF parse doesn't pin the modal.
  */
-const DocumentUploadDialogBody = ({
-  onOpenChange, confirmReplace,
-}: {
+type UploadBodyProps = {
   onOpenChange: (open: boolean) => void
   confirmReplace: (title: string) => Promise<boolean>
-}) => {
+}
+
+const DocumentUploadDialogBody = (props: UploadBodyProps) => {
+  const local = useIsLocalBoard()
+  const boardId = useBoardAppStore((s) => s.boardId)
+  // Parser availability, the chosen file, and a one-upload key belong to one synced board.
+  const key = !local && import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1" ? boardId : null
+  return <DocumentUploadForm key={key} {...props} local={local} boardId={boardId} />
+}
+
+const DocumentUploadForm = ({
+  onOpenChange, confirmReplace, local, boardId,
+}: UploadBodyProps & { local: boolean; boardId: string | null }) => {
   const { t } = useCopy()
   const store = useCanvasStore()
-  const boardId = useBoardAppStore((s) => s.boardId)
   const rootId = useBoardAppStore((s) => s.rootId)
   const userPlan = useAppStore((s) => s.userPlan)
 
-  const local=useIsLocalBoard()
   const jazzProfile=import.meta.env.VITE_DIM0_JAZZ_CANVAS==="1"
   const jazz=!local&&jazzProfile
   const localJazz=local&&jazzProfile
