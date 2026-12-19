@@ -246,9 +246,11 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreat
   const { t } = useCopy()
   const tool = useBoardAppStore((s) => s.tool)
   const canEdit = useBoardAppStore((s) => s.canEdit)
-  const textAllowed = canEdit && noteCreationAllowed
-  const textUnavailable = textAllowed ? undefined : t("Text requires editing access on a ready board")
-  const textActive = textAllowed && tool === "text"
+  const editingToolAllowed = canEdit && noteCreationAllowed
+  const textUnavailable = editingToolAllowed ? undefined : t("Text requires editing access on a ready board")
+  const textActive = editingToolAllowed && tool === "text"
+  const eraserUnavailable = editingToolAllowed ? undefined : t("Eraser requires editing access on a ready board")
+  const eraserActive = editingToolAllowed && tool === "eraser"
   const setTool = useBoardAppStore((s) => s.setTool)
   const inkColor = useBoardAppStore((s) => s.inkColor)
   const setInkColor = useBoardAppStore((s) => s.setInkColor)
@@ -449,11 +451,11 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreat
             type="button"
             onClick={() => setTool("text")}
             aria-label="Text"
-            disabled={!textAllowed}
+            disabled={!editingToolAllowed}
             aria-description={textUnavailable}
             title={textUnavailable}
             aria-pressed={textActive}
-            className={cn(textActive ? activeClass : inactiveClass, !textAllowed && "cursor-not-allowed opacity-50")}
+            className={cn(textActive ? activeClass : inactiveClass, !editingToolAllowed && "cursor-not-allowed opacity-50")}
           >
             <div className="relative">
               <TextTIcon
@@ -563,19 +565,22 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreat
             type="button"
             onClick={() => setTool("eraser")}
             aria-label="Eraser"
-            aria-pressed={tool === "eraser"}
-            className={tool === "eraser" ? activeClass : inactiveClass}
+            disabled={!editingToolAllowed}
+            aria-description={eraserUnavailable}
+            title={eraserUnavailable}
+            aria-pressed={eraserActive}
+            className={cn(eraserActive ? activeClass : inactiveClass, !editingToolAllowed && "cursor-not-allowed opacity-50")}
           >
             <div className="relative">
               <EraserIcon
                 className="size-4 shrink-0"
-                weight={tool === "eraser" ? "fill" : undefined}
+                weight={eraserActive ? "fill" : undefined}
               />
               <ShortcutHint shortcut="E" />
             </div>
           </button>
         </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={10}>Eraser</TooltipContent>
+        <TooltipContent side="bottom" sideOffset={10}>{eraserUnavailable ?? "Eraser"}</TooltipContent>
       </Tooltip>
 
       <Separator orientation="vertical" className="hidden md:!h-6 md:block" />

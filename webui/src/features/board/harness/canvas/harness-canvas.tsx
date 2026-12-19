@@ -154,7 +154,7 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
   const jazzCreation = useJazzCreationReadiness(jazzEnabled, boardId, rootId ?? null)
   // Do not keep a creation mode armed across a role downgrade or scope change.
   const creationBlocked = (tool === "sheet" && !jazzCreation.allowed) ||
-    (tool === "text" && (!canEdit || !jazzCreation.allowed))
+    ((tool === "text" || tool === "eraser") && (!canEdit || !jazzCreation.allowed))
   const effectiveTool = creationBlocked ? "select" : tool
   useLayoutEffect(() => {
     if (creationBlocked && useBoardAppStore.getState().tool === tool) {
@@ -680,7 +680,7 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
           // intentionally broader than the lib's `useIsPenActive()` (which
           // tracks stylus presence, a different concept).
           className={
-            (tool === "ink" || tool === "eraser"
+            (effectiveTool === "ink" || effectiveTool === "eraser"
               ? "absolute inset-0 select-none [-webkit-touch-callout:none]"
               : "absolute inset-0") + (jazzEnabled && !isTauri() ? " isolate" : "")
           }

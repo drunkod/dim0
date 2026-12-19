@@ -1,4 +1,5 @@
 {
+  "Eraser requires editing access on a ready board": "Инструмент «Ластик» доступен после загрузки доски при наличии прав на редактирование",
   "Text requires editing access on a ready board": "Инструмент «Текст» доступен после загрузки доски при наличии прав на редактирование",
   "Observe external MCP": "Наблюдать за внешним MCP",
   "Return to assistant": "Вернуться к ассистенту",

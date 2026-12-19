@@ -161,8 +161,8 @@ export const useBoardKeyboard = (store: CanvasStore, canCreateNoteOrText?: () =>
       const tool = TOOL_SHORTCUTS[key]
       if (tool) {
         e.preventDefault()
-        // A blocked Text shortcut must not replace the viewer's navigation tool.
-        if (tool === "text" && (!app.canEdit || canCreateNoteOrText?.() === false)) return
+        // Blocked editing shortcuts preserve the current navigation tool.
+        if ((tool === "text" || tool === "eraser") && (!app.canEdit || canCreateNoteOrText?.() === false)) return
         app.setTool(tool === "sheet" && canCreateNoteOrText?.() === false ? "select" : tool)
         return
       }
