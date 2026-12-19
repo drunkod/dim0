@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useCopy } from "@/i18n"
 import {
   ChevronDownIcon,
@@ -46,38 +46,28 @@ import {
 import { cn } from "@/lib/utils"
 import { isWebKitWebview } from "@/platform"
 import { useBoardAppStore } from "../store/board-app-store"
+import { isShapeTool, SHAPE_TOOL_IDS, type ShapeToolId } from "../canvas/use-editing-tool-affordance"
 import { HarnessToolbarMore } from "./toolbar-more"
 
 
-type ShapeTool = {
-  id: string
+// Keep each menu label and icon keyed by its canvas tool's ID.
+type ShapeCopy = {
   label: string
   icon: React.ComponentType<{ className?: string }>
   shortcut?: string
 }
-
-
-/**
- * All built-in canvas-harness shape tools the user can pick from the
- * Shapes dropdown. Order + icon choices mirror prod's `top-bar.tsx`
- * shapeOptions. Tool ids are canvas-harness names (see
- * `convert/node-type.ts` for the dim0↔canvas mapping).
- */
-const SHAPE_TOOLS: ReadonlyArray<ShapeTool> = [
-  { id: "rect", label: "Rectangle", icon: SquareShapeIcon, shortcut: "R" },
-  { id: "layered-rect", label: "Layered card", icon: LayerStackIcon },
-  { id: "ellipse", label: "Ellipse", icon: CircleShapeIcon, shortcut: "O" },
-  { id: "diamond", label: "Diamond", icon: DiamondShapeIcon, shortcut: "D" },
-  { id: "soft-diamond", label: "Double diamond", icon: DiamondShapeIcon },
-  { id: "layered-diamond", label: "Layered diamond", icon: LayerStackIcon },
-  { id: "layered-ellipse", label: "Layered circle", icon: CircleClusterIcon },
-  { id: "tag", label: "Tag", icon: TagIcon },
-  { id: "thought-cloud", label: "Cloud", icon: WeatherCloudIcon },
-  { id: "capsule", label: "Capsule", icon: TagIcon },
-]
-
-
-const SHAPE_TOOL_IDS = new Set(SHAPE_TOOLS.map((t) => t.id))
+const SHAPE_COPY: Record<ShapeToolId, ShapeCopy> = {
+  rect: { label: "Rectangle", icon: SquareShapeIcon, shortcut: "R" },
+  "layered-rect": { label: "Layered card", icon: LayerStackIcon },
+  ellipse: { label: "Ellipse", icon: CircleShapeIcon, shortcut: "O" },
+  diamond: { label: "Diamond", icon: DiamondShapeIcon, shortcut: "D" },
+  "soft-diamond": { label: "Double diamond", icon: DiamondShapeIcon },
+  "layered-diamond": { label: "Layered diamond", icon: DiamondShapeIcon },
+  "layered-ellipse": { label: "Layered circle", icon: CircleClusterIcon },
+  tag: { label: "Tag", icon: TagIcon },
+  "thought-cloud": { label: "Cloud", icon: WeatherCloudIcon },
+  capsule: { label: "Capsule", icon: TagIcon },
+}
 
 
 // Quick ink colors for the pen popover. A native color input covers
@@ -251,6 +241,9 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreat
   const textActive = editingToolAllowed && tool === "text"
   const eraserUnavailable = editingToolAllowed ? undefined : t("Eraser requires editing access on a ready board")
   const eraserActive = editingToolAllowed && tool === "eraser"
+  const penUnavailable = editingToolAllowed ? undefined : t("Pen requires editing access on a ready board")
+  const penActive = editingToolAllowed && tool === "ink"
+  const shapesUnavailable = editingToolAllowed ? undefined : t("Shapes require editing access on a ready board")
   const setTool = useBoardAppStore((s) => s.setTool)
   const inkColor = useBoardAppStore((s) => s.inkColor)
   const setInkColor = useBoardAppStore((s) => s.setInkColor)
@@ -267,13 +260,22 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreat
   // for styling, and the nested Tooltip/Dropdown triggers both write
   // `data-state`, so a `data-[state=open]:` variant would be ambiguous).
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
+  const [penPopoverOpen, setPenPopoverOpen] = useState(false)
+  useLayoutEffect(() => {
+    if (!penActive && penPopoverOpen) setPenPopoverOpen(false)
+  }, [penActive, penPopoverOpen])
+  useLayoutEffect(() => {
+    if (!editingToolAllowed && chromeDialog === "shape-menu" && useBoardAppStore.getState().chromeDialog === "shape-menu") {
+      setChromeDialog(null)
+    }
+  }, [chromeDialog, editingToolAllowed, setChromeDialog])
 
   const isBoard = viewMode === "board"
   const isPan = tool === "pan"
   const isSelect = tool === "select"
-  const isShape = SHAPE_TOOL_IDS.has(tool)
-  const ActiveShape = SHAPE_TOOLS.find((s) => s.id === tool)?.icon ?? ShapesMenuIcon
-  const shapeMenuOpen = chromeDialog === "shape-menu"
+  const isShape = editingToolAllowed && isShapeTool(tool)
+  const ActiveShape = isShape ? SHAPE_COPY[tool].icon : ShapesMenuIcon
+  const shapeMenuOpen = editingToolAllowed && chromeDialog === "shape-menu"
   const activeView = VIEW_OPTIONS.find((v) => v.id === viewMode) ?? VIEW_OPTIONS[0]
   const ActiveViewIcon = activeView.icon
 
@@ -383,7 +385,10 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreat
 
       <DropdownMenu
         open={shapeMenuOpen}
-        onOpenChange={(open) => setChromeDialog(open ? "shape-menu" : null)}
+        onOpenChange={(open) => {
+          if (open && editingToolAllowed) setChromeDialog("shape-menu")
+          if (!open && useBoardAppStore.getState().chromeDialog === "shape-menu") setChromeDialog(null)
+        }}
       >
         <Tooltip>
           <TooltipTrigger asChild>
@@ -391,7 +396,10 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreat
               <button
                 type="button"
                 aria-label="Add shape"
-                className={isShape ? activeClass : inactiveClass}
+                disabled={!editingToolAllowed}
+                aria-description={shapesUnavailable}
+                title={shapesUnavailable}
+                className={cn(isShape ? activeClass : inactiveClass, !editingToolAllowed && "cursor-not-allowed opacity-50")}
               >
                 <div className="relative flex flex-col items-center gap-0.5">
                   <ActiveShape
@@ -404,20 +412,20 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreat
               </button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={10}>Shapes</TooltipContent>
+          <TooltipContent side="bottom" sideOffset={10}>{shapesUnavailable ?? "Shapes"}</TooltipContent>
         </Tooltip>
         <DropdownMenuContent align="center" side="bottom" sideOffset={8} className="min-w-[180px]">
-          {SHAPE_TOOLS.map((s) => {
-            const Icon = s.icon
+          {SHAPE_TOOL_IDS.map((id) => {
+            const { icon: Icon, label, shortcut } = SHAPE_COPY[id]
             return (
               <DropdownMenuItem
-                key={s.id}
-                onSelect={() => setTool(s.id)}
+                key={id}
+                onSelect={() => setTool(id)}
                 className="gap-2 text-sm"
               >
                 <Icon className="size-4 shrink-0" />
-                <span>{s.label}</span>
-                {s.shortcut ? <DropdownMenuShortcut>{s.shortcut}</DropdownMenuShortcut> : null}
+                <span>{label}</span>
+                {shortcut ? <DropdownMenuShortcut>{shortcut}</DropdownMenuShortcut> : null}
               </DropdownMenuItem>
             )
           })}
@@ -496,19 +504,22 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreat
         color + width, so picking the pen and adjusting it is one gesture.
         The eraser (next) is a plain tool toggle with no settings of its own.
       */}
-      <Popover>
+      <Popover open={penActive && penPopoverOpen} onOpenChange={open => setPenPopoverOpen(open && editingToolAllowed)}>
         <PopoverTrigger asChild>
           <button
             type="button"
             onClick={() => setTool("ink")}
             aria-label="Pen"
-            aria-pressed={tool === "ink"}
-            className={tool === "ink" ? activeClass : inactiveClass}
+            disabled={!editingToolAllowed}
+            aria-description={penUnavailable}
+            title={penUnavailable}
+            aria-pressed={penActive}
+            className={cn(penActive ? activeClass : inactiveClass, !editingToolAllowed && "cursor-not-allowed opacity-50")}
           >
             <div className="relative">
               <InkPenIcon
                 className="size-4 shrink-0"
-                weight={tool === "ink" ? "fill" : undefined}
+                weight={penActive ? "fill" : undefined}
               />
               <ShortcutHint shortcut="B" />
             </div>

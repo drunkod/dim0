@@ -2,6 +2,7 @@ import { useEffect } from "react"
 import type { CanvasStore } from "@canvas-harness/core"
 import { isTypingTarget } from "@/lib/dom/is-typing-target"
 import { useBoardAppStore, type BoardAppState } from "../store/board-app-store"
+import { needsEditableToolScope } from "./use-editing-tool-affordance"
 import { undoJazzTranslationOrCanvas } from "../../jazz/jazz-translation-undo"
 
 
@@ -119,7 +120,7 @@ export const decideBoardEscape = (
  * inline editing keeps the native shortcuts. canvas-harness already
  * wires Cmd+C/X/V/[]/]} internally — see Canvas.tsx.
  */
-export const useBoardKeyboard = (store: CanvasStore, canCreateNoteOrText?: () => boolean): void => {
+export const useBoardKeyboard = (store: CanvasStore, canCreateInCurrentScope?: () => boolean): void => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (isTypingTarget(e.target)) return
@@ -158,17 +159,19 @@ export const useBoardKeyboard = (store: CanvasStore, canCreateNoteOrText?: () =>
       const key = e.key.toLowerCase()
       const app = useBoardAppStore.getState()
 
+      const canChooseEditingTool = () => app.canEdit && canCreateInCurrentScope?.() !== false
       const tool = TOOL_SHORTCUTS[key]
       if (tool) {
         e.preventDefault()
         // Blocked editing shortcuts preserve the current navigation tool.
-        if ((tool === "text" || tool === "eraser") && (!app.canEdit || canCreateNoteOrText?.() === false)) return
-        app.setTool(tool === "sheet" && canCreateNoteOrText?.() === false ? "select" : tool)
+        if (needsEditableToolScope(tool) && !canChooseEditingTool()) return
+        app.setTool(tool === "sheet" && canCreateInCurrentScope?.() === false ? "select" : tool)
         return
       }
 
       if (key === "s") {
         e.preventDefault()
+        if (!canChooseEditingTool()) return
         app.setChromeDialog(app.chromeDialog === "shape-menu" ? null : "shape-menu")
         return
       }
@@ -221,5 +224,5 @@ export const useBoardKeyboard = (store: CanvasStore, canCreateNoteOrText?: () =>
       window.removeEventListener("keydown", onKey)
       window.removeEventListener("keydown", onEscape, true)
     }
-  }, [store, canCreateNoteOrText])
+  }, [store, canCreateInCurrentScope])
 }

@@ -1,6 +1,6 @@
 import { useCopy } from "@/i18n"
 import { JazzLogoutButton } from "@/features/signin/components/jazz-logout-button"
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { LocalBoardUrl } from "@/routes"
@@ -71,6 +71,7 @@ import { adaptEdgeColors, adaptNodeColors, applyColorsToEdgeStyle } from "../the
 import { getBoardThemeMode } from "../theme/theme-mode-ref"
 import { useBoardTheme } from "../theme/use-board-theme"
 import { useThemeColorProjection } from "../theme/use-theme-color-projection"
+import { useEffectiveEditingTool } from "./use-editing-tool-affordance"
 import { useBoardKeyboard } from "./use-board-keyboard"
 import { useCenterFromUrl } from "./use-center-from-url"
 import { useCreateHandlers } from "./use-create-handlers"
@@ -152,16 +153,7 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
   const [localHydratedScope, setLocalHydratedScope] = useState<string | null>(null)
   const localScopeKey = JSON.stringify([boardId, rootId ?? null])
   const jazzCreation = useJazzCreationReadiness(jazzEnabled, boardId, rootId ?? null)
-  // Do not keep a creation mode armed across a role downgrade or scope change.
-  const creationBlocked = (tool === "sheet" && !jazzCreation.allowed) ||
-    ((tool === "text" || tool === "eraser") && (!canEdit || !jazzCreation.allowed))
-  const effectiveTool = creationBlocked ? "select" : tool
-  useLayoutEffect(() => {
-    if (creationBlocked && useBoardAppStore.getState().tool === tool) {
-      useBoardAppStore.getState().setTool("select")
-      if (store.getInteractionState().mode === "creating-shape") store.resetInteractionState()
-    }
-  }, [creationBlocked, tool, store])
+  const effectiveTool = useEffectiveEditingTool(store, tool, canEdit, jazzCreation.allowed)
   const wrapRef = useRef<HTMLDivElement>(null)
   // Captured via `<Canvas onRenderer>`; presentation mode toggles
   // `setHideFrames` on this so slide chrome (border + label) drops out
