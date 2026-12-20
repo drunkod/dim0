@@ -67,7 +67,7 @@ function publish(time: string, version: number, source = bound) {
     type: "note", style: { type }, label: { markdown: title }, content: { markdown: text },
     properties: { privateNote: "not a page field" },
   })
-  owner.publish({ board_id: boardId, role: "editor", entities: [
+  owner.publish({ board_id: boardId, role: "member", entities: [
     note(applet, "applet", "Applet", source), note(trip, "text", "Start", time),
     note(finish, "text", "Finish", "Park"), note(id(5), "text", "Unbound", "Not part of this page"),
     row(edge, "link", { type: "link", source: trip, target: finish }),
