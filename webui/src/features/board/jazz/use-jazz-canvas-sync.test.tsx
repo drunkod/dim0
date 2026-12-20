@@ -1,4 +1,7 @@
 import { act } from "react"
+import { CanvasProvider } from "@canvas-harness/react"
+import { CommunityPageSurface } from "../community-page/community-page-surface"
+import { useBoardAppStore } from "../harness/store/board-app-store"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { asNodeId, createCanvasStore, type CanvasStore } from "@canvas-harness/core"
@@ -157,6 +160,171 @@ describe("useJazzCanvasSync", () => {
     }
   })
 
+
+  it("publishes the canonical deletion through a 409 and reconnect without discarding the editor draft", async () => {
+    vi.stubEnv("VITE_DIM0_COMMUNITY_PAGE", "1")
+    const id = (n: number) => n.toString(16).padStart(32, "0")
+    const ride = id(1), finish = id(2), applet = id(3), arrow = id(4)
+    function row(id: string, patch: JazzCanvasRecord["payload"] = {}): JazzCanvasRecord {
+      const base = record(3, "10:00")
+      return { ...base, id, kind: patch.type === "link" ? "link" : "node",
+        payload: { ...base.payload, id, ...patch } }
+    }
+    const source = `<Widget data={{ communityPage: { noteIds: ["${ride}", "${finish}"], linkIds: ["${arrow}"] } }}><div /></Widget>`
+    const entities = [
+      row(ride), row(finish, {content: {markdown: "Finish"}}),
+      row(applet, {style: {type: "applet"}, content: {markdown: source}}),
+      row(arrow, {type: "link", source: ride, target: finish,
+        style: {type: "arrow", pathStyle: "bezier", sourceArrowhead: "none", targetArrowhead: "arrow-filled", strokeColor: "#111", strokeWidth: 2},
+        properties: {edgeControlPoint: {type: "position"}}}),
+    ]
+    const before = {...snapshot(), entities}
+    const after = {...before, entities: entities.filter(entity => entity.id !== ride && entity.id !== arrow)}
+    const scope = { accountId: ACCOUNT_ID, subjectId: identity.id, boardId: BOARD_ID }
+    const outbox = new JazzNoteOutbox(engine)
+    const draft = "unsaved editor text"
+    const Probe = () => {
+      useJazzCanvasSync(store, BOARD_ID, true, null, {
+        onRole: () => {}, onReady: () => {callbacks.ready++},
+        onError: message => callbacks.errors.push(message), onAccessRemoved: () => {},
+      })
+      return <CanvasProvider store={store}>
+        <CommunityPageSurface density="full"/>
+        <CommunityPageSurface density="preview" appletId={applet}/>
+      </CanvasProvider>
+    }
+    useBoardAppStore.getState().setBoardScope({boardId: BOARD_ID, rootId: null})
+    try {
+      vi.mocked(loadJazzCanvas).mockResolvedValue(before)
+      let rejectPatch!: (error: Error) => void
+      vi.mocked(patchJazzCanvasMarkdown).mockImplementationOnce(() => new Promise((_res, reject) => {rejectPatch = reject}))
+      await act(async () => {root.render(<Probe/>)})
+      await waitForReady()
+      const cells = () => [...container.querySelectorAll(`[data-entity-id="${ride}"] article p`)].map(node => node.textContent)
+      expect(cells()).toEqual(["10:00", "10:00"])
+      act(() => store.updateNode(asNodeId(ride), { content: draft }))
+      await vi.waitFor(() => expect(rejectPatch).toBeTypeOf("function"))
+      const signal = () => vi.mocked(subscribeJazzCanvas).mock.calls[0][1](before)
+
+      // An SSE invalidation while our PATCH is *still in flight* fetches another
+      // editor's saved time. The editor's recoverable local scene stays untouched.
+      const newer = {...before, entities: entities.map(entity => entity.id !== ride ? entity : {
+        ...entity, version: 4, payload: {...entity.payload, content: {markdown: "10:30"}},
+      })}
+      vi.mocked(loadJazzCanvas).mockResolvedValue(newer)
+      await act(async () => {signal()})
+      expect(cells()).toEqual(["10:30", "10:30"])
+      expect(store.getNode(asNodeId(ride))?.content).toBe(draft)
+
+      await act(async () => {rejectPatch(new JazzCanvasApiError(409, "patch"))})
+      await vi.waitFor(() => expect(callbacks.errors.some(message => message.includes("Editing suspended"))).toBe(true))
+      let finishSlow!: (snapshot: JazzCanvasSnapshot) => void
+      vi.mocked(loadJazzCanvas).mockImplementationOnce(() => new Promise(resolve => {finishSlow = resolve}))
+      await act(async () => {signal()})
+      expect(finishSlow).toBeTypeOf("function")
+      // Remote deletion with the conflict still open. Even reconnect can send the
+      // old SSE payload: it is only a signal, never the canonical entity source.
+      vi.mocked(loadJazzCanvas).mockResolvedValue(after)
+      await act(async () => {signal()})
+      expect(cells()).toEqual([])
+      expect(readCommunityPageProjection(store)?.records.map(record => record.id)).not.toContain(ride)
+      await act(async () => {finishSlow(newer); signal()})
+      expect(cells()).toEqual([])
+      expect(store.getNode(asNodeId(ride))?.content).toBe(draft)
+      expect(await outbox.list(scope)).toMatchObject([{entityId: ride, state: "conflict", patch: {content_markdown: draft}}])
+      expect(patchJazzCanvasMarkdown).toHaveBeenCalledTimes(1)
+    } finally {
+      act(() => useBoardAppStore.getState().setBoardScope({}))
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it.each([401, 403])("a read %s clears the projection and a pending old GET cannot restore it", async status => {
+    vi.stubEnv("VITE_DIM0_COMMUNITY_PAGE", "1")
+    try {
+      mount()
+      await waitForReady()
+      const signal = () => vi.mocked(subscribeJazzCanvas).mock.calls[0][1](snapshot())
+      let finishSlow!: (snapshot: JazzCanvasSnapshot) => void
+      vi.mocked(loadJazzCanvas).mockImplementationOnce(() => new Promise(resolve => {finishSlow = resolve}))
+      await act(async () => {signal()})
+      expect(readCommunityPageProjection(store)?.accountId).toBe(ACCOUNT_ID)
+      vi.mocked(loadJazzCanvas).mockRejectedValueOnce(new JazzCanvasApiError(status, "read"))
+      await act(async () => {signal()})
+      expect(readCommunityPageProjection(store)).toBeNull()
+      await act(async () => {finishSlow(snapshot()); signal()})
+      expect(readCommunityPageProjection(store)).toBeNull()
+    } finally {vi.unstubAllEnvs()}
+  })
+
+  it("an empty post-paint journal check does not discard an already-started newer GET", async () => {
+    vi.stubEnv("VITE_DIM0_COMMUNITY_PAGE", "1")
+    try {
+      mount()
+      await waitForReady()
+      const signal = () => vi.mocked(subscribeJazzCanvas).mock.calls[0][1](snapshot())
+      let first!: (snapshot: JazzCanvasSnapshot) => void
+      let second!: (snapshot: JazzCanvasSnapshot) => void
+      vi.mocked(loadJazzCanvas)
+        .mockImplementationOnce(() => new Promise(resolve => {first = resolve}))
+        .mockImplementationOnce(() => new Promise(resolve => {second = resolve}))
+      await act(async () => {signal(); signal()})
+      await act(async () => {first(snapshot(record(4)))})
+      expect(readCommunityPageProjection(store)?.records[0].version).toBe(4)
+      await act(async () => {second({...snapshot(), entities: []})})
+      expect(readCommunityPageProjection(store)?.records).toEqual([])
+      expect(store.getAllNodes()).toHaveLength(0)
+    } finally {vi.unstubAllEnvs()}
+  })
+
+  it("accepts checked records before a dirty scene flush without publishing malformed rows", async () => {
+    vi.stubEnv("VITE_DIM0_COMMUNITY_PAGE", "1")
+    vi.useFakeTimers()
+    try {
+      mount()
+      await act(async () => {await vi.advanceTimersByTimeAsync(0)})
+      expect(callbacks.ready).toBe(1)
+      act(() => store.updateNode(asNodeId(NOTE_ID), { x: 40 }))
+      const signal = () => vi.mocked(subscribeJazzCanvas).mock.calls[0][1](snapshot())
+      const invalid = record(5)
+      invalid.payload.graphUid = "foreign"
+      vi.mocked(loadJazzCanvas).mockResolvedValueOnce(snapshot(invalid))
+      await act(async () => {signal()})
+      expect(readCommunityPageProjection(store)?.records[0].version).toBe(3)
+      expect(callbacks.errors.at(-1)).toMatch(/scope mismatch/)
+      vi.mocked(loadJazzCanvas).mockResolvedValueOnce(snapshot(record(4, "peer edit")))
+      await act(async () => {signal()})
+      expect(readCommunityPageProjection(store)?.records[0].version).toBe(4)
+      expect(store.getNode(asNodeId(NOTE_ID))?.x).toBe(40)
+      expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+    } finally {vi.unstubAllEnvs()}
+  })
+
+  it("switching layers drops the old view immediately; late replies belong to the old lease", async () => {
+    vi.stubEnv("VITE_DIM0_COMMUNITY_PAGE", "1")
+    const Probe = ({layer}: {layer: string | null}) => {
+      useJazzCanvasSync(store, BOARD_ID, true, layer, {
+        onRole: () => {}, onReady: () => { callbacks.ready++ }, onError: () => {}, onAccessRemoved: () => {},
+      })
+      return null
+    }
+    try {
+      await act(async () => {root.render(<Probe layer={null}/>)})
+      await waitForReady()
+      expect(readCommunityPageProjection(store)?.records).toHaveLength(1)
+      let finishOld!: (snapshot: JazzCanvasSnapshot) => void
+      let finishNew!: (snapshot: JazzCanvasSnapshot) => void
+      vi.mocked(loadJazzCanvas).mockImplementationOnce(() => new Promise(resolve => {finishOld = resolve}))
+      await act(async () => {vi.mocked(subscribeJazzCanvas).mock.calls[0][1](snapshot())})
+      vi.mocked(loadJazzCanvas).mockImplementationOnce(() => new Promise(resolve => {finishNew = resolve}))
+      await act(async () => {root.render(<Probe layer="new-layer"/>)})
+      expect(readCommunityPageProjection(store)).toBeNull()
+      await act(async () => {finishOld(snapshot())})
+      expect(readCommunityPageProjection(store)).toBeNull()
+      await act(async () => {finishNew(snapshot())})
+      expect(readCommunityPageProjection(store)).toMatchObject({rootId: "new-layer", accountId: ACCOUNT_ID, records: []})
+    } finally {vi.unstubAllEnvs()}
+  })
 
   it("drains an exact title receipt and refreshes the canonical live note without generic mutation",async()=>{
     const queue=new JazzNoteOutbox(engine),scope={subjectId:identity.id,accountId:ACCOUNT_ID,boardId:BOARD_ID}

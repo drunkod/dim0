@@ -127,7 +127,7 @@ export function useJazzCanvasSync(
     let acceptedRead = 0
     let projectionDeniedThrough = 0
     let writeEpoch = 0
-    let appliedGenerationRevision = -1
+    let acceptedGenerationRevision = -1
     const inFlight = new Set<number>()
     let lastReadError = ""
     const dirty = new Set<string>()
@@ -209,15 +209,11 @@ export function useJazzCanvasSync(
       return true
     }
 
-    /** Paint a Jazz snapshot overlaid with this account's recoverable local drafts. */
-    const applySnapshot = async (snapshot: JazzCanvasSnapshot, projectionAccountId: () => string | undefined, stale: () => boolean, accept: () => void): Promise<boolean> => {
+    /** Paint the editor only; its local recovery journal must never feed a participant view. */
+    const applySnapshot = async (snapshot: JazzCanvasSnapshot, stale: () => boolean): Promise<boolean> => {
       if (stale() || busy || dirty.size > 0 || blocked) return false
       const drafts = snapshot.public_read===true?[]:await pendingJournal()
       if (stale() || busy || dirty.size > 0 || blocked) return false
-      // Record ordering synchronously after the journal read and before painting.
-      const accountId = projectionAccountId()
-      if (lease && accountId) lease.publish(snapshot, accountId)
-      accept()
       const generating = snapshot.generation?.active === true
       if (generating) setGenerationActive(store, true)
       const hasConflict = drafts.some((row) => row.state === "conflict")
@@ -289,7 +285,6 @@ export function useJazzCanvasSync(
     const flush = async (): Promise<void> => {
       if (disposed || accessClosed || !hydrated || busy || blocked || publicRead || replayDeferred) return
       busy = true
-      writeEpoch++
       let attempted = false
       try {
         const queued = await pendingJournal()
@@ -316,6 +311,9 @@ export function useJazzCanvasSync(
           }
         }
         if (queued.length === 0 && dirty.size === 0) return
+        // Every canvas refresh checks the journal. An empty check is not a
+        // write and must not invalidate a newer in-flight canonical read.
+        writeEpoch++
         if (queued.length > 0) {
           const identity = await currentJazzIdentity()
           if (!identity || identity.accountId !== scope.accountId || ((hasTitle||queued.some(isReviewedDraft)) && identity.id !== scope.subjectId)) {
@@ -435,7 +433,10 @@ export function useJazzCanvasSync(
         }
       } finally {
         busy = false
-        if (attempted && !replayDeferred && !disposed && !blocked && !accessClosed && dirty.size === 0) {
+        // An in-flight canonical read may have observed state before this write completed.
+        if (attempted) writeEpoch++
+        if (attempted && !replayDeferred && !disposed && !accessClosed &&
+            ((!blocked && dirty.size === 0) || (blocked && lease))) {
           // Read-after-write avoids regressing on an SSE snapshot captured
           // before this client finished its serial transaction(s).
           try {
@@ -503,12 +504,12 @@ export function useJazzCanvasSync(
     // canvas entirely. Polling is a bounded fallback for edge proxies that
     // buffer event streams (the server still uses native Jazz Db.subscribe).
     async function refresh(reason: "normal" | "poll" | "after-write" | "access-check" = "normal"): Promise<void> {
-      if (!boardId || disposed || accessClosed || !currentScope() || (busy && reason !== "access-check") ||
+      if (!boardId || disposed || accessClosed || !currentScope() || (busy && !lease && reason !== "access-check") ||
           ((reason === "normal" || reason === "poll") && inFlight.size >= 2)) return
       const sequence = ++readSequence
       const epoch = writeEpoch
       inFlight.add(sequence)
-      const stale = () => disposed || accessClosed || !currentScope() || epoch !== writeEpoch || sequence <= acceptedRead
+      const stale = () => disposed || accessClosed || !currentScope() || epoch !== writeEpoch || sequence < acceptedRead
       try {
         // Even when a conflict leaves a local draft blocked, continue checking
         // the canonical READ grant. Never paint a remote snapshot over a dirty
@@ -521,20 +522,20 @@ export function useJazzCanvasSync(
         if (stale()) return
         if (snapshot.board_id !== boardId) throw new Error("Jazz snapshot board mismatch")
         const revision = snapshot.generation?.revision ?? -1
-        if (revision < appliedGenerationRevision) return
+        if (revision < acceptedGenerationRevision || sequence <= projectionDeniedThrough) return
+        // This is the account-bound, complete REST read (SSE is only an invalidation).
+        // Publish canonical records independently of whether it is safe to paint the
+        // editor. In particular a 409 freezes its draft, not the participant's view.
+        if (lease && accountId) lease.publish(snapshot, accountId)
+        acceptedRead = sequence
+        acceptedGenerationRevision = revision
         const resumeReplay = replayDeferred && reason === "poll" && !blocked &&
           snapshot.public_read !== true && (snapshot.role === "owner" || snapshot.role === "member")
         callbacksRef.current.onConnection?.(replayDeferred ? "reconnecting" : "live")
-        const canPaint = !blocked && dirty.size === 0 && reason !== "access-check"
-        if (canPaint) {
-          if (!await applySnapshot(snapshot, () => sequence > projectionDeniedThrough ? accountId : undefined, () => stale() || revision < appliedGenerationRevision, () => {
-            appliedGenerationRevision = revision
-            acceptedRead = sequence
-          })) return
-          if (disposed || accessClosed || epoch !== writeEpoch || sequence !== acceptedRead) return
-        } else {
-          acceptedRead = sequence
-        }
+        const canPaint = !busy && !blocked && dirty.size === 0 && reason !== "access-check"
+        const superseded = () => stale() || sequence <= projectionDeniedThrough
+        if (canPaint && !await applySnapshot(snapshot, superseded)) return
+        if (superseded()) return
         lastReadError = ""
         // A separate dirty edit prevents repainting, not replay. The normal
         // flush drains the journal before persisting any such canvas edit.
@@ -657,6 +658,7 @@ export function useJazzCanvasSync(
       } finally {
         if (acquired) {
           busy = false
+          writeEpoch++
           appliedSignature = null
           if (!disposed && !accessClosed) void refresh("after-write")
         }
