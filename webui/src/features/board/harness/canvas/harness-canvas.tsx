@@ -12,7 +12,8 @@ import { hitTestAny, viewportWorldRect, type CanvasStore, type NodeId, type Rend
 import { createDefaultNote } from "@/features/board/types/note"
 import { noteToNode } from "../convert/note-to-node"
 import { applyStyleMemory } from "./use-create-handlers"
-import { createHarnessTextareaEditor } from "./text-editor-adapter"
+import { createPageViewTransition, PageViewTransitionContext, usePageViewTransition } from "./page-view-transition"
+import { createHarnessTextareaEditor, createPageTransitionEditor } from "./text-editor-adapter"
 import { setAgentBridge } from "../agent/agent-bridge"
 import { applyLinkOutput, applyNoteOutput } from "../agent/apply-tool-output"
 import { useHarnessApplyMindMap } from "../agent/use-harness-apply-mindmap"
@@ -127,7 +128,7 @@ const MAX_VIEWPORT_CAPTURE_DIM = 1568
 const VIEWPORT_CAPTURE_MARGIN = 0.12
 
 
-export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoardBlocked }: { local?: boolean; onLocalBoardChecked?: () => void; onLocalBoardBlocked?: (message: string) => void } = {}) {
+export function HarnessCanvas({ local = false, onCanvasRoute = false, onLocalBoardChecked, onLocalBoardBlocked }: { local?: boolean; onCanvasRoute?: boolean; onLocalBoardChecked?: () => void; onLocalBoardBlocked?: (message: string) => void } = {}) {
   const boardId = useBoardAppStore((s) => s.boardId)
   const rootId = useBoardAppStore((s) => s.rootId)
   const canEdit = useBoardAppStore((s) => s.canEdit)
@@ -148,7 +149,10 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
 
   const tool = useBoardAppStore((s) => s.tool)
   const storedViewMode = useBoardAppStore((s) => s.viewMode)
-  const allowCommunityPage = communityPageEnabled && jazzEnabled && !!boardId
+  const allowCommunityPage = communityPageEnabled && jazzEnabled && onCanvasRoute && !!boardId
+  // A save conflict may suspend edits. Keep the draft for this board/layer; check write access at commit.
+  const transitionScope = allowCommunityPage ? JSON.stringify([boardId, rootId]) : null
+  const transition = useMemo(() => transitionScope === null ? null : createPageViewTransition(), [transitionScope])
   const viewMode = !allowCommunityPage && storedViewMode === "page" ? "board" : storedViewMode
   useEffect(() => {
     const app = useBoardAppStore.getState()
@@ -266,7 +270,6 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
   // dropped by batch-id dedup (local oplog + relay). Must precede persistence
   // + collab so they observe the rewritten id.
   useHistoryBatchIds(store)
-  useBoardKeyboard(store, jazzEnabled ? jazzCreation.canCreateNow : undefined)
   const overview = useViewportPersistence(store, boardId, rootId, ready, wrapRef)
   // Tracks camera-at-rest so heavy node views (e.g. mini-app iframes) can defer
   // mounting until a pan/scroll stops instead of booting for every node crossed.
@@ -278,7 +281,6 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
   // The existing sidebar cache reads IndexedDB, not Jazz. Do not make it
   // claim a Jazz-backed projection until its list provider has migrated.
   useSidebarContentsSync(store, jazzEnabled ? null : boardId)
-  useBlockFolderCopy(store)
   useHarnessApplyMindMap(store, boardId, rootId, ready)
   useHydrateIconNodes(store, boardId, rootId, ready)
   useThemeColorProjection(store, ready)
@@ -389,7 +391,7 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
     setBoardRole(role)
     setCanEdit(role === "owner" || role === "member")
   })
-  useLocalPresence(store, wrapRef, ready)
+  useLocalPresence(store, wrapRef, ready && viewMode !== "page")
   useJazzPresence(store, boardId ?? null, rootId ?? null, jazzEnabled && ready)
 
   const { handleCreateDrag, beginCreateDrag, cancelCreateDrag } = useCreateHandlers(
@@ -694,36 +696,46 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
           }
           onDragOver={viewMode === "page" ? undefined : onDragOver}
           onDrop={viewMode === "page" ? undefined : onDrop}
-          onPointerDownCapture={jazzEnabled ? e => {
+          onPointerDownCapture={jazzEnabled && viewMode !== "page" ? e => {
             if (e.target instanceof Element && e.target.closest("[data-canvas-host]")) beginCreateDrag(e.nativeEvent)
             else cancelCreateDrag()
           } : undefined}
-          onPointerUp={jazzEnabled ? cancelCreateDrag : undefined}
-          onPointerCancelCapture={jazzEnabled ? cancelCreateDrag : undefined}
+          onPointerUp={jazzEnabled && viewMode !== "page" ? cancelCreateDrag : undefined}
+          onPointerCancelCapture={jazzEnabled && viewMode !== "page" ? cancelCreateDrag : undefined}
         >
-          {(!local || localHydratedScope === localScopeKey) && <HarnessCanvasInner
-            overview={overview}
-            theme={theme}
-            tool={effectiveTool}
-            ready={ready}
-            noteCreationAllowed={jazzCreation.allowed}
-            surfaceReady={jazzCreation.surfaceReady}
-            viewMode={viewMode}
-            allowCommunityPage={allowCommunityPage}
-            canCollab={!local}
-            arrowDefaults={arrowDefaults}
-            inkDefaults={inkDefaults}
-            onCreateDrag={handleCreateDrag}
-            onDoubleClick={handleDoubleClick}
-            onRenderer={handleRenderer}
-          />}
+          <PageViewTransitionContext.Provider value={transition}>
+            {(!local || localHydratedScope === localScopeKey) && <HarnessCanvasInner
+              overview={overview}
+              theme={theme}
+              tool={effectiveTool}
+              ready={ready}
+              noteCreationAllowed={jazzCreation.allowed}
+              surfaceReady={jazzCreation.surfaceReady}
+              viewMode={viewMode}
+              allowCommunityPage={allowCommunityPage}
+              canCollab={!local}
+              arrowDefaults={arrowDefaults}
+              inkDefaults={inkDefaults}
+              onCreateDrag={handleCreateDrag}
+              onDoubleClick={handleDoubleClick}
+              onRenderer={handleRenderer}
+            />}
+          </PageViewTransitionContext.Provider>
           {viewMode !== "page" && (!local || localHydratedScope === localScopeKey) && <CanvasContextMenu wrapRef={wrapRef} store={store} rendererRef={rendererRef} />}
+          {viewMode !== "page" && <BoardEditorKeys store={store} canCreateNote={jazzEnabled ? jazzCreation.canCreateNow : undefined} />}
         </div>
       </HarnessWrapRefProvider>
     </CanvasProvider>
   )
 }
 
+
+// Only canvas/editor views own global shortcuts. Do not intercept native copy or undo on the Page.
+function BoardEditorKeys({ store, canCreateNote }: { store: CanvasStore; canCreateNote?: () => boolean }) {
+  useBoardKeyboard(store, canCreateNote)
+  useBlockFolderCopy(store)
+  return null
+}
 
 type InnerProps = {
   overview: ReturnType<typeof useViewportPersistence>
@@ -761,6 +773,8 @@ function HarnessCanvasInner({
   onRenderer,
 }: InnerProps) {
   const { t } = useCopy()
+  const transition = usePageViewTransition()
+  const editorAdapter = useMemo(() => transition ? createPageTransitionEditor(transition, () => useBoardAppStore.getState().canEdit) : createHarnessTextareaEditor, [transition])
   const renderView = useRenderCustomNodeView()
   const nodes = useNodes()
   const selection = useSelection()
@@ -789,7 +803,7 @@ function HarnessCanvasInner({
     return (
       <div className="flex h-full min-h-0 flex-col bg-background">
         <header className="flex shrink-0 items-center gap-3 border-b px-4 py-2">
-          <JazzBoardBreadcrumb className="min-w-0 flex-1" />
+          <JazzBoardBreadcrumb readOnlyTitle className="min-w-0 flex-1 truncate text-base font-semibold" />
           <HarnessChangeView allowCommunityPage={allowCommunityPage} />
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -828,7 +842,7 @@ function HarnessCanvasInner({
             // auto default. Tune 1..2 on-device (1 = smoothest, 2 = crispest).
             maxDpr={isTauri() ? 1.5 : undefined}
             renderCustomNodeView={renderView}
-            editorAdapter={createHarnessTextareaEditor}
+            editorAdapter={editorAdapter}
             arrowDefaults={arrowDefaults}
             inkDefaults={inkDefaults}
             onCreateDrag={onCreateDrag}

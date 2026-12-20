@@ -7,7 +7,8 @@ import { ToolConfirmDialog } from "@/features/agent/components/chat/tool-confirm
 import { JazzBoardAssistant } from "@/features/agent/jazz/jazz-board-assistant"
 import { HarnessCanvas } from "../harness/canvas"
 import { useBrowserAgentActive } from "../harness/canvas/use-sync-engine"
-import { useBoardAppStore } from "../harness/store/board-app-store"
+import { communityPageEnabled } from "../community-page/feature"
+import { isBoardCanvasPath, useBoardAppStore } from "../harness/store/board-app-store"
 import { FloatingAssistant } from "./flow/floating-assistant/floating-assistant"
 import { CopilotSheet } from "./flow/copilot-sheet"
 
@@ -37,6 +38,9 @@ export const BoardView: React.FC = () => {
   const browserAgent = useBrowserAgentActive(boardId, false)
   const jazzMode = import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1"
   const pathname=useRouterState({select:state=>state.location.pathname})
+  const onCanvasRoute = isBoardCanvasPath(pathname, boardId)
+  const pageSelected = useBoardAppStore(s => s.viewMode === "page")
+  const showingPage = jazzMode && communityPageEnabled && onCanvasRoute && pageSelected
   const fullChat=!!(jazzMode&&boardId&&boardChatThreadFromPath(pathname,boardId))
   const syncTranscript = browserAgent && !jazzMode
 
@@ -67,8 +71,8 @@ export const BoardView: React.FC = () => {
   return (
     <div className="absolute inset-0 h-full w-full overflow-hidden">
       <div data-fit-scope="" className="relative h-full w-full bg-background">
-        <div className="absolute inset-0" inert={fullChat||undefined} aria-hidden={fullChat||undefined}><HarnessCanvas /></div>
-        {jazzMode && boardRole && !presentationMode && boardId && <JazzBoardAssistant key={boardId} boardId={boardId} />}
+        <div className="absolute inset-0" inert={fullChat||undefined} aria-hidden={fullChat||undefined}><HarnessCanvas onCanvasRoute={onCanvasRoute} /></div>
+        {!showingPage && jazzMode && boardRole && !presentationMode && boardId && <JazzBoardAssistant key={boardId} boardId={boardId} />}
         {!jazzMode && !chatSheetOpen && !presentationMode && boardId && (
           <FloatingAssistant
             boardId={boardId}
@@ -101,7 +105,7 @@ export const BoardView: React.FC = () => {
             level — like LocalBoardScreen does — so it survives the pill↔drawer
             swap; without it a browser-agent turn would await a confirm that can
             never be answered and hang forever. Only the browser engine gates. */}
-        {(browserAgent || jazzMode) && <ToolConfirmDialog />}
+        {!showingPage && (browserAgent || jazzMode) && <ToolConfirmDialog />}
       </div>
     </div>
   )

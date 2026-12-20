@@ -11,7 +11,7 @@ import { BoardPathTrail, CrumbIcon } from "./board-breadcrumb"
 
 
 /** Native breadcrumb uses the same path renderer, backed by authorized Jazz snapshot metadata. */
-export function JazzBoardBreadcrumb({className}:{className?:string}) {
+export function JazzBoardBreadcrumb({className, readOnlyTitle = false}:{className?:string; readOnlyTitle?:boolean}) {
   const { t } = useCopy()
   const navigate = useNavigate()
   const boardId = useBoardAppStore(s=>s.boardId)
@@ -149,6 +149,7 @@ export function JazzBoardBreadcrumb({className}:{className?:string}) {
       <span className="truncate">{label}</span><PencilEditIcon className="size-3 shrink-0" />
     </button> : <span className="truncate min-w-0 px-1 text-sm font-medium" title={label}>{label}</span>
   if(!boardId || !role)return null
+  if(readOnlyTitle) return <h1 className={className} title={boardName || t("Board")}>{boardName || t("Board")}</h1>
   return <BoardPathTrail className={className} atRoot={atRoot} boardName={boardName}
     ancestors={leaf ? path.slice(0,-1) : folderPath} goRoot={()=>go(null)} onCrumbClick={goSegment}
     showLeaf={true} leafElement={leafElement} />

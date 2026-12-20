@@ -17,7 +17,8 @@ import { useAppStore } from '@/store'
 import { isSignedIn } from '@/lib/auth'
 import { clearTokens } from '@/features/signin/auth-storage'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useBoardAppStore } from '@/features/board/harness/store/board-app-store'
+import { communityPageEnabled } from '@/features/board/community-page/feature'
+import { isBoardCanvasPath, useBoardAppStore } from '@/features/board/harness/store/board-app-store'
 import { useAuth } from '@/features/signin/hooks/auth'
 import { getBillingPublicConfig } from '@/features/user-settings/api/billing'
 import { initConnectionState } from '@/features/connection/connection-state'
@@ -75,27 +76,29 @@ export function RootLayout() {
 function JazzWorkspace({ pathname, desktop }: { pathname: string; desktop: boolean }) {
   const { t } = useCopy()
   const presenting = useBoardAppStore(s=>s.presentationMode)
+  const showingPage = useBoardAppStore(s => communityPageEnabled && s.viewMode === "page" && isBoardCanvasPath(pathname, s.boardId))
+  const hideWorkspaceChrome = presenting || showingPage
   const [open,setOpen] = useState(false)
-  useEffect(() => { if (presenting) setOpen(false) },[presenting])
+  useEffect(() => { if (hideWorkspaceChrome) setOpen(false) },[hideWorkspaceChrome])
   const isBoard = pathname.startsWith("/boards/")
   const isLocalBoard = pathname.startsWith("/local/") && pathname !== "/local/"
   const workspace = <>
-    {!presenting && <JazzWorkspaceSidebar />}
+    {!hideWorkspaceChrome && <JazzWorkspaceSidebar />}
     <SidebarInset className="min-w-0 overflow-hidden">
-      {!desktop && !presenting && !isBoard && <div className="absolute left-3 top-3 z-40 flex items-center gap-2">
+      {!desktop && !hideWorkspaceChrome && !isBoard && <div className="absolute left-3 top-3 z-40 flex items-center gap-2">
         <SidebarTrigger aria-label={t("Toggle Sidebar")} />
-        {!presenting && isLocalBoard && <Link to="/local" className="rounded-md border bg-background/80 px-3 py-2 text-xs font-medium backdrop-blur">← {t("Boards")}</Link>}
+        {!hideWorkspaceChrome && isLocalBoard && <Link to="/local" className="rounded-md border bg-background/80 px-3 py-2 text-xs font-medium backdrop-blur">← {t("Boards")}</Link>}
       </div>}
       <div className="relative min-h-0 flex-1"><Outlet /></div>
     </SidebarInset>
   </>
-  return <SidebarProvider open={!presenting && open} onOpenChange={setOpen} className={desktop ? "h-dvh min-h-0 overflow-hidden flex-col" : "h-dvh min-h-0 overflow-hidden"}>
+  return <SidebarProvider open={!hideWorkspaceChrome && open} onOpenChange={setOpen} keyboardShortcutEnabled={!showingPage} className={desktop ? "h-dvh min-h-0 overflow-hidden flex-col" : "h-dvh min-h-0 overflow-hidden"}>
     {desktop ? <>
       <div data-tauri-drag-region className="z-50 flex h-11 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar px-3 [.tauri-fullscreen_&]:hidden">
-        {!presenting && <><SidebarTrigger aria-label={t("Toggle Sidebar")} /><DesktopBrand /></>}
-        {!presenting && isLocalBoard && <Link to="/local" className="rounded-md border bg-background/80 px-3 py-2 text-xs font-medium backdrop-blur">← {t("Boards")}</Link>}
-        {!presenting && isBoard && <Link to="/boards" className="rounded-md border bg-background/80 px-3 py-2 text-xs font-medium backdrop-blur">← {t("Boards")}</Link>}
-        <div className="ml-auto flex items-center gap-2 self-stretch"><JazzDesktopConnectionIndicator /><WindowControls /></div>
+        {!hideWorkspaceChrome && <><SidebarTrigger aria-label={t("Toggle Sidebar")} /><DesktopBrand /></>}
+        {!hideWorkspaceChrome && isLocalBoard && <Link to="/local" className="rounded-md border bg-background/80 px-3 py-2 text-xs font-medium backdrop-blur">← {t("Boards")}</Link>}
+        {!hideWorkspaceChrome && isBoard && <Link to="/boards" className="rounded-md border bg-background/80 px-3 py-2 text-xs font-medium backdrop-blur">← {t("Boards")}</Link>}
+        <div className="ml-auto flex items-center gap-2 self-stretch">{!showingPage && <JazzDesktopConnectionIndicator />}<WindowControls /></div>
       </div>
       <div className="flex min-h-0 w-full flex-1">{workspace}</div>
     </> : workspace}

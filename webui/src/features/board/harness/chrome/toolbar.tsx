@@ -47,6 +47,7 @@ import {
 import { cn } from "@/lib/utils"
 import { isWebKitWebview } from "@/platform"
 import { useBoardAppStore } from "../store/board-app-store"
+import { usePageViewTransition } from "../canvas/page-view-transition"
 import { HarnessToolbarMore } from "./toolbar-more"
 
 
@@ -249,6 +250,8 @@ function FlaredTray({
 /** The same view switcher is embedded in canvas chrome and the native Page header. */
 export function HarnessChangeView({ allowCommunityPage = false }: { allowCommunityPage?: boolean }) {
   const viewMode = useBoardAppStore((s) => s.viewMode)
+  const context = usePageViewTransition()
+  const transition = allowCommunityPage ? context : null
   const setViewMode = useBoardAppStore((s) => s.setViewMode)
   // Controlled so the trigger can show hover feedback normally and flip to the
   // active style only while its menu is open (uncontrolled gives no open signal
@@ -260,12 +263,20 @@ export function HarnessChangeView({ allowCommunityPage = false }: { allowCommuni
   const activeView = viewOptions.find((v) => v.id === viewMode) ?? VIEW_OPTIONS[0]
   const ActiveViewIcon = activeView.icon
   return (
-    <DropdownMenu open={viewMenuOpen} onOpenChange={setViewMenuOpen}>
+    <DropdownMenu open={viewMenuOpen} onOpenChange={open => {
+      if (open) transition?.beginMenu()
+      setViewMenuOpen(open)
+    }}>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
+              ref={transition?.bindTrigger}
+              aria-keyshortcuts={transition ? "Alt+Shift+V" : undefined}
+              data-page-view-control={transition ? "" : undefined}
+              onPointerDownCapture={e => { if (e.button === 0 && !e.ctrlKey) transition?.beginMenu() }}
+              onKeyDownCapture={e => { if (["Enter", " ", "ArrowDown"].includes(e.key)) transition?.beginMenu() }}
               aria-label="Change view"
               aria-pressed={viewMenuOpen}
               className={viewMenuOpen ? activeClass : inactiveClass}
@@ -280,13 +291,18 @@ export function HarnessChangeView({ allowCommunityPage = false }: { allowCommuni
         </TooltipTrigger>
         <TooltipContent side="bottom" sideOffset={10}>Change view</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="start" side="bottom" sideOffset={8} className="min-w-[160px]">
+      <DropdownMenuContent align="start" side="bottom" sideOffset={8} className="min-w-[160px]"
+        data-page-view-control={transition ? "" : undefined}
+        onCloseAutoFocus={e => { if (transition?.closeMenu()) e.preventDefault() }}>
         {viewOptions.map((option) => {
           const Icon = option.icon
           return (
             <DropdownMenuItem
               key={option.id}
-              onSelect={() => setViewMode(option.id)}
+              onSelect={() => {
+                transition?.selectView(option.id)
+                setViewMode(option.id)
+              }}
               className="gap-2 text-sm"
             >
               <Icon

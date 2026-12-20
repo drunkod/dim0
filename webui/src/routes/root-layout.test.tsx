@@ -1,9 +1,13 @@
+import { cleanup, fireEvent, render } from "@testing-library/react"
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
+import { useBoardAppStore } from '@/features/board/harness/store/board-app-store'
 import { RootLayout } from './root-layout'
 
-const fixture = vi.hoisted(() => ({ pathname: '', desktop: false }))
+const fixture = vi.hoisted(() => ({ pathname: '', desktop: false, pageEnabled: false }))
+vi.mock('@/features/board/community-page/feature', () => ({ get communityPageEnabled() { return fixture.pageEnabled } }))
+vi.mock('@/components/sidebar/jazz-workspace-sidebar', () => ({ JazzWorkspaceSidebar: () => <aside>workspace sidebar</aside> }))
 vi.mock('@tanstack/react-router', async (original) => ({
   ...await original<typeof import('@tanstack/react-router')>(),
   useRouterState: ({ select }: { select: (state: { location: typeof fixture }) => string }) =>
@@ -28,8 +32,12 @@ vi.mock('@/features/desktop/desktop-chrome', () => ({
 }))
 
 afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   fixture.desktop = false
+  fixture.pageEnabled = false
+  useBoardAppStore.getState().setBoardScope({})
 })
 
 it.each(['/signin', '/signup', '/share/join/example', '/boards', '/boards/', '/boards/example', '/boards/example/sheets/1', '/jazz-signin', '/jazz-signin/', '/jazz-invite/example', '/settings', '/settings/', '/settings/billing', '/settings/billing/', '/subscriptions', '/subscriptions/example', '/subscriptions/example/newsfeeds/issue', '/', '/local', '/local/', '/local/example', '/local/example/sheets/1'])(
@@ -81,4 +89,33 @@ it.each([["/boards/example",true],["/boards/example/sheets/1",true],["/boards",t
   vi.stubEnv("VITE_DIM0_JAZZ_CANVAS","1")
   fixture.pathname=pathname
   expect(renderToStaticMarkup(<RootLayout/>)).toContain('data-billing-active="'+String(active)+'"')
+})
+
+it.each([false, true])('hides workspace controls only for Page on the active board (desktop=%s)', desktop => {
+  vi.stubEnv('VITE_DIM0_JAZZ_CANVAS', '1')
+  fixture.desktop = desktop
+  fixture.pageEnabled = true
+  const app = useBoardAppStore.getState()
+  app.setBoardScope({ boardId: 'example' })
+  app.setViewMode('page')
+  fixture.pathname = '/boards/example'
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  const layout = render(<RootLayout />)
+  const page = layout.container.innerHTML
+  expect(page).toContain('board outlet')
+  expect(page).not.toContain('workspace sidebar')
+  expect(page).not.toContain('Toggle Sidebar')
+  expect(page).not.toContain('Jazz connection indicator')
+  expect(fireEvent.keyDown(window, { key: 'b', ctrlKey: true })).toBe(true)
+  if (desktop) expect(page).toContain('window controls')
+  for (const pathname of ['/boards/example/sheets/note', '/boards/example/chats/thread', '/boards/other', '/settings']) {
+    fixture.pathname = pathname
+    layout.rerender(<RootLayout />)
+    expect(layout.container.innerHTML).toContain('workspace sidebar')
+  }
+  fixture.pathname = '/boards/example'
+  fixture.pageEnabled = false
+  layout.rerender(<RootLayout />)
+  expect(layout.container.innerHTML).toContain('workspace sidebar')
+  expect(fireEvent.keyDown(window, { key: 'b', ctrlKey: true })).toBe(false)
 })

@@ -12,6 +12,11 @@ import {
 } from "@/features/board/utils/board-background"
 
 
+/** Page is a view of the board itself; a nested chat/object URL keeps its own surface. */
+export function isBoardCanvasPath(pathname: string, boardId: string | null): boolean {
+  return !!boardId && pathname.replace(/\/$/, "") === "/boards/" + encodeURIComponent(boardId)
+}
+
 export type NodeSurfaceKind = "sheet" | "code-sandbox" | "widget" | "mini-app" | "applet"
 
 
