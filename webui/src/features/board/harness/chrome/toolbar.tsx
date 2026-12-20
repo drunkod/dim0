@@ -7,6 +7,7 @@ import {
   ConnectorPathIcon,
   CursorSelectIcon,
   DiamondShapeIcon,
+  DocumentIcon,
   EraserIcon,
   GraphViewIcon,
   GridViewIcon,
@@ -131,6 +132,9 @@ const VIEW_OPTIONS = [
 ]
 
 
+const PAGE_VIEW_OPTION = { id: "page" as const, label: "Страница", icon: DocumentIcon }
+
+
 const TRAY_H = 46
 const TRAY_R = 13
 
@@ -242,7 +246,64 @@ function FlaredTray({
 }
 
 
-export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreationAllowed = true, runnableFormat }: { local?: boolean; responsiveWeb?: boolean; noteCreationAllowed?: boolean; runnableFormat?: { open: boolean; toggle: () => void } } = {}) {
+/** The same view switcher is embedded in canvas chrome and the native Page header. */
+export function HarnessChangeView({ allowCommunityPage = false }: { allowCommunityPage?: boolean }) {
+  const viewMode = useBoardAppStore((s) => s.viewMode)
+  const setViewMode = useBoardAppStore((s) => s.setViewMode)
+  // Controlled so the trigger can show hover feedback normally and flip to the
+  // active style only while its menu is open (uncontrolled gives no open signal
+  // for styling, and the nested Tooltip/Dropdown triggers both write
+  // `data-state`, so a `data-[state=open]:` variant would be ambiguous).
+  const [viewMenuOpen, setViewMenuOpen] = useState(false)
+
+  const viewOptions = allowCommunityPage ? [...VIEW_OPTIONS, PAGE_VIEW_OPTION] : VIEW_OPTIONS
+  const activeView = viewOptions.find((v) => v.id === viewMode) ?? VIEW_OPTIONS[0]
+  const ActiveViewIcon = activeView.icon
+  return (
+    <DropdownMenu open={viewMenuOpen} onOpenChange={setViewMenuOpen}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label="Change view"
+              aria-pressed={viewMenuOpen}
+              className={viewMenuOpen ? activeClass : inactiveClass}
+            >
+              <ActiveViewIcon className="size-4 shrink-0" weight="fill" />
+              <span className="sr-only text-[10px] md:not-sr-only">
+                {activeView.label}
+              </span>
+              <ChevronDownIcon className="hidden size-3 shrink-0 text-muted-foreground md:block" />
+            </button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" sideOffset={10}>Change view</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="start" side="bottom" sideOffset={8} className="min-w-[160px]">
+        {viewOptions.map((option) => {
+          const Icon = option.icon
+          return (
+            <DropdownMenuItem
+              key={option.id}
+              onSelect={() => setViewMode(option.id)}
+              className="gap-2 text-sm"
+            >
+              <Icon
+                className="size-4 shrink-0"
+                weight={option.id === viewMode ? "fill" : undefined}
+              />
+              <span>{option.label}</span>
+            </DropdownMenuItem>
+          )
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+
+export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreationAllowed = true, runnableFormat, allowCommunityPage = false }: { allowCommunityPage?: boolean; local?: boolean; responsiveWeb?: boolean; noteCreationAllowed?: boolean; runnableFormat?: { open: boolean; toggle: () => void } } = {}) {
   const { t } = useCopy()
   const tool = useBoardAppStore((s) => s.tool)
   const setTool = useBoardAppStore((s) => s.setTool)
@@ -255,12 +316,6 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreat
   const slidesPanelOpen = useBoardAppStore((s) => s.slidesPanelOpen)
   const setSlidesPanelOpen = useBoardAppStore((s) => s.setSlidesPanelOpen)
   const viewMode = useBoardAppStore((s) => s.viewMode)
-  const setViewMode = useBoardAppStore((s) => s.setViewMode)
-  // Controlled so the trigger can show hover feedback normally and flip to the
-  // active style only while its menu is open (uncontrolled gives no open signal
-  // for styling, and the nested Tooltip/Dropdown triggers both write
-  // `data-state`, so a `data-[state=open]:` variant would be ambiguous).
-  const [viewMenuOpen, setViewMenuOpen] = useState(false)
 
   const isBoard = viewMode === "board"
   const isPan = tool === "pan"
@@ -268,8 +323,6 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreat
   const isShape = SHAPE_TOOL_IDS.has(tool)
   const ActiveShape = SHAPE_TOOLS.find((s) => s.id === tool)?.icon ?? ShapesMenuIcon
   const shapeMenuOpen = chromeDialog === "shape-menu"
-  const activeView = VIEW_OPTIONS.find((v) => v.id === viewMode) ?? VIEW_OPTIONS[0]
-  const ActiveViewIcon = activeView.icon
 
   return (
     <FlaredTray
@@ -280,45 +333,7 @@ export function HarnessToolbar({ local = false, responsiveWeb = false, noteCreat
       data-fit-edge="top"
       data-coachmark="toolbar"
     >
-      <DropdownMenu open={viewMenuOpen} onOpenChange={setViewMenuOpen}>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label="Change view"
-                aria-pressed={viewMenuOpen}
-                className={viewMenuOpen ? activeClass : inactiveClass}
-              >
-                <ActiveViewIcon className="size-4 shrink-0" weight="fill" />
-                <span className="sr-only text-[10px] md:not-sr-only">
-                  {activeView.label}
-                </span>
-                <ChevronDownIcon className="hidden size-3 shrink-0 text-muted-foreground md:block" />
-              </button>
-            </DropdownMenuTrigger>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={10}>Change view</TooltipContent>
-        </Tooltip>
-        <DropdownMenuContent align="start" side="bottom" sideOffset={8} className="min-w-[160px]">
-          {VIEW_OPTIONS.map((option) => {
-            const Icon = option.icon
-            return (
-              <DropdownMenuItem
-                key={option.id}
-                onSelect={() => setViewMode(option.id)}
-                className="gap-2 text-sm"
-              >
-                <Icon
-                  className="size-4 shrink-0"
-                  weight={option.id === viewMode ? "fill" : undefined}
-                />
-                <span>{option.label}</span>
-              </DropdownMenuItem>
-            )
-          })}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <HarnessChangeView allowCommunityPage={allowCommunityPage} />
 
       <Separator orientation="vertical" className="hidden md:!h-6 md:block" />
 

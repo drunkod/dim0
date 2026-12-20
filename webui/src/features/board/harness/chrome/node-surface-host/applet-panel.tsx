@@ -12,7 +12,8 @@
 // hydrates from persisted state, so for a `persist` applet it reflects the saved
 // state (modulo the node's ~300ms debounce); for a non-`persist` applet nothing is
 // saved, so the Preview shows the applet's declared defaults, not the live
-// on-canvas state.
+// on-canvas state. Opt-in Community Page applets instead show the shared live
+// renderer and leave their JSX source available in the Source tab.
 
 import { memo, useCallback, useEffect, useState } from "react"
 
@@ -25,6 +26,9 @@ import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CodeArea } from "@/features/board/components/flow/code-area"
 import { AppletRenderer, useAppletInitialState } from "@/features/applet/render"
+import { CommunityPageSurface } from "@/features/board/community-page/community-page-surface"
+import { communityPageEnabled } from "@/features/board/community-page/feature"
+import { isCommunityPageAppletSource } from "@/features/board/community-page/model"
 import { downloadTextFile } from "@/lib/download-file"
 
 import type { NoteNodeData } from "../../convert/note-to-node"
@@ -62,11 +66,12 @@ export const AppletPanel = memo(function AppletPanel({
 
   const [activeTab, setActiveTab] = useState("preview")
 
+  const source = (node?.content ?? "").trim()
+  const liveCommunityPage = communityPageEnabled && isCommunityPageAppletSource(source)
+
   // Hydrate the preview from persisted state; `stateLoaded` gates the render so we
   // don't flash defaults then re-mount (shared with the on-canvas node view).
-  const { initialState, stateLoaded, stateRevision } = useAppletInitialState(nodeId)
-
-  const source = (node?.content ?? "").trim()
+  const { initialState, stateLoaded, stateRevision } = useAppletInitialState(nodeId, !liveCommunityPage)
   const displayTitle = label?.trim() || "Untitled applet"
 
   const handleDownloadSource = useCallback(() => {
@@ -126,7 +131,9 @@ export const AppletPanel = memo(function AppletPanel({
 
         <div className="relative min-h-0 flex-1">
           <div className={activeTab === "preview" ? "flex h-full flex-col overflow-auto scrollbar-thin p-4" : "hidden h-full"}>
-            {source ? (
+            {liveCommunityPage ? (
+              activeTab === "preview" ? <CommunityPageSurface density="full" appletId={nodeId} /> : null
+            ) : source ? (
               stateLoaded ? (
                 // Natural height (not h-full): each applet visual carries a definite height
                 // (chart 220px; graph/map definiteHeight), so letting the content flow lets the

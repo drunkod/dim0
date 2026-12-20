@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { asNodeId, createCanvasStore, type CanvasStore } from "@canvas-harness/core"
 import { InMemoryEngine } from "@/features/board/persist/local/in-memory-engine"
 import { JazzNoteOutbox } from "./jazz-note-outbox"
+import { readCommunityPageProjection } from "../community-page/projection"
 import { useJazzCanvasSync } from "./use-jazz-canvas-sync"
 import { isGenerationActive } from "../harness/canvas/generation-barrier"
 import { JazzCanvasApiError, type JazzCanvasRecord, type JazzCanvasSnapshot } from "./jazz-canvas-api"
@@ -126,6 +127,35 @@ describe("useJazzCanvasSync", () => {
   const waitForReady = async (): Promise<void> => {
     await vi.waitFor(() => expect(callbacks.ready).toBe(1), { timeout: 5000 })
   }
+
+
+  it("projects only the account-bound canonical read, and clears on read-access revocation", async () => {
+    vi.stubEnv("VITE_DIM0_COMMUNITY_PAGE", "1")
+    try {
+      let onStream: (() => void) | undefined
+      vi.mocked(subscribeJazzCanvas).mockImplementation((_boardId, callback) => {
+        onStream = () => callback(snapshot())
+        return () => {}
+      })
+      mount()
+      await waitForReady()
+      expect(loadJazzCanvas).toHaveBeenCalledWith(BOARD_ID, ACCOUNT_ID)
+      expect(readCommunityPageProjection(store)?.records[0].version).toBe(3)
+      let finishSlow: ((value: JazzCanvasSnapshot) => void) | undefined
+      vi.mocked(loadJazzCanvas).mockImplementationOnce(() => new Promise(resolve => { finishSlow = resolve }))
+      await act(async () => { onStream?.() })
+      vi.mocked(loadJazzCanvas).mockResolvedValueOnce(snapshot(record(4, "newer")))
+      await act(async () => { onStream?.() })
+      expect(readCommunityPageProjection(store)?.records[0].version).toBe(4)
+      await act(async () => { finishSlow?.(snapshot(record(2))) })
+      expect(readCommunityPageProjection(store)?.records[0].version).toBe(4)
+      vi.mocked(loadJazzCanvas).mockRejectedValueOnce(new JazzCanvasApiError(403, "read"))
+      await act(async () => { onStream?.() })
+      expect(readCommunityPageProjection(store)).toBeNull()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 
 
   it("drains an exact title receipt and refreshes the canonical live note without generic mutation",async()=>{

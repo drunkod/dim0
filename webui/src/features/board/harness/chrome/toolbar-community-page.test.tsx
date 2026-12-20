@@ -1,0 +1,68 @@
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { createCanvasStore } from "@canvas-harness/core"
+import { useBoardKeyboard } from "../canvas/use-board-keyboard"
+import { useBoardAppStore } from "../store/board-app-store"
+import { HarnessChangeView, HarnessToolbar } from "./toolbar"
+
+vi.mock("./toolbar-more", () => ({ HarnessToolbarMore: () => null }))
+
+beforeEach(() => {
+  useBoardAppStore.getState().setBoardScope({ boardId: "A" })
+  vi.stubGlobal("ResizeObserver", class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  })
+})
+afterEach(() => {
+  cleanup()
+  useBoardAppStore.getState().setBoardScope({})
+  vi.unstubAllGlobals()
+})
+
+function openChangeView() {
+  fireEvent.keyDown(screen.getByRole("button", { name: "Change view" }), { key: "Enter" })
+}
+
+describe("Community Page in the native Change view menu", () => {
+  it("keeps the existing three options by default", async () => {
+    render(<HarnessToolbar />)
+    openChangeView()
+    await screen.findByRole("menuitem", { name: "Board" })
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Board", "Files", "List"])
+  })
+
+  it("leaves Page buttons and native browser shortcuts alone", () => {
+    useBoardAppStore.getState().setViewMode("page")
+    const store = createCanvasStore()
+    const redo = vi.spyOn(store, "redo")
+    renderHook(() => useBoardKeyboard(store))
+    render(<HarnessChangeView allowCommunityPage />)
+    const trigger = screen.getByRole("button", { name: "Change view" })
+    expect(fireEvent.keyDown(trigger, { key: " ", code: "Space" })).toBe(false)
+    expect(screen.getByRole("menu")).toBeTruthy()
+    expect(fireEvent.keyDown(window, { key: "y", ctrlKey: true })).toBe(true)
+    fireEvent.keyDown(window, { key: "p" })
+    expect(redo).not.toHaveBeenCalled()
+    expect(useBoardAppStore.getState().tool).toBe("select")
+  })
+
+  it("opens Page from the toolbar, returns from its same menu, and resets on scope change", async () => {
+    const { rerender } = render(<HarnessToolbar allowCommunityPage />)
+    openChangeView()
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Страница" }))
+    expect(useBoardAppStore.getState().viewMode).toBe("page")
+
+    rerender(<HarnessChangeView allowCommunityPage />)
+    openChangeView()
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Board" }))
+    expect(useBoardAppStore.getState().viewMode).toBe("board")
+
+    openChangeView()
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Страница" }))
+    expect(useBoardAppStore.getState().viewMode).toBe("page")
+    act(() => useBoardAppStore.getState().setBoardScope({ boardId: "B" }))
+    expect(useBoardAppStore.getState().viewMode).toBe("board")
+  })
+})

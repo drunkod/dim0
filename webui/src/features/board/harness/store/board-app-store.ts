@@ -116,7 +116,7 @@ export type BoardAppState = {
    * Canvas; `"files"` and `"list"` are alternate read-mostly views of
    * the document-like nodes on the current scope.
    */
-  viewMode: "board" | "files" | "list"
+  viewMode: "board" | "files" | "list" | "page"
 
   // UI toggles.
   viewSlides: boolean

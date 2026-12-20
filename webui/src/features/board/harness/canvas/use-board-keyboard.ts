@@ -122,7 +122,8 @@ export const decideBoardEscape = (
 export const useBoardKeyboard = (store: CanvasStore, canCreateNote?: () => boolean): void => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (isTypingTarget(e.target)) return
+      // Page owns its controls and must not edit the hidden canvas.
+      if (useBoardAppStore.getState().viewMode === "page" || isTypingTarget(e.target)) return
 
       // Reserve Space for hold-to-pan: stop a focused button from
       // re-firing its click on each Space press (e.g. the sidebar

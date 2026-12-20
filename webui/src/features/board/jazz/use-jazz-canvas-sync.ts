@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useLayoutEffect, useRef } from "react"
+import { bindCommunityPageProjection } from "../community-page/projection"
 import { getLocalStores } from "@/features/local-stores"
 import { jazzBreadcrumbItems, type JazzBreadcrumbItem } from "./jazz-breadcrumb-model"
 import {outsideJazzQuotaCounts,type JazzQuotaCounts} from "@/features/board/lib/jazz-quota-count"
@@ -10,6 +11,7 @@ import { edgeToLink } from "../harness/convert/edge-to-link"
 import { setGenerationActive } from "../harness/canvas/generation-barrier"
 import { applyGraphToStore } from "../harness/persist/snapshot-load"
 import { currentJazzIdentity } from "./jazz-auth-client"
+import { offlineIdentityEvent, offlineIdentityKey, readOfflineIdentity } from "./jazz-offline-identity"
 import { JazzNoteOutbox,strictTextDraft,isReviewedDraft } from "./jazz-note-outbox"
 import { isSheetBodyDraft } from "./jazz-note-outbox"
 import { submitJazzNoteOutboxEntry } from "./jazz-note-outbox-replay"
@@ -76,11 +78,34 @@ export function useJazzCanvasSync(
 ): void {
   const callbacksRef = useRef(callbacks)
   callbacksRef.current = callbacks
+  const projection = useRef<ReturnType<typeof bindCommunityPageProjection> | null>(null)
+  useLayoutEffect(() => {
+    if (import.meta.env.VITE_DIM0_COMMUNITY_PAGE !== "1" || !enabled || !boardId) return
+    const scope = callbacksRef.current
+    const lease = bindCommunityPageProjection(store, { boardId, rootId }, () => scope.isCurrentScope?.() ?? true)
+    projection.current = lease
+    const clearIfAccountChanged = () => {
+      const accountId = lease.boundAccountId()
+      if (accountId && readOfflineIdentity()?.accountId !== accountId) lease.close()
+    }
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === offlineIdentityKey) clearIfAccountChanged()
+    }
+    window.addEventListener(offlineIdentityEvent, clearIfAccountChanged)
+    window.addEventListener("storage", onStorage)
+    return () => {
+      window.removeEventListener(offlineIdentityEvent, clearIfAccountChanged)
+      window.removeEventListener("storage", onStorage)
+      lease.close()
+      if (projection.current === lease) projection.current = null
+    }
+  }, [store, boardId, enabled, rootId])
 
   useEffect(() => {
     if (!enabled || !boardId) return
     // A previous effect must not notify a newly rendered scope via the mutable
     // callbacks ref. Pin lifecycle callbacks and the scope check together.
+    const lease = projection.current
     const scopeCallbacks = callbacksRef.current
     const currentScope = () => scopeCallbacks.isCurrentScope?.() ?? true
     const notifyRole = (role: BoardRole) => {
@@ -100,6 +125,7 @@ export function useJazzCanvasSync(
     let appliedSignature: string | null = null
     let readSequence = 0
     let acceptedRead = 0
+    let projectionDeniedThrough = 0
     let writeEpoch = 0
     let appliedGenerationRevision = -1
     const inFlight = new Set<number>()
@@ -165,6 +191,7 @@ export function useJazzCanvasSync(
           (error.status !== 401 && error.status !== 403)) return false
       if (disposed || accessClosed || !currentScope()) return true
       accessClosed = true
+      lease?.clear()
       blocked = true
       if (debounce) clearTimeout(debounce)
       dirty.clear()
@@ -183,11 +210,13 @@ export function useJazzCanvasSync(
     }
 
     /** Paint a Jazz snapshot overlaid with this account's recoverable local drafts. */
-    const applySnapshot = async (snapshot: JazzCanvasSnapshot, stale: () => boolean, accept: () => void): Promise<boolean> => {
+    const applySnapshot = async (snapshot: JazzCanvasSnapshot, projectionAccountId: () => string | undefined, stale: () => boolean, accept: () => void): Promise<boolean> => {
       if (stale() || busy || dirty.size > 0 || blocked) return false
       const drafts = snapshot.public_read===true?[]:await pendingJournal()
       if (stale() || busy || dirty.size > 0 || blocked) return false
       // Record ordering synchronously after the journal read and before painting.
+      const accountId = projectionAccountId()
+      if (lease && accountId) lease.publish(snapshot, accountId)
       accept()
       const generating = snapshot.generation?.active === true
       if (generating) setGenerationActive(store, true)
@@ -484,7 +513,11 @@ export function useJazzCanvasSync(
         // Even when a conflict leaves a local draft blocked, continue checking
         // the canonical READ grant. Never paint a remote snapshot over a dirty
         // or conflicted draft, but do evict the board when access is withdrawn.
-        const snapshot = await loadJazzCanvas(boardId)
+        const accountId = lease ? await getOutbox().then(({ scope }) => scope.accountId, () => undefined) : undefined
+        if (stale()) return
+        if (accountId) lease?.bindAccountId(accountId)
+        else lease?.clear()
+        const snapshot = accountId ? await loadJazzCanvas(boardId, accountId) : await loadJazzCanvas(boardId)
         if (stale()) return
         if (snapshot.board_id !== boardId) throw new Error("Jazz snapshot board mismatch")
         const revision = snapshot.generation?.revision ?? -1
@@ -494,7 +527,7 @@ export function useJazzCanvasSync(
         callbacksRef.current.onConnection?.(replayDeferred ? "reconnecting" : "live")
         const canPaint = !blocked && dirty.size === 0 && reason !== "access-check"
         if (canPaint) {
-          if (!await applySnapshot(snapshot, () => stale() || revision < appliedGenerationRevision, () => {
+          if (!await applySnapshot(snapshot, () => sequence > projectionDeniedThrough ? accountId : undefined, () => stale() || revision < appliedGenerationRevision, () => {
             appliedGenerationRevision = revision
             acceptedRead = sequence
           })) return
@@ -508,6 +541,14 @@ export function useJazzCanvasSync(
         if (resumeReplay) replayDeferred = false
         if (canPaint || resumeReplay) void flush()
       } catch (error) {
+        // A superseded board read cannot repaint, but an authorization denial
+        // in this still-mounted account scope must never leave the applet's
+        // last projection visible. Only an accepted authorized read restores it.
+        if (!disposed && !accessClosed && currentScope() && error instanceof JazzCanvasApiError &&
+            (error.status === 401 || error.status === 403)) {
+          projectionDeniedThrough = readSequence
+          lease?.clear()
+        }
         if (stale()) return
         if (closeRevokedBoard(error)) return
         if (reason === "access-check") return

@@ -17,6 +17,9 @@ import { type NodeId } from "@canvas-harness/core"
 import { useCanvasStore, useNode, useSelection } from "@canvas-harness/react"
 
 import { AppletRenderer, deleteAppletState, useAppletInitialState } from "@/features/applet/render"
+import { CommunityPageSurface } from "@/features/board/community-page/community-page-surface"
+import { communityPageEnabled } from "@/features/board/community-page/feature"
+import { isCommunityPageAppletSource } from "@/features/board/community-page/model"
 import { removeNodeSubtree } from "@/features/board/harness/graph/subtree"
 import { cn } from "@/lib/utils"
 
@@ -98,6 +101,7 @@ export function AppletNodeView({ id }: AppletViewProps) {
   const isSelected = selection.includes(id)
   const noteId = id as unknown as string
   const source = node?.content ?? ""
+  const liveCommunityPage = useMemo(() => communityPageEnabled && isCommunityPageAppletSource(source), [source])
 
   const wrapRef = useRef<HTMLDivElement>(null) // outer box → drives in-view / retention
   const bodyRef = useRef<HTMLDivElement>(null) // interactive body → stops canvas gesture capture
@@ -118,16 +122,16 @@ export function AppletNodeView({ id }: AppletViewProps) {
 
   // Hydrate persisted state before mounting the renderer, so the applet inits with
   // saved state instead of flashing defaults then re-mounting (shared with the
-  // inspect surface).
+  // inspect surface). The opt-in live page never reads or writes Applet state.
   const { initialState, stateLoaded, stateRevision, persistState, hasConflict,
     refreshSharedState, saveStatus, retrySave, copyLocalDraft,
-    conflictingSharedValue } = useAppletInitialState(noteId, shouldMount || isSelected)
+    conflictingSharedValue } = useAppletInitialState(noteId, !liveCommunityPage && (shouldMount || isSelected))
 
   // Persistence and remote revision checks are coordinated in one hook.
   // A stale writer gets an explicit conflict instead of overwriting a peer.
 
   // Live iff mounted-by-the-pool (or selected) and ready to render.
-  const live = (shouldMount || isSelected) && !!source && stateLoaded
+  const live = (shouldMount || isSelected) && !!source && (liveCommunityPage || stateLoaded)
 
   // Memoize the renderer element (stable across re-renders driven by isInView/isSelected,
   // e.g. a pan settle or a select) so React skips re-reconciling the interpreted subtree —
@@ -162,18 +166,22 @@ export function AppletNodeView({ id }: AppletViewProps) {
             isSelected ? "pointer-events-auto" : "pointer-events-none",
           )}
         >
-          {hasConflict && (
+          {!liveCommunityPage && hasConflict && (
             <AppletConflictNotice
               shared={conflictingSharedValue}
               onCopy={() => { void copyLocalDraft() }}
               onRefresh={() => { void refreshSharedState() }}
             />
           )}
-          {!hasConflict && saveStatus !== "idle" && (
+          {!liveCommunityPage && !hasConflict && saveStatus !== "idle" && (
             <AppletSaveNotice status={saveStatus} onRetry={() => { void retrySave() }} />
           )}
           {live ? (
-            appletEl
+            liveCommunityPage ? (
+              <div className="applet-root h-full w-full">
+                <CommunityPageSurface density="preview" appletId={noteId} />
+              </div>
+            ) : appletEl
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center text-sm text-muted-foreground">
               <ChartLineIcon className="size-5 shrink-0" />

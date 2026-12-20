@@ -1,3 +1,6 @@
+import { communityPageEnabled } from "@/features/board/community-page/feature"
+import { CommunityPageSurface } from "@/features/board/community-page/community-page-surface"
+import { HarnessChangeView } from "../chrome/toolbar"
 import { useCopy } from "@/i18n"
 import { JazzLogoutButton } from "@/features/signin/components/jazz-logout-button"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
@@ -65,7 +68,7 @@ import { BoardKindBadge } from "@/features/board/components/board-kind-badge"
 import { BoardBreadcrumb } from "@/features/board/components/breadcrumb/board-breadcrumb"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { JazzBoardBreadcrumb } from "@/features/board/components/breadcrumb/jazz-board-breadcrumb"
-import { useBoardAppStore } from "../store/board-app-store"
+import { useBoardAppStore, type BoardAppState } from "../store/board-app-store"
 import { createBoardStore } from "../store/create-board-store"
 import { adaptEdgeColors, adaptNodeColors, applyColorsToEdgeStyle } from "../theme/color-adapter"
 import { getBoardThemeMode } from "../theme/theme-mode-ref"
@@ -144,7 +147,13 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
   const jazzEnabled = !local && import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1"
 
   const tool = useBoardAppStore((s) => s.tool)
-  const viewMode = useBoardAppStore((s) => s.viewMode)
+  const storedViewMode = useBoardAppStore((s) => s.viewMode)
+  const allowCommunityPage = communityPageEnabled && jazzEnabled && !!boardId
+  const viewMode = !allowCommunityPage && storedViewMode === "page" ? "board" : storedViewMode
+  useEffect(() => {
+    const app = useBoardAppStore.getState()
+    if (!allowCommunityPage && app.viewMode === "page") app.setViewMode("board")
+  }, [allowCommunityPage, storedViewMode])
   const inkColor = useBoardAppStore((s) => s.inkColor)
   const inkSize = useBoardAppStore((s) => s.inkSize)
   const theme = useBoardTheme()
@@ -679,12 +688,12 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
           // intentionally broader than the lib's `useIsPenActive()` (which
           // tracks stylus presence, a different concept).
           className={
-            (tool === "ink" || tool === "eraser"
+            (viewMode !== "page" && (tool === "ink" || tool === "eraser")
               ? "absolute inset-0 select-none [-webkit-touch-callout:none]"
               : "absolute inset-0") + (jazzEnabled && !isTauri() ? " isolate" : "")
           }
-          onDragOver={onDragOver}
-          onDrop={onDrop}
+          onDragOver={viewMode === "page" ? undefined : onDragOver}
+          onDrop={viewMode === "page" ? undefined : onDrop}
           onPointerDownCapture={jazzEnabled ? e => {
             if (e.target instanceof Element && e.target.closest("[data-canvas-host]")) beginCreateDrag(e.nativeEvent)
             else cancelCreateDrag()
@@ -700,6 +709,7 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
             noteCreationAllowed={jazzCreation.allowed}
             surfaceReady={jazzCreation.surfaceReady}
             viewMode={viewMode}
+            allowCommunityPage={allowCommunityPage}
             canCollab={!local}
             arrowDefaults={arrowDefaults}
             inkDefaults={inkDefaults}
@@ -707,7 +717,7 @@ export function HarnessCanvas({ local = false, onLocalBoardChecked, onLocalBoard
             onDoubleClick={handleDoubleClick}
             onRenderer={handleRenderer}
           />}
-          {(!local || localHydratedScope === localScopeKey) && <CanvasContextMenu wrapRef={wrapRef} store={store} rendererRef={rendererRef} />}
+          {viewMode !== "page" && (!local || localHydratedScope === localScopeKey) && <CanvasContextMenu wrapRef={wrapRef} store={store} rendererRef={rendererRef} />}
         </div>
       </HarnessWrapRefProvider>
     </CanvasProvider>
@@ -722,7 +732,8 @@ type InnerProps = {
   ready: boolean
   noteCreationAllowed: boolean
   surfaceReady: boolean
-  viewMode: "board" | "files" | "list"
+  viewMode: BoardAppState["viewMode"]
+  allowCommunityPage: boolean
   canCollab: boolean
   arrowDefaults: ArrowToolDefaults
   inkDefaults: InkToolDefaults
@@ -741,6 +752,7 @@ function HarnessCanvasInner({
   noteCreationAllowed,
   surfaceReady,
   viewMode,
+  allowCommunityPage,
   canCollab,
   arrowDefaults,
   inkDefaults,
@@ -773,6 +785,19 @@ function HarnessCanvasInner({
   // managed by their own components.
   const presenting = useBoardAppStore((s) => s.presentationMode)
   const jazzWeb = jazzMode && !isTauri()
+  if (viewMode === "page") {
+    return (
+      <div className="flex h-full min-h-0 flex-col bg-background">
+        <header className="flex shrink-0 items-center gap-3 border-b px-4 py-2">
+          <JazzBoardBreadcrumb className="min-w-0 flex-1" />
+          <HarnessChangeView allowCommunityPage={allowCommunityPage} />
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <CommunityPageSurface density="full" />
+        </div>
+      </div>
+    )
+  }
   const boardActions = (
     <>
       {canCollab && <HarnessPeerChip />}
@@ -864,7 +889,7 @@ function HarnessCanvasInner({
               {boardActions}
             </div>
           </div>
-          {!presenting && <HarnessToolbar local={!canCollab} responsiveWeb noteCreationAllowed={noteCreationAllowed} runnableFormat={runnableFormat} />}
+          {!presenting && <HarnessToolbar local={!canCollab} allowCommunityPage={allowCommunityPage} responsiveWeb noteCreationAllowed={noteCreationAllowed} runnableFormat={runnableFormat} />}
         </div>
       ) : !canCollab && !isTauri() ? (
         <div data-fit-edge="top" className="pointer-events-none absolute inset-x-0 top-16 z-40">
@@ -883,7 +908,7 @@ function HarnessCanvasInner({
         </div>
       ) : (
         <>
-          {!presenting && <HarnessToolbar local={!canCollab} noteCreationAllowed={noteCreationAllowed} runnableFormat={runnableFormat} />}
+          {!presenting && <HarnessToolbar local={!canCollab} allowCommunityPage={allowCommunityPage} noteCreationAllowed={noteCreationAllowed} runnableFormat={runnableFormat} />}
           {!presenting && !isTauri() && (
             <BoardBreadcrumb
               local={!canCollab}
