@@ -13,6 +13,7 @@ import {
   type EditorAdapter,
   type EditorAdapterFactory,
 } from "@canvas-harness/core"
+import type { PageViewTransition } from "./page-view-transition"
 
 
 /**
@@ -38,13 +39,20 @@ const isTransparent = (color: string | undefined): boolean => {
 }
 
 
-export const createHarnessTextareaEditor: EditorAdapterFactory = ({
+export const createHarnessTextareaEditor: EditorAdapterFactory = (options) => createEditor(options)
+
+/** Used only by the optional Community Page on a Jazz board. */
+export function createPageTransitionEditor(transition: PageViewTransition, canCommit: () => boolean = () => true): EditorAdapterFactory {
+  return (options) => createEditor(options, transition, canCommit)
+}
+
+function createEditor({
   node,
   container,
   camera,
   onCommit,
   onCancel,
-}): EditorAdapter => {
+}: Parameters<EditorAdapterFactory>[0], transition?: PageViewTransition, canCommit?: () => boolean): EditorAdapter {
   void onCancel
   const style = node.style ?? {}
   const fontSize = style.fontSize ?? "M"
@@ -140,7 +148,11 @@ export const createHarnessTextareaEditor: EditorAdapterFactory = ({
     ta.style.height = `${ta.scrollHeight}px`
   }
 
-  const commitNow = (): void => onCommit(ta.value)
+  const commitNow = (): void => {
+    // A conflict can suspend writes while an already-open draft remains readable.
+    if (!canCommit || canCommit()) onCommit(ta.value)
+  }
+  const editing = transition?.attach({ id: String(node.id), input: ta, commit: commitNow })
 
   const applyTransform = (t: { value: string; selStart: number; selEnd: number }): void => {
     ta.value = t.value
@@ -149,8 +161,18 @@ export const createHarnessTextareaEditor: EditorAdapterFactory = ({
   }
 
   const onInput = (): void => autosize()
-  const onBlur = (): void => commitNow()
+  const onBlur = (event: FocusEvent): void => {
+    if (!editing?.holdBlur(event.relatedTarget)) commitNow()
+  }
   const onKeyDown = (e: KeyboardEvent): void => {
+    // Reach this board's native view switcher without tabbing through unrelated
+    // controls (whose ordinary blur must still save). Enter/Space opens it.
+    if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey &&
+        (e.code === "KeyV" || e.key.toLowerCase() === "v") && transition?.focusTrigger()) {
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
     if (e.key === "Escape") {
       e.preventDefault()
       commitNow()
@@ -207,9 +229,12 @@ export const createHarnessTextareaEditor: EditorAdapterFactory = ({
   ta.addEventListener("keydown", onKeyDown)
   wrap.appendChild(ta)
   container.appendChild(wrap)
+  let alive = true
   requestAnimationFrame(() => {
+    if (!alive || (editing && !editing.mayFocus())) return
     ta.focus()
-    ta.setSelectionRange(ta.value.length, ta.value.length)
+    if (!editing?.restored) ta.setSelectionRange(ta.value.length, ta.value.length)
+    editing?.applied()
     autosize()
   })
 
@@ -221,6 +246,8 @@ export const createHarnessTextareaEditor: EditorAdapterFactory = ({
       autosize()
     },
     destroy: () => {
+      alive = false
+      editing?.detach()
       ta.removeEventListener("input", onInput)
       ta.removeEventListener("blur", onBlur)
       ta.removeEventListener("keydown", onKeyDown)
