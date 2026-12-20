@@ -293,6 +293,10 @@ export function HarnessChangeView({ allowCommunityPage = false }: { allowCommuni
       </Tooltip>
       <DropdownMenuContent align="start" side="bottom" sideOffset={8} className="min-w-[160px]"
         data-page-view-control={transition ? "" : undefined}
+        // The menu owns keys while open; do not forward them to the canvas under it.
+        onKeyDown={e => { if (transition) e.stopPropagation() }}
+        // Radix handles Escape in document capture, before onKeyDown can run.
+        onEscapeKeyDown={e => { if (transition) e.stopPropagation() }}
         onCloseAutoFocus={e => { if (transition?.closeMenu()) e.preventDefault() }}>
         {viewOptions.map((option) => {
           const Icon = option.icon

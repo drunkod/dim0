@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createCanvasStore } from "@canvas-harness/core"
+import { createPageViewTransition, PageViewTransitionContext } from "../canvas/page-view-transition"
 import { useBoardKeyboard } from "../canvas/use-board-keyboard"
 import { useBoardAppStore } from "../store/board-app-store"
 import { HarnessChangeView, HarnessToolbar } from "./toolbar"
@@ -46,6 +47,27 @@ describe("Community Page in the native Change view menu", () => {
     fireEvent.keyDown(window, { key: "p" })
     expect(redo).not.toHaveBeenCalled()
     expect(useBoardAppStore.getState().tool).toBe("select")
+  })
+
+  it.each([true, false])("lets Change view dismiss without leaking menu keys to the canvas (Page enabled=%s)", async enabled => {
+    const transition = createPageViewTransition()
+    render(
+      <PageViewTransitionContext.Provider value={transition}>
+        <HarnessChangeView allowCommunityPage={enabled} />
+      </PageViewTransitionContext.Provider>,
+    )
+    openChangeView()
+    const menu = await screen.findByRole("menu")
+    const canvasListener = vi.fn()
+    window.addEventListener("keydown", canvasListener)
+    try {
+      fireEvent.keyDown(menu, { key: "Backspace" })
+      fireEvent.keyDown(menu, { key: "Escape" })
+      expect(screen.queryByRole("menu")).toBeNull()
+      expect(canvasListener.mock.calls.map(([event]) => event.key)).toEqual(enabled ? [] : ["Backspace", "Escape"])
+    } finally {
+      window.removeEventListener("keydown", canvasListener)
+    }
   })
 
   it("opens Page from the toolbar, returns from its same menu, and resets on scope change", async () => {
