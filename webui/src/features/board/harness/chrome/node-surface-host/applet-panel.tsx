@@ -42,6 +42,22 @@ export interface AppletPanelProps {
 }
 
 
+/** Ordinary inspect previews hydrate their own ephemeral JSX, never the participant projection. */
+function StoredAppletPreview({ nodeId, source }: { nodeId: string; source: string }) {
+  const { initialState, stateLoaded, stateRevision } = useAppletInitialState(nodeId)
+  if (!source) return (
+    <div className="flex h-full w-full items-center justify-center px-6 text-center text-sm text-muted-foreground">
+      Applet source is empty.
+    </div>
+  )
+  if (!stateLoaded) return (
+    <div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">Loading…</div>
+  )
+  // Natural height keeps tall visuals scrollable; interaction is deliberately not persisted here.
+  return <AppletRenderer source={source} initialState={initialState} stateRevision={stateRevision} className="w-full" />
+}
+
+
 /**
  * Read-only inspect surface for an applet: a larger Preview render plus the
  * canonical JSX Source (highlighted, non-editable) and a source download. Opened
@@ -69,9 +85,6 @@ export const AppletPanel = memo(function AppletPanel({
   const source = (node?.content ?? "").trim()
   const liveCommunityPage = communityPageEnabled && isCommunityPageAppletSource(source)
 
-  // Hydrate the preview from persisted state; `stateLoaded` gates the render so we
-  // don't flash defaults then re-mount (shared with the on-canvas node view).
-  const { initialState, stateLoaded, stateRevision } = useAppletInitialState(nodeId, !liveCommunityPage)
   const displayTitle = label?.trim() || "Untitled applet"
 
   const handleDownloadSource = useCallback(() => {
@@ -133,23 +146,7 @@ export const AppletPanel = memo(function AppletPanel({
           <div className={activeTab === "preview" ? "flex h-full flex-col overflow-auto scrollbar-thin p-4" : "hidden h-full"}>
             {liveCommunityPage ? (
               activeTab === "preview" ? <CommunityPageSurface density="full" appletId={nodeId} /> : null
-            ) : source ? (
-              stateLoaded ? (
-                // Natural height (not h-full): each applet visual carries a definite height
-                // (chart 220px; graph/map definiteHeight), so letting the content flow lets the
-                // `overflow-auto` container above scroll. h-full pinned it to the viewport and
-                // the applet-root's `contain: paint` then clipped the overflow, making the bottom
-                // (e.g. the step table) unreachable.
-                <AppletRenderer source={source} initialState={initialState}
-                  stateRevision={stateRevision} className="w-full" />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">Loading…</div>
-              )
-            ) : (
-              <div className="flex h-full w-full items-center justify-center px-6 text-center text-sm text-muted-foreground">
-                Applet source is empty.
-              </div>
-            )}
+            ) : <StoredAppletPreview nodeId={nodeId} source={source} />}
           </div>
 
           <div className={activeTab === "source" ? "flex h-full flex-col bg-background" : "hidden h-full"}>

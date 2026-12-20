@@ -87,6 +87,43 @@ function AppletConflictNotice({ shared, onCopy, onRefresh }: {
 }
 
 
+/** Retained or off-screen applets keep the same cheap placeholder as the ordinary canvas. */
+function AppletPlaceholder({ source }: { source: string }) {
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center text-sm text-muted-foreground">
+      <ChartLineIcon className="size-5 shrink-0" />
+      <span>{source ? "Loading…" : "Applet source will render here"}</span>
+    </div>
+  )
+}
+
+
+/** Only an ordinary applet owns an interpreter and its read/write state lifecycle. */
+function StoredAppletBody({ noteId, source, active }: { noteId: string; source: string; active: boolean }) {
+  const { initialState, stateLoaded, stateRevision, persistState, hasConflict,
+    refreshSharedState, saveStatus, retrySave, copyLocalDraft,
+    conflictingSharedValue } = useAppletInitialState(noteId, active)
+
+  // Keep the interpreted subtree stable across status/selection changes.
+  const applet = useMemo(() => (
+    <AppletRenderer source={source} initialState={initialState}
+      stateRevision={stateRevision} onPersist={persistState} className="h-full w-full" />
+  ), [source, initialState, stateRevision, persistState])
+
+  return (
+    <>
+      {hasConflict ? (
+        <AppletConflictNotice shared={conflictingSharedValue}
+          onCopy={() => { void copyLocalDraft() }} onRefresh={() => { void refreshSharedState() }} />
+      ) : saveStatus !== "idle" && (
+        <AppletSaveNotice status={saveStatus} onRetry={() => { void retrySave() }} />
+      )}
+      {active && source && stateLoaded ? applet : <AppletPlaceholder source={source} />}
+    </>
+  )
+}
+
+
 /**
  * Canvas view for an applet note. Loads persisted state, then renders the applet
  * inline; interaction is enabled only when the node is selected so board gestures
@@ -120,28 +157,6 @@ export function AppletNodeView({ id }: AppletViewProps) {
   // an interacting applet always hydrates immediately regardless of the pool.
   const { shouldMount, isInView } = useAppletMount(noteId, wrapRef)
 
-  // Hydrate persisted state before mounting the renderer, so the applet inits with
-  // saved state instead of flashing defaults then re-mounting (shared with the
-  // inspect surface). The opt-in live page never reads or writes Applet state.
-  const { initialState, stateLoaded, stateRevision, persistState, hasConflict,
-    refreshSharedState, saveStatus, retrySave, copyLocalDraft,
-    conflictingSharedValue } = useAppletInitialState(noteId, !liveCommunityPage && (shouldMount || isSelected))
-
-  // Persistence and remote revision checks are coordinated in one hook.
-  // A stale writer gets an explicit conflict instead of overwriting a peer.
-
-  // Live iff mounted-by-the-pool (or selected) and ready to render.
-  const live = (shouldMount || isSelected) && !!source && (liveCommunityPage || stateLoaded)
-
-  // Memoize the renderer element (stable across re-renders driven by isInView/isSelected,
-  // e.g. a pan settle or a select) so React skips re-reconciling the interpreted subtree —
-  // AppletRenderer isn't memoized and would otherwise re-interpret on every such re-render.
-  const appletEl = useMemo(
-    () => <AppletRenderer source={source} initialState={initialState}
-      stateRevision={stateRevision} onPersist={persistState} className="h-full w-full" />,
-    [source, initialState, stateRevision, persistState],
-  )
-
   if (!node) return null
 
   const data = (node.data ?? {}) as Partial<NoteNodeData>
@@ -166,27 +181,14 @@ export function AppletNodeView({ id }: AppletViewProps) {
             isSelected ? "pointer-events-auto" : "pointer-events-none",
           )}
         >
-          {!liveCommunityPage && hasConflict && (
-            <AppletConflictNotice
-              shared={conflictingSharedValue}
-              onCopy={() => { void copyLocalDraft() }}
-              onRefresh={() => { void refreshSharedState() }}
-            />
-          )}
-          {!liveCommunityPage && !hasConflict && saveStatus !== "idle" && (
-            <AppletSaveNotice status={saveStatus} onRetry={() => { void retrySave() }} />
-          )}
-          {live ? (
-            liveCommunityPage ? (
+          {liveCommunityPage ? (
+            shouldMount || isSelected ? (
               <div className="applet-root h-full w-full">
                 <CommunityPageSurface density="preview" appletId={noteId} />
               </div>
-            ) : appletEl
+            ) : <AppletPlaceholder source={source} />
           ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center text-sm text-muted-foreground">
-              <ChartLineIcon className="size-5 shrink-0" />
-              <span>{source ? "Loading…" : "Applet source will render here"}</span>
-            </div>
+            <StoredAppletBody noteId={noteId} source={source} active={shouldMount || isSelected} />
           )}
         </div>
       </div>
