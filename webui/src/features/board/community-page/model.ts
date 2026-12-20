@@ -6,6 +6,8 @@ import type { CommunityPageProjection } from "./projection"
 const ID = /^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i
 const BLOCK_ID = /^[a-zA-Z0-9_-]{1,64}$/
 const PAGE_NOTE_TYPES = new Set(["rectangle", "text"])
+const STANDALONE_TITLE = "DIM0 Community Page"
+const MAX_DECLARATION_LENGTH = 16_000
 const MAX_CARDS = 12
 
 type Field = "title" | "text"
@@ -17,7 +19,7 @@ type PageSpec = Readonly<{
 }>
 
 export type CommunityPageModel = Readonly<{
-  appletId: string
+  appletId?: string
   blocks: readonly Readonly<{
     blockId: string
     entityId: string
@@ -42,7 +44,7 @@ function markdown(value: unknown): string {
 
 
 function declaredPage(source: string): { value: unknown } | null {
-  if (!source.includes("communityPage") || source.length > 16_000) return null
+  if (!source.includes("communityPage") || source.length > MAX_DECLARATION_LENGTH) return null
   const compiled = compileApplet(source)
   if (!compiled.ok || !compiled.tree.scopes.data || !Object.hasOwn(compiled.tree.scopes.data, "communityPage")) return null
   return { value: compiled.tree.scopes.data.communityPage }
@@ -79,14 +81,17 @@ function parseBlocks(value: unknown): BlockRef[] | null {
 }
 
 
+function parseBlockSpec(config: Record<string, unknown>): PageSpec | null {
+  if (!Object.hasOwn(config, "blocks") || Object.keys(config).length !== 1) return null
+  const blocks = parseBlocks(config.blocks)
+  return blocks ? { blocks } : null
+}
+
+
 function parseSpec(value: unknown): PageSpec | null {
   const config = object(value)
   if (!config) return null
-  if (Object.hasOwn(config, "blocks")) {
-    if (Object.keys(config).length !== 1) return null
-    const blocks = parseBlocks(config.blocks)
-    return blocks ? { blocks } : null
-  }
+  if (Object.hasOwn(config, "blocks")) return parseBlockSpec(config)
 
   // Existing Applets may declare noteIds/linkIds. Keep their strict all-or-nothing chain.
   if (Object.keys(config).length !== 2) return null
@@ -107,6 +112,32 @@ function nodeType(record: JazzCanvasRecord): unknown {
 }
 
 
+function isPageNote(record: JazzCanvasRecord): boolean {
+  const type = nodeType(record)
+  return typeof type === "string" && PAGE_NOTE_TYPES.has(type)
+}
+
+
+function parseStandalone(source: string): PageSpec | null {
+  if (source.length > MAX_DECLARATION_LENGTH) return null
+  try {
+    const config = object(JSON.parse(source))
+    return config ? parseBlockSpec(config) : null
+  } catch {
+    return null
+  }
+}
+
+
+/** Read declarations only from Applet sources already accepted in the same scope. */
+function findAppletDeclarations(records: readonly JazzCanvasRecord[]) {
+  return records.flatMap(record => {
+    const declaration = nodeType(record) === "applet" ? declaredPage(markdown(record.payload.content)) : null
+    return declaration ? [{ id: record.id, value: declaration.value }] : []
+  })
+}
+
+
 /** A read-only view over the latest accepted records, not another entity store. */
 export function projectCommunityPage(
   snapshot: CommunityPageProjection | null,
@@ -120,19 +151,34 @@ export function projectCommunityPage(
   )
   const records = new Map(sourceRecords.map(record => [record.id, record]))
   if (records.size !== sourceRecords.length) return null
-  const declarations = sourceRecords.flatMap(record => {
-    const declaration = nodeType(record) === "applet" ? declaredPage(markdown(record.payload.content)) : null
-    return declaration ? [{ id: record.id, value: declaration.value }] : []
-  })
-  if (declarations.length !== 1 || (previewAppletId !== undefined && declarations[0].id !== previewAppletId)) return null
-  const spec = parseSpec(declarations[0].value)
+  const configurations = sourceRecords.filter(record =>
+    isPageNote(record) && markdown(record.payload.label).trim() === STANDALONE_TITLE)
+  if (configurations.length > 1) return null
+  const configuration = configurations[0]
+
+  // With a standalone composition, the native page does not depend on JSX
+  // discovery at all. Only a host asking for a preview must prove its opt-in.
+  let appletId: string | undefined
+  let spec: PageSpec | null
+  if (configuration) {
+    spec = parseStandalone(markdown(configuration.payload.content))
+    if (previewAppletId !== undefined) {
+      const declarations = findAppletDeclarations(sourceRecords)
+      if (declarations.length !== 1 || declarations[0].id !== previewAppletId ||
+          (declarations[0].value !== true && !parseSpec(declarations[0].value))) return null
+    }
+  } else {
+    const declarations = findAppletDeclarations(sourceRecords)
+    if (declarations.length !== 1 || (previewAppletId !== undefined && declarations[0].id !== previewAppletId)) return null
+    appletId = declarations[0].id
+    spec = parseSpec(declarations[0].value)
+  }
   if (!spec) return null
 
   const blocks: CommunityPageModel["blocks"][number][] = []
   for (const [index, ref] of spec.blocks.entries()) {
     const record = records.get(ref.entityId)
-    const type = record && nodeType(record)
-    if (!record || typeof type !== "string" || !PAGE_NOTE_TYPES.has(type)) {
+    if (!record || record.id === configuration?.id || !isPageNote(record)) {
       if (spec.legacyLinkIds) return null
       continue // Removed or out of scope: omit every reference, without hiding other blocks.
     }
@@ -154,5 +200,5 @@ export function projectCommunityPage(
       ...(next ? { next } : {}),
     })
   }
-  return { appletId: declarations[0].id, blocks }
+  return { ...(appletId !== undefined ? { appletId } : {}), blocks }
 }

@@ -56,6 +56,22 @@ function withConfig(config: unknown, records = board()) {
     { ...record, payload: { ...record.payload, content: { markdown: jsx } } })
 }
 
+const configId = id(10)
+const titleMarker = "DIM0 Community Page"
+const previewSource = "<Widget data={{ communityPage: true }}><div /></Widget>"
+
+function standaloneConfig(recordId = configId, body = JSON.stringify({ blocks: refs })) {
+  return note(recordId, titleMarker, body)
+}
+
+function optInPreview(source = previewSource) {
+  return row(appletId, 1, { type: "note", style: { type: "applet" }, content: { markdown: source } })
+}
+
+function standalone(records = board()) {
+  return [standaloneConfig(), ...records.filter(r => r.kind !== "link" && r.id !== appletId)]
+}
+
 function projection(records = board()): CommunityPageProjection {
   return { boardId, rootId: null, accountId: "viewer", publicRead: false, records }
 }
@@ -125,6 +141,47 @@ describe("explicit community page projection", () => {
     ]) expect(projectCommunityPage(projection(changed))?.blocks.map(b => b.blockId)).toEqual(["route"])
   })
 
+  it("loads a standalone page without Applet records and reuses it for an explicit preview", () => {
+    const records = standalone()
+    const page = projectCommunityPage(projection(records))
+    expect(page?.blocks.map(b => b.blockId)).toEqual(["time", "route", "summary"])
+    expect(page?.appletId).toBeUndefined()
+    expect(projectCommunityPage(projection(records), appletId)).toBeNull()
+    const withApplet = projection([...records, optInPreview()])
+    expect(projectCommunityPage(withApplet)).toEqual(page)
+    expect(projectCommunityPage(withApplet, appletId)).toEqual(page)
+    expect(projectCommunityPage(withApplet, id(7))).toBeNull()
+    expect(projectCommunityPage(projection([...records, optInPreview("<Widget><div /></Widget>")]), appletId)).toBeNull()
+    expect(projectCommunityPage(projection([optInPreview(), ...board().filter(r => r.id !== appletId)]))).toBeNull()
+  })
+
+  it("gives standalone configuration precedence without making native Page depend on JSX", () => {
+    const records = standalone()
+    const page = projectCommunityPage(projection(records))
+    const withLegacy = projection([...records, optInPreview(source)])
+    expect(projectCommunityPage(withLegacy)).toEqual(page)
+    expect(projectCommunityPage(withLegacy, appletId)).toEqual(page)
+    const ambiguousApplets = projection([...withLegacy.records,
+      row(id(11), 1, optInPreview().payload)])
+    expect(projectCommunityPage(ambiguousApplets)).toEqual(page)
+    expect(projectCommunityPage(ambiguousApplets, appletId)).toBeNull()
+  })
+
+  it("ignores markers outside the scope and rejects invalid or duplicate in-scope markers without fallback", () => {
+    const config = standaloneConfig()
+    for (const foreign of [
+      { ...config, boardId: otherBoard },
+      { ...config, payload: { ...config.payload, parentId: id(90) } },
+      { ...config, payload: { ...config.payload, sheetParentId: id(90) } },
+    ]) expect(projectCommunityPage(projection([...board(), foreign]))).toEqual(projectCommunityPage(projection()))
+
+    expect(projectCommunityPage(projection([...board(), standaloneConfig(configId, "not json")]))).toBeNull()
+    expect(projectCommunityPage(projection([...board(), config, standaloneConfig(id(12))]))).toBeNull()
+    const selfSpec = JSON.stringify({ blocks: [...refs, { blockId: "config", entityId: configId, fields: ["text"] }] })
+    const page = projectCommunityPage(projection([...board(), standaloneConfig(configId, selfSpec)]))
+    expect(page?.blocks.map(b => b.blockId)).toEqual(["time", "route", "summary"])
+  })
+
   it("updates every occurrence in both surfaces; deletion clears only those blocks", () => {
     useBoardAppStore.getState().setBoardScope({ boardId })
     const editor = createCanvasStore({})
@@ -132,7 +189,7 @@ describe("explicit community page projection", () => {
     const owners = [editor, participant].map(store =>
       bindCommunityPageProjection(store, { boardId, rootId: null }, () => true))
     function publish(records: JazzCanvasRecord[]) {
-      const entities = withConfig({ blocks: refs }, records)
+      const entities = [...standalone(records), optInPreview()]
       owners[0].publish({ board_id: boardId, role: "owner", entities }, "owner")
       owners[1].publish({ board_id: boardId, role: "viewer", entities }, "viewer")
     }

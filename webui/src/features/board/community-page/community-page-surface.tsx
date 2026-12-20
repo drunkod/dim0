@@ -24,16 +24,17 @@ function useCommunityPageModel(appletId?: string) {
 /** The binding owns subscriptions; the participant renderer only receives selected fields. */
 export function CommunityPageSurface({ density, appletId }: SurfaceProps) {
   const model = useCommunityPageModel(appletId)
-  return <ParticipantPage model={model} density={density} isPreview={appletId !== undefined} />
+  return <ParticipantPage model={model} density={density} previewAppletId={appletId} />
 }
 
 
-function ParticipantPage({ model, density, isPreview }: {
+function ParticipantPage({ model, density, previewAppletId }: {
   model: CommunityPageModel | null
   density: SurfaceProps["density"]
-  isPreview: boolean
+  previewAppletId?: string
 }) {
   const compact = density === "preview"
+  const isPreview = previewAppletId !== undefined
   if (!model) return (
     <div role="status" data-community-page="unavailable" className="p-4 text-sm text-muted-foreground">
       Страница пока недоступна.
@@ -43,7 +44,7 @@ function ParticipantPage({ model, density, isPreview }: {
     <section
       aria-label={isPreview ? "Предпросмотр страницы участника" : "Страница"}
       data-community-page={density}
-      data-applet-id={model.appletId}
+      data-applet-id={previewAppletId ?? model.appletId}
       className={compact ? "h-full overflow-y-auto p-3" : "mx-auto w-full max-w-3xl px-5 py-10 md:px-10"}
     >
       {isPreview && <p className="mb-2 text-xs text-muted-foreground">Предпросмотр участника · выбранные записи</p>}
