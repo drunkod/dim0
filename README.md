@@ -109,6 +109,8 @@ Most AI tools start with a chat box and bolt the rest of the product on around i
 
 The board holds notes, code sandboxes, mini-apps, documents, nested boards, and presentation frames, all sitting next to each other - and your whole team can be on it at once. The agent can see what's there, take multiple steps with tools, and drop its results back onto the same canvas.
 
+[DIM0 community vision (in Russian)](docs/community-vision.md) describes how to build on the same board for different communities.
+
 ## Node types
 
 Everything on the board is a node:

@@ -28,6 +28,18 @@ body:
     validations:
       required: true
   - type: textarea
+    id: community-spec
+    attributes:
+      label: Community feature brief (if applicable)
+      description: Follow the [DIM0 community vision](https://github.com/drunkod/dim0/blob/main/docs/community-vision.md#что-указать-в-тз) when specifying a community feature.
+      placeholder: |
+        Outcome and audience:
+        Existing DIM0 UI, data, and write path to reuse:
+        What changes for each role, and what stays personal or shared:
+        One acceptance scenario with an observable result:
+    validations:
+      required: false
+  - type: textarea
     id: alternatives
     attributes:
       label: Anything you've tried or considered?
