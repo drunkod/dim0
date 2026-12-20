@@ -44,6 +44,18 @@ function board(time = "10:00", version = 1): JazzCanvasRecord[] {
   ]
 }
 
+const refs = [
+  { blockId: "time", entityId: first, fields: ["text"] },
+  { blockId: "route", entityId: middle, fields: ["title"] },
+  { blockId: "summary", entityId: first, fields: ["text", "title"] },
+]
+
+function withConfig(config: unknown, records = board()) {
+  const jsx = "<Widget data={{ communityPage: " + JSON.stringify(config) + " }}><div /></Widget>"
+  return records.filter(record => record.kind !== "link").map(record => record.id !== appletId ? record :
+    { ...record, payload: { ...record.payload, content: { markdown: jsx } } })
+}
+
 function projection(records = board()): CommunityPageProjection {
   return { boardId, rootId: null, accountId: "viewer", publicRead: false, records }
 }
@@ -60,7 +72,7 @@ describe("explicit community page projection", () => {
     expect(isCommunityPageAppletSource('<Widget data={{ value: "communityPage" }}><div /></Widget>')).toBe(false)
     const page = projectCommunityPage(projection())
     expect(page).toEqual(projectCommunityPage(projection(), appletId))
-    expect(page?.steps.map(({ id: stepId, version, next }) => [stepId, version, next?.id])).toEqual([
+    expect(page?.blocks.map(({ entityId, version, next }) => [entityId, version, next?.id])).toEqual([
       [first, 1, arrow1], [middle, 1, arrow2], [last, 1, undefined],
     ])
     expect(JSON.stringify(page)).not.toMatch(/internal|updatedBy|Unbound|Not on/)
@@ -78,17 +90,53 @@ describe("explicit community page projection", () => {
     })]))).toBeNull()
   })
 
-  it("renders two independent view stores live with identical IDs/versions, then clears on scope change", () => {
+  it("projects ordered blocks without arrows and never includes unselected fields", () => {
+    const snapshot = projection(withConfig({ blocks: refs }))
+    const page = projectCommunityPage(snapshot)
+    expect(page).toEqual(projectCommunityPage(snapshot, appletId))
+    expect(page?.blocks).toEqual([
+      { blockId: "time", entityId: first, version: 1, fields: [{ name: "text", value: "10:00" }] },
+      { blockId: "route", entityId: middle, version: 1, fields: [{ name: "title", value: "Route" }] },
+      { blockId: "summary", entityId: first, version: 1, fields: [
+        { name: "text", value: "10:00" }, { name: "title", value: "Start" },
+      ] },
+    ])
+    expect(JSON.stringify(page)).not.toMatch(/Second|Unbound|properties|updatedBy|Third/)
+    expect(projectCommunityPage(snapshot, id(7))).toBeNull()
+  })
+
+  it("rejects ambiguous declarations or fields outside the participant contract", () => {
+    for (const blocks of [
+      [], [refs[0], refs[0]], [{ ...refs[0], fields: [] }], [{ ...refs[0], fields: ["text", "text"] }],
+      [{ ...refs[0], fields: ["properties"] }], [{ ...refs[0], blockId: "" }],
+      [{ ...refs[0], entityId: "not-an-id" }], [{ ...refs[0], title: "Not a binding" }],
+      Array.from({ length: 13 }, (_, i) => ({ ...refs[0], blockId: String(i) })),
+    ]) expect(projectCommunityPage(projection(withConfig({ blocks })))).toBeNull()
+    expect(projectCommunityPage(projection(withConfig({ blocks: refs, noteIds: [first] })))).toBeNull()
+  })
+
+  it("omits all copies of a missing or out-of-scope entity, keeping independent blocks", () => {
+    const records = withConfig({ blocks: refs })
+    for (const changed of [
+      records.filter(r => r.id !== first),
+      records.map(r => r.id === first ? { ...r, payload: { ...r.payload, parentId: id(90) } } : r),
+      records.map(r => r.id === first ? { ...r, boardId: otherBoard } : r),
+      records.map(r => r.id === first ? { ...r, payload: { ...r.payload, style: { type: "file" } } } : r),
+    ]) expect(projectCommunityPage(projection(changed))?.blocks.map(b => b.blockId)).toEqual(["route"])
+  })
+
+  it("updates every occurrence in both surfaces; deletion clears only those blocks", () => {
     useBoardAppStore.getState().setBoardScope({ boardId })
     const editor = createCanvasStore({})
     const participant = createCanvasStore({})
     const owners = [editor, participant].map(store =>
       bindCommunityPageProjection(store, { boardId, rootId: null }, () => true))
-    function publish(time: string, version: number) {
-      owners[0].publish({ board_id: boardId, role: "owner", entities: board(time, version) }, "owner")
-      owners[1].publish({ board_id: boardId, role: "viewer", entities: board(time, version) }, "viewer")
+    function publish(records: JazzCanvasRecord[]) {
+      const entities = withConfig({ blocks: refs }, records)
+      owners[0].publish({ board_id: boardId, role: "owner", entities }, "owner")
+      owners[1].publish({ board_id: boardId, role: "viewer", entities }, "viewer")
     }
-    publish("10:00", 1)
+    publish(board())
     const surface = render(
       <>
         <div data-testid="editor">
@@ -99,17 +147,30 @@ describe("explicit community page projection", () => {
         </div>
       </>,
     )
-    for (const name of ["editor", "participant"]) expect(within(surface.getByTestId(name)).getByText("10:00")).toBeTruthy()
-    act(() => publish("10:30", 2))
-    for (const name of ["editor", "participant"]) {
-      const area = surface.getByTestId(name)
-      const value = within(area).getByText("10:30")
-      expect(value.closest("li")?.getAttribute("data-entity-id")).toBe(first)
-      expect(value.closest("li")?.getAttribute("data-entity-version")).toBe("2")
+    const areas = ["editor", "participant"].map(name => surface.getByTestId(name))
+    for (const area of areas) expect(within(area).getAllByText("10:00")).toHaveLength(2)
+    act(() => publish(board("10:30", 2)))
+    for (const area of areas) {
+      const rows = [...area.querySelectorAll("li")]
+      expect(rows.map(row => row.dataset.blockId)).toEqual(["time", "route", "summary"])
+      for (const row of [rows[0], rows[2]]) {
+        expect(row.dataset.entityId).toBe(first)
+        expect(row.dataset.entityVersion).toBe("2")
+        expect(within(row).getByText("10:30")).toBeTruthy()
+      }
+      expect(within(rows[0]).queryByRole("heading")).toBeNull()
+      expect(within(rows[1]).queryByText("Second")).toBeNull()
       expect(within(area).queryByText("10:00")).toBeNull()
     }
+    act(() => publish(board().filter(r => r.id !== first)))
+    for (const area of areas) {
+      expect([...area.querySelectorAll("li")].map(row => row.dataset.blockId)).toEqual(["route"])
+      expect(within(area).queryByText("10:30")).toBeNull()
+    }
+    act(() => publish(board().filter(r => r.id !== first && r.id !== middle)))
+    for (const area of areas) expect(within(area).getByRole("status").textContent).toBe("Пока нет записей.")
     act(() => useBoardAppStore.getState().setBoardScope({ boardId: otherBoard }))
-    expect(surface.queryAllByText("10:30")).toHaveLength(0)
+    for (const area of areas) expect(within(area).getByRole("status").textContent).toBe("Страница пока недоступна.")
     act(() => owners.forEach(owner => owner.close()))
   })
 })

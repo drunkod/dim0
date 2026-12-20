@@ -4,18 +4,25 @@ import type { CommunityPageProjection } from "./projection"
 
 
 const ID = /^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i
+const BLOCK_ID = /^[a-zA-Z0-9_-]{1,64}$/
 const PAGE_NOTE_TYPES = new Set(["rectangle", "text"])
 const MAX_CARDS = 12
 
-type PageSpec = Readonly<{ noteIds: readonly string[]; linkIds: readonly string[] }>
+type Field = "title" | "text"
+type BlockRef = Readonly<{ blockId: string; entityId: string; fields: readonly Field[] }>
+type PageSpec = Readonly<{
+  blocks: readonly BlockRef[]
+  /** Only the original chain format requires connector validation. */
+  legacyLinkIds?: readonly string[]
+}>
 
 export type CommunityPageModel = Readonly<{
   appletId: string
-  steps: readonly Readonly<{
-    id: string
+  blocks: readonly Readonly<{
+    blockId: string
+    entityId: string
     version: number
-    title: string
-    text: string
+    fields: readonly Readonly<{ name: Field; value: string }>[]
     next?: Readonly<{ id: string; version: number }>
   }>[]
 }>
@@ -48,15 +55,50 @@ export function isCommunityPageAppletSource(source: string): boolean {
 }
 
 
+function isEntityId(value: unknown): value is string {
+  return typeof value === "string" && ID.test(value)
+}
+
+
+function parseBlocks(value: unknown): BlockRef[] | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_CARDS) return null
+  const blocks: BlockRef[] = []
+  const blockIds = new Set<string>()
+  for (const entry of value) {
+    const block = object(entry)
+    if (!block || Object.keys(block).length !== 3) return null
+    const { blockId, entityId, fields } = block
+    if (typeof blockId !== "string" || !BLOCK_ID.test(blockId) || blockIds.has(blockId) ||
+        !isEntityId(entityId) || !Array.isArray(fields) || fields.length < 1 || fields.length > 2 ||
+        !fields.every((field): field is Field => field === "title" || field === "text") ||
+        new Set(fields).size !== fields.length) return null
+    blockIds.add(blockId)
+    blocks.push({ blockId, entityId, fields })
+  }
+  return blocks
+}
+
+
 function parseSpec(value: unknown): PageSpec | null {
   const config = object(value)
-  if (!config || Object.keys(config).length !== 2) return null
+  if (!config) return null
+  if (Object.hasOwn(config, "blocks")) {
+    if (Object.keys(config).length !== 1) return null
+    const blocks = parseBlocks(config.blocks)
+    return blocks ? { blocks } : null
+  }
+
+  // Existing Applets may declare noteIds/linkIds. Keep their strict all-or-nothing chain.
+  if (Object.keys(config).length !== 2) return null
   const { noteIds, linkIds } = config
   const ids = (v: unknown): v is string[] =>
-    Array.isArray(v) && v.every(id => typeof id === "string" && ID.test(id)) && new Set(v).size === v.length
+    Array.isArray(v) && v.every(isEntityId) && new Set(v).size === v.length
   if (!ids(noteIds) || !ids(linkIds) || noteIds.length < 2 || noteIds.length > MAX_CARDS ||
       linkIds.length !== noteIds.length - 1) return null
-  return { noteIds, linkIds }
+  return {
+    blocks: noteIds.map(entityId => ({ blockId: entityId, entityId, fields: ["title", "text"] })),
+    legacyLinkIds: linkIds,
+  }
 }
 
 
@@ -65,7 +107,7 @@ function nodeType(record: JazzCanvasRecord): unknown {
 }
 
 
-/** Build the same bounded participant view for the native page and for its one designated Applet. */
+/** A read-only view over the latest accepted records, not another entity store. */
 export function projectCommunityPage(
   snapshot: CommunityPageProjection | null,
   previewAppletId?: string,
@@ -82,25 +124,35 @@ export function projectCommunityPage(
     const declaration = nodeType(record) === "applet" ? declaredPage(markdown(record.payload.content)) : null
     return declaration ? [{ id: record.id, value: declaration.value }] : []
   })
-  if (declarations.length !== 1 || (previewAppletId && declarations[0].id !== previewAppletId)) return null
+  if (declarations.length !== 1 || (previewAppletId !== undefined && declarations[0].id !== previewAppletId)) return null
   const spec = parseSpec(declarations[0].value)
   if (!spec) return null
 
-  const steps: CommunityPageModel["steps"][number][] = []
-  for (const [index, id] of spec.noteIds.entries()) {
-    const record = records.get(id)
+  const blocks: CommunityPageModel["blocks"][number][] = []
+  for (const [index, ref] of spec.blocks.entries()) {
+    const record = records.get(ref.entityId)
     const type = record && nodeType(record)
-    if (!record || typeof type !== "string" || !PAGE_NOTE_TYPES.has(type)) return null
-    const nextNote = spec.noteIds[index + 1]
-    const connector = nextNote === undefined ? undefined : records.get(spec.linkIds[index])
-    if (nextNote !== undefined && (!connector || connector.kind !== "link" || connector.payload.type !== "link" ||
-        connector.payload.source !== id || connector.payload.target !== nextNote)) return null
-    steps.push({
-      id, version: record.version,
-      title: markdown(record.payload.label).trim().slice(0, 240),
-      text: markdown(record.payload.content).trim().slice(0, 2_000),
-      ...(connector ? { next: { id: connector.id, version: connector.version } } : {}),
+    if (!record || typeof type !== "string" || !PAGE_NOTE_TYPES.has(type)) {
+      if (spec.legacyLinkIds) return null
+      continue // Removed or out of scope: omit every reference, without hiding other blocks.
+    }
+    const nextNote = spec.blocks[index + 1]
+    let next: { id: string; version: number } | undefined
+    if (nextNote && spec.legacyLinkIds) {
+      const link = records.get(spec.legacyLinkIds[index])
+      if (!link || link.kind !== "link" || link.payload.type !== "link" ||
+          link.payload.source !== ref.entityId || link.payload.target !== nextNote.entityId) return null
+      next = { id: link.id, version: link.version }
+    }
+    blocks.push({
+      blockId: ref.blockId, entityId: record.id, version: record.version,
+      fields: ref.fields.map(name => ({
+        name, value: name === "title"
+          ? markdown(record.payload.label).trim().slice(0, 240)
+          : markdown(record.payload.content).trim().slice(0, 2_000),
+      })),
+      ...(next ? { next } : {}),
     })
   }
-  return { appletId: declarations[0].id, steps }
+  return { appletId: declarations[0].id, blocks }
 }

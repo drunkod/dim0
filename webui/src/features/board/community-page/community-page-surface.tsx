@@ -1,8 +1,11 @@
 import { useMemo } from "react"
 import { useCanvasStore } from "@canvas-harness/react"
 import { useBoardAppStore } from "../harness/store/board-app-store"
-import { projectCommunityPage } from "./model"
+import { projectCommunityPage, type CommunityPageModel } from "./model"
 import { useCommunityPageProjection } from "./projection"
+
+
+type SurfaceProps = { density: "preview" | "full"; appletId?: string }
 
 
 /** Read the same accepted projection while the current board and layer still match. */
@@ -18,12 +21,18 @@ function useCommunityPageModel(appletId?: string) {
 }
 
 
-/** One participant renderer; an Applet card only changes the available space. */
-export function CommunityPageSurface({ density, appletId }: {
-  density: "preview" | "full"
-  appletId?: string
-}) {
+/** The binding owns subscriptions; the participant renderer only receives selected fields. */
+export function CommunityPageSurface({ density, appletId }: SurfaceProps) {
   const model = useCommunityPageModel(appletId)
+  return <ParticipantPage model={model} density={density} isPreview={appletId !== undefined} />
+}
+
+
+function ParticipantPage({ model, density, isPreview }: {
+  model: CommunityPageModel | null
+  density: SurfaceProps["density"]
+  isPreview: boolean
+}) {
   const compact = density === "preview"
   if (!model) return (
     <div role="status" data-community-page="unavailable" className="p-4 text-sm text-muted-foreground">
@@ -32,21 +41,23 @@ export function CommunityPageSurface({ density, appletId }: {
   )
   return (
     <section
-      aria-label={appletId ? "Предпросмотр страницы участника" : "Страница"}
+      aria-label={isPreview ? "Предпросмотр страницы участника" : "Страница"}
       data-community-page={density}
       data-applet-id={model.appletId}
       className={compact ? "h-full overflow-y-auto p-3" : "mx-auto w-full max-w-3xl px-5 py-10 md:px-10"}
     >
-      {appletId && <p className="mb-2 text-xs text-muted-foreground">Предпросмотр участника · выбранные записи</p>}
+      {isPreview && <p className="mb-2 text-xs text-muted-foreground">Предпросмотр участника · выбранные записи</p>}
+      {model.blocks.length === 0 && <p role="status" className="text-sm text-muted-foreground">Пока нет записей.</p>}
       <ol className={compact ? "space-y-2" : "space-y-4"}>
-        {model.steps.map((step, index) => (
-          <li key={step.id} data-entity-id={step.id} data-entity-version={step.version}>
+        {model.blocks.map((block, index) => (
+          <li key={block.blockId} data-block-id={block.blockId} data-entity-id={block.entityId} data-entity-version={block.version}>
             <article className={compact ? "rounded-lg border bg-card p-3" : "rounded-xl border bg-card p-5"}>
-              <h2 className={compact ? "text-sm font-semibold" : "text-lg font-semibold"}>{step.title || index + 1}</h2>
-              {step.text && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{step.text}</p>}
+              {block.fields.map(({ name, value }) => name === "title"
+                ? <h2 key={name} className={compact ? "text-sm font-semibold" : "text-lg font-semibold"}>{value || index + 1}</h2>
+                : value && <p key={name} className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{value}</p>)}
             </article>
-            {step.next && (
-              <div aria-hidden="true" data-link-id={step.next.id} data-link-version={step.next.version}
+            {block.next && (
+              <div aria-hidden="true" data-link-id={block.next.id} data-link-version={block.next.version}
                 className="my-1 pl-4 text-sm text-muted-foreground">↓</div>
             )}
           </li>
