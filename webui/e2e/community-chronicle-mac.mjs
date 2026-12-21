@@ -370,6 +370,8 @@ async function exerciseChronicle({A,B,A2,OP,PP}){
    }
    assert.ok(!JSON.stringify(data).includes("ВНЕ_РАМКИ"));
  }
+ const changedAccount=await A.context.request.get(endpoint,{headers:{"X-Expected-Account-Id":B.me.accountId}});
+ assert.equal(changedAccount.status(),403);
  mark("protected chronicle DTO exposes only approved scoped fields and denies an uninvited account");
  const url=origin+"/boards/"+board;
  await Promise.all([OP.goto(url+"?center="+app),PP.goto(url)]);
@@ -402,6 +404,16 @@ async function exerciseChronicle({A,B,A2,OP,PP}){
  await snap(PP,"wave4-chronicle-archived");
  assert.equal(reloads,0);OP.off("domcontentloaded",reload);PP.off("domcontentloaded",reload);
  mark("chronicle changed planned to live to archived in both views without reload or new IDs",{labels:[...seen]});
+ stage="chronicle confirmed deletion";
+ const another=randomUUID();
+ await note(another,"text","Временный номер",content("planned",[]),350,245);
+ for(const [p,m] of [[PP,"full"],[OP,"preview"]])await expect(scope(p,m).locator('[data-entity-id="'+another+'"]')).toHaveCount(1,{timeout:16000});
+ assert.equal((await api(A2,"canvas/delete",{board_id:board,entity_id:another,expected_version:1})).deleted,true);
+ for(const [p,m] of [[PP,"full"],[OP,"preview"]]){
+   await expect(scope(p,m).locator('[data-entity-id="'+another+'"]')).toHaveCount(0,{timeout:16000});
+   await expect(scope(p,m).locator('[data-entity-id="'+event+'"]')).toHaveCount(1);
+ }
+ mark("confirmed deletion clears chronicle Page and Applet while leaving another archived record intact");
  stage="chronicle viewer revocation";
  await api(A,"members/remove",{board_id:board,user_id:B.me.accountId});
  assert.ok([403,404].includes((await projection(B)).status));
