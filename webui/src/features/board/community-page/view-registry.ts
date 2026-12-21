@@ -1,9 +1,11 @@
+import { projectSchedule } from "./schedule"
 import { projectCatalog } from "./catalog"
 import { object, type AllowedField, type ProjectedField, type ViewReadPort } from "../view-data/fields"
 
 export type ViewBlock = Readonly<{
   blockId: string; entityId: string; version: number; fields: readonly ProjectedField[]
   next?: Readonly<{ id: string; version: number }>
+  timing?: Readonly<{ start: string; end?: string; timeZone: string }>
 }>
 type Presentation = Readonly<{ title: string; caption: string; numbered: boolean }>
 type Descriptor = Readonly<{
@@ -82,6 +84,8 @@ const queue: Descriptor = {
 }
 const registry: ReadonlyMap<string, Descriptor> = new Map([["cards", cards], ["performance-queue", queue], ["catalog", {
   presentation: { title: "Каталог сообщества", caption: "Записи из рамки", numbered: false }, project: projectCatalog,
+}], ["schedule", {
+  presentation: { title: "Расписание сообщества", caption: "События с доски", numbered: false }, project: projectSchedule,
 }]])
 export function resolveTemplate(id: unknown): Descriptor | undefined {
   return typeof id === "string" ? registry.get(id) : undefined

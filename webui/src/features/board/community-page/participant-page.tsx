@@ -1,3 +1,4 @@
+import { ScheduleDisplay } from "./schedule-display"
 import type { CommunityPageModel } from "./model"
 import { cardsPresentation, resolveTemplate } from "./view-registry"
 
@@ -37,6 +38,7 @@ export function ParticipantPage({ model, density, previewAppletId }: {
               {style.numbered && <span aria-label={"Номер " + (index + 1)}
                 className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-primary px-2 text-sm font-bold text-primary-foreground">{index + 1}</span>}
               <div className="min-w-0">
+              {block.timing && <ScheduleDisplay timing={block.timing} compact={compact} />}
               {block.fields.map(({ name, value }) => name === "title"
                 ? <h2 key={name} className={compact ? "text-sm font-semibold" : "text-lg font-semibold"}>{value || index + 1}</h2>
                 : value && <p key={name} className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{value}</p>)}

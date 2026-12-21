@@ -25,6 +25,13 @@ describe("portable community templates", () => {
     expect(bindTemplate({ ...doc, acl: "admin" }, { frame: b })).toBeNull()
     expect(exportTemplate({ template: "catalog", frameId: a, token: b })).toBeNull()
   })
+  it("exports the schedule zone as display configuration and rebinds only the frame", () => {
+    const doc = exportTemplate({ template: "schedule", frameId: a, timeZone: "Asia/Yekaterinburg" })
+    expect(doc).toEqual({ version: 1, template: "schedule", slot: "frame", timeZone: "Asia/Yekaterinburg" })
+    expect(bindTemplate(doc, { frame: b })).toEqual({ template: "schedule", frameId: b, timeZone: "Asia/Yekaterinburg" })
+    expect(bindTemplate({ ...doc, timeZone: "+05:00" }, { frame: b })).toBeNull()
+    expect(bindTemplate({ ...doc, payload: "Do not transfer source notes" }, { frame: b })).toBeNull()
+  })
   it("rejects prototypes and accessor records without invoking getters", () => {
     const doc = { version: 1, template: "performance-queue", slot: "frame" }
     expect(bindTemplate(doc, Object.create({ frame: a }))).toBeNull()

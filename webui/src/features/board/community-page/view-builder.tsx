@@ -1,9 +1,12 @@
+import { isScheduleTimeZone } from "./schedule"
+import { CommunityTemplateTransfer as TemplateTransfer } from "./template-transfer"
 import { useRef, useState, type FormEvent } from "react"
 import { parseBlocks } from "./view-registry"
 
 type Field = "title" | "text"
 type Block = { blockId: string; entityId: string; fields: Field[] }
-type Template = "cards" | "performance-queue" | "catalog"
+type Template = "cards" | "performance-queue" | "catalog" | "schedule"
+const initialTemplate = (value: unknown): Template => value === "performance-queue" || value === "catalog" || value === "schedule" ? value : "cards"
 type Choice = { id: string; title: string; kind: "note" | "frame" }
 type Props = {
   initialConfig: unknown
@@ -16,12 +19,27 @@ const LIMIT = 12
 export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }: Props) {
   const config = initialConfig && typeof initialConfig === "object" && !Array.isArray(initialConfig)
     ? initialConfig as Record<string, unknown> : null
-  const [template, setTemplate] = useState<Template>(() =>
-    config?.template === "performance-queue" || config?.template === "catalog" ? config.template : "cards")
+  const [template, setTemplate] = useState<Template>(() => initialTemplate(config?.template))
   const [blocks, setBlocks] = useState<Block[]>(() =>
     (parseBlocks(config?.blocks) ?? []).map(block => ({ ...block, fields: [...block.fields] })))
   const [frameId, setFrameId] = useState(() => typeof config?.frameId === "string" ? config.frameId : "")
   const [prefix, setPrefix] = useState(() => typeof config?.prefix === "string" ? config.prefix : "")
+  const [timeZone, setTimeZone] = useState(() => isScheduleTimeZone(config?.timeZone) ? config.timeZone : "")
+  const draftConfig = template === "cards" ? { blocks } : {
+    template, frameId,
+    ...(template === "catalog" && prefix.trim() ? { prefix: prefix.trim() } : {}),
+    ...(template === "schedule" ? { timeZone: timeZone.trim() } : {}),
+  }
+  function applyTemplate(candidate: unknown) {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return
+    const next = candidate as Record<string, unknown>
+    setTemplate(initialTemplate(next.template))
+    setBlocks((parseBlocks(next.blocks) ?? []).map(block => ({ ...block, fields: [...block.fields] })))
+    setFrameId(typeof next.frameId === "string" ? next.frameId : "")
+    setPrefix(typeof next.prefix === "string" ? next.prefix : "")
+    setTimeZone(isScheduleTimeZone(next.timeZone) ? next.timeZone : "")
+    setError("")
+  }
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const busy = useRef(false)
@@ -30,8 +48,8 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
   const frames = choices.filter(choice => choice.kind === "frame")
   const missing = (noteId: string) => !notes.some(choice => choice.id === noteId)
   const malformed = initialConfig != null && (!config || (
-    config.template === "performance-queue" || config.template === "catalog"
-      ? typeof config.frameId !== "string"
+    config.template === "performance-queue" || config.template === "catalog" || config.template === "schedule"
+      ? typeof config.frameId !== "string" || (config.template === "schedule" && !isScheduleTimeZone(config.timeZone))
       : (config.template !== undefined && config.template !== "cards") || !parseBlocks(config.blocks)
   ))
 
@@ -65,13 +83,15 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
       setError("Выберите доступную рамку.")
       return
     }
+    if (template === "schedule" && !isScheduleTimeZone(timeZone.trim())) {
+      setError("Укажите часовой пояс IANA, например Asia/Yekaterinburg или UTC.")
+      return
+    }
     busy.current = true
     setSaving(true)
     setError("")
     try {
-      await onSave(template === "cards" ? { blocks } : {
-        template, frameId, ...(template === "catalog" && prefix.trim() ? { prefix: prefix.trim() } : {}),
-      })
+      await onSave(draftConfig)
       onClose()
     } catch (reason) {
       setError(reason instanceof Error && reason.message ? reason.message : "Не удалось сохранить вид. Попробуйте ещё раз.")
@@ -92,6 +112,7 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
           <option value="cards">Карточки</option>
           <option value="performance-queue">Очередь выступлений</option>
           <option value="catalog">Каталог</option>
+          <option value="schedule">Расписание</option>
         </select>
       </label>
       {template === "cards" ? <>
@@ -130,11 +151,16 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
             {frames.map(frame => <option key={frame.id} value={frame.id}>{frame.title || "Без названия"}</option>)}
           </select>
         </label>
+        {template === "schedule" && <label className="block">Часовой пояс
+          <input className="ml-2 rounded border bg-background p-1" maxLength={64} placeholder="Asia/Yekaterinburg"
+            value={timeZone} onChange={event => setTimeZone(event.target.value)} />
+        </label>}
         {template === "catalog" && <label className="block">Начало заголовка (необязательно)
           <input className="ml-2 rounded border bg-background p-1" maxLength={80}
             value={prefix} onChange={event => setPrefix(event.target.value)} />
         </label>}
       </>}
+      <TemplateTransfer config={draftConfig} choices={choices} onApply={applyTemplate} />
       <div className="flex gap-3">
         <button className="rounded border px-3 py-1 font-medium" type="submit">{saving ? "Сохраняем…" : "Сохранить вид"}</button>
         <button type="button" onClick={onClose}>Отмена</button>

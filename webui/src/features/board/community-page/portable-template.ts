@@ -1,3 +1,4 @@
+import { isScheduleTimeZone } from "./schedule"
 import { isEntityId, parseBlocks } from "./view-registry"
 
 type Field = "title" | "text"
@@ -5,6 +6,7 @@ type FrameView = "catalog" | "performance-queue"
 export type PortableTemplate =
   | { version: 1; template: "cards"; blocks: { slot: string; fields: Field[] }[] }
   | { version: 1; template: FrameView; slot: "frame" }
+  | { version: 1; template: "schedule"; slot: "frame"; timeZone: string }
 
 function plain(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) return null
@@ -29,6 +31,10 @@ function dense(value: unknown, limit: number): value is unknown[] {
 export function exportTemplate(config: unknown): PortableTemplate | null {
   const x = plain(config)
   if (!x) return null
+  if (x.template === "schedule") {
+    return exact(x, "template", "frameId", "timeZone") && isEntityId(x.frameId) && isScheduleTimeZone(x.timeZone)
+      ? { version: 1, template: "schedule", slot: "frame", timeZone: x.timeZone } : null
+  }
   if (x.template === "catalog" || x.template === "performance-queue") {
     const keys = x.template === "catalog" && Object.hasOwn(x, "prefix") && typeof x.prefix === "string"
       ? ["template", "frameId", "prefix"] : ["template", "frameId"]
@@ -53,6 +59,11 @@ export function exportTemplate(config: unknown): PortableTemplate | null {
 export function bindTemplate(document: unknown, choices: Readonly<Record<string, string>>) {
   const x = plain(document), bound = plain(choices)
   if (!x || x.version !== 1 || !bound) return null
+  if (x.template === "schedule") {
+    return exact(x, "version", "template", "slot", "timeZone") && x.slot === "frame" &&
+      isScheduleTimeZone(x.timeZone) && exact(bound, "frame") && isEntityId(bound.frame)
+      ? { template: "schedule" as const, frameId: bound.frame, timeZone: x.timeZone } : null
+  }
   if (x.template === "catalog" || x.template === "performance-queue") {
     if (!exact(x, "version", "template", "slot") || x.slot !== "frame" ||
         !exact(bound, "frame") || !isEntityId(bound.frame)) return null

@@ -62,5 +62,21 @@ title prefix. Ordinary Applet files and public endpoints are untouched.
 **Личный вид** applies only to the full Page in the current browser: reverse
 block order or hide descriptions. It is scoped per account, board and layer;
 no shared records, rights or Applet rendering are changed. This does not sync
-personal settings across devices. The versioned portable template codec has no
-export/import UI yet; it excludes source data and requires explicit rebinding.
+personal settings across devices. The transfer UI below uses a versioned codec that excludes source data.
+
+## Schedule and portable templates
+
+Select **Расписание**, the frame by title, and an IANA display time zone (for
+example `Asia/Yekaterinburg`). An ordinary note inside that frame starts with
+`Начало: 2027-01-15T10:00:00+05:00`; an optional next line specifies
+`Конец: 2027-01-15T13:00:00+05:00`. The remaining body is a human description.
+Dates with no offset, invalid dates, reversed spans and undated notes are
+excluded. The list sorts by actual start instant, then by immutable ID.
+The displayed time zone does not change the stored timestamps.
+
+In **Перенос шаблона**, copy the exported JSON and paste it at the destination.
+The format includes view shape, explicit display zone for a schedule, and
+relative slots; it excludes source data, permissions, and source entity IDs.
+Check the document, choose matching notes or frame from the destination board,
+and apply it to the form. Nothing is written until **Сохранить вид**. The first
+version is a private-board workflow, not public sharing.

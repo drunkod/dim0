@@ -324,7 +324,8 @@ async function exerciseSchedule({A,B,A2,OP,PP}){
  await edit(p).click();
  await p.getByLabel("JSON шаблона для импорта",{exact:true}).fill(exported);
  await p.getByRole("button",{name:"Проверить шаблон",exact:true}).click();
- await p.getByLabel("Рамка",{exact:true}).selectOption({label:target.frameName});
+ await p.getByRole("region",{name:"Перенос шаблона"}).getByRole("combobox",{name:"Рамка",exact:true}).selectOption({label:target.frameName});
+ await snap(p,"wave3-template-mapping");
  await p.getByRole("button",{name:"Применить к форме",exact:true}).click();
  assert.equal((await config(target)).version,before);
  await expect(rows(PP,"full").first().locator("time")).toHaveCount(0);
