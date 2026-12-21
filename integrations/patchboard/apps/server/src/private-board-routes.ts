@@ -35,6 +35,7 @@ import { checkAccess, canvasPageQuery, queryCanvasEntityPage } from "./canvas-en
 import { webServiceCapabilities, searchConfiguredWeb, fetchConfiguredWeb, previewConfiguredWeb, WebServiceError } from "./assistant-web-services.ts";
 import {localConfiguredSearchAvailable,localConfiguredFetchAvailable,localConfiguredPreviewAvailable,localConfiguredSearchFence} from "./assistant-local-search-policy.ts";
 import { readBoardVisibility,setBoardVisibility,readNativeBoardContext,readNativeCanvasSnapshot } from "./board-visibility.ts";
+import { projectPrivateChronicle } from "./community-view/chronicle-route.ts";
 import { readBoardTitle, renameBoardTitle, BoardTitleConflict } from "./board-title.ts";
 import {createCanvasArtifact,writeArtifactInput} from "./canvas-artifact.ts";
 import {createCodeSandbox,createCodeSandboxInput} from "./canvas-code-sandbox.ts";
@@ -329,6 +330,20 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     }
     if(pathname==="/patchboard-private/api/billing/summary")return await jazzBillingRequest(request,db,accountId);
     if(pathname==="/patchboard-private/api/billing/checkout-session"||pathname==="/patchboard-private/api/billing/portal-session")return await stripeTestSessionRequest(request,db,accountId);
+    if(pathname==="/patchboard-private/api/canvas/community-chronicle"){
+      if(request.method!=="GET")return Response.json({error:"METHOD_NOT_ALLOWED"},{status:405,headers:{...noStore,allow:"GET"}});
+      const params=url.searchParams;
+      const board=params.getAll("board_id");
+      const layer=params.getAll("layer_id");
+      const [boardId]=board, [layerId]=layer;
+      if([...params.keys()].some(key=>key!=="board_id"&&key!=="layer_id") || board.length!==1 || layer.length>1 ||
+         !boardId || !boardIdSchema.safeParse(boardId).success || (layerId!==undefined&&!canvasEntityIdPattern.test(layerId)))
+        return json({error:"INVALID_CHRONICLE_QUERY"},400);
+      const result=projectPrivateChronicle(await readNativeCanvasSnapshot(db,boardId,accountId),{
+        accountId,boardId,layerId:layerId??null,
+      });
+      return json(result.body,result.status);
+    }
     if(pathname==="/patchboard-private/api/canvas"||pathname.startsWith("/patchboard-private/api/canvas/")){
       const expected=request.headers.get("x-expected-account-id");
       if(expected!==null&&expected!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
