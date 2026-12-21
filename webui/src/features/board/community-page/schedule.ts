@@ -16,7 +16,7 @@ function utc(value: string): string | null {
   return instant.toISOString()
 }
 
-function validTimeZone(value: unknown): value is string {
+export function isScheduleTimeZone(value: unknown): value is string {
   if (typeof value !== "string" || !/^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+)*$/.test(value)) return false
   try { new Intl.DateTimeFormat("en", { timeZone: value }); return true } catch { return false }
 }
@@ -24,7 +24,7 @@ function validTimeZone(value: unknown): value is string {
 /** A read-only view over saved notes and explicit instants; the zone only affects display. */
 export function projectSchedule(config: Record<string, unknown>, data: ViewReadPort): readonly ScheduleBlock[] | null {
   const { template, frameId, timeZone } = config
-  if (template !== "schedule" || typeof frameId !== "string" || !validTimeZone(timeZone) ||
+  if (template !== "schedule" || typeof frameId !== "string" || !isScheduleTimeZone(timeZone) ||
       !Object.keys(config).every(key => key === "template" || key === "frameId" || key === "timeZone")) return null
   const frame = data.get(frameId)
   if (frame?.type !== "frame" || !frame.bounds) return null
