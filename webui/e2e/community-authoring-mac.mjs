@@ -160,6 +160,19 @@ async function queue({A,B,A2,OP,PP}){
  await snap(PP,"12-queue-page-after");
  await OP.locator("[data-community-page=preview]").first().screenshot({path:join(evidence,"13-queue-applet-after.png"),animations:"disabled"});
  mark("queue: explicit order change reaches both participant and Applet without refresh; outside and unordered notes excluded");
+ stage="catalog from same frame via native settings";
+ await A2.page.goto(url);
+ await choose(A2.page,"Страница");
+ await A2.page.getByRole("button",{name:"Настроить страницу",exact:true}).click();
+ await A2.page.getByRole("combobox",{name:"Шаблон",exact:true}).selectOption("catalog");
+ await A2.page.getByRole("combobox",{name:"Рамка",exact:true}).selectOption({label:"Сцена"});
+ await A2.page.getByRole("textbox",{name:"Начало заголовка (необязательно)",exact:true}).fill("И");
+ await A2.page.getByRole("button",{name:"Сохранить вид",exact:true}).click();
+ await order([ira]);
+ for(const [p,m] of [[PP,"full"],[OP,"preview"]])await expect(p.locator('[data-community-page="'+m+'"]')).toHaveAttribute("data-community-template","catalog");
+ await snap(PP,"wave2-catalog");
+ mark("catalog selects an existing frame by name and filters existing records in both surfaces");
+
  assert.deepEqual(errors,[],"uncaught browser JavaScript error in queue");
  assert.equal(rev(root,"HEAD"),sha,"candidate changed during run");
 }
@@ -240,7 +253,16 @@ async function exerciseAuthoring({A,A2,OP,PP,board,cfg,blocks,meeting,routeId}) 
  assert.equal(reloads,0);assert.equal((await current()).version,item.version);assert.equal(writes(),0);
  mark("personal layout affects viewer Page only and writes no shared record");
  PP.off("domcontentloaded",reload);
- await api(A2,"canvas/patch",{board_id:board,entity_id:cfg,expected_version:item.version,request_id:randomUUID(),field_patch:{content_markdown:JSON.stringify({blocks})}});
+ stage="shared view configuration concurrent edit";
+ await p.getByRole("button",{name:button,exact:true}).click();
+ await p.getByRole("button",{name:"Опустить блок 1",exact:true}).click();
+ const restored=await api(A,"canvas/patch",{board_id:board,entity_id:cfg,expected_version:item.version,request_id:randomUUID(),field_patch:{content_markdown:JSON.stringify({blocks})}});
+ await p.getByRole("button",{name:"Сохранить вид",exact:true}).click();
+ await expect(p.getByRole("alert")).toContainText(/Настройк/);
+ await expect(p.getByRole("form",{name:"Настройка страницы",exact:true})).toBeVisible();
+ assert.equal((await current()).version,restored.version);
+ await p.getByRole("button",{name:"Отмена",exact:true}).click();
+ mark("concurrent shared configuration save preserves canonical version and keeps form open");
  await sequence(PP,"full",[meeting,routeId,meeting]);
  await sequence(OP,"preview",[meeting,routeId,meeting]);
  await choose(p,"Board");

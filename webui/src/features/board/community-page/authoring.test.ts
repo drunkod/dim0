@@ -27,6 +27,7 @@ describe("shared view authoring", () => {
     const input = { blocks: [{ blockId: "first", entityId: id, fields: ["title"] }] }
     const accepted = readAuthoring(snapshot(seed(id, "Meeting", 1)))
     expect(JSON.parse(validatedBody(input, accepted)!)).toEqual(input)
+    expect(validatedBody({ ...input, template: null }, accepted)).toBeNull()
     expect(validatedBody({ ...input, account: "other" }, accepted)).toBeNull()
     expect(validatedBody(input, readAuthoring(snapshot(seed(id, "In another folder", 1, "other"))))).toBeNull()
   })

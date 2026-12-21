@@ -49,3 +49,18 @@ The registry in `view-registry.ts` defines selection and presentation for `cards
 not the raw Jazz payload, editor, or network. The transport publishes the accepted board snapshot
 via `../view-data/confirmed-board.ts`. Both surfaces render the same projected blocks with
 `participant-page.tsx`; a local draft is never input. Field selection is **not server security**.
+
+## Native authoring on a private board
+
+In Change view → Страница, owner or editor chooses **Настроить страницу**, selects
+existing notes/frames by name, sets displayed fields and moves blocks up or down.
+Saving uses the existing versioned Jazz note API; a newer configuration is never
+silently overwritten. If a configuration does not yet exist the UI writes the
+same composition note described above. Catalogue uses a frame and an optional
+title prefix. Ordinary Applet files and public endpoints are untouched.
+
+**Личный вид** applies only to the full Page in the current browser: reverse
+block order or hide descriptions. It is scoped per account, board and layer;
+no shared records, rights or Applet rendering are changed. This does not sync
+personal settings across devices. The versioned portable template codec has no
+export/import UI yet; it excludes source data and requires explicit rebinding.

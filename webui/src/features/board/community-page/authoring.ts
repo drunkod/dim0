@@ -25,7 +25,7 @@ export type AuthoringState = ReturnType<typeof readAuthoring>
 export function validatedBody(config: unknown, authoring: AuthoringState): string | null {
   const input = object(config)
   if (!input || authoring.conflict) return null
-  const type = input.template ?? "cards"
+  const type = Object.hasOwn(input, "template") ? input.template : "cards"
   const blocks = resolveTemplate(type)?.project(input, authoring.data)
   if (!blocks) return null
   if (type === "cards" && parseBlocks(input.blocks)?.length !== blocks.length) return null
