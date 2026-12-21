@@ -79,7 +79,7 @@ async function run(){
  await setup(editor).click();
  const first=form.getByRole("group",{name:"Блок 1",exact:true});
  if(!await first.count())await form.getByRole("button",{name:"Добавить блок",exact:true}).click();
- await first.getByLabel("Заметка",{exact:true}).selectOption({label:"Встреча в парке"});
+ await first.getByRole("combobox",{name:"Заметка",exact:true}).selectOption({label:"Встреча в парке"});
  await snap(editor,"wave6-first-configuration");
  assert.equal(writes(),0);assert.equal(config(await read()).length,0);
  await form.getByRole("button",{name:"Сохранить вид",exact:true}).click();
