@@ -401,15 +401,15 @@ async function exerciseChronicle({A,B,A2,OP,PP}){
  const edit=page=>page.getByRole("button",{name:"Изменить событие",exact:true});
  const form=page=>page.getByRole("form",{name:"Редактор событий",exact:true});
  const save=page=>form(page).getByRole("button",{name:"Сохранить событие",exact:true});
- const selectEvent=page=>form(page).getByLabel("Событие",{exact:true}).selectOption({label:"Зимняя поездка"});
+ const selectEvent=page=>form(page).getByRole("combobox",{name:"Событие",exact:true}).selectOption({label:"Зимняя поездка"});
  const getEvent=async()=>(await api(A,"canvas?board_id="+board)).entities.find(r=>r.id===event);
  await expect(edit(PP)).toHaveCount(0);
  const owner=A2.page;await owner.goto(url);
  await expect(owner.getByRole("button",{name:"Change view",exact:true})).toBeVisible({timeout:20000});
  await choose(owner,"Страница");await edit(owner).click();await selectEvent(owner);
  const observedWrites=writeCount(owner),before=await getEvent();
- await expect(form(owner).getByLabel("Плановое начало",{exact:true})).toHaveValue("2027-01-15T10:00");
- await form(owner).getByLabel("Фаза",{exact:true}).selectOption("live");
+ await expect(form(owner).getByLabel("Плановое начало",{exact:true})).toHaveValue(/^2027-01-15T10:00(?::00)?$/);
+ await form(owner).getByRole("combobox",{name:"Фаза",exact:true}).selectOption("live");
  const actual=form(owner).getByLabel("Фактическое начало",{exact:true});
  await actual.fill("2027-01-15T10:05");
  assert.deepEqual(await getEvent(),before);assert.equal(observedWrites(),0);
@@ -417,7 +417,9 @@ async function exerciseChronicle({A,B,A2,OP,PP}){
  await snap(owner,"wave5-event-form");
  await save(owner).click();await phase("live",2);
  for(const [page,m] of [[PP,"full"],[OP,"preview"]])await expect(scope(page,m)).toContainText("10:05");
- assert.ok((await getEvent()).payload.content.markdown.includes(start));
+ const storedStart=(await getEvent()).payload.content.markdown.split("\n").find(line=>line.startsWith("Старт: "));
+ assert.ok(storedStart);
+ assert.equal(new Date(storedStart.slice("Старт: ".length)).toISOString(),"2027-01-15T05:05:00.000Z");
  await snap(PP,"wave5-event-live");
  await scope(OP,"preview").screenshot({path:join(evidence,"wave5-event-applet.png"),animations:"disabled"});
  mark("event form is organizer-only and saved the same record; unsaved form caused zero writes");
@@ -434,7 +436,7 @@ async function exerciseChronicle({A,B,A2,OP,PP}){
    const canonical=await getEvent();assert.equal(canonical.version,3);
    await save(owner).click();
    await expect(form(owner).getByRole("alert")).toBeVisible({timeout:10000});
-   await expect(actual).toHaveValue("2027-01-15T10:17");
+   await expect(actual).toHaveValue(/^2027-01-15T10:17(?::00)?$/);
    assert.deepEqual(await getEvent(),canonical);
  }finally{await B.context.setOffline(false)}
  await phase("archived",3);

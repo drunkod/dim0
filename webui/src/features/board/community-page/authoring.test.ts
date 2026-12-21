@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ConfirmedBoardProjection } from "../view-data/confirmed-board"
 import type { JazzCanvasRecord } from "../jazz/jazz-canvas-api"
-import { configurationTitle, readAuthoring, sameConfiguration, validatedBody } from "./authoring"
+import { configurationTitle, readAuthoring, readEventEditor, sameConfiguration, validatedBody } from "./authoring"
 
 const id = "11".repeat(16)
 const seed = (recordId: string, title: string, version: number, parentId?: string): JazzCanvasRecord => ({
@@ -11,6 +11,29 @@ const seed = (recordId: string, title: string, version: number, parentId?: strin
 })
 const snapshot = (...records: JazzCanvasRecord[]): ConfirmedBoardProjection =>
   ({ boardId: "board", rootId: null, accountId: "owner", publicRead: false, records })
+
+describe("event source scope", () => {
+  it("uses only the configured frame and preserves the exact original markdown for CAS editing", () => {
+    const frameId = "22".repeat(16)
+    const frame = seed(frameId, "Frame", 1)
+    frame.payload.style = { type: "slide" }
+    const position = (x: number, y: number, width: number, height: number) => ({
+      nodePosition: { position: { x, y } }, nodeSize: { size: { width, height } },
+    })
+    frame.payload.properties = position(0, 0, 200, 200)
+    const original = seed(id, "Event", 7)
+    const body = "Long description ".repeat(160)
+    original.payload.content = { markdown: body }
+    original.payload.properties = position(30, 30, 50, 50)
+    const outside = seed("44".repeat(16), "Outside", 1)
+    outside.payload.properties = position(200, 120, 200, 200)
+    const config = seed("55".repeat(16), configurationTitle, 1)
+    config.payload.content = { markdown: JSON.stringify({ template: "chronicle", frameId, timeZone: "UTC" }) }
+    const data = snapshot(frame, original, outside, config)
+    expect(readEventEditor(data, readAuthoring(data))).toEqual({ template: "chronicle", timeZone: "UTC",
+      choices: [{ id, version: 7, title: "Event", markdown: body }] })
+  })
+})
 
 describe("shared view authoring", () => {
   it("only lets the same saved version be edited; duplicate configs fail closed", () => {

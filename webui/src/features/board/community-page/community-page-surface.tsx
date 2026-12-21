@@ -1,3 +1,4 @@
+import { CommunityEventEditor } from "./event-editor"
 import { useChronicleRead } from "./chronicle-read"
 import { projectChronicle } from "./chronicle"
 import { useMemo, useState } from "react"
@@ -10,7 +11,7 @@ import { ParticipantPage } from "./participant-page"
 import { projectCommunityPage, type CommunityPageModel } from "./model"
 import { CommunityViewBuilder } from "./view-builder"
 import { applyPersonalLayout, loadPersonalLayout, savePersonalLayout, type PersonalLayout } from "./personal-layout"
-import { configurationId, configurationTitle, readAuthoring, sameConfiguration, validatedBody, type AuthoringState } from "./authoring"
+import { configurationId, configurationTitle, readAuthoring, readEventEditor, sameConfiguration, validatedBody, type AuthoringState } from "./authoring"
 
 type SurfaceProps = { density: "preview" | "full"; appletId?: string; native?: boolean }
 
@@ -42,8 +43,10 @@ function PrivatePage({ model, snapshot, store, canConfigure }: { model: Communit
   snapshot: ConfirmedBoardProjection; store: CanvasStore; canConfigure: boolean }) {
   const [layout, setLayout] = useState<PersonalLayout>(() => loadPersonalLayout(snapshot))
   const [editing, setEditing] = useState<AuthoringState | null>(null)
+  const [eventSource, setEventSource] = useState<{ base: AuthoringState; editor: NonNullable<ReturnType<typeof readEventEditor>> } | null>(null)
   const [notice, setNotice] = useState<string>()
   const latest = useMemo(() => canConfigure ? readAuthoring(snapshot) : null, [snapshot, canConfigure])
+  const eventEditor = useMemo(() => latest ? readEventEditor(snapshot, latest) : null, [snapshot, latest])
   const choices = useMemo(() => latest ? Array.from(latest.data.rows(), row => ({
     id: row.id, kind: row.type, title: row.fields(["title"])[0]?.value || "Без названия",
   })) : [], [latest])
@@ -86,6 +89,28 @@ function PrivatePage({ model, snapshot, store, canConfigure }: { model: Communit
       throw error
     }
   }
+  const saveEvent = async (id: string, version: number, content_markdown: string) => {
+    const current = readConfirmedBoardProjection(store)
+    const state = useBoardAppStore.getState()
+    if (!eventSource || !current || current.publicRead || current.boardId !== snapshot.boardId ||
+        current.accountId !== snapshot.accountId || current.rootId !== snapshot.rootId ||
+        state.boardId !== snapshot.boardId || (state.rootId ?? null) !== snapshot.rootId ||
+        state.boardVisibility !== "private" || (state.boardRole !== "owner" && state.boardRole !== "member"))
+      throw new Error("Доступ к редактированию события или активная доска изменились.")
+    const authoring = readAuthoring(current)
+    if (!sameConfiguration(eventSource.base, authoring))
+      throw new Error("Рамку или настройку вида уже изменили. Закройте форму и откройте её снова.")
+    const selected = readEventEditor(current, authoring)?.choices.find(item => item.id === id)
+    if (!selected || selected.version !== version) throw new Error("Событие уже изменилось на доске. Ваш ввод остался в форме.")
+    if (content_markdown.length > 16_000) throw new Error("Описание слишком длинное.")
+    try {
+      await patchJazzCanvasMarkdown(current.boardId, id, version, crypto.randomUUID(), { content_markdown }, current.accountId)
+    } catch (error) {
+      if (error instanceof JazzCanvasApiError && error.status === 409)
+        throw new Error("Событие уже изменилось в другом окне. Ваш ввод остался в форме.")
+      throw error
+    }
+  }
   return <>
     <div className="mx-auto flex w-full max-w-3xl flex-wrap items-start gap-4 px-5 pt-4 md:px-10">
       {model && <details className="text-sm">
@@ -97,12 +122,20 @@ function PrivatePage({ model, snapshot, store, canConfigure }: { model: Communit
           onChange={event => changeLayout({ ...layout, hideDetails: event.target.checked })} /> Скрыть описания</label>
         {notice && <p role="status">{notice}</p>}
       </details>}
-      {canConfigure && latest && !editing && <button className="rounded border px-2 py-1 text-sm" type="button"
+      {canConfigure && latest && !editing && !eventSource && <button className="rounded border px-2 py-1 text-sm" type="button"
         disabled={latest.conflict} onClick={() => setEditing(latest)}>Настроить страницу</button>}
+      {canConfigure && eventEditor && latest && !editing && !eventSource &&
+        <button className="rounded border px-2 py-1 text-sm" type="button" disabled={!eventEditor.choices.length}
+          onClick={() => setEventSource({ base: latest, editor: eventEditor })}>Изменить событие</button>}
       {canConfigure && latest?.conflict && <p role="status">На этом слое две настройки страницы. Оставьте одну заметку настройки на доске.</p>}
     </div>
     {canConfigure && editing && <div className="mx-auto w-full max-w-3xl px-5 md:px-10">
       <CommunityViewBuilder initialConfig={editing.value} choices={choices} onSave={saveConfig} onClose={() => setEditing(null)} />
+    </div>}
+    {canConfigure && eventSource && <div className="mx-auto w-full max-w-3xl px-5 md:px-10">
+      <CommunityEventEditor template={eventSource.editor.template} timeZone={eventSource.editor.timeZone}
+        choices={eventEditor && latest && sameConfiguration(eventSource.base, latest) ? eventEditor.choices : eventSource.editor.choices}
+        onSave={saveEvent} onClose={() => setEventSource(null)} />
     </div>}
     <ParticipantPage model={model ? applyPersonalLayout(model, layout) : null} density="full" />
   </>

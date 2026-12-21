@@ -1,3 +1,4 @@
+import { isScheduleTimeZone } from "./schedule"
 import type { ConfirmedBoardProjection } from "../view-data/confirmed-board"
 import { createViewReadPort, isPageNote, markdown, object } from "../view-data/fields"
 import { parseBlocks, resolveTemplate } from "./view-registry"
@@ -41,4 +42,25 @@ export async function configurationId(boardId: string, rootId: string | null): P
   const key = new TextEncoder().encode(JSON.stringify(["DIM0 Community Page v1", boardId, rootId]))
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", key))
   return Array.from(digest.slice(0, 16), octet => octet.toString(16).padStart(2, "0")).join("")
+}
+
+/** Editor-only source controls; do not pass note body to the participant renderer. */
+export function readEventEditor(snapshot: ConfirmedBoardProjection, authoring: AuthoringState) {
+  const view = object(authoring.value)
+  if (authoring.conflict || !authoring.current || !view ||
+      (view.template !== "schedule" && view.template !== "chronicle") ||
+      typeof view.frameId !== "string" || !isScheduleTimeZone(view.timeZone)) return null
+  const frame = authoring.data.get(view.frameId)
+  if (!frame?.bounds || frame.type !== "frame") return null
+  const { x, y, w, h } = frame.bounds
+  const source = new Map(configurationRows(snapshot).map(record => [record.id, record]))
+  const choices = Array.from(authoring.data.rows()).flatMap(row => {
+    if (row.type !== "note" || !row.bounds) return []
+    const cx = row.bounds.x + row.bounds.w / 2, cy = row.bounds.y + row.bounds.h / 2
+    const record = source.get(row.id)
+    if (!record || cx < x || cx >= x + w || cy < y || cy >= y + h) return []
+    return [{ id: row.id, version: row.version, title: row.fields(["title"])[0]?.value || "Без названия",
+      markdown: markdown(record.payload.content) }]
+  })
+  return { template: view.template as "schedule" | "chronicle", timeZone: view.timeZone, choices }
 }

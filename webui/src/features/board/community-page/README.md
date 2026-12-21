@@ -96,3 +96,17 @@ title/text for eligible authored notes, their IDs/versions and the display zone.
 Both the native Page and its opted-in Applet require this same approved result.
 This projection does not add field-level authorization to the ordinary
 collaborative board read API.
+
+### Editing the existing event without editing metadata
+
+On the private Page, an owner/editor can choose **Изменить событие**, then select
+an existing note by title from the configured frame. Enter local calendar times
+in the displayed IANA zone; for a chronicle choose the phase explicitly and add
+its required actual timestamps. A new nonexistent or ambiguous local date/time
+is rejected instead of guessing. A previously saved offset stays the same if
+the corresponding value was not edited.
+
+This form writes the same note through the existing versioned Jazz command only
+when explicitly saved. If the note, frame configuration, or current authority
+changed, no stale write takes place. Old notes and templates are not migrated in
+the background. Viewer/Page and Applet receive the saved result, not form input.
