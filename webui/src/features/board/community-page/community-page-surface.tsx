@@ -1,29 +1,101 @@
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { useCanvasStore } from "@canvas-harness/react"
+import type { CanvasStore } from "@canvas-harness/core"
 import { useBoardAppStore } from "../harness/store/board-app-store"
+import { JazzCanvasApiError, patchJazzCanvasMarkdown, writeJazzNote } from "../jazz/jazz-canvas-api"
+import { readConfirmedBoardProjection, useConfirmedBoardProjection, type ConfirmedBoardProjection } from "../view-data/confirmed-board"
 import { ParticipantPage } from "./participant-page"
-import { projectCommunityPage } from "./model"
-import { useConfirmedBoardProjection } from "../view-data/confirmed-board"
+import { projectCommunityPage, type CommunityPageModel } from "./model"
+import { CommunityViewBuilder } from "./view-builder"
+import { applyPersonalLayout, loadPersonalLayout, savePersonalLayout, type PersonalLayout } from "./personal-layout"
+import { configurationId, configurationTitle, readAuthoring, sameConfiguration, validatedBody, type AuthoringState } from "./authoring"
 
+type SurfaceProps = { density: "preview" | "full"; appletId?: string; native?: boolean }
 
-type SurfaceProps = { density: "preview" | "full"; appletId?: string }
-
-
-/** Read the same accepted projection while the current board and layer still match. */
-function useCommunityPageModel(appletId?: string) {
+/** Applet and native view receive the same base model; only the native page may personalize it. */
+export function CommunityPageSurface({ density, appletId, native }: SurfaceProps) {
   const store = useCanvasStore()
   const boardId = useBoardAppStore(state => state.boardId)
   const rootId = useBoardAppStore(state => state.rootId)
-  const projection = useConfirmedBoardProjection(store)
-  return useMemo(() => projectCommunityPage(
-    projection?.boardId === boardId && projection.rootId === (rootId ?? null) ? projection : null,
-    appletId,
-  ), [projection, boardId, rootId, appletId])
+  const visibility = useBoardAppStore(state => state.boardVisibility)
+  const role = useBoardAppStore(state => state.boardRole)
+  const incoming = useConfirmedBoardProjection(store)
+  const snapshot = incoming?.boardId === boardId && incoming.rootId === (rootId ?? null) ? incoming : null
+  const model = useMemo(() => projectCommunityPage(snapshot, appletId), [snapshot, appletId])
+  if (native && appletId === undefined && density === "full" && snapshot && !snapshot.publicRead &&
+      visibility === "private" && role !== null) {
+    return <PrivatePage key={JSON.stringify([snapshot.accountId, snapshot.boardId, snapshot.rootId])}
+      store={store} snapshot={snapshot} model={model} canConfigure={role === "owner" || role === "member"} />
+  }
+  return <ParticipantPage model={model} density={density} previewAppletId={appletId} />
 }
 
-
-/** The binding owns subscriptions; the participant renderer only receives selected fields. */
-export function CommunityPageSurface({ density, appletId }: SurfaceProps) {
-  const model = useCommunityPageModel(appletId)
-  return <ParticipantPage model={model} density={density} previewAppletId={appletId} />
+function PrivatePage({ model, snapshot, store, canConfigure }: { model: CommunityPageModel | null
+  snapshot: ConfirmedBoardProjection; store: CanvasStore; canConfigure: boolean }) {
+  const [layout, setLayout] = useState<PersonalLayout>(() => loadPersonalLayout(snapshot))
+  const [editing, setEditing] = useState<AuthoringState | null>(null)
+  const [notice, setNotice] = useState<string>()
+  const latest = useMemo(() => canConfigure ? readAuthoring(snapshot) : null, [snapshot, canConfigure])
+  const choices = useMemo(() => latest ? Array.from(latest.data.rows(), row => ({
+    id: row.id, kind: row.type, title: row.fields(["title"])[0]?.value || "Без названия",
+  })) : [], [latest])
+  const changeLayout = (next: PersonalLayout) => {
+    const saved = savePersonalLayout(snapshot, next)
+    setLayout(next)
+    setNotice(saved ? undefined : "Настройка действует до закрытия страницы: браузер не разрешил её сохранить.")
+  }
+  const saveConfig = async (config: unknown) => {
+    if (!editing) return
+    const base = editing
+    const stillCurrent = () => {
+      const current = readConfirmedBoardProjection(store)
+      const state = useBoardAppStore.getState()
+      if (!current || current.publicRead || current.boardId !== snapshot.boardId ||
+          current.accountId !== snapshot.accountId || current.rootId !== snapshot.rootId ||
+          state.boardId !== snapshot.boardId || (state.rootId ?? null) !== snapshot.rootId ||
+          state.boardVisibility !== "private" || (state.boardRole !== "owner" && state.boardRole !== "member"))
+        throw new Error("Доступ к настройке или активная доска изменились.")
+      const authoring = readAuthoring(current)
+      if (!sameConfiguration(base, authoring)) throw new Error("Настройку уже изменили на доске. Закройте её и откройте заново.")
+      const body = validatedBody(config, authoring)
+      if (!body) throw new Error("Проверьте выбранные заметки, поля и рамку.")
+      return body
+    }
+    const { boardId, rootId, accountId } = snapshot
+    try {
+      if (base.current) {
+        const content_markdown = stillCurrent()
+        await patchJazzCanvasMarkdown(boardId, base.current.id, base.current.version, crypto.randomUUID(),
+          { content_markdown }, accountId)
+      } else {
+        const id = await configurationId(boardId, rootId)
+        await writeJazzNote(boardId, { id, title: configurationTitle, markdown: stillCurrent(),
+          x: 0, y: 0, note_type: "text", parent_id: rootId }, accountId)
+      }
+    } catch (error) {
+      if (error instanceof JazzCanvasApiError && error.status === 409)
+        throw new Error("Настройка изменилась в другом окне. Ваш ввод не отправлен повторно.")
+      throw error
+    }
+  }
+  return <>
+    <div className="mx-auto flex w-full max-w-3xl flex-wrap items-start gap-4 px-5 pt-4 md:px-10">
+      {model && <details className="text-sm">
+        <summary className="cursor-pointer">Личный вид</summary>
+        <p className="mt-1 text-xs text-muted-foreground">Только в этом браузере, только на вашем экране</p>
+        <label className="mt-2 block"><input type="checkbox" checked={layout.order === "reverse"}
+          onChange={event => changeLayout({ ...layout, order: event.target.checked ? "reverse" : "default" })} /> Обратный порядок</label>
+        <label className="mt-1 block"><input type="checkbox" checked={layout.hideDetails === true}
+          onChange={event => changeLayout({ ...layout, hideDetails: event.target.checked })} /> Скрыть описания</label>
+        {notice && <p role="status">{notice}</p>}
+      </details>}
+      {canConfigure && latest && !editing && <button className="rounded border px-2 py-1 text-sm" type="button"
+        disabled={latest.conflict} onClick={() => setEditing(latest)}>Настроить страницу</button>}
+      {canConfigure && latest?.conflict && <p role="status">На этом слое две настройки страницы. Оставьте одну заметку настройки на доске.</p>}
+    </div>
+    {canConfigure && editing && <div className="mx-auto w-full max-w-3xl px-5 md:px-10">
+      <CommunityViewBuilder initialConfig={editing.value} choices={choices} onSave={saveConfig} onClose={() => setEditing(null)} />
+    </div>}
+    <ParticipantPage model={model ? applyPersonalLayout(model, layout) : null} density="full" />
+  </>
 }

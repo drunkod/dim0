@@ -808,7 +808,7 @@ function HarnessCanvasInner({
           <HarnessChangeView allowCommunityPage={allowCommunityPage} />
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <CommunityPageSurface density="full" />
+          <CommunityPageSurface density="full" native />
         </div>
       </div>
     )

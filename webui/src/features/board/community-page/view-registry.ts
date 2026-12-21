@@ -1,3 +1,4 @@
+import { projectCatalog } from "./catalog"
 import { object, type AllowedField, type ProjectedField, type ViewReadPort } from "../view-data/fields"
 
 export type ViewBlock = Readonly<{
@@ -79,7 +80,9 @@ const queue: Descriptor = {
     return chosen.map(it => it.block)
   },
 }
-const registry: ReadonlyMap<string, Descriptor> = new Map([["cards", cards], ["performance-queue", queue]])
+const registry: ReadonlyMap<string, Descriptor> = new Map([["cards", cards], ["performance-queue", queue], ["catalog", {
+  presentation: { title: "Каталог сообщества", caption: "Записи из рамки", numbered: false }, project: projectCatalog,
+}]])
 export function resolveTemplate(id: unknown): Descriptor | undefined {
   return typeof id === "string" ? registry.get(id) : undefined
 }
