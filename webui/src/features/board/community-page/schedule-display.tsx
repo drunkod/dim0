@@ -1,0 +1,36 @@
+type Timing = { start: string; end?: string; timeZone: string }
+
+const timestamp = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/
+
+function parseInstant(value: string) {
+  const match = typeof value === "string" && timestamp.exec(value)
+  if (!match) return null
+  const day = new Date(match[1] + "-" + match[2] + "-" + match[3] + "T00:00:00Z")
+  if (day.getUTCMonth() + 1 !== Number(match[2]) || day.getUTCDate() !== Number(match[3])) return null
+  const instant = new Date(value)
+  if (!Number.isFinite(instant.getTime()) || Number(value.slice(11, 13)) >= 24) return null
+  return instant
+}
+
+export function ScheduleDisplay({ timing, compact }: { timing: Timing; compact: boolean }) {
+  if (!timing || typeof timing.timeZone !== "string" || !timing.timeZone || /^[+-]/.test(timing.timeZone)) return null
+  const start = parseInstant(timing.start)
+  const end = timing.end === undefined ? undefined : parseInstant(timing.end)
+  if (!start || end === null || (end && end < start)) return null
+  try {
+    const calendar = new Intl.DateTimeFormat("ru-RU", {
+      timeZone: timing.timeZone, year: "numeric", month: "long", day: "numeric",
+    })
+    const clock = new Intl.DateTimeFormat("ru-RU", {
+      timeZone: timing.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    })
+    const firstDate = calendar.format(start)
+    const lastDate = end ? calendar.format(end) : undefined
+    return <p className={compact ? "text-xs tabular-nums" : "text-sm tabular-nums"} aria-label="Время по расписанию">
+      <time dateTime={timing.start}>{firstDate}, {clock.format(start)}</time>
+      {end && <>{" – "}<time dateTime={timing.end}>{lastDate !== firstDate && lastDate + ", "}{clock.format(end)}</time></>}
+    </p>
+  } catch {
+    return null
+  }
+}
