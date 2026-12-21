@@ -5,7 +5,7 @@ export type ScheduleBlock = ViewBlock & { readonly timing: Readonly<{ start: str
 const iso = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?::(\d{2}))?(Z|[+-]\d{2}:\d{2})$/
 const cmp = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0
 
-function utc(value: string): string | null {
+export function parseCommunityInstant(value: string): string | null {
   const match = iso.exec(value.trim())
   if (!match) return null
   const wall = match[1] + ":" + (match[2] ?? "00")
@@ -37,11 +37,11 @@ export function projectSchedule(config: Record<string, unknown>, data: ViewReadP
     const fields = row.fields(["title", "text"])
     const lines = (fields.find(field => field.name === "text")?.value ?? "").split(/\r?\n/)
     const first = lines.shift() ?? ""
-    const start = first.startsWith("Начало:") ? utc(first.slice("Начало:".length)) : null
+    const start = first.startsWith("Начало:") ? parseCommunityInstant(first.slice("Начало:".length)) : null
     if (!start) continue
     let end: string | null = null
     if (lines[0]?.startsWith("Конец:")) {
-      end = utc(lines.shift()!.slice("Конец:".length))
+      end = parseCommunityInstant(lines.shift()!.slice("Конец:".length))
       if (!end || end < start) continue
     }
     const description = lines.join("\n").trim()
