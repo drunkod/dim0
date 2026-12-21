@@ -1,5 +1,6 @@
 import { communityPageEnabled } from "@/features/board/community-page/feature"
 import { CommunityPageSurface } from "@/features/board/community-page/community-page-surface"
+import { readConfirmedRecordVersion } from "../../view-data/confirmed-board"
 import { HarnessChangeView } from "../chrome/toolbar"
 import { useCopy } from "@/i18n"
 import { JazzLogoutButton } from "@/features/signin/components/jazz-logout-button"
@@ -152,7 +153,7 @@ export function HarnessCanvas({ local = false, onCanvasRoute = false, onLocalBoa
   const allowCommunityPage = communityPageEnabled && jazzEnabled && onCanvasRoute && !!boardId
   // A save conflict may suspend edits. Keep the draft for this board/layer; check write access at commit.
   const transitionScope = allowCommunityPage ? JSON.stringify([boardId, rootId]) : null
-  const transition = useMemo(() => transitionScope === null ? null : createPageViewTransition(), [transitionScope])
+  const transition = useMemo(() => transitionScope === null ? null : createPageViewTransition((id) => readConfirmedRecordVersion(store, id)), [transitionScope, store])
   const viewMode = !allowCommunityPage && storedViewMode === "page" ? "board" : storedViewMode
   useEffect(() => {
     const app = useBoardAppStore.getState()

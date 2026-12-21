@@ -156,6 +156,55 @@ describe("native change view: unsaved canvas text", () => {
     back.editor.destroy()
   })
 
+  it.each([2, null])("keeps a restored draft local when the confirmed version is now %s", (freshVersion) => {
+    let confirmed: number | null = 1
+    const transition = createPageViewTransition(() => confirmed)
+    const factory = createPageTransitionEditor(transition)
+    const original = mount(factory)
+    paint()
+    original.ta.value = "older local draft"
+    transition.selectView("page")
+    original.editor.destroy()
+    confirmed = freshVersion
+    transition.selectView("board")
+    const first = mount(factory, original.commit, { ...node, content: "Other editor's saved text" })
+    first.editor.destroy()
+    const restored = mount(factory, original.commit, { ...node, content: "Other editor's saved text" })
+    paint()
+    expect(restored.ta.value).toBe("older local draft")
+    expect(document.querySelector('[role="status"]')?.textContent).toContain("changed")
+    restored.ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }))
+    button().focus()
+    expect(original.commit).not.toHaveBeenCalled()
+
+    // Returning repeatedly must never rebase the draft onto the new version.
+    transition.selectView("page")
+    restored.editor.destroy()
+    transition.selectView("board")
+    const again = mount(factory, original.commit)
+    paint()
+    again.ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+    expect(again.ta.value).toBe("older local draft")
+    expect(original.commit).not.toHaveBeenCalled()
+    again.editor.destroy()
+  })
+
+  it("still saves a draft restored onto its original confirmed version", () => {
+    const transition = createPageViewTransition(() => 1)
+    const factory = createPageTransitionEditor(transition)
+    const original = mount(factory)
+    paint()
+    original.ta.value = "safe to save"
+    transition.selectView("page")
+    original.editor.destroy()
+    transition.selectView("board")
+    const restored = mount(factory, original.commit)
+    paint()
+    restored.ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }))
+    expect(original.commit).toHaveBeenCalledExactlyOnceWith("safe to save")
+    restored.editor.destroy()
+  })
+
   it("does not change blur handling when the feature is off", () => {
     const { ta, editor, commit } = mount(createHarnessTextareaEditor)
     paint()

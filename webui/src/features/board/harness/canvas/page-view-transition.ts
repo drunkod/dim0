@@ -2,17 +2,18 @@ import { createContext, useContext } from "react"
 
 type View = "board" | "page" | "files" | "list"
 type Editor = { id: string; input: HTMLTextAreaElement; commit: () => void }
-type Draft = { id: string; value: string; start: number; end: number; direction: "forward" | "backward" | "none" }
+type Draft = { id: string; baseVersion: number | null; value: string; start: number; end: number; direction: "forward" | "backward" | "none" }
 
 const isControl = (target: EventTarget | null): target is Element =>
   target instanceof Element && target.closest("[data-page-view-control]") !== null
 
 /** One instance per readable board/layer. Never store textarea drafts in Jazz,
  * the confirmed Page projection, persistent storage, or a module singleton. */
-export function createPageViewTransition() {
+export function createPageViewTransition(readVersion: (id: string) => number | null = () => null) {
   let view: View = "board"
   let menu = false
   let editor: Editor | null = null
+  let baseVersion: number | null = null
   let parked: Draft | null = null
   let trigger: HTMLButtonElement | null = null
 
@@ -28,7 +29,7 @@ export function createPageViewTransition() {
       if (view === "board" && editor) {
         if (next === "page") {
           const { id, input } = editor
-          parked = { id, value: input.value, start: input.selectionStart, end: input.selectionEnd, direction: input.selectionDirection }
+          parked = { id, baseVersion, value: input.value, start: input.selectionStart, end: input.selectionEnd, direction: input.selectionDirection }
         } else if (next !== "board") {
           // Files/List retain their normal blur-to-commit behaviour.
           editor.commit()
@@ -46,6 +47,8 @@ export function createPageViewTransition() {
       editor = current
       const { input, commit } = current
       const draft = parked?.id === current.id ? parked : null
+      // Keep the original version through page switches and StrictMode remounts.
+      baseVersion = draft ? draft.baseVersion : readVersion(current.id)
       let draftApplied = false
       parked = null
       if (draft) {
@@ -68,6 +71,11 @@ export function createPageViewTransition() {
 
       return {
         restored: !!draft,
+        isRestoredDraftStale: () => {
+          if (!draft) return false
+          const confirmed = readVersion(draft.id)
+          return confirmed !== draft.baseVersion
+        },
         mayFocus: () => !menu && view === "board" && !waitingOn,
         holdBlur(to: EventTarget | null): boolean {
           release()

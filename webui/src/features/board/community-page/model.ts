@@ -1,17 +1,14 @@
 import { compileApplet } from "@/features/applet/compile"
 import type { JazzCanvasRecord } from "../jazz/jazz-canvas-api"
-import type { CommunityPageProjection } from "./projection"
+import type { ConfirmedBoardProjection as CommunityPageProjection } from "../view-data/confirmed-board"
+import { object, markdown, kindOf as nodeType, isPageNote, createViewReadPort } from "../view-data/fields"
+import { resolveTemplate, isEntityId, parseBlocks, type BlockRef, type ViewBlock } from "./view-registry"
 
 
-const ID = /^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i
-const BLOCK_ID = /^[a-zA-Z0-9_-]{1,64}$/
-const PAGE_NOTE_TYPES = new Set(["rectangle", "text"])
 const STANDALONE_TITLE = "DIM0 Community Page"
 const MAX_DECLARATION_LENGTH = 16_000
 const MAX_CARDS = 12
 
-type Field = "title" | "text"
-type BlockRef = Readonly<{ blockId: string; entityId: string; fields: readonly Field[] }>
 type PageSpec = Readonly<{
   blocks: readonly BlockRef[]
   /** Only the original chain format requires connector validation. */
@@ -20,28 +17,9 @@ type PageSpec = Readonly<{
 
 export type CommunityPageModel = Readonly<{
   appletId?: string
-  blocks: readonly Readonly<{
-    blockId: string
-    entityId: string
-    version: number
-    fields: readonly Readonly<{ name: Field; value: string }>[]
-    next?: Readonly<{ id: string; version: number }>
-  }>[]
+  template?: string
+  blocks: readonly ViewBlock[]
 }>
-
-
-function object(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null
-}
-
-
-function markdown(value: unknown): string {
-  const text = object(value)?.markdown
-  return typeof text === "string" ? text : ""
-}
-
 
 function declaredPage(source: string): { value: unknown } | null {
   if (!source.includes("communityPage") || source.length > MAX_DECLARATION_LENGTH) return null
@@ -54,30 +32,6 @@ function declaredPage(source: string): { value: unknown } | null {
 /** Recognize explicit JSX opt-in even if the declared IDs cannot be shown. */
 export function isCommunityPageAppletSource(source: string): boolean {
   return declaredPage(source) !== null
-}
-
-
-function isEntityId(value: unknown): value is string {
-  return typeof value === "string" && ID.test(value)
-}
-
-
-function parseBlocks(value: unknown): BlockRef[] | null {
-  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_CARDS) return null
-  const blocks: BlockRef[] = []
-  const blockIds = new Set<string>()
-  for (const entry of value) {
-    const block = object(entry)
-    if (!block || Object.keys(block).length !== 3) return null
-    const { blockId, entityId, fields } = block
-    if (typeof blockId !== "string" || !BLOCK_ID.test(blockId) || blockIds.has(blockId) ||
-        !isEntityId(entityId) || !Array.isArray(fields) || fields.length < 1 || fields.length > 2 ||
-        !fields.every((field): field is Field => field === "title" || field === "text") ||
-        new Set(fields).size !== fields.length) return null
-    blockIds.add(blockId)
-    blocks.push({ blockId, entityId, fields })
-  }
-  return blocks
 }
 
 
@@ -107,27 +61,10 @@ function parseSpec(value: unknown): PageSpec | null {
 }
 
 
-function nodeType(record: JazzCanvasRecord): unknown {
-  return record.kind === "node" && record.payload.type === "note" ? object(record.payload.style)?.type : null
-}
-
-
-function isPageNote(record: JazzCanvasRecord): boolean {
-  const type = nodeType(record)
-  return typeof type === "string" && PAGE_NOTE_TYPES.has(type)
-}
-
-
-function parseStandalone(source: string): PageSpec | null {
+function parseStandalone(source: string): Record<string, unknown> | null {
   if (source.length > MAX_DECLARATION_LENGTH) return null
-  try {
-    const config = object(JSON.parse(source))
-    return config ? parseBlockSpec(config) : null
-  } catch {
-    return null
-  }
+  try { return object(JSON.parse(source)) } catch { return null }
 }
-
 
 /** Read declarations only from Applet sources already accepted in the same scope. */
 function findAppletDeclarations(records: readonly JazzCanvasRecord[]) {
@@ -159,14 +96,19 @@ export function projectCommunityPage(
   // With a standalone composition, the native page does not depend on JSX
   // discovery at all. Only a host asking for a preview must prove its opt-in.
   let appletId: string | undefined
+  const data = createViewReadPort(sourceRecords, configuration?.id)
   let spec: PageSpec | null
   if (configuration) {
-    spec = parseStandalone(markdown(configuration.payload.content))
+    const config = parseStandalone(markdown(configuration.payload.content))
+    if (!config) return null
     if (previewAppletId !== undefined) {
       const declarations = findAppletDeclarations(sourceRecords)
       if (declarations.length !== 1 || declarations[0].id !== previewAppletId ||
           (declarations[0].value !== true && !parseSpec(declarations[0].value))) return null
     }
+    const template = Object.hasOwn(config, "template") ? config.template : "cards"
+    const blocks = resolveTemplate(template)?.project(config, data)
+    return blocks && typeof template === "string" ? { ...(template !== "cards" ? { template } : {}), blocks } : null
   } else {
     const declarations = findAppletDeclarations(sourceRecords)
     if (declarations.length !== 1 || (previewAppletId !== undefined && declarations[0].id !== previewAppletId)) return null
@@ -177,8 +119,8 @@ export function projectCommunityPage(
 
   const blocks: CommunityPageModel["blocks"][number][] = []
   for (const [index, ref] of spec.blocks.entries()) {
-    const record = records.get(ref.entityId)
-    if (!record || record.id === configuration?.id || !isPageNote(record)) {
+    const record = data.get(ref.entityId)
+    if (!record || record.type !== "note") {
       if (spec.legacyLinkIds) return null
       continue // Removed or out of scope: omit every reference, without hiding other blocks.
     }
@@ -192,11 +134,7 @@ export function projectCommunityPage(
     }
     blocks.push({
       blockId: ref.blockId, entityId: record.id, version: record.version,
-      fields: ref.fields.map(name => ({
-        name, value: name === "title"
-          ? markdown(record.payload.label).trim().slice(0, 240)
-          : markdown(record.payload.content).trim().slice(0, 2_000),
-      })),
+      fields: record.fields(ref.fields),
       ...(next ? { next } : {}),
     })
   }

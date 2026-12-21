@@ -1,0 +1,85 @@
+import { object, type AllowedField, type ProjectedField, type ViewReadPort } from "../view-data/fields"
+
+export type ViewBlock = Readonly<{
+  blockId: string; entityId: string; version: number; fields: readonly ProjectedField[]
+  next?: Readonly<{ id: string; version: number }>
+}>
+type Presentation = Readonly<{ title: string; caption: string; numbered: boolean }>
+type Descriptor = Readonly<{
+  presentation: Presentation
+  project(config: Record<string, unknown>, data: ViewReadPort): readonly ViewBlock[] | null
+}>
+const allFields: readonly AllowedField[] = ["title", "text"]
+export const cardsPresentation: Presentation = {
+  title: "Программа сообщества", caption: "Записи с доски", numbered: false,
+}
+const ID = /^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i
+const BLOCK_ID = /^[a-zA-Z0-9_-]{1,64}$/
+const MAX_CARDS = 12
+type Field = AllowedField
+export type BlockRef = Readonly<{ blockId: string; entityId: string; fields: readonly Field[] }>
+export function isEntityId(value: unknown): value is string {
+  return typeof value === "string" && ID.test(value)
+}
+
+
+export function parseBlocks(value: unknown): BlockRef[] | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_CARDS) return null
+  const blocks: BlockRef[] = []
+  const blockIds = new Set<string>()
+  for (const entry of value) {
+    const block = object(entry)
+    if (!block || Object.keys(block).length !== 3) return null
+    const { blockId, entityId, fields } = block
+    if (typeof blockId !== "string" || !BLOCK_ID.test(blockId) || blockIds.has(blockId) ||
+        !isEntityId(entityId) || !Array.isArray(fields) || fields.length < 1 || fields.length > 2 ||
+        !fields.every((field): field is Field => field === "title" || field === "text") ||
+        new Set(fields).size !== fields.length) return null
+    blockIds.add(blockId)
+    blocks.push({ blockId, entityId, fields })
+  }
+  return blocks
+}
+
+
+const cards: Descriptor = {
+  presentation: cardsPresentation,
+  project(config, data) {
+    if (Object.keys(config).some(k => k !== "blocks" && k !== "template")) return null
+    const refs = parseBlocks(config.blocks)
+    return refs && refs.flatMap(ref => {
+      const row = data.get(ref.entityId)
+      return row?.type === "note" ? [{ blockId: ref.blockId, entityId: row.id, version: row.version, fields: row.fields(ref.fields) }] : []
+    })
+  },
+}
+const queue: Descriptor = {
+  presentation: { title: "Очередь выступлений", caption: "Порядок выступлений", numbered: true },
+  project(config, data) {
+    if (Object.keys(config).length !== 2 || typeof config.frameId !== "string") return null
+    const frame = data.get(config.frameId)
+    if (!frame?.bounds || frame.type !== "frame") return null
+    const { x, y, w, h } = frame.bounds
+    const chosen: { rank: number; block: ViewBlock }[] = []
+    for (const row of data.rows()) {
+      if (row.type !== "note" || !row.bounds) continue
+      const cx = row.bounds.x + row.bounds.w / 2, cy = row.bounds.y + row.bounds.h / 2
+      if (cx < x || cx >= x + w || cy < y || cy >= y + h) continue
+      const fields = row.fields(allFields)
+      const text = fields.find(f => f.name === "text")?.value ?? ""
+      const token = /^Порядок:[ \t]*(\d{1,6})[ \t]*(?:\r?\n|$)/i.exec(text)
+      if (!token || Number(token[1]) < 1) continue
+      chosen.push({ rank: Number(token[1]), block: {
+        blockId: row.id, entityId: row.id, version: row.version,
+        fields: fields.map(f => f.name === "text" ? { ...f, value: f.value.slice(token[0].length).trim() } : f),
+      } })
+    }
+    chosen.sort((a, b) => a.rank - b.rank ||
+      (a.block.entityId < b.block.entityId ? -1 : a.block.entityId === b.block.entityId ? 0 : 1))
+    return chosen.map(it => it.block)
+  },
+}
+const registry: ReadonlyMap<string, Descriptor> = new Map([["cards", cards], ["performance-queue", queue]])
+export function resolveTemplate(id: unknown): Descriptor | undefined {
+  return typeof id === "string" ? registry.get(id) : undefined
+}

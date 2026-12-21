@@ -30,3 +30,22 @@ Open **Страница** to see it; there is no Applet requirement. To preview 
 ## Compatibility: existing Applet configurations
 
 If there is no configuration note, the page still accepts the original Applet declaration with `{ blocks: [...] }`, or the older `{ noteIds: [...], linkIds: [...] }`. A valid legacy declaration can also preview an existing standalone page; the configuration note always controls its content. The older chain format requires 2–12 distinct note IDs, and one existing directed link from each note to the next. It retains the strict behavior of the original pilot: a missing note, missing link or mismatched link makes the entire chain unavailable. Use `blocks` for layouts that must remain visible after an individual note is removed. Do not mix the two declaration formats.
+
+## Alternate template: performance queue («Очередь выступлений»)
+
+1. Create a slide/frame on the current board layer. In the regular configuration note named
+   `DIM0 Community Page`, use `{"template":"performance-queue","frameId":"<existing slide ID>"}`.
+2. Inside the frame, create ordinary Text/Rectangle notes. The label is the performer's name.
+   Begin the body with `Порядок: 2` on its own line. The rest is the visible description. Positive
+   integers up to six digits are accepted. Notes without a rank, outside the frame, or of another
+   type are not listed. Membership uses the saved centre of the note against the frame bounds.
+3. Save and open **Change view → Страница**. The opted-in JSX Applet shows the same queue.
+   Moving a note within the frame does not reorder it. Saving a different rank does; ties are broken
+   by immutable entity ID. No IDs are entered for individual performers. The frame ID and the
+   first line are pilot authoring conventions, not a visual template editor.
+
+The registry in `view-registry.ts` defines selection and presentation for `cards` and
+`performance-queue`. New selectors use the field-limited read port in `../view-data/fields.ts`,
+not the raw Jazz payload, editor, or network. The transport publishes the accepted board snapshot
+via `../view-data/confirmed-board.ts`. Both surfaces render the same projected blocks with
+`participant-page.tsx`; a local draft is never input. Field selection is **not server security**.

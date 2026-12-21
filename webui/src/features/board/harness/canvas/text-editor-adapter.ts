@@ -53,7 +53,6 @@ function createEditor({
   onCommit,
   onCancel,
 }: Parameters<EditorAdapterFactory>[0], transition?: PageViewTransition, canCommit?: () => boolean): EditorAdapter {
-  void onCancel
   const style = node.style ?? {}
   const fontSize = style.fontSize ?? "M"
   const fontFamily = style.fontFamily ?? "handwriting"
@@ -148,11 +147,30 @@ function createEditor({
     ta.style.height = `${ta.scrollHeight}px`
   }
 
+  const conflict = document.createElement("div")
+  conflict.hidden = true
+  const conflictMessage = document.createElement("span")
+  conflictMessage.setAttribute("role", "status")
+  const discard = document.createElement("button")
+  discard.type = "button"
+  discard.textContent = "Discard local draft"
+  discard.addEventListener("click", onCancel)
+  conflict.append(conflictMessage, discard)
+
+  const showConflict = (): void => {
+    conflict.hidden = false
+    conflictMessage.textContent = "This note changed since you started editing. Copy your draft or discard it before reopening the note."
+  }
   const commitNow = (): void => {
+    if (editing?.isRestoredDraftStale()) {
+      showConflict()
+      return
+    }
     // A conflict can suspend writes while an already-open draft remains readable.
     if (!canCommit || canCommit()) onCommit(ta.value)
   }
   const editing = transition?.attach({ id: String(node.id), input: ta, commit: commitNow })
+  if (editing?.isRestoredDraftStale()) showConflict()
 
   const applyTransform = (t: { value: string; selStart: number; selEnd: number }): void => {
     ta.value = t.value
@@ -228,6 +246,7 @@ function createEditor({
   ta.addEventListener("blur", onBlur)
   ta.addEventListener("keydown", onKeyDown)
   wrap.appendChild(ta)
+  if (editing) wrap.appendChild(conflict)
   container.appendChild(wrap)
   let alive = true
   requestAnimationFrame(() => {

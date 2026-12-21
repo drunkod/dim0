@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
-import { bindCommunityPageProjection } from "../community-page/projection"
+import { bindConfirmedBoardProjection } from "../view-data/confirmed-board"
 import { getLocalStores } from "@/features/local-stores"
 import { jazzBreadcrumbItems, type JazzBreadcrumbItem } from "./jazz-breadcrumb-model"
 import {outsideJazzQuotaCounts,type JazzQuotaCounts} from "@/features/board/lib/jazz-quota-count"
@@ -78,11 +78,11 @@ export function useJazzCanvasSync(
 ): void {
   const callbacksRef = useRef(callbacks)
   callbacksRef.current = callbacks
-  const projection = useRef<ReturnType<typeof bindCommunityPageProjection> | null>(null)
+  const projection = useRef<ReturnType<typeof bindConfirmedBoardProjection> | null>(null)
   useLayoutEffect(() => {
     if (import.meta.env.VITE_DIM0_COMMUNITY_PAGE !== "1" || !enabled || !boardId) return
     const scope = callbacksRef.current
-    const lease = bindCommunityPageProjection(store, { boardId, rootId }, () => scope.isCurrentScope?.() ?? true)
+    const lease = bindConfirmedBoardProjection(store, { boardId, rootId }, () => scope.isCurrentScope?.() ?? true)
     projection.current = lease
     const clearIfAccountChanged = () => {
       const accountId = lease.boundAccountId()
