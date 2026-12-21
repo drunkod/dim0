@@ -251,8 +251,12 @@ function createEditor({
   let alive = true
   requestAnimationFrame(() => {
     if (!alive || (editing && !editing.mayFocus())) return
-    ta.focus()
-    if (!editing?.restored) ta.setSelectionRange(ta.value.length, ta.value.length)
+    // An early user focus/selection must win over the deferred initial caret;
+    // resetting it after Select All can append rather than replace text.
+    if (ta.ownerDocument.activeElement !== ta) {
+      ta.focus()
+      if (!editing?.restored) ta.setSelectionRange(ta.value.length, ta.value.length)
+    }
     editing?.applied()
     autosize()
   })

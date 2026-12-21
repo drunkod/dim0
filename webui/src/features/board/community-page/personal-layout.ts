@@ -48,9 +48,9 @@ export function applyPersonalLayout(model: CommunityPageModel, layout: PersonalL
   const blocks = model.blocks.map(block => {
     const changed = hideDetails ? { ...block, fields: block.fields.filter(field => field.name !== "text") } : { ...block }
     // Reversing the list must not draw the original directional connectors.
-    if (order === "reverse") delete changed.next
+    if (order === "reverse" || hideDetails) delete changed.next
     return changed
-  })
+  }).filter(block => !hideDetails || block.fields.length > 0)
   if (order === "reverse") blocks.reverse()
   return { ...model, blocks }
 }

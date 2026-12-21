@@ -30,6 +30,16 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); document.body.replaceChildren() })
 
 describe("native change view: unsaved canvas text", () => {
+  it("does not override a selection made before the first editor animation frame", () => {
+    const { editor, ta } = mount(createPageTransitionEditor(createPageViewTransition()))
+    ta.focus()
+    ta.select()
+    paint()
+    expect(ta.selectionStart).toBe(0)
+    expect(ta.selectionEnd).toBe(node.content!.length)
+    editor.destroy()
+  })
+
   it.each(["pointer", "keyboard"] as const)("returns the draft and caret, not the server value, after %s navigation", via => {
     const transition = createPageViewTransition()
     const factory = createPageTransitionEditor(transition)

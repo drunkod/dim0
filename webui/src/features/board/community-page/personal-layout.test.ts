@@ -34,11 +34,11 @@ describe("personal community layout", () => {
     const a = { blockId: "a", entityId: "1", version: 3, fields: [
       { name: "title", value: "Meeting" }, { name: "text", value: "10:30" },
     ], next: { id: "connector", version: 1 } } as const
-    const b = { blockId: "b", entityId: "2", version: 1, fields: [] } as const
+    const b = { blockId: "b", entityId: "2", version: 1, fields: [{ name: "text", value: "Only a description" }] } as const
     const model = Object.freeze({ blocks: Object.freeze([Object.freeze(a), b]) })
     const personal = applyPersonalLayout(model, { order: "reverse", hideDetails: true })
-    expect(personal.blocks.map(block => block.entityId)).toEqual(["2", "1"])
-    expect(personal.blocks[1]).toEqual({ blockId: "a", entityId: "1", version: 3, fields: [a.fields[0]] })
+    expect(personal.blocks.map(block => block.entityId)).toEqual(["1"])
+    expect(personal.blocks[0]).toEqual({ blockId: "a", entityId: "1", version: 3, fields: [a.fields[0]] })
     expect(model.blocks[0]).toBe(a)
     expect(model.blocks[0].fields).toHaveLength(2)
     expect(applyPersonalLayout(model, {})).toBe(model)
