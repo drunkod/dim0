@@ -289,7 +289,7 @@ async function exerciseSchedule({A,B,A2,OP,PP}){
  function scheduleText(start){return "Начало: 2027-01-15T"+start+":00+05:00\nКонец: 2027-01-15T13:00:00+05:00\nСинтетическое описание маршрута."}
  const p=A2.page;
  const navigate=async(target)=>{
-   await Promise.all([OP.goto(target.url),PP.goto(target.url),p.goto(target.url)]);
+   await Promise.all([OP.goto(target.url+"?center="+target.app),PP.goto(target.url),p.goto(target.url)]);
    for(const page of [OP,PP,p])await expect(page.getByRole("button",{name:"Change view",exact:true})).toBeVisible({timeout:20000});
    await choose(PP,"Страница");await choose(p,"Страница");
  };
@@ -316,13 +316,13 @@ async function exerciseSchedule({A,B,A2,OP,PP}){
  stage="portable schedule export contains no original board data";
  const edit=page=>page.getByRole("button",{name:"Настроить страницу",exact:true});
  await expect(edit(PP)).toHaveCount(0);await edit(p).click();
- const exported=await p.getByLabel("JSON для экспорта",{exact:true}).inputValue();
+ const exported=await p.getByRole("textbox",{name:"JSON для экспорта",exact:true}).inputValue();
  assert.ok(JSON.parse(exported));
  for(const forbidden of [source.board,source.frame,source.noteId,source.configId,source.frameName,"Поездка у реки","Синтетическое описание маршрута."])assert.ok(!exported.includes(forbidden),"export preserved source fixture data");
  const target=await seed("Синтетический клуб на новом месте","Поездка к мосту",false);
  await navigate(target);const before=(await config(target)).version;
  await edit(p).click();
- await p.getByLabel("JSON шаблона для импорта",{exact:true}).fill(exported);
+ await p.getByRole("textbox",{name:"JSON шаблона для импорта",exact:true}).fill(exported);
  await p.getByRole("button",{name:"Проверить шаблон",exact:true}).click();
  await p.getByRole("region",{name:"Перенос шаблона"}).getByRole("combobox",{name:"Рамка",exact:true}).selectOption({label:target.frameName});
  await snap(p,"wave3-template-mapping");
