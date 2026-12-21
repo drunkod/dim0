@@ -1,11 +1,12 @@
-import { projectSchedule } from "./schedule"
+import { isScheduleTimeZone, projectSchedule } from "./schedule"
 import { projectCatalog } from "./catalog"
 import { object, type AllowedField, type ProjectedField, type ViewReadPort } from "../view-data/fields"
 
 export type ViewBlock = Readonly<{
   blockId: string; entityId: string; version: number; fields: readonly ProjectedField[]
   next?: Readonly<{ id: string; version: number }>
-  timing?: Readonly<{ start: string; end?: string; timeZone: string }>
+  timing?: Readonly<{ start: string; end?: string; scheduledStart?: string; timeZone: string }>
+  phase?: "planned" | "live" | "archived"
 }>
 type Presentation = Readonly<{ title: string; caption: string; numbered: boolean }>
 type Descriptor = Readonly<{
@@ -86,6 +87,14 @@ const registry: ReadonlyMap<string, Descriptor> = new Map([["cards", cards], ["p
   presentation: { title: "Каталог сообщества", caption: "Записи из рамки", numbered: false }, project: projectCatalog,
 }], ["schedule", {
   presentation: { title: "Расписание сообщества", caption: "События с доски", numbered: false }, project: projectSchedule,
+}], ["chronicle", {
+  presentation: { title: "Хроника сообщества", caption: "От подготовки до архива", numbered: false },
+  // The host reads actual rows only from the private server DTO. This descriptor
+  // merely validates presentation configuration, never reads raw note text.
+  project(config, data) {
+    return config.template === "chronicle" && Object.keys(config).length === 3 && typeof config.frameId === "string" &&
+      data.get(config.frameId)?.type === "frame" && isScheduleTimeZone(config.timeZone) ? [] : null
+  },
 }]])
 export function resolveTemplate(id: unknown): Descriptor | undefined {
   return typeof id === "string" ? registry.get(id) : undefined

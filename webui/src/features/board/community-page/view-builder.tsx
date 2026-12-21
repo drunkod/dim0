@@ -5,8 +5,8 @@ import { parseBlocks } from "./view-registry"
 
 type Field = "title" | "text"
 type Block = { blockId: string; entityId: string; fields: Field[] }
-type Template = "cards" | "performance-queue" | "catalog" | "schedule"
-const initialTemplate = (value: unknown): Template => value === "performance-queue" || value === "catalog" || value === "schedule" ? value : "cards"
+type Template = "cards" | "performance-queue" | "catalog" | "schedule" | "chronicle"
+const initialTemplate = (value: unknown): Template => value === "performance-queue" || value === "catalog" || value === "schedule" || value === "chronicle" ? value : "cards"
 type Choice = { id: string; title: string; kind: "note" | "frame" }
 type Props = {
   initialConfig: unknown
@@ -28,7 +28,7 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
   const draftConfig = template === "cards" ? { blocks } : {
     template, frameId,
     ...(template === "catalog" && prefix.trim() ? { prefix: prefix.trim() } : {}),
-    ...(template === "schedule" ? { timeZone: timeZone.trim() } : {}),
+    ...((template === "schedule" || template === "chronicle") ? { timeZone: timeZone.trim() } : {}),
   }
   function applyTemplate(candidate: unknown) {
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return
@@ -48,8 +48,8 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
   const frames = choices.filter(choice => choice.kind === "frame")
   const missing = (noteId: string) => !notes.some(choice => choice.id === noteId)
   const malformed = initialConfig != null && (!config || (
-    config.template === "performance-queue" || config.template === "catalog" || config.template === "schedule"
-      ? typeof config.frameId !== "string" || (config.template === "schedule" && !isScheduleTimeZone(config.timeZone))
+    config.template === "performance-queue" || config.template === "catalog" || config.template === "schedule" || config.template === "chronicle"
+      ? typeof config.frameId !== "string" || ((config.template === "schedule" || config.template === "chronicle") && !isScheduleTimeZone(config.timeZone))
       : (config.template !== undefined && config.template !== "cards") || !parseBlocks(config.blocks)
   ))
 
@@ -83,7 +83,7 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
       setError("Выберите доступную рамку.")
       return
     }
-    if (template === "schedule" && !isScheduleTimeZone(timeZone.trim())) {
+    if ((template === "schedule" || template === "chronicle") && !isScheduleTimeZone(timeZone.trim())) {
       setError("Укажите часовой пояс IANA, например Asia/Yekaterinburg или UTC.")
       return
     }
@@ -113,6 +113,7 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
           <option value="performance-queue">Очередь выступлений</option>
           <option value="catalog">Каталог</option>
           <option value="schedule">Расписание</option>
+          <option value="chronicle">Хроника</option>
         </select>
       </label>
       {template === "cards" ? <>
@@ -151,7 +152,7 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
             {frames.map(frame => <option key={frame.id} value={frame.id}>{frame.title || "Без названия"}</option>)}
           </select>
         </label>
-        {template === "schedule" && <label className="block">Часовой пояс
+        {(template === "schedule" || template === "chronicle") && <label className="block">Часовой пояс
           <input className="ml-2 rounded border bg-background p-1" maxLength={64} placeholder="Asia/Yekaterinburg"
             value={timeZone} onChange={event => setTimeZone(event.target.value)} />
         </label>}

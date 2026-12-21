@@ -330,6 +330,10 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
     }
     if(pathname==="/patchboard-private/api/billing/summary")return await jazzBillingRequest(request,db,accountId);
     if(pathname==="/patchboard-private/api/billing/checkout-session"||pathname==="/patchboard-private/api/billing/portal-session")return await stripeTestSessionRequest(request,db,accountId);
+    if(pathname==="/patchboard-private/api/canvas"||pathname.startsWith("/patchboard-private/api/canvas/")){
+      const expected=request.headers.get("x-expected-account-id");
+      if(expected!==null&&expected!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
+    }
     if(pathname==="/patchboard-private/api/canvas/community-chronicle"){
       if(request.method!=="GET")return Response.json({error:"METHOD_NOT_ALLOWED"},{status:405,headers:{...noStore,allow:"GET"}});
       const params=url.searchParams;
@@ -343,10 +347,6 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
         accountId,boardId,layerId:layerId??null,
       });
       return json(result.body,result.status);
-    }
-    if(pathname==="/patchboard-private/api/canvas"||pathname.startsWith("/patchboard-private/api/canvas/")){
-      const expected=request.headers.get("x-expected-account-id");
-      if(expected!==null&&expected!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
     }
     if(pathname==="/patchboard-private/api/subscriptions/newsfeeds"||pathname.startsWith("/patchboard-private/api/subscriptions/newsfeeds/"))
       return await newsletterRequest(request,db,accountId);

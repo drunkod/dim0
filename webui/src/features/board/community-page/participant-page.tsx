@@ -1,3 +1,4 @@
+import { ChroniclePhaseBadge } from "./chronicle-phase"
 import { ScheduleDisplay } from "./schedule-display"
 import type { CommunityPageModel } from "./model"
 import { cardsPresentation, resolveTemplate } from "./view-registry"
@@ -38,7 +39,16 @@ export function ParticipantPage({ model, density, previewAppletId }: {
               {style.numbered && <span aria-label={"Номер " + (index + 1)}
                 className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-primary px-2 text-sm font-bold text-primary-foreground">{index + 1}</span>}
               <div className="min-w-0">
-              {block.timing && <ScheduleDisplay timing={block.timing} compact={compact} />}
+              {block.phase && <ChroniclePhaseBadge phase={block.phase} />}
+              {block.timing && <>
+                {block.phase && <p className="text-xs text-muted-foreground">{block.phase === "planned" ? "По плану" : "Фактически"}</p>}
+                <ScheduleDisplay timing={block.timing} compact={compact} />
+                {block.phase && block.phase !== "planned" && block.timing.scheduledStart &&
+                    block.timing.scheduledStart !== block.timing.start && <div>
+                  <p className="text-xs text-muted-foreground">По плану</p>
+                  <ScheduleDisplay timing={{ start: block.timing.scheduledStart, timeZone: block.timing.timeZone }} compact={compact} />
+                </div>}
+              </>}
               {block.fields.map(({ name, value }) => name === "title"
                 ? <h2 key={name} className={compact ? "text-sm font-semibold" : "text-lg font-semibold"}>{value || index + 1}</h2>
                 : value && <p key={name} className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{value}</p>)}

@@ -67,8 +67,9 @@ export function projectPrivateChronicle(snapshot: Snapshot, scope: Scope) {
     const rect = bounds(row);
     if (!rect) return false;
     const x = rect.x + rect.w / 2, y = rect.y + rect.h / 2;
-    return x >= frame.x && x <= frame.x + frame.w && y >= frame.y && y <= frame.y + frame.h;
+    return x >= frame.x && x < frame.x + frame.w && y >= frame.y && y < frame.y + frame.h;
   });
+  if (candidates.length > 2000) return unavailable();
   const selected = candidates.map(({ id }) => ({ id, fields }));
   const versions = new Map(candidates.map(({ id, version }) => [id, version]));
   const viewScope = { ...scope, viewId: configRow.id };

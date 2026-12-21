@@ -80,3 +80,19 @@ relative slots; it excludes source data, permissions, and source entity IDs.
 Check the document, choose matching notes or frame from the destination board,
 and apply it to the form. Nothing is written until **Сохранить вид**. The first
 version is a private-board workflow, not public sharing.
+
+## Private chronicle pilot
+
+Choose **Хроника**, a frame and an IANA time zone. Notes in the frame use
+`Фаза: planned`, `Фаза: live` or `Фаза: archived` on their first line and
+`Начало: <ISO with offset>` on line 2. Live/archived use `Старт: …` on line 3;
+archived adds `Финиш: …` on line 4. The rest is an ordinary description. Use the
+existing board editor to save a phase; clocks never advance it. The configuration
+contains presentation metadata only and can be rebound like a schedule.
+
+The new read projection is scoped to the current account and confirmed private
+board/layer; no public route or permission override. It only returns the selected
+title/text for eligible authored notes, their IDs/versions and the display zone.
+Both the native Page and its opted-in Applet require this same approved result.
+This projection does not add field-level authorization to the ordinary
+collaborative board read API.

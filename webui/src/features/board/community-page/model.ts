@@ -18,6 +18,7 @@ type PageSpec = Readonly<{
 export type CommunityPageModel = Readonly<{
   appletId?: string
   template?: string
+  chronicleRead?: Readonly<{ id: string; version: number }>
   blocks: readonly ViewBlock[]
 }>
 
@@ -108,7 +109,11 @@ export function projectCommunityPage(
     }
     const template = Object.hasOwn(config, "template") ? config.template : "cards"
     const blocks = resolveTemplate(template)?.project(config, data)
-    return blocks && typeof template === "string" ? { ...(template !== "cards" ? { template } : {}), blocks } : null
+    return blocks && typeof template === "string" ? {
+      ...(template !== "cards" ? { template } : {}),
+      ...(template === "chronicle" ? { chronicleRead: { id: configuration.id, version: configuration.version } } : {}),
+      blocks,
+    } : null
   } else {
     const declarations = findAppletDeclarations(sourceRecords)
     if (declarations.length !== 1 || (previewAppletId !== undefined && declarations[0].id !== previewAppletId)) return null

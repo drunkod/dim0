@@ -1,3 +1,5 @@
+import { useChronicleRead } from "./chronicle-read"
+import { projectChronicle } from "./chronicle"
 import { useMemo, useState } from "react"
 import { useCanvasStore } from "@canvas-harness/react"
 import type { CanvasStore } from "@canvas-harness/core"
@@ -21,7 +23,13 @@ export function CommunityPageSurface({ density, appletId, native }: SurfaceProps
   const role = useBoardAppStore(state => state.boardRole)
   const incoming = useConfirmedBoardProjection(store)
   const snapshot = incoming?.boardId === boardId && incoming.rootId === (rootId ?? null) ? incoming : null
-  const model = useMemo(() => projectCommunityPage(snapshot, appletId), [snapshot, appletId])
+  const baseModel = useMemo(() => projectCommunityPage(snapshot, appletId), [snapshot, appletId])
+  const request = visibility === "private" && role !== null && snapshot && !snapshot.publicRead
+    ? baseModel?.chronicleRead ?? null : null
+  const chronicle = useChronicleRead(snapshot, request)
+  const model = useMemo(() => baseModel?.template === "chronicle"
+    ? chronicle && request ? { ...baseModel, blocks: projectChronicle(chronicle) } : null
+    : baseModel, [baseModel, request, chronicle])
   if (native && appletId === undefined && density === "full" && snapshot && !snapshot.publicRead &&
       visibility === "private" && role !== null) {
     return <PrivatePage key={JSON.stringify([snapshot.accountId, snapshot.boardId, snapshot.rootId])}
