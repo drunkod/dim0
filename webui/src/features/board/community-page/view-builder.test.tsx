@@ -10,7 +10,7 @@ const choices = [
   { id: two, title: "Маршрут", kind: "note" },
   { id: frame, title: "Сцена", kind: "frame" },
 ] as const
-const click = (name: string) => fireEvent.click(screen.getByRole("button", { name, exact: true }))
+const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
 
 afterEach(cleanup)
 
