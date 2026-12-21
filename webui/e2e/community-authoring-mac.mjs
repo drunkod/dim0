@@ -213,9 +213,10 @@ async function exerciseAuthoring({A,A2,OP,PP,board,cfg,blocks,meeting,routeId}) 
  await expect(PP.getByRole("button",{name:button,exact:true})).toHaveCount(0);
  await p.getByRole("button",{name:button,exact:true}).click();
  const second=p.getByRole("group",{name:"Блок 2",exact:true});
- await second.getByLabel("Заметка",{exact:true}).selectOption({label:"Встреча"});
+ await second.getByRole("combobox",{name:"Заметка",exact:true}).selectOption({label:"Встреча"});
  await second.getByLabel("Текст",{exact:true}).uncheck();
  await p.getByRole("button",{name:"Поднять блок 2",exact:true}).click();
+ await snap(p,"wave2-builder");
  await sequence(PP,"full",[meeting,routeId,meeting]);
  await p.getByRole("button",{name:"Сохранить вид",exact:true}).click();
  for(const [page,mode] of [[PP,"full"],[OP,"preview"]]){
@@ -228,6 +229,7 @@ async function exerciseAuthoring({A,A2,OP,PP,board,cfg,blocks,meeting,routeId}) 
  await snap(PP,"wave2-shared");
  const current=async()=>(await api(A,"canvas?board_id="+board)).entities.find(x=>x.id===cfg);
  const item=await current();assert.ok(item.version>1);
+ await PP.locator("summary").filter({hasText:"Личный вид"}).click();
  const hide=PP.getByLabel("Скрыть описания",{exact:true});
  const writes=writeCount(PP);await hide.check();
  await expect(row(PP,"full").nth(1)).not.toContainText("10:30");
