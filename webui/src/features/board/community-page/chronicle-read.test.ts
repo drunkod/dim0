@@ -62,3 +62,44 @@ it("rejects foreign revision and surplus DTO fields instead of reading the canva
     hook.unmount()
   }
 })
+
+it("retries a transient failure on online for the same shared scope and drops a cancelled generation", async () => {
+  let late!: (r: Response) => void
+  const mock = vi.fn().mockRejectedValueOnce(new TypeError("network disconnected"))
+    .mockImplementationOnce(() => new Promise<Response>(resolve => { late = resolve }))
+    .mockResolvedValueOnce(reply(dto))
+  vi.stubGlobal("fetch", mock)
+  const snapshot = base()
+  const a = renderHook(() => useChronicleRead(snapshot, view))
+  const b = renderHook(() => useChronicleRead(snapshot, view))
+  await act(async () => {})
+  expect(mock).toHaveBeenCalledTimes(1)
+  await act(async () => {
+    window.dispatchEvent(new Event("online"))
+    window.dispatchEvent(new Event("online"))
+  })
+  expect(mock).toHaveBeenCalledTimes(2)
+  await act(async () => {
+    window.dispatchEvent(new Event("offline"))
+    window.dispatchEvent(new Event("online"))
+  })
+  expect(mock.mock.calls[1][1].signal.aborted).toBe(true)
+  expect(mock).toHaveBeenCalledTimes(3)
+  await act(async () => { late(reply({ ...dto, rows: [] })) })
+  expect(a.result.current).toEqual(dto)
+  expect(b.result.current).toBe(a.result.current)
+})
+
+it("does not retry forbidden reads after reconnect on the same scope", async () => {
+  const mock = vi.fn(async () => new Response("", { status: 403 }))
+  vi.stubGlobal("fetch", mock)
+  const snapshot = base()
+  const h = renderHook(() => useChronicleRead(snapshot, view))
+  await act(async () => {})
+  await act(async () => {
+    window.dispatchEvent(new Event("offline"))
+    window.dispatchEvent(new Event("online"))
+  })
+  expect(mock).toHaveBeenCalledTimes(1)
+  expect(h.result.current).toBeNull()
+})

@@ -11,6 +11,7 @@ type Entry = {
   data: ChronicleResponse | null
   users: Map<() => void, number>
   abort?: AbortController
+  detach?: () => void
 }
 const cache = new WeakMap<ConfirmedBoardProjection, Map<string, Entry>>()
 const noSnapshot = () => null
@@ -60,25 +61,56 @@ function resource(snapshot: ConfirmedBoardProjection, view: View) {
       if (!map) cache.set(snapshot, map = new Map())
       let entry = map.get(key)
       if (!entry) {
-        const abort = new AbortController()
-        const current: Entry = { data: null, users: new Map(), abort }
+        const current: Entry = { data: null, users: new Map() }
         entry = current
         map.set(key, entry)
         const query = new URLSearchParams({ board_id: snapshot.boardId })
         if (snapshot.rootId !== null) query.set("layer_id", snapshot.rootId)
-        void (async () => {
-          try {
-            const response = await fetch("/patchboard-private/api/canvas/community-chronicle?" + query, {
-              credentials: "same-origin", cache: "no-store", signal: abort.signal,
-              headers: { "X-Expected-Account-Id": snapshot.accountId },
-            })
-            if (!response.ok || abort.signal.aborted) return
-            const data = decode(await response.json(), view)
-            if (get() !== current || abort.signal.aborted || !current.users.size || !data) return
-            current.data = data
-            current.users.forEach((_, notify) => notify())
-          } catch { /* No fallback to canvas records. */ }
-        })()
+        let retry = false, terminal = false
+        const notify = () => current.users.forEach((_, listener) => listener())
+        const start = () => {
+          if (terminal || current.abort || get() !== current) return
+          if (navigator.onLine === false) { retry = true; return }
+          retry = false
+          const abort = new AbortController()
+          current.abort = abort
+          const active = () => get() === current && current.abort === abort && !abort.signal.aborted
+          void (async () => {
+            try {
+              const response = await fetch("/patchboard-private/api/canvas/community-chronicle?" + query, {
+                credentials: "same-origin", cache: "no-store", signal: abort.signal,
+                headers: { "X-Expected-Account-Id": snapshot.accountId },
+              })
+              if (!active()) return
+              if (!response.ok) {
+                retry = response.status === 408 || response.status === 429 || response.status >= 500
+                terminal = !retry
+                return
+              }
+              const data = decode(await response.json(), view)
+              if (!active() || !current.users.size) return
+              if (!data) { terminal = true; return }
+              current.data = data
+              notify()
+            } catch { if (active()) retry = true }
+            finally { if (current.abort === abort) current.abort = undefined }
+          })()
+        }
+        const offline = () => {
+          current.abort?.abort()
+          current.abort = undefined
+          retry = !terminal
+          current.data = null
+          notify()
+        }
+        const online = () => { if (retry && current.users.size) start() }
+        window.addEventListener("offline", offline)
+        window.addEventListener("online", online)
+        current.detach = () => {
+          window.removeEventListener("offline", offline)
+          window.removeEventListener("online", online)
+        }
+        start()
       }
       const subscribed = entry
       subscribed.users.set(listener, (subscribed.users.get(listener) ?? 0) + 1)
@@ -89,6 +121,7 @@ function resource(snapshot: ConfirmedBoardProjection, view: View) {
         queueMicrotask(() => {
           if (subscribed.users.size || get() !== subscribed) return
           map.delete(key)
+          subscribed.detach?.()
           subscribed.abort?.abort()
           subscribed.data = null
         })
