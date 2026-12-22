@@ -260,7 +260,7 @@ async function exerciseAuthoring({A,A2,OP,PP,board,cfg,blocks,meeting,routeId}) 
  await p.getByRole("button",{name:"Move block 1 down",exact:true}).click();
  const restored=await api(A,"canvas/patch",{board_id:board,entity_id:cfg,expected_version:item.version,request_id:randomUUID(),field_patch:{content_markdown:JSON.stringify({blocks})}});
  await p.getByRole("button",{name:"Save view",exact:true}).click();
- await expect(p.getByRole("alert")).toContainText(/configuration.*changed/i);
+ await expect(p.getByRole("alert")).toContainText(/(?:configuration changed|changed the configuration)/i);
  await expect(p.getByRole("form",{name:"Page settings",exact:true})).toBeVisible();
  assert.equal((await current()).version,restored.version);
  await p.getByRole("button",{name:"Cancel",exact:true}).click();
