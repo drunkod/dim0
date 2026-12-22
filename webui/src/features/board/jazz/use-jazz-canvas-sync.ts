@@ -22,6 +22,7 @@ import type { JazzNoteOutboxScope } from "./jazz-note-outbox"
 import type { JazzNoteOutboxRecord } from "@/features/board/persist/local/idb"
 import {
   JazzCanvasApiError,
+  JazzCanvasReadNetworkError,
   createJazzCanvasEntity,
   deleteJazzCanvasEntity,
   loadJazzCanvas,
@@ -554,6 +555,9 @@ export function useJazzCanvasSync(
         if (closeRevokedBoard(error)) return
         if (reason === "access-check") return
         if (!disposed) callbacksRef.current.onConnection?.("reconnecting")
+        // A hydrated community board already exposes recovery via its connection
+        // indicator. Do not mask initial-load, HTTP, decoding or write failures.
+        if (lease && hydrated && error instanceof JazzCanvasReadNetworkError) return
         const message = error instanceof Error ? error.message : "Jazz canvas unavailable"
         if (message !== lastReadError) callbacksRef.current.onError(message)
         lastReadError = message

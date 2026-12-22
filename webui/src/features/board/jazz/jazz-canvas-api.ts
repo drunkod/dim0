@@ -75,6 +75,14 @@ export class JazzCanvasApiError extends Error {
   }
 }
 
+/** Network rejection at the board snapshot fetch boundary, not an HTTP or decode failure. */
+export class JazzCanvasReadNetworkError extends Error {
+  constructor(cause: TypeError) {
+    super(cause.message, { cause })
+    this.name = "JazzCanvasReadNetworkError"
+  }
+}
+
 const API_ROOT = "/patchboard-private/api/canvas"
 
 /** All requests use the same-origin Better Auth session and no-store caching. */
@@ -92,6 +100,11 @@ async function jsonRequest<T>(
     headers:{...(request?{"Content-Type":"application/json"}:{}),...(expectedAccountId?{"X-Expected-Account-Id":expectedAccountId}:{})},
     credentials: "include",
     cache: "no-store",
+  }).catch((error: unknown) => {
+    if (operation === "load" && !request && error instanceof TypeError) {
+      throw new JazzCanvasReadNetworkError(error)
+    }
+    throw error
   })
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { error?: string; detail?:string } | null

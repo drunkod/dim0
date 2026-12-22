@@ -10,7 +10,7 @@ import { JazzNoteOutbox } from "./jazz-note-outbox"
 import { readCommunityPageProjection } from "../community-page/projection"
 import { useJazzCanvasSync } from "./use-jazz-canvas-sync"
 import { isGenerationActive } from "../harness/canvas/generation-barrier"
-import { JazzCanvasApiError, type JazzCanvasRecord, type JazzCanvasSnapshot } from "./jazz-canvas-api"
+import { JazzCanvasApiError, JazzCanvasReadNetworkError, type JazzCanvasRecord, type JazzCanvasSnapshot } from "./jazz-canvas-api"
 import { currentJazzIdentity } from "./jazz-auth-client"
 import { getLocalStores, createLocalStores } from "@/features/local-stores"
 import { loadJazzCanvas, patchJazzCanvasMarkdown, formatJazzCanvasEntity, updateJazzCanvasEntity, subscribeJazzCanvas, createJazzCanvasEntity, deleteJazzCanvasEntity } from "./jazz-canvas-api"
@@ -131,6 +131,38 @@ describe("useJazzCanvasSync", () => {
     await vi.waitFor(() => expect(callbacks.ready).toBe(1), { timeout: 5000 })
   }
 
+
+  it("uses connection state for hydrated community read network errors but surfaces HTTP errors", async () => {
+    vi.stubEnv("VITE_DIM0_COMMUNITY_PAGE", "1")
+    try {
+      let refresh: (() => void) | undefined
+      vi.mocked(subscribeJazzCanvas).mockImplementation((_boardId, callback) => {
+        refresh = () => callback(snapshot())
+        return () => {}
+      })
+      const connection = vi.fn()
+      mount(connection)
+      await waitForReady()
+      vi.mocked(loadJazzCanvas).mockRejectedValueOnce(new JazzCanvasReadNetworkError(new TypeError("Failed to fetch")))
+      await act(async () => { refresh?.() })
+      expect(connection).toHaveBeenLastCalledWith("reconnecting")
+      expect(callbacks.errors).toEqual([])
+      await act(async () => { refresh?.() })
+      expect(connection).toHaveBeenLastCalledWith("live")
+      vi.mocked(loadJazzCanvas).mockRejectedValueOnce(new JazzCanvasApiError(500, "load"))
+      await act(async () => { refresh?.() })
+      expect(callbacks.errors).toContain("Jazz load failed with HTTP 500")
+    } finally { vi.unstubAllEnvs() }
+  })
+
+  it("surfaces the community initial-load network failure", async () => {
+    vi.stubEnv("VITE_DIM0_COMMUNITY_PAGE", "1")
+    try {
+      vi.mocked(loadJazzCanvas).mockRejectedValueOnce(new JazzCanvasReadNetworkError(new TypeError("Failed to fetch")))
+      mount()
+      await vi.waitFor(() => expect(callbacks.errors).toContain("Failed to fetch"))
+    } finally { vi.unstubAllEnvs() }
+  })
 
   it("projects only the account-bound canonical read, and clears on read-access revocation", async () => {
     vi.stubEnv("VITE_DIM0_COMMUNITY_PAGE", "1")
