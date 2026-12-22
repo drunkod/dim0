@@ -430,9 +430,14 @@ async function exerciseChronicle({A,B,A2,OP,PP}){
  await actual.fill("2027-01-15T10:17");
  await B.context.setOffline(true);
  try{
+   const disconnected=await PP.evaluate(async()=>{
+     try{await fetch("/patchboard-private/api/me",{cache:"no-store"});return false}catch{return true}
+   });
+   assert.ok(disconnected,"viewer tab reached local backend while offline");
    await update("archived",2,[start,"Финиш: 2027-01-15T12:15:00+05:00"]);
    await expect(scope(OP,"preview").locator('[data-chronicle-phase="archived"]')).toBeVisible({timeout:16000});
    await expect(scope(PP,"full").locator('[data-chronicle-phase="archived"]')).toHaveCount(0);
+   await expect(scope(PP,"full").locator('[data-entity-id="'+event+'"][data-entity-version="3"]')).toHaveCount(0);
    const canonical=await getEvent();assert.equal(canonical.version,3);
    await save(owner).click();
    await expect(form(owner).getByRole("alert")).toBeVisible({timeout:10000});
@@ -440,6 +445,11 @@ async function exerciseChronicle({A,B,A2,OP,PP}){
    assert.deepEqual(await getEvent(),canonical);
  }finally{await B.context.setOffline(false)}
  await phase("archived",3);
+ // A rendered current row is not a successful reconnect if an obsolete
+ // transport failure is still visible elsewhere in the mounted Page.
+ const offlineErrors=PP.getByText(/Failed to fetch/i).filter({visible:true});
+ assert.equal(await offlineErrors.count(),0,"viewer still shows an obsolete Failed to fetch after rendering canonical v3");
+ mark("mounted viewer renders confirmed archive with no stale fetch error after reconnect");
  mark("stale event form keeps draft and cannot overwrite the peer save; reconnect catches up without reload");
  await snap(PP,"wave4-chronicle-archived");
  assert.equal(reloads,0);OP.off("domcontentloaded",reload);PP.off("domcontentloaded",reload);
