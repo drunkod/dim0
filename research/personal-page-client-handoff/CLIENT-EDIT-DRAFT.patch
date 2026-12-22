@@ -1,0 +1,186 @@
+diff --git a/research/personal-page-sprint/page-jazz-v2-client.mjs b/research/personal-page-sprint/page-jazz-v2-client.mjs
+index d16f081..f1ab938 100644
+--- a/research/personal-page-sprint/page-jazz-v2-client.mjs
++++ b/research/personal-page-sprint/page-jazz-v2-client.mjs
+@@ -1,6 +1,7 @@
+ /** Unmounted research bridge for the strict da8d6ae Jazz v2 example. The port owns routing and admission. */
+ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ const REQUEST_ID = /^[A-Za-z0-9_-]{1,128}$/;
++const validRequestId = (id) => typeof id === 'string' && !/[^A-Za-z0-9_-]/.test(id) && REQUEST_ID.test(id);
+ const version = (n) => Number.isSafeInteger(n) && n >= 0 && n <= 2147483647;
+ const key = (v) => typeof v === 'string' && v.length > 0;
+ const record = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+@@ -40,6 +41,7 @@ async function oneCallback(invoke, validate, missing) {
+ export function createPageJazzClient({ openPort, onState = () => {} }) {
+   let live = null, terminalError = null, terminalOutcome = null;
+   const used = new Set();
++  let editDrafts = new WeakSet();
+   const owns = (lease, link) => live === lease && lease.link === link;
+   function authorized(lease) {
+     const link = lease?.link;
+@@ -82,6 +84,7 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
+   function retire(code = null) {
+     const old = live;
+     live = null;
++    editDrafts = new WeakSet();
+     terminalError = code;
+     terminalOutcome = old?.held?.sent ? 'unknown' : null;
+     stopLink(old);
+@@ -162,6 +165,7 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
+     if (scope === null) return Promise.resolve(retire());
+     const old = live;
+     live = null;
++    editDrafts = new WeakSet();
+     terminalError = null;
+     terminalOutcome = null;
+     stopLink(old);
+@@ -217,24 +221,57 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
+     return pull(lease, link);
+   }
+ 
+-  function save(edits, requestId) {
+-    const lease = live;
+-    if (!authorized(lease) || lease.held) return Promise.resolve(state());
++  function saveAgainst(lease, basis, edits, requestId, handle) {
+     let full;
+     try {
+       if (!record(edits) || !Reflect.ownKeys(edits).length || Reflect.ownKeys(edits).some((k) => !ruleKeys.includes(k)))
+         throw new Error('INVALID_PAGE_RULES');
+-      if (typeof requestId !== 'string' || /[^A-Za-z0-9_-]/.test(requestId) || !REQUEST_ID.test(requestId) || used.has(requestId))
+-        throw new Error('INVALID_OR_USED_REQUEST_ID');
+-      full = parseRules({ ...lease.snapshot.rules, ...edits });
++      if (!validRequestId(requestId) || used.has(requestId)) throw new Error('INVALID_OR_USED_REQUEST_ID');
++      full = parseRules({ ...basis.rules, ...edits });
+     } catch (error) {
+       lease.phase = 'rejected';
+       lease.error = errorCode(error);
+       return Promise.resolve(emit());
+     }
++    if (live !== lease) return Promise.resolve(state());
+     used.add(requestId);
+-    const command = Object.freeze({ membershipEpoch: lease.epoch, expectedVersion: lease.snapshot.version, requestId, rules: full });
+-    return submit(lease, { command, changed: !rulesEqual(full, lease.snapshot.rules) });
++    if (handle) editDrafts.delete(handle);
++    const command = Object.freeze({ membershipEpoch: basis.membershipEpoch, expectedVersion: basis.version, requestId, rules: full });
++    return submit(lease, { command, changed: !rulesEqual(full, basis.rules) });
++  }
++
++  function save(edits, requestId) {
++    const lease = live;
++    if (!authorized(lease) || lease.held) return Promise.resolve(state());
++    return saveAgainst(lease, lease.snapshot, edits, requestId);
++  }
++
++  function beginEdit() {
++    const lease = live;
++    if (!authorized(lease) || lease.held) return null;
++    const { membershipEpoch, version, rules } = lease.snapshot;
++    const draft = Object.freeze({ scope: lease.scope, membershipEpoch, expectedVersion: version, rules });
++    editDrafts.add(draft);
++    return draft;
++  }
++
++  function submitDraft(draft, edits, requestId) {
++    const lease = live;
++    if (!editDrafts.has(draft) || !authorized(lease) || lease.held || !editDrafts.has(draft))
++      return Promise.resolve(state());
++    const snapshot = lease.snapshot;
++    if (snapshot.membershipEpoch !== draft.membershipEpoch || snapshot.version !== draft.expectedVersion
++        || !rulesEqual(snapshot.rules, draft.rules)) {
++      // The token remains an immutable edit basis for review, but cannot be submitted again.
++      editDrafts.delete(draft);
++      if (validRequestId(requestId)) used.add(requestId);
++      lease.receipt = null;
++      lease.phase = 'stale';
++      lease.error = 'PAGE_EDIT_STALE';
++      return Promise.resolve(emit());
++    }
++    const basis = { membershipEpoch: draft.membershipEpoch, version: draft.expectedVersion, rules: draft.rules };
++    return saveAgainst(lease, basis, edits, requestId, draft);
+   }
+ 
+   function retry() {
+@@ -242,5 +279,6 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
+     return state().canRetry ? submit(lease, lease.held) : Promise.resolve(state());
+   }
+ 
+-  return Object.freeze({ bind, reconnect, refresh: () => live ? pull(live, live.link) : Promise.resolve(state()), save, retry, state });
++  return Object.freeze({ bind, reconnect, refresh: () => live ? pull(live, live.link) : Promise.resolve(state()),
++    save, beginEdit, submitDraft, retry, state });
+ }
+diff --git a/research/personal-page-sprint/page-jazz-v2-client.test.mjs b/research/personal-page-sprint/page-jazz-v2-client.test.mjs
+index 9a48e29..9e36790 100644
+--- a/research/personal-page-sprint/page-jazz-v2-client.test.mjs
++++ b/research/personal-page-sprint/page-jazz-v2-client.test.mjs
+@@ -222,3 +222,71 @@ test('terminal admission error after commit reports unknown outcome without expo
+   assert.equal(bridge.state().snapshot.version, 1);
+   assert.equal(bridge.state().receipt, null);
+ });
++
++test('edit-start freezes both rules, refuses watched revisions without sending, and requires a new draft and ID', async () => {
++  const { bridge, example } = setup();
++  await bridge.bind(A);
++  const old = bridge.beginEdit();
++  assert.ok(Object.isFrozen(old) && Object.isFrozen(old.rules) && Object.isFrozen(old.scope));
++  assert.deepEqual(old, { scope: A, membershipEpoch: oldEpoch, expectedVersion: 0, rules: defaults });
++  await example.openPort(A).saveOwnPage({
++    membershipEpoch: oldEpoch, expectedVersion: 0, requestId: 'other-editor',
++    rules: { hideOptionalDescription: true, meetingPlace: 'normal' },
++  }, () => {});
++  await bridge.refresh();
++  assert.equal(bridge.state().snapshot.version, 1);
++  assert.deepEqual(old.rules, defaults);
++  const stale = await bridge.submitDraft(old, { meetingPlace: 'first' }, 'first-submit');
++  assert.equal(stale.status, 'stale');
++  assert.equal(stale.error, 'PAGE_EDIT_STALE');
++  assert.equal(stale.receipt, null);
++  assert.equal(saveCalls(example).length, 1, 'only the separate editor sent anything');
++  const fresh = bridge.beginEdit();
++  await bridge.submitDraft(fresh, { meetingPlace: 'first' }, 'first-submit');
++  assert.equal(bridge.state().error, 'INVALID_OR_USED_REQUEST_ID');
++  assert.equal(saveCalls(example).length, 1);
++  await bridge.submitDraft(fresh, { meetingPlace: 'first' }, 'reviewed');
++  assert.deepEqual(saveCalls(example).at(-1).command, {
++    membershipEpoch: oldEpoch, expectedVersion: 1, requestId: 'reviewed',
++    rules: { hideOptionalDescription: true, meetingPlace: 'first' },
++  });
++});
++
++test('same-context reconnect can keep a draft; account A → B → A retires it', async () => {
++  const { bridge, example } = setup();
++  await bridge.bind(A);
++  const first = bridge.beginEdit();
++  await bridge.reconnect();
++  assert.equal((await bridge.submitDraft(first, { meetingPlace: 'normal' }, 'noop-draft')).receipt.changed, false);
++  const retired = bridge.beginEdit();
++  await bridge.bind(B);
++  await bridge.bind(A);
++  await bridge.submitDraft(retired, { meetingPlace: 'first' }, 'not-revived');
++  await bridge.submitDraft({ ...bridge.beginEdit() }, { meetingPlace: 'first' }, 'not-a-token');
++  assert.equal(bridge.state().scope.accountId, 'A');
++  assert.equal(bridge.state().status, 'ready');
++  assert.equal(saveCalls(example).length, 1);
++});
++
++test('unknown draft submit consumes the edit; only explicit retry reuses exact original command', async () => {
++  let first = true;
++  const { bridge, example } = setup((port) => ({
++    ...port, async saveOwnPage(command, ack) {
++      if (!first) return port.saveOwnPage(command, ack);
++      first = false;
++      await port.saveOwnPage(command, () => {});
++      throw new Error('PAGE_COMMIT_OUTCOME_UNKNOWN');
++    },
++  }));
++  await bridge.bind(A);
++  const draft = bridge.beginEdit();
++  await bridge.submitDraft(draft, { meetingPlace: 'first' }, 'draft-lost');
++  const original = bridge.state().held;
++  assert.equal(original.expectedVersion, draft.expectedVersion);
++  assert.equal(bridge.state().snapshot.version, 1);
++  assert.equal(bridge.state().receipt, null);
++  await bridge.submitDraft(draft, { hideOptionalDescription: true }, 'unwanted');
++  assert.equal(saveCalls(example).length, 1);
++  await bridge.retry();
++  assert.deepEqual(saveCalls(example).map(({ command }) => command), [original, original]);
++});

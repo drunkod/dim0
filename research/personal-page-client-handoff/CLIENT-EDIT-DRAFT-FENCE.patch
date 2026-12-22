@@ -1,0 +1,87 @@
+diff --git a/research/personal-page-sprint/page-jazz-v2-client.mjs b/research/personal-page-sprint/page-jazz-v2-client.mjs
+index f1ab938..ec52119 100644
+--- a/research/personal-page-sprint/page-jazz-v2-client.mjs
++++ b/research/personal-page-sprint/page-jazz-v2-client.mjs
+@@ -222,18 +222,28 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
+   }
+ 
+   function saveAgainst(lease, basis, edits, requestId, handle) {
++    const { link, snapshot } = lease;
++    const mayContinue = () => owns(lease, link) && lease.ready && lease.snapshot === snapshot
++      && !lease.held && (!handle || editDrafts.has(handle));
+     let full;
+     try {
+-      if (!record(edits) || !Reflect.ownKeys(edits).length || Reflect.ownKeys(edits).some((k) => !ruleKeys.includes(k)))
+-        throw new Error('INVALID_PAGE_RULES');
++      const keys = record(edits) ? Reflect.ownKeys(edits) : [];
++      if (!keys.length || keys.some((k) => !ruleKeys.includes(k))) throw new Error('INVALID_PAGE_RULES');
+       if (!validRequestId(requestId) || used.has(requestId)) throw new Error('INVALID_OR_USED_REQUEST_ID');
+-      full = parseRules({ ...basis.rules, ...edits });
++      const fields = {};
++      for (const k of keys) {
++        const descriptor = Object.getOwnPropertyDescriptor(edits, k);
++        if (!descriptor?.enumerable || !Object.hasOwn(descriptor, 'value')) throw new Error('INVALID_PAGE_RULES');
++        fields[k] = descriptor.value;
++      }
++      full = parseRules({ ...basis.rules, ...fields });
+     } catch (error) {
++      if (!mayContinue()) return Promise.resolve(state());
+       lease.phase = 'rejected';
+       lease.error = errorCode(error);
+       return Promise.resolve(emit());
+     }
+-    if (live !== lease) return Promise.resolve(state());
++    if (!mayContinue() || used.has(requestId)) return Promise.resolve(state());
+     used.add(requestId);
+     if (handle) editDrafts.delete(handle);
+     const command = Object.freeze({ membershipEpoch: basis.membershipEpoch, expectedVersion: basis.version, requestId, rules: full });
+diff --git a/research/personal-page-sprint/page-jazz-v2-client.test.mjs b/research/personal-page-sprint/page-jazz-v2-client.test.mjs
+index 9e36790..704bb9d 100644
+--- a/research/personal-page-sprint/page-jazz-v2-client.test.mjs
++++ b/research/personal-page-sprint/page-jazz-v2-client.test.mjs
+@@ -290,3 +290,45 @@ test('unknown draft submit consumes the edit; only explicit retry reuses exact o
+   await bridge.retry();
+   assert.deepEqual(saveCalls(example).map(({ command }) => command), [original, original]);
+ });
++
++test('draft accepts plain data without invoking accessor values', async () => {
++  const { bridge, example } = setup();
++  await bridge.bind(A);
++  const draft = bridge.beginEdit();
++  let called = false;
++  const accessor = { get meetingPlace() { called = true; return 'first'; } };
++  await bridge.submitDraft(draft, accessor, 'accessor');
++  assert.equal(bridge.state().error, 'INVALID_PAGE_RULES');
++  assert.equal(called, false);
++  assert.equal(saveCalls(example).length, 0);
++});
++
++test('same-context normalization callback cannot dispatch twice or overwrite a newer Save', async () => {
++  for (const fail of [false, true]) {
++    const release = deferred(), dispatches = [];
++    const { bridge } = setup((port) => ({
++      ...port, async saveOwnPage(command, ack) {
++        dispatches.push(command.requestId);
++        await release.wait;
++        return port.saveOwnPage(command, ack);
++      },
++    }));
++    await bridge.bind(A);
++    const draft = bridge.beginEdit();
++    let nested;
++    const rules = new Proxy({ meetingPlace: 'first' }, {
++      ownKeys(record) {
++        nested ??= bridge.save({ hideOptionalDescription: true }, 'ordinary-save');
++        if (fail) throw new Error('edit-data normalization stopped');
++        return Reflect.ownKeys(record);
++      },
++    });
++    try {
++      const outer = bridge.submitDraft(draft, rules, 'outer-draft');
++      assert.deepEqual(dispatches, ['ordinary-save']);
++      assert.equal((await outer).status, 'saving');
++      assert.equal(bridge.state().held.requestId, 'ordinary-save');
++    } finally { release.resolve(); }
++    assert.equal((await nested).receipt.requestId, 'ordinary-save');
++  }
++});

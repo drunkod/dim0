@@ -222,3 +222,113 @@ test('terminal admission error after commit reports unknown outcome without expo
   assert.equal(bridge.state().snapshot.version, 1);
   assert.equal(bridge.state().receipt, null);
 });
+
+test('edit-start freezes both rules, refuses watched revisions without sending, and requires a new draft and ID', async () => {
+  const { bridge, example } = setup();
+  await bridge.bind(A);
+  const old = bridge.beginEdit();
+  assert.ok(Object.isFrozen(old) && Object.isFrozen(old.rules) && Object.isFrozen(old.scope));
+  assert.deepEqual(old, { scope: A, membershipEpoch: oldEpoch, expectedVersion: 0, rules: defaults });
+  await example.openPort(A).saveOwnPage({
+    membershipEpoch: oldEpoch, expectedVersion: 0, requestId: 'other-editor',
+    rules: { hideOptionalDescription: true, meetingPlace: 'normal' },
+  }, () => {});
+  await bridge.refresh();
+  assert.equal(bridge.state().snapshot.version, 1);
+  assert.deepEqual(old.rules, defaults);
+  const stale = await bridge.submitDraft(old, { meetingPlace: 'first' }, 'first-submit');
+  assert.equal(stale.status, 'stale');
+  assert.equal(stale.error, 'PAGE_EDIT_STALE');
+  assert.equal(stale.receipt, null);
+  assert.equal(saveCalls(example).length, 1, 'only the separate editor sent anything');
+  const fresh = bridge.beginEdit();
+  await bridge.submitDraft(fresh, { meetingPlace: 'first' }, 'first-submit');
+  assert.equal(bridge.state().error, 'INVALID_OR_USED_REQUEST_ID');
+  assert.equal(saveCalls(example).length, 1);
+  await bridge.submitDraft(fresh, { meetingPlace: 'first' }, 'reviewed');
+  assert.deepEqual(saveCalls(example).at(-1).command, {
+    membershipEpoch: oldEpoch, expectedVersion: 1, requestId: 'reviewed',
+    rules: { hideOptionalDescription: true, meetingPlace: 'first' },
+  });
+});
+
+test('same-context reconnect can keep a draft; account A → B → A retires it', async () => {
+  const { bridge, example } = setup();
+  await bridge.bind(A);
+  const first = bridge.beginEdit();
+  await bridge.reconnect();
+  assert.equal((await bridge.submitDraft(first, { meetingPlace: 'normal' }, 'noop-draft')).receipt.changed, false);
+  const retired = bridge.beginEdit();
+  await bridge.bind(B);
+  await bridge.bind(A);
+  await bridge.submitDraft(retired, { meetingPlace: 'first' }, 'not-revived');
+  await bridge.submitDraft({ ...bridge.beginEdit() }, { meetingPlace: 'first' }, 'not-a-token');
+  assert.equal(bridge.state().scope.accountId, 'A');
+  assert.equal(bridge.state().status, 'ready');
+  assert.equal(saveCalls(example).length, 1);
+});
+
+test('unknown draft submit consumes the edit; only explicit retry reuses exact original command', async () => {
+  let first = true;
+  const { bridge, example } = setup((port) => ({
+    ...port, async saveOwnPage(command, ack) {
+      if (!first) return port.saveOwnPage(command, ack);
+      first = false;
+      await port.saveOwnPage(command, () => {});
+      throw new Error('PAGE_COMMIT_OUTCOME_UNKNOWN');
+    },
+  }));
+  await bridge.bind(A);
+  const draft = bridge.beginEdit();
+  await bridge.submitDraft(draft, { meetingPlace: 'first' }, 'draft-lost');
+  const original = bridge.state().held;
+  assert.equal(original.expectedVersion, draft.expectedVersion);
+  assert.equal(bridge.state().snapshot.version, 1);
+  assert.equal(bridge.state().receipt, null);
+  await bridge.submitDraft(draft, { hideOptionalDescription: true }, 'unwanted');
+  assert.equal(saveCalls(example).length, 1);
+  await bridge.retry();
+  assert.deepEqual(saveCalls(example).map(({ command }) => command), [original, original]);
+});
+
+test('draft accepts plain data without invoking accessor values', async () => {
+  const { bridge, example } = setup();
+  await bridge.bind(A);
+  const draft = bridge.beginEdit();
+  let called = false;
+  const accessor = { get meetingPlace() { called = true; return 'first'; } };
+  await bridge.submitDraft(draft, accessor, 'accessor');
+  assert.equal(bridge.state().error, 'INVALID_PAGE_RULES');
+  assert.equal(called, false);
+  assert.equal(saveCalls(example).length, 0);
+});
+
+test('same-context normalization callback cannot dispatch twice or overwrite a newer Save', async () => {
+  for (const fail of [false, true]) {
+    const release = deferred(), dispatches = [];
+    const { bridge } = setup((port) => ({
+      ...port, async saveOwnPage(command, ack) {
+        dispatches.push(command.requestId);
+        await release.wait;
+        return port.saveOwnPage(command, ack);
+      },
+    }));
+    await bridge.bind(A);
+    const draft = bridge.beginEdit();
+    let nested;
+    const rules = new Proxy({ meetingPlace: 'first' }, {
+      ownKeys(record) {
+        nested ??= bridge.save({ hideOptionalDescription: true }, 'ordinary-save');
+        if (fail) throw new Error('edit-data normalization stopped');
+        return Reflect.ownKeys(record);
+      },
+    });
+    try {
+      const outer = bridge.submitDraft(draft, rules, 'outer-draft');
+      assert.deepEqual(dispatches, ['ordinary-save']);
+      assert.equal((await outer).status, 'saving');
+      assert.equal(bridge.state().held.requestId, 'ordinary-save');
+    } finally { release.resolve(); }
+    assert.equal((await nested).receipt.requestId, 'ordinary-save');
+  }
+});

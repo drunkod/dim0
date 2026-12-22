@@ -1,6 +1,7 @@
 /** Unmounted research bridge for the strict da8d6ae Jazz v2 example. The port owns routing and admission. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REQUEST_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const validRequestId = (id) => typeof id === 'string' && !/[^A-Za-z0-9_-]/.test(id) && REQUEST_ID.test(id);
 const version = (n) => Number.isSafeInteger(n) && n >= 0 && n <= 2147483647;
 const key = (v) => typeof v === 'string' && v.length > 0;
 const record = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -40,6 +41,7 @@ async function oneCallback(invoke, validate, missing) {
 export function createPageJazzClient({ openPort, onState = () => {} }) {
   let live = null, terminalError = null, terminalOutcome = null;
   const used = new Set();
+  let editDrafts = new WeakSet();
   const owns = (lease, link) => live === lease && lease.link === link;
   function authorized(lease) {
     const link = lease?.link;
@@ -82,6 +84,7 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
   function retire(code = null) {
     const old = live;
     live = null;
+    editDrafts = new WeakSet();
     terminalError = code;
     terminalOutcome = old?.held?.sent ? 'unknown' : null;
     stopLink(old);
@@ -162,6 +165,7 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
     if (scope === null) return Promise.resolve(retire());
     const old = live;
     live = null;
+    editDrafts = new WeakSet();
     terminalError = null;
     terminalOutcome = null;
     stopLink(old);
@@ -217,24 +221,67 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
     return pull(lease, link);
   }
 
-  function save(edits, requestId) {
-    const lease = live;
-    if (!authorized(lease) || lease.held) return Promise.resolve(state());
+  function saveAgainst(lease, basis, edits, requestId, handle) {
+    const { link, snapshot } = lease;
+    const mayContinue = () => owns(lease, link) && lease.ready && lease.snapshot === snapshot
+      && !lease.held && (!handle || editDrafts.has(handle));
     let full;
     try {
-      if (!record(edits) || !Reflect.ownKeys(edits).length || Reflect.ownKeys(edits).some((k) => !ruleKeys.includes(k)))
-        throw new Error('INVALID_PAGE_RULES');
-      if (typeof requestId !== 'string' || /[^A-Za-z0-9_-]/.test(requestId) || !REQUEST_ID.test(requestId) || used.has(requestId))
-        throw new Error('INVALID_OR_USED_REQUEST_ID');
-      full = parseRules({ ...lease.snapshot.rules, ...edits });
+      const keys = record(edits) ? Reflect.ownKeys(edits) : [];
+      if (!keys.length || keys.some((k) => !ruleKeys.includes(k))) throw new Error('INVALID_PAGE_RULES');
+      if (!validRequestId(requestId) || used.has(requestId)) throw new Error('INVALID_OR_USED_REQUEST_ID');
+      const fields = {};
+      for (const k of keys) {
+        const descriptor = Object.getOwnPropertyDescriptor(edits, k);
+        if (!descriptor?.enumerable || !Object.hasOwn(descriptor, 'value')) throw new Error('INVALID_PAGE_RULES');
+        fields[k] = descriptor.value;
+      }
+      full = parseRules({ ...basis.rules, ...fields });
     } catch (error) {
+      if (!mayContinue()) return Promise.resolve(state());
       lease.phase = 'rejected';
       lease.error = errorCode(error);
       return Promise.resolve(emit());
     }
+    if (!mayContinue() || used.has(requestId)) return Promise.resolve(state());
     used.add(requestId);
-    const command = Object.freeze({ membershipEpoch: lease.epoch, expectedVersion: lease.snapshot.version, requestId, rules: full });
-    return submit(lease, { command, changed: !rulesEqual(full, lease.snapshot.rules) });
+    if (handle) editDrafts.delete(handle);
+    const command = Object.freeze({ membershipEpoch: basis.membershipEpoch, expectedVersion: basis.version, requestId, rules: full });
+    return submit(lease, { command, changed: !rulesEqual(full, basis.rules) });
+  }
+
+  function save(edits, requestId) {
+    const lease = live;
+    if (!authorized(lease) || lease.held) return Promise.resolve(state());
+    return saveAgainst(lease, lease.snapshot, edits, requestId);
+  }
+
+  function beginEdit() {
+    const lease = live;
+    if (!authorized(lease) || lease.held) return null;
+    const { membershipEpoch, version, rules } = lease.snapshot;
+    const draft = Object.freeze({ scope: lease.scope, membershipEpoch, expectedVersion: version, rules });
+    editDrafts.add(draft);
+    return draft;
+  }
+
+  function submitDraft(draft, edits, requestId) {
+    const lease = live;
+    if (!editDrafts.has(draft) || !authorized(lease) || lease.held || !editDrafts.has(draft))
+      return Promise.resolve(state());
+    const snapshot = lease.snapshot;
+    if (snapshot.membershipEpoch !== draft.membershipEpoch || snapshot.version !== draft.expectedVersion
+        || !rulesEqual(snapshot.rules, draft.rules)) {
+      // The token remains an immutable edit basis for review, but cannot be submitted again.
+      editDrafts.delete(draft);
+      if (validRequestId(requestId)) used.add(requestId);
+      lease.receipt = null;
+      lease.phase = 'stale';
+      lease.error = 'PAGE_EDIT_STALE';
+      return Promise.resolve(emit());
+    }
+    const basis = { membershipEpoch: draft.membershipEpoch, version: draft.expectedVersion, rules: draft.rules };
+    return saveAgainst(lease, basis, edits, requestId, draft);
   }
 
   function retry() {
@@ -242,5 +289,6 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
     return state().canRetry ? submit(lease, lease.held) : Promise.resolve(state());
   }
 
-  return Object.freeze({ bind, reconnect, refresh: () => live ? pull(live, live.link) : Promise.resolve(state()), save, retry, state });
+  return Object.freeze({ bind, reconnect, refresh: () => live ? pull(live, live.link) : Promise.resolve(state()),
+    save, beginEdit, submitDraft, retry, state });
 }

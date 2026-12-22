@@ -27,3 +27,5 @@ bash CLIENT-BRIDGE-QA.sh "$LOCAL_DIM0_REPO" "$EXACT_JAZZ_V2_PATCH" \
 ## Out of scope
 
 No production route or app entry point is changed. The bridge is not mounted. Actual Jazz atomicity, verified grant/canonical Page binding, OAuth Disconnect, real recipient delivery and browser acceptance remain separate gates. The fixture has synthetic identities and fixed backend routing; multi-context behavior is exercised by a test adapter, not by a new backend route.
+
+The [edit-start revision follow-up](CLIENT-EDIT-DRAFT.md) adds explicit draft handling and its independent negative and positive checks.
