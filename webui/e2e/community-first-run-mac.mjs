@@ -2,6 +2,7 @@
  * Run DIM0_QA_PROJECT=<absolute candidate> DIM0_QA_BACKEND=<source-identical checkout with deps> node community-registry-mac.mjs
  * Two synthetic passkey accounts, three isolated contexts, ephemeral loopback ports/stores. No personal profiles. */
 import assert from "node:assert/strict";
+import { openBoardSettings, closeBoardSettings } from "./community-board-settings.mjs";
 import {spawn,execFileSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {createServer} from "node:net";
@@ -63,9 +64,10 @@ async function run(){
  await expect(setup(viewer)).toHaveCount(0);
  await expect(editor.getByText("Page not yet configured",{exact:true})).toBeVisible();
  await expect(viewer.getByText("Page not yet configured",{exact:true})).toHaveCount(0);
- await setup(editor).click();await expect(form).toBeVisible();await snap(editor,"wave6-empty-board");
+ await expect(setup(editor)).toHaveCount(0);await expect(editor.getByRole("button",{name:"Page settings",exact:true})).toHaveCount(0);
+ await openBoardSettings(editor);await setup(editor).click();await expect(form).toBeVisible();await snap(editor,"wave6-empty-board");
  await form.getByRole("button",{name:"Cancel",exact:true}).click();
- await expect(form).toHaveCount(0);
+ await expect(form).toHaveCount(0);await closeBoardSettings(editor);
  assert.equal(writes(),0);assert.deepEqual((await read()).entities,[]);
  mark("empty private board has settings for organizer only; opening and closing writes nothing");
  stage="seed an ordinary note and opt-in Applet through the typed QA fixture API";
@@ -78,7 +80,7 @@ async function run(){
  assert.ok(original);assert.equal(config(await read()).length,0);
  let reloads=0;const reload=()=>reloads++;viewer.on("domcontentloaded",reload);preview.on("domcontentloaded",reload);
  stage="first explicit save creates one configuration and no copy of note";
- await setup(editor).click();
+ await openBoardSettings(editor);await setup(editor).click();
  const first=form.getByRole("group",{name:"Block 1",exact:true});
  if(!await first.count())await form.getByRole("button",{name:"Add block",exact:true}).click();
  await first.getByRole("combobox",{name:"Note",exact:true}).selectOption({label:"Встреча в парке"});

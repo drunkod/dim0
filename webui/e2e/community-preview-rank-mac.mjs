@@ -2,6 +2,7 @@
  * Run DIM0_QA_PROJECT=<absolute candidate> DIM0_QA_BACKEND=<source-identical checkout with deps> node community-registry-mac.mjs
  * Two synthetic passkey accounts, three isolated contexts, ephemeral loopback ports/stores. No personal profiles. */
 import assert from "node:assert/strict";
+import { openBoardSettings, checkReadOnlySurface } from "./community-board-settings.mjs";
 import {spawn,execFileSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {createServer} from "node:net";
@@ -64,7 +65,8 @@ async function run(){
  const url=origin+"/boards/"+board, actors3=[edit,part,boardPage];
  await Promise.all(actors3.map(async p=>{await p.goto(url);await expect(btn(p,"Change view")).toBeVisible({timeout:20000});await choose(p,"Page")}));
  stage="native UI creates configuration, board has no Applet";
- await expect(btn(part,"Configure page")).toHaveCount(0);await btn(edit,"Configure page").click();
+ for(const p of actors3)for(const name of ["Configure page","Page settings","Edit performance order"])await expect(btn(p,name)).toHaveCount(0);
+ await openBoardSettings(edit);await btn(edit,"Configure page").click();
  const form=edit.getByRole("form",{name:"Page settings",exact:true});
  await form.getByRole("combobox",{name:"Template",exact:true}).selectOption("performance-queue");
  await form.getByRole("combobox",{name:"Frame",exact:true}).selectOption({label:"Main stage"});
@@ -74,9 +76,10 @@ async function run(){
  const order=(p,m,want)=>expect.poll(()=>ids(p,m),{timeout:17000}).toEqual(want);
  await order(part,"full",[ira]);await assertNoApplet();assert.equal((await read()).length,5);
  assert.deepEqual(await record(vera),initialV);await expect(btn(part,"Add preview to board")).toHaveCount(0);
- mark("native Change view > Page > Configure > Save creates the only configuration; participant reads the same record; no seeded Applet");
+ mark("Board > Page settings > Configure > Save creates the only configuration; participant reads the same record; no seeded Applet");
  stage="two organizers click explicit Add preview; actual Board, one Applet and no duplicate";
  const create="Add preview to board",open="Open preview on board";
+ await openBoardSettings(boardPage);
  await Promise.all([edit,boardPage].map(p=>expect(btn(p,create)).toBeVisible({timeout:15000})));
  const requests=[];for(const [actor,p] of [["organizer",edit],["second",boardPage]])p.on("response",r=>{if(r.request().method()==="POST"&&new URL(r.url()).pathname.endsWith("/canvas/write-note"))requests.push({actor,status:r.status()})});
  await Promise.all([btn(edit,create).click(),btn(boardPage,create).click()]);
@@ -89,12 +92,22 @@ async function run(){
  assert.equal(requests.filter(r=>r.status>=200&&r.status<300).length,1);assert.deepEqual(await record(vera),initialV);
  await snap(boardPage,"wave9-native-preview-on-board");
  mark("two real concurrent Add preview controls opened the same persisted Applet DOM id on Board; one successful insert",{requests});
- stage="Open preview again performs no write";await choose(edit,"Page");
+ stage="inspect same bound Applet in both sizes without author controls";
+ await checkReadOnlySurface(expect,appView(edit));
+ await appWrap(edit).hover();
+ await btn(appWrap(edit),"Open").click();
+ const expanded=edit.locator('[data-community-page="full"][data-applet-id="'+app.id+'"]');
+ await checkReadOnlySurface(expect,expanded);
+ await expect(expanded.locator("li[data-entity-id]")).toHaveAttribute("data-entity-id",ira);
+ await expect(expanded.locator("li[data-entity-id]")).toHaveAttribute("data-entity-version",String((await record(ira)).version));
+ await edit.getByRole("button",{name:"Download source",exact:true}).locator("..").getByRole("button",{name:"Close",exact:true}).click();
+ await expect(expanded).toHaveCount(0);
+ stage="Open preview again performs no write";await openBoardSettings(edit);
  await expect(btn(edit,open)).toBeVisible({timeout:15000});const writes=writeCount(edit),viewerWrites=writeCount(part);
  await btn(edit,open).click();await expect(appView(edit)).toBeVisible({timeout:16000});
  assert.equal(writes(),0);assert.deepEqual(await apps(),[app]);
  mark("Open preview on board reuses exact saved entity/version with no write");
- await choose(edit,"Page");await expect(btn(edit,"Edit performance order")).toBeVisible();
+ await openBoardSettings(edit);await expect(btn(edit,"Edit performance order")).toBeVisible();
  await expect(btn(part,"Edit performance order")).toHaveCount(0);
  const rank=edit.getByRole("spinbutton",{name:"Performance rank",exact:true}),who=edit.getByRole("combobox",{name:"Performer",exact:true}),save=btn(edit,"Save rank");
  const pair=async want=>{await order(part,"full",want);await order(boardPage,"preview",want)};
@@ -120,7 +133,8 @@ async function run(){
  const pref=await api(A,"account/preferences");const loc=await A.context.request.patch(base+"account/preferences",{data:{locale:"ru",expected_version:pref.version,request_id:randomUUID()},headers:{origin,referer:origin+"/"}});
  assert.equal(loc.status(),200);assert.equal((await api(A,"account/preferences")).locale,"ru");
  await edit.goto(url+"?community=page");await expect(edit.locator("html")).toHaveAttribute("lang","ru");
- await expect(btn(edit,"Изменить порядок выступлений")).toBeVisible({timeout:17000});
+ await expect(edit.locator('[data-community-page="full"]')).toBeVisible({timeout:17000});
+ await expect(btn(edit,"Изменить порядок выступлений")).toHaveCount(0);
  const change=btn(edit,"Сменить вид");await change.focus();await edit.keyboard.press("Enter");
  const options=["Доска","Файлы","Список","Страница"];
  for(const s of options)await expect(edit.getByRole("menuitem",{name:s,exact:true})).toBeVisible();

@@ -2,6 +2,7 @@
  * Run DIM0_QA_PROJECT=<absolute candidate> DIM0_QA_BACKEND=<source-identical checkout with deps> node community-registry-mac.mjs
  * Two synthetic passkey accounts, three isolated contexts, ephemeral loopback ports/stores. No personal profiles. */
 import assert from "node:assert/strict";
+import { openBoardSettings } from "./community-board-settings.mjs";
 import {spawn,execFileSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {createServer} from "node:net";
@@ -122,7 +123,8 @@ async function checkSettings(A) {
    await expect(p.locator('[data-community-page="full"] li[data-entity-id="'+event+'"]')).toContainText(caption,{timeout:16000});
    await expect(p.locator("html")).toHaveAttribute("lang",locale);
    const writes=writeCount(p), version=(await read()).version;
-   await p.getByRole("button",{name:l.setup,exact:true}).click();
+   for(const name of [l.setup,l.settings,l.edit])await expect(p.getByRole("button",{name,exact:true})).toHaveCount(0);
+   await openBoardSettings(p,locale);await p.getByRole("button",{name:l.setup,exact:true}).click();
    const form=p.getByRole("form",{name:l.settings,exact:true});
    const save=form.getByRole("button",{name:l.commit,exact:true});
    await expect(save).toBeInViewport({ratio:1});await expect(form.locator("textarea")).toHaveCount(0);

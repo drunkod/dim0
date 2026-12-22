@@ -2,6 +2,7 @@
  * Run DIM0_QA_PROJECT=<absolute candidate> DIM0_QA_BACKEND=<source-identical checkout with deps> node community-registry-mac.mjs
  * Two synthetic passkey accounts, three isolated contexts, ephemeral loopback ports/stores. No personal profiles. */
 import assert from "node:assert/strict";
+import { openBoardSettings, closeBoardSettings, checkReadOnlySurface } from "./community-board-settings.mjs";
 import {spawn,execFileSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {createServer} from "node:net";
@@ -85,18 +86,18 @@ async function further({A,B,A2,OP,PP,board,ow,vw,patch,rec}){
   stage="menu choose Page "+via;await open();if(via==="pointer")await OP.getByRole("menuitem",{name:"Page"}).click();else{await OP.keyboard.press("End");await expect(OP.getByRole("menuitem",{name:"Page"})).toBeFocused({timeout:1800});await OP.keyboard.press("Enter")}
   await fields(OP,"full","meeting",meeting,2,"10:30");assert.equal(ow(),0);assert.equal((await rec(meeting)).version,2);
   stage="Page return "+via;if(via==="pointer") await choose(OP,"Board");else{await button.focus();await OP.keyboard.press("Enter");await OP.getByRole("menu").waitFor();await OP.waitForTimeout(140);await OP.keyboard.press("Home");await expect(OP.getByRole("menuitem",{name:"Board",exact:true})).toBeFocused({timeout:1800});await OP.keyboard.press("Enter")}
-  await expect(ta).toBeFocused({timeout:3500});await expect(ta).toHaveValue(draft);mark("pointer/keyboard open, cancel and Page roundtrip preserve unsaved draft",{via});
+  await expect(ta).toBeFocused({timeout:3500});await expect(ta).toHaveValue(draft);assert.equal((await rec(meeting)).version,2);assert.equal(ow(),0);mark("pointer/keyboard roundtrip preserves draft and confirmed base version",{via});
  }
  // Delay exactly one outgoing editor write. The peer commits normally, then the original
  // unmodified stale request reaches the real server; no conflict response is fabricated.
- let release,observed;const barrier=new Promise(r=>release=r),entered=new Promise(r=>observed=r);
+ let release,observed,submittedBaseVersion;const barrier=new Promise(r=>release=r),entered=new Promise(r=>observed=r);
  stage="real 409";const match=(u)=>/\/canvas\/(?:update|patch)$/.test(u.pathname);
- await OP.route(match,async rt=>{const b=rt.request().postDataJSON();if(b?.entity_id===meeting){observed();await barrier}await rt.continue()},{times:1});
+ await OP.route(match,async rt=>{const b=rt.request().postDataJSON();if(b?.entity_id===meeting){submittedBaseVersion=b.expected_version;observed();await barrier}await rt.continue()},{times:1});
  const rejected=OP.waitForResponse(r=>match(new URL(r.url()))&&r.status()===409,{timeout:16000}).catch(()=>null);
  await ta.press("Control+Enter");if(await ta.isVisible())await ta.press("Escape");
  await Promise.race([entered,sleep(5000).then(()=>{throw Error("no editor write submitted")})]);
  try{await patch("10:50",2)}finally{release()}
- assert.ok(await rejected,"server did not return 409");await fields(OP,"preview","meeting",meeting,3,"10:50");await fields(PP,"full","meeting",meeting,3,"10:50");
+ assert.ok(await rejected,"server did not return 409");assert.equal(submittedBaseVersion,2,"round-tripped draft lost its original CAS version");await fields(OP,"preview","meeting",meeting,3,"10:50");await fields(PP,"full","meeting",meeting,3,"10:50");
  // Verify draft remains copyable without dismissing the conflict before deletion.
  const copy=OP.getByRole("button",{name:/copy.*draft/i});const warning=OP.getByText(/editing suspended|lost the race|conflict/i).first();await expect(warning).toBeVisible({timeout:10000});
  mark("real server 409 from stale editor write; other actor version remains canonical");
@@ -163,7 +164,7 @@ async function queue({A,B,A2,OP,PP}){
  mark("queue: explicit order change reaches both participant and Applet without refresh; outside and unordered notes excluded");
  stage="catalog from same frame via native settings";
  await A2.page.goto(url);
- await choose(A2.page,"Page");
+ await openBoardSettings(A2.page);
  await A2.page.getByRole("button",{name:"Configure page",exact:true}).click();
  await A2.page.getByRole("combobox",{name:"Template",exact:true}).selectOption("catalog");
  await A2.page.getByRole("combobox",{name:"Frame",exact:true}).selectOption({label:"Сцена"});
@@ -220,8 +221,8 @@ try{await run()}catch(error){process.exitCode=1;for(const a of actors){try{await
 async function exerciseAuthoring({A,A2,OP,PP,board,cfg,blocks,meeting,routeId}) {
  const p=A2.page, button="Configure page", row=(page,mode)=>page.locator('[data-community-page="'+mode+'"] li[data-entity-id]');
  // This scenario begins and ends with the original fixture so the prior conflict gates still run.
- stage="authoring and personal layout";
- await choose(p,"Page");
+ stage="shared authoring on Board";
+ await openBoardSettings(p);
  let reloads=0; const reload=()=>reloads++;PP.on("domcontentloaded",reload);
  const sequence=(page,mode,expected)=>expect.poll(()=>row(page,mode).evaluateAll(items=>items.map(it=>it.dataset.entityId)),{timeout:16000}).toEqual(expected);
  await expect(PP.getByRole("button",{name:button,exact:true})).toHaveCount(0);
@@ -243,16 +244,15 @@ async function exerciseAuthoring({A,A2,OP,PP,board,cfg,blocks,meeting,routeId}) 
  await snap(PP,"wave2-shared");
  const current=async()=>(await api(A,"canvas?board_id="+board)).entities.find(x=>x.id===cfg);
  const item=await current();assert.ok(item.version>1);
- await PP.locator("summary").filter({hasText:"Personal view"}).click();
- const hide=PP.getByLabel("Hide descriptions",{exact:true});
- const writes=writeCount(PP);await hide.check();
- await expect(row(PP,"full").nth(1)).not.toContainText("10:30");
- await expect(row(p,"full").nth(1)).toContainText("10:30");
+ const writes=writeCount(PP);
+ await expect(PP.locator("summary").filter({hasText:"Personal view"})).toHaveCount(0);
+ await expect(PP.getByRole("button",{name:"Page settings",exact:true})).toHaveCount(0);
+ await checkReadOnlySurface(expect, PP.locator('[data-community-page="full"]'));
+ await checkReadOnlySurface(expect, OP.locator('[data-community-page="preview"]'));
+ await expect(row(PP,"full").nth(1)).toContainText("10:30");
  await expect(row(OP,"preview").nth(1)).toContainText("10:30");
- await snap(PP,"wave2-personal");
- await hide.uncheck();
  assert.equal(reloads,0);assert.equal((await current()).version,item.version);assert.equal(writes(),0);
- mark("personal layout affects viewer Page only and writes no shared record");
+ mark("read-only Page and bound Applet show the same default model; no manual personal form");
  PP.off("domcontentloaded",reload);
  stage="shared view configuration concurrent edit";
  await p.getByRole("button",{name:button,exact:true}).click();
@@ -266,7 +266,7 @@ async function exerciseAuthoring({A,A2,OP,PP,board,cfg,blocks,meeting,routeId}) 
  mark("concurrent shared configuration save preserves canonical version and keeps form open");
  await sequence(PP,"full",[meeting,routeId,meeting]);
  await sequence(OP,"preview",[meeting,routeId,meeting]);
- await choose(p,"Board");
+ await closeBoardSettings(p);
 }
 
 async function exerciseSchedule({A,B,A2,OP,PP}){
@@ -291,7 +291,7 @@ async function exerciseSchedule({A,B,A2,OP,PP}){
  const navigate=async(target)=>{
    await Promise.all([OP.goto(target.url+"?center="+target.app),PP.goto(target.url),p.goto(target.url)]);
    for(const page of [OP,PP,p])await expect(page.getByRole("button",{name:"Change view",exact:true})).toBeVisible({timeout:20000});
-   await choose(PP,"Page");await choose(p,"Page");
+   await choose(PP,"Page");await openBoardSettings(p);
  };
  const rows=(page,mode)=>page.locator('[data-community-page="'+mode+'"] li[data-entity-id]');
  const time=async(page,mode,target,start)=>{

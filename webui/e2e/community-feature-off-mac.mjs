@@ -58,12 +58,13 @@ async function run(){
  const requests=[];
  for (const {page,label} of [A,B]){
   stage=label+" ordinary applet and mode switches";
-  page.on("request",r=>{if(new URL(r.url()).pathname.includes("/canvas/community-chronicle"))requests.push(label)});
+  page.on("request",r=>{const path=new URL(r.url()).pathname;if(["/patchboard-private/api/canvas/community-chronicle","/patchboard-private/api/community/personal-view"].includes(path))requests.push({label,path})});
   await page.goto(origin+"/boards/"+board);
   const control=page.getByRole("button",{name:"Change view",exact:true});
   await expect(control).toBeVisible({timeout:20000});
   const ordinary=page.getByText("Ordinary JSX is running",{exact:true});
   await expect(ordinary).toBeVisible();
+  await expect(page.getByRole("button",{name:"Page settings",exact:true})).toHaveCount(0);
   await expect(page.getByText("Opted-in JSX fallback",{exact:true})).toBeVisible();
   await control.click();
   await expect(page.getByRole("menuitem")).toHaveText(["Board","Files","List"]);
@@ -78,6 +79,6 @@ async function run(){
   mark(label+" retains Board, Files, List and ordinary JSX; no Page markup");
  }
  assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
- mark("zero Chronicle requests or uncaught browser errors");
+ mark("zero Chronicle/personal-view requests or uncaught browser errors");
 }
 try{await run()}catch(error){process.exitCode=1;for(const a of actors){try{await snap(a.page,"failure-"+a.label);await writeFile(join(evidence,"failure-"+a.label+"-roles.txt"),await a.page.locator("body").ariaSnapshot(),{mode:0o600})}catch{}}const safe=String(error?.message||error).split("\n").slice(0,7).join(" ").replace(/https?:\/\/[^\s]+/g,"[url]").replace(/[A-Za-z0-9_-]{43,}/g,"[redacted]");console.error("FAIL at",stage,safe);checks.push({failed:stage,error:safe})}finally{await browser?.close().catch(()=>{});for(const p of jobs.reverse()){if(p.exitCode===null&&p.signalCode===null){p.kill("SIGTERM");await Promise.race([done(p),sleep(2200)]);if(p.exitCode===null&&p.signalCode===null)p.kill("SIGKILL")}}await writeFile(join(evidence,"summary.json"),JSON.stringify({sha,checks,errors},null,2),{mode:0o600})}
