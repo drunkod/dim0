@@ -91,6 +91,23 @@ describe("explicit private Page preview action", () => {
     expect(a.response().entities).toHaveLength(4)
     expect(a.write.mock.calls.map(args => args[2]).sort()).toEqual(["organizer", "second"])
   })
+  it("observes the same saved Applet after a 503 from the losing native create", async () => {
+    const c = context()
+    c.write.mockImplementation(async (_board, data) => {
+      c.replace([...records, preview(data.id)])
+      throw new JazzCanvasApiError(503, "write note")
+    })
+    expect(await c.run()).toEqual({ ok: true, id: c.write.mock.calls[0][1].id, disposition: "existing" })
+    expect(c.write).toHaveBeenCalledTimes(1)
+    expect(c.load).toHaveBeenCalledTimes(2)
+  })
+  it("allows only a bounded local wait for the intended ID if a 503 has not settled", async () => {
+    const c = context()
+    c.write.mockRejectedValue(new JazzCanvasApiError(503, "write note"))
+    expect(await c.run()).toEqual({ ok: true, id: c.write.mock.calls[0][1].id, disposition: "awaiting" })
+    expect(c.write).toHaveBeenCalledTimes(1)
+    expect(c.response().entities).toEqual(records)
+  })
   it("does not return an ID occupied by a normal note after a racing 409", async () => {
     const c = context()
     c.write.mockImplementation(async (_board, data) => {

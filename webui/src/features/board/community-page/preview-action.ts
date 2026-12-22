@@ -7,7 +7,7 @@ import { COMMUNITY_PAGE_PREVIEW_SOURCE, resolveCommunityPreviewTarget } from "./
 
 type Input = { store: CanvasStore; snapshot: ConfirmedBoardProjection; title?: string }
 type Failure = "scope" | "unavailable" | "conflict" | "write"
-export type CommunityPreviewResult = { ok: true; id: string; disposition: "existing" | "created" }
+export type CommunityPreviewResult = { ok: true; id: string; disposition: "existing" | "created" | "awaiting" }
   | { ok: false; code: Failure }
 const fail = (code: Failure): CommunityPreviewResult => ({ ok: false, code })
 const existing = (id: string): CommunityPreviewResult => ({ ok: true, id, disposition: "existing" })
@@ -79,12 +79,21 @@ export async function ensureCommunityPreview({ store, snapshot: initial, title =
       if (receipt.id !== id || accepted.status !== "existing" || accepted.id !== id) return fail("conflict")
       return { ok: true, id, disposition: "created" }
     } catch (error) {
-      if (!(error instanceof JazzCanvasApiError) || error.status !== 409) throw error
+      // Two authorized creates can race: Jazz may surface a serialization failure
+      // as 503 instead of the usual 409. Never re-submit the write. Open only
+      // the same uniquely confirmed Applet from the normal scoped read/stream.
+      if (!(error instanceof JazzCanvasApiError) || ![409, 503].includes(error.status)) throw error
       if (!current()) return fail("scope")
       const latest = await fresh()
       if (!latest) return fail("scope")
       const found = resolveCommunityPreviewTarget(latest)
-      return found.status === "existing" && found.id === id ? existing(id) : fail("conflict")
+      if (found.status === "existing" && found.id === id) return existing(id)
+      if (found.status === "absent" && !latest.records.some(row => row.id === id) &&
+          sameConfiguration(readAuthoring(confirmed), readAuthoring(latest))) {
+        // The Page control has a bounded local wait; an unobserved ID cannot navigate.
+        return { ok: true, id, disposition: "awaiting" }
+      }
+      return fail("conflict")
     }
   } catch (error) {
     return fail(!current() || (error instanceof JazzCanvasApiError && [401, 403, 404].includes(error.status)) ? "scope" : "write")
