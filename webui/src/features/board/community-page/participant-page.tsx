@@ -4,13 +4,21 @@ import type { CommunityPageModel } from "./model"
 import { cardsPresentation, resolveTemplate } from "./view-registry"
 
 /** A pure presentation shared by the native view and the opted-in JSX host. */
-export function ParticipantPage({ model, density, previewAppletId }: {
+export function ParticipantPage({ model, density, previewAppletId, setupNeeded = false }: {
   model: CommunityPageModel | null
   density: "preview" | "full"
   previewAppletId?: string
+  setupNeeded?: boolean
 }) {
   const compact = density === "preview"
   const isPreview = previewAppletId !== undefined
+  if (!model && setupNeeded && !compact && !isPreview) return (
+    <div role="status" data-community-page="setup-needed" className="p-4 text-sm text-muted-foreground">
+      <p className="font-medium">Страница ещё не настроена</p>
+      <p>Если на доске пока нет заметок, добавьте их через «Change view → Board».
+        Затем вернитесь к странице и нажмите «Настроить страницу».</p>
+    </div>
+  )
   if (!model) return (
     <div role="status" data-community-page="unavailable" className="p-4 text-sm text-muted-foreground">
       Страница пока недоступна.
