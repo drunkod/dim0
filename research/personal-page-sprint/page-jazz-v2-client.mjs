@@ -68,13 +68,14 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
     return current;
   }
 
-  function stopLink(lease) {
+  function stopLink(lease, forgetHistory = false) {
     if (!lease) return;
     const old = lease.link;
     lease.link = null;
     lease.readSeq++;
     lease.ready = false;
     lease.snapshot = null;
+    if (forgetHistory) lease.lastRead = null;
     lease.receipt = null;
     lease.attempt = null;
     lease.phase = lease.held ? 'unknown' : 'unavailable';
@@ -87,7 +88,7 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
     editDrafts = new WeakSet();
     terminalError = code;
     terminalOutcome = old?.held?.sent ? 'unknown' : null;
-    stopLink(old);
+    stopLink(old, true);
     return emit();
   }
   function readFailed(lease, link, code) {
@@ -112,10 +113,11 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
         parseSnapshot, 'INVALID_PAGE_SNAPSHOT');
       if (!current()) return state();
       if (expected !== undefined && snapshot.membershipEpoch !== expected) return retire('PAGE_MEMBERSHIP_CHANGED');
-      if (snapshot.version < lease.lastVersion || (lease.snapshot?.version === snapshot.version
-          && !rulesEqual(lease.snapshot.rules, snapshot.rules))) return readFailed(lease, link, 'PAGE_OLDER_OR_INCONSISTENT_READ');
+      if (snapshot.version < lease.minVersion || (lease.lastRead?.version === snapshot.version
+          && !rulesEqual(lease.lastRead.rules, snapshot.rules))) return readFailed(lease, link, 'PAGE_OLDER_OR_INCONSISTENT_READ');
       lease.epoch = snapshot.membershipEpoch;
-      lease.lastVersion = snapshot.version;
+      lease.minVersion = snapshot.version;
+      lease.lastRead = snapshot;
       lease.snapshot = snapshot;
       lease.ready = true;
       if (lease.phase === 'connecting' || lease.phase === 'unavailable') {
@@ -168,11 +170,11 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
     editDrafts = new WeakSet();
     terminalError = null;
     terminalOutcome = null;
-    stopLink(old);
+    stopLink(old, true);
     if (!exact(scope, ['accountId', 'boardId', 'pageId']) || ![scope.accountId, scope.boardId, scope.pageId].every(key))
       return Promise.resolve(retire('INVALID_PAGE_SCOPE'));
     live = { scope: Object.freeze({ accountId: scope.accountId, boardId: scope.boardId, pageId: scope.pageId }),
-      link: null, readSeq: 0, lastVersion: -1, phase: 'connecting', error: null, ready: false };
+      link: null, readSeq: 0, minVersion: -1, lastRead: null, phase: 'connecting', error: null, ready: false };
     return reconnect();
   }
 
@@ -201,6 +203,8 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
       const receipt = await oneCallback((ack) => link.port.saveOwnPage(draft.command, ack),
         (value) => parseReceipt(value, draft.command, draft.changed), 'INVALID_PAGE_RECEIPT');
       if (!current()) return state();
+      // A receipt confirms a revision, not view contents. Wait for an authoritative read at or above it.
+      lease.minVersion = Math.max(lease.minVersion, receipt.version);
       lease.receipt = receipt;
       lease.held = null;
       lease.phase = 'confirmed';
