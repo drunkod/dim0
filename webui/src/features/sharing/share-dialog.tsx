@@ -1,3 +1,6 @@
+import { useBoardAppStore } from "@/features/board/harness/store/board-app-store"
+import { communityPageEnabled } from "@/features/board/community-page/feature"
+import { withCommunityPageIntent } from "./community-invite-intent"
 import { useCopy } from "@/i18n"
 import { SavedViewShareControls } from "@/features/board/data/saved-view-share-controls"
 import { nativeSavedViewsEnabled, nativeCatalogReadOnly } from "@/features/board/data/saved-view-api"
@@ -46,6 +49,8 @@ export function ShareDialog({ jazz = false, boardId, boardLabel, open, onOpenCha
   const { t } = useCopy()
   const [selectedRole, setSelectedRole] = useState<ShareRole>("member")
   const queryClient = useQueryClient()
+  const visibility = useBoardAppStore((state) => state.boardVisibility)
+  const allowCommunityLink = jazz && communityPageEnabled && visibility === "private"
 
   const [minted, setMinted] = useState<{ id: string; role: ShareRole; url: string } | null>(null)
   const linksKey = ["shareLinks", boardId, jazz]
@@ -65,10 +70,10 @@ export function ShareDialog({ jazz = false, boardId, boardLabel, open, onOpenCha
   })
 
   const mintMutation = useMutation({
-    mutationFn: async (role: ShareRole) => {
+    mutationFn: async ({ role, community = false }: { role: ShareRole; community?: boolean }) => {
       if (jazz) {
         const result = await mintJazzLink(boardId, role)
-        setMinted({ id: result.invite_id, url: result.invite_url, role })
+        setMinted({ id: result.invite_id, url: community ? withCommunityPageIntent(result.invite_url) : result.invite_url, role })
       } else await mintShareLink(boardId, role)
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: linksKey }),
@@ -203,13 +208,19 @@ export function ShareDialog({ jazz = false, boardId, boardLabel, open, onOpenCha
               </span>
               <Button
                 size="sm"
-                onClick={() => mintMutation.mutate(selectedRole)}
+                onClick={() => mintMutation.mutate({ role: selectedRole })}
                 disabled={mintMutation.isPending}
               >
                 {mintMutation.isPending ? t("Creating…") : t("Create link")}
               </Button>
             </div>
           )}
+
+          {allowCommunityLink && <Button size="sm" variant="outline"
+            onClick={() => mintMutation.mutate({ role: selectedRole, community: true })}
+            disabled={mintMutation.isPending}>
+            {t("Create community page invite")}
+          </Button>}
 
           {otherLinks.length > 0 && (
             <div className="text-xs text-muted-foreground">

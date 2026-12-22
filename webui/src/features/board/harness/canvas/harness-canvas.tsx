@@ -1,11 +1,12 @@
+import { hasCommunityPageIntent } from "@/features/sharing/community-invite-intent"
 import { communityPageEnabled } from "@/features/board/community-page/feature"
 import { CommunityPageSurface } from "@/features/board/community-page/community-page-surface"
-import { readConfirmedRecordVersion } from "../../view-data/confirmed-board"
+import { readConfirmedBoardProjection, readConfirmedRecordVersion } from "../../view-data/confirmed-board"
 import { HarnessChangeView } from "../chrome/toolbar"
 import { useCopy } from "@/i18n"
 import { JazzLogoutButton } from "@/features/signin/components/jazz-logout-button"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { useNavigate } from "@tanstack/react-router"
+import { useNavigate, useSearch } from "@tanstack/react-router"
 import { toast } from "sonner"
 import { LocalBoardUrl } from "@/routes"
 import { useQueryClient } from "@tanstack/react-query"
@@ -162,7 +163,24 @@ export function HarnessCanvas({ local = false, onCanvasRoute = false, onLocalBoa
   const inkColor = useBoardAppStore((s) => s.inkColor)
   const inkSize = useBoardAppStore((s) => s.inkSize)
   const theme = useBoardTheme()
+  const boardRole = useBoardAppStore((state) => state.boardRole)
+  const boardVisibility = useBoardAppStore((state) => state.boardVisibility)
   const [ready, setReady] = useState(false)
+  const invitePageIntent = useSearch({ strict: false, select: (search) =>
+    (search as Record<string, unknown>).community === "page" })
+  const consumedInviteView = useRef<string | null>(null)
+  useEffect(() => {
+    if (!invitePageIntent) { consumedInviteView.current = null; return }
+    if (!allowCommunityPage || !ready || !boardId || rootId != null || consumedInviteView.current === boardId ||
+        !hasCommunityPageIntent(new URLSearchParams(window.location.search))) return
+    const state = useBoardAppStore.getState()
+    const saved = readConfirmedBoardProjection(store)
+    if (state.boardId !== boardId || state.rootId !== null || state.boardVisibility !== "private" ||
+        state.boardRole === null || saved?.boardId !== boardId || saved.rootId !== null || saved.publicRead) return
+    consumedInviteView.current = boardId
+    state.setViewMode("page")
+  }, [invitePageIntent, allowCommunityPage, ready, boardId, rootId, boardRole, boardVisibility, store])
+
   const [localHydratedScope, setLocalHydratedScope] = useState<string | null>(null)
   const localScopeKey = JSON.stringify([boardId, rootId ?? null])
   const jazzCreation = useJazzCreationReadiness(jazzEnabled, boardId, rootId ?? null)
