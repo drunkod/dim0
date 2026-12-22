@@ -1,0 +1,496 @@
+diff --git a/research/personal-page-sprint/page-jazz-v2-client.mjs b/research/personal-page-sprint/page-jazz-v2-client.mjs
+new file mode 100644
+index 0000000..b439421
+--- /dev/null
++++ b/research/personal-page-sprint/page-jazz-v2-client.mjs
+@@ -0,0 +1,234 @@
++/** Unmounted research bridge for the strict da8d6ae Jazz v2 example. The port owns routing and admission. */
++const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
++const REQUEST_ID = /^[A-Za-z0-9_-]{1,128}$/;
++const version = (n) => Number.isSafeInteger(n) && n >= 0 && n <= 2147483647;
++const key = (v) => typeof v === 'string' && v.length > 0;
++const record = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
++const exact = (v, keys) => record(v) && Reflect.ownKeys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
++const ruleKeys = ['hideOptionalDescription', 'meetingPlace'];
++const revoked = new Set(['PAGE_ADMISSION_ENDED', 'PAGE_MEMBERSHIP_CHANGED', 'PAGE_MEMBERSHIP_UNAVAILABLE', 'PAGE_SCOPE_MISMATCH']);
++const rejected = new Set(['INVALID_PAGE_COMMAND', 'INVALID_PAGE_RULES', 'PAGE_VERSION_EXHAUSTED', 'PAGE_REQUEST_ID_CONFLICT']);
++const errorCode = (error) => [error?.code, error?.message].find((v) => typeof v === 'string' && /^[A-Z0-9_]+$/.test(v)) ?? 'PAGE_TRANSPORT_UNAVAILABLE';
++const rulesEqual = (a, b) => a.hideOptionalDescription === b.hideOptionalDescription && a.meetingPlace === b.meetingPlace;
++
++function parseRules(rules) {
++  if (!exact(rules, ruleKeys) || typeof rules.hideOptionalDescription !== 'boolean'
++      || !['normal', 'first'].includes(rules.meetingPlace)) throw new Error('INVALID_PAGE_RULES');
++  return Object.freeze({ hideOptionalDescription: rules.hideOptionalDescription, meetingPlace: rules.meetingPlace });
++}
++function parseSnapshot(snapshot) {
++  if (!exact(snapshot, ['membershipEpoch', 'version', 'rules']) || typeof snapshot.membershipEpoch !== 'string'
++      || (snapshot.membershipEpoch.length !== 36 || !UUID.test(snapshot.membershipEpoch)) || !version(snapshot.version)) throw new Error('INVALID_PAGE_SNAPSHOT');
++  return Object.freeze({ membershipEpoch: snapshot.membershipEpoch, version: snapshot.version, rules: parseRules(snapshot.rules) });
++}
++function parseReceipt(value, command, changed) {
++  if (!exact(value, ['membershipEpoch', 'requestId', 'version', 'changed']) || value.membershipEpoch !== command.membershipEpoch
++      || value.requestId !== command.requestId || value.changed !== changed || !version(value.version)
++      || value.version !== command.expectedVersion + Number(changed)) throw new Error('INVALID_PAGE_RECEIPT');
++  return Object.freeze({ membershipEpoch: value.membershipEpoch, requestId: value.requestId, version: value.version, changed });
++}
++async function oneCallback(invoke, validate, missing) {
++  let count = 0, value;
++  await invoke((next) => {
++    count++;
++    if (count === 1) value = validate(next);
++  });
++  if (count !== 1 || !value) throw new Error(missing);
++  return value;
++}
++
++export function createPageJazzClient({ openPort, onState = () => {} }) {
++  let live = null, terminalError = null;
++  const used = new Set();
++  const owns = (lease, link) => live === lease && lease.link === link;
++  function authorized(lease) {
++    if (!lease?.ready || !lease.snapshot || !lease.link?.armed) return false;
++    try { return lease.link.port.canPersonalize() === true; } catch { return false; }
++  }
++  function state() {
++    const lease = live;
++    const allowed = authorized(lease);
++    return Object.freeze({
++      scope: lease?.scope ?? null, snapshot: lease?.snapshot ?? null,
++      held: lease?.held?.command ?? null, receipt: lease?.receipt ?? null,
++      status: lease?.phase ?? 'detached', error: lease?.error ?? terminalError,
++      canSave: allowed && !lease.held,
++      canRetry: allowed && lease.phase === 'unknown' && lease.held?.command.membershipEpoch === lease.epoch,
++    });
++  }
++  function emit() { const current = state(); onState(current); return current; }
++
++  function stopLink(lease) {
++    if (!lease) return;
++    const old = lease.link;
++    lease.link = null;
++    lease.readSeq++;
++    lease.ready = false;
++    lease.snapshot = null;
++    lease.receipt = null;
++    lease.attempt = null;
++    lease.phase = lease.held ? 'unknown' : 'unavailable';
++    old?.abort.abort();
++    try { old?.close?.(); } catch { /* local teardown cannot undo a write */ }
++  }
++  function retire(code = null) {
++    const old = live;
++    live = null;
++    terminalError = code;
++    stopLink(old);
++    return emit();
++  }
++  function readFailed(lease, link, code) {
++    if (!owns(lease, link)) return state();
++    if (revoked.has(code)) return retire(code);
++    lease.ready = false;
++    if (!lease.held) lease.phase = 'unavailable';
++    lease.error = code;
++    return emit();
++  }
++
++  async function pull(lease, link) {
++    if (!link?.armed || !owns(lease, link)) return state();
++    const seq = ++lease.readSeq;
++    const current = () => owns(lease, link) && seq === lease.readSeq;
++    lease.ready = false;
++    emit();
++    if (!current()) return state();
++    try {
++      const expected = lease.epoch;
++      const snapshot = await oneCallback((emitSnapshot) => link.port.readOwnPage(emitSnapshot, expected),
++        parseSnapshot, 'INVALID_PAGE_SNAPSHOT');
++      if (!current()) return state();
++      if (expected !== undefined && snapshot.membershipEpoch !== expected) return retire('PAGE_MEMBERSHIP_CHANGED');
++      if (snapshot.version < lease.lastVersion || (lease.snapshot?.version === snapshot.version
++          && !rulesEqual(lease.snapshot.rules, snapshot.rules))) return readFailed(lease, link, 'PAGE_OLDER_OR_INCONSISTENT_READ');
++      lease.epoch = snapshot.membershipEpoch;
++      lease.lastVersion = snapshot.version;
++      lease.snapshot = snapshot;
++      lease.ready = true;
++      if (lease.phase === 'connecting' || lease.phase === 'unavailable') {
++        lease.phase = 'ready';
++        lease.error = null;
++      }
++    } catch (error) {
++      return current() ? readFailed(lease, link, errorCode(error)) : state();
++    }
++    return emit();
++  }
++
++  async function reconnect() {
++    const lease = live;
++    if (!lease) return state();
++    stopLink(lease);
++    const link = { abort: new AbortController(), armed: false };
++    lease.link = link;
++    if (!lease.held) lease.phase = 'connecting';
++    emit();
++    if (!owns(lease, link)) return state();
++    try {
++      link.port = openPort(lease.scope);
++      if (!owns(lease, link)) return state();
++      const close = await link.port.watchOwnPage(link.abort.signal,
++        (...args) => { if (!args.length && link.armed && owns(lease, link)) void pull(lease, link); },
++        () => {
++          if (!owns(lease, link)) return;
++          stopLink(lease);
++          lease.error = 'PAGE_WATCH_ENDED';
++          emit();
++        });
++      if (typeof close !== 'function') throw new Error('INVALID_PAGE_WATCH');
++      if (!owns(lease, link)) { close(); return state(); }
++      link.close = close;
++      link.armed = true;
++    } catch (error) {
++      if (!owns(lease, link)) return state();
++      stopLink(lease);
++      return readFailed(lease, null, errorCode(error));
++    }
++    // A wake during handshake may be redundant; the first read starts only after registration.
++    return pull(lease, link);
++  }
++
++  function bind(scope) {
++    const old = live;
++    live = null;
++    terminalError = null;
++    stopLink(old);
++    if (scope === null) return Promise.resolve(emit());
++    if (!exact(scope, ['accountId', 'boardId', 'pageId']) || ![scope.accountId, scope.boardId, scope.pageId].every(key))
++      return Promise.resolve(retire('INVALID_PAGE_SCOPE'));
++    live = { scope: Object.freeze({ accountId: scope.accountId, boardId: scope.boardId, pageId: scope.pageId }),
++      link: null, readSeq: 0, lastVersion: -1, phase: 'connecting', error: null, ready: false };
++    return reconnect();
++  }
++
++  async function submit(lease, draft) {
++    const link = lease.link;
++    const attempt = {};
++    lease.attempt = attempt;
++    lease.held = draft;
++    lease.phase = 'saving';
++    lease.error = null;
++    lease.receipt = null;
++    const current = () => owns(lease, link) && lease.attempt === attempt;
++    emit();
++    if (!current()) return state();
++    if (!authorized(lease)) {
++      lease.attempt = null;
++      lease.phase = draft.sent ? 'unknown' : 'rejected';
++      if (!draft.sent) lease.held = null;
++      lease.error = 'PAGE_WRITE_NOT_CURRENTLY_ADMITTED';
++      return emit();
++    }
++    draft.sent = true;
++    try {
++      const receipt = await oneCallback((ack) => link.port.saveOwnPage(draft.command, ack),
++        (value) => parseReceipt(value, draft.command, draft.changed), 'INVALID_PAGE_RECEIPT');
++      if (!current()) return state();
++      lease.receipt = receipt;
++      lease.held = null;
++      lease.phase = 'confirmed';
++      lease.error = null;
++    } catch (error) {
++      if (!current()) return state();
++      const code = errorCode(error);
++      if (revoked.has(code)) return retire(code); // May have committed; the retired context cannot confirm it.
++      lease.error = code;
++      if (code === 'PAGE_STALE_VERSION' || rejected.has(code)) {
++        lease.held = null;
++        lease.phase = code === 'PAGE_STALE_VERSION' ? 'stale' : 'rejected';
++      } else {
++        lease.phase = 'unknown'; // Includes role/transport/timeout/malformed or missing receipt.
++      }
++    }
++    lease.attempt = null;
++    return pull(lease, link);
++  }
++
++  function save(edits, requestId) {
++    const lease = live;
++    if (!authorized(lease) || lease.held) return Promise.resolve(state());
++    let full;
++    try {
++      if (!record(edits) || !Reflect.ownKeys(edits).length || Reflect.ownKeys(edits).some((k) => !ruleKeys.includes(k)))
++        throw new Error('INVALID_PAGE_RULES');
++      if (typeof requestId !== 'string' || /[^A-Za-z0-9_-]/.test(requestId) || !REQUEST_ID.test(requestId) || used.has(requestId))
++        throw new Error('INVALID_OR_USED_REQUEST_ID');
++      full = parseRules({ ...lease.snapshot.rules, ...edits });
++    } catch (error) {
++      lease.phase = 'rejected';
++      lease.error = errorCode(error);
++      return Promise.resolve(emit());
++    }
++    used.add(requestId);
++    const command = Object.freeze({ membershipEpoch: lease.epoch, expectedVersion: lease.snapshot.version, requestId, rules: full });
++    return submit(lease, { command, changed: !rulesEqual(full, lease.snapshot.rules) });
++  }
++
++  function retry() {
++    const lease = live;
++    return state().canRetry ? submit(lease, lease.held) : Promise.resolve(state());
++  }
++
++  return Object.freeze({ bind, reconnect, refresh: () => live ? pull(live, live.link) : Promise.resolve(state()), save, retry, state });
++}
+diff --git a/research/personal-page-sprint/page-jazz-v2-client.test.mjs b/research/personal-page-sprint/page-jazz-v2-client.test.mjs
+new file mode 100644
+index 0000000..b1437bf
+--- /dev/null
++++ b/research/personal-page-sprint/page-jazz-v2-client.test.mjs
+@@ -0,0 +1,167 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { createPageJazzClient } from './page-jazz-v2-client.mjs';
++import { createExamplePorts } from './page-jazz-v2-example.mjs';
++
++const A = { accountId: 'A', boardId: 'board', pageId: 'page' };
++const B = { ...A, accountId: 'B' };
++const oldEpoch = '11111111-1111-4111-8111-111111111111';
++const newEpoch = '22222222-2222-4222-8222-222222222222';
++const defaults = { hideOptionalDescription: false, meetingPlace: 'normal' };
++const snapshot = (membershipEpoch = oldEpoch, version = 0, rules = defaults) => ({ membershipEpoch, version, rules });
++const seeds = [{ scope: A, snapshot: snapshot() }, { scope: B, snapshot: snapshot(newEpoch) }];
++const saveCalls = (example) => example.calls.filter((call) => call.kind === 'save');
++const setup = (open) => {
++  const example = createExamplePorts(seeds);
++  const bridge = createPageJazzClient({ openPort: (scope) => {
++    const port = example.openPort(scope);
++    return open ? open(port, scope) : port;
++  } });
++  return { example, bridge };
++};
++function deferred() {
++  let resolve;
++  const wait = new Promise((done) => { resolve = done; });
++  return { resolve, wait };
++}
++
++test('documented port subscribes then reads; partial edit preserves other strict native field, extra rejected', async () => {
++  const { example, bridge } = setup();
++  await bridge.bind(A);
++  assert.deepEqual(example.calls.map(({ kind }) => kind), ['watch', 'read']);
++  await bridge.save({ meetingPlace: 'first' }, 'first');
++  assert.deepEqual(saveCalls(example)[0].command, {
++    membershipEpoch: oldEpoch, expectedVersion: 0, requestId: 'first',
++    rules: { hideOptionalDescription: false, meetingPlace: 'first' },
++  });
++  assert.equal(bridge.state().receipt.changed, true);
++  await bridge.save({ mode: 'reverse' }, 'wrong');
++  assert.equal(saveCalls(example).length, 1);
++  assert.equal(bridge.state().error, 'INVALID_PAGE_RULES');
++  await bridge.save({ hideOptionalDescription: true }, 'second');
++  assert.deepEqual(bridge.state().snapshot.rules, { hideOptionalDescription: true, meetingPlace: 'first' });
++});
++test('native no-op ACK confirms at same version; duplicate fresh ID is not a request', async () => {
++  const { bridge, example } = setup();
++  await bridge.bind(A);
++  const result = await bridge.save({ meetingPlace: 'normal' }, 'noop');
++  assert.deepEqual(result.receipt, { membershipEpoch: oldEpoch, requestId: 'noop', version: 0, changed: false });
++  await bridge.save({ meetingPlace: 'first' }, 'noop');
++  assert.equal(saveCalls(example).length, 1);
++  assert.equal(bridge.state().error, 'INVALID_OR_USED_REQUEST_ID');
++});
++test('unknown outcome pulls a view but no receipt; explicit same-command replay after newer write', async () => {
++  let drop = true;
++  const { bridge, example } = setup((port) => ({
++    ...port,
++    async saveOwnPage(command, ack) {
++      if (!drop) return port.saveOwnPage(command, ack);
++      drop = false;
++      await port.saveOwnPage(command, () => {});
++      throw new Error('PAGE_COMMIT_OUTCOME_UNKNOWN');
++    },
++  }));
++  await bridge.bind(A);
++  await bridge.save({ meetingPlace: 'first' }, 'lost');
++  const held = bridge.state().held;
++  assert.equal(bridge.state().status, 'unknown');
++  assert.equal(bridge.state().receipt, null);
++  assert.equal(bridge.state().snapshot.version, 1);
++  assert.equal(bridge.state().canRetry, true);
++  await example.openPort(A).saveOwnPage({
++    membershipEpoch: oldEpoch, requestId: 'other-tab', expectedVersion: 1,
++    rules: { hideOptionalDescription: true, meetingPlace: 'first' },
++  }, () => {});
++  await bridge.reconnect();
++  assert.equal(bridge.state().snapshot.version, 2);
++  assert.equal(bridge.state().receipt, null);
++  assert.deepEqual(bridge.state().held, held);
++  await bridge.retry();
++  assert.deepEqual(saveCalls(example).filter(({ command }) => command.requestId === 'lost').map(({ command }) => command), [held, held]);
++  assert.equal(bridge.state().snapshot.version, 2);
++  assert.deepEqual(bridge.state().receipt, { membershipEpoch: oldEpoch, requestId: 'lost', version: 1, changed: true });
++});
++test('empty wake only pulls fresh own snapshot; terminal end clears view; reconnect does not send', async () => {
++  let wake;
++  const { example, bridge } = setup((port) => ({
++    ...port,
++    async watchOwnPage(signal, onWake, end) {
++      wake = onWake;
++      return port.watchOwnPage(signal, onWake, end);
++    },
++  }));
++  await bridge.bind(A);
++  const n = example.calls.length;
++  wake({ version: 999 });
++  assert.equal(example.calls.length, n);
++  wake();
++  assert.deepEqual(example.calls.at(-1), { kind: 'read', scope: A, expectedEpoch: oldEpoch });
++  example.end(A);
++  assert.equal(bridge.state().snapshot, null);
++  assert.equal(bridge.state().canSave, false);
++  await bridge.reconnect();
++  assert.equal(bridge.state().snapshot.version, 0);
++  assert.equal(saveCalls(example).length, 0);
++});
++test('A → B → A fences a postcommit old receipt and never treats observed view as receipt', async () => {
++  const dispatched = deferred();
++  const release = deferred();
++  const { bridge, example } = setup((port) => ({
++    ...port,
++    async saveOwnPage(command, ack) {
++      if (command.requestId !== 'old-A') return port.saveOwnPage(command, ack);
++      let receipt;
++      await port.saveOwnPage(command, (v) => { receipt = v; });
++      dispatched.resolve();
++      await release.wait;
++      ack(receipt);
++    },
++  }));
++  await bridge.bind(A);
++  const old = bridge.save({ meetingPlace: 'first' }, 'old-A');
++  await dispatched.wait;
++  await bridge.bind(B);
++  assert.equal(bridge.state().snapshot.membershipEpoch, newEpoch);
++  await bridge.bind(A);
++  const count = example.calls.length;
++  release.resolve();
++  await old;
++  assert.equal(example.calls.length, count, 'old continuation may not read or write in new A context');
++  assert.equal(bridge.state().snapshot.version, 1);
++  assert.equal(bridge.state().receipt, null);
++  assert.equal(bridge.state().held, null);
++  await bridge.bind(null);
++  assert.equal(bridge.state().snapshot, null);
++  assert.equal(bridge.state().canRetry, false);
++});
++test('membership rollover refuses old retry; explicit new bind observes new epoch', async () => {
++  const { example, bridge } = setup((port) => ({
++    ...port, async saveOwnPage(command) {
++      await port.saveOwnPage(command, () => {});
++      throw new Error('PAGE_ROLE_CHANGED');
++    },
++  }));
++  await bridge.bind(A);
++  await bridge.save({ meetingPlace: 'first' }, 'older');
++  assert.equal(bridge.state().status, 'unknown');
++  example.replaceMembership(A, snapshot(newEpoch));
++  await bridge.reconnect();
++  assert.equal(bridge.state().status, 'detached');
++  assert.equal(bridge.state().error, 'PAGE_MEMBERSHIP_CHANGED');
++  assert.equal(bridge.state().held, null);
++  await bridge.retry();
++  assert.equal(saveCalls(example).length, 1);
++  await bridge.bind(A);
++  assert.equal(bridge.state().snapshot.membershipEpoch, newEpoch);
++  assert.equal(bridge.state().snapshot.version, 0);
++});
++test('unknown read fields fail closed instead of being silently dropped before edit', async () => {
++  const { bridge, example } = setup((port) => ({
++    ...port, async readOwnPage(emit) { emit(snapshot(oldEpoch, 0, { ...defaults, experimental: true })); },
++  }));
++  await bridge.bind(A);
++  await bridge.save({ meetingPlace: 'first' }, 'unsafe');
++  assert.equal(bridge.state().canSave, false);
++  assert.equal(bridge.state().error, 'INVALID_PAGE_RULES');
++  assert.equal(saveCalls(example).length, 0);
++});
+diff --git a/research/personal-page-sprint/page-jazz-v2-example.mjs b/research/personal-page-sprint/page-jazz-v2-example.mjs
+new file mode 100644
+index 0000000..e8c4970
+--- /dev/null
++++ b/research/personal-page-sprint/page-jazz-v2-example.mjs
+@@ -0,0 +1,77 @@
++/** Synthetic in-memory adapter. Inject only into createPageJazzClient for tests; not a native transport. */
++export function createExamplePorts(seeds) {
++  const key = ({ accountId, boardId, pageId }) => JSON.stringify([accountId, boardId, pageId]);
++  const rows = new Map(seeds.map(({ scope, snapshot }) => [key(scope), {
++    scope, snapshot: structuredClone(snapshot), receipts: new Map(), watches: new Set(), allowed: true,
++  }]));
++  const calls = [];
++  const find = (scope) => {
++    const row = rows.get(key(scope));
++    if (!row) throw Error('PAGE_SCOPE_MISMATCH');
++    return row;
++  };
++  function openPort(scope) {
++    const row = find(scope);
++    return {
++      canPersonalize: () => row.allowed,
++      async readOwnPage(emit, expectedEpoch) {
++        calls.push({ kind: 'read', scope, expectedEpoch });
++        if (expectedEpoch !== undefined && expectedEpoch !== row.snapshot.membershipEpoch)
++          throw Error('PAGE_MEMBERSHIP_CHANGED');
++        emit(structuredClone(row.snapshot));
++      },
++      async saveOwnPage(command, ack) {
++        calls.push({ kind: 'save', scope, command });
++        if (!row.allowed) throw Error('PAGE_ADMISSION_ENDED');
++        const c = command;
++        const prior = row.receipts.get(c.requestId);
++        const fingerprint = JSON.stringify([
++          c.membershipEpoch, c.requestId, c.expectedVersion, c.rules.hideOptionalDescription, c.rules.meetingPlace,
++        ]);
++        let outcome;
++        if (c.membershipEpoch !== row.snapshot.membershipEpoch) throw Error('PAGE_MEMBERSHIP_CHANGED');
++        else if (prior) {
++          if (prior.fingerprint !== fingerprint) throw Error('PAGE_REQUEST_ID_CONFLICT');
++          const { membershipEpoch, requestId, version, changed } = prior;
++          outcome = { snapshot: row.snapshot, receipt: { membershipEpoch, requestId, version, changed }, replay: true };
++        } else {
++          if (c.expectedVersion !== row.snapshot.version) throw Error('PAGE_STALE_VERSION');
++          const changed = c.rules.meetingPlace !== row.snapshot.rules.meetingPlace
++            || c.rules.hideOptionalDescription !== row.snapshot.rules.hideOptionalDescription;
++          const version = c.expectedVersion + Number(changed);
++          outcome = { snapshot: { membershipEpoch: c.membershipEpoch, version, rules: c.rules },
++            receipt: { membershipEpoch: c.membershipEpoch, requestId: c.requestId, version, changed }, replay: false };
++        }
++        row.snapshot = structuredClone(outcome.snapshot);
++        if (!outcome.replay) {
++          row.receipts.set(c.requestId, { ...scope, ...outcome.receipt, fingerprint });
++          if (outcome.receipt.changed) for (const watcher of row.watches) watcher.wake();
++        }
++        ack(structuredClone(outcome.receipt));
++      },
++      async watchOwnPage(signal, wake, end) {
++        calls.push({ kind: 'watch', scope });
++        const watcher = { wake, close };
++        function close() {
++          if (!row.watches.delete(watcher)) return;
++          signal.removeEventListener('abort', close);
++          end();
++        }
++        if (signal.aborted) { end(); return close; }
++        row.watches.add(watcher);
++        signal.addEventListener('abort', close, { once: true });
++        return close;
++      },
++    };
++  }
++  return {
++    calls, openPort,
++    end(scope) { for (const watcher of [...find(scope).watches]) watcher.close(); },
++    replaceMembership(scope, snapshot) {
++      const row = find(scope);
++      row.snapshot = structuredClone(snapshot);
++      row.receipts.clear();
++      for (const watcher of [...row.watches]) watcher.close();
++    },
++  };
++}

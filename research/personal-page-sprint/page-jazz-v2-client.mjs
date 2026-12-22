@@ -1,0 +1,246 @@
+/** Unmounted research bridge for the strict da8d6ae Jazz v2 example. The port owns routing and admission. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REQUEST_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const version = (n) => Number.isSafeInteger(n) && n >= 0 && n <= 2147483647;
+const key = (v) => typeof v === 'string' && v.length > 0;
+const record = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const exact = (v, keys) => record(v) && Reflect.ownKeys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
+const ruleKeys = ['hideOptionalDescription', 'meetingPlace'];
+const revoked = new Set(['PAGE_ADMISSION_ENDED', 'PAGE_MEMBERSHIP_CHANGED', 'PAGE_MEMBERSHIP_UNAVAILABLE', 'PAGE_SCOPE_MISMATCH']);
+const rejected = new Set(['INVALID_PAGE_COMMAND', 'INVALID_PAGE_RULES', 'PAGE_VERSION_EXHAUSTED', 'PAGE_REQUEST_ID_CONFLICT']);
+const errorCode = (error) => [error?.code, error?.message].find((v) => typeof v === 'string' && /^[A-Z0-9_]+$/.test(v)) ?? 'PAGE_TRANSPORT_UNAVAILABLE';
+const rulesEqual = (a, b) => a.hideOptionalDescription === b.hideOptionalDescription && a.meetingPlace === b.meetingPlace;
+
+function parseRules(rules) {
+  if (!exact(rules, ruleKeys) || typeof rules.hideOptionalDescription !== 'boolean'
+      || !['normal', 'first'].includes(rules.meetingPlace)) throw new Error('INVALID_PAGE_RULES');
+  return Object.freeze({ hideOptionalDescription: rules.hideOptionalDescription, meetingPlace: rules.meetingPlace });
+}
+function parseSnapshot(snapshot) {
+  if (!exact(snapshot, ['membershipEpoch', 'version', 'rules']) || typeof snapshot.membershipEpoch !== 'string'
+      || (snapshot.membershipEpoch.length !== 36 || !UUID.test(snapshot.membershipEpoch)) || !version(snapshot.version)) throw new Error('INVALID_PAGE_SNAPSHOT');
+  return Object.freeze({ membershipEpoch: snapshot.membershipEpoch, version: snapshot.version, rules: parseRules(snapshot.rules) });
+}
+function parseReceipt(value, command, changed) {
+  if (!exact(value, ['membershipEpoch', 'requestId', 'version', 'changed']) || value.membershipEpoch !== command.membershipEpoch
+      || value.requestId !== command.requestId || value.changed !== changed || !version(value.version)
+      || value.version !== command.expectedVersion + Number(changed)) throw new Error('INVALID_PAGE_RECEIPT');
+  return Object.freeze({ membershipEpoch: value.membershipEpoch, requestId: value.requestId, version: value.version, changed });
+}
+async function oneCallback(invoke, validate, missing) {
+  let count = 0, value;
+  await invoke((next) => {
+    count++;
+    if (count === 1) value = validate(next);
+  });
+  if (count !== 1 || !value) throw new Error(missing);
+  return value;
+}
+
+export function createPageJazzClient({ openPort, onState = () => {} }) {
+  let live = null, terminalError = null, terminalOutcome = null;
+  const used = new Set();
+  const owns = (lease, link) => live === lease && lease.link === link;
+  function authorized(lease) {
+    const link = lease?.link;
+    if (live !== lease || !lease?.ready || !lease.snapshot || !link?.armed) return false;
+    try {
+      return link.port.canPersonalize() === true && owns(lease, link) && lease.ready;
+    } catch { return false; }
+  }
+  function state() {
+    let lease = live;
+    let allowed = authorized(lease);
+    if (live !== lease) { lease = live; allowed = false; }
+    return Object.freeze({
+      scope: lease?.scope ?? null, snapshot: lease?.snapshot ?? null,
+      held: lease?.held?.command ?? null, receipt: lease?.receipt ?? null,
+      status: lease?.phase ?? 'detached', error: lease?.error ?? terminalError, outcome: lease ? null : terminalOutcome,
+      canSave: allowed && !lease.held,
+      canRetry: allowed && lease.phase === 'unknown' && lease.held?.command.membershipEpoch === lease.epoch,
+    });
+  }
+  function emit() {
+    const current = state();
+    try { onState(current); } catch { /* an observer cannot decide admission or write outcome */ }
+    return current;
+  }
+
+  function stopLink(lease) {
+    if (!lease) return;
+    const old = lease.link;
+    lease.link = null;
+    lease.readSeq++;
+    lease.ready = false;
+    lease.snapshot = null;
+    lease.receipt = null;
+    lease.attempt = null;
+    lease.phase = lease.held ? 'unknown' : 'unavailable';
+    old?.abort.abort();
+    try { old?.close?.(); } catch { /* local teardown cannot undo a write */ }
+  }
+  function retire(code = null) {
+    const old = live;
+    live = null;
+    terminalError = code;
+    terminalOutcome = old?.held?.sent ? 'unknown' : null;
+    stopLink(old);
+    return emit();
+  }
+  function readFailed(lease, link, code) {
+    if (!owns(lease, link)) return state();
+    if (revoked.has(code)) return retire(code);
+    lease.ready = false;
+    if (!lease.held) lease.phase = 'unavailable';
+    lease.error = code;
+    return emit();
+  }
+
+  async function pull(lease, link) {
+    if (!link?.armed || !owns(lease, link)) return state();
+    const seq = ++lease.readSeq;
+    const current = () => owns(lease, link) && seq === lease.readSeq;
+    lease.ready = false;
+    emit();
+    if (!current()) return state();
+    try {
+      const expected = lease.epoch;
+      const snapshot = await oneCallback((emitSnapshot) => link.port.readOwnPage(emitSnapshot, expected),
+        parseSnapshot, 'INVALID_PAGE_SNAPSHOT');
+      if (!current()) return state();
+      if (expected !== undefined && snapshot.membershipEpoch !== expected) return retire('PAGE_MEMBERSHIP_CHANGED');
+      if (snapshot.version < lease.lastVersion || (lease.snapshot?.version === snapshot.version
+          && !rulesEqual(lease.snapshot.rules, snapshot.rules))) return readFailed(lease, link, 'PAGE_OLDER_OR_INCONSISTENT_READ');
+      lease.epoch = snapshot.membershipEpoch;
+      lease.lastVersion = snapshot.version;
+      lease.snapshot = snapshot;
+      lease.ready = true;
+      if (lease.phase === 'connecting' || lease.phase === 'unavailable') {
+        lease.phase = 'ready';
+        lease.error = null;
+      }
+    } catch (error) {
+      return current() ? readFailed(lease, link, errorCode(error)) : state();
+    }
+    return emit();
+  }
+
+  async function reconnect() {
+    const lease = live;
+    if (!lease) return state();
+    stopLink(lease);
+    const link = { abort: new AbortController(), armed: false };
+    lease.link = link;
+    if (!lease.held) lease.phase = 'connecting';
+    emit();
+    if (!owns(lease, link)) return state();
+    try {
+      link.port = openPort(lease.scope);
+      if (!owns(lease, link)) return state();
+      const close = await link.port.watchOwnPage(link.abort.signal,
+        (...args) => { if (!args.length && link.armed && owns(lease, link)) void pull(lease, link); },
+        () => {
+          if (!owns(lease, link)) return;
+          stopLink(lease);
+          lease.error = 'PAGE_WATCH_ENDED';
+          emit();
+        });
+      if (typeof close !== 'function') throw new Error('INVALID_PAGE_WATCH');
+      if (!owns(lease, link)) { close(); return state(); }
+      link.close = close;
+      link.armed = true;
+    } catch (error) {
+      if (!owns(lease, link)) return state();
+      stopLink(lease);
+      return readFailed(lease, null, errorCode(error));
+    }
+    // A wake during handshake may be redundant; the first read starts only after registration.
+    return pull(lease, link);
+  }
+
+  function bind(scope) {
+    if (scope === null) return Promise.resolve(retire());
+    const old = live;
+    live = null;
+    terminalError = null;
+    terminalOutcome = null;
+    stopLink(old);
+    if (!exact(scope, ['accountId', 'boardId', 'pageId']) || ![scope.accountId, scope.boardId, scope.pageId].every(key))
+      return Promise.resolve(retire('INVALID_PAGE_SCOPE'));
+    live = { scope: Object.freeze({ accountId: scope.accountId, boardId: scope.boardId, pageId: scope.pageId }),
+      link: null, readSeq: 0, lastVersion: -1, phase: 'connecting', error: null, ready: false };
+    return reconnect();
+  }
+
+  async function submit(lease, draft) {
+    const link = lease.link;
+    const attempt = {};
+    lease.attempt = attempt;
+    lease.held = draft;
+    lease.phase = 'saving';
+    lease.error = null;
+    lease.receipt = null;
+    const current = () => owns(lease, link) && lease.attempt === attempt;
+    emit();
+    if (!current()) return state();
+    const allowed = authorized(lease);
+    if (!current()) return state();
+    if (!allowed) {
+      lease.attempt = null;
+      lease.phase = draft.sent ? 'unknown' : 'rejected';
+      if (!draft.sent) lease.held = null;
+      lease.error = 'PAGE_WRITE_NOT_CURRENTLY_ADMITTED';
+      return emit();
+    }
+    draft.sent = true;
+    try {
+      const receipt = await oneCallback((ack) => link.port.saveOwnPage(draft.command, ack),
+        (value) => parseReceipt(value, draft.command, draft.changed), 'INVALID_PAGE_RECEIPT');
+      if (!current()) return state();
+      lease.receipt = receipt;
+      lease.held = null;
+      lease.phase = 'confirmed';
+      lease.error = null;
+    } catch (error) {
+      if (!current()) return state();
+      const code = errorCode(error);
+      if (revoked.has(code)) return retire(code); // May have committed; the retired context cannot confirm it.
+      lease.error = code;
+      if (code === 'PAGE_STALE_VERSION' || rejected.has(code)) {
+        lease.held = null;
+        lease.phase = code === 'PAGE_STALE_VERSION' ? 'stale' : 'rejected';
+      } else {
+        lease.phase = 'unknown'; // Includes role/transport/timeout/malformed or missing receipt.
+      }
+    }
+    lease.attempt = null;
+    return pull(lease, link);
+  }
+
+  function save(edits, requestId) {
+    const lease = live;
+    if (!authorized(lease) || lease.held) return Promise.resolve(state());
+    let full;
+    try {
+      if (!record(edits) || !Reflect.ownKeys(edits).length || Reflect.ownKeys(edits).some((k) => !ruleKeys.includes(k)))
+        throw new Error('INVALID_PAGE_RULES');
+      if (typeof requestId !== 'string' || /[^A-Za-z0-9_-]/.test(requestId) || !REQUEST_ID.test(requestId) || used.has(requestId))
+        throw new Error('INVALID_OR_USED_REQUEST_ID');
+      full = parseRules({ ...lease.snapshot.rules, ...edits });
+    } catch (error) {
+      lease.phase = 'rejected';
+      lease.error = errorCode(error);
+      return Promise.resolve(emit());
+    }
+    used.add(requestId);
+    const command = Object.freeze({ membershipEpoch: lease.epoch, expectedVersion: lease.snapshot.version, requestId, rules: full });
+    return submit(lease, { command, changed: !rulesEqual(full, lease.snapshot.rules) });
+  }
+
+  function retry() {
+    const lease = live;
+    return state().canRetry ? submit(lease, lease.held) : Promise.resolve(state());
+  }
+
+  return Object.freeze({ bind, reconnect, refresh: () => live ? pull(live, live.link) : Promise.resolve(state()), save, retry, state });
+}
