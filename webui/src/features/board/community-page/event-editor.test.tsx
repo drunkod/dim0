@@ -18,7 +18,7 @@ describe("event editor", () => {
     const onClose = vi.fn()
     render(<CommunityEventEditor {...props} onSave={onSave} onClose={onClose} />)
     expect(screen.getByText(/Asia\/Yekaterinburg/)).toBeTruthy()
-    select()
+    expect(screen.getByLabelText<HTMLSelectElement>("Событие").value).toBe("ride")
     input("Плановое начало", "2027-01-15T10:30")
     expect(onSave).not.toHaveBeenCalled()
     save()
@@ -26,6 +26,21 @@ describe("event editor", () => {
     const call = (onSave.mock.calls as unknown as [string,number,string][])[0]
     expect(call.slice(0, 2)).toEqual(["ride", 3])
     expect(call[2]).toMatch(/(05:30:00(?:\.000)?Z|10:30:00\+05:00)/)
+  })
+
+  it("does not guess between candidates or auto-select after arrival", () => {
+    const onSave = vi.fn(async () => {})
+    const onClose = vi.fn()
+    const { rerender } = render(<CommunityEventEditor {...props} choices={[]} onSave={onSave} onClose={onClose} />)
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Сохранить событие" })
+    expect(button.disabled).toBe(true)
+    expect(screen.getByRole("status").textContent).toContain("Нет доступных событий")
+    rerender(<CommunityEventEditor {...props} choices={[...choices, { ...choices[0], id: "other" }]} onSave={onSave} onClose={onClose} />)
+    expect(screen.getByLabelText<HTMLSelectElement>("Событие").value).toBe("")
+    expect(screen.getByRole("status").textContent).toContain("Выберите событие")
+    select()
+    expect(button.disabled).toBe(false)
+    expect(onSave).not.toHaveBeenCalled()
   })
 
   it("keeps all entered values when another account updates the event", () => {

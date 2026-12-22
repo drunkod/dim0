@@ -12,7 +12,11 @@ type Props = {
 
 export function CommunityEventEditor({ template, timeZone, choices, onSave, onClose }: Props) {
   const hint = useId()
-  const [selected, setSelected] = useState<{ choice: Choice; draft: EventDraft; timeZone: string; template: Props["template"] } | null>(null)
+  const saveHint = useId()
+  const capture = (choice: Choice) => ({ choice: { ...choice },
+    draft: readEventDraft(template, timeZone, choice.markdown), timeZone, template })
+  const [selected, setSelected] = useState<{ choice: Choice; draft: EventDraft; timeZone: string; template: Props["template"] } | null>(() =>
+    choices.length === 1 ? capture(choices[0]) : null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const busy = useRef(false)
@@ -22,7 +26,7 @@ export function CommunityEventEditor({ template, timeZone, choices, onSave, onCl
 
   function select(id: string) {
     const choice = choices.find(item => item.id === id)
-    setSelected(choice ? { choice: { ...choice }, draft: readEventDraft(template, timeZone, choice.markdown), timeZone, template } : null)
+    setSelected(choice ? capture(choice) : null)
     setError("")
   }
 
@@ -94,8 +98,13 @@ export function CommunityEventEditor({ template, timeZone, choices, onSave, onCl
             value={selected.draft.description} onChange={event => change("description", event.target.value)} />
         </label>
       </>}
+      {(!selected || !current) && <p id={saveHint} role="status" className="text-sm text-muted-foreground">
+        {selected ? "Событие больше недоступно. Ваш черновик остался в форме."
+          : choices.length ? "Выберите событие, чтобы сохранить изменения."
+            : "Нет доступных событий для редактирования."}
+      </p>}
       <div className="flex gap-3">
-        <button type="submit" className="rounded border px-3 py-1 font-medium" disabled={!selected}>
+        <button type="submit" className="rounded border px-3 py-1 font-medium" disabled={!selected || !current} aria-describedby={!selected || !current ? saveHint : undefined}>
           {saving ? "Сохраняем…" : "Сохранить событие"}
         </button>
         <button type="button" onClick={onClose}>Отмена</button>
