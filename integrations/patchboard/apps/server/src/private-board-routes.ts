@@ -1,7 +1,8 @@
 import type {ExternalMcpActivityTracker} from "./external-mcp-activity.ts";
 import {runNativeAccountRequest} from "./account-adapters/account-native-work.ts";
 import type {AccountWorkLease} from "./account-adapters/account-deletion-fence.ts";
-import {bindNativePatchLease} from "./account-adapters/account-native-patch-recovery.ts";
+import {bindNativePatchLease,bindNativeScheduleSupplementLease} from "./account-adapters/account-native-patch-recovery.ts";
+import {parseScheduleSupplementCommand} from "./community-view/schedule-supplement-command.ts";
 import {bindNativeTitleLease} from "./account-adapters/account-native-title-recovery.ts";
 import {JazzNodeQuotaReached} from "./jazz-document-quota.ts";
 import { deleteSheetSubtreeInput, deleteSheetSubtree } from "./canvas-sheet-subtree.ts";
@@ -75,7 +76,7 @@ import {
   CanvasPermissionDenied, CanvasConflict, CanvasInvalid, CanvasHierarchyConflict, type CanvasPayload,
 } from "./canvas-entity-service.ts";
 import { getSharedAppletState, saveSharedAppletState, getSharedMiniAppState, saveSharedMiniAppState } from "./applet-state-service.ts";
-import { patchCanvasMarkdown, canvasFieldPatchSchema, CanvasPatchRequestConflict, CanvasPatchCommitUnknown } from "./canvas-versioned-patch.ts";
+import { patchCanvasMarkdown, patchCommunityScheduleEvent, canvasFieldPatchSchema, CanvasPatchRequestConflict, CanvasPatchCommitUnknown } from "./canvas-versioned-patch.ts";
 import {sheetPatchAncestrySchema} from "./canvas-sheet-patch-guard.ts";
 import {
   patchTypedRecord,readTypedRecord,
@@ -1185,6 +1186,22 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
       return json(await createCanvasEntity(db, {
         boardId: parsed.board_id, actorId: accountId, kind: parsed.kind, payload: parsed.payload,
       }), 201);
+    }
+    if(pathname==="/patchboard-private/api/canvas/community-schedule-event"){
+      if(process.env.DIM0_COMMUNITY_SCHEDULE_SUPPLEMENT!=="1")return json({error:"Not found"},404);
+      if(request.method!=="POST")return Response.json({error:"METHOD_NOT_ALLOWED"},{status:405,headers:{...noStore,allow:"POST"}});
+      if(request.headers.get("origin")!==url.origin||expectedAccount!==accountId)return json({error:"ACCOUNT_OR_ORIGIN_CHANGED"},403);
+      if(url.search)return json({error:"Invalid input"},400);
+      if(request.headers.get("content-type")?.split(";")[0].trim().toLowerCase()!=="application/json")
+        return json({error:"UNSUPPORTED_MEDIA_TYPE"},415);
+      let body:unknown;
+      try{body=await safeJson(request,100_000)}catch(error){
+        return error instanceof Error&&error.message==="Request too large"?
+          json({error:"PAYLOAD_TOO_LARGE"},413):json({error:"Invalid input"},400);
+      }
+      const input=parseScheduleSupplementCommand(body,accountId);
+      if(lease)bindNativeScheduleSupplementLease(privateAuthDatabase(),lease,input);
+      return json(await patchCommunityScheduleEvent(db,input));
     }
     if (pathname === "/patchboard-private/api/canvas/patch" && request.method === "POST") {
       const parsed=z.object({

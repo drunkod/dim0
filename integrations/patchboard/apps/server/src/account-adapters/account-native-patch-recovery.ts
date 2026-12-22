@@ -3,29 +3,44 @@ import type {Db} from "jazz-tools";
 import {z} from "zod";
 import {app} from "@patchboard/jazz-schema";
 import {canvasPatchOperationIdentity,type CanvasVersionedPatchInput} from "../canvas-versioned-patch.ts";
+import {scheduleSupplementOperationIdentity,type ScheduleSupplementCommand} from "../community-view/schedule-supplement-command.ts";
 import type {AccountWorkLease} from "./account-deletion-fence.ts";
 import type {DeletionIdentity} from "./account-deletion-identity.ts";
 import {assertExactDeletionFence} from "./account-jazz-session-drain.ts";
 import {isNativeAccountWorkActive,nativeAccountWorkerId} from "./account-native-work.ts";
 
 const operation="POST /patchboard-private/api/canvas/patch";
-const identitySchema=z.object({
-  tool:z.literal("patch_canvas_entity"),boardId:z.string().uuid(),actorId:z.string().uuid(),
+const supplementOperation="POST /patchboard-private/api/canvas/community-schedule-event";
+const proofFields={
+  boardId:z.string().uuid(),actorId:z.string().uuid(),
   entityId:z.string().uuid(),requestId:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
   expectedVersion:z.number().int().positive().max(Number.MAX_SAFE_INTEGER-1),
   receiptId:z.string().uuid(),eventId:z.string().uuid(),
-  fingerprint:z.string().regex(/^[a-f0-9]{64}$/),field:z.literal("content.markdown").optional(),
-}).strict();
+  fingerprint:z.string().regex(/^[a-f0-9]{64}$/),
+};
+const identitySchema=z.object({tool:z.literal("patch_canvas_entity"),...proofFields,
+  field:z.literal("content.markdown").optional()}).strict();
+const supplementIdentitySchema=z.object({tool:z.literal("patch_community_schedule_event"),...proofFields,
+  field:z.literal("content.markdown")}).strict();
+const schemaFor=(candidate:string)=>candidate===operation?identitySchema:
+  candidate===supplementOperation?supplementIdentitySchema:null;
 type LeaseRow={subject_id:string;operation:string;worker_id:string|null;operation_identity:string|null};
 
 /** Called only with the verified native route's admitted lease and parsed
  * service command, before dispatch. Store opaque IDs/versions/hash only. */
 export function bindNativePatchLease(sql:DatabaseSync,lease:AccountWorkLease,input:CanvasVersionedPatchInput){
+  return bind(sql,lease,operation,()=>identitySchema.parse(canvasPatchOperationIdentity(input)));
+}
+export function bindNativeScheduleSupplementLease(sql:DatabaseSync,lease:AccountWorkLease,input:ScheduleSupplementCommand){
+  return bind(sql,lease,supplementOperation,()=>supplementIdentitySchema.parse(scheduleSupplementOperationIdentity(input)));
+}
+function bind(sql:DatabaseSync,lease:AccountWorkLease,expectedOperation:typeof operation|typeof supplementOperation,
+  derive:()=>z.infer<typeof identitySchema>|z.infer<typeof supplementIdentitySchema>){
   if(!isNativeAccountWorkActive(lease.id))throw Error("NATIVE_LEASE_NOT_ACTIVE");
-  const identity=identitySchema.parse(canvasPatchOperationIdentity(input));
+  const identity=derive();
   const encoded=JSON.stringify(identity);
   const updated=sql.prepare("UPDATE patchboard_account_work_lease SET operation_identity=? WHERE id=? AND subject_id=? AND operation=? AND worker_id=? AND (operation_identity IS NULL OR operation_identity=?)")
-    .run(encoded,lease.id,lease.subjectId,operation,nativeAccountWorkerId,encoded);
+    .run(encoded,lease.id,lease.subjectId,expectedOperation,nativeAccountWorkerId,encoded);
   if(updated.changes!==1)throw Error("NATIVE_LEASE_IDENTITY_MISMATCH");
   return identity;
 }
@@ -44,9 +59,10 @@ export async function reconcileTerminatedNativePatchLease(sql:DatabaseSync,jazz:
   if(!row)return result("ALREADY_SETTLED",true);
   if(row.subject_id!==identity.subjectId||!mapped(sql,identity))return result("RECEIPT_MISMATCH");
   if(!proof.workerTerminated||isNativeAccountWorkActive(leaseId)||!row.worker_id||row.worker_id!==proof.workerId)return result("WORKER_MAY_STILL_COMMIT");
-  if(row.operation!==operation||!row.operation_identity)return result("UNKNOWN_OPERATION");
+  const schema=schemaFor(row.operation);
+  if(!schema||!row.operation_identity)return result("UNKNOWN_OPERATION");
   let raw:unknown;try{raw=JSON.parse(row.operation_identity)}catch{return result("UNKNOWN_OPERATION")}
-  const parsed=identitySchema.safeParse(raw);if(!parsed.success)return result("UNKNOWN_OPERATION");
+  const parsed=schema.safeParse(raw);if(!parsed.success)return result("UNKNOWN_OPERATION");
   const op=parsed.data;
   if(op.actorId!==identity.accountId)return result("RECEIPT_MISMATCH");
   const receipt=await jazz.one(app.canvasPatchReceipts.where({id:op.receiptId}),{tier:"remote"});
@@ -62,6 +78,6 @@ export async function reconcileTerminatedNativePatchLease(sql:DatabaseSync,jazz:
   assertExactDeletionFence(sql,identity);
   if(!mapped(sql,identity)||isNativeAccountWorkActive(leaseId))return result("LEASE_CHANGED");
   const deleted=sql.prepare("DELETE FROM patchboard_account_work_lease WHERE id=? AND subject_id=? AND operation=? AND worker_id=? AND operation_identity=?")
-    .run(leaseId,identity.subjectId,operation,row.worker_id,row.operation_identity);
+    .run(leaseId,identity.subjectId,row.operation,row.worker_id,row.operation_identity);
   return deleted.changes===1?result("PROVED_COMMITTED",true):result("LEASE_CHANGED");
 }
