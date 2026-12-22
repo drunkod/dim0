@@ -1,3 +1,4 @@
+import { useCopy } from "@/i18n"
 import { useId, useRef, useState, type FormEvent } from "react"
 import { readEventDraft, serializeEventDraft, type EventDraft } from "./event-editor-codec"
 
@@ -11,6 +12,7 @@ type Props = {
 }
 
 export function CommunityEventEditor({ template, timeZone, choices, onSave, onClose }: Props) {
+  const { t } = useCopy()
   const hint = useId()
   const saveHint = useId()
   const capture = (choice: Choice) => ({ choice: { ...choice },
@@ -38,10 +40,10 @@ export function CommunityEventEditor({ template, timeZone, choices, onSave, onCl
     event.preventDefault()
     if (!selected || busy.current) return
     if (!current || contextChanged || changed) {
-      setError("Событие или настройки вида изменились. Ваш ввод сохранён в форме; скопируйте его перед повторным выбором.")
+      setError(t("The event or view settings changed. Your input is still in the form; copy it before selecting again."))
       return
     }
-    const result = serializeEventDraft(template, timeZone, selected.draft, selected.choice.markdown)
+    const result = serializeEventDraft(template, timeZone, selected.draft, selected.choice.markdown, t)
     if (!result.ok) {
       setError(result.error)
       return
@@ -53,7 +55,7 @@ export function CommunityEventEditor({ template, timeZone, choices, onSave, onCl
       await onSave(selected.choice.id, selected.choice.version, result.markdown)
       onClose()
     } catch (reason) {
-      setError(reason instanceof Error && reason.message ? reason.message : "Не удалось сохранить событие. Введённые данные остались в форме.")
+      setError(reason instanceof Error && reason.message ? reason.message : t("Could not save the event. Your input is still in the form."))
     } finally {
       busy.current = false
       setSaving(false)
@@ -67,47 +69,47 @@ export function CommunityEventEditor({ template, timeZone, choices, onSave, onCl
     </label>
   }
 
-  return <form aria-label="Редактор событий" onSubmit={submit} className="space-y-3 rounded-lg border bg-background p-4">
-    <h2 className="text-lg font-semibold">Редактор событий</h2>
-    <p id={hint}>Часовой пояс: {selected?.timeZone ?? timeZone}</p>
+  return <form aria-label={t("Event editor")} onSubmit={submit} className="space-y-3 rounded-lg border bg-background p-4">
+    <h2 className="text-lg font-semibold">{t("Event editor")}</h2>
+    <p id={hint}>{t("Time zone: {{zone}}", { zone: selected?.timeZone ?? timeZone })}</p>
     <fieldset disabled={saving} className="space-y-3">
-      <label className="block">Событие
+      <label className="block">{t("Event")}
         <select className="ml-2 max-w-full rounded border bg-background p-1" value={selected?.choice.id ?? ""}
           onChange={event => select(event.target.value)}>
-          <option value="">Выберите событие</option>
-          {selected && !current && <option value={selected.choice.id}>Событие недоступно</option>}
-          {choices.map(choice => <option key={choice.id} value={choice.id}>{choice.title || "Без названия"}</option>)}
+          <option value="">{t("Choose an event")}</option>
+          {selected && !current && <option value={selected.choice.id}>{t("Event unavailable")}</option>}
+          {choices.map(choice => <option key={choice.id} value={choice.id}>{choice.title || t("Untitled")}</option>)}
         </select>
       </label>
       {selected && <>
-        {time("Плановое начало", "planned", true)}
-        {selected.template === "schedule" ? time("Плановое окончание", "end", false) : <>
-          <label className="block">Фаза
+        {time(t("Scheduled start"), "planned", true)}
+        {selected.template === "schedule" ? time(t("Scheduled end"), "end", false) : <>
+          <label className="block">{t("Phase")}
             <select className="ml-2 rounded border bg-background p-1" value={selected.draft.phase}
               onChange={event => change("phase", event.target.value as EventDraft["phase"])}>
-              <option value="planned">Подготовка</option>
-              <option value="live">Сейчас</option>
-              <option value="archived">Архив</option>
+              <option value="planned">{t("Preparation")}</option>
+              <option value="live">{t("Live now")}</option>
+              <option value="archived">{t("Archive")}</option>
             </select>
           </label>
-          {selected.draft.phase !== "planned" && time("Фактическое начало", "started", true)}
-          {selected.draft.phase === "archived" && time("Фактическое окончание", "finished", true)}
+          {selected.draft.phase !== "planned" && time(t("Actual start"), "started", true)}
+          {selected.draft.phase === "archived" && time(t("Actual end"), "finished", true)}
         </>}
-        <label className="block">Описание
+        <label className="block">{t("Description")}
           <textarea className="mt-1 block w-full rounded border bg-background p-1"
             value={selected.draft.description} onChange={event => change("description", event.target.value)} />
         </label>
       </>}
       {(!selected || !current) && <p id={saveHint} role="status" className="text-sm text-muted-foreground">
-        {selected ? "Событие больше недоступно. Ваш черновик остался в форме."
-          : choices.length ? "Выберите событие, чтобы сохранить изменения."
-            : "Нет доступных событий для редактирования."}
+        {selected ? t("This event is no longer available. Your draft is still here.")
+          : choices.length ? t("Select an event to enable saving.")
+            : t("No events are available to edit.")}
       </p>}
       <div className="flex gap-3">
         <button type="submit" className="rounded border px-3 py-1 font-medium" disabled={!selected || !current} aria-describedby={!selected || !current ? saveHint : undefined}>
-          {saving ? "Сохраняем…" : "Сохранить событие"}
+          {saving ? t("Saving…") : t("Save event")}
         </button>
-        <button type="button" onClick={onClose}>Отмена</button>
+        <button type="button" onClick={onClose}>{t("Cancel")}</button>
       </div>
     </fieldset>
     {error && <p role="alert">{error}</p>}

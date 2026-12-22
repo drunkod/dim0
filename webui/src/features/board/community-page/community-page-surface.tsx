@@ -132,6 +132,8 @@ function PrivatePage({ model, snapshot, store, canConfigure }: { model: Communit
       {canConfigure && eventEditor && latest && !editing && !eventSource &&
         <button className="rounded border px-2 py-1 text-sm" type="button" disabled={!eventEditor.choices.length}
           onClick={() => setEventSource({ base: latest, editor: eventEditor })}>{t("Edit event")}</button>}
+      {canConfigure && eventEditor && latest && !editing && !eventSource && !eventEditor.choices.length &&
+        <p role="status" className="text-sm text-muted-foreground">{t("No events are available to edit.")}</p>}
       {canConfigure && latest?.conflict && <p role="status">{t("This layer has two page configurations. Keep only one configuration note on the board.")}</p>}
     </div>
     {canConfigure && editing && <div className="mx-auto w-full max-w-3xl px-5 md:px-10">

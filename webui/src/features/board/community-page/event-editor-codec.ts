@@ -74,45 +74,45 @@ function candidates(fmt: Intl.DateTimeFormat, local: string): readonly string[] 
 
 type Output = { ok: true; markdown: string } | { ok: false; error: string }
 export function serializeEventDraft(template: EventTemplate, timeZone: string, draft: EventDraft,
-  previousBody?: string): Output {
-  if (!isScheduleTimeZone(timeZone)) return { ok: false, error: "Выберите корректный часовой пояс." }
+  previousBody?: string, copy: (key: string, values?: Record<string, string>) => string = (key, values) => key.replace("{{field}}", values?.field ?? "")): Output {
+  if (!isScheduleTimeZone(timeZone)) return { ok: false, error: copy("Choose a valid time zone.") }
   if (template === "chronicle" && draft.phase !== "planned" && draft.phase !== "live" && draft.phase !== "archived")
-    return { ok: false, error: "Выберите фазу события." }
+    return { ok: false, error: copy("Choose an event phase.") }
   const fmt = formatter(timeZone)
   const previous = parse(template, previousBody ?? "")
   function date(key: keyof Dates, label: string) {
     const raw = draft[key]
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(raw))
-      throw new Error(label + ": укажите дату и время.")
+      throw new Error(copy("{{field}}: enter a date and time.", { field: copy(label) }))
     const local = raw.length === 16 ? raw + ":00" : raw
     const same = previous[key] && wall(fmt, previous[key]) === local
     const choices = same ? [previous[key]] : candidates(fmt, local)
-    if (choices.length !== 1) throw new Error(label + ": это время не существует или неоднозначно в выбранном часовом поясе.")
+    if (choices.length !== 1) throw new Error(copy("{{field}}: this time does not exist or is ambiguous in the selected time zone.", { field: copy(label) }))
     return choices[0]
   }
   const stored = (value: string) => value.replace(/\.000Z$/, "Z")
   try {
-    const planned = date("planned", "Начало")
+    const planned = date("planned", "Scheduled start")
     const lines = template === "chronicle" ? ["Фаза: " + draft.phase] : []
     lines.push("Начало: " + stored(planned))
     if (template === "schedule" && draft.end) {
-      const end = date("end", "Конец")
-      if (end < planned) return { ok: false, error: "Конец не может быть раньше начала." }
+      const end = date("end", "Scheduled end")
+      if (end < planned) return { ok: false, error: copy("End cannot be earlier than start.") }
       lines.push("Конец: " + stored(end))
     }
     if (template === "chronicle" && draft.phase !== "planned") {
-      const started = date("started", "Старт")
+      const started = date("started", "Actual start")
       lines.push("Старт: " + stored(started))
       if (draft.phase === "archived") {
-        const finished = date("finished", "Финиш")
-        if (finished < started) return { ok: false, error: "Финиш не может быть раньше старта." }
+        const finished = date("finished", "Actual end")
+        if (finished < started) return { ok: false, error: copy("Finish cannot be earlier than the actual start.") }
         lines.push("Финиш: " + stored(finished))
       }
     }
     const markdown = lines.concat(draft.description ? [draft.description] : []).join("\n")
     return markdown.length <= 16000 ? { ok: true, markdown } :
-      { ok: false, error: "Заметка не может быть длиннее 16 000 символов." }
+      { ok: false, error: copy("The note cannot exceed 16,000 characters.") }
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : "Проверьте время события." }
+    return { ok: false, error: error instanceof Error ? error.message : copy("Check the event time.") }
   }
 }
