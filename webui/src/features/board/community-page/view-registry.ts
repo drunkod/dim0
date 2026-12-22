@@ -15,7 +15,7 @@ type Descriptor = Readonly<{
 }>
 const allFields: readonly AllowedField[] = ["title", "text"]
 export const cardsPresentation: Presentation = {
-  title: "Программа сообщества", caption: "Записи с доски", numbered: false,
+  title: "Community program", caption: "Records from the board", numbered: false,
 }
 const ID = /^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i
 const BLOCK_ID = /^[a-zA-Z0-9_-]{1,64}$/
@@ -58,7 +58,7 @@ const cards: Descriptor = {
   },
 }
 const queue: Descriptor = {
-  presentation: { title: "Очередь выступлений", caption: "Порядок выступлений", numbered: true },
+  presentation: { title: "Performance queue", caption: "Performance order", numbered: true },
   project(config, data) {
     if (Object.keys(config).length !== 2 || typeof config.frameId !== "string") return null
     const frame = data.get(config.frameId)
@@ -84,11 +84,11 @@ const queue: Descriptor = {
   },
 }
 const registry: ReadonlyMap<string, Descriptor> = new Map([["cards", cards], ["performance-queue", queue], ["catalog", {
-  presentation: { title: "Каталог сообщества", caption: "Записи из рамки", numbered: false }, project: projectCatalog,
+  presentation: { title: "Community catalog", caption: "Records from the frame", numbered: false }, project: projectCatalog,
 }], ["schedule", {
-  presentation: { title: "Расписание сообщества", caption: "События с доски", numbered: false }, project: projectSchedule,
+  presentation: { title: "Community schedule", caption: "Events from the board", numbered: false }, project: projectSchedule,
 }], ["chronicle", {
-  presentation: { title: "Хроника сообщества", caption: "От подготовки до архива", numbered: false },
+  presentation: { title: "Community chronicle", caption: "From preparation to archive", numbered: false },
   // The host reads actual rows only from the private server DTO. This descriptor
   // merely validates presentation configuration, never reads raw note text.
   project(config, data) {

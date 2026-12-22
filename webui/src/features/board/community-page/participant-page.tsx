@@ -1,3 +1,4 @@
+import { useCopy } from "@/i18n"
 import { ChroniclePhaseBadge } from "./chronicle-phase"
 import { ScheduleDisplay } from "./schedule-display"
 import type { CommunityPageModel } from "./model"
@@ -10,24 +11,24 @@ export function ParticipantPage({ model, density, previewAppletId, setupNeeded =
   previewAppletId?: string
   setupNeeded?: boolean
 }) {
+  const { t } = useCopy()
   const compact = density === "preview"
   const isPreview = previewAppletId !== undefined
   if (!model && setupNeeded && !compact && !isPreview) return (
     <div role="status" data-community-page="setup-needed" className="p-4 text-sm text-muted-foreground">
-      <p className="font-medium">Страница ещё не настроена</p>
-      <p>Если на доске пока нет заметок, добавьте их через «Change view → Board».
-        Затем вернитесь к странице и нажмите «Настроить страницу».</p>
+      <p className="font-medium">{t("Page not yet configured")}</p>
+      <p>{t("If the board has no notes, add some from Change view → Board. Then return to Page and select Configure page.")}</p>
     </div>
   )
   if (!model) return (
     <div role="status" data-community-page="unavailable" className="p-4 text-sm text-muted-foreground">
-      Страница пока недоступна.
+      {t("This page is not available yet.")}
     </div>
   )
   const style = resolveTemplate(model.template ?? "cards")?.presentation ?? cardsPresentation
   return (
     <section
-      aria-label={isPreview ? "Предпросмотр страницы участника" : "Страница"}
+      aria-label={t(isPreview ? "Participant page preview" : "Page")}
       data-community-page={density}
       data-community-template={model.template ?? "cards"}
       data-applet-id={previewAppletId ?? model.appletId}
@@ -35,25 +36,25 @@ export function ParticipantPage({ model, density, previewAppletId, setupNeeded =
     >
       <header className={compact ? "mb-3 border-b pb-2" : "mb-6 border-b pb-5"}>
         <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-          {isPreview ? "Предпросмотр участника" : "Сообщество"} · {style.caption}
+          {t(isPreview ? "Participant preview" : "Community")} · {t(style.caption)}
         </p>
-        <h1 className={compact ? "text-base font-semibold leading-tight" : "text-3xl font-semibold tracking-tight"}>{style.title}</h1>
+        <h1 className={compact ? "text-base font-semibold leading-tight" : "text-3xl font-semibold tracking-tight"}>{t(style.title)}</h1>
       </header>
-      {model.blocks.length === 0 && <p role="status" className="text-sm text-muted-foreground">Пока нет записей.</p>}
+      {model.blocks.length === 0 && <p role="status" className="text-sm text-muted-foreground">{t("No records yet.")}</p>}
       <ol className={compact ? "space-y-2" : "space-y-4"}>
         {model.blocks.map((block, index) => (
           <li key={block.blockId} data-block-id={block.blockId} data-entity-id={block.entityId} data-entity-version={block.version}>
             <article className={compact ? "flex gap-2 rounded-lg border bg-card p-3" : "flex gap-4 rounded-xl border bg-card p-5"}>
-              {style.numbered && <span aria-label={"Номер " + (index + 1)}
+              {style.numbered && <span aria-label={t("Number {{number}}", { number: index + 1 })}
                 className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-primary px-2 text-sm font-bold text-primary-foreground">{index + 1}</span>}
               <div className="min-w-0">
               {block.phase && <ChroniclePhaseBadge phase={block.phase} />}
               {block.timing && <>
-                {block.phase && <p className="text-xs text-muted-foreground">{block.phase === "planned" ? "По плану" : "Фактически"}</p>}
+                {block.phase && <p className="text-xs text-muted-foreground">{t(block.phase === "planned" ? "Scheduled" : "Actual")}</p>}
                 <ScheduleDisplay timing={block.timing} compact={compact} />
                 {block.phase && block.phase !== "planned" && block.timing.scheduledStart &&
                     block.timing.scheduledStart !== block.timing.start && <div>
-                  <p className="text-xs text-muted-foreground">По плану</p>
+                  <p className="text-xs text-muted-foreground">{t("Scheduled")}</p>
                   <ScheduleDisplay timing={{ start: block.timing.scheduledStart, timeZone: block.timing.timeZone }} compact={compact} />
                 </div>}
               </>}
