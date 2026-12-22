@@ -1,0 +1,33 @@
+import type { ConfirmedPersonalPageRead } from "./jazz-personal-page-read-source"
+
+type Dict = Record<string, unknown>
+const object = (value: unknown): value is Dict =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+/**
+ * Shape/coherence adapter for a value already read through one verified Page
+ * port; not a source of authority. Create one per confirmed port binding.
+ * Keep its last good revision through temporary null/error in that binding.
+ */
+export function createPagePilotSnapshotMapper(expectedEpoch: string) {
+  let last: ConfirmedPersonalPageRead["snapshot"] | undefined
+  return (value: unknown): ConfirmedPersonalPageRead | null => {
+    if (!object(value)) return null
+    const { membershipEpoch, version, rules } = value
+    if (!expectedEpoch || membershipEpoch !== expectedEpoch ||
+        typeof version !== "number" || !Number.isInteger(version) ||
+        version < 0 || version > 2_147_483_647 || !object(rules)) return null
+    const { hideOptionalDescription, meetingPlace } = rules
+    if (typeof hideOptionalDescription !== "boolean" ||
+        (meetingPlace !== "normal" && meetingPlace !== "first")) return null
+    if (last && (version < last.version ||
+        (version === last.version && (last.rules.hideOptionalDescription !== hideOptionalDescription ||
+          last.rules.meetingPlace !== meetingPlace)))) return null
+    const snapshot = Object.freeze({
+      membershipEpoch, version, rules: Object.freeze({ hideOptionalDescription, meetingPlace }),
+    })
+    last = snapshot
+    // The pilot returns personal rules only; shared markers come from a different source.
+    return { snapshot, optionalDescriptions: [] }
+  }
+}

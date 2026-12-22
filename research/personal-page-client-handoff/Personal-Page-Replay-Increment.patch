@@ -1,0 +1,238 @@
+diff --git a/research/personal-page-sprint/page-client.js b/research/personal-page-sprint/page-client.js
+index 24fa932..e93a79b 100644
+--- a/research/personal-page-sprint/page-client.js
++++ b/research/personal-page-sprint/page-client.js
+@@ -1,6 +1,8 @@
+ const $ = (id) => document.getElementById(id);
+ let state;
+ let generation = 0;
++let pendingPersonal;
++let savingPersonal = false;
+ const channel = new EventSource('/events');
+ async function refresh() {
+   const request = ++generation;
+@@ -29,16 +31,35 @@ async function refresh() {
+     return node;
+   }));
+ }
+-async function post(route, data) {
+-  const response = await fetch(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
++async function post(route, data, onKnownResponse) {
++  let response;
++  try {
++    response = await fetch(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
++  } catch {
++    $('status').textContent = 'Save not confirmed.';
++    return false;
++  }
++  if (response.status >= 500) {
++    $('status').textContent = 'Save not confirmed.';
++    return false;
++  }
++  onKnownResponse?.();
+   await refresh();
+   if (!response.ok) $('status').textContent = 'Not saved: ' + (await response.json()).error;
+   return response.ok;
+ }
+-$('layout').onclick = () => {
+-  if (!state?.canPersonalize) return;
+-  const { mode, version } = state.preference;
+-  void post('/page', { mode: mode === 'queue' ? 'reverse' : 'queue', version });
++$('layout').onclick = async () => {
++  if (savingPersonal || !state?.canPersonalize) return;
++  if (pendingPersonal?.actor !== state.actor) {
++    const { mode, version } = state.preference;
++    pendingPersonal = {
++      actor: state.actor,
++      input: { mode: mode === 'queue' ? 'reverse' : 'queue', version, requestId: crypto.randomUUID() },
++    };
++  }
++  savingPersonal = true;
++  try { await post('/page', pendingPersonal.input, () => { pendingPersonal = undefined; }); }
++  finally { savingPersonal = false; }
+ };
+ $('append').onsubmit = async (event) => {
+   event.preventDefault();
+diff --git a/research/personal-page-sprint/prototype.test.mjs b/research/personal-page-sprint/prototype.test.mjs
+index ea10afa..a1c1d3f 100644
+--- a/research/personal-page-sprint/prototype.test.mjs
++++ b/research/personal-page-sprint/prototype.test.mjs
+@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
+ import { mkdtemp, rm } from 'node:fs/promises';
+ import { join } from 'node:path';
+ import { tmpdir } from 'node:os';
++import { DatabaseSync } from 'node:sqlite';
++
++const firstAction = { mode: 'reverse', version: 0, requestId: 'aa5ee799-8214-4c62-8f02-dae7f75a68c1' };
++const freshRequest = 'aa5ee799-8214-4c62-8f02-dae7f75a68c2';
+ import { createPrototype } from './server.mjs';
+ 
+ async function identity(url, as) {
+@@ -52,6 +56,7 @@ test('loopback HTTP: scoped personal layout, CAS, delivery, stable shared queue
+   let app = createPrototype(filename);
+   let url = await app.start();
+   const streams = [];
++  const expectedReceipt = { requestId: firstAction.requestId, mode: 'reverse', version: 1 };
+   t.after(async () => { streams.forEach((s) => s.close()); await app.stop(); await rm(temp, { recursive: true, force: true }); });
+   const a = await identity(url, 'A'); const b = await identity(url, 'B'); const o = await identity(url, 'O');
+   const noConsent = await identity(url, 'A-no-consent');
+@@ -66,20 +71,43 @@ test('loopback HTTP: scoped personal layout, CAS, delivery, stable shared queue
+     const script = await fetch(url + '/page-client.js');
+     assert.equal(script.status, 200);
+     assert.match(await script.text(), /EventSource\('\/events'\)/);
+-    assert.equal((await post(url, '/page', o, { mode: 'reverse', version: 0 })).status, 403, 'board:write is not personal authority');
+-    assert.equal((await post(url, '/page', noConsent, { mode: 'reverse', version: 0 })).status, 403);
++    assert.equal((await post(url, '/page', o, firstAction)).status, 403, 'board:write is not personal authority');
++    assert.equal((await post(url, '/page', noConsent, firstAction)).status, 403);
++    assert.equal((await post(url, '/page', a, { mode: 'reverse', version: 0 })).status, 400, 'explicit request ID required');
+     assert.equal((await post(url, '/shared', a, { title: 'no shared authority' })).status, 403);
+     assert.deepEqual(await Promise.all([read(a), read(b), read(o)]), before);
+   });
+ 
+-  await t.test('A receipt and recipient-only event; canonical queue, B and Applet unchanged', async () => {
++  await t.test('receipt write failure rolls back the layout CAS transaction', async () => {
++    const db = new DatabaseSync(filename);
++    try {
++      db.exec(`CREATE TRIGGER reject_fixture_receipt BEFORE INSERT ON personal_receipt
++        BEGIN SELECT RAISE(ABORT, 'injected fixture receipt failure'); END;`);
++      const result = await post(url, '/page', a, firstAction);
++      assert.equal(result.status, 500);
++      assert.deepEqual(await read(a), before[0]);
++    } finally {
++      db.exec('DROP TRIGGER IF EXISTS reject_fixture_receipt');
++      db.close();
++    }
++  });
++
++  await t.test('A gets one commit and an exact replay receipt; B and Applet unchanged', async () => {
+     streams.push(...await Promise.all([a, b, o].map((c) => eventStream(url, c))));
+     const [mine] = streams;
+-    const save = await post(url, '/page', a, { mode: 'reverse', version: 0 });
++    const [save, retry] = await Promise.all([a, a].map((c) => post(url, '/page', c, firstAction)));
+     assert.equal(save.status, 200);
+-    assert.deepEqual(await save.json(), { version: 1, mode: 'reverse' });
++    assert.equal(retry.status, 200);
++    const raw = await save.text();
++    assert.deepEqual(JSON.parse(raw), expectedReceipt);
++    assert.equal(await retry.text(), raw);
+     assert.deepEqual(await mine.next(), ['personal', { version: 1 }]);
+-    const stale = await post(url, '/page', a, { mode: 'queue', version: 0 });
++    assert.equal((await post(url, '/page', noConsent, firstAction)).status, 403, 'replay cannot bypass current consent');
++    assert.equal((await post(url, '/page', b, firstAction)).status, 403, 'other principal cannot read this receipt');
++    const changed = await post(url, '/page', a, { ...firstAction, mode: 'queue' });
++    assert.equal(changed.status, 409);
++    assert.deepEqual(await changed.json(), { error: 'request ID already used for a different action' });
++    const stale = await post(url, '/page', a, { mode: 'queue', version: 0, requestId: freshRequest });
+     assert.equal(stale.status, 409);
+     assert.deepEqual((await stale.json()).current, { version: 1, mode: 'reverse' });
+     const after = await read(a);
+@@ -123,5 +151,17 @@ test('loopback HTTP: scoped personal layout, CAS, delivery, stable shared queue
+     assert.deepEqual(aAfter.shared.slice(0, 2), before[0].shared);
+     assert.equal(aAfter.shared.length, 3);
+     assert.deepEqual(aAfter.applet, applet);
++    const replay = await post(url, '/page', a, firstAction);
++    assert.equal(replay.status, 200);
++    assert.deepEqual(await replay.json(), expectedReceipt);
++    assert.deepEqual((await read(a)).preference, aAfter.preference);
++    const later = await post(url, '/page', a, { mode: 'queue', version: 1, requestId: freshRequest });
++    assert.equal(later.status, 200);
++    assert.deepEqual(await later.json(), { requestId: freshRequest, mode: 'queue', version: 2 });
++    const stillExact = await post(url, '/page', a, firstAction);
++    assert.equal(stillExact.status, 200);
++    assert.deepEqual(await stillExact.json(), expectedReceipt);
++    assert.deepEqual((await read(a)).preference, { mode: 'queue', version: 2 });
++    assert.equal((await post(url, '/page', a, { ...firstAction, version: 2 })).status, 409);
+   });
+ });
+diff --git a/research/personal-page-sprint/server.mjs b/research/personal-page-sprint/server.mjs
+index 2f28bd2..a6d22a8 100644
+--- a/research/personal-page-sprint/server.mjs
++++ b/research/personal-page-sprint/server.mjs
+@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
+ 
+ const SCOPE = 'page:personalize'; // Proposed fixture scope, not a recovered DIM0 enum.
+ const board = 'fixture-board';
++const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+ const personas = new Map([
+   ['A', { actor: 'A', scopes: [SCOPE], consent: true }],
+   ['B', { actor: 'B', scopes: [], consent: false }],
+@@ -21,6 +22,11 @@ export function createPrototype(filename) {
+   db.exec(`
+     CREATE TABLE IF NOT EXISTS view (board TEXT, account TEXT, mode TEXT NOT NULL,
+       version INTEGER NOT NULL, PRIMARY KEY(board,account));
++    CREATE TABLE IF NOT EXISTS personal_receipt (
++      board TEXT NOT NULL, account TEXT NOT NULL, request_id TEXT NOT NULL,
++      requested_mode TEXT NOT NULL, expected_version INTEGER NOT NULL,
++      receipt TEXT NOT NULL, PRIMARY KEY(board,account,request_id)
++    );
+     CREATE TABLE IF NOT EXISTS queue (id INTEGER PRIMARY KEY, title TEXT NOT NULL);
+     INSERT OR IGNORE INTO queue VALUES (1,'Fixture first'), (2,'Fixture second');
+   `);
+@@ -33,6 +39,38 @@ export function createPrototype(filename) {
+   const emit = (kind, evt, recipient) => {
+     for (const { actor, res } of clients) if (!recipient || actor === recipient) res.write('event: ' + kind + '\ndata: ' + JSON.stringify(evt) + '\n\n');
+   };
++  function savePersonal(actor, { mode, version, requestId }) {
++    db.exec('BEGIN IMMEDIATE');
++    try {
++      // Board and subject come from this route and its admitted fixture session.
++      const prior = db.prepare(`SELECT requested_mode,expected_version,receipt FROM personal_receipt
++        WHERE board=? AND account=? AND request_id=?`).get(board, actor, requestId);
++      let result;
++      if (prior) {
++        result = prior.requested_mode === mode && prior.expected_version === version
++          ? { status: 200, body: JSON.parse(prior.receipt) }
++          : { status: 409, body: { error: 'request ID already used for a different action' } };
++      } else {
++        const written = version === 0
++          ? db.prepare('INSERT OR IGNORE INTO view VALUES (?,?,?,1)').run(board, actor, mode)
++          : db.prepare('UPDATE view SET mode=?,version=version+1 WHERE board=? AND account=? AND version=?')
++            .run(mode, board, actor, version);
++        if (written.changes !== 1) {
++          result = { status: 409, body: { error: 'personal version conflict', current: preference(actor) } };
++        } else {
++          const receipt = { requestId, ...preference(actor) };
++          db.prepare('INSERT INTO personal_receipt VALUES (?,?,?,?,?,?)')
++            .run(board, actor, requestId, mode, version, JSON.stringify(receipt));
++          result = { status: 200, body: receipt, committed: true };
++        }
++      }
++      db.exec('COMMIT');
++      return result;
++    } catch (error) {
++      db.exec('ROLLBACK');
++      throw error;
++    }
++  }
+   async function body(req) {
+     if (req.headers['content-type'] !== 'application/json') throw new Error('Expected JSON');
+     let text = '';
+@@ -78,18 +116,16 @@ export function createPrototype(filename) {
+       if (method === 'POST' && route === '/page') {
+         if (!canPersonalize) return reply(res, 403, { error: 'explicit personal scope and consent required' });
+         const input = await body(req);
+-        if (!input || Object.keys(input).some((key) => key !== 'mode' && key !== 'version')
+-            || !['queue', 'reverse'].includes(input.mode) || !Number.isSafeInteger(input.version) || input.version < 0)
+-          return reply(res, 400, { error: 'invalid layout' });
+-        // The target tuple comes solely from the server-verified fixture principal and route board.
+-        const written = input.version === 0
+-          ? db.prepare('INSERT OR IGNORE INTO view VALUES (?,?,?,1)').run(board, actor, input.mode)
+-          : db.prepare('UPDATE view SET mode=?,version=version+1 WHERE board=? AND account=? AND version=?')
+-            .run(input.mode, board, actor, input.version);
+-        if (written.changes !== 1) return reply(res, 409, { error: 'personal version conflict', current: preference(actor) });
+-        const receipt = preference(actor);
+-        emit('personal', { version: receipt.version }, actor);
+-        return reply(res, 200, receipt);
++        if (!input || Object.keys(input).some((key) => !['mode', 'version', 'requestId'].includes(key))
++            || !['queue', 'reverse'].includes(input.mode) || !Number.isSafeInteger(input.version)
++            || input.version < 0 || input.version === Number.MAX_SAFE_INTEGER
++            || typeof input.requestId !== 'string' || input.requestId.length !== 36 || !REQUEST_ID.test(input.requestId))
++          return reply(res, 400, { error: 'invalid layout or missing request ID' });
++        let saved;
++        try { saved = savePersonal(actor, input); }
++        catch { return reply(res, 500, { error: 'personal save unavailable' }); }
++        if (saved.committed) emit('personal', { version: saved.body.version }, actor);
++        return reply(res, saved.status, saved.body);
+       }
+       if (method === 'POST' && route === '/shared') {
+         if (!scopes.includes('board:write')) return reply(res, 403, { error: 'fixture organizer required' });

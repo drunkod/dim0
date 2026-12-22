@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DIM0 · Personal Page Lab</title>
+<style>
+:root{color-scheme:light;--text:#14231d;--sub:#4c6158;--accent:#0f654d;--border:#c9dcd2;--wash:#edf8f1}
+*{box-sizing:border-box}body{margin:0;background:#f3f6f2;color:var(--text);font:16px/1.5 system-ui,sans-serif}
+header{background:#173e33;color:white;padding:22px max(calc((100vw - 1060px)/2),24px)}header small{color:#d1ede0}header h1{margin:4px 0;font-size:30px}
+main{width:min(1060px,100%);margin:auto;padding:22px 24px}button,select{font:inherit;border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);background:white}
+button{cursor:pointer}button:disabled{opacity:.52;cursor:default}button.primary{color:white;background:var(--accent);border-color:var(--accent);font-weight:650}
+nav{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:16px}nav label{display:grid;gap:3px;font-size:13px;font-weight:650}
+.grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px}.card{background:white;border:1px solid var(--border);border-radius:14px;padding:20px}
+h2,h3,p{margin:0 0 10px}.muted{color:var(--sub)}.meta{font-size:13px}#status{border:1px solid #bcdecf;background:var(--wash);padding:11px 14px;border-radius:10px;margin-bottom:16px;font-weight:650}
+#fields{display:grid;gap:8px;margin:12px 0}.field{background:var(--wash);border-radius:8px;padding:10px 12px}.field b{display:block;color:var(--sub);font-size:12px}
+#shared-queue{padding-inline-start:25px}#shared-queue li{padding:4px 0}.actions{display:flex;gap:8px;flex-wrap:wrap}.editor-label{display:block;margin:10px 0}#editor{margin-top:16px;border-top:1px solid var(--border);padding-top:10px}
+.badge{font-size:12px;border:1px solid #b5d5c7;border-radius:99px;background:#dff2e8;color:#194937;padding:3px 8px;display:inline-block}footer{font-size:12px;color:var(--sub);margin-top:16px}[hidden]{display:none !important}
+@media(max-width:700px){.grid{grid-template-columns:1fr}main{padding:16px}}
+</style>
+<body>
+<header><small>DIM0 RESEARCH FIXTURE</small><h1>Personal Page Lab</h1><small>Actual #428 client bridge · isolated synthetic data</small></header>
+<main>
+<nav aria-label="Synthetic fixture context">
+  <label>Board<select id="board-select"><option value="cycling">Canal Cycling Club</option><option value="guitar">Studio Guitar Jam</option></select></label>
+  <label>Viewer<select id="viewer-select"><option value="A">Synthetic viewer A</option><option value="B">Synthetic viewer B</option></select></label>
+  <button id="reopen" type="button">Reopen Page</button>
+  <button id="reload" type="button">Reload browser</button>
+</nav>
+<div id="status" role="status" aria-live="polite">Opening Page…</div>
+<div class="grid">
+  <article class="card">
+    <span class="badge">My Page</span><h2 id="board-title">Personal Page</h2>
+    <p id="context" class="muted meta"></p>
+    <section id="fields" aria-label="Personal Page visible fields"></section>
+    <p id="description" class="muted"></p>
+    <p id="rules-summary" class="muted meta"></p>
+    <div class="actions"><button id="edit" type="button" class="primary">Edit my Page</button><button id="retry" type="button" hidden>Retry same save</button></div>
+    <form id="editor" hidden>
+      <h3>Personal display rules</h3>
+      <p id="edit-basis" class="muted meta"></p>
+      <label class="editor-label"><input id="hide-description" type="checkbox"> Hide optional description</label>
+      <label class="editor-label"><input id="meeting-first" type="checkbox"> Show meeting place first</label>
+      <div class="actions"><button id="save" type="submit" class="primary">Save my changes</button><button id="cancel" type="button">Cancel</button></div>
+    </form>
+  </article>
+  <aside class="card">
+    <span class="badge">Shared data · read only</span><h3>Organizer queue</h3>
+    <ol id="shared-queue"></ol>
+    <p class="muted meta">Personal rules do not change these item numbers or the Applet.</p>
+    <h3 id="applet-title">Applet</h3><p id="applet" class="muted"></p>
+  </aside>
+</div>
+<footer><span id="storage-mode"></span> · Repo <code>drunkod/dim0</code> · PR #428 head <code>a7166636</code> · no Jazz/OAuth connection</footer>
+</main>
+<script type="module">
+/* BEGIN EXACT SHIPPED PAGE BRIDGE */
+@@DIM0_BRIDGE_SOURCE@@
+/* END EXACT SHIPPED PAGE BRIDGE */
+
+const boards = {
+  cycling: { title: 'Canal Cycling Club', boardId: 'fixture-board-cycling', pageId: 'fixture-page-ride',
+    epochs: { A: '11111111-1111-4111-8111-111111111111', B: '11111111-1111-4111-8111-111111111112' },
+    seed: { hideOptionalDescription: false, meetingPlace: 'normal' },
+    time: 'Saturday, 09:00', place: 'Canal lock, north gate', description: 'Bring an extra layer for the ferry crossing.',
+    queue: ['Canal Loop', 'Ferry Ride'], applet: 'Ride map · 2 routes' },
+  guitar: { title: 'Studio Guitar Jam', boardId: 'fixture-board-guitar', pageId: 'fixture-page-jam',
+    epochs: { A: '22222222-2222-4222-8222-222222222221', B: '22222222-2222-4222-8222-222222222222' },
+    seed: { hideOptionalDescription: true, meetingPlace: 'first' },
+    time: 'Sunday, 17:30', place: 'Studio 4, side entrance', description: 'A slow warm-up leads into the open session.',
+    queue: ['Blues warm-up', 'Open jam'], applet: 'Set list · 2 items' },
+};
+const $ = id => document.getElementById(id);
+const namespace = 'dim0-mounted-synthetic-a7166636-v1:';
+const memory = new Map(), watchers = new Map();
+let storage;
+try { storage = localStorage; storage.setItem(namespace + 'probe', 'ok'); storage.removeItem(namespace + 'probe'); } catch { storage = undefined; }
+const read = k => storage ? storage.getItem(k) : memory.get(k);
+const write = (k, v) => storage ? storage.setItem(k, v) : memory.set(k, v);
+const labelStorage = () => $('storage-mode').textContent = storage ? 'Browser-local synthetic persistence' : 'Memory-only synthetic data; reload resets values';
+labelStorage();
+
+function syntheticPort(scope) {
+  const board = Object.values(boards).find(b => b.boardId === scope.boardId && b.pageId === scope.pageId);
+  const viewer = ({'fixture-A':'A','fixture-B':'B'})[scope.accountId];
+  if (!board || !viewer) throw new Error('PAGE_SCOPE_MISMATCH');
+  const membershipEpoch = board.epochs[viewer];
+  const storageKey = namespace + JSON.stringify([scope.accountId, scope.boardId, scope.pageId]);
+  const current = () => JSON.parse(read(storageKey) ?? 'null') ??
+    { snapshot: { membershipEpoch, version: 0, rules: { ...board.seed } }, receipts: [] };
+  const emit = () => { for (const wake of watchers.get(storageKey) ?? []) queueMicrotask(() => wake()); };
+  return {
+    canPersonalize: () => true,
+    async readOwnPage(emitSnapshot, expected) {
+      if (expected !== undefined && expected !== membershipEpoch) throw new Error('PAGE_MEMBERSHIP_CHANGED');
+      emitSnapshot(current().snapshot);
+    },
+    async saveOwnPage(command, ack) {
+      const row = current();
+      if (command.membershipEpoch !== membershipEpoch) throw new Error('PAGE_MEMBERSHIP_CHANGED');
+      const fingerprint = JSON.stringify([command.expectedVersion, command.rules.hideOptionalDescription, command.rules.meetingPlace]);
+      const prior = row.receipts.find(entry => entry.receipt.requestId === command.requestId);
+      if (prior) {
+        if (prior.fingerprint !== fingerprint) throw new Error('PAGE_REQUEST_ID_CONFLICT');
+        ack(prior.receipt); return;
+      }
+      if (command.expectedVersion !== row.snapshot.version) throw new Error('PAGE_STALE_VERSION');
+      const changed = command.rules.hideOptionalDescription !== row.snapshot.rules.hideOptionalDescription
+        || command.rules.meetingPlace !== row.snapshot.rules.meetingPlace;
+      const version = command.expectedVersion + Number(changed);
+      const receipt = { membershipEpoch, requestId: command.requestId, version, changed };
+      if (changed) row.snapshot = { membershipEpoch, version, rules: command.rules };
+      row.receipts.push({ receipt, fingerprint });
+      // One localStorage value keeps the illustrative snapshot and receipt together. It is not Jazz CAS.
+      write(storageKey, JSON.stringify(row));
+      if (changed) emit();
+      ack(receipt);
+    },
+    async watchOwnPage(signal, wake, end) {
+      let set = watchers.get(storageKey);
+      if (!set) watchers.set(storageKey, set = new Set());
+      set.add(wake);
+      function close() {
+        if (!set.delete(wake)) return;
+        signal.removeEventListener('abort', close);
+        end();
+      }
+      if (signal.aborted) close();
+      else signal.addEventListener('abort', close, { once: true });
+      return close;
+    },
+  };
+}
+globalThis.addEventListener('storage', event => {
+  for (const wake of watchers.get(event.key) ?? []) wake();
+});
+
+let selection, draft, draftStale = false;
+let accepting = false;
+function field(label, value) {
+  const div = document.createElement('div'), tag = document.createElement('b');
+  div.className = 'field';
+  tag.textContent = label;
+  div.append(tag, document.createTextNode(value));
+  return div;
+}
+function render(result) {
+  const board = selection && boards[selection.board];
+  if (!board) return;
+  $('board-title').textContent = board.title;
+  $('context').textContent = 'Viewer ' + selection.viewer + ' · ' + board.boardId + ' · ' + board.pageId;
+  $('shared-queue').replaceChildren(...board.queue.map(name => { const li=document.createElement('li'); li.textContent=name; return li; }));
+  $('applet-title').textContent = 'Applet';
+  $('applet').textContent = board.applet;
+  const r = result.snapshot?.rules;
+  const status = result.status;
+  $('fields').replaceChildren(...(r ? (r.meetingPlace === 'first'
+    ? [field('Meeting place', board.place),field('Time', board.time)]
+    : [field('Time', board.time),field('Meeting place', board.place)]) : []));
+  $('description').textContent = r && !r.hideOptionalDescription ? board.description : '';
+  $('rules-summary').textContent = r
+    ? 'Personal revision ' + result.snapshot.version + ' · description ' + (r.hideOptionalDescription ? 'hidden' : 'shown')
+      + ' · meeting place ' + (r.meetingPlace === 'first' ? 'first' : 'normal') : 'No authorized synthetic snapshot yet.';
+  $('status').textContent = status === 'confirmed' && result.receipt
+    ? (result.receipt.changed ? 'Saved' : 'Already up to date') + ' · receipt revision ' + result.receipt.version
+    : status === 'stale' ? 'Edit is stale. Review the current Page and open a new edit.'
+    : status === 'unknown' || result.outcome === 'unknown' ? 'Save not confirmed. The current view is not a receipt.'
+    : status === 'ready' ? 'Page ready · personal revision ' + result.snapshot.version
+    : status === 'saving' ? 'Saving personal rules…'
+    : status === 'rejected' ? 'Save not accepted · ' + (result.error ?? 'review the edit')
+    : status === 'unavailable' ? 'Page unavailable'
+    : 'Opening Page…';
+  $('edit').disabled = !result.canSave || accepting || !!draft;
+  $('save').disabled = !draft || draftStale || !result.canSave || accepting;
+  $('retry').hidden = !result.canRetry;
+  $('editor').hidden = !draft;
+}
+const bridge = createPageJazzClient({ openPort: syntheticPort, onState: render });
+async function openPage() {
+  selection = { board: $('board-select').value, viewer: $('viewer-select').value };
+  draft = null; draftStale = false; accepting = false;
+  const b = boards[selection.board];
+  const opened = bridge.bind({ accountId: 'fixture-' + selection.viewer, boardId: b.boardId, pageId: b.pageId });
+  labelStorage();
+  try {
+    write(namespace + 'last-view', JSON.stringify(selection));
+  } catch {
+    $('storage-mode').textContent += ' · Current board/viewer could not be remembered for reload';
+  }
+  await opened;
+}
+const last = JSON.parse(read(namespace + 'last-view') ?? 'null');
+if (last && Object.hasOwn(boards, last.board) && ['A','B'].includes(last.viewer)) {
+  $('board-select').value = last.board;
+  $('viewer-select').value = last.viewer;
+}
+$('board-select').onchange = $('viewer-select').onchange = $('reopen').onclick = () => { void openPage(); };
+$('reload').onclick = () => location.reload();
+$('edit').onclick = () => {
+  draft = bridge.beginEdit();
+  if (!draft) return;
+  draftStale = false;
+  $('edit-basis').textContent = 'Opened at revision ' + draft.expectedVersion + ' for viewer ' + selection.viewer + '.';
+  $('hide-description').checked = draft.rules.hideOptionalDescription;
+  $('meeting-first').checked = draft.rules.meetingPlace === 'first';
+  render(bridge.state());
+};
+$('cancel').onclick = () => { draft = null; draftStale = false; render(bridge.state()); };
+$('editor').onsubmit = async event => {
+  event.preventDefault();
+  if (!draft || draftStale || accepting) return;
+  const handle = draft;
+  accepting = true;
+  render(bridge.state());
+  const state = await bridge.submitDraft(handle, { hideOptionalDescription: $('hide-description').checked,
+    meetingPlace: $('meeting-first').checked ? 'first' : 'normal' }, crypto.randomUUID());
+  if (draft !== handle) return;
+  accepting = false;
+  if (state.status === 'stale') draftStale = true;
+  else if (state.status === 'confirmed' || state.status === 'unknown') draft = null;
+  render(bridge.state());
+};
+$('retry').onclick = () => { void bridge.retry(); };
+void openPage();
+</script>
+</body>
+</html>

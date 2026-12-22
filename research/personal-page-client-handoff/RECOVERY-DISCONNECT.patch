@@ -1,0 +1,12 @@
+diff --git a/research/personal-page-sprint/page-client.js b/research/personal-page-sprint/page-client.js
+index 6b76421..637ab38 100644
+--- a/research/personal-page-sprint/page-client.js
++++ b/research/personal-page-sprint/page-client.js
+@@ -141,6 +141,7 @@ $('append').onsubmit = async (event) => {
+ };
+ channel.onopen = () => { void refresh(); };
+ channel.onerror = () => {
++  ++generation; // A read begun before this disconnect cannot re-enable writes.
+   if (readState !== 'unauthorized') {
+     readState = 'unavailable';
+     updateControls();

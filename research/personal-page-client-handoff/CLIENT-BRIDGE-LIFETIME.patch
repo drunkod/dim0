@@ -1,0 +1,143 @@
+diff --git a/research/personal-page-sprint/page-jazz-v2-client.mjs b/research/personal-page-sprint/page-jazz-v2-client.mjs
+index b439421..d16f081 100644
+--- a/research/personal-page-sprint/page-jazz-v2-client.mjs
++++ b/research/personal-page-sprint/page-jazz-v2-client.mjs
+@@ -38,25 +38,33 @@ async function oneCallback(invoke, validate, missing) {
+ }
+ 
+ export function createPageJazzClient({ openPort, onState = () => {} }) {
+-  let live = null, terminalError = null;
++  let live = null, terminalError = null, terminalOutcome = null;
+   const used = new Set();
+   const owns = (lease, link) => live === lease && lease.link === link;
+   function authorized(lease) {
+-    if (!lease?.ready || !lease.snapshot || !lease.link?.armed) return false;
+-    try { return lease.link.port.canPersonalize() === true; } catch { return false; }
++    const link = lease?.link;
++    if (live !== lease || !lease?.ready || !lease.snapshot || !link?.armed) return false;
++    try {
++      return link.port.canPersonalize() === true && owns(lease, link) && lease.ready;
++    } catch { return false; }
+   }
+   function state() {
+-    const lease = live;
+-    const allowed = authorized(lease);
++    let lease = live;
++    let allowed = authorized(lease);
++    if (live !== lease) { lease = live; allowed = false; }
+     return Object.freeze({
+       scope: lease?.scope ?? null, snapshot: lease?.snapshot ?? null,
+       held: lease?.held?.command ?? null, receipt: lease?.receipt ?? null,
+-      status: lease?.phase ?? 'detached', error: lease?.error ?? terminalError,
++      status: lease?.phase ?? 'detached', error: lease?.error ?? terminalError, outcome: lease ? null : terminalOutcome,
+       canSave: allowed && !lease.held,
+       canRetry: allowed && lease.phase === 'unknown' && lease.held?.command.membershipEpoch === lease.epoch,
+     });
+   }
+-  function emit() { const current = state(); onState(current); return current; }
++  function emit() {
++    const current = state();
++    try { onState(current); } catch { /* an observer cannot decide admission or write outcome */ }
++    return current;
++  }
+ 
+   function stopLink(lease) {
+     if (!lease) return;
+@@ -75,6 +83,7 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
+     const old = live;
+     live = null;
+     terminalError = code;
++    terminalOutcome = old?.held?.sent ? 'unknown' : null;
+     stopLink(old);
+     return emit();
+   }
+@@ -150,11 +159,12 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
+   }
+ 
+   function bind(scope) {
++    if (scope === null) return Promise.resolve(retire());
+     const old = live;
+     live = null;
+     terminalError = null;
++    terminalOutcome = null;
+     stopLink(old);
+-    if (scope === null) return Promise.resolve(emit());
+     if (!exact(scope, ['accountId', 'boardId', 'pageId']) || ![scope.accountId, scope.boardId, scope.pageId].every(key))
+       return Promise.resolve(retire('INVALID_PAGE_SCOPE'));
+     live = { scope: Object.freeze({ accountId: scope.accountId, boardId: scope.boardId, pageId: scope.pageId }),
+@@ -173,7 +183,9 @@ export function createPageJazzClient({ openPort, onState = () => {} }) {
+     const current = () => owns(lease, link) && lease.attempt === attempt;
+     emit();
+     if (!current()) return state();
+-    if (!authorized(lease)) {
++    const allowed = authorized(lease);
++    if (!current()) return state();
++    if (!allowed) {
+       lease.attempt = null;
+       lease.phase = draft.sent ? 'unknown' : 'rejected';
+       if (!draft.sent) lease.held = null;
+diff --git a/research/personal-page-sprint/page-jazz-v2-client.test.mjs b/research/personal-page-sprint/page-jazz-v2-client.test.mjs
+index b1437bf..9a48e29 100644
+--- a/research/personal-page-sprint/page-jazz-v2-client.test.mjs
++++ b/research/personal-page-sprint/page-jazz-v2-client.test.mjs
+@@ -165,3 +165,60 @@ test('unknown read fields fail closed instead of being silently dropped before e
+   assert.equal(bridge.state().error, 'INVALID_PAGE_RULES');
+   assert.equal(saveCalls(example).length, 0);
+ });
++
++test('trusted gate may synchronously rebind; the old submit still cannot dispatch', async () => {
++  const example = createExamplePorts(seeds);
++  let checks = 0, armed = false, switched;
++  const bridge = createPageJazzClient({ openPort(scope) {
++    const original = example.openPort(scope);
++    return { ...original, canPersonalize() {
++      if (armed && scope.accountId === 'A' && ++checks === 3) {
++        armed = false;
++        switched = bridge.bind(B);
++      }
++      return original.canPersonalize();
++    } };
++  } });
++  await bridge.bind(A);
++  armed = true;
++  await bridge.save({ meetingPlace: 'first' }, 'fenced');
++  assert.ok(switched, 'rebind was triggered inside final admission check');
++  await switched;
++  assert.equal(bridge.state().scope.accountId, 'B');
++  assert.equal(saveCalls(example).length, 0);
++});
++
++test('observer exception cannot strand the attempted save', async () => {
++  const example = createExamplePorts(seeds);
++  const bridge = createPageJazzClient({ openPort: example.openPort, onState(state) {
++    if (state.status === 'saving') throw new Error('test observer failure');
++  } });
++  await bridge.bind(A);
++  await bridge.save({ meetingPlace: 'first' }, 'observer');
++  assert.equal(saveCalls(example).length, 1);
++  assert.equal(bridge.state().status, 'confirmed');
++  assert.equal(bridge.state().held, null);
++});
++
++test('terminal admission error after commit reports unknown outcome without exposing old context', async () => {
++  const { example, bridge } = setup((port) => ({
++    ...port, async saveOwnPage(command) {
++      await port.saveOwnPage(command, () => {});
++      throw new Error('PAGE_ADMISSION_ENDED');
++    },
++  }));
++  await bridge.bind(A);
++  const ended = await bridge.save({ meetingPlace: 'first' }, 'retired');
++  assert.equal(ended.outcome, 'unknown');
++  assert.equal(ended.error, 'PAGE_ADMISSION_ENDED');
++  assert.equal(ended.status, 'detached');
++  assert.equal(ended.held, null);
++  assert.equal(ended.receipt, null);
++  assert.equal(ended.snapshot, null);
++  await bridge.retry();
++  assert.equal(saveCalls(example).length, 1);
++  await bridge.bind(A);
++  assert.equal(bridge.state().outcome, null);
++  assert.equal(bridge.state().snapshot.version, 1);
++  assert.equal(bridge.state().receipt, null);
++});

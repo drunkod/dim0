@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>DIM0 Personal Page research fixture</title>
+<h1>Personal Page research fixture</h1>
+<p>Synthetic loopback data only. Open A, B and Organizer in separate browser profiles.</p>
+<nav aria-label="Synthetic fixture identities">
+  <a href="/fixture-login?as=A">A</a>
+  <a href="/fixture-login?as=B">B</a>
+  <a href="/fixture-login?as=O">Organizer</a>
+</nav>
+<p id="status" role="status"></p>
+<section id="page" hidden>
+  <h2>Page</h2>
+  <ul id="queue"></ul>
+  <button id="layout" hidden>Reverse my Page</button>
+  <form id="append" hidden>
+    <label>New shared item <input name="title" maxlength="120" required></label>
+    <button>Add shared item</button>
+  </form>
+  <h2>Applet fixture</h2><p id="applet"></p>
+</section>
+<script type="module" src="/page-client.js"></script>
+</html>
