@@ -184,6 +184,8 @@ describe("explicit community page projection", () => {
 
   it("updates every occurrence in both surfaces; deletion clears only those blocks", () => {
     useBoardAppStore.getState().setBoardScope({ boardId })
+    useBoardAppStore.getState().setBoardVisibility("private")
+    useBoardAppStore.getState().setBoardRole("owner")
     const editor = createCanvasStore({})
     const participant = createCanvasStore({})
     const owners = [editor, participant].map(store =>
@@ -206,6 +208,15 @@ describe("explicit community page projection", () => {
     )
     const areas = ["editor", "participant"].map(name => surface.getByTestId(name))
     for (const area of areas) expect(within(area).getAllByText("10:00")).toHaveLength(2)
+    for (const [visibility, role] of [["public", "owner"], ["public", "viewer"], ["private", null]] as const) {
+      act(() => {
+        useBoardAppStore.getState().setBoardVisibility(visibility)
+        useBoardAppStore.getState().setBoardRole(role)
+      })
+      for (const area of areas) expect(within(area).queryAllByText("10:00")).toHaveLength(0)
+    }
+    act(() => useBoardAppStore.getState().setBoardRole("viewer"))
+    for (const area of areas) expect(within(area).getAllByText("10:00")).toHaveLength(2)
     act(() => publish(board("10:30", 2)))
     for (const area of areas) {
       const rows = [...area.querySelectorAll("li")]
@@ -217,7 +228,7 @@ describe("explicit community page projection", () => {
       }
       expect(within(rows[0]).queryByRole("heading")).toBeNull()
       expect(within(rows[1]).queryByText("Second")).toBeNull()
-      expect(within(area).queryByText("10:00")).toBeNull()
+      expect(within(area).queryAllByText("10:00")).toHaveLength(0)
     }
     act(() => publish(board().filter(r => r.id !== first)))
     for (const area of areas) {

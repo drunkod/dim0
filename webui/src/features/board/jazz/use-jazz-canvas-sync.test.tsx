@@ -226,6 +226,8 @@ describe("useJazzCanvasSync", () => {
       </CanvasProvider>
     }
     useBoardAppStore.getState().setBoardScope({boardId: BOARD_ID, rootId: null})
+    useBoardAppStore.getState().setBoardVisibility("private")
+    useBoardAppStore.getState().setBoardRole("owner")
     try {
       vi.mocked(loadJazzCanvas).mockResolvedValue(before)
       let rejectPatch!: (error: Error) => void

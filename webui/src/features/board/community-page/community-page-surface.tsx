@@ -23,16 +23,19 @@ export function CommunityPageSurface({ density, appletId, native }: SurfaceProps
   const visibility = useBoardAppStore(state => state.boardVisibility)
   const role = useBoardAppStore(state => state.boardRole)
   const incoming = useConfirmedBoardProjection(store)
-  const snapshot = incoming?.boardId === boardId && incoming.rootId === (rootId ?? null) ? incoming : null
+  // Admission is product policy for the whole Community surface, not a Jazz ACL.
+  // Never project Page/Applet records using a stale scope or an unconfirmed role.
+  const admittedRole = role === "owner" || role === "member" || role === "viewer"
+  const snapshot = visibility === "private" && admittedRole && incoming &&
+    !incoming.publicRead && incoming.boardId === boardId && incoming.rootId === (rootId ?? null)
+    ? incoming : null
   const baseModel = useMemo(() => projectCommunityPage(snapshot, appletId), [snapshot, appletId])
-  const request = visibility === "private" && role !== null && snapshot && !snapshot.publicRead
-    ? baseModel?.chronicleRead ?? null : null
+  const request = baseModel?.chronicleRead ?? null
   const chronicle = useChronicleRead(snapshot, request)
   const model = useMemo(() => baseModel?.template === "chronicle"
     ? chronicle && request ? { ...baseModel, blocks: projectChronicle(chronicle) } : null
     : baseModel, [baseModel, request, chronicle])
-  if (native && appletId === undefined && density === "full" && snapshot && !snapshot.publicRead &&
-      visibility === "private" && role !== null) {
+  if (native && appletId === undefined && density === "full" && snapshot) {
     return <PrivatePage key={JSON.stringify([snapshot.accountId, snapshot.boardId, snapshot.rootId])}
       store={store} snapshot={snapshot} model={model} canConfigure={role === "owner" || role === "member"} />
   }

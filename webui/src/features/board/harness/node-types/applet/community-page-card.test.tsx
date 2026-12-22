@@ -92,6 +92,8 @@ beforeEach(() => {
   fixture.mounted = true
   fixture.enabled = true
   useBoardAppStore.getState().setBoardScope({ boardId })
+    useBoardAppStore.getState().setBoardVisibility("private")
+    useBoardAppStore.getState().setBoardRole("owner")
   store = createCanvasStore({})
   owner = bindCommunityPageProjection(store, { boardId, rootId: null }, () => true)
 })
