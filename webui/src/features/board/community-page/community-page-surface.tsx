@@ -1,3 +1,4 @@
+import { useCopy } from "@/i18n"
 import { CommunityEventEditor } from "./event-editor"
 import { useChronicleRead } from "./chronicle-read"
 import { projectChronicle } from "./chronicle"
@@ -44,6 +45,7 @@ export function CommunityPageSurface({ density, appletId, native }: SurfaceProps
 
 function PrivatePage({ model, snapshot, store, canConfigure }: { model: CommunityPageModel | null
   snapshot: ConfirmedBoardProjection; store: CanvasStore; canConfigure: boolean }) {
+  const { t } = useCopy()
   const [layout, setLayout] = useState<PersonalLayout>(() => loadPersonalLayout(snapshot))
   const [editing, setEditing] = useState<AuthoringState | null>(null)
   const [eventSource, setEventSource] = useState<{ base: AuthoringState; editor: NonNullable<ReturnType<typeof readEventEditor>> } | null>(null)
@@ -51,12 +53,12 @@ function PrivatePage({ model, snapshot, store, canConfigure }: { model: Communit
   const latest = useMemo(() => canConfigure ? readAuthoring(snapshot) : null, [snapshot, canConfigure])
   const eventEditor = useMemo(() => latest ? readEventEditor(snapshot, latest) : null, [snapshot, latest])
   const choices = useMemo(() => latest ? Array.from(latest.data.rows(), row => ({
-    id: row.id, kind: row.type, title: row.fields(["title"])[0]?.value || "Без названия",
+    id: row.id, kind: row.type, title: row.fields(["title"])[0]?.value || "",
   })) : [], [latest])
   const changeLayout = (next: PersonalLayout) => {
     const saved = savePersonalLayout(snapshot, next)
     setLayout(next)
-    setNotice(saved ? undefined : "Настройка действует до закрытия страницы: браузер не разрешил её сохранить.")
+    setNotice(saved ? undefined : t("The settings apply until you close the page: the browser did not allow saving them."))
   }
   const saveConfig = async (config: unknown) => {
     if (!editing) return
@@ -117,20 +119,20 @@ function PrivatePage({ model, snapshot, store, canConfigure }: { model: Communit
   return <>
     <div className="mx-auto flex w-full max-w-3xl flex-wrap items-start gap-4 px-5 pt-4 md:px-10">
       {model && <details className="text-sm">
-        <summary className="cursor-pointer">Личный вид</summary>
-        <p className="mt-1 text-xs text-muted-foreground">Только в этом браузере, только на вашем экране</p>
+        <summary className="cursor-pointer">{t("Personal view")}</summary>
+        <p className="mt-1 text-xs text-muted-foreground">{t("Only in this browser and only on your screen")}</p>
         <label className="mt-2 block"><input type="checkbox" checked={layout.order === "reverse"}
-          onChange={event => changeLayout({ ...layout, order: event.target.checked ? "reverse" : "default" })} /> Обратный порядок</label>
+          onChange={event => changeLayout({ ...layout, order: event.target.checked ? "reverse" : "default" })} /> {t("Reverse order")}</label>
         <label className="mt-1 block"><input type="checkbox" checked={layout.hideDetails === true}
-          onChange={event => changeLayout({ ...layout, hideDetails: event.target.checked })} /> Скрыть описания</label>
+          onChange={event => changeLayout({ ...layout, hideDetails: event.target.checked })} /> {t("Hide descriptions")}</label>
         {notice && <p role="status">{notice}</p>}
       </details>}
       {canConfigure && latest && !editing && !eventSource && <button className="rounded border px-2 py-1 text-sm" type="button"
-        disabled={latest.conflict} onClick={() => setEditing(latest)}>Настроить страницу</button>}
+        disabled={latest.conflict} onClick={() => setEditing(latest)}>{t("Configure page")}</button>}
       {canConfigure && eventEditor && latest && !editing && !eventSource &&
         <button className="rounded border px-2 py-1 text-sm" type="button" disabled={!eventEditor.choices.length}
-          onClick={() => setEventSource({ base: latest, editor: eventEditor })}>Изменить событие</button>}
-      {canConfigure && latest?.conflict && <p role="status">На этом слое две настройки страницы. Оставьте одну заметку настройки на доске.</p>}
+          onClick={() => setEventSource({ base: latest, editor: eventEditor })}>{t("Edit event")}</button>}
+      {canConfigure && latest?.conflict && <p role="status">{t("This layer has two page configurations. Keep only one configuration note on the board.")}</p>}
     </div>
     {canConfigure && editing && <div className="mx-auto w-full max-w-3xl px-5 md:px-10">
       <CommunityViewBuilder initialConfig={editing.value} choices={choices} onSave={saveConfig} onClose={() => setEditing(null)} />

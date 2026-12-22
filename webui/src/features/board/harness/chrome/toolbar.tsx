@@ -133,7 +133,7 @@ const VIEW_OPTIONS = [
 ]
 
 
-const PAGE_VIEW_OPTION = { id: "page" as const, label: "Страница", icon: DocumentIcon }
+const PAGE_VIEW_OPTION = { id: "page" as const, label: "Page", icon: DocumentIcon }
 
 
 const TRAY_H = 46
@@ -249,6 +249,7 @@ function FlaredTray({
 
 /** The same view switcher is embedded in canvas chrome and the native Page header. */
 export function HarnessChangeView({ allowCommunityPage = false }: { allowCommunityPage?: boolean }) {
+  const { t } = useCopy()
   const viewMode = useBoardAppStore((s) => s.viewMode)
   const context = usePageViewTransition()
   const transition = allowCommunityPage ? context : null
@@ -283,7 +284,7 @@ export function HarnessChangeView({ allowCommunityPage = false }: { allowCommuni
             >
               <ActiveViewIcon className="size-4 shrink-0" weight="fill" />
               <span className="sr-only text-[10px] md:not-sr-only">
-                {activeView.label}
+                {activeView.id === "page" ? t(activeView.label) : activeView.label}
               </span>
               <ChevronDownIcon className="hidden size-3 shrink-0 text-muted-foreground md:block" />
             </button>
@@ -313,7 +314,7 @@ export function HarnessChangeView({ allowCommunityPage = false }: { allowCommuni
                 className="size-4 shrink-0"
                 weight={option.id === viewMode ? "fill" : undefined}
               />
-              <span>{option.label}</span>
+              <span>{option.id === "page" ? t(option.label) : option.label}</span>
             </DropdownMenuItem>
           )
         })}

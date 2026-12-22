@@ -1,3 +1,4 @@
+import { useCopy } from "@/i18n"
 import { isScheduleTimeZone } from "./schedule"
 import { CommunityTemplateTransfer as TemplateTransfer } from "./template-transfer"
 import { useRef, useState, type FormEvent } from "react"
@@ -17,6 +18,7 @@ type Props = {
 const LIMIT = 12
 
 export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }: Props) {
+  const { t } = useCopy()
   const config = initialConfig && typeof initialConfig === "object" && !Array.isArray(initialConfig)
     ? initialConfig as Record<string, unknown> : null
   const [template, setTemplate] = useState<Template>(() => initialTemplate(config?.template))
@@ -76,15 +78,15 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
     event.preventDefault()
     if (busy.current) return
     if (template === "cards" && (!parseBlocks(blocks) || blocks.some(block => missing(block.entityId)))) {
-      setError("Выберите заметку и хотя бы одно поле для каждого блока.")
+      setError(t("Choose a note and at least one field for each block."))
       return
     }
     if (template !== "cards" && !frames.some(item => item.id === frameId)) {
-      setError("Выберите доступную рамку.")
+      setError(t("Choose an available frame."))
       return
     }
     if ((template === "schedule" || template === "chronicle") && !isScheduleTimeZone(timeZone.trim())) {
-      setError("Укажите часовой пояс IANA, например Asia/Yekaterinburg или UTC.")
+      setError(t("Enter an IANA time zone such as Asia/Yekaterinburg or UTC."))
       return
     }
     busy.current = true
@@ -94,37 +96,43 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
       await onSave(draftConfig)
       onClose()
     } catch (reason) {
-      setError(reason instanceof Error && reason.message ? reason.message : "Не удалось сохранить вид. Попробуйте ещё раз.")
+      setError(reason instanceof Error && reason.message ? reason.message : t("Could not save this view. Try again."))
     } finally {
       busy.current = false
       setSaving(false)
     }
   }
 
-  return <form aria-label="Настройка страницы" onSubmit={submit}
+  return <form aria-label={t("Page settings")} onSubmit={submit}
     className="space-y-4 rounded-lg border bg-background p-4">
-    <h2 className="text-lg font-semibold">Настройка страницы</h2>
-    {malformed && <p role="status">Не удалось прочитать прежнюю настройку. Вы можете собрать её заново.</p>}
+    <div className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-wrap items-center justify-between gap-3 rounded-t-lg border-b bg-background px-4 py-3">
+      <h2 className="text-lg font-semibold">{t("Page settings")}</h2>
+      <div className="flex flex-wrap gap-3">
+        <button className="rounded border px-3 py-1 font-medium" type="submit" disabled={saving}>{saving ? t("Saving…") : t("Save view")}</button>
+        <button type="button" disabled={saving} onClick={onClose}>{t("Cancel")}</button>
+      </div>
+    </div>
+    {malformed && <p role="status">{t("Selected page configuration could not be read. You can rebuild it.")}</p>}
     <fieldset disabled={saving} className="space-y-4">
-      <label className="block">Шаблон
+      <label className="block">{t("Template")}
         <select className="ml-2 rounded border bg-background p-1" value={template}
           onChange={event => setTemplate(event.target.value as Template)}>
-          <option value="cards">Карточки</option>
-          <option value="performance-queue">Очередь выступлений</option>
-          <option value="catalog">Каталог</option>
-          <option value="schedule">Расписание</option>
-          <option value="chronicle">Хроника</option>
+          <option value="cards">{t("Cards")}</option>
+          <option value="performance-queue">{t("Performance queue")}</option>
+          <option value="catalog">{t("Catalog")}</option>
+          <option value="schedule">{t("Schedule")}</option>
+          <option value="chronicle">{t("Chronicle")}</option>
         </select>
       </label>
       {template === "cards" ? <>
         {blocks.map((block, index) => <fieldset key={block.blockId} className="space-y-2 rounded border p-2">
-          <legend>Блок {index + 1}</legend>
-          <label className="block">Заметка
+          <legend>{t("Block {{number}}", { number: index + 1 })}</legend>
+          <label className="block">{t("Note")}
             <select className="ml-2 max-w-full rounded border bg-background p-1" value={block.entityId}
               onChange={event => update(index, { entityId: event.target.value })}>
-              <option value="">Выберите заметку</option>
-              {block.entityId && missing(block.entityId) && <option value={block.entityId}>Заметка недоступна</option>}
-              {notes.map(note => <option key={note.id} value={note.id}>{note.title || "Без названия"}</option>)}
+              <option value="">{t("Choose a note")}</option>
+              {block.entityId && missing(block.entityId) && <option value={block.entityId}>{t("Note unavailable")}</option>}
+              {notes.map(note => <option key={note.id} value={note.id}>{note.title || t("Untitled")}</option>)}
             </select>
           </label>
           <div className="flex flex-wrap gap-2">
@@ -132,40 +140,36 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
               <input className="mr-1" type="checkbox" checked={block.fields.includes(field)}
                 onChange={event => update(index, { fields: event.target.checked
                   ? [...block.fields, field] : block.fields.filter(value => value !== field) })} />
-              {field === "title" ? "Заголовок" : "Текст"}
+              {field === "title" ? t("Title") : t("Text")}
             </label>)}
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" aria-label={"Поднять блок " + (index + 1)} disabled={index === 0} onClick={() => move(index, -1)}>↑</button>
-            <button type="button" aria-label={"Опустить блок " + (index + 1)} disabled={index === blocks.length - 1} onClick={() => move(index, 1)}>↓</button>
-            <button type="button" aria-label={"Удалить блок " + (index + 1)} onClick={() => setBlocks(blocks.filter((_, i) => i !== index))}>Удалить</button>
+            <button type="button" aria-label={t("Move block {{number}} up", { number: index + 1 })} disabled={index === 0} onClick={() => move(index, -1)}>↑</button>
+            <button type="button" aria-label={t("Move block {{number}} down", { number: index + 1 })} disabled={index === blocks.length - 1} onClick={() => move(index, 1)}>↓</button>
+            <button type="button" aria-label={t("Remove block {{number}}", { number: index + 1 })} onClick={() => setBlocks(blocks.filter((_, i) => i !== index))}>{t("Remove")}</button>
           </div>
         </fieldset>)}
-        <button type="button" disabled={blocks.length >= LIMIT || !notes.length} onClick={add}>Добавить блок</button>
-        {!notes.length && <p>Нет доступных заметок. Сначала добавьте заметку на доску.</p>}
+        <button type="button" disabled={blocks.length >= LIMIT || !notes.length} onClick={add}>{t("Add block")}</button>
+        {!notes.length && <p>{t("There are no notes available. Add a note to the board first.")}</p>}
       </> : <>
-        <label className="block">Рамка
+        <label className="block">{t("Frame")}
           <select className="ml-2 max-w-full rounded border bg-background p-1" value={frameId}
             onChange={event => setFrameId(event.target.value)}>
-            <option value="">Выберите рамку</option>
-            {frameId && !frames.some(item => item.id === frameId) && <option value={frameId}>Рамка недоступна</option>}
-            {frames.map(frame => <option key={frame.id} value={frame.id}>{frame.title || "Без названия"}</option>)}
+            <option value="">{t("Choose a frame")}</option>
+            {frameId && !frames.some(item => item.id === frameId) && <option value={frameId}>{t("Frame unavailable")}</option>}
+            {frames.map(frame => <option key={frame.id} value={frame.id}>{frame.title || t("Untitled")}</option>)}
           </select>
         </label>
-        {(template === "schedule" || template === "chronicle") && <label className="block">Часовой пояс
+        {(template === "schedule" || template === "chronicle") && <label className="block">{t("Time zone")}
           <input className="ml-2 rounded border bg-background p-1" maxLength={64} placeholder="Asia/Yekaterinburg"
             value={timeZone} onChange={event => setTimeZone(event.target.value)} />
         </label>}
-        {template === "catalog" && <label className="block">Начало заголовка (необязательно)
+        {template === "catalog" && <label className="block">{t("Title prefix (optional)")}
           <input className="ml-2 rounded border bg-background p-1" maxLength={80}
             value={prefix} onChange={event => setPrefix(event.target.value)} />
         </label>}
       </>}
       <TemplateTransfer config={draftConfig} choices={choices} onApply={applyTemplate} />
-      <div className="flex gap-3">
-        <button className="rounded border px-3 py-1 font-medium" type="submit">{saving ? "Сохраняем…" : "Сохранить вид"}</button>
-        <button type="button" onClick={onClose}>Отмена</button>
-      </div>
     </fieldset>
     {error && <p role="alert">{error}</p>}
   </form>
