@@ -84,9 +84,13 @@ export async function resolveCanonicalPageInTransaction(tx: Reader, binding: Can
     let path: Awaited<ReturnType<typeof resolveCanvasFolderPath>>;
     try { path = await resolveCanvasFolderPath(tx, boardId, layerId); }
     catch (e) { if (e instanceof CanvasInvalid || e instanceof CanvasPermissionDenied) return deny(); throw e; }
-    if (path.at(-1)?.id !== layerId || path.some((r,i) => r.boardId !== boardId ||
-        r.payload.graphUid !== boardId || Object.hasOwn(r.payload, "sheetParentId") ||
-        (r.payload.parentId ?? null) !== (i ? path[i-1].id : null))) return deny();
+    if (path.at(-1)?.id !== layerId || path.some((r, i) => {
+      const previous = i === 0 ? null : path[i - 1];
+      if (previous === undefined) return true;
+      return r.boardId !== boardId || r.payload.graphUid !== boardId ||
+        Object.hasOwn(r.payload, "sheetParentId") ||
+        (r.payload.parentId ?? null) !== (previous === null ? null : previous.id);
+    })) return deny();
   }
   const live = await tx.all(app.canvasEntities.where({ boardId, kind: "node", deleted: false }));
   const rows = new Map<string, CanvasEntity>();
