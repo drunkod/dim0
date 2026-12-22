@@ -21,7 +21,7 @@ export function projectChronicle({ timeZone, rows }: ChronicleResponse): readonl
     if (!row.id || !Number.isSafeInteger(row.version) || row.version < 1) continue
     const text = row.fields.find(field => field.name === "text")?.value
     if (!text) continue
-    const lines = text.split(/\r?\n/)
+    const lines = text.replace(/^(?:[^\S\r\n]*\r?\n)+/, "").split(/\r?\n/)
     const phase = /^Фаза:[ \t]*(planned|live|archived)[ \t]*$/.exec(lines.shift() ?? "")?.[1]
     if (phase !== "planned" && phase !== "live" && phase !== "archived") continue
     const scheduledStart = instant(lines.shift(), "Начало:")

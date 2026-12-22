@@ -20,6 +20,18 @@ describe("chronicle projection", () => {
       scheduledStart: "2027-01-15T05:00:00.000Z", end: "2027-01-15T06:00:00.000Z", timeZone: "Asia/Yekaterinburg" })
     expect(archive.fields[1].value).toBe("Описание")
   })
+  it("ignores leading blank lines but keeps metadata strict and description intact", () => {
+    const source = row("a", "planned", [start], 4)
+    const wrap = (prefix: string) => ({
+      ...source, fields: [source.fields[0], {
+        ...source.fields[1], value: prefix + source.fields[1].value.replace(/\n/g, "\r\n"),
+      }],
+    })
+    expect(read(wrap(" \t\r\n\r\n\t\n"))).toEqual(read(source))
+    expect(read(wrap("Не метаданные\r\n"))).toEqual([])
+    expect(read(wrap(" "))).toEqual([])
+    expect(read(row("b", "planned", ["", start]))).toEqual([])
+  })
   it("orders live, planned and archived groups; archived newest finish first", () => {
     expect(read(row("a", "planned", [start]), row("d", "archived", [start, actual, finish("00")]),
       row("e", "archived", [start, actual, finish("30")]), row("c", "live", [start, actual]),
