@@ -70,11 +70,11 @@ function PrivatePage({ model, snapshot, store, canConfigure }: { model: Communit
           current.accountId !== snapshot.accountId || current.rootId !== snapshot.rootId ||
           state.boardId !== snapshot.boardId || (state.rootId ?? null) !== snapshot.rootId ||
           state.boardVisibility !== "private" || (state.boardRole !== "owner" && state.boardRole !== "member"))
-        throw new Error("Доступ к настройке или активная доска изменились.")
+        throw new Error(t("Configuration access or the active board changed."))
       const authoring = readAuthoring(current)
-      if (!sameConfiguration(base, authoring)) throw new Error("Настройку уже изменили на доске. Закройте её и откройте заново.")
+      if (!sameConfiguration(base, authoring)) throw new Error(t("Someone changed the configuration on the board. Close it and open it again."))
       const body = validatedBody(config, authoring)
-      if (!body) throw new Error("Проверьте выбранные заметки, поля и рамку.")
+      if (!body) throw new Error(t("Check the selected notes, fields and frame."))
       return body
     }
     const { boardId, rootId, accountId } = snapshot
@@ -90,7 +90,7 @@ function PrivatePage({ model, snapshot, store, canConfigure }: { model: Communit
       }
     } catch (error) {
       if (error instanceof JazzCanvasApiError && error.status === 409)
-        throw new Error("Настройка изменилась в другом окне. Ваш ввод не отправлен повторно.")
+        throw new Error(t("The configuration changed in another window. Your input was not submitted again."))
       throw error
     }
   }
@@ -101,18 +101,18 @@ function PrivatePage({ model, snapshot, store, canConfigure }: { model: Communit
         current.accountId !== snapshot.accountId || current.rootId !== snapshot.rootId ||
         state.boardId !== snapshot.boardId || (state.rootId ?? null) !== snapshot.rootId ||
         state.boardVisibility !== "private" || (state.boardRole !== "owner" && state.boardRole !== "member"))
-      throw new Error("Доступ к редактированию события или активная доска изменились.")
+      throw new Error(t("Event editing access or the active board changed."))
     const authoring = readAuthoring(current)
     if (!sameConfiguration(eventSource.base, authoring))
-      throw new Error("Рамку или настройку вида уже изменили. Закройте форму и откройте её снова.")
+      throw new Error(t("The frame or view settings changed. Close the form and open it again."))
     const selected = readEventEditor(current, authoring)?.choices.find(item => item.id === id)
-    if (!selected || selected.version !== version) throw new Error("Событие уже изменилось на доске. Ваш ввод остался в форме.")
-    if (content_markdown.length > 16_000) throw new Error("Описание слишком длинное.")
+    if (!selected || selected.version !== version) throw new Error(t("Someone changed the event on the board. Your input is still in the form."))
+    if (content_markdown.length > 16_000) throw new Error(t("The description is too long."))
     try {
       await patchJazzCanvasMarkdown(current.boardId, id, version, crypto.randomUUID(), { content_markdown }, current.accountId)
     } catch (error) {
       if (error instanceof JazzCanvasApiError && error.status === 409)
-        throw new Error("Событие уже изменилось в другом окне. Ваш ввод остался в форме.")
+        throw new Error(t("The event changed in another window. Your input is still in the form."))
       throw error
     }
   }

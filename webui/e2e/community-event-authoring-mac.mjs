@@ -52,7 +52,7 @@ const blocks=[{blockId:"meeting",entityId:meeting,fields:["title","text"]},{bloc
 await note(cfg,"text","DIM0 Community Page",JSON.stringify({blocks}),0,560);
 const url=origin+"/boards/"+board, ow=writeCount(OP),vw=writeCount(PP);await Promise.all([OP.goto(url),PP.goto(url)]);
 await expect(OP.getByRole("button",{name:"Change view"})).toBeVisible({timeout:20000});await expect(PP.getByRole("button",{name:"Change view"})).toBeVisible({timeout:20000});
-stage="standalone Page";await choose(PP,"Страница");await expect(PP.getByRole("heading",{name:title})).toBeVisible();const sc=await PP.locator('button:visible').evaluateAll(bs=>bs.map(b=>b.getAttribute("aria-label")||b.innerText));assert.ok(sc.includes("Change view"));await expect(PP.getByRole("button",{name:"Настроить страницу",exact:true})).toHaveCount(0);mark("native Page shell only",{buttons:sc});await snap(PP,"01-page-no-applet");
+stage="standalone Page";await choose(PP,"Page");await expect(PP.getByRole("heading",{name:title})).toBeVisible();const sc=await PP.locator('button:visible').evaluateAll(bs=>bs.map(b=>b.getAttribute("aria-label")||b.innerText));assert.ok(sc.includes("Change view"));await expect(PP.getByRole("button",{name:"Configure page",exact:true})).toHaveCount(0);mark("native Page shell only",{buttons:sc});await snap(PP,"01-page-no-applet");
 const legacy=process.env.DIM0_QA_BASELINE==="1";if(!legacy){await fields(PP,"full","meeting",meeting,1,"10:00");mark("standalone Page shows actual record without any Applet on board")}else{mark("baseline no Applet declared",{rendersStandaloneContent:(await PP.locator("[data-community-page=full] li").count())>0})}
 stage="shared declaration";const jsx="<Widget data={"+JSON.stringify({communityPage:legacy?{blocks}:true})+"}><div /></Widget>";
 await note(applet,"applet","Предпросмотр участника",jsx,320,0);
@@ -83,7 +83,7 @@ async function further({A,B,A2,OP,PP,board,ow,vw,patch,rec}){
   const button=OP.getByRole("button",{name:"Change view"});
   stage="menu open/cancel "+via;const open=async()=>{if(via==="pointer")await button.click();else {await OP.keyboard.press("Alt+Shift+KeyV");await OP.keyboard.press("Enter")}await OP.getByRole("menu").waitFor();await OP.waitForTimeout(140)};
   await open();await OP.keyboard.press("Escape");await expect(ta).toBeFocused({timeout:3000});await expect(ta).toHaveValue(draft);
-  stage="menu choose Page "+via;await open();if(via==="pointer")await OP.getByRole("menuitem",{name:"Страница"}).click();else{await OP.keyboard.press("End");await expect(OP.getByRole("menuitem",{name:"Страница"})).toBeFocused({timeout:1800});await OP.keyboard.press("Enter")}
+  stage="menu choose Page "+via;await open();if(via==="pointer")await OP.getByRole("menuitem",{name:"Page"}).click();else{await OP.keyboard.press("End");await expect(OP.getByRole("menuitem",{name:"Page"})).toBeFocused({timeout:1800});await OP.keyboard.press("Enter")}
   await fields(OP,"full","meeting",meeting,2,"10:30");assert.equal(ow(),0);assert.equal((await rec(meeting)).version,2);
   stage="Page return "+via;if(via==="pointer") await choose(OP,"Board");else{await button.focus();await OP.keyboard.press("Enter");await OP.getByRole("menu").waitFor();await OP.waitForTimeout(140);await OP.keyboard.press("Home");await expect(OP.getByRole("menuitem",{name:"Board",exact:true})).toBeFocused({timeout:1800});await OP.keyboard.press("Enter")}
   await expect(ta).toBeFocused({timeout:3500});await expect(ta).toHaveValue(draft);mark("pointer/keyboard open, cancel and Page roundtrip preserve unsaved draft",{via});
@@ -136,7 +136,7 @@ async function queue({A,B,A2,OP,PP}){
  await Promise.all([OP.goto(url+"?center="+app),PP.goto(url)]);
  await expect(OP.getByRole("button",{name:"Change view"})).toBeVisible({timeout:20000});
  await expect(PP.getByRole("button",{name:"Change view"})).toBeVisible({timeout:20000});
- await choose(PP,"Страница");
+ await choose(PP,"Page");
  const list=(p,m)=>p.locator('[data-community-page="'+m+'"] li[data-entity-id]');
  const order=async(ids)=>{for(const [p,m] of [[PP,"full"],[OP,"preview"]])await expect.poll(()=>list(p,m).evaluateAll(els=>els.map(e=>e.getAttribute("data-entity-id"))),{timeout:17000}).toEqual(ids)};
  const patchQueue=(id,ver,markdown)=>api(A2,"canvas/patch",{board_id:board,entity_id:id,expected_version:ver,request_id:randomUUID(),field_patch:{content_markdown:markdown}});
@@ -164,12 +164,12 @@ async function queue({A,B,A2,OP,PP}){
  mark("queue: explicit order change reaches both participant and Applet without refresh; outside and unordered notes excluded");
  stage="catalog from same frame via native settings";
  await A2.page.goto(url);
- await choose(A2.page,"Страница");
- await A2.page.getByRole("button",{name:"Настроить страницу",exact:true}).click();
- await A2.page.getByRole("combobox",{name:"Шаблон",exact:true}).selectOption("catalog");
- await A2.page.getByRole("combobox",{name:"Рамка",exact:true}).selectOption({label:"Сцена"});
- await A2.page.getByRole("textbox",{name:"Начало заголовка (необязательно)",exact:true}).fill("И");
- await A2.page.getByRole("button",{name:"Сохранить вид",exact:true}).click();
+ await choose(A2.page,"Page");
+ await A2.page.getByRole("button",{name:"Configure page",exact:true}).click();
+ await A2.page.getByRole("combobox",{name:"Template",exact:true}).selectOption("catalog");
+ await A2.page.getByRole("combobox",{name:"Frame",exact:true}).selectOption({label:"Сцена"});
+ await A2.page.getByRole("textbox",{name:"Title prefix (optional)",exact:true}).fill("И");
+ await A2.page.getByRole("button",{name:"Save view",exact:true}).click();
  await order([ira]);
  for(const [p,m] of [[PP,"full"],[OP,"preview"]])await expect(p.locator('[data-community-page="'+m+'"]')).toHaveAttribute("data-community-template","catalog");
  await snap(PP,"wave2-catalog");
@@ -194,12 +194,12 @@ async function staleDraft({A,B,A2,OP,PP}){
  await Promise.all([OP.goto(url+"?center="+id),PP.goto(url)]);
  await expect(OP.getByRole("button",{name:"Change view"})).toBeVisible({timeout:20000});
  await expect(PP.getByRole("button",{name:"Change view"})).toBeVisible({timeout:20000});
- await choose(PP,"Страница");
+ await choose(PP,"Page");
  const getRecord=async()=>(await api(A,"canvas?board_id="+board)).entities.find(e=>e.id===id);
  await fields(PP,"full","meeting",id,1,"10:00");
  const editor=await startEditor(OP,await getRecord()),writes=writeCount(OP);
  const draft="Мой локальный черновик: 10:45";await editor.fill(draft);
- await choose(OP,"Страница");await fields(OP,"full","meeting",id,1,"10:00");
+ await choose(OP,"Page");await fields(OP,"full","meeting",id,1,"10:00");
  await api(A2,"canvas/patch",{board_id:board,entity_id:id,expected_version:1,request_id:randomUUID(),field_patch:{content_markdown:scheduled("10:30")}});
  await fields(OP,"full","meeting",id,2,"10:30");
  await fields(PP,"full","meeting",id,2,"10:30");
@@ -219,21 +219,21 @@ async function staleDraft({A,B,A2,OP,PP}){
 try{await run()}catch(error){process.exitCode=1;for(const a of actors){try{await snap(a.page,"failure-"+a.label);await writeFile(join(evidence,"failure-"+a.label+"-roles.txt"),await a.page.locator("body").ariaSnapshot(),{mode:0o600})}catch{}}const safe=String(error?.message||error).split("\n").slice(0,7).join(" ").replace(/https?:\/\/[^\s]+/g,"[url]").replace(/[A-Za-z0-9_-]{43,}/g,"[redacted]");console.error("FAIL at",stage,safe);checks.push({failed:stage,error:safe})}finally{await browser?.close().catch(()=>{});for(const p of jobs.reverse()){if(p.exitCode===null&&p.signalCode===null){p.kill("SIGTERM");await Promise.race([done(p),sleep(2200)]);if(p.exitCode===null&&p.signalCode===null)p.kill("SIGKILL")}}await writeFile(join(evidence,"summary.json"),JSON.stringify({sha,checks,errors},null,2),{mode:0o600})}
 
 async function exerciseAuthoring({A,A2,OP,PP,board,cfg,blocks,meeting,routeId}) {
- const p=A2.page, button="Настроить страницу", row=(page,mode)=>page.locator('[data-community-page="'+mode+'"] li[data-entity-id]');
+ const p=A2.page, button="Configure page", row=(page,mode)=>page.locator('[data-community-page="'+mode+'"] li[data-entity-id]');
  // This scenario begins and ends with the original fixture so the prior conflict gates still run.
  stage="authoring and personal layout";
- await choose(p,"Страница");
+ await choose(p,"Page");
  let reloads=0; const reload=()=>reloads++;PP.on("domcontentloaded",reload);
  const sequence=(page,mode,expected)=>expect.poll(()=>row(page,mode).evaluateAll(items=>items.map(it=>it.dataset.entityId)),{timeout:16000}).toEqual(expected);
  await expect(PP.getByRole("button",{name:button,exact:true})).toHaveCount(0);
  await p.getByRole("button",{name:button,exact:true}).click();
- const second=p.getByRole("group",{name:"Блок 2",exact:true});
- await second.getByRole("combobox",{name:"Заметка",exact:true}).selectOption({label:"Встреча"});
- await second.getByLabel("Текст",{exact:true}).uncheck();
- await p.getByRole("button",{name:"Поднять блок 2",exact:true}).click();
+ const second=p.getByRole("group",{name:"Block 2",exact:true});
+ await second.getByRole("combobox",{name:"Note",exact:true}).selectOption({label:"Встреча"});
+ await second.getByLabel("Text",{exact:true}).uncheck();
+ await p.getByRole("button",{name:"Move block 2 up",exact:true}).click();
  await snap(p,"wave2-builder");
  await sequence(PP,"full",[meeting,routeId,meeting]);
- await p.getByRole("button",{name:"Сохранить вид",exact:true}).click();
+ await p.getByRole("button",{name:"Save view",exact:true}).click();
  for(const [page,mode] of [[PP,"full"],[OP,"preview"]]){
    await sequence(page,mode,[meeting,meeting,meeting]);
    await expect(row(page,mode).first()).toContainText("Встреча");
@@ -244,8 +244,8 @@ async function exerciseAuthoring({A,A2,OP,PP,board,cfg,blocks,meeting,routeId}) 
  await snap(PP,"wave2-shared");
  const current=async()=>(await api(A,"canvas?board_id="+board)).entities.find(x=>x.id===cfg);
  const item=await current();assert.ok(item.version>1);
- await PP.locator("summary").filter({hasText:"Личный вид"}).click();
- const hide=PP.getByLabel("Скрыть описания",{exact:true});
+ await PP.locator("summary").filter({hasText:"Personal view"}).click();
+ const hide=PP.getByLabel("Hide descriptions",{exact:true});
  const writes=writeCount(PP);await hide.check();
  await expect(row(PP,"full").nth(1)).not.toContainText("10:30");
  await expect(row(p,"full").nth(1)).toContainText("10:30");
@@ -257,13 +257,13 @@ async function exerciseAuthoring({A,A2,OP,PP,board,cfg,blocks,meeting,routeId}) 
  PP.off("domcontentloaded",reload);
  stage="shared view configuration concurrent edit";
  await p.getByRole("button",{name:button,exact:true}).click();
- await p.getByRole("button",{name:"Опустить блок 1",exact:true}).click();
+ await p.getByRole("button",{name:"Move block 1 down",exact:true}).click();
  const restored=await api(A,"canvas/patch",{board_id:board,entity_id:cfg,expected_version:item.version,request_id:randomUUID(),field_patch:{content_markdown:JSON.stringify({blocks})}});
- await p.getByRole("button",{name:"Сохранить вид",exact:true}).click();
- await expect(p.getByRole("alert")).toContainText(/Настройк/);
- await expect(p.getByRole("form",{name:"Настройка страницы",exact:true})).toBeVisible();
+ await p.getByRole("button",{name:"Save view",exact:true}).click();
+ await expect(p.getByRole("alert")).toContainText(/configuration.*changed/i);
+ await expect(p.getByRole("form",{name:"Page settings",exact:true})).toBeVisible();
  assert.equal((await current()).version,restored.version);
- await p.getByRole("button",{name:"Отмена",exact:true}).click();
+ await p.getByRole("button",{name:"Cancel",exact:true}).click();
  mark("concurrent shared configuration save preserves canonical version and keeps form open");
  await sequence(PP,"full",[meeting,routeId,meeting]);
  await sequence(OP,"preview",[meeting,routeId,meeting]);
@@ -292,7 +292,7 @@ async function exerciseSchedule({A,B,A2,OP,PP}){
  const navigate=async(target)=>{
    await Promise.all([OP.goto(target.url+"?center="+target.app),PP.goto(target.url),p.goto(target.url)]);
    for(const page of [OP,PP,p])await expect(page.getByRole("button",{name:"Change view",exact:true})).toBeVisible({timeout:20000});
-   await choose(PP,"Страница");await choose(p,"Страница");
+   await choose(PP,"Page");await choose(p,"Page");
  };
  const rows=(page,mode)=>page.locator('[data-community-page="'+mode+'"] li[data-entity-id]');
  const time=async(page,mode,target,start)=>{
@@ -315,22 +315,26 @@ async function exerciseSchedule({A,B,A2,OP,PP}){
  await snap(PP,"wave3-schedule");
  await OP.locator("[data-community-page=preview]").first().screenshot({path:join(evidence,"wave3-schedule-applet.png"),animations:"disabled"});
  stage="portable schedule export contains no original board data";
- const edit=page=>page.getByRole("button",{name:"Настроить страницу",exact:true});
+ const edit=page=>page.getByRole("button",{name:"Configure page",exact:true});
  await expect(edit(PP)).toHaveCount(0);await edit(p).click();
- const exported=await p.getByRole("textbox",{name:"JSON для экспорта",exact:true}).inputValue();
+ await expect(p.getByRole("textbox",{name:"JSON to export",exact:true})).toHaveCount(0);
+ await p.getByRole("button",{name:"Show JSON",exact:true}).click();
+ const exported=await p.getByRole("textbox",{name:"JSON to export",exact:true}).inputValue();
  assert.ok(JSON.parse(exported));
  for(const forbidden of [source.board,source.frame,source.noteId,source.configId,source.frameName,"Поездка у реки","Синтетическое описание маршрута."])assert.ok(!exported.includes(forbidden),"export preserved source fixture data");
  const target=await seed("Синтетический клуб на новом месте","Поездка к мосту",false);
  await navigate(target);const before=(await config(target)).version;
  await edit(p).click();
- await p.getByRole("textbox",{name:"JSON шаблона для импорта",exact:true}).fill(exported);
- await p.getByRole("button",{name:"Проверить шаблон",exact:true}).click();
- await p.getByRole("region",{name:"Перенос шаблона"}).getByRole("combobox",{name:"Рамка",exact:true}).selectOption({label:target.frameName});
+ await p.getByRole("button",{name:"Import template",exact:true}).click();
+ await p.getByText("Paste JSON manually",{exact:true}).click();
+ await p.getByRole("textbox",{name:"Template JSON to import",exact:true}).fill(exported);
+ await p.getByRole("button",{name:"Check template",exact:true}).click();
+ await p.getByRole("region",{name:"Transfer template"}).getByRole("combobox",{name:"Frame",exact:true}).selectOption({label:target.frameName});
  await snap(p,"wave3-template-mapping");
- await p.getByRole("button",{name:"Применить к форме",exact:true}).click();
+ await p.getByRole("button",{name:"Apply to form",exact:true}).click();
  assert.equal((await config(target)).version,before);
  await expect(rows(PP,"full").first().locator("time")).toHaveCount(0);
- await p.getByRole("button",{name:"Сохранить вид",exact:true}).click();
+ await p.getByRole("button",{name:"Save view",exact:true}).click();
  await expect.poll(async()=>(await config(target)).version).toBe(before+1);
  for(const [page,m] of [[PP,"full"],[OP,"preview"]])await time(page,m,target,"10:00");
  mark("portable schedule export omits source data, rebinding uses frame name and only shared Save persists");
@@ -376,7 +380,7 @@ async function exerciseChronicle({A,B,A2,OP,PP}){
  const url=origin+"/boards/"+board;
  await Promise.all([OP.goto(url+"?center="+app),PP.goto(url)]);
  for(const p of [OP,PP])await expect(p.getByRole("button",{name:"Change view",exact:true})).toBeVisible({timeout:20000});
- await choose(PP,"Страница");
+ await choose(PP,"Page");
  const scope=(p,m)=>p.locator('[data-community-page="'+m+'"]');
  const seen=new Set();
  const phase=async(kind,version)=>{
@@ -398,19 +402,19 @@ async function exerciseChronicle({A,B,A2,OP,PP}){
  let reloads=0;const reload=()=>reloads++;OP.on("domcontentloaded",reload);PP.on("domcontentloaded",reload);
  await phase("planned",1);await snap(PP,"wave4-chronicle-planned");
  const start="Старт: 2027-01-15T10:05:00+05:00";
- const edit=page=>page.getByRole("button",{name:"Изменить событие",exact:true});
- const form=page=>page.getByRole("form",{name:"Редактор событий",exact:true});
- const save=page=>form(page).getByRole("button",{name:"Сохранить событие",exact:true});
- const selectEvent=page=>form(page).getByRole("combobox",{name:"Событие",exact:true}).selectOption({label:"Зимняя поездка"});
+ const edit=page=>page.getByRole("button",{name:"Edit event",exact:true});
+ const form=page=>page.getByRole("form",{name:"Event editor",exact:true});
+ const save=page=>form(page).getByRole("button",{name:"Save event",exact:true});
+ const eventPicker=page=>form(page).getByRole("combobox",{name:"Event",exact:true});
  const getEvent=async()=>(await api(A,"canvas?board_id="+board)).entities.find(r=>r.id===event);
  await expect(edit(PP)).toHaveCount(0);
  const owner=A2.page;await owner.goto(url);
  await expect(owner.getByRole("button",{name:"Change view",exact:true})).toBeVisible({timeout:20000});
- await choose(owner,"Страница");await edit(owner).click();await selectEvent(owner);
+ await choose(owner,"Page");await edit(owner).click();await expect(eventPicker(owner)).toHaveValue(event);
  const observedWrites=writeCount(owner),before=await getEvent();
- await expect(form(owner).getByLabel("Плановое начало",{exact:true})).toHaveValue(/^2027-01-15T10:00(?::00)?$/);
- await form(owner).getByRole("combobox",{name:"Фаза",exact:true}).selectOption("live");
- const actual=form(owner).getByLabel("Фактическое начало",{exact:true});
+ await expect(form(owner).getByLabel("Scheduled start",{exact:true})).toHaveValue(/^2027-01-15T10:00(?::00)?$/);
+ await form(owner).getByRole("combobox",{name:"Phase",exact:true}).selectOption("live");
+ const actual=form(owner).getByLabel("Actual start",{exact:true});
  await actual.fill("2027-01-15T10:05");
  assert.deepEqual(await getEvent(),before);assert.equal(observedWrites(),0);
  await expect(scope(PP,"full").locator('[data-chronicle-phase="planned"]')).toBeVisible();
@@ -426,7 +430,7 @@ async function exerciseChronicle({A,B,A2,OP,PP}){
  await scope(OP,"preview").screenshot({path:join(evidence,"wave4-chronicle-applet.png"),animations:"disabled"});
  stage="event stale edit and chronicle reconnect";
  if(!await form(owner).isVisible())await edit(owner).click();
- await selectEvent(owner);
+ await expect(eventPicker(owner)).toHaveValue(event);
  await actual.fill("2027-01-15T10:17");
  await B.context.setOffline(true);
  try{

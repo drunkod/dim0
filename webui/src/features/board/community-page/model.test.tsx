@@ -236,9 +236,9 @@ describe("explicit community page projection", () => {
       expect(within(area).queryByText("10:30")).toBeNull()
     }
     act(() => publish(board().filter(r => r.id !== first && r.id !== middle)))
-    for (const area of areas) expect(within(area).getByRole("status").textContent).toBe("Пока нет записей.")
+    for (const area of areas) expect(within(area).getByRole("status").textContent).toBe("No records yet.")
     act(() => useBoardAppStore.getState().setBoardScope({ boardId: otherBoard }))
-    for (const area of areas) expect(within(area).getByRole("status").textContent).toBe("Страница пока недоступна.")
+    for (const area of areas) expect(within(area).getByRole("status").textContent).toBe("This page is not available yet.")
     act(() => owners.forEach(owner => owner.close()))
   })
 })

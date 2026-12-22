@@ -136,7 +136,7 @@ describe("community Page Applet host boundary", () => {
     expect(screen.queryByText("10:00")).toBeNull()
     fixture.mounted = true
     rerender(<AppletNodeView id={id(9) as NodeId} />)
-    expect(screen.getByText("Страница пока недоступна.")).toBeTruthy()
+    expect(screen.getByText("This page is not available yet.")).toBeTruthy()
     expect(screen.queryByText("10:00")).toBeNull()
     expect(fixture.interpret).not.toHaveBeenCalled()
     expect(fixture.state).not.toHaveBeenCalled()

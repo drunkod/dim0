@@ -52,7 +52,7 @@ const blocks=[{blockId:"meeting",entityId:meeting,fields:["title","text"]},{bloc
 await note(cfg,"text","DIM0 Community Page",JSON.stringify({blocks}),0,560);
 const url=origin+"/boards/"+board, ow=writeCount(OP),vw=writeCount(PP);await Promise.all([OP.goto(url),PP.goto(url)]);
 await expect(OP.getByRole("button",{name:"Change view"})).toBeVisible({timeout:20000});await expect(PP.getByRole("button",{name:"Change view"})).toBeVisible({timeout:20000});
-stage="standalone Page";await choose(PP,"Страница");await expect(PP.getByRole("heading",{name:title})).toBeVisible();const sc=await PP.locator('button:visible').evaluateAll(bs=>bs.map(b=>b.getAttribute("aria-label")||b.innerText));assert.deepEqual(sc,["Change view"]);mark("native Page shell only",{buttons:sc});await snap(PP,"01-page-no-applet");
+stage="standalone Page";await choose(PP,"Page");await expect(PP.getByRole("heading",{name:title})).toBeVisible();const sc=await PP.locator('button:visible').evaluateAll(bs=>bs.map(b=>b.getAttribute("aria-label")||b.innerText));assert.deepEqual(sc,["Change view"]);mark("native Page shell only",{buttons:sc});await snap(PP,"01-page-no-applet");
 const legacy=process.env.DIM0_QA_BASELINE==="1";if(!legacy){await fields(PP,"full","meeting",meeting,1,"10:00");mark("standalone Page shows actual record without any Applet on board")}else{mark("baseline no Applet declared",{rendersStandaloneContent:(await PP.locator("[data-community-page=full] li").count())>0})}
 stage="shared declaration";const jsx="<Widget data={"+JSON.stringify({communityPage:legacy?{blocks}:true})+"}><div /></Widget>";
 await note(applet,"applet","Предпросмотр участника",jsx,320,0);
@@ -80,7 +80,7 @@ async function further({A,B,A2,OP,PP,board,ow,vw,patch,rec}){
   const button=OP.getByRole("button",{name:"Change view"});
   stage="menu open/cancel "+via;const open=async()=>{if(via==="pointer")await button.click();else {await OP.keyboard.press("Alt+Shift+KeyV");await OP.keyboard.press("Enter")}await OP.getByRole("menu").waitFor();await OP.waitForTimeout(140)};
   await open();await OP.keyboard.press("Escape");await expect(ta).toBeFocused({timeout:3000});await expect(ta).toHaveValue(draft);
-  stage="menu choose Page "+via;await open();if(via==="pointer")await OP.getByRole("menuitem",{name:"Страница"}).click();else{await OP.keyboard.press("End");await expect(OP.getByRole("menuitem",{name:"Страница"})).toBeFocused({timeout:1800});await OP.keyboard.press("Enter")}
+  stage="menu choose Page "+via;await open();if(via==="pointer")await OP.getByRole("menuitem",{name:"Page"}).click();else{await OP.keyboard.press("End");await expect(OP.getByRole("menuitem",{name:"Page"})).toBeFocused({timeout:1800});await OP.keyboard.press("Enter")}
   await fields(OP,"full","meeting",meeting,2,"10:30");assert.equal(ow(),0);assert.equal((await rec(meeting)).version,2);
   stage="Page return "+via;if(via==="pointer") await choose(OP,"Board");else{await button.focus();await OP.keyboard.press("Enter");await OP.getByRole("menu").waitFor();await OP.waitForTimeout(140);await OP.keyboard.press("Home");await expect(OP.getByRole("menuitem",{name:"Board",exact:true})).toBeFocused({timeout:1800});await OP.keyboard.press("Enter")}
   await expect(ta).toBeFocused({timeout:3500});await expect(ta).toHaveValue(draft);mark("pointer/keyboard open, cancel and Page roundtrip preserve unsaved draft",{via});
@@ -133,7 +133,7 @@ async function queue({A,B,A2,OP,PP}){
  await Promise.all([OP.goto(url+"?center="+app),PP.goto(url)]);
  await expect(OP.getByRole("button",{name:"Change view"})).toBeVisible({timeout:20000});
  await expect(PP.getByRole("button",{name:"Change view"})).toBeVisible({timeout:20000});
- await choose(PP,"Страница");
+ await choose(PP,"Page");
  const list=(p,m)=>p.locator('[data-community-page="'+m+'"] li[data-entity-id]');
  const order=async(ids)=>{for(const [p,m] of [[PP,"full"],[OP,"preview"]])await expect.poll(()=>list(p,m).evaluateAll(els=>els.map(e=>e.getAttribute("data-entity-id"))),{timeout:17000}).toEqual(ids)};
  const patchQueue=(id,ver,markdown)=>api(A2,"canvas/patch",{board_id:board,entity_id:id,expected_version:ver,request_id:randomUUID(),field_patch:{content_markdown:markdown}});
@@ -178,12 +178,12 @@ async function staleDraft({A,B,A2,OP,PP}){
  await Promise.all([OP.goto(url+"?center="+id),PP.goto(url)]);
  await expect(OP.getByRole("button",{name:"Change view"})).toBeVisible({timeout:20000});
  await expect(PP.getByRole("button",{name:"Change view"})).toBeVisible({timeout:20000});
- await choose(PP,"Страница");
+ await choose(PP,"Page");
  const getRecord=async()=>(await api(A,"canvas?board_id="+board)).entities.find(e=>e.id===id);
  await fields(PP,"full","meeting",id,1,"10:00");
  const editor=await startEditor(OP,await getRecord()),writes=writeCount(OP);
  const draft="Мой локальный черновик: 10:45";await editor.fill(draft);
- await choose(OP,"Страница");await fields(OP,"full","meeting",id,1,"10:00");
+ await choose(OP,"Page");await fields(OP,"full","meeting",id,1,"10:00");
  await api(A2,"canvas/patch",{board_id:board,entity_id:id,expected_version:1,request_id:randomUUID(),field_patch:{content_markdown:scheduled("10:30")}});
  await fields(OP,"full","meeting",id,2,"10:30");
  await fields(PP,"full","meeting",id,2,"10:30");
