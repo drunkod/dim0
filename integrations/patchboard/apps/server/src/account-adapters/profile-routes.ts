@@ -12,7 +12,7 @@ import { normalizedDisplayName, normalizedAccountLocale } from "@patchboard/acco
 import { ProfileConflict, type AccountPreferences, type UpdatePreferences, type UpdatedPreferences } from "./profile-preferences.ts";
 import { GrantOwnerError, GrantDrainPending, listCurrentSubjectGrants }
   from "./grant-admission.ts";
-import { disconnectAfterMcpWritesDrain } from "./grant-write-drain.ts";
+import { disconnectAfterMcpWritesDrain, type CommittedDisconnectPort } from "./grant-write-drain.ts";
 
 type VerifiedSessionUser = Readonly<{ id: string; name: string }>;
 type NameUpdater = (name: string, headers: Headers) => Promise<boolean>;
@@ -45,7 +45,8 @@ export async function privateAccountProfileRequest(
   verifiedUser: VerifiedSessionUser,
   db: DatabaseSync,
   updateName: NameUpdater,
-  preferences: ProfilePreferences
+  preferences: ProfilePreferences,
+  committedDisconnect?: CommittedDisconnectPort
 ): Promise<Response | null> {
   const pathname = new URL(request.url).pathname;
   if (!pathname.startsWith("/patchboard-private/api/account/")) return null;
@@ -91,7 +92,7 @@ export async function privateAccountProfileRequest(
       const receipt=await disconnectAfterMcpWritesDrain(db,verifiedUser.id,{
         grantId:parsed.grant_id,clientId:parsed.client_id,
         expectedVersion:parsed.expected_version,requestId:parsed.request_id
-      });
+      },committedDisconnect ? {committedDisconnect} : undefined);
       return json({grant_id:receipt.id,version:receipt.committedVersion,
         revoked_at_ms:receipt.revokedAtMs});
     } catch(error) {

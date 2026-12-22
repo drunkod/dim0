@@ -102,13 +102,27 @@ export function outstandingMcpWrites(db:DatabaseSync,grantId:string):number{
   return row.n;
 }
 
+/**
+ * Server-only hint for an authenticated host's grant-bound subscriptions.
+ * The committed ledger is authoritative. Replayed receipts can repeat a hint;
+ * deduplicate by exact grant ID + committed version. This is not wire data.
+ */
+export type CommittedDisconnectNotice = Readonly<{
+  grantId:string;committedVersion:number;revokedAtMs:number;
+}>;
+export type CommittedDisconnectPort = Readonly<{
+  notifyCommittedDisconnect(notice:CommittedDisconnectNotice):void|Promise<void>;
+}>;
+
 /** Server-owned, session-bound disconnection. POST 200 is the visible boundary. */
 export async function disconnectAfterMcpWritesDrain(
   db:DatabaseSync,subjectId:string,
   intent:Readonly<{
     grantId:string;clientId:string;expectedVersion:number;requestId:string
   }>,
-  options:Readonly<{maxWaitMs?:number;pollMs?:number}>={}
+  options:Readonly<{
+    maxWaitMs?:number;pollMs?:number;committedDisconnect?:CommittedDisconnectPort
+  }>={}
 ):Promise<GrantRevocation>{
   if(!subjectId || !intent.clientId || !intent.grantId ||
     !Number.isSafeInteger(intent.expectedVersion) || intent.expectedVersion<1 ||
@@ -156,6 +170,18 @@ export async function disconnectAfterMcpWritesDrain(
     expectedVersion:intent.expectedVersion,requestId:intent.requestId
   });
   // The revoke transaction also removes the matching pending intent atomically.
+  // Emit only from its committed receipt, never from pending/timeout or request data.
+  if(options.committedDisconnect){
+    try{
+      const notification=options.committedDisconnect.notifyCommittedDisconnect(Object.freeze({
+        grantId:result.id,committedVersion:result.committedVersion,revokedAtMs:result.revokedAtMs
+      }));
+      void Promise.resolve(notification).catch(()=>undefined);
+    }catch{
+      // A best-effort hint failure must not turn a committed receipt into an error.
+      // A mounted consumer must reconcile from the authoritative ledger.
+    }
+  }
   return result;
 }
 
