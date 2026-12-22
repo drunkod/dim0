@@ -52,17 +52,18 @@ via `../view-data/confirmed-board.ts`. Both surfaces render the same projected b
 
 ## Native authoring on a private board
 
-In Change view → Страница, owner or editor chooses **Настроить страницу**, selects
+In **Change view → Доска → Настройка страницы**, an owner or editor chooses **Настроить страницу**, selects
 existing notes/frames by name, sets displayed fields and moves blocks up or down.
 Saving uses the existing versioned Jazz note API; a newer configuration is never
 silently overwritten. If a configuration does not yet exist the UI writes the
 same composition note described above. Catalogue uses a frame and an optional
 title prefix. Ordinary Applet files and public endpoints are untouched.
 
-**Личный вид** applies only to the full Page in the current browser: reverse
-block order or hide descriptions. It is scoped per account, board and layer;
-no shared records, rights or Applet rendering are changed. This does not sync
-personal settings across devices. The transfer UI below uses a versioned codec that excludes source data.
+The native **Страница** is read-only for owners, editors and viewers. Both bound
+Applet sizes show the shared composition. Page no longer reads or writes the
+browser-local “reverse order” / “hide descriptions” settings. MCP-driven
+personal presentation is a separate work item, not enabled by this change.
+The transfer UI below uses a versioned codec that excludes source data.
 
 ## Schedule and portable templates
 
@@ -99,7 +100,7 @@ collaborative board read API.
 
 ### Editing the existing event without editing metadata
 
-On the private Page, an owner/editor can choose **Изменить событие**, then select
+On the private **Доска → Настройка страницы**, an owner/editor can choose **Изменить событие**, then select
 an existing note by title from the configured frame. Enter local calendar times
 in the displayed IANA zone; for a chronicle choose the phase explicitly and add
 its required actual timestamps. A new nonexistent or ambiguous local date/time

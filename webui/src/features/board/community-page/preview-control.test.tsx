@@ -26,7 +26,7 @@ const preview = row(3, "applet", "Preview", COMMUNITY_PAGE_PREVIEW_SOURCE)
 const action = vi.mocked(ensureCommunityPreview)
 function mount(...records: JazzCanvasRecord[]) {
   const store = createCanvasStore({})
-  useBoardAppStore.setState({ boardId, rootId, boardVisibility: "private", boardRole: "owner", canEdit: true, viewMode: "page" })
+  useBoardAppStore.setState({ boardId, rootId, boardVisibility: "private", boardRole: "owner", canEdit: true, viewMode: "board" })
   const writer = bindConfirmedBoardProjection(store, { boardId, rootId }, () => true)
   const publish = (...entities: JazzCanvasRecord[]) => writer.publish({ board_id: boardId, role: "owner", entities }, "editor")
   const addCanvasPreview = () => store.addNode({ id: asNodeId(preview.id), type: "applet", x: 25, y: 30, w: 240, h: 180, z: 1, angle: 0, groups: [] })
@@ -39,10 +39,10 @@ function mount(...records: JazzCanvasRecord[]) {
   return { publish, addCanvasPreview, ui }
 }
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
-const switched = () => expect(useBoardAppStore.getState().viewMode).toBe("board")
+const centered = () => expect(nav).toHaveBeenCalledOnce()
 afterEach(() => { cleanup(); nav.mockReset(); action.mockReset(); useBoardAppStore.setState(useBoardAppStore.getInitialState()) })
 
-describe("native preview control", () => {
+describe("Board preview control", () => {
   it("only creates on an explicit click, waits for both the confirmed ID and actual canvas node, then centers the same layer", async () => {
     const env = mount(event, config)
     action.mockResolvedValue({ ok: true, id: preview.id, disposition: "created" })
@@ -54,8 +54,7 @@ describe("native preview control", () => {
     act(() => env.publish(event, config, preview))
     expect(nav).not.toHaveBeenCalled()
     act(env.addCanvasPreview)
-    await waitFor(switched)
-    expect(nav).toHaveBeenCalledOnce()
+    await waitFor(centered)
     const [{ to, replace, search }] = nav.mock.calls[0]
     expect(to).toBe("."); expect(replace).toBe(true)
     expect(search({ other: "keep" })).toEqual({ other: "keep", root_id: rootId, center: preview.id })
@@ -69,8 +68,7 @@ describe("native preview control", () => {
     act(env.addCanvasPreview)
     expect(nav).not.toHaveBeenCalled()
     act(() => env.publish(event, config, preview))
-    await waitFor(switched)
-    expect(nav).toHaveBeenCalledOnce()
+    await waitFor(centered)
   })
 
   it("does not mistake removal during the action for a preview still in transit", async () => {
@@ -89,11 +87,10 @@ describe("native preview control", () => {
     act(env.addCanvasPreview)
     action.mockResolvedValue({ ok: true, id: preview.id, disposition: "existing" })
     click("Open preview on board")
-    await waitFor(switched)
-    expect(nav).toHaveBeenCalledOnce()
+    await waitFor(centered)
   })
 
-  it("keeps the editor on Page when the target is removed before the canvas can focus it", async () => {
+  it("keeps the editor on Board when the target is removed before the canvas can focus it", async () => {
     const env = mount(event, config, preview)
     action.mockResolvedValue({ ok: true, id: preview.id, disposition: "existing" })
     await act(async () => click("Open preview on board"))
@@ -101,10 +98,10 @@ describe("native preview control", () => {
     expect(await screen.findByRole("alert")).toBeTruthy()
     act(env.addCanvasPreview)
     expect(nav).not.toHaveBeenCalled()
-    expect(useBoardAppStore.getState().viewMode).toBe("page")
+    expect(useBoardAppStore.getState().viewMode).toBe("board")
   })
 
-  it("does not navigate on a late completion after leaving the Page", async () => {
+  it("does not navigate on a late completion after leaving the Board", async () => {
     const env = mount(event, config, preview)
     let finish!: (value: Awaited<ReturnType<typeof ensureCommunityPreview>>) => void
     action.mockImplementation(() => new Promise(resolve => { finish = resolve }))
@@ -113,6 +110,18 @@ describe("native preview control", () => {
     env.ui.unmount()
     await act(async () => finish({ ok: true, id: preview.id, disposition: "existing" }))
     expect(nav).not.toHaveBeenCalled()
+  })
+
+  it("does not pull an editor back from Page while the confirmed preview is still being delivered", async () => {
+    const env = mount(event, config)
+    action.mockResolvedValue({ ok: true, id: preview.id, disposition: "created" })
+    await act(async () => click("Add preview to board"))
+    act(() => useBoardAppStore.setState({ viewMode: "page" }))
+    act(() => env.publish(event, config, preview))
+    act(env.addCanvasPreview)
+    expect(await screen.findByRole("alert")).toBeTruthy()
+    expect(nav).not.toHaveBeenCalled()
+    expect(useBoardAppStore.getState().viewMode).toBe("page")
   })
 
   it("reports an ambiguous confirmed target without offering to create a duplicate", () => {

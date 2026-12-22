@@ -17,7 +17,7 @@ export function ParticipantPage({ model, density, previewAppletId, setupNeeded =
   if (!model && setupNeeded && !compact && !isPreview) return (
     <div role="status" data-community-page="setup-needed" className="p-4 text-sm text-muted-foreground">
       <p className="font-medium">{t("Page not yet configured")}</p>
-      <p>{t("If the board has no notes, add some from Change view → Board. Then return to Page and select Configure page.")}</p>
+      <p>{t("Change view")} → {t("Board")} → {t("Page settings")} → {t("Configure page")}</p>
     </div>
   )
   if (!model) return (

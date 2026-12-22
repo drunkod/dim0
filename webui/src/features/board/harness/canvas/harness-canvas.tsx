@@ -1,5 +1,6 @@
 import { hasCommunityPageIntent } from "@/features/sharing/community-invite-intent"
 import { communityPageEnabled } from "@/features/board/community-page/feature"
+import { CommunityBoardAuthoring } from "@/features/board/community-page/community-board-authoring"
 import { CommunityPageSurface } from "@/features/board/community-page/community-page-surface"
 import { readConfirmedBoardProjection, readConfirmedRecordVersion } from "../../view-data/confirmed-board"
 import { HarnessChangeView } from "../chrome/toolbar"
@@ -842,6 +843,7 @@ function HarnessCanvasInner({
       {canCollab && (jazzMode ? <JazzCollabStatus /> : <HarnessCollabStatus />)}
       {canCollab && jazzMode && <NativeBoardDataControl />}
       {jazzMode && ready && scopeBoard && !presenting && <JazzOfflineDownloadControl key={scopeBoard} boardId={scopeBoard} />}
+      {isBoard && ready && allowCommunityPage && canEdit && !presenting && <CommunityBoardAuthoring />}
       {canCollab && <ShareButton jazz={jazzMode} />}
     </>
   )

@@ -2,7 +2,6 @@ import type { CanvasStore, NodeId } from "@canvas-harness/core"
 import { useNavigate } from "@tanstack/react-router"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useCopy } from "@/i18n"
-import { usePageViewTransition } from "../harness/canvas/page-view-transition"
 import { useBoardAppStore } from "../harness/store/board-app-store"
 import { centerNoteSearch } from "../utils/center-note"
 import { readConfirmedBoardProjection, type ConfirmedBoardProjection } from "../view-data/confirmed-board"
@@ -11,13 +10,12 @@ import { resolveCommunityPreviewTarget } from "./preview-target"
 
 type Waiting = { id: string; expires: number }
 
-/** Organizer-only Page control. No document mutation on mount or on projection changes. */
-export function CommunityPreviewControl({ store, snapshot }: {
-  store: CanvasStore; snapshot: ConfirmedBoardProjection
+/** Organizer-only Board control. No document mutation on mount or on projection changes. */
+export function CommunityPreviewControl({ store, snapshot, onFocusPreview }: {
+  store: CanvasStore; snapshot: ConfirmedBoardProjection; onFocusPreview?: () => void
 }) {
   const { t } = useCopy()
   const navigate = useNavigate()
-  const transition = usePageViewTransition()
   const target = useMemo(() => resolveCommunityPreviewTarget(snapshot), [snapshot])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -62,7 +60,7 @@ export function CommunityPreviewControl({ store, snapshot }: {
       if (done) return
       const app = useBoardAppStore.getState()
       const current = readConfirmedBoardProjection(store)
-      if (!current || current.publicRead || app.viewMode !== "page" || !app.canEdit ||
+      if (!current || current.publicRead || app.viewMode !== "board" || !app.canEdit ||
           app.boardVisibility !== "private" || (app.boardRole !== "owner" && app.boardRole !== "member") ||
           current.accountId !== snapshot.accountId || current.boardId !== snapshot.boardId ||
           current.rootId !== snapshot.rootId || app.boardId !== snapshot.boardId ||
@@ -77,19 +75,21 @@ export function CommunityPreviewControl({ store, snapshot }: {
       if (live.id !== waiting.id) return fail()
       observedId.current = waiting.id
       if (!store.getNode(live.id as NodeId)) return
-      // The ordinary ?center handler drops missing IDs. Switch only after BOTH the
+      // The ordinary ?center handler drops missing IDs. Center only after BOTH the
       // confirmed read and canvas node exist; never insert a synthetic local copy.
       done = true
-      transition?.selectView("board")
-      app.setViewMode("board")
+      locked.current = false
+      setBusy(false)
+      setWaiting(null)
       void navigate({ to: ".", replace: true, search: centerNoteSearch(snapshot.rootId, live.id) })
+      onFocusPreview?.()
     }
     // A short-lived LOCAL canvas listener, not a second Jazz/network subscription.
     const off = store.subscribe("change", check)
     const timeout = setTimeout(fail, Math.max(0, waiting.expires - Date.now()))
     check()
     return () => { done = true; clearTimeout(timeout); off() }
-  }, [waiting, target, snapshot, store, navigate, transition])
+  }, [waiting, target, snapshot, store, navigate, onFocusPreview])
 
   if (target.status === "unavailable") return null
   if (target.status === "invalid" || target.status === "ambiguous") return <p role="status" className="text-sm text-muted-foreground">
