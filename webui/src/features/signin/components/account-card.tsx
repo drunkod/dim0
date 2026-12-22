@@ -1,9 +1,11 @@
+import { useCopy } from "@/i18n"
 import type { ReactNode } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 
 
 /** Shared Dim0 account surface for each configured authentication method. */
 export function AccountCard({ mode, children, invitation }: { mode: "signin" | "signup" | "invite"; invitation?: boolean; children: ReactNode }) {
+  const { t } = useCopy()
   return (
     <div className="w-full max-w-md mx-auto">
       <Card className="bg-card text-card-foreground border border-border shadow-xl">
@@ -15,7 +17,7 @@ export function AccountCard({ mode, children, invitation }: { mode: "signin" | "
             </> : "Create your account"}
           </CardTitle>
           <CardDescription className="text-muted-foreground">
-            {invitation ? (mode === "signin" ? "Sign in, then review and accept the invitation." : "Create your account, then review and accept the invitation.") : mode === "signin" ? "Sign in to continue to your workspace" : "Start organizing your chats and boards"}
+            {invitation ? (mode === "signin" ? t("Sign in, then review and accept the invitation.") : t("Create your account, then review and accept the invitation.")) : mode === "signin" ? "Sign in to continue to your workspace" : "Start organizing your chats and boards"}
           </CardDescription>
         </CardHeader>}
         <CardContent className={mode === "invite" ? "pt-6" : undefined}>{children}</CardContent>
