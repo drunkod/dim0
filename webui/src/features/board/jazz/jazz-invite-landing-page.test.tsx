@@ -1,0 +1,38 @@
+import { cleanup, render, screen } from "@testing-library/react"
+import { afterEach, expect, test, vi } from "vitest"
+import { JazzInviteLandingPage } from "./jazz-invite-landing-page"
+import { currentJazzIdentity, redeemPendingJazzInvitation } from "./jazz-auth-client"
+const boardId = "11111111-2222-4333-8444-555555555555"
+vi.mock("@tanstack/react-router", () => ({
+  useParams: () => ({ id: boardId }),
+  useLocation: ({ select }: { select: (v: { href: string }) => string }) => select({ href: window.location.href }),
+}))
+vi.mock("./jazz-auth-client", () => ({
+  currentJazzIdentity: vi.fn(),
+  redeemPendingJazzInvitation: vi.fn(),
+  savePendingJazzInvitation: vi.fn(),
+  clearPendingJazzInvitation: vi.fn(),
+}))
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); history.replaceState(null, "", "/") })
+function visit() {
+  history.replaceState(null, "", "/jazz-invite/" + boardId + "?community=page#invite=" + "x".repeat(43))
+  render(<JazzInviteLandingPage />)
+}
+test("a signed-out invite is generic and performs no preview or join", async () => {
+  vi.mocked(currentJazzIdentity).mockResolvedValue(null)
+  const fetcher = vi.fn()
+  vi.stubGlobal("fetch", fetcher)
+  visit()
+  expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy()
+  expect(fetcher).not.toHaveBeenCalled()
+  expect(redeemPendingJazzInvitation).not.toHaveBeenCalled()
+})
+test("a signed-in invite shows an explicit acceptance without joining on load", async () => {
+  vi.mocked(currentJazzIdentity).mockResolvedValue({ accountId: "test-account" } as NonNullable<Awaited<ReturnType<typeof currentJazzIdentity>>>)
+  const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ role: "viewer" })))
+  vi.stubGlobal("fetch", fetcher)
+  visit()
+  expect(await screen.findByRole("button", { name: "Accept invitation" })).toBeTruthy()
+  expect(fetcher).toHaveBeenCalledExactlyOnceWith("/patchboard-private/api/invites/preview", expect.any(Object))
+  expect(redeemPendingJazzInvitation).not.toHaveBeenCalled()
+})

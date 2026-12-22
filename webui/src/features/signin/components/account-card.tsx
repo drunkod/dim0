@@ -3,11 +3,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 
 
 /** Shared Dim0 account surface for each configured authentication method. */
-export function AccountCard({ mode, children }: { mode: "signin" | "signup"; children: ReactNode }) {
+export function AccountCard({ mode, children, invitation }: { mode: "signin" | "signup" | "invite"; invitation?: boolean; children: ReactNode }) {
   return (
     <div className="w-full max-w-md mx-auto">
       <Card className="bg-card text-card-foreground border border-border shadow-xl">
-        <CardHeader className="text-center">
+        {mode !== "invite" && <CardHeader className="text-center">
           <CardTitle className={mode === "signin" ? "text-2xl flex flex-col items-center justify-center gap-2" : "text-2xl"}>
             {mode === "signin" ? <>
               <img src="/dim0.svg" alt="Dim0 Logo" className="h-12 w-12 aspect-square object-contain" />
@@ -15,10 +15,10 @@ export function AccountCard({ mode, children }: { mode: "signin" | "signup"; chi
             </> : "Create your account"}
           </CardTitle>
           <CardDescription className="text-muted-foreground">
-            {mode === "signin" ? "Sign in to continue to your workspace" : "Start organizing your chats and boards"}
+            {invitation ? (mode === "signin" ? "Sign in, then review and accept the invitation." : "Create your account, then review and accept the invitation.") : mode === "signin" ? "Sign in to continue to your workspace" : "Start organizing your chats and boards"}
           </CardDescription>
-        </CardHeader>
-        <CardContent>{children}</CardContent>
+        </CardHeader>}
+        <CardContent className={mode === "invite" ? "pt-6" : undefined}>{children}</CardContent>
       </Card>
     </div>
   )

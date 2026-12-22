@@ -1,3 +1,4 @@
+import { readPendingJazzInvitation } from "@/features/board/jazz/jazz-auth-client"
 import * as React from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
@@ -19,7 +20,7 @@ import { isTauri } from "@/platform"
 
 /** Renders the sign-in screen and routes successful authentication into the app. */
 export function SigninPage() {
-  if (import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1") return <AccountCard mode="signin"><PasskeyForm mode="signin" /></AccountCard>
+  if (import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1") return <AccountCard invitation={!!readPendingJazzInvitation()} mode="signin"><PasskeyForm mode="signin" /></AccountCard>
   return <LegacySigninPage />
 }
 

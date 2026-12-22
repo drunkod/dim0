@@ -15,6 +15,7 @@ function enterWorkspace() {
     // Original Dim0 returned to the landing after sign-in. Keep the opaque
     // secret in this tab's fragment; only the landing's Accept can join.
     const target=new URL("/jazz-invite/"+pending.boardId,location.origin)
+    if (pending.community === "page") target.searchParams.set("community", "page")
     target.hash="invite="+encodeURIComponent(pending.token)
     location.replace(target.href)
     return
@@ -112,7 +113,6 @@ function PasskeyCard({ signup }: { signup: boolean }) {
   return (
     <div className="space-y-4">
       {new URLSearchParams(location.search).has("client_id") && <p className="text-sm">Sign in to continue connecting ChatGPT.</p>}
-      {readPendingJazzInvitation() && <p className="text-sm">Sign in to join the shared board.</p>}
       {error && <p role="alert" className="text-sm text-destructive">
         {error === "account" ? t("Unable to check account.") : t("Passkey authentication failed. Retry.")}
       </p>}

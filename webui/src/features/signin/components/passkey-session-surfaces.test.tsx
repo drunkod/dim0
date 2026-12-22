@@ -152,11 +152,11 @@ test("translated manual check opens only the original shared view after one 500"
 })
 
 test.each([
-  ["signup", "/chats", true, "/jazz-invite/" + ref.boardId + "#invite=" + bearer],
+  ["signup", "/chats", true, "/jazz-invite/" + ref.boardId + "?community=page#invite=" + bearer],
   ["signin", "/chats/42?from=link#message", false, "/chats/42?from=link#message"],
   ["signin", "//outside.invalid/boards/42", false, "/boards"],
 ] as const)("one ceremony for %s with next=%s; invitation stays review-only", async (mode, next, invite, target) => {
-  if (invite) savePendingJazzInvitation(ref.boardId, bearer)
+  if (invite) savePendingJazzInvitation(ref.boardId, bearer, "page")
   await verify(mode, 500, "?next=" + encodeURIComponent(next))
   me.mockResolvedValueOnce(identity())
   await act(async () => doubleCheck())

@@ -226,17 +226,17 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const inviteCode = /^[\w-]{43}$/
 const pendingKey = "dim0:jazz:pendingInvite"
 
-export function savePendingJazzInvitation(boardId: string, code: string) {
+export function savePendingJazzInvitation(boardId: string, code: string, community?: "page") {
   if (!uuid.test(boardId) || !inviteCode.test(code)) throw new Error("Invalid invitation")
-  sessionStorage.setItem(pendingKey, JSON.stringify({ boardId, token: code }))
+  sessionStorage.setItem(pendingKey, JSON.stringify({ boardId, token: code, ...(community === "page" ? { community } : {}) }))
 }
 
-export function readPendingJazzInvitation(): { boardId: string; token: string } | null {
+export function readPendingJazzInvitation(): { boardId: string; token: string; community?: "page" } | null {
   try {
     const input = sessionStorage.getItem(pendingKey)
-    const data = input ? JSON.parse(input) as { boardId?: string; token?: string } : null
+    const data = input ? JSON.parse(input) as { boardId?: string; token?: string; community?: unknown } : null
     if (data && typeof data.boardId === "string" && uuid.test(data.boardId) &&
-        typeof data.token === "string" && inviteCode.test(data.token)) return data as { boardId: string; token: string }
+        typeof data.token === "string" && inviteCode.test(data.token)) return { boardId: data.boardId, token: data.token, ...(data.community === "page" ? { community: "page" as const } : {}) }
   } catch { /* No storage available or stale object. */ }
   return null
 }
