@@ -1,3 +1,4 @@
+import {retirePageLifetimes, type PageLifetimeRetirementStore} from "./page-lifetime-retirement.ts";
 import { z } from "zod";
 import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
@@ -34,7 +35,7 @@ const isSheet = (entity: ReturnType<typeof projectCanvasEntity>) => isCanvasShee
 /** Delete one precisely approved Sheet subtree and its incident connectors atomically. */
 export async function deleteSheetSubtree(
   db: Db, boardId: string, actorId: string, input: ParsedInput,
-  options: { beforeWriteSubmit?: () => void } = {},
+  options: { beforeWriteSubmit?: () => void; pageLifetimes?: PageLifetimeRetirementStore } = {},
 ) {
   const parsed = deleteSheetSubtreeInput.safeParse(input);
   if (!parsed.success) throw new CanvasInvalid("Invalid Sheet subtree deletion request");
@@ -141,6 +142,10 @@ export async function deleteSheetSubtree(
       options.beforeWriteSubmit?.();
       const retained = await recordNoteRevision(tx, entity, actorId, true);
       options.beforeWriteSubmit?.();
+      if (options.pageLifetimes && entity.kind === "node") {
+        await retirePageLifetimes(tx, options.pageLifetimes, {kind:"config", boardId, configEntityId:id});
+        options.beforeWriteSubmit?.();
+      }
       const version = entity.version + 1;
       if (retained) tx.update(app.canvasEntities, id, { deleted: true, version, updatedBy: actorId });
       else tx.delete(app.canvasEntities, id);

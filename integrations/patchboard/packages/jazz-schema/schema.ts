@@ -145,6 +145,21 @@ export const schema = s.defineSchema({
     sourceHash:s.string(),targetHash:s.string(),targetVersion:s.int(),targetWriter:s.uuid(),
     revisionIds:s.json(),provenance:s.json(),state:s.enum("applied","rolled_back"),
   }).indexOnly(["boardId","entityId"]),
+  // Server-only generation of the canonical personal Page configuration. Plain IDs
+  // intentionally keep this ledger independent of the live config entity's lifetime.
+  pageConfigLifetimes: s.table({
+    boardId: s.uuid(), configEntityId: s.uuid(), lifetimeId: s.uuid(), active: s.boolean(),
+  }).indexOnly(["boardId", "configEntityId"]),
+  // Private v2 payloads are bound to an explicit lifetime; never infer one for older rows.
+  pagePersonalSettings: s.table({
+    accountId: s.uuid(), boardId: s.uuid(), pageId: s.string(), membershipEpoch: s.uuid(),
+    lifetimeId: s.uuid(), version: s.int(), hideOptionalDescription: s.boolean(),
+    meetingPlace: s.enum("normal", "first"),
+  }).indexOnly(["accountId", "boardId", "pageId"]),
+  pagePersonalReceipts: s.table({
+    accountId: s.uuid(), boardId: s.uuid(), pageId: s.string(), membershipEpoch: s.uuid(),
+    lifetimeId: s.uuid(), requestId: s.string(), version: s.int(), changed: s.boolean(), fingerprint: s.string(),
+  }).indexOnly(["accountId", "boardId", "pageId", "requestId"]),
   canvasNoteRevisionHeads:s.table({
     boardId:s.uuid(),entityId:s.uuid(),lastVersion:s.int(),nextSequence:s.int(),deleted:s.boolean(),
   }).indexOnly(["boardId","entityId"]),
@@ -484,6 +499,9 @@ export const permissions = definePermissions({
   boardAdoptionReceipts: { read: false, insert: false, update: false, delete: false },
   boardDeletionReceipts: { read: false, insert: false, update: false, delete: false },
   historicalNoteRevisionImports: { read: false, insert: false, update: false, delete: false },
+  pageConfigLifetimes: { read: false, insert: false, update: false, delete: false },
+  pagePersonalSettings: { read: false, insert: false, update: false, delete: false },
+  pagePersonalReceipts: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisionHeads: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisions: { read: false, insert: false, update: false, delete: false },
   canvasNoteRestoreReceipts: { read: false, insert: false, update: false, delete: false },

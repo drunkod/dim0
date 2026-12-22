@@ -1,3 +1,4 @@
+import {retirePageLifetimes, type PageLifetimeRetirementStore} from "./page-lifetime-retirement.ts";
 import {assertNewNodeWithinQuota} from "./jazz-document-quota.ts";
 import {jazzQuotaNodeType} from "../../../packages/jazz-schema/document-plan-limit.ts";
 import type { Db, JsonValue } from "jazz-tools";
@@ -527,6 +528,7 @@ export async function updateCanvasEntity(
 export async function deleteCanvasEntity(
   db: Db,
   input: { boardId: string; actorId: string; id: string; expectedVersion: number; incidentLink?:z.infer<typeof linkedDeletionTarget>;incidentLinks?:z.infer<typeof linkedDeletionTargets>;beforeWriteSubmit?:()=>void },
+  lifetimes?: PageLifetimeRetirementStore,
 ): Promise<{ id: string; deleted: true }> {
   if((input.incidentLink&&input.incidentLinks)||
     (input.incidentLink&&!linkedDeletionTarget.safeParse(input.incidentLink).success)||
@@ -577,6 +579,11 @@ export async function deleteCanvasEntity(
     const retained=await recordNoteRevision(tx, projectCanvasEntity(entity), input.actorId, true,undefined,linked,isCanvasFolder(entity.kind,projectCanvasEntity(entity).payload));
     input.beforeWriteSubmit?.();
     if(retainedLinks.length&&!retained)throw new CanvasConflict();
+    // Independent of whether note history retained this entity.
+    if (lifetimes && entity.kind === "node") {
+      await retirePageLifetimes(tx, lifetimes, {kind:"config", boardId:entity.boardId, configEntityId:entity.id});
+      input.beforeWriteSubmit?.();
+    }
     for(const link of retainedLinks)
       tx.update(app.canvasEntities,jazzCanvasStorageId(link.id),{deleted:true,version:link.version+1,updatedBy:input.actorId});
     if(retained)tx.update(app.canvasEntities,jazzCanvasStorageId(input.id),{deleted:true,version:entity.version+1,updatedBy:input.actorId});

@@ -7,6 +7,7 @@ import { privateAuthConfig } from "./config.ts";
 import {qaHttpsCatalogProfile} from "../qa-https-catalog-profile.ts";
 import {app} from "@patchboard/jazz-schema";
 import { EnrollmentLimitReached, newRegistrationIntent } from "./enrollment.ts";
+import { requestsPersonalPage } from "./page-oauth-issuance.ts";
 import { oauthConsentPage } from "./oauth-ui.ts";
 import { createPendingGrant, discardGrant, grantBoardForConsent, withConsentGrant } from "./grants.ts";
 import {stripeTestWebhookRequest} from "../stripe-test-webhook.ts";
@@ -96,6 +97,10 @@ export function handlePrivateAuth(
             method: "POST", headers: request.headers,
             body: JSON.stringify(providerBody),
           }));
+        } else if (requestsPersonalPage(input)) {
+          // A legacy Board picker cannot consent to a private Page. Keep Page
+          // issuance unmounted until the canonical resolver AND exact provider gate exist.
+          response = Response.json({ error: "invalid_scope" }, { status: 400, headers: { "cache-control": "no-store" } });
         } else {
         const requested = typeof input.oauth_query === "string"
           ? new URLSearchParams(input.oauth_query) : new URLSearchParams();

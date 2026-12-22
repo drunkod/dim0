@@ -1,3 +1,4 @@
+import {retirePageLifetimes, type PageLifetimeRetirementStore} from "./page-lifetime-retirement.ts";
 import {retireHistoricalImports} from "./historical-note-revision-retention.ts";
 import { PersistedWriteRejectedError, WriteWaitTimeoutError, type Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
@@ -13,7 +14,7 @@ const requestIdPattern = /^[A-Za-z0-9_-]{1,128}$/;
 /** Delete a board for its owner and persist an immutable board-ID tombstone.
  * Board scoped live rows are removed atomically; native revision and operation receipts remain private history.
  */
-export async function deletePrivateBoard(db: Db, input: BoardDeletionInput, attempt=0): Promise<BoardDeletionResult> {
+export async function deletePrivateBoard(db: Db, input: BoardDeletionInput, attempt=0, lifetimes?: PageLifetimeRetirementStore): Promise<BoardDeletionResult> {
   if (!uuid.test(input.boardId) || !uuid.test(input.actorId) || !requestIdPattern.test(input.requestId))
     throw new CanvasInvalid("Invalid board deletion request");
 
@@ -66,6 +67,7 @@ export async function deletePrivateBoard(db: Db, input: BoardDeletionInput, atte
     await retireHistoricalImports(tx,{boardId:input.boardId},"deleted");
     // Immutable native receipts/revisions are retained, server-only. Board ID is
     // permanently reserved by the deletion receipt below.
+    if (lifetimes) await retirePageLifetimes(tx, lifetimes, {kind:"board", boardId:board.id});
     tx.delete(app.boards, input.boardId);
     tx.insert(app.boardDeletionReceipts, {
       boardId: input.boardId, actorId: input.actorId, requestId: input.requestId, timestamp: Date.now(),
@@ -77,7 +79,7 @@ export async function deletePrivateBoard(db: Db, input: BoardDeletionInput, atte
   catch (error) {
     if (error instanceof WriteWaitTimeoutError) throw new CanvasPatchCommitUnknown(input.requestId, input.boardId);
     if (error instanceof PersistedWriteRejectedError && ["serialization_conflict", "transaction_conflict"].includes(error.code) && attempt<2)
-      return deletePrivateBoard(db, input,attempt+1);
+      return deletePrivateBoard(db, input,attempt+1,lifetimes);
     throw error;
   }
   return write.value.result;

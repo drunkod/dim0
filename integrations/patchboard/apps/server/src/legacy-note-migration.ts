@@ -1,3 +1,4 @@
+import {retirePageLifetimes, type PageLifetimeRetirementStore} from "./page-lifetime-retirement.ts";
 /** Operator-only copy of legacy notes into the canonical canvas.
  * Compatibility source rows and request receipts are never edited.
  * Both apply and rollback require an exact current plan hash.
@@ -146,7 +147,7 @@ async function collect(tx:Reader,boardId:string,actorId:string,rollback:boolean)
   const planHash=hash({format:1,boardId,actorId,rollback,entries,sourceCount:shapes.length,canvasCount:canvas.length});
   return {entries,planHash,sourceCount:shapes.length,canvasCount:canvas.length,sources};
 }
-export async function migrateLegacyCanvasNotes(db:Db,input:{mode:Mode;boardId:string;actorId:string;expectedPlanHash?:string}){
+export async function migrateLegacyCanvasNotes(db:Db,input:{mode:Mode;boardId:string;actorId:string;expectedPlanHash?:string},lifetimes?:PageLifetimeRetirementStore){
   const {mode,boardId,actorId}=input;
   const rollback=mode==="rollback"||mode==="rollback-plan";
   const execute=mode==="apply"||mode==="rollback";
@@ -172,6 +173,7 @@ export async function migrateLegacyCanvasNotes(db:Db,input:{mode:Mode;boardId:st
             migratedBy:actorId,migratedAt,state:"imported"},{id:entry.sourceId});
           created++;
         }else if(rollback&&entry.status==="rollback"){
+          if (lifetimes) await retirePageLifetimes(t, lifetimes, {kind:"config", boardId, configEntityId:entry.canvasId!});
           t.delete(app.canvasEntities,entry.canvasId!);
           t.update(app.legacyCanvasNoteMigrations,entry.sourceId,{state:"rolled_back",rolledBackBy:actorId});
           removed++;
