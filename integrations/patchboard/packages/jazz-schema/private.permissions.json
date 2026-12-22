@@ -278,6 +278,24 @@
       "update": "false",
       "delete": "false"
     },
+    "pageConfigLifetimes": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "pagePersonalReceipts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "pagePersonalSettings": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "portableAnalyzerArtifacts": {
       "read": "false",
       "insert": "false",
