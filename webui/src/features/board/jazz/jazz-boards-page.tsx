@@ -158,6 +158,7 @@ export function JazzBoardsPage() {
     // page validates the token and role; only the user-selected Accept calls
     // /api/join. Do NOT do it on page load or after passkey sign-in.
     const destination = new URL("/jazz-invite/" + current.boardId, location.origin)
+    if (current.community === "page") destination.searchParams.set("community", "page")
     destination.hash = "invite=" + encodeURIComponent(current.token)
     location.assign(destination.href)
   }

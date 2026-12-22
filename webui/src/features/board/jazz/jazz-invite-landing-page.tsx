@@ -1,3 +1,4 @@
+import { boardHrefAfterJoin, hasCommunityPageIntent } from "@/features/sharing/community-invite-intent"
 import { useEffect, useState } from "react"
 import { useLocation, useParams } from "@tanstack/react-router"
 import { AccountCard } from "@/features/signin/components/account-card"
@@ -63,18 +64,18 @@ function JazzInviteVisit({ boardId }: { boardId: string }) {
 
   const signIn = () => {
     // Preserve the secret in this tab, not in the server request URL or referrer.
-    const choices = new URLSearchParams(location.search).getAll("community")
-    savePendingJazzInvitation(boardId, token, choices.length === 1 && choices[0] === "page" ? "page" : undefined)
+    savePendingJazzInvitation(boardId, token, hasCommunityPageIntent(new URLSearchParams(location.search)) ? "page" : undefined)
     window.location.assign("/signin")
   }
 
   const accept = async () => {
+    const intent = new URLSearchParams(location.search)
     setStatus("joining")
     setError("")
     try {
       savePendingJazzInvitation(boardId, token)
       const result = await redeemPendingJazzInvitation()
-      if (result.status === "joined") window.location.replace("/boards/" + result.boardId)
+      if (result.status === "joined") window.location.replace(boardHrefAfterJoin(result.boardId, intent))
       else if (result.status === "invalid" || result.status === "retryable") {
         setError(result.message)
         setRetryJoin(result.status === "retryable")
