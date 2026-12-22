@@ -13,6 +13,7 @@ import {deletionFenced} from "./account-adapters/account-deletion-fence.ts";
 import { handlePrivateAuth } from "./private-auth/http.ts";
 import {configuredLocalMcpActivity} from "./external-mcp-activity.ts";
 import { handlePrivateMcp } from "./private-mcp.ts";
+import { createPrivateDemoPersonalPageEntry } from "./community-view/private-demo-page-entry.ts";
 import privatePermissions from "@patchboard/jazz-schema/private.permissions.json" with { type: "json" };
 
 const httpsCatalog = qaHttpsCatalogProfile();
@@ -26,6 +27,12 @@ if (jazzDataPath === config.databasePath || jazzDataPath.includes("/patchboard-n
 // Own the lifetime of application read streams; Jazz drains its own sockets.
 const readStreams = new AbortController();
 setMaxListeners(0, readStreams.signal);
+// No verified Page grant/proxy authority is supplied at this entry today.
+const personalPageEntry = createPrivateDemoPersonalPageEntry({
+  publicOrigin: config.origin,
+  shutdown: readStreams.signal,
+  enabled: false,
+});
 const server = await startBoardServer({
   port: config.port,
   staticDir,
@@ -61,7 +68,8 @@ const server = await startBoardServer({
         response.writeHead(503,{"cache-control":"no-store"});response.end();return true;
       }
     }
-    return handlePrivateCanvasStream(request, response, db, (subject) => server.jazz.createAccountFor(subject), readStreams.signal) ||
+    return personalPageEntry?.(request, response) ||
+    handlePrivateCanvasStream(request, response, db, (subject) => server.jazz.createAccountFor(subject), readStreams.signal) ||
     handlePrivateAuth(request, response, db, (subject) => server.jazz.createAccountFor(subject),
       (received) => privateBoardRequest(received, db,
         (subject) => server.jazz.createAccountFor(subject),activity),
