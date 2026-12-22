@@ -1,4 +1,5 @@
 import { useRef, useState } from "react"
+import { useCopy } from "@/i18n"
 import { bindTemplate, exportTemplate } from "./portable-template"
 
 type Choice = Readonly<{ id: string; title: string; kind: "note" | "frame" }>
@@ -28,16 +29,15 @@ function inspect(input: string): { doc: unknown; slots: Slot[] } | null {
   return slots.length && bindTemplate(doc, probe) ? { doc, slots } : null
 }
 
-export function CommunityTemplateTransfer({ config, choices, onApply, t = (_, fallback) => fallback }: {
+export function CommunityTemplateTransfer({ config, choices, onApply }: {
   config: unknown
   choices: readonly Choice[]
   onApply: (config: unknown) => void
-  t?: (key: string, fallback: string) => string
 }) {
   const exported = exportTemplate(config)
   const json = exported ? JSON.stringify(exported, null, 2) : ""
   const [panel, setPanel] = useState<"export" | "import" | null>(null)
-  const label = (key: string, fallback: string) => t("community.template." + key, fallback)
+  const { t } = useCopy()
   const fileRequest = useRef(0)
   const [input, setInput] = useState("")
   const [checked, setChecked] = useState<ReturnType<typeof inspect>>(null)
@@ -53,43 +53,43 @@ export function CommunityTemplateTransfer({ config, choices, onApply, t = (_, fa
     const next = inspect(value)
     setChecked(next)
     setBindings({})
-    setStatus(next ? label("choose", "Выберите соответствия на этой доске.") :
-      value.length > MAX_JSON ? label("tooLong", "Шаблон слишком длинный (максимум 8192 символа).") :
-        label("invalid", "Шаблон не распознан: проверьте формат и версию."))
+    setStatus(next ? t("Choose matches on this board.") :
+      value.length > MAX_JSON ? t("Template is too long (8,192 characters maximum).") :
+        t("Template not recognized: check the format and version."))
   }
-  return <section aria-label={label("title", "Перенос шаблона")} className="space-y-2 border-t pt-2">
+  return <section aria-label={t("Transfer template")} className="space-y-2 border-t pt-2">
     <div className="flex flex-wrap gap-2">
       <button type="button" className="rounded border px-2 py-1" disabled={!exported} onClick={async () => {
         try {
           await navigator.clipboard.writeText(json)
-          setStatus(label("copied", "Шаблон скопирован без данных доски."))
+          setStatus(t("Template copied without board data."))
         } catch {
           setPanel("export")
-          setStatus(label("copyFailed", "Копирование недоступно. Выделите текст шаблона и скопируйте вручную."))
+          setStatus(t("Could not copy. Select and copy the template text manually."))
         }
-      }}>{label("copy", "Копировать шаблон")}</button>
+      }}>{t("Copy template")}</button>
       {exported && <a className="rounded border px-2 py-1" download="dim0-view-template.json"
         href={"data:application/json;charset=utf-8," + encodeURIComponent(json)}>
-        {label("download", "Скачать шаблон")}
+        {t("Download template")}
       </a>}
       <button type="button" className="rounded border px-2 py-1" aria-expanded={panel === "import"} onClick={() => {
         fileRequest.current += 1
         setPanel(panel === "import" ? null : "import")
         setStatus("")
-      }}>{label("import", "Импортировать шаблон")}</button>
+      }}>{t("Import template")}</button>
       {exported && <button type="button" className="rounded border px-2 py-1" aria-expanded={panel === "export"} onClick={() => {
         fileRequest.current += 1
         setPanel(panel === "export" ? null : "export")
         setStatus("")
-      }}>{label("json", "Показать JSON")}</button>}
+      }}>{t("Show JSON")}</button>}
     </div>
     {panel === "export" && exported && <label className="block">
-      {label("exportLabel", "JSON для экспорта")}
+      {t("JSON to export")}
       <textarea className="block w-full rounded border p-2" rows={4} readOnly value={json} />
     </label>}
     {panel === "import" && <div className="space-y-2">
     <label className="block">
-      {label("file", "Выбрать файл шаблона")}
+      {t("Choose template file")}
       <input type="file" accept=".json,application/json" className="block w-full" onChange={async event => {
         const file = event.currentTarget.files?.[0]
         if (!file) return
@@ -100,7 +100,7 @@ export function CommunityTemplateTransfer({ config, choices, onApply, t = (_, fa
         setInput("")
         setStatus("")
         if (file.size > MAX_JSON * 4) {
-          setStatus(label("tooLong", "Шаблон слишком длинный (максимум 8192 символа)."))
+          setStatus(t("Template is too long (8,192 characters maximum)."))
           return
         }
         try {
@@ -109,14 +109,14 @@ export function CommunityTemplateTransfer({ config, choices, onApply, t = (_, fa
           if (value.length <= MAX_JSON) setInput(value)
           validate(value)
         } catch {
-          if (fileRequest.current === request) setStatus(label("fileFailed", "Не удалось прочитать файл шаблона."))
+          if (fileRequest.current === request) setStatus(t("Could not read the template file."))
         }
       }} />
     </label>
     <details>
-      <summary className="cursor-pointer">{label("paste", "Вставить JSON вручную")}</summary>
+      <summary className="cursor-pointer">{t("Paste JSON manually")}</summary>
     <label className="block">
-      {label("importLabel", "JSON шаблона для импорта")}
+      {t("Template JSON to import")}
       <textarea className="block w-full rounded border p-2" rows={4} value={input} onChange={event => {
         fileRequest.current += 1
         setInput(event.currentTarget.value)
@@ -125,31 +125,31 @@ export function CommunityTemplateTransfer({ config, choices, onApply, t = (_, fa
         setStatus("")
       }} />
     </label>
-    <button type="button" className="rounded border px-3 py-1" disabled={!input.trim()} onClick={() => validate(input)}>{label("check", "Проверить шаблон")}</button>
+    <button type="button" className="rounded border px-3 py-1" disabled={!input.trim()} onClick={() => validate(input)}>{t("Check template")}</button>
     </details>
     {checked && <fieldset className="space-y-2">
-      <legend>{label("bindings", "Соответствия на этой доске")}</legend>
+      <legend>{t("Matches on this board")}</legend>
       {checked.slots.map(slot => <label key={slot.id} className="block">
-        {slot.kind === "frame" ? label("frame", "Рамка") : label("note", "Запись") + " " + slot.id.slice(5)}
+        {slot.kind === "frame" ? t("Frame") : t("Record") + " " + slot.id.slice(5)}
         <select className="ml-2 rounded border p-1" value={bound[slot.id] ?? ""} onChange={event => {
           const value = event.currentTarget.value
           setBindings(previous => ({ ...previous, [slot.id]: value }))
         }}>
-          <option value="">{label("unbound", "Не выбрано")}</option>
+          <option value="">{t("Not selected")}</option>
           {choices.filter(choice => choice.kind === slot.kind).map(choice =>
-            <option key={choice.id} value={choice.id}>{choice.title || label("untitled", "Без названия")}</option>)}
+            <option key={choice.id} value={choice.id}>{choice.title || t("Untitled")}</option>)}
         </select>
       </label>)}
-      <p>{label("progress", "Выбрано {selected} из {total}. Доска не изменится, пока вы не сохраните основную форму.").replace("{selected}", String(Object.keys(bound).length)).replace("{total}", String(checked.slots.length))}</p>
+      <p>{t("Selected {{selected}} of {{total}}. The board will not change until you save the main form.", { selected: Object.keys(bound).length, total: checked.slots.length })}</p>
     </fieldset>}
     <button type="button" className="rounded border px-3 py-1" disabled={!ready} onClick={() => {
       if (!ready) return
       onApply(ready)
-      setStatus(label("applied", "Шаблон применён к форме. Изменения ещё не сохранены."))
+      setStatus(t("Template applied to the form. Changes are not saved yet."))
       setChecked(null)
       setBindings({})
       setInput("")
-    }}>{label("apply", "Применить к форме")}</button>
+    }}>{t("Apply to form")}</button>
     </div>}
     {status && <p role="status">{status}</p>}
   </section>
