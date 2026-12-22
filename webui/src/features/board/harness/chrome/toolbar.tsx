@@ -278,19 +278,19 @@ export function HarnessChangeView({ allowCommunityPage = false }: { allowCommuni
               data-page-view-control={transition ? "" : undefined}
               onPointerDownCapture={e => { if (e.button === 0 && !e.ctrlKey) transition?.beginMenu() }}
               onKeyDownCapture={e => { if (["Enter", " ", "ArrowDown"].includes(e.key)) transition?.beginMenu() }}
-              aria-label="Change view"
+              aria-label={t("Change view")}
               aria-pressed={viewMenuOpen}
               className={viewMenuOpen ? activeClass : inactiveClass}
             >
               <ActiveViewIcon className="size-4 shrink-0" weight="fill" />
               <span className="sr-only text-[10px] md:not-sr-only">
-                {activeView.id === "page" ? t(activeView.label) : activeView.label}
+                {t(activeView.label)}
               </span>
               <ChevronDownIcon className="hidden size-3 shrink-0 text-muted-foreground md:block" />
             </button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={10}>Change view</TooltipContent>
+        <TooltipContent side="bottom" sideOffset={10}>{t("Change view")}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="start" side="bottom" sideOffset={8} className="min-w-[160px]"
         data-page-view-control={transition ? "" : undefined}
@@ -314,7 +314,7 @@ export function HarnessChangeView({ allowCommunityPage = false }: { allowCommuni
                 className="size-4 shrink-0"
                 weight={option.id === viewMode ? "fill" : undefined}
               />
-              <span>{option.id === "page" ? t(option.label) : option.label}</span>
+              <span>{t(option.label)}</span>
             </DropdownMenuItem>
           )
         })}

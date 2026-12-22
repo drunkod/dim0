@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { clearAccountLocale, refreshAccountLocale } from "@/i18n"
 import { createCanvasStore } from "@canvas-harness/core"
 import { createPageViewTransition, PageViewTransitionContext } from "../canvas/page-view-transition"
 import { useBoardKeyboard } from "../canvas/use-board-keyboard"
@@ -18,6 +19,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  clearAccountLocale()
   useBoardAppStore.getState().setBoardScope({})
   vi.unstubAllGlobals()
 })
@@ -32,6 +34,23 @@ describe("Community Page in the native Change view menu", () => {
     openChangeView()
     await screen.findByRole("menuitem", { name: "Board" })
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Board", "Files", "List"])
+  })
+
+  it.each([true, false])("updates accessible and visible names after a confirmed account locale (Page enabled=%s)", async enabled => {
+    render(<HarnessChangeView allowCommunityPage={enabled} />)
+    const trigger = screen.getByRole("button", { name: "Change view" })
+    expect(trigger.textContent).toBe("Board")
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ locale: "ru-RU", version: 1 })))
+    await act(() => refreshAccountLocale())
+    expect(screen.getByRole("button", { name: "Сменить вид" })).toBe(trigger)
+    expect(trigger.textContent).toBe("Доска")
+    fireEvent.keyDown(trigger, { key: "Enter" })
+    const files = await screen.findByRole("menuitem", { name: "Файлы" })
+    expect(screen.getAllByRole("menuitem").map(item => item.textContent))
+      .toEqual(enabled ? ["Доска", "Файлы", "Список", "Страница"] : ["Доска", "Файлы", "Список"])
+    fireEvent.click(files)
+    expect(useBoardAppStore.getState().viewMode).toBe("files")
+    expect(trigger.textContent).toBe("Файлы")
   })
 
   it("leaves Page buttons and native browser shortcuts alone", () => {
@@ -73,7 +92,7 @@ describe("Community Page in the native Change view menu", () => {
   it("opens Page from the toolbar, returns from its same menu, and resets on scope change", async () => {
     const { rerender } = render(<HarnessToolbar allowCommunityPage />)
     openChangeView()
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Страница" }))
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Page" }))
     expect(useBoardAppStore.getState().viewMode).toBe("page")
 
     rerender(<HarnessChangeView allowCommunityPage />)
@@ -82,7 +101,7 @@ describe("Community Page in the native Change view menu", () => {
     expect(useBoardAppStore.getState().viewMode).toBe("board")
 
     openChangeView()
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Страница" }))
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Page" }))
     expect(useBoardAppStore.getState().viewMode).toBe("page")
     act(() => useBoardAppStore.getState().setBoardScope({ boardId: "B" }))
     expect(useBoardAppStore.getState().viewMode).toBe("board")

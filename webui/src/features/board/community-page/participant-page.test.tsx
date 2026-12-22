@@ -12,7 +12,7 @@ describe("participant page onboarding", () => {
     const status = screen.getByRole("status")
     expect(status.getAttribute("data-community-page")).toBe("setup-needed")
     expect(status.textContent).toContain("Страница ещё не настроена")
-    expect(status.textContent).toContain("Change view → Board")
+    expect(status.textContent).toContain("Сменить вид → Доска")
     expect(status.textContent).toContain("Настроить страницу")
   })
 
