@@ -1,4 +1,6 @@
 import { useCopy } from "@/i18n"
+import { CommunityPreviewControl } from "./preview-control"
+import { QueueRankSection } from "./queue-rank-editor"
 import { CommunityEventEditor } from "./event-editor"
 import { useChronicleRead } from "./chronicle-read"
 import { projectChronicle } from "./chronicle"
@@ -46,6 +48,7 @@ export function CommunityPageSurface({ density, appletId, native }: SurfaceProps
 function PrivatePage({ model, snapshot, store, canConfigure }: { model: CommunityPageModel | null
   snapshot: ConfirmedBoardProjection; store: CanvasStore; canConfigure: boolean }) {
   const { t } = useCopy()
+  const writable = useBoardAppStore(state => state.canEdit)
   const [layout, setLayout] = useState<PersonalLayout>(() => loadPersonalLayout(snapshot))
   const [editing, setEditing] = useState<AuthoringState | null>(null)
   const [eventSource, setEventSource] = useState<{ base: AuthoringState; editor: NonNullable<ReturnType<typeof readEventEditor>> } | null>(null)
@@ -129,6 +132,10 @@ function PrivatePage({ model, snapshot, store, canConfigure }: { model: Communit
       </details>}
       {canConfigure && latest && !editing && !eventSource && <button className="rounded border px-2 py-1 text-sm" type="button"
         disabled={latest.conflict} onClick={() => setEditing(latest)}>{t("Configure page")}</button>}
+      {canConfigure && writable && latest && !latest.conflict && !editing && !eventSource &&
+        <CommunityPreviewControl store={store} snapshot={snapshot} />}
+      {canConfigure && writable && !editing && !eventSource &&
+        <QueueRankSection store={store} snapshot={snapshot} canConfigure={canConfigure} />}
       {canConfigure && eventEditor && latest && !editing && !eventSource &&
         <button className="rounded border px-2 py-1 text-sm" type="button" disabled={!eventEditor.choices.length}
           onClick={() => setEventSource({ base: latest, editor: eventEditor })}>{t("Edit event")}</button>}
