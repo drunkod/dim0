@@ -1,14 +1,16 @@
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import type { CanvasStore } from "@canvas-harness/core"
 import { useCanvasStore } from "@canvas-harness/react"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { useCopy } from "@/i18n"
 import { useBoardAppStore } from "../harness/store/board-app-store"
-import { JazzCanvasApiError, patchJazzCanvasMarkdown, writeJazzNote } from "../jazz/jazz-canvas-api"
+import { JazzCanvasApiError, patchJazzCanvasMarkdown, patchJazzScheduleSupplement, writeJazzNote } from "../jazz/jazz-canvas-api"
 import { readConfirmedBoardProjection, useConfirmedBoardProjection, type ConfirmedBoardProjection } from "../view-data/confirmed-board"
 import { configurationId, configurationTitle, readAuthoring, readEventEditor, sameConfiguration, validatedBody, type AuthoringState } from "./authoring"
 import { CommunityEventEditor } from "./event-editor"
 import { CommunityPreviewControl } from "./preview-control"
+import { scheduleFieldPatch } from "./schedule-supplement"
+import { scheduleSupplementEnabled } from "./schedule-supplement-flag"
 import { QueueRankSection } from "./queue-rank-editor"
 import { CommunityViewBuilder } from "./view-builder"
 
@@ -47,6 +49,7 @@ function BoardControls({ snapshot, store, onPreviewFocus }: Props & { onPreviewF
   const { t } = useCopy()
   const [editing, setEditing] = useState<AuthoringState | null>(null)
   const [eventSource, setEventSource] = useState<{ base: AuthoringState; editor: NonNullable<ReturnType<typeof readEventEditor>> } | null>(null)
+  const uncertainSupplement = useRef<{ id: string; version: number } | null>(null)
   const latest = useMemo(() => readAuthoring(snapshot), [snapshot])
   const eventEditor = useMemo(() => readEventEditor(snapshot, latest), [snapshot, latest])
   const choices = useMemo(() => Array.from(latest.data.rows(), row => ({
@@ -86,7 +89,7 @@ function BoardControls({ snapshot, store, onPreviewFocus }: Props & { onPreviewF
       throw error
     }
   }
-  const saveEvent = async (id: string, version: number, content_markdown: string) => {
+  const saveEvent = async (id: string, version: number, content_markdown: string, supplement?: string | null) => {
     const current = readConfirmedBoardProjection(store)
     const state = useBoardAppStore.getState()
     if (!eventSource || !current || current.publicRead || current.boardId !== snapshot.boardId ||
@@ -99,9 +102,31 @@ function BoardControls({ snapshot, store, onPreviewFocus }: Props & { onPreviewF
       throw new Error(t("The frame or view settings changed. Close the form and open it again."))
     const selected = readEventEditor(current, authoring)?.choices.find(item => item.id === id)
     if (!selected || selected.version !== version) throw new Error(t("Someone changed the event on the board. Your input is still in the form."))
-    if (content_markdown.length > 16_000) throw new Error(t("The description is too long."))
+    if (uncertainSupplement.current?.id === id && uncertainSupplement.current.version === version)
+      throw new Error(t("Save not confirmed. Copy your changes and reload the board to check the saved event before trying again."))
+    if (content_markdown.length > 16_000 && (supplement === undefined || content_markdown !== selected.markdown)) throw new Error(t("The description is too long."))
     try {
-      await patchJazzCanvasMarkdown(current.boardId, id, version, crypto.randomUUID(), { content_markdown }, current.accountId)
+      if (supplement !== undefined) {
+        if (!scheduleSupplementEnabled || current.rootId !== null || eventSource.editor.template !== "schedule" || !authoring.current)
+          throw new Error(t("Event editing access or the active board changed."))
+        try {
+          await patchJazzScheduleSupplement({
+            board_id: current.boardId, entity_id: id, expected_version: version, request_id: crypto.randomUUID(),
+            config_id: authoring.current.id, expected_config_version: authoring.current.version,
+            field_patch: scheduleFieldPatch(selected.markdown, content_markdown, supplement),
+          }, current.accountId)
+        } catch (error) {
+          // A lost receipt, transport failure or 5xx is not proof of a failed write.
+          // Do not retry with a new command ID; retain the input until an explicit reload/check.
+          if (!(error instanceof JazzCanvasApiError) || error.status >= 500) {
+            uncertainSupplement.current = { id, version }
+            throw new Error(t("Save not confirmed. Copy your changes and reload the board to check the saved event before trying again."))
+          }
+          throw error
+        }
+      } else {
+        await patchJazzCanvasMarkdown(current.boardId, id, version, crypto.randomUUID(), { content_markdown }, current.accountId)
+      }
     } catch (error) {
       if (error instanceof JazzCanvasApiError && error.status === 409)
         throw new Error(t("The event changed in another window. Your input is still in the form."))
@@ -122,7 +147,8 @@ function BoardControls({ snapshot, store, onPreviewFocus }: Props & { onPreviewF
       {latest.conflict && <p role="status">{t("This layer has two page configurations. Keep only one configuration note on the board.")}</p>}
     </div>}
     {editing && <CommunityViewBuilder initialConfig={editing.value} choices={choices} onSave={saveConfig} onClose={() => setEditing(null)} />}
-    {eventSource && <CommunityEventEditor template={eventSource.editor.template} timeZone={eventSource.editor.timeZone}
+    {eventSource && <CommunityEventEditor allowSupplement={scheduleSupplementEnabled && snapshot.rootId === null}
+      template={eventSource.editor.template} timeZone={eventSource.editor.timeZone}
       choices={eventEditor && sameConfiguration(eventSource.base, latest) ? eventEditor.choices : eventSource.editor.choices}
       onSave={saveEvent} onClose={() => setEventSource(null)} />}
   </div>

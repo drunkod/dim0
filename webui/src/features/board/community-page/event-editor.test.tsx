@@ -73,3 +73,47 @@ describe("event editor", () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 })
+
+describe("opt-in schedule supplement in the Board form", () => {
+  const raw = "Начало: 2027-01-15T10:00:00+05:00\r\nСбор у южных ворот."
+  const choice = { ...choices[0], markdown: raw, optionalDescription: "Дополнение" }
+  it("saves only on explicit submit; editing the supplement preserves ordinary note bytes", async () => {
+    const onSave = vi.fn(async () => {})
+    const onClose = vi.fn()
+    render(<CommunityEventEditor {...props} choices={[choice]} allowSupplement onSave={onSave} onClose={onClose} />)
+    input("Additional description (optional)", "Фотографии")
+    expect(onSave).not.toHaveBeenCalled()
+    save()
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith("ride", 3, raw, "Фотографии"))
+  })
+  it("submits a checked removal and keeps the original unnormalized content", async () => {
+    const onSave = vi.fn(async () => {})
+    render(<CommunityEventEditor {...props} choices={[choice]} allowSupplement onSave={onSave} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByLabelText("Remove saved additional description"))
+    expect(onSave).not.toHaveBeenCalled()
+    save()
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith("ride", 3, raw, null))
+  })
+  it("requires explicit removal and retains the draft on a concurrent update", async () => {
+    const onSave = vi.fn(async () => {})
+    const onClose = vi.fn()
+    const { rerender } = render(<CommunityEventEditor {...props} choices={[choice]} allowSupplement onSave={onSave} onClose={onClose} />)
+    input("Additional description (optional)", "")
+    save()
+    expect(screen.getByRole("alert").textContent).toContain("explicitly remove")
+    expect(onSave).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByLabelText("Remove saved additional description"))
+    rerender(<CommunityEventEditor {...props} choices={[{ ...choice, version: 4 }]} allowSupplement onSave={onSave} onClose={onClose} />)
+    save()
+    expect(screen.getByRole("alert").textContent).toContain("Your input")
+    expect(onSave).not.toHaveBeenCalled()
+  })
+  it("keeps the existing form unchanged when disabled or showing a chronicle", () => {
+    const onSave = vi.fn(async () => {}), onClose = vi.fn()
+    const { rerender } = render(<CommunityEventEditor {...props} choices={[choice]} onSave={onSave} onClose={onClose} />)
+    expect(screen.queryByLabelText("Additional description (optional)")).toBeNull()
+    rerender(<CommunityEventEditor {...props} template="chronicle" choices={[choice]} allowSupplement onSave={onSave} onClose={onClose} />)
+    fireEvent.change(screen.getByLabelText("Event"), { target: { value: "ride" } })
+    expect(screen.queryByLabelText("Additional description (optional)")).toBeNull()
+  })
+})

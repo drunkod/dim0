@@ -46,7 +46,10 @@ export function projectSchedule(config: Record<string, unknown>, data: ViewReadP
     }
     const description = lines.join("\n").trim()
     result.push({ blockId: row.id, entityId: row.id, version: row.version,
-      fields: fields.map(field => field.name === "text" ? { ...field, value: description } : field),
+      fields: [...fields.map(field => field.name === "text" ? { ...field, value: description } : field),
+        ...(row.optionalScheduleDescription === undefined ? [] : [
+          { name: "optionalDescription" as const, value: row.optionalScheduleDescription },
+        ])],
       timing: { start, ...(end ? { end } : {}), timeZone },
     })
   }

@@ -2,6 +2,7 @@ import { isScheduleTimeZone } from "./schedule"
 import type { ConfirmedBoardProjection } from "../view-data/confirmed-board"
 import { createViewReadPort, isPageNote, markdown, object } from "../view-data/fields"
 import { parseBlocks, resolveTemplate } from "./view-registry"
+import { scheduleSupplementEnabled } from "./schedule-supplement-flag"
 
 export const configurationTitle = "DIM0 Community Page"
 export function configurationRows(snapshot: ConfirmedBoardProjection) {
@@ -19,7 +20,7 @@ export function readAuthoring(snapshot: ConfirmedBoardProjection) {
   }
   return {
     conflict: configs.length > 1, current, value,
-    data: createViewReadPort(rows, current?.id),
+    data: createViewReadPort(rows, current?.id, scheduleSupplementEnabled && snapshot.rootId === null && !snapshot.publicRead),
   }
 }
 export type AuthoringState = ReturnType<typeof readAuthoring>
@@ -60,6 +61,8 @@ export function readEventEditor(snapshot: ConfirmedBoardProjection, authoring: A
     const record = source.get(row.id)
     if (!record || cx < x || cx >= x + w || cy < y || cy >= y + h) return []
     return [{ id: row.id, version: row.version, title: row.fields(["title"])[0]?.value || "Без названия",
+      ...(view.template === "schedule" && row.optionalScheduleDescription !== undefined
+        ? { optionalDescription: row.optionalScheduleDescription } : {}),
       markdown: markdown(record.payload.content) }]
   })
   return { template: view.template as "schedule" | "chronicle", timeZone: view.timeZone, choices }

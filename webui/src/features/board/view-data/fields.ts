@@ -1,5 +1,6 @@
 /** Read-only capabilities passed to registered views; no access to the editor or network. */
 import type { JazzCanvasRecord } from "../jazz/jazz-canvas-api"
+import { readScheduleSupplement } from "./schedule-supplement-field.ts"
 
 export type AllowedField = "title" | "text"
 export type ProjectedField = Readonly<{ name: AllowedField; value: string }>
@@ -7,6 +8,7 @@ export type Bounds = Readonly<{ x: number; y: number; w: number; h: number }>
 export type ViewRow = Readonly<{
   id: string; version: number; type: "frame" | "note"
   bounds: Bounds | null
+  readonly optionalScheduleDescription?: string
   fields(names: readonly AllowedField[]): readonly ProjectedField[]
 }>
 export type ViewReadPort = Readonly<{
@@ -37,12 +39,14 @@ function boundsOf(record: JazzCanvasRecord): Bounds | null {
   return { x, y, w, h }
 }
 /** Scope and permission have already been checked by the host. This is projection, not an ACL. */
-export function createViewReadPort(records: readonly JazzCanvasRecord[], exclude?: string): ViewReadPort {
+export function createViewReadPort(records: readonly JazzCanvasRecord[], exclude?: string, allowScheduleSupplement = false): ViewReadPort {
   const rows = new Map<string, ViewRow>()
   for (const record of records) {
     const frame = kindOf(record) === "slide"
     if (record.id === exclude || (!frame && !isPageNote(record))) continue
+    const extra = allowScheduleSupplement && !frame ? readScheduleSupplement(record.payload.communityScheduleV1) : undefined
     rows.set(record.id, {
+      ...(extra === undefined ? {} : { optionalScheduleDescription: extra }),
       id: record.id, version: record.version, type: frame ? "frame" : "note", bounds: boundsOf(record),
       fields: names => names.flatMap<ProjectedField>(name => {
         if (name === "title") return [{ name, value: markdown(record.payload.label).trim().slice(0, 240) }]

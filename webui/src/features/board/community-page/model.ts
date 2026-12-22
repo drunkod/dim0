@@ -3,7 +3,7 @@ import type { JazzCanvasRecord } from "../jazz/jazz-canvas-api"
 import type { ConfirmedBoardProjection as CommunityPageProjection } from "../view-data/confirmed-board"
 import { object, markdown, kindOf as nodeType, isPageNote, createViewReadPort } from "../view-data/fields"
 import { resolveTemplate, isEntityId, parseBlocks, type BlockRef, type ViewBlock } from "./view-registry"
-
+import { scheduleSupplementEnabled } from "./schedule-supplement-flag"
 
 const STANDALONE_TITLE = "DIM0 Community Page"
 const MAX_DECLARATION_LENGTH = 16_000
@@ -97,7 +97,8 @@ export function projectCommunityPage(
   // With a standalone composition, the native page does not depend on JSX
   // discovery at all. Only a host asking for a preview must prove its opt-in.
   let appletId: string | undefined
-  const data = createViewReadPort(sourceRecords, configuration?.id)
+  const data = createViewReadPort(sourceRecords, configuration?.id,
+    scheduleSupplementEnabled && snapshot.rootId === null && !snapshot.publicRead)
   let spec: PageSpec | null
   if (configuration) {
     const config = parseStandalone(markdown(configuration.payload.content))

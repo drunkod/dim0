@@ -1,23 +1,27 @@
 import { useCopy } from "@/i18n"
 import { useId, useRef, useState, type FormEvent } from "react"
 import { readEventDraft, serializeEventDraft, type EventDraft } from "./event-editor-codec"
+import { scheduleSupplementLimit } from "../view-data/schedule-supplement-field"
+import { scheduleSupplementChange } from "./schedule-supplement"
 
-type Choice = { id: string; title: string; version: number; markdown: string }
+type Choice = { id: string; title: string; version: number; markdown: string; optionalDescription?: string }
 type Props = {
   template: "schedule" | "chronicle"
   timeZone: string
   choices: readonly Choice[]
-  onSave: (id: string, version: number, markdown: string) => Promise<void>
+  allowSupplement?: boolean
+  onSave: (id: string, version: number, markdown: string, supplement?: string | null) => Promise<void>
   onClose: () => void
 }
 
-export function CommunityEventEditor({ template, timeZone, choices, onSave, onClose }: Props) {
+export function CommunityEventEditor({ template, timeZone, choices, allowSupplement = false, onSave, onClose }: Props) {
   const { t } = useCopy()
   const hint = useId()
   const saveHint = useId()
   const capture = (choice: Choice) => ({ choice: { ...choice },
-    draft: readEventDraft(template, timeZone, choice.markdown), timeZone, template })
-  const [selected, setSelected] = useState<{ choice: Choice; draft: EventDraft; timeZone: string; template: Props["template"] } | null>(() =>
+    draft: readEventDraft(template, timeZone, choice.markdown), timeZone, template,
+    extra: choice.optionalDescription ?? "", removeExtra: false })
+  const [selected, setSelected] = useState<ReturnType<typeof capture> | null>(() =>
     choices.length === 1 ? capture(choices[0]) : null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
@@ -43,7 +47,20 @@ export function CommunityEventEditor({ template, timeZone, choices, onSave, onCl
       setError(t("The event or view settings changed. Your input is still in the form; copy it before selecting again."))
       return
     }
-    const result = serializeEventDraft(template, timeZone, selected.draft, selected.choice.markdown, t)
+    const extra = allowSupplement && template === "schedule"
+      ? scheduleSupplementChange(selected.choice.optionalDescription, selected.extra, selected.removeExtra)
+      : { kind: "unchanged" } as const
+    if (extra.kind === "invalid") {
+      setError(t("Enter 1 to 512 characters, or explicitly remove the saved additional description."))
+      return
+    }
+    // When only a supplement changes, the full original bytes are not a write:
+    // serializing again would normalize an unchanged offset or CRLF line breaks.
+    const initial = extra.kind === "set" ? readEventDraft(template, timeZone, selected.choice.markdown) : null
+    const sameOrdinary = initial && !!initial.planned &&
+      (Object.keys(initial) as (keyof EventDraft)[]).every(k => initial[k] === selected.draft[k])
+    const result = sameOrdinary ? { ok: true as const, markdown: selected.choice.markdown }
+      : serializeEventDraft(template, timeZone, selected.draft, selected.choice.markdown, t)
     if (!result.ok) {
       setError(result.error)
       return
@@ -52,7 +69,8 @@ export function CommunityEventEditor({ template, timeZone, choices, onSave, onCl
     setSaving(true)
     setError("")
     try {
-      await onSave(selected.choice.id, selected.choice.version, result.markdown)
+      if (extra.kind === "set") await onSave(selected.choice.id, selected.choice.version, result.markdown, extra.value)
+      else await onSave(selected.choice.id, selected.choice.version, result.markdown)
       onClose()
     } catch (reason) {
       setError(reason instanceof Error && reason.message ? reason.message : t("Could not save the event. Your input is still in the form."))
@@ -99,6 +117,20 @@ export function CommunityEventEditor({ template, timeZone, choices, onSave, onCl
           <textarea className="mt-1 block w-full rounded border bg-background p-1"
             value={selected.draft.description} onChange={event => change("description", event.target.value)} />
         </label>
+        {allowSupplement && template === "schedule" && selected.template === "schedule" && <>
+          <label className="block">{t("Additional description (optional)")}
+            <textarea className="mt-1 block w-full rounded border bg-background p-1" maxLength={scheduleSupplementLimit}
+              disabled={selected.removeExtra} value={selected.extra}
+              onChange={event => { const extra = event.target.value; setSelected(old => old && { ...old, extra }); setError("") }} />
+          </label>
+          {selected.choice.optionalDescription !== undefined && <label className="block">
+            <input type="checkbox" checked={selected.removeExtra} onChange={event => {
+              const removeExtra = event.target.checked
+              setSelected(old => old && { ...old, removeExtra })
+              setError("")
+            }} /> {t("Remove saved additional description")}
+          </label>}
+        </>}
       </>}
       {(!selected || !current) && <p id={saveHint} role="status" className="text-sm text-muted-foreground">
         {selected ? t("This event is no longer available. Your draft is still here.")

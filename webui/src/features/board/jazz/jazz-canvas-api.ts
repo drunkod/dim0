@@ -286,6 +286,15 @@ export function patchJazzCanvasMarkdown(boardId: string, id: string, version: nu
   } },expectedAccountId)
 }
 
+/** Board-only schedule command. The service validates note and configuration versions together. */
+export function patchJazzScheduleSupplement(input: {
+  board_id: string; entity_id: string; expected_version: number; request_id: string
+  config_id: string; expected_config_version: number
+  field_patch: { schedule_optional_description: string | null; content_markdown?: string }
+}, expectedAccountId: string): Promise<JazzCanvasPatchReceipt> {
+  return jsonRequest("schedule event", "/community-schedule-event", { method: "POST", data: input }, expectedAccountId)
+}
+
 /** Restore the latest saved note revision through the shared server command. */
 export function restoreJazzLatestNoteRevision(boardId: string, id: string, version: number,
   requestId: string): Promise<{entity: JazzCanvasRecord; replayed: boolean}> {
