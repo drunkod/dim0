@@ -1,3 +1,5 @@
+import {assertScheduleSupplementScope,scheduleSupplementOperationIdentity,type ScheduleSupplementCommand} from "./community-view/schedule-supplement-command.ts";
+import {scheduleSlot,scheduleFieldWrite} from "./community-view/schedule-supplement-policy.ts";
 import { assertAppletSource } from "./canvas-applet-source.ts";
 import {assertMiniAppSource} from "./canvas-mini-app-source.ts";
 import {assertWidgetSource} from "./canvas-widget-source.ts";
@@ -123,14 +125,23 @@ function receiptResult(row:{
  * race test; not a client input, flag, or claim. Authorization is performed
  * after this seam and cannot be skipped by it.
  */
-export async function patchCanvasMarkdown(
-  db:Db,input:CanvasVersionedPatchInput,
-  options:Readonly<{
-    beforeTransaction?:()=>Promise<void>;
-    beforeWriteSubmit?:()=>void;
-  }>={}
-):Promise<CanvasPatchResult> {
-  const {entityId:storageId,receiptId,eventId,fingerprint:inputHash}=canvasPatchOperationIdentity(input);
+type PatchOptions=Readonly<{beforeTransaction?:()=>Promise<void>;beforeWriteSubmit?:()=>void}>;
+
+/** Existing MCP/native command; its field schema intentionally excludes the schedule supplement. */
+export function patchCanvasMarkdown(db:Db,input:CanvasVersionedPatchInput,options:PatchOptions={}):Promise<CanvasPatchResult>{
+  return executeVersionedPatch(db,{mode:"ordinary",input},options);
+}
+
+/** Native, feature-gated Board editor only; normal MCP and raw PATCH cannot submit this operation. */
+export function patchCommunityScheduleEvent(db:Db,c:ScheduleSupplementCommand,options:PatchOptions={}):Promise<CanvasPatchResult>{
+  return executeVersionedPatch(db,{mode:"schedule",input:c},options);
+}
+
+type PatchCommand={mode:"ordinary";input:CanvasVersionedPatchInput}|{mode:"schedule";input:ScheduleSupplementCommand};
+async function executeVersionedPatch(db:Db,command:PatchCommand,options:PatchOptions):Promise<CanvasPatchResult>{
+  const input=command.input,schedule=command.mode==="schedule"?command.input:undefined;
+  const {entityId:storageId,receiptId,eventId,fingerprint:inputHash}=command.mode==="schedule"
+    ?scheduleSupplementOperationIdentity(command.input):canvasPatchOperationIdentity(command.input);
   await options.beforeTransaction?.();
   options.beforeWriteSubmit?.();
   for(let attempt=0;;attempt++){
@@ -141,6 +152,7 @@ export async function patchCanvasMarkdown(
     const entity=await tx.one(app.canvasEntities.where({id:storageId,deleted:false }));
     if(!entity || entity.boardId!==input.boardId)
       throw new CanvasPermissionDenied();
+    if(schedule)await assertScheduleSupplementScope(tx,schedule);
     const prior=await tx.one(app.canvasPatchReceipts.where({id:receiptId}));
     if(prior){
       if(prior.fingerprint!==inputHash ||
@@ -160,7 +172,7 @@ export async function patchCanvasMarkdown(
     const applet="applet_source" in input.patch;
     const miniApp="mini_app_source" in input.patch;
     const widget="widget_source" in input.patch;
-    const body="content_markdown" in input.patch || applet || miniApp || widget;
+    const body=schedule!==undefined || "content_markdown" in input.patch || applet || miniApp || widget;
     if(body){
       const style=old.payload.style;
       if(old.payload.type!=="note" || !style || typeof style!=="object" ||
@@ -182,7 +194,13 @@ export async function patchCanvasMarkdown(
       payload[field]={...(previous && typeof previous==="object"&&!Array.isArray(previous)?previous:{}),markdown};
     };
     if("label_markdown" in input.patch)updateMarkdown("label",input.patch.label_markdown);
-    if("content_markdown" in input.patch)updateMarkdown("content",input.patch.content_markdown);
+    if(schedule){
+      const write=scheduleFieldWrite(old.payload.content,schedule.patch.schedule_optional_description,schedule.patch.content_markdown);
+      if(!write)throw new CanvasInvalid("Invalid schedule event body");
+      updateMarkdown("content",write.markdown);
+      if(!write.slot)delete payload[scheduleSlot];
+      else payload[scheduleSlot]=write.slot;
+    }else if("content_markdown" in input.patch&&typeof input.patch.content_markdown==="string")updateMarkdown("content",input.patch.content_markdown);
     if("applet_source" in input.patch)updateMarkdown("content",input.patch.applet_source);
     if("mini_app_source" in input.patch)updateMarkdown("content",input.patch.mini_app_source);
     if("widget_source" in input.patch)updateMarkdown("content",input.patch.widget_source);
@@ -228,6 +246,12 @@ export async function patchCanvasMarkdown(
       (detail.code==="write_rejected"&&(detail.reason==="row_already_exists"||detail.reason==="serialization_conflict"));
     if(rejected||collision||detail.code==="write_rejected"){
       options.beforeWriteSubmit?.();
+      if(schedule){
+        // Re-run the entire authorization/config/receipt path on a fresh transaction;
+        // never revive a cached receipt via the generic nontransactional shortcut.
+        if(attempt<3){await new Promise(resolve=>setTimeout(resolve,25*(attempt+1)));continue;}
+        throw error;
+      }
       await checkAccess(db,input.boardId,input.actorId,true);
       // A receipt can exist for the identical concurrent request. Prefer that
       // receipt to interpreting the changed row version as a stale command.

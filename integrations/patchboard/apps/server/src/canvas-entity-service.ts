@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { app } from "@patchboard/jazz-schema";
 import { captureLinkedDeletion,recordNoteRevision,reserveRecreatedCanvasId } from "./canvas-note-revisions.ts";
+import {ordinarySchedulePayload} from "./community-view/schedule-supplement-policy.ts";
 import folderLimits from "@patchboard/jazz-schema/canvas-folder-limits.json" with { type: "json" };
 
 /** Transport-safe, unmodified Dim0 canvas records (notes, documents and links). */
@@ -100,6 +101,13 @@ export function validateCanvasPayload(
       JSON.parse(serialized) === null) {
     throw new CanvasInvalid("Canvas payload must be JSON smaller than 128 kB");
   }
+}
+
+/** Legacy full writes can echo or omit server-owned presentation data; only the dedicated writer may change it. */
+export function ordinaryCanvasWritePayload(previous:CanvasPayload|null,incoming:CanvasPayload):CanvasPayload {
+  const merged=ordinarySchedulePayload(previous,incoming);
+  if(!merged)throw new CanvasInvalid("The schedule supplement requires its dedicated board editor");
+  return merged;
 }
 
 /** Performs the permission check within the same Jazz transaction as a mutation. */
@@ -435,7 +443,7 @@ type CanvasCreateTx=Parameters<Parameters<Db["serializableTransaction"]>[0]>[0];
 /** Shared insert body for typed/raw and receipt-backed compatibility create. */
 export async function createCanvasEntityInTransaction(tx:CanvasCreateTx,input:CanvasCreateInput,prepared?:()=>void):Promise<CanvasEntity>{
   validateCanvasPayload(input.boardId,input.kind,input.payload);
-  const payload={...input.payload};
+  const payload={...ordinaryCanvasWritePayload(null,input.payload)};
   const storageId=jazzCanvasStorageId(payload.id as string);
   await checkAccess(tx, input.boardId, input.actorId, true);
   input.beforeWriteSubmit?.();
@@ -505,7 +513,8 @@ export async function updateCanvasEntity(
       if (children.some(row => typeof projectCanvasEntity(row).payload.sheetParentId==="string" && jazzCanvasStorageId(projectCanvasEntity(row).payload.sheetParentId as string) === jazzCanvasStorageId(input.id)))
         throw new CanvasHierarchyConflict("FOLDER_TYPE_IMMUTABLE");
     }
-    const payload = { ...input.payload };
+    const payload = { ...ordinaryCanvasWritePayload(previous,input.payload) };
+    validateCanvasPayload(input.boardId,entity.kind,payload);
     // Same-type updates consume no additional slot. A generic style change
     // into a capped type is an allocation too, never a quota bypass.
     const quotaType=jazzQuotaNodeType(entity.kind,payload);

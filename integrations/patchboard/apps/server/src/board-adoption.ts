@@ -1,3 +1,4 @@
+import {ordinaryCanvasWritePayload} from "./canvas-entity-service.ts";
 import {isDirectFolderImageCapture,assertFrozenFolderDocumentCapture,isFolderDocumentCapture,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {prepareAdoptedAssistantTranscript,stageAdoptedAssistantTranscript} from "./assistant-chat-threads.ts";
 import type {AdoptionTranscriptCapture} from "@patchboard/jazz-schema/adoption-transcript";
@@ -91,6 +92,7 @@ export function prepareBoardAdoptionSnapshot(input: BoardAdoptionInput) {
   const entities = input.entities.map(({ kind, payload }) => {
     if(kind!=="node"&&kind!=="link")throw new CanvasInvalid("Invalid canvas entity kind");
     validateCanvasPayload(input.boardId, kind, payload);
+    ordinaryCanvasWritePayload(null,payload);
     const rawId = String(payload.id);
     const storageId = jazzCanvasStorageId(rawId);
     if (ids.has(storageId)) throw new CanvasInvalid("Duplicate canonical canvas entity ID");

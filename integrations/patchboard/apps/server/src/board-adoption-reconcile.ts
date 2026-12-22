@@ -1,3 +1,4 @@
+import {ordinaryCanvasWritePayload} from "./canvas-entity-service.ts";
 import { createHash } from "node:crypto";
 import {assertAdoptedAssistantTranscript} from "./assistant-chat-threads.ts";
 import {adoptionTranscriptVerification} from "@patchboard/jazz-schema/adoption-transcript";
@@ -284,7 +285,7 @@ export async function reconcileBoardAdoptionTail(db:Db,input:BoardAdoptionReconc
         // merely an eligible node kind. Keep the write loop fenced to it.
         if((sheetCapture||linkedCapture||initial.directFolderImage)&&(!row||!nestedNoteIds.includes(String(next.payload.id))))throw new CanvasInvalid("Only the admitted existing note body may change");
         if(!isSafeNote(next)&&!(row&&nestedNoteIds.includes(String(next.payload.id))))throw new CanvasInvalid("Only ordinary root notes or the admitted existing folder-nested notes may be changed by this reconciliation slice");
-        const version=(row?.version??0)+1,payload=normalize(next.payload,version);
+        const version=(row?.version??0)+1,payload=ordinaryCanvasWritePayload(row?.payload??null,normalize(next.payload,version));
         validateCanvasPayload(boardId,"node",payload);
         if(row){
           if(nestedNoteIds.includes(String(next.payload.id))&&row.payload.parentId!==payload.parentId){
