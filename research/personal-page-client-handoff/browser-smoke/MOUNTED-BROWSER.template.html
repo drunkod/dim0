@@ -177,10 +177,16 @@ function render(result) {
 const bridge = createPageJazzClient({ openPort: syntheticPort, onState: render });
 async function openPage() {
   selection = { board: $('board-select').value, viewer: $('viewer-select').value };
-  write(namespace + 'last-view', JSON.stringify(selection));
   draft = null; draftStale = false; accepting = false;
   const b = boards[selection.board];
-  await bridge.bind({ accountId: 'fixture-' + selection.viewer, boardId: b.boardId, pageId: b.pageId });
+  const opened = bridge.bind({ accountId: 'fixture-' + selection.viewer, boardId: b.boardId, pageId: b.pageId });
+  labelStorage();
+  try {
+    write(namespace + 'last-view', JSON.stringify(selection));
+  } catch {
+    $('storage-mode').textContent += ' · Current board/viewer could not be remembered for reload';
+  }
+  await opened;
 }
 const last = JSON.parse(read(namespace + 'last-view') ?? 'null');
 if (last && Object.hasOwn(boards, last.board) && ['A','B'].includes(last.viewer)) {

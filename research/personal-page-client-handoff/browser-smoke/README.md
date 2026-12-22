@@ -15,3 +15,5 @@ Original browser captures (1363 × 936): [Canal Cycling Club](DIM0-BOARD-A.jpg) 
 
 - A SHA-256: `818fcf456688b47b41d62d6c5b93c9718168c113d5e56369177beb16ea281c7a`
 - B SHA-256: `325ceb25b6a176e57c5047544eb47ae0260d4e2a9eaabc1175b3935e47bb164c`
+
+[Two-tab and board-switch follow-up](DRAFT-BROWSER-QA.md) records the later Chrome checks and the separate synthetic storage guard. The original screenshots above continue to refer to the archived build at commit 197de21d.
