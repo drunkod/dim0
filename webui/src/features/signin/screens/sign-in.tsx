@@ -20,7 +20,10 @@ import { isTauri } from "@/platform"
 
 /** Renders the sign-in screen and routes successful authentication into the app. */
 export function SigninPage() {
-  if (import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1") return <AccountCard invitation={!!readPendingJazzInvitation()} mode="signin"><PasskeyForm mode="signin" /></AccountCard>
+  if (import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1") {
+    const invitation = readPendingJazzInvitation()
+    return <AccountCard invitation={!!invitation} communityInvitation={invitation?.community === "page"} mode="signin"><PasskeyForm mode="signin" /></AccountCard>
+  }
   return <LegacySigninPage />
 }
 

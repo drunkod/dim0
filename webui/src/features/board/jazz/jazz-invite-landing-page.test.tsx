@@ -1,7 +1,7 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, expect, test, vi } from "vitest"
 import { JazzInviteLandingPage } from "./jazz-invite-landing-page"
-import { currentJazzIdentity, redeemPendingJazzInvitation } from "./jazz-auth-client"
+import { currentJazzIdentity, redeemPendingJazzInvitation, savePendingJazzInvitation } from "./jazz-auth-client"
 const boardId = "11111111-2222-4333-8444-555555555555"
 vi.mock("@tanstack/react-router", () => ({
   useParams: () => ({ id: boardId }),
@@ -24,6 +24,12 @@ test("a signed-out invite is generic and performs no preview or join", async () 
   vi.stubGlobal("fetch", fetcher)
   visit()
   expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy()
+  expect(screen.getByRole("heading", { name: "Community page invitation" })).toBeTruthy()
+  const signup = screen.getByRole("link", { name: "Create account" })
+  expect(signup.getAttribute("href")).toBe("/signup")
+  document.addEventListener("click", event => event.preventDefault(), { once: true })
+  fireEvent.click(signup)
+  expect(savePendingJazzInvitation).toHaveBeenCalledExactlyOnceWith(boardId, "x".repeat(43), "page")
   expect(fetcher).not.toHaveBeenCalled()
   expect(redeemPendingJazzInvitation).not.toHaveBeenCalled()
 })

@@ -19,7 +19,10 @@ import { getPasswordStrength } from "../lib/password-strength"
 
 /** Renders the sign-up screen and creates a new account after validation passes. */
 export function SignupPage() {
-  if (import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1") return <AccountCard invitation={!!readPendingJazzInvitation()} mode="signup"><PasskeyForm mode="signup" /></AccountCard>
+  if (import.meta.env.VITE_DIM0_JAZZ_CANVAS === "1") {
+    const invitation = readPendingJazzInvitation()
+    return <AccountCard invitation={!!invitation} communityInvitation={invitation?.community === "page"} mode="signup"><PasskeyForm mode="signup" /></AccountCard>
+  }
   return <LegacySignupPage />
 }
 

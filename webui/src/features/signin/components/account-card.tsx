@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 
 
 /** Shared Dim0 account surface for each configured authentication method. */
-export function AccountCard({ mode, children, invitation }: { mode: "signin" | "signup" | "invite"; invitation?: boolean; children: ReactNode }) {
+export function AccountCard({ mode, children, invitation, communityInvitation }: { mode: "signin" | "signup" | "invite"; invitation?: boolean; communityInvitation?: boolean; children: ReactNode }) {
   const { t } = useCopy()
   return (
     <div className="w-full max-w-md mx-auto">
@@ -16,6 +16,7 @@ export function AccountCard({ mode, children, invitation }: { mode: "signin" | "
               <span className="text-muted-foreground">Welcome back!</span>
             </> : "Create your account"}
           </CardTitle>
+          {communityInvitation && <p className="text-sm font-medium">{t("Community page invitation")}</p>}
           <CardDescription className="text-muted-foreground">
             {invitation ? (mode === "signin" ? t("Sign in, then review and accept the invitation.") : t("Create your account, then review and accept the invitation.")) : mode === "signin" ? "Sign in to continue to your workspace" : "Start organizing your chats and boards"}
           </CardDescription>

@@ -62,9 +62,13 @@ function JazzInviteVisit({ boardId }: { boardId: string }) {
     return () => { cancelled = true }
   }, [boardId, token])
 
-  const signIn = () => {
+  const communityPage = hasCommunityPageIntent(new URLSearchParams(location.search))
+  const remember = () => {
     // Preserve the secret in this tab, not in the server request URL or referrer.
-    savePendingJazzInvitation(boardId, token, hasCommunityPageIntent(new URLSearchParams(location.search)) ? "page" : undefined)
+    savePendingJazzInvitation(boardId, token, communityPage ? "page" : undefined)
+  }
+  const signIn = () => {
+    remember()
     window.location.assign("/signin")
   }
 
@@ -104,8 +108,8 @@ function JazzInviteVisit({ boardId }: { boardId: string }) {
     <main className="mx-auto max-w-md p-6">
       <AccountCard mode="invite">
         {status === "loading" && <InviteStatus text="Checking invitation…" />}
-        {status === "signed-out" && <SignInPanel onGoSignIn={signIn} />}
-        {status === "ready" && <div className="space-y-3"><ReadyPanel role={role} onOpen={() => void accept()} /><Button variant="outline" className="w-full" onClick={cancel}>Cancel invitation</Button></div>}
+        {status === "signed-out" && <SignInPanel onGoSignIn={signIn} signup={{ href: "/signup", remember }} communityPage={communityPage} />}
+        {status === "ready" && <div className="space-y-3"><ReadyPanel communityPage={communityPage} role={role} onOpen={() => void accept()} /><Button variant="outline" className="w-full" onClick={cancel}>Cancel invitation</Button></div>}
         {status === "joining" && <InviteStatus text="Joining the board…" />}
         {status === "invalid" && <ErrorPanel message={error} onGoHome={() => location.assign("/boards")} />}
         {status === "retry" && <div className="space-y-3">
