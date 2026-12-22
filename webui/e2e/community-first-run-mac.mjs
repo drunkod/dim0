@@ -61,6 +61,8 @@ async function run(){
  const form=editor.getByRole("form",{name:"Настройка страницы",exact:true});
  const writes=writeCount(editor), viewerWrites=writeCount(viewer);
  await expect(setup(viewer)).toHaveCount(0);
+ await expect(editor.getByText("Страница ещё не настроена",{exact:true})).toBeVisible();
+ await expect(viewer.getByText("Страница ещё не настроена",{exact:true})).toHaveCount(0);
  await setup(editor).click();await expect(form).toBeVisible();await snap(editor,"wave6-empty-board");
  await form.getByRole("button",{name:"Отмена",exact:true}).click();
  await expect(form).toHaveCount(0);

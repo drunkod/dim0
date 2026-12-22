@@ -1,3 +1,4 @@
+import { splitChronicleNote } from "./chronicle"
 import { isScheduleTimeZone, parseCommunityInstant } from "./schedule"
 
 export type EventTemplate = "schedule" | "chronicle"
@@ -13,7 +14,7 @@ type Dates = Pick<EventDraft, "planned" | "end" | "started" | "finished">
 
 function parse(template: EventTemplate, body: string): EventDraft {
   const ordinary: EventDraft = { phase: "planned", planned: "", end: "", started: "", finished: "", description: body }
-  const lines = body.split(/\r?\n/)
+  const lines = template === "chronicle" ? splitChronicleNote(body) : body.split(/\r?\n/)
   const consume = (prefix: string) => lines[0]?.startsWith(prefix)
     ? parseCommunityInstant(lines.shift()!.slice(prefix.length)) ?? "" : ""
   let phase: EventDraft["phase"] = "planned"

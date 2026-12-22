@@ -140,6 +140,7 @@ function PrivatePage({ model, snapshot, store, canConfigure }: { model: Communit
         choices={eventEditor && latest && sameConfiguration(eventSource.base, latest) ? eventEditor.choices : eventSource.editor.choices}
         onSave={saveEvent} onClose={() => setEventSource(null)} />
     </div>}
-    <ParticipantPage model={model ? applyPersonalLayout(model, layout) : null} density="full" />
+    <ParticipantPage model={model ? applyPersonalLayout(model, layout) : null} density="full"
+      setupNeeded={!!(canConfigure && latest && !latest.current && !latest.conflict)} />
   </>
 }

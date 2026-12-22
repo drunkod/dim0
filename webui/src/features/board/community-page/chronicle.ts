@@ -13,6 +13,11 @@ const cmp = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0
 const instant = (line: string | undefined, prefix: string) =>
   line?.startsWith(prefix) ? parseCommunityInstant(line.slice(prefix.length)) : null
 
+/** Ignore leading blank lines before the metadata block, but keep the authored body. */
+export function splitChronicleNote(text: string): string[] {
+  return text.replace(/^(?:[^\S\r\n]*\r?\n)+/, "").split(/\r?\n/)
+}
+
 /** Project only the approved DTO: never consult raw canvas rows or device time. */
 export function projectChronicle({ timeZone, rows }: ChronicleResponse): readonly ChronicleBlock[] {
   if (!isScheduleTimeZone(timeZone)) return []
@@ -21,7 +26,7 @@ export function projectChronicle({ timeZone, rows }: ChronicleResponse): readonl
     if (!row.id || !Number.isSafeInteger(row.version) || row.version < 1) continue
     const text = row.fields.find(field => field.name === "text")?.value
     if (!text) continue
-    const lines = text.replace(/^(?:[^\S\r\n]*\r?\n)+/, "").split(/\r?\n/)
+    const lines = splitChronicleNote(text)
     const phase = /^Фаза:[ \t]*(planned|live|archived)[ \t]*$/.exec(lines.shift() ?? "")?.[1]
     if (phase !== "planned" && phase !== "live" && phase !== "archived") continue
     const scheduledStart = instant(lines.shift(), "Начало:")

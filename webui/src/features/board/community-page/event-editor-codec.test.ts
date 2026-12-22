@@ -21,6 +21,14 @@ describe("event editor codec", () => {
       ok: true, markdown: "Начало: 2027-03-14T07:30:00Z\nОбычная заметка",
     })
   })
+  it("uses the same optional leading blank lines as the chronicle projection", () => {
+    const standard = "Фаза: planned\nНачало: 2027-01-15T10:00:00+05:00\nПодробности"
+    const spaced = " \r\n\r\n" + standard
+    const base = readEventDraft("chronicle", "Asia/Yekaterinburg", standard)
+    expect(readEventDraft("chronicle", "Asia/Yekaterinburg", spaced)).toEqual(base)
+    expect(serializeEventDraft("chronicle", "Asia/Yekaterinburg", base, spaced)).toEqual(
+      serializeEventDraft("chronicle", "Asia/Yekaterinburg", base, standard))
+  })
   it("normalizes chronicle metadata and requires valid actual start and finish", () => {
     const body = "Фаза: archived\nНачало: 2027-05-01T10:00+05:00\nСтарт: 2027-05-01T10:07+05:00\nФиниш: 2027-05-01T11:00+05:00\nИтоги"
     const tz = "Asia/Yekaterinburg"
