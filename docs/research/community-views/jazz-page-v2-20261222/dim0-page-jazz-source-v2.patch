@@ -1,0 +1,448 @@
+# DIM0 isolated Jazz source example v2 (replaces v1, consumes exact base 8105f4fe0f640b93dfc1215a1a386b18d133e877).
+diff --git a/integrations/patchboard/apps/server/src/page-private-contract.ts b/integrations/patchboard/apps/server/src/page-private-contract.ts
+new file mode 100644
+--- /dev/null
++++ b/integrations/patchboard/apps/server/src/page-private-contract.ts
+@@ -0,0 +1,65 @@
++// Pure Page wire contract: identity, board, page and recipient are never command fields.
++export type Rules = Readonly<{ hideOptionalDescription: boolean; meetingPlace: "normal" | "first" }>;
++export type Snapshot = Readonly<{ membershipEpoch: string; version: number; rules: Rules }>;
++export type Identity = Readonly<{ accountId:string; boardId:string; pageId:string }>;
++export type Membership = Readonly<{ membershipEpoch:string; roleVersion:number; role:"viewer"|"editor" }>;
++export type Receipt = Readonly<{ membershipEpoch:string; requestId:string; version:number; changed:boolean }>;
++export const defaults:Rules=Object.freeze({hideOptionalDescription:false,meetingPlace:"normal"});
++const shape=(x:unknown,keys:readonly string[]):x is Record<string,unknown> =>
++  !!x && typeof x==="object" && !Array.isArray(x) &&
++  Object.keys(x).length===keys.length && keys.every(k=>Object.hasOwn(x,k));
++const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
++export const sameScope=(a:Identity,b:Identity)=>
++  a.accountId===b.accountId && a.boardId===b.boardId && a.pageId===b.pageId;
++export function membership(row:{id:string;role:string;roleVersion:number}):Membership {
++  if(!uuid.test(row.id) || !Number.isSafeInteger(row.roleVersion) || row.roleVersion<1 ||
++    (row.role!=="viewer" && row.role!=="editor"))throw Error("PAGE_MEMBERSHIP_UNAVAILABLE");
++  return {membershipEpoch:row.id,roleVersion:row.roleVersion,role:row.role};
++}
++export function sameAdmission(a:Membership,b:Membership):boolean {
++  return a.membershipEpoch===b.membershipEpoch && a.roleVersion===b.roleVersion && a.role===b.role;
++}
++export function parseRules(x:unknown):Rules {
++  if(!shape(x,["hideOptionalDescription","meetingPlace"]) || typeof x.hideOptionalDescription!=="boolean" ||
++    (x.meetingPlace!=="normal" && x.meetingPlace!=="first")) throw Error("INVALID_PAGE_RULES");
++  return Object.freeze({hideOptionalDescription:x.hideOptionalDescription,meetingPlace:x.meetingPlace});
++}
++export function parseCommand(x:unknown) {
++  if(!shape(x,["membershipEpoch","expectedVersion","requestId","rules"]) || typeof x.membershipEpoch!=="string" ||
++    !uuid.test(x.membershipEpoch) || typeof x.requestId!=="string" || !/^[A-Za-z0-9_-]{1,128}$/.test(x.requestId) ||
++    typeof x.expectedVersion!=="number" || !Number.isSafeInteger(x.expectedVersion) ||
++    x.expectedVersion<0 || x.expectedVersion>2147483647)
++    throw Error("INVALID_PAGE_COMMAND");
++  return Object.freeze({membershipEpoch:x.membershipEpoch,expectedVersion:x.expectedVersion,requestId:x.requestId,
++    rules:parseRules(x.rules)});
++}
++export type Row=Readonly<Identity & Rules & {membershipEpoch:string;version:number}>;
++export type ReceiptRow=Readonly<Identity & Receipt & {fingerprint:string}>;
++export function snapshot(row:Row|null|undefined,scope:Identity,epoch:string):Snapshot {
++  if(row && !sameScope(row,scope))throw Error("PAGE_SCOPE_MISMATCH");
++  if(!row || row.membershipEpoch!==epoch)return {membershipEpoch:epoch,version:0,rules:defaults};
++  if(!Number.isSafeInteger(row.version)||row.version<1)throw Error("INVALID_PAGE_ROW");
++  return {membershipEpoch:epoch,version:row.version,rules:parseRules({
++    hideOptionalDescription:row.hideOptionalDescription,meetingPlace:row.meetingPlace})};
++}
++/** Canonical semantic tuple; no client-supplied digest and no dependence on object-key order. */
++export function fingerprintInput(c:ReturnType<typeof parseCommand>):string {
++  return JSON.stringify([c.membershipEpoch,c.requestId,c.expectedVersion,c.rules.hideOptionalDescription,c.rules.meetingPlace]);
++}
++export function decide(before:Snapshot,c:ReturnType<typeof parseCommand>,scope:Identity,digest:string,prior?:ReceiptRow|null) {
++  if(c.membershipEpoch!==before.membershipEpoch)throw Error("PAGE_MEMBERSHIP_CHANGED");
++  if(prior){
++    if(!sameScope(prior,scope)||prior.membershipEpoch!==c.membershipEpoch||prior.requestId!==c.requestId)
++      throw Error("PAGE_SCOPE_MISMATCH");
++    if(prior.fingerprint!==digest)throw Error("PAGE_REQUEST_ID_CONFLICT");
++    const {membershipEpoch,requestId,version,changed}=prior;
++    return {snapshot:before,receipt:{membershipEpoch,requestId,version,changed},replay:true};
++  }
++  if(before.version!==c.expectedVersion)throw Error("PAGE_STALE_VERSION");
++  const changed=before.rules.hideOptionalDescription!==c.rules.hideOptionalDescription ||
++    before.rules.meetingPlace!==c.rules.meetingPlace;
++  if(changed && before.version>=2147483647)throw Error("PAGE_VERSION_EXHAUSTED");
++  const version=before.version+Number(changed);
++  const receipt={membershipEpoch:c.membershipEpoch,requestId:c.requestId,version,changed};
++  return {snapshot:changed?{membershipEpoch:c.membershipEpoch,version,rules:c.rules}:before,receipt,replay:false};
++}
+diff --git a/integrations/patchboard/apps/server/src/page-private-jazz.ts b/integrations/patchboard/apps/server/src/page-private-jazz.ts
+new file mode 100644
+--- /dev/null
++++ b/integrations/patchboard/apps/server/src/page-private-jazz.ts
+@@ -0,0 +1,142 @@
++/** Unmounted server-side example; use exact generated Jazz schema and a real host admission gate. */
++import {createHash} from "node:crypto";
++import {type Db,PersistedWriteRejectedError,WriteWaitTimeoutError} from "jazz-tools";
++import {app} from "@patchboard/jazz-schema";
++import {uuidFromHash} from "./canvas-commit-identity.ts";
++import {decide,fingerprintInput,membership,parseCommand,sameAdmission,sameScope,snapshot,
++  type Identity,type Membership,type Receipt,type Snapshot} from "./page-private-contract.ts";
++export type PageTx=Parameters<Parameters<Db["serializableTransaction"]>[0]>[0];
++export type PageScope=Readonly<{
++  identity:Identity;
++  /** Must verify that this is the current canonical Page *of this Board*, under this transaction.
++   * If there is no real resolver/authorized Page shape, refuse to provide this lease. */
++  assertCanonicalPage:(tx:PageTx,identity:Identity)=>Promise<void>;
++  stillAdmitted:()=>boolean;
++}>;
++/** Produced only by host auth, never request JSON. Host holds session/grant + deletion/drain admission
++ * through the callback and refuses changed principals/board/page. NO permissive default. */
++export type PageLease=(purpose:"read"|"page:personalize",
++  fn:(scope:PageScope)=>Promise<void>)=>Promise<void>;
++const key=(p:Identity)=>uuidFromHash("dim0:private-page-rules:v2",p.accountId,p.boardId,p.pageId);
++const receiptKey=(p:Identity,e:string,r:string)=>
++  uuidFromHash("dim0:private-page-receipt:v2",p.accountId,p.boardId,p.pageId,e,r);
++function admitted(scope:PageScope){if(!scope.stillAdmitted())throw Error("PAGE_ADMISSION_ENDED")}
++async function authorize(tx:PageTx,scope:PageScope):Promise<Membership> {
++  const p=scope.identity;
++  admitted(scope);
++  const b=await tx.one(app.boards.where({id:p.boardId}));
++  if(!b || b.ownerId===p.accountId || await tx.one(app.boardDeletionReceipts.where({id:p.boardId})))
++    throw Error("PAGE_MEMBERSHIP_UNAVAILABLE");
++  const m=await tx.one(app.boardMembers.where({boardId:p.boardId,userId:p.accountId}));
++  if(!m)throw Error("PAGE_MEMBERSHIP_UNAVAILABLE");
++  const current=membership(m);
++  await scope.assertCanonicalPage(tx,p);
++  admitted(scope);
++  return current;
++}
++async function inspect(db:Db,scope:PageScope,expected?:string) {
++  const r=await db.serializableTransaction(async tx=>{
++    const current=await authorize(tx,scope),e=current.membershipEpoch,p=scope.identity;
++    if(expected!==undefined && e!==expected)throw Error("PAGE_MEMBERSHIP_CHANGED");
++    const result=snapshot(await tx.one(app.pagePersonalSettings.where({id:key(p)})),p,e);
++    return {current,result};
++  });
++  await r.wait({timeoutMs:10000}); return r.value;
++}
++async function fresh(db:Db,scope:PageScope,before:Membership) {
++  const r=await db.serializableTransaction(tx=>authorize(tx,scope));
++  await r.wait({timeoutMs:10000});
++  if(r.value.membershipEpoch!==before.membershipEpoch)throw Error("PAGE_MEMBERSHIP_CHANGED");
++  if(!sameAdmission(r.value,before))throw Error("PAGE_ROLE_CHANGED");
++}
++export function readOwnPage(db:Db,lease:PageLease,emit:(s:Snapshot)=>void,expectedEpoch?:string) {
++  return lease("read",async scope=>{
++    const s=await inspect(db,scope,expectedEpoch);
++    await fresh(db,scope,s.current);admitted(scope);emit(s.result);
++  });
++}
++export function saveOwnPage(db:Db,lease:PageLease,raw:unknown,ack:(r:Receipt)=>void) {
++  const c=parseCommand(raw);
++  const digest=createHash("sha256").update(fingerprintInput(c)).digest("hex");
++  return lease("page:personalize",async scope=>{
++    const p=scope.identity;
++    const id=key(p),rid=receiptKey(p,c.membershipEpoch,c.requestId);
++    let committed:{basis:Membership;receipt:Receipt}|undefined;
++    for(let n=0;n<2;n++){
++      try {
++        admitted(scope);
++        const w=await db.serializableTransaction(async tx=>{
++          const basis=await authorize(tx,scope),e=basis.membershipEpoch;
++          if(c.membershipEpoch!==e)throw Error("PAGE_MEMBERSHIP_CHANGED");
++          const row=await tx.one(app.pagePersonalSettings.where({id}));
++          const prior=await tx.one(app.pagePersonalReceipts.where({id:rid}));
++          const result=decide(snapshot(row,p,e),c,p,digest,prior);
++          admitted(scope);
++          if(!result.replay){
++            if(result.receipt.changed){
++              const data={membershipEpoch:e,version:result.snapshot.version,...result.snapshot.rules};
++              if(row)tx.update(app.pagePersonalSettings,id,data);
++              else tx.insert(app.pagePersonalSettings,{...p,...data},{id});
++            }
++            tx.insert(app.pagePersonalReceipts,{...p,...result.receipt,fingerprint:digest},{id:rid});
++          }
++          return {basis,receipt:result.receipt};
++        });
++        await w.wait({timeoutMs:10000});committed=w.value;break;
++      } catch(err){
++        if(err instanceof WriteWaitTimeoutError)throw Error("PAGE_COMMIT_OUTCOME_UNKNOWN");
++        if(!(err instanceof PersistedWriteRejectedError)||!["transaction_conflict","serialization_conflict"].includes(err.code))throw err;
++        if(n===1)throw Error("PAGE_STALE_VERSION");
++      }
++    }
++    if(!committed)throw Error("PAGE_STALE_VERSION");
++    await fresh(db,scope,committed.basis);admitted(scope);ack(committed.receipt);
++  });
++}
++/** One originating client and one private row. A separate exact membership query closes
++ * this watch after a role/rejoin transition. The client must then reauthorize and re-subscribe. */
++export async function watchOwnPage(db:Db,lease:PageLease,signal:AbortSignal,
++  wake:()=>void,end:()=>void):Promise<()=>void> {
++  const disposers:(()=>void)[]=[];
++  let closed=false;
++  const close=()=>{
++    if(closed)return;
++    closed=true;signal.removeEventListener("abort",close);
++    for(const dispose of disposers.splice(0)){try{dispose()}catch{/* continue cleanup */}}
++    end();
++  };
++  const keep=(dispose:()=>void)=>{if(closed)dispose();else disposers.push(dispose)};
++  signal.addEventListener("abort",close,{once:true});
++  if(signal.aborted){close();return close}
++  try{
++    await lease("read",async scope=>{
++      const first=await inspect(db,scope);admitted(scope);if(closed)return;
++      const p=scope.identity,e=first.current.membershipEpoch,id=key(p);
++      let serial=Promise.resolve(),seen=0;
++      keep(db.subscribe(app.boardMembers.where({id:e,boardId:p.boardId,userId:p.accountId}),{
++        onUpdate: rows=>{
++          try{const row=rows.find(r=>r.id===e && r.boardId===p.boardId && r.userId===p.accountId);
++            if(!row||!sameAdmission(membership(row),first.current))close();
++          }catch{close()}
++        },onError:close,
++      }));
++      if(closed)return;
++      keep(db.subscribe(app.pagePersonalSettings.where({
++        id,accountId:p.accountId,boardId:p.boardId,pageId:p.pageId,membershipEpoch:e}),{
++        onUpdate: rows=>{
++          const row=rows.find(r=>r.id===id&&sameScope(r,p)&&r.membershipEpoch===e);
++          if(!row)return;
++          const v=row.version;
++          serial=serial.then(async()=>{if(closed||v<=seen)return;
++            await lease("read",async now=>{
++              if(!sameScope(now.identity,p))throw Error("PAGE_SCOPE_MISMATCH");
++              await fresh(db,now,first.current);admitted(now);
++              if(!closed){seen=v;wake()}
++            });
++          }).catch(close);
++        },onError:close,
++      }));
++    });
++  }catch(err){close();throw err}
++  return close;
++}
+diff --git a/integrations/patchboard/apps/server/test/page-private-contract.test.mjs b/integrations/patchboard/apps/server/test/page-private-contract.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/integrations/patchboard/apps/server/test/page-private-contract.test.mjs
+@@ -0,0 +1,60 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import {defaults,decide,fingerprintInput,membership,parseCommand,parseRules,sameAdmission,snapshot} from "../src/page-private-contract.ts";
++const p={accountId:"viewer-A",boardId:"board",pageId:"page-1"};
++const e="10000000-0000-4000-8000-000000000001",e2="20000000-0000-4000-8000-000000000002";
++const changed={hideOptionalDescription:true,meetingPlace:"first"};
++const nextRules={hideOptionalDescription:true,meetingPlace:"normal"};
++const cmd=(args={})=>parseCommand({membershipEpoch:e,requestId:"req_1",expectedVersion:0,rules:changed,...args});
++const run=(s,c,prior)=>decide(s,c,p,fingerprintInput(c),prior);
++const start=snapshot(null,p,e),c1=cmd(),r1=run(start,c1);
++const persisted={...p,...r1.snapshot.rules,version:r1.snapshot.version,membershipEpoch:e};
++const prior={...p,...r1.receipt,fingerprint:fingerprintInput(c1)};
++test("defaults before first write and one CAS increment",()=>{
++  assert.deepEqual(start,{membershipEpoch:e,version:0,rules:defaults});assert.equal(r1.receipt.version,1);
++  assert.deepEqual(r1.snapshot.rules,changed);
++});
++test("Viewer → Editor: role admission changes without invalidating persisted rules/version",()=>{
++  const viewer=membership({id:e,role:"viewer",roleVersion:1});
++  const editor=membership({id:e,role:"editor",roleVersion:2});
++  assert.equal(viewer.membershipEpoch,editor.membershipEpoch);
++  assert.equal(sameAdmission(viewer,editor),false);
++  assert.deepEqual(snapshot(persisted,p,editor.membershipEpoch),r1.snapshot);
++  assert.deepEqual(run(snapshot(persisted,p,editor.membershipEpoch),c1,prior).receipt,r1.receipt);
++});
++test("new member UUID resets preferences and never resurrects old receipt",()=>{
++  const newMember=snapshot(persisted,p,e2);
++  assert.deepEqual(newMember,{version:0,membershipEpoch:e2,rules:defaults});
++  assert.throws(()=>run(newMember,c1,prior),/MEMBERSHIP_CHANGED/);
++  assert.throws(()=>run(newMember,cmd({membershipEpoch:e2}),prior),/SCOPE_MISMATCH/);
++});
++test("after a newer write, exact normalized replay returns original receipt and does not restore old rules",()=>{
++  const r2=run(r1.snapshot,cmd({requestId:"req_2",expectedVersion:1,rules:nextRules}));
++  const reversed=cmd({rules:{meetingPlace:"first",hideOptionalDescription:true}});
++  const replay=run(r2.snapshot,reversed,prior);
++  assert.equal(replay.replay,true);assert.equal(replay.snapshot,r2.snapshot);
++  assert.deepEqual(replay.receipt,r1.receipt);assert.equal(replay.snapshot.version,2);
++});
++test("same requestId with different normalized command conflicts before CAS",()=>{
++  for(const c of [cmd({rules:nextRules}),cmd({expectedVersion:1})])
++    assert.throws(()=>run(r1.snapshot,c,prior),/REQUEST_ID_CONFLICT/);
++});
++test("fresh request with stale expectedVersion fails; a no-op yields stable version and receipt",()=>{
++  assert.throws(()=>run(r1.snapshot,cmd({requestId:"fresh"})),/STALE_VERSION/);
++  const c=cmd({requestId:"noop",expectedVersion:1}), noop=run(r1.snapshot,c);
++  assert.equal(noop.snapshot,r1.snapshot);
++  assert.deepEqual(noop.receipt,{membershipEpoch:e,requestId:"noop",version:1,changed:false});
++});
++test("separate other viewer, board and page apply to rows AND receipts",()=>{
++  for(const other of [{accountId:"B"},{boardId:"another-board"},{pageId:"page-2"}]){
++    assert.throws(()=>snapshot(persisted,{...p,...other},e),/SCOPE_MISMATCH/);
++    assert.throws(()=>run(r1.snapshot,c1,{...prior,...other}),/SCOPE_MISMATCH/);
++  }
++});
++test("require requestId and only supported personalization fields",()=>{
++  for(const key of ["hideTime","hidePlace","order","accountId","boardId","pageId","recipient"])
++    assert.throws(()=>parseRules({...changed,[key]:true}),/INVALID_PAGE_RULES/);
++  for(const key of ["accountId","boardId","pageId","recipient"])
++    assert.throws(()=>parseCommand({...c1,[key]:"in-body"}),/INVALID_PAGE_COMMAND/);
++  assert.throws(()=>cmd({requestId:""}),/INVALID_PAGE_COMMAND/);
++});
+diff --git a/integrations/patchboard/apps/server/test/page-private-jazz.native.example.mjs b/integrations/patchboard/apps/server/test/page-private-jazz.native.example.mjs
+new file mode 100644
+--- /dev/null
++++ b/integrations/patchboard/apps/server/test/page-private-jazz.native.example.mjs
+@@ -0,0 +1,91 @@
++// Opt-in synthetic native Jazz backend smoke. Not an HTTP, MCP or live browser test.
++import test from "node:test";
++import assert from "node:assert/strict";
++import {mkdtemp,rm} from "node:fs/promises";
++import {tmpdir} from "node:os";
++import {join} from "node:path";
++import {randomUUID as uid} from "node:crypto";
++import {createJazz,sqlite} from "jazz-tools/backend";
++import {app} from "@patchboard/jazz-schema";
++import privatePolicy from "@patchboard/jazz-schema/private.permissions.json" with {type:"json"};
++import guestPolicy from "@patchboard/jazz-schema/jazz.permissions.json" with {type:"json"};
++import {readOwnPage,saveOwnPage,watchOwnPage} from "../src/page-private-jazz.ts";
++process.env.JAZZ_APP_DIR=new URL("../../../packages/jazz-schema",import.meta.url).pathname;
++const until=async(p)=>{
++  let timer;
++  try {return await Promise.race([p,new Promise((_,no)=>timer=setTimeout(()=>no(Error("EXPECTED_NOTICE_MISSING")),2500))])}
++  finally{clearTimeout(timer)}
++};
++test("isolated native Jazz v2: Page scopes, atomic replay, ordinary role change and rejoin", {timeout:30000}, async()=>{
++  for(const policy of [privatePolicy,guestPolicy])for(const table of ["pagePersonalSettings","pagePersonalReceipts"]){
++    assert.ok(policy.tables[table]);
++    assert.deepEqual(policy.tables[table],policy.tables.accountPreferences);
++  }
++  const path=await mkdtemp(join(tmpdir(),"page-native-jazz-v2-"));
++  const open=()=>createJazz({app,permissions:privatePolicy,store:sqlite({path}),authenticate:()=>null}).ready();
++  const a=uid(),b=uid(),owner=uid(),boardId=uid(),ma=uid(),page1=uid(),page2=uid(),ctl=new AbortController();
++  const lease=(accountId,pageId)=>async(_purpose,fn)=>fn({
++    identity:{accountId,boardId,pageId},stillAdmitted:()=>!ctl.signal.aborted,
++    // Synthetic Page binding ONLY. Production must supply the actual board→Page resolver.
++    assertCanonicalPage:async(_tx,p)=>{if(p.boardId!==boardId||![page1,page2].includes(p.pageId))throw Error("PAGE_DENIED")}
++  });
++  let server=await open(),haltA,haltB,halt2;
++  const get=async(subject,page=page1,e)=>{let r;await readOwnPage(server.db,lease(subject,page),s=>{r=s},e);return r};
++  const save=async(subject,c,page=page1)=>{let r;await saveOwnPage(server.db,lease(subject,page),c,x=>{r=x});return r};
++  try{
++    await server.db.insert(app.boards,{title:"Page fixture",ownerId:owner},{id:boardId}).wait({tier:"global"});
++    for(const [actor,id] of [[a,ma],[b,uid()]])await server.db.insert(app.boardMembers,{boardId,userId:actor,role:"viewer"},{id}).wait({tier:"global"});
++    const A=await get(a), B=await get(b), A2=await get(a,page2);
++    assert.equal(A.version,0); assert.equal(A.membershipEpoch,ma);
++    await assert.rejects(()=>get(a,uid()),/PAGE_DENIED/);
++    assert.equal(A2.version,0);
++    const c={membershipEpoch:ma,requestId:"first",expectedVersion:0,rules:{hideOptionalDescription:true,meetingPlace:"first"}};
++    let wokeB=0,woke2=0,wokeA=0;
++    const wake=Promise.withResolvers(),secondWake=Promise.withResolvers(),roleClosed=Promise.withResolvers();
++    haltA=await watchOwnPage(server.db,lease(a,page1),ctl.signal,(...args)=>{
++      assert.equal(args.length,0);wokeA++;wake.resolve();if(wokeA===2)secondWake.resolve();
++    },()=>roleClosed.resolve());
++    haltB=await watchOwnPage(server.db,lease(b,page1),ctl.signal,()=>{wokeB++},()=>{});
++    halt2=await watchOwnPage(server.db,lease(a,page2),ctl.signal,()=>{woke2++},()=>{});
++    const receipt=await save(a,c);await until(wake.promise);
++    const races=await Promise.allSettled([
++      save(a,{...c,requestId:"second",expectedVersion:1,rules:{...c.rules,meetingPlace:"normal"}}),
++      save(a,{...c,requestId:"third",expectedVersion:1,rules:{...c.rules,hideOptionalDescription:false}})
++    ]);
++    assert.equal(races.filter(x=>x.status==="fulfilled").length,1);
++    const newer=await get(a);assert.equal(newer.version,2);
++    // Let the already-committed second-version signal settle before asserting dedup.
++    await until(secondWake.promise);
++    const signals=wokeA;
++    assert.deepEqual(await save(a,{...c,rules:{meetingPlace:"first",hideOptionalDescription:true}}),receipt);
++    assert.deepEqual(await get(a),newer);
++    await assert.rejects(()=>save(a,{...c,rules:{...c.rules,meetingPlace:"normal"}}),/REQUEST_ID_CONFLICT/);
++    assert.deepEqual(await get(b),B);assert.deepEqual(await get(a,page2),A2);
++    await new Promise(r=>setTimeout(r,75));
++    assert.equal(wokeA,signals);assert.equal(wokeB,0);assert.equal(woke2,0);
++    assert.equal((await server.db.all(app.pagePersonalSettings.where({boardId,pageId:page1}))).length,1);
++    assert.equal((await server.db.all(app.pagePersonalReceipts.where({boardId}))).length,2);
++    const secondPage=await save(a,c,page2);
++    assert.deepEqual(secondPage,receipt);assert.equal((await get(a,page2)).version,1);
++    assert.deepEqual(await get(a),newer);
++    // Ordinary role change, NOT a revoke. Same row ID; old watch closes, fresh GET keeps data.
++    await server.db.update(app.boardMembers,ma,{role:"editor",roleVersion:2}).wait({tier:"global"});
++    await until(roleClosed.promise);
++    assert.deepEqual(await get(a),newer);
++    assert.deepEqual(await save(a,c),receipt);
++    haltA();haltB();halt2();
++    await server.close();server=await open();
++    assert.deepEqual(await get(a),newer);
++    assert.deepEqual(await save(a,c),receipt);
++    // A real removal and new membership incarnation is separate from changing the role.
++    await server.db.delete(app.boardMembers,ma).wait({tier:"global"});await assert.rejects(()=>get(a,page1,ma));
++    const newMember=uid();
++    await server.db.insert(app.boardMembers,{boardId,userId:a,role:"viewer"},{id:newMember}).wait({tier:"global"});
++    assert.equal((await get(a)).version,0);
++    await assert.rejects(()=>save(a,c),/MEMBERSHIP_CHANGED/);
++    const freshReceipt=await save(a,{...c,membershipEpoch:newMember});
++    assert.notEqual(freshReceipt.membershipEpoch,receipt.membershipEpoch);
++    assert.equal((await server.db.all(app.pagePersonalSettings.where({boardId,pageId:page1}))).length,1);
++    assert.deepEqual(await get(b),B);
++  }finally{ctl.abort();haltA?.();haltB?.();halt2?.();await server.close();await rm(path,{recursive:true,force:true})}
++});
+diff --git a/integrations/patchboard/apps/server/docs/private-page-jazz-source-example.md b/integrations/patchboard/apps/server/docs/private-page-jazz-source-example.md
+new file mode 100644
+--- /dev/null
++++ b/integrations/patchboard/apps/server/docs/private-page-jazz-source-example.md
+@@ -0,0 +1,24 @@
++# Isolated Jazz adapter v2: private Page preferences
++
++Base: drunkod/dim0 8105f4fe0f640b93dfc1215a1a386b18d133e877. Apply directly to this base, instead of layering on v1. This is not the 085dcb19 candidate and not its acceptance. Only additive source inputs. No generated binding, route, UI, CI, MCP tool or main-branch change. Do not mount as is.
++
++## Integration interface
++
++* Scoped read returns `{membershipEpoch,version,rules:{hideOptionalDescription,meetingPlace:"normal"|"first"}}`. On initial authorized read, learn the incarnation; refresh may be constrained to the previously observed epoch. The only possible change to required place is its position on this personal Page, never its visibility or official ordering. Rules cannot alter queue ranks, grant read access, remove required time/place or modify Applet state. Ordinary board/record authorization still precedes Page projection. UI, general board PUT, closed recap ACL and published Applet are not implemented or tested here.
++* Write is a full replacement: `{membershipEpoch,expectedVersion,requestId,rules}`. The Page/Board and recipient are never chosen by this command. Receipt contains `{membershipEpoch,requestId,version,changed}`. It proves the Jazz command was committed, **not** HTTP transmission, a wake, browser receipt/read, or rendering.
++* Server-only entrypoints: `readOwnPage(db,lease,emit,expectedEpoch?)`, `saveOwnPage(db,lease,command,ack)`, `watchOwnPage(db,lease,abortSignal,wake,end)`. A lease must bind verified account×board×page and current scope from trusted server admission; do not bind these to the request body. The mandatory `assertCanonicalPage(tx,identity)` must resolve this exact Page/board and its current authorized context inside the Jazz transaction, including rechecks. There's no such binding implemented or assumed on this base; the opt-in fixture uses an explicit synthetic catalog. Production must implement and qualify that resolver (including deletion/non-reuse), not copy the fixture. Refuse absent/ambiguous Page bindings. Do not accept arbitrary target actors or allow `page:personalize` to confer or depend on `board:write`.
++* Host must keep session/grant admission through the sink (including deletion/drain fences), expose synchronous invalidation, and bind sinks to only the originating authenticated client. On signals/reconnect perform fresh scoped private GET, no-store; subscribe first then GET (initial stored version may generate one redundant wake per watch). The watch sends no data and uses exact preference + membership queries. An old watch closes on ordinary membership role change; a freshly authorized subscription/GET reads the same rules. Host closes idle watches on session/grant changes and invalidates rendered/cached data after access loss. This example does not prove atomic authorization across Jazz and HTTP; acceptance must verify host handoff and permission loss.
++
++## Storage semantics
++
++* One server-only preferences row per account×board×page. Separate receipts keyed by the same scope plus membership UUID and requestId. Both schemas deny all direct client operations. No board SSE, Board/Applet payload, browser storage, or SQLite stand-in.
++* Membership UUID is the persisted epoch. Source roleVersion and role are checked separately at admission and before emitting. A Viewer→Editor update on the same row preserves version, rules, and receipts; deleting the row then receiving a new random membership UUID resets defaults. A previous token cannot recover the old row/receipt. Unknown roles and owner-without-member-row fail closed; an owner-specific epoch would need separate verification.
++* One serializable transaction checks current canonical Page and membership, then looks up the receipt, then interprets version CAS. New commands atomically record rules + receipt (or receipt only for a no-op). Exact normalized replay, even after newer commits, returns the original receipt without changing rules/receipt records or emitting another signal. Same requestId with a different normalized command conflicts. Retrying exact command after unknown write outcome is safe under the same valid scope/epoch; do not silently rebase expectedVersion or issue a new requestId. Receipt retention/erasure must be defined before rollout; no ad-hoc expiry that breaks promised replay. No production cleanup or retention is integrated in this packet.
++
++## Source and verification
++
++All code precedents are pinned to the base above: `integrations/patchboard/pnpm-workspace.yaml` exact jazz-tools + native binding; `packages/jazz-schema/schema.ts` + `private-permissions.ts` for raw policy; `apps/server/src/canvas-versioned-patch.ts` for CAS/replay ordering; `account-adapters/jazz-profile-preferences.ts` for serializable wait and conflict retry (NOT its older-receipt rejection); `account-adapters/bearer-invitation-claim.ts` membership UUID, `board-member-role.ts` roleVersion CAS and `private-board-routes.ts` membership deletion. `private-canvas-stream.ts` provides server subscribe mechanics, not the appropriate private transport. `account-adapters/account-read-streams.ts` registers draining, not private pubsub. Existing grant admission in `grant-admission.ts`, `grant-write-drain.ts` and `private-mcp.ts` does not supply this Page scope.
++
++From a disposable checkout of the exact base, `git apply --check --whitespace=error dim0-page-jazz-source-v2.patch`. From `integrations/patchboard/apps/server`, `node --test test/page-private-contract.test.mjs`: pure logic tests only, not a native runtime. TS parse and `node --check test/page-private-jazz.native.example.mjs` check syntax only.
++
++Before opt-in native test, use only a pre-existing, linked, verified exact dependency closure on disposable storage: schema package scripts `generate`, `generate:private`, `generate:private:check`. Inspect generated add-table migrations/snapshots and both deny-all policies. No prior table change, no backfill of real data, no hand-edited generated output. Then run the scoped strict TS check and `node --test test/page-private-jazz.native.example.mjs` with its standard TS execution environment. Native fixture is not production admission: synthetic accounts/page catalog, Jazz backend's native test store. It checks CAS, replay with no extra wake, two-Viewer/two-Page isolation, ordinary role change separate from revoke/rejoin, and reopen. Actual linked Jazz runtime is missing on this runner: the native fixture stops on import `ERR_MODULE_NOT_FOUND: jazz-tools`. Exact cached package or dependencies do not prove an execution entrypoint; no installation/linking, generation or native assertions performed. HTTP/OAuth routing, host gate and physical acceptance remain separate.
+diff --git a/integrations/patchboard/packages/jazz-schema/schema.ts b/integrations/patchboard/packages/jazz-schema/schema.ts
+--- a/integrations/patchboard/packages/jazz-schema/schema.ts
++++ b/integrations/patchboard/packages/jazz-schema/schema.ts
+@@ -180,6 +180,15 @@
+     accountId:s.uuid(),requestId:s.string(),completedAtEpochMs:s.float(),
+     privateRowsRemoved:s.int(),relationshipsRemoved:s.int(),
+   }).indexOnly(["accountId","requestId"]),
++  // Server-only keyed by account × Board × Page, never in Board/Applet snapshots.
++  pagePersonalSettings: s.table({
++    accountId:s.uuid(), boardId:s.uuid(), pageId:s.string(), membershipEpoch:s.uuid(), version:s.int(),
++    hideOptionalDescription:s.boolean(), meetingPlace:s.enum("normal","first"),
++  }).indexOnly(["accountId","boardId","pageId"]),
++  pagePersonalReceipts: s.table({
++    accountId:s.uuid(), boardId:s.uuid(), pageId:s.string(), membershipEpoch:s.uuid(),
++    requestId:s.string(), version:s.int(), changed:s.boolean(), fingerprint:s.string(),
++  }).indexOnly(["accountId","boardId","pageId","requestId"]),
+   accountPreferences: s.table({
+     accountId:s.uuid(), locale:s.string(), version:s.int(), updatedAtEpochMs:s.float(),
+   }).indexOnly(["accountId"]),
+@@ -492,6 +501,8 @@
+   accountStripeCheckoutRetirements: { read: false, insert: false, update: false, delete: false },
+   accountStripeEvents: { read: false, insert: false, update: false, delete: false },
+   accountPrivateCleanupReceipts: { read: false, insert: false, update: false, delete: false },
++  pagePersonalSettings: { read: false, insert: false, update: false, delete: false },
++  pagePersonalReceipts: { read: false, insert: false, update: false, delete: false },
+   accountPreferences: { read: false, insert: false, update: false, delete: false },
+   accountPreferenceReceipts: { read: false, insert: false, update: false, delete: false },
+   accountPreferenceActivity: { read: false, insert: false, update: false, delete: false },
+diff --git a/integrations/patchboard/packages/jazz-schema/private-permissions.ts b/integrations/patchboard/packages/jazz-schema/private-permissions.ts
+--- a/integrations/patchboard/packages/jazz-schema/private-permissions.ts
++++ b/integrations/patchboard/packages/jazz-schema/private-permissions.ts
+@@ -43,6 +43,8 @@
+   accountStripeCheckoutRetirements: { read: false, insert: false, update: false, delete: false },
+   accountStripeEvents: { read: false, insert: false, update: false, delete: false },
+   accountPrivateCleanupReceipts: { read: false, insert: false, update: false, delete: false },
++  pagePersonalSettings: { read: false, insert: false, update: false, delete: false },
++  pagePersonalReceipts: { read: false, insert: false, update: false, delete: false },
+   accountPreferences: { read: false, insert: false, update: false, delete: false },
+   accountPreferenceReceipts: { read: false, insert: false, update: false, delete: false },
+   accountPreferenceActivity: { read: false, insert: false, update: false, delete: false },
