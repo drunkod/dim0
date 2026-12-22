@@ -1,3 +1,4 @@
+import { inQueueFrame, readQueueHeader } from "./queue-rank"
 import { isScheduleTimeZone, projectSchedule } from "./schedule"
 import { projectCatalog } from "./catalog"
 import { object, type AllowedField, type ProjectedField, type ViewReadPort } from "../view-data/fields"
@@ -63,19 +64,16 @@ const queue: Descriptor = {
     if (Object.keys(config).length !== 2 || typeof config.frameId !== "string") return null
     const frame = data.get(config.frameId)
     if (!frame?.bounds || frame.type !== "frame") return null
-    const { x, y, w, h } = frame.bounds
     const chosen: { rank: number; block: ViewBlock }[] = []
     for (const row of data.rows()) {
-      if (row.type !== "note" || !row.bounds) continue
-      const cx = row.bounds.x + row.bounds.w / 2, cy = row.bounds.y + row.bounds.h / 2
-      if (cx < x || cx >= x + w || cy < y || cy >= y + h) continue
+      if (!inQueueFrame(row, frame.bounds)) continue
       const fields = row.fields(allFields)
       const text = fields.find(f => f.name === "text")?.value ?? ""
-      const token = /^Порядок:[ \t]*(\d{1,6})[ \t]*(?:\r?\n|$)/i.exec(text)
-      if (!token || Number(token[1]) < 1) continue
-      chosen.push({ rank: Number(token[1]), block: {
+      const token = readQueueHeader(text)
+      if (!token) continue
+      chosen.push({ rank: token.rank, block: {
         blockId: row.id, entityId: row.id, version: row.version,
-        fields: fields.map(f => f.name === "text" ? { ...f, value: f.value.slice(token[0].length).trim() } : f),
+        fields: fields.map(f => f.name === "text" ? { ...f, value: f.value.slice(token.length).trim() } : f),
       } })
     }
     chosen.sort((a, b) => a.rank - b.rank ||
