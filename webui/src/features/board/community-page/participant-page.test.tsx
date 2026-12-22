@@ -1,6 +1,9 @@
 import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
-import { act, cleanup, render, screen } from "@testing-library/react"
+import { act, cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
+import type { JazzCanvasRecord } from "../jazz/jazz-canvas-api"
+import { projectCommunityPage } from "./model"
+import { applyPersonalLayout, loadPersonalLayout, savePersonalLayout } from "./personal-layout"
 import { ParticipantPage } from "./participant-page"
 
 afterEach(() => { cleanup(); clearAccountLocale() })
@@ -47,4 +50,75 @@ it("rerenders both surfaces in the confirmed UI language without translating con
   expect(screen.getAllByText("Привет")).toHaveLength(2)
   expect(screen.getAllByRole("listitem").map(row => row.getAttribute("data-entity-id")))
     .toEqual(["stable-record", "stable-record"])
+})
+
+it("keeps sparse official queue ranks on the same records after personal reverse, board switch and remount", () => {
+  const accountId = "viewer"
+  const id = (n: number) => n.toString(16).padStart(32, "0")
+  const frameId = id(1), configId = id(2), appletId = id(3), alpha = id(4), omega = id(5)
+  function fixture(boardId: string, a: number, z: number) {
+    const row = (entityId: string, type: string, title: string, text: string): JazzCanvasRecord => ({
+      id: entityId, boardId, kind: "node", version: 3, updatedBy: "organizer",
+      payload: {
+        id: entityId, graphUid: boardId, type: "note",
+        style: { type }, label: { markdown: title }, content: { markdown: text },
+        properties: { nodePosition: { position: { x: 0, y: 0 } }, nodeSize: { size: { width: 10, height: 10 } } },
+      },
+    })
+    return { boardId, rootId: null, accountId, publicRead: false, records: [
+      row(frameId, "slide", "Frame", ""),
+      row(configId, "text", "DIM0 Community Page", JSON.stringify({ template: "performance-queue", frameId })),
+      row(appletId, "applet", "", "<Widget data={{ communityPage: true }}><div /></Widget>"),
+      row(omega, "text", "Lighthouse", "Порядок: " + z + "\nSecond"),
+      row(alpha, "text", "", "Порядок: " + a + "\nFirst"),
+    ] }
+  }
+  const main = fixture("board-main", 2, 7), other = fixture("board-other", 4, 9)
+  const before = JSON.stringify([main.records, other.records])
+  const storage = {
+    getItem: (key: string) => window.localStorage.getItem(key),
+    setItem: (key: string, val: string) => window.localStorage.setItem(key, val),
+  }
+  function show(snapshot: typeof main, withApplet = false) {
+    const page = projectCommunityPage(snapshot)!
+    const scope = { accountId, boardId: snapshot.boardId, rootId: snapshot.rootId }
+    const model = applyPersonalLayout(page, loadPersonalLayout(scope, storage))
+    return <><ParticipantPage model={model} density="full" />
+      {withApplet && <ParticipantPage model={projectCommunityPage(snapshot, appletId)} density="preview" previewAppletId={appletId} />}</>
+  }
+  function ranked(region: string, ids: string[], ranks: number[]) {
+    const items = within(screen.getByRole("region", { name: region })).getAllByRole("listitem")
+    expect(items.map(item => item.getAttribute("data-entity-id"))).toEqual(ids)
+    for (const [i, item] of items.entries()) {
+      expect(within(item).getByLabelText("Number " + ranks[i]).textContent).toBe(String(ranks[i]))
+    }
+  }
+  try {
+    const { rerender, unmount } = render(show(main, true))
+    ranked("Page", [alpha, omega], [2, 7])
+    ranked("Participant page preview", [alpha, omega], [2, 7])
+    expect(within(screen.getByRole("region", { name: "Page" })).getByRole("heading", { name: "2" })).toBeTruthy()
+    expect(savePersonalLayout({ accountId, boardId: main.boardId, rootId: null }, { order: "reverse" }, storage)).toBe(true)
+    rerender(show(main, true))
+    ranked("Page", [omega, alpha], [7, 2])
+    ranked("Participant page preview", [alpha, omega], [2, 7])
+    rerender(show(other))
+    ranked("Page", [alpha, omega], [4, 9])
+    unmount()
+    // Fresh mount reads only the original board's persisted personal display choice.
+    render(show(main, true))
+    ranked("Page", [omega, alpha], [7, 2])
+    ranked("Participant page preview", [alpha, omega], [2, 7])
+    expect(JSON.stringify([main.records, other.records])).toBe(before)
+  } finally { window.localStorage.clear() }
+})
+
+it("keeps position-based numbering on numbered blocks without an official rank", () => {
+  render(<ParticipantPage density="full" model={{ template: "performance-queue", blocks: [
+    { blockId: "a", entityId: "a", version: 1, fields: [{ name: "title", value: "" }] },
+    { blockId: "b", entityId: "b", version: 1, fields: [{ name: "title", value: "B" }] },
+  ] }} />)
+  expect(screen.getByLabelText("Number 1").textContent).toBe("1")
+  expect(screen.getByLabelText("Number 2").textContent).toBe("2")
+  expect(screen.getByRole("heading", { name: "1" })).toBeTruthy()
 })

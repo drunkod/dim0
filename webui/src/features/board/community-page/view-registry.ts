@@ -5,6 +5,8 @@ import { object, type AllowedField, type ProjectedField, type ViewReadPort } fro
 
 export type ViewBlock = Readonly<{
   blockId: string; entityId: string; version: number; fields: readonly ProjectedField[]
+  /** Queue number from the canonical record, independent of view ordering. */
+  officialRank?: number
   next?: Readonly<{ id: string; version: number }>
   timing?: Readonly<{ start: string; end?: string; scheduledStart?: string; timeZone: string }>
   phase?: "planned" | "live" | "archived"
@@ -64,21 +66,21 @@ const queue: Descriptor = {
     if (Object.keys(config).length !== 2 || typeof config.frameId !== "string") return null
     const frame = data.get(config.frameId)
     if (!frame?.bounds || frame.type !== "frame") return null
-    const chosen: { rank: number; block: ViewBlock }[] = []
+    const chosen: (ViewBlock & { officialRank: number })[] = []
     for (const row of data.rows()) {
       if (!inQueueFrame(row, frame.bounds)) continue
       const fields = row.fields(allFields)
       const text = fields.find(f => f.name === "text")?.value ?? ""
       const token = readQueueHeader(text)
       if (!token) continue
-      chosen.push({ rank: token.rank, block: {
-        blockId: row.id, entityId: row.id, version: row.version,
+      chosen.push({
+        blockId: row.id, entityId: row.id, version: row.version, officialRank: token.rank,
         fields: fields.map(f => f.name === "text" ? { ...f, value: f.value.slice(token.length).trim() } : f),
-      } })
+      })
     }
-    chosen.sort((a, b) => a.rank - b.rank ||
-      (a.block.entityId < b.block.entityId ? -1 : a.block.entityId === b.block.entityId ? 0 : 1))
-    return chosen.map(it => it.block)
+    chosen.sort((a, b) => a.officialRank - b.officialRank ||
+      (a.entityId < b.entityId ? -1 : a.entityId === b.entityId ? 0 : 1))
+    return chosen
   },
 }
 const registry: ReadonlyMap<string, Descriptor> = new Map([["cards", cards], ["performance-queue", queue], ["catalog", {
