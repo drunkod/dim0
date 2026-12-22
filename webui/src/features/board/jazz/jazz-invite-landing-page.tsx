@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react"
 import { useParams } from "@tanstack/react-router"
+import { useCopy } from "@/i18n"
 import { Button } from "@/components/ui/button"
-import { Status as InviteStatus, SignInPanel, ReadyPanel, ErrorPanel } from "@/features/sharing/screens/invite-panels"
+import { Status as InviteStatus, ReadyPanel, ErrorPanel } from "@/features/sharing/screens/invite-panels"
 import { clearPendingJazzInvitation, currentJazzIdentity, redeemPendingJazzInvitation, savePendingJazzInvitation } from "./jazz-auth-client"
 
 type Status = "loading" | "signed-out" | "ready" | "joining" | "invalid" | "retry"
@@ -10,6 +11,7 @@ const tokenFormat = /^[\w-]{43}$/
 
 /** Anyone can open the URL, but Jazz membership is created by the signed-in server. */
 export function JazzInviteLandingPage() {
+  const { t } = useCopy()
   const params = useParams({ strict: false }) as { id?: string }
   const boardId = params.id ?? ""
   const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("invite") ?? "")
@@ -55,10 +57,10 @@ export function JazzInviteLandingPage() {
     return () => { cancelled = true }
   }, [boardId, token])
 
-  const signIn = () => {
+  const startAuth = (path: "/signin" | "/signup") => {
     // Preserve the secret in this tab, not in the server request URL or referrer.
     savePendingJazzInvitation(boardId, token)
-    window.location.assign("/signin")
+    window.location.assign(path)
   }
 
   const accept = async () => {
@@ -96,7 +98,21 @@ export function JazzInviteLandingPage() {
     <main className="mx-auto max-w-md p-6">
       <div className="rounded-2xl border border-border bg-background p-6 shadow-md">
         {status === "loading" && <InviteStatus text="Checking invitation…" />}
-        {status === "signed-out" && <SignInPanel onGoSignIn={signIn} role={role} />}
+        {status === "signed-out" && <div className="flex flex-col items-center gap-3 text-center">
+          <h1 className="text-lg font-semibold">{t("You've been invited to a board")}</h1>
+          <p className="text-sm text-muted-foreground">
+            {t("Sign in or create an account. Then review the invitation before joining.")}
+          </p>
+          {role && <p className="text-sm text-muted-foreground">
+            {role === "member" ? t("This link grants permission to view and edit the board.")
+              : t("This link grants view-only access to the board.")}
+          </p>}
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button onClick={() => startAuth("/signin")}>{t("Sign in")}</Button>
+            <Button variant="outline" onClick={() => startAuth("/signup")}>{t("Create an account")}</Button>
+          </div>
+          <Button variant="ghost" onClick={cancel}>{t("Cancel invitation")}</Button>
+        </div>}
         {status === "ready" && <div className="space-y-3"><ReadyPanel role={role} onOpen={() => void accept()} /><Button variant="outline" className="w-full" onClick={cancel}>Cancel invitation</Button></div>}
         {status === "joining" && <InviteStatus text="Joining the board…" />}
         {status === "invalid" && <ErrorPanel message={error} onGoHome={() => location.assign("/boards")} />}
