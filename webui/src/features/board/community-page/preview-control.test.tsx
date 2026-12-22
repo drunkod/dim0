@@ -61,6 +61,29 @@ describe("native preview control", () => {
     expect(search({ other: "keep" })).toEqual({ other: "keep", root_id: rootId, center: preview.id })
   })
 
+  it("waits for the local stream when another editor already created the preview on the server", async () => {
+    const env = mount(event, config)
+    action.mockResolvedValue({ ok: true, id: preview.id, disposition: "existing" })
+    await act(async () => click("Add preview to board"))
+    expect(screen.queryByRole("alert")).toBeNull()
+    act(env.addCanvasPreview)
+    expect(nav).not.toHaveBeenCalled()
+    act(() => env.publish(event, config, preview))
+    await waitFor(switched)
+    expect(nav).toHaveBeenCalledOnce()
+  })
+
+  it("does not mistake removal during the action for a preview still in transit", async () => {
+    const env = mount(event, config, preview)
+    let finish!: (value: Awaited<ReturnType<typeof ensureCommunityPreview>>) => void
+    action.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    click("Open preview on board")
+    act(() => env.publish(event, config))
+    await act(async () => finish({ ok: true, id: preview.id, disposition: "existing" }))
+    expect(await screen.findByRole("alert")).toBeTruthy()
+    expect(nav).not.toHaveBeenCalled()
+  })
+
   it("opens a confirmed existing preview immediately without waiting for another server change", async () => {
     const env = mount(event, config, preview)
     act(env.addCanvasPreview)

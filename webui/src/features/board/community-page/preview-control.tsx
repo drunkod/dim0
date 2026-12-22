@@ -9,7 +9,7 @@ import { readConfirmedBoardProjection, type ConfirmedBoardProjection } from "../
 import { ensureCommunityPreview } from "./preview-action"
 import { resolveCommunityPreviewTarget } from "./preview-target"
 
-type Waiting = { id: string; created: boolean; expires: number }
+type Waiting = { id: string; expires: number }
 
 /** Organizer-only Page control. No document mutation on mount or on projection changes. */
 export function CommunityPreviewControl({ store, snapshot }: {
@@ -31,14 +31,14 @@ export function CommunityPreviewControl({ store, snapshot }: {
     if (locked.current || (target.status !== "absent" && target.status !== "existing")) return
     const token = ++attempt.current
     locked.current = true
-    observedId.current = null
+    observedId.current = target.status === "existing" ? target.id : null
     setBusy(true)
     setError(false)
     try {
       const result = await ensureCommunityPreview({ store, snapshot, title: t("Community page preview") })
       if (token !== attempt.current) return
       if (!result.ok) throw new Error("preview unavailable")
-      setWaiting({ id: result.id, created: result.disposition === "created", expires: Date.now() + 15000 })
+      setWaiting({ id: result.id, expires: Date.now() + 15000 })
     } catch {
       if (token !== attempt.current) return
       locked.current = false
@@ -69,8 +69,9 @@ export function CommunityPreviewControl({ store, snapshot }: {
           (app.rootId ?? null) !== snapshot.rootId) return fail()
       const live = resolveCommunityPreviewTarget(current)
       if (live.status !== "existing") {
-        // Only a freshly-created node may still be in transit from the canonical write.
-        if (waiting.created && observedId.current !== waiting.id && live.status === "absent") return
+        // A just-created or concurrently discovered preview may not have reached this canvas.
+        // A preview we already observed locally, however, must not reappear after removal.
+        if (observedId.current !== waiting.id && live.status === "absent") return
         return fail()
       }
       if (live.id !== waiting.id) return fail()
