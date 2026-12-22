@@ -1,3 +1,4 @@
+import { useCopy } from "@/i18n"
 import { boardHrefAfterJoin, hasCommunityPageIntent } from "@/features/sharing/community-invite-intent"
 import { useEffect, useState } from "react"
 import { useLocation, useParams } from "@tanstack/react-router"
@@ -19,6 +20,7 @@ export function JazzInviteLandingPage() {
 }
 
 function JazzInviteVisit({ boardId }: { boardId: string }) {
+  const { t } = useCopy()
   const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("invite") ?? "")
   const [status, setStatus] = useState<Status>("loading")
   const [role, setRole] = useState<"member" | "viewer">()
@@ -107,16 +109,16 @@ function JazzInviteVisit({ boardId }: { boardId: string }) {
   return (
     <main className="mx-auto max-w-md p-6">
       <AccountCard mode="invite">
-        {status === "loading" && <InviteStatus text="Checking invitation…" />}
+        {status === "loading" && <InviteStatus text={t("Checking invitation…")} />}
         {status === "signed-out" && <SignInPanel onGoSignIn={signIn} signup={{ href: "/signup", remember }} communityPage={communityPage} />}
-        {status === "ready" && <div className="space-y-3"><ReadyPanel communityPage={communityPage} role={role} onOpen={() => void accept()} /><Button variant="outline" className="w-full" onClick={cancel}>Cancel invitation</Button></div>}
-        {status === "joining" && <InviteStatus text="Joining the board…" />}
-        {status === "invalid" && <ErrorPanel message={error} onGoHome={() => location.assign("/boards")} />}
+        {status === "ready" && <div className="space-y-3"><ReadyPanel communityPage={communityPage} role={role} onOpen={() => void accept()} /><Button variant="outline" className="w-full" onClick={cancel}>{t("Cancel invitation")}</Button></div>}
+        {status === "joining" && <InviteStatus text={t("Joining the board…")} />}
+        {status === "invalid" && <ErrorPanel localize message={error} onGoHome={() => location.assign("/boards")} />}
         {status === "retry" && <div className="space-y-3">
           <p role="alert" className="text-sm text-destructive">{error || "Invitation service unavailable."}</p>
           <div className="flex gap-3">
             <Button onClick={retry}>Retry invitation</Button>
-            <Button variant="outline" onClick={cancel}>Cancel invitation</Button>
+            <Button variant="outline" onClick={cancel}>{t("Cancel invitation")}</Button>
           </div>
         </div>}
         {error && status !== "invalid" && status !== "retry" && <p role="alert">{error}</p>}

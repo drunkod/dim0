@@ -47,32 +47,35 @@ export function SignInPanel({ onGoSignIn, role, signup, communityPage }: {
 }
 
 
-export function ReadyPanel({ role, onOpen, communityPage }: { role?: ShareRole; onOpen: () => void; communityPage?: boolean }) {
+export function ReadyPanel({ role, onOpen, communityPage, localize = false }: { role?: ShareRole; onOpen: () => void; communityPage?: boolean; localize?: boolean }) {
   const { t } = useCopy()
+  const copy = (text: string) => localize ? t(text) : text
   return (
     <div className="flex flex-col items-center gap-3 text-center">
-      <h1 className="text-lg font-semibold">{communityPage ? t("Community page invitation") : "You've been invited"}</h1>
+      <h1 className="text-lg font-semibold">{communityPage ? t("Community page invitation") : copy("You've been invited")}</h1>
       <p className="text-sm text-muted-foreground">
-        {role === undefined ? "Review this invitation before joining." : role === "member"
-          ? "You'll be able to view and edit this board."
-          : "You'll have view-only access to this board."}
+        {role === undefined ? copy("Review this invitation before joining.") : role === "member"
+          ? copy("You'll be able to view and edit this board.")
+          : copy("You'll have view-only access to this board.")}
       </p>
-      <p className="text-xs text-muted-foreground">By accepting, you join as your current signed-in Dim0 account. A forwarded link is not proof of your identity to the inviter.</p>
+      <p className="text-xs text-muted-foreground">{copy("By accepting, you join as your current signed-in Dim0 account. A forwarded link is not proof of your identity to the inviter.")}</p>
       <Button onClick={onOpen} className="mt-2">
-        Accept invitation
+        {copy("Accept invitation")}
       </Button>
     </div>
   )
 }
 
 
-export function ErrorPanel({ message, onGoHome }: { message: string; onGoHome: () => void }) {
+export function ErrorPanel({ message, onGoHome, localize = false }: { message: string; onGoHome: () => void; localize?: boolean }) {
+  const { t } = useCopy()
+  const copy = (text: string) => localize ? t(text) : text
   return (
     <div className="flex flex-col items-center gap-3 text-center">
-      <h1 className="text-lg font-semibold">This invitation isn't usable</h1>
+      <h1 className="text-lg font-semibold">{copy("This invitation isn't usable")}</h1>
       <p className="text-sm text-muted-foreground">{message}</p>
       <Button variant="secondary" onClick={onGoHome} className="mt-2">
-        Back home
+        {copy("Back home")}
       </Button>
     </div>
   )
