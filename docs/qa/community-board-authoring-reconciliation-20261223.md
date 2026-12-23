@@ -21,3 +21,7 @@ node --input-type=module -e 'import {test} from "node:test"; import {checkSchedu
 ```
 
 Run actual `test/community-schedule-supplement.test.mjs`, `test/account-native-patch-recovery.test.mjs`, scope-local Vitest (participant, event editor, preview controls, schedule), strict WebUI/server TypeScript and updated browser paths before enabling the flag. Adapters using #428 must filter the optional field only for the target native Page, keeping shared Applet and required meeting/time/body unchanged. The native Page HTTP entry stays disabled in the source base.
+
+## Mac verification at exact code commit 19ba1809d2c623415b4428cec59b14aafe153a2b
+
+Reused the existing Wave 9 WebUI dependencies in the isolated checkout; no dependency installation. Vitest participant-page, preview-control, schedule-supplement and event-editor: **27/27** after supplying an isolated Node --localstorage-file (initial 26/27 exposed only missing Node localStorage in the inherited rank test). Full WebUI TypeScript `tsc -p tsconfig.app.json --noEmit --incremental false`: **exit 0**. Git status clean before this documentation change. Actual Jazz command/CAS, backend strict types and browser E2E remain pending; do not activate the flag.
