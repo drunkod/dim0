@@ -106,6 +106,15 @@ function JazzInviteVisit({ boardId }: { boardId: string }) {
     else window.location.reload()
   }
 
+  const retryHttp = error.match(/^Could not join board \(HTTP (\d+)\)\. Retry or cancel the invitation\.$/)
+  const retryMessage = retryHttp
+    ? t("Could not join board (HTTP {{status}}). Retry or cancel the invitation.", { status: retryHttp[1] })
+    : error === "Could not check your account or this invitation. Retry when connected." ||
+      error === "Invitation service unavailable. Retry when connected or cancel the invitation." ||
+      error === "Could not join board"
+      ? t(error)
+      : error || t("Invitation service unavailable.")
+
   return (
     <main className="mx-auto max-w-md p-6">
       <AccountCard mode="invite">
@@ -115,9 +124,9 @@ function JazzInviteVisit({ boardId }: { boardId: string }) {
         {status === "joining" && <InviteStatus text={t("Joining the board…")} />}
         {status === "invalid" && <ErrorPanel localize message={error} onGoHome={() => location.assign("/boards")} />}
         {status === "retry" && <div className="space-y-3">
-          <p role="alert" className="text-sm text-destructive">{error || "Invitation service unavailable."}</p>
+          <p role="alert" className="text-sm text-destructive">{retryMessage}</p>
           <div className="flex gap-3">
-            <Button onClick={retry}>Retry invitation</Button>
+            <Button onClick={retry}>{t("Retry invitation")}</Button>
             <Button variant="outline" onClick={cancel}>{t("Cancel invitation")}</Button>
           </div>
         </div>}
