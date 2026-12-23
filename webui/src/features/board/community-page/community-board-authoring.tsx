@@ -25,8 +25,10 @@ export function CommunityBoardAuthoring({ firstCreateCapability }: { firstCreate
   const role = useBoardAppStore(s => s.boardRole)
   const visibility = useBoardAppStore(s => s.boardVisibility)
   const writable = useBoardAppStore(s => s.canEdit)
+  // A confirmed Viewer snapshot can arrive before an older editable canvas is repainted.
   if (!writable || visibility !== "private" || (role !== "owner" && role !== "member") ||
-      !snapshot || snapshot.publicRead || snapshot.boardId !== boardId || snapshot.rootId !== (rootId ?? null)) return null
+      !snapshot || snapshot.publicRead || snapshot.nativeRole === "viewer" ||
+      snapshot.boardId !== boardId || snapshot.rootId !== (rootId ?? null)) return null
   return <AuthoringSheet key={JSON.stringify([snapshot.accountId, snapshot.boardId, snapshot.rootId])}
     store={store} snapshot={snapshot} firstCreateCapability={firstCreateCapability} />
 }
