@@ -159,6 +159,39 @@ export const schema = s.defineSchema({
     status: s.enum("active", "retired"),
     provenanceStatus: s.enum("verified", "unconfirmed"),
   }).indexOnly(["authorityStoreId", "boardId", "configEntityId", "provenanceVersion"]),
+  // PROPOSAL ONLY (L17M): additive server-only Page current-slot contract.
+  // Do not generate or apply this proposal until the consolidated owner document
+  // is accepted. Existing incarnation evidence remains observation/history and
+  // is not a current-slot authority. No legacy row is written or backfilled.
+  pageCurrentSlots: s.table({
+    authorityStoreId: s.string(), boardId: s.uuid(), configEntityId: s.uuid(),
+    slotRole: s.enum("page_config"), pageId: s.string(),
+    // Separate lifetime row identity from logical Page/config identity.
+    lifetimeRowId: s.uuid(), incarnationId: s.uuid(), lifetimeId: s.uuid(),
+    locatorKind: s.enum("root", "layer"), layerId: s.string().optional(),
+    currentStatus: s.enum("active", "retired"), version: s.int(),
+    // Increases on every accepted adopt/retire/rebirth transition.
+    transitionVersion: s.int(),
+  }).indexOnly(["authorityStoreId", "boardId", "configEntityId", "slotRole"]),
+  // Append-only receipts. Each row binds an exact predecessor and result;
+  // first adoption has no predecessor, retirement has a terminal retired result,
+  // and rebirth is a new lifetime row while retaining the same logical slot.
+  pageCurrentSlotTransitions: s.table({
+    authorityStoreId: s.string(), boardId: s.uuid(), configEntityId: s.uuid(),
+    slotRole: s.enum("page_config"), pageId: s.string(),
+    actorId: s.uuid(), role: s.string(), requestId: s.string(),
+    operation: s.enum("adopt", "retire", "rebirth"),
+    operationFingerprint: s.string(), priorFingerprint: s.string(),
+    transitionVersion: s.int(), observedCanvasVersion: s.int(),
+    priorPresent: s.boolean(), priorLifetimeRowId: s.uuid().optional(),
+    priorIncarnationId: s.uuid().optional(), priorLifetimeId: s.uuid().optional(),
+    priorLocatorKind: s.enum("root", "layer").optional(), priorLayerId: s.string().optional(),
+    priorStatus: s.enum("active", "retired").optional(), priorVersion: s.int().optional(),
+    resultLifetimeRowId: s.uuid(), resultIncarnationId: s.uuid(), resultLifetimeId: s.uuid(),
+    resultLocatorKind: s.enum("root", "layer"), resultLayerId: s.string().optional(),
+    resultStatus: s.enum("active", "retired"), resultVersion: s.int(),
+    resultFingerprint: s.string(),
+  }).indexOnly(["authorityStoreId", "boardId", "configEntityId", "slotRole", "actorId", "role", "requestId"]),
   // Private v2 payloads are bound to an explicit lifetime; never infer one for older rows.
   pagePersonalSettings: s.table({
     accountId: s.uuid(), boardId: s.uuid(), pageId: s.string(), membershipEpoch: s.uuid(),
@@ -519,6 +552,9 @@ export const permissions = definePermissions({
   historicalNoteRevisionImports: { read: false, insert: false, update: false, delete: false },
   pageConfigLifetimes: { read: false, insert: false, update: false, delete: false },
   pageConfigIncarnationEvidence: { read: false, insert: false, update: false, delete: false },
+  // Proposal ACL: deny all ordinary client operations; keep existing entries unchanged.
+  pageCurrentSlots: { read: false, insert: false, update: false, delete: false },
+  pageCurrentSlotTransitions: { read: false, insert: false, update: false, delete: false },
   pagePersonalSettings: { read: false, insert: false, update: false, delete: false },
   pagePersonalSaveAttempts: { read: false, insert: false, update: false, delete: false },
   pagePersonalReceipts: { read: false, insert: false, update: false, delete: false },
