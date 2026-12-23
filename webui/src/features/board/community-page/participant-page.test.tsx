@@ -123,6 +123,36 @@ it("keeps position-based numbering on numbered blocks without an official rank",
   expect(screen.getByRole("heading", { name: "1" })).toBeTruthy()
 })
 
+it("labels an untitled schedule entry without inventing a queue number or a missing heading", () => {
+  const startsAt = "2026-12-24T10:30:00Z"
+  const untitled = { blockId: "ride", entityId: "same-ride", version: 7,
+    timing: { start: startsAt, timeZone: "UTC" },
+    fields: [{ name: "title" as const, value: "" }, { name: "text" as const, value: "Meet at south gate" }] }
+  const omittedTitle = { blockId: "body-only", entityId: "another-record", version: 8,
+    fields: [{ name: "text" as const, value: "Bring water" }] }
+  const model = { template: "schedule", blocks: [untitled, omittedTitle] }
+  render(<><ParticipantPage model={model} density="full" />
+    <ParticipantPage model={model} density="preview" previewAppletId="applet" /></>)
+
+  function check(heading: string) {
+    for (const surface of screen.getAllByRole("region")) {
+      const [ride, bodyOnly] = within(surface).getAllByRole("listitem")
+      expect(within(ride).getByRole("heading", { name: heading, level: 2 })).toBeTruthy()
+      expect(within(ride).queryByLabelText("Number 1")).toBeNull()
+      expect(ride.getAttribute("data-entity-id")).toBe("same-ride")
+      expect(ride.getAttribute("data-entity-version")).toBe("7")
+      expect(ride.querySelector("time")?.getAttribute("datetime")).toBe(startsAt)
+      expect(within(ride).getByText("Meet at south gate")).toBeTruthy()
+      expect(within(bodyOnly).queryByRole("heading")).toBeNull()
+    }
+  }
+
+  expect(screen.getAllByRole("region")).toHaveLength(2)
+  check("Untitled")
+  act(() => applyAccountLocale("ru-RU", 1, localeSessionEpoch()))
+  check("Без названия")
+})
+
 // The independent client bridge will test the personal transform on top of this
 // shared projection. Both current presentation surfaces must preserve the slot.
 it("renders the same optional schedule field on shared native Page and Applet", () => {
