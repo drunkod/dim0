@@ -1,9 +1,9 @@
-import { createPersonalPageSessionBootstrap } from "../../community-page/jazz-personal-page-session-bootstrap.ts"
+import { createPersonalPageSessionBootstrapAttempt, temporaryPersonalPageBootstrap } from "../../community-page/jazz-personal-page-session-bootstrap.ts"
 import { createHarnessPersonalPageTestSource } from "./personal-page-test-source.ts"
 import type { VerifiedPersonalPageSessionContext } from "../../community-page/jazz-personal-page-session-read"
 import type { VerifiedPersonalPageSource } from "../../community-page/jazz-personal-page-source"
 
-type BootstrapOptions = Parameters<typeof createPersonalPageSessionBootstrap>[0]
+type BootstrapOptions = Parameters<typeof createPersonalPageSessionBootstrapAttempt>[0]
 type OwnerActivation = NonNullable<ReturnType<BootstrapOptions["getCurrentActivation"]>>
 
 /**
@@ -115,7 +115,7 @@ export function createHarnessPersonalPageBootstrapTestSource(
       }
       if (!live()) { end(); return close }
 
-      const bootstrap = createPersonalPageSessionBootstrap({
+      const bootstrap = createPersonalPageSessionBootstrapAttempt({
         getCurrentActivation: () => live() ? expected : null,
         readFreshIdentity: async signal => {
           const identity = await input.readFreshIdentity(signal)
@@ -128,7 +128,11 @@ export function createHarnessPersonalPageBootstrapTestSource(
         try {
           const context = await bootstrap(controller.signal)
           if (owner !== lease) return
-          if (!live() || !context || context.binding.authorityRevision !== expected.generation ||
+          if (!live()) { end(); return }
+          // No reader or timer on this lease; remain neutral until a new
+          // visible lease repeats bootstrap with freshly verified identity.
+          if (context === temporaryPersonalPageBootstrap) return
+          if (!context || context.binding.authorityRevision !== expected.generation ||
               context.binding.accountId !== scope.accountId || context.binding.boardId !== scope.boardId ||
               context.binding.canonicalPageId !== expected.expectedPageId ||
               context.locator.pageId !== expected.expectedPageId || context.locator.layerId !== expected.layerId) {
