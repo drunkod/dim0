@@ -3,7 +3,7 @@ import { test } from "node:test"
 import { setImmediate as settle } from "node:timers/promises"
 import { createHarnessPersonalPageTestSource } from "../../src/features/board/harness/canvas/personal-page-test-source.ts"
 
-const binding = { accountId: "viewer-a", boardId: "11111111-1111-4111-8111-111111111111", canonicalPageId: "canonical",
+const binding = { accountId: "a0000000-0000-4000-8000-000000000001", boardId: "11111111-1111-4111-8111-111111111111", canonicalPageId: "canonical",
   lifetimeId: "lifetime", membershipEpoch: "epoch", authorityRevision: {} }
 const context = { binding, locator: { pageId: "22222222-2222-4222-8222-222222222222" } }
 const scope = { accountId: binding.accountId, boardId: binding.boardId, rootId: null }
@@ -40,7 +40,7 @@ test("explicit activation uses the ordinary same-origin read only for the matchi
   assert.ok(source)
   assert.equal(reads, 0)
   assert.equal(source.authorityRevision, binding.authorityRevision)
-  for (const other of [{ ...scope, accountId: "viewer-b" }, { ...scope, boardId: "other" },
+  for (const other of [{ ...scope, accountId: "b0000000-0000-4000-8000-000000000002" }, { ...scope, boardId: "other" },
     { ...scope, rootId: "other-layer" }]) {
     const stop = source.subscribe(other, {}, update => { assert.equal(update, null) })
     stop()
