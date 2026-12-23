@@ -1,0 +1,121 @@
+{
+  "sha": "c66ec47d7a346a01a26613d8105fbe8f1136f4c5",
+  "checks": [
+    {
+      "check": "ordinary OAuth resource discovery and supported scopes",
+      "scopes": [
+        "board:read",
+        "board:write",
+        "offline_access"
+      ]
+    },
+    {
+      "check": "viewer tools/list",
+      "scope": "board:read",
+      "names": [
+        "doc_search",
+        "get_applet_state",
+        "get_board_title",
+        "get_canvas_entity",
+        "learn_generate_applet",
+        "learn_generate_diagram",
+        "learn_generate_html_widget",
+        "list_boards",
+        "list_canvas_entities",
+        "navigate",
+        "read_board",
+        "search_notes"
+      ]
+    },
+    {
+      "check": "viewer tools/list",
+      "scope": "board:read board:write",
+      "names": [
+        "arrange_notes",
+        "canvas_generation",
+        "create_answer_diagram",
+        "create_canvas_entity",
+        "create_code_sandbox",
+        "create_folder",
+        "create_note",
+        "create_sheet_child",
+        "delete_canvas_entity",
+        "delete_sheet_subtree",
+        "doc_search",
+        "format_canvas_entity",
+        "get_applet_state",
+        "get_board_title",
+        "get_canvas_entity",
+        "group_canvas_entities",
+        "learn_generate_applet",
+        "learn_generate_diagram",
+        "learn_generate_html_widget",
+        "link_notes",
+        "list_boards",
+        "list_canvas_entities",
+        "move_canvas_entities",
+        "navigate",
+        "patch_canvas_entity",
+        "read_board",
+        "rename_board_title",
+        "restore_latest_note_revision",
+        "search_notes",
+        "update_applet_state",
+        "update_canvas_entity",
+        "write_canvas_artifact",
+        "write_document",
+        "write_note"
+      ]
+    },
+    {
+      "check": "editor tools/list",
+      "scope": "board:read board:write",
+      "names": [
+        "arrange_notes",
+        "canvas_generation",
+        "create_answer_diagram",
+        "create_canvas_entity",
+        "create_code_sandbox",
+        "create_folder",
+        "create_note",
+        "create_sheet_child",
+        "delete_canvas_entity",
+        "delete_sheet_subtree",
+        "doc_search",
+        "format_canvas_entity",
+        "get_applet_state",
+        "get_board_title",
+        "get_canvas_entity",
+        "group_canvas_entities",
+        "learn_generate_applet",
+        "learn_generate_diagram",
+        "learn_generate_html_widget",
+        "link_notes",
+        "list_boards",
+        "list_canvas_entities",
+        "move_canvas_entities",
+        "navigate",
+        "patch_canvas_entity",
+        "read_board",
+        "rename_board_title",
+        "restore_latest_note_revision",
+        "search_notes",
+        "update_applet_state",
+        "update_canvas_entity",
+        "write_canvas_artifact",
+        "write_document",
+        "write_note"
+      ]
+    },
+    {
+      "check": "legacy read-only and cross-board denials; Viewer with write scope denied without mutation; non-owner Editor writes exactly one shared version; Viewer sees same note update",
+      "beforeVersion": 1,
+      "afterVersion": 2
+    }
+  ],
+  "errors": [],
+  "runtimeSeconds": 101.65,
+  "exitCode": 0,
+  "fixtureSha256": "cbb6d45bac9f6e5f44ca6e392c33042febb43a39dd964dd196549eac9c1dec36",
+  "fixtureCommit": "d3121bf4e726c911c8162294a4e479aa0b729383"
+}
