@@ -28,6 +28,7 @@ const hook = registerHooks({ resolve(s, c, next) {
 } });
 const { createPersonalPageProvider: make } = await import("../src/personal-page-provider.ts");
 const { PersistedWriteRejectedError } = await import("jazz-tools");
+const { disconnectAfterMcpWritesDrain } = await import("../src/account-adapters/grant-write-drain.ts");
 hook.deregister();
 
 const id = n => "00000000-0000-4000-8000-" + String(n).padStart(12,"0");
@@ -145,4 +146,53 @@ test("failed lease cleanup retains committed fact without sending a reply",async
   assert.deepEqual(await p.save(A,cmd(),f.reply),{kind:"committed",leaseReleased:false,reply:"unconfirmed"});
   assert.equal(f.leaseCount(),1);assert.equal(f.leaseAttempts(),1);assert.equal(f.emitted.length,0);
   assert.equal(f.rows().pagePersonalReceipts.length,1);
+});
+
+// Cross-role acceptance of provider/SQL fence with the same synthetic Jazz fixture.
+// This is intentionally not an OAuth/real Jazz/browser proof.
+test("acceptance fixture: Viewer A hide/reset does not change Viewer B or shared Board/Applet source", async t => {
+  const f=fixture(t), p=provider(f);
+  const shared=()=>structuredClone({boards:f.rows().boards, canvasEntities:f.rows().canvasEntities,
+    pageConfigLifetimes:f.rows().pageConfigLifetimes, boardMembers:f.rows().boardMembers});
+  const initial=shared(), defaults={hideOptionalDescription:false,meetingPlace:"normal"};
+  const read=async grant=>{let value; await p.read(grant,v=>{value=v});return value;};
+  assert.deepEqual((await read(A)).rules,defaults);
+  assert.deepEqual((await read(B)).rules,defaults);
+  assert.equal((await p.save(A,cmd(),f.reply)).kind,"committed");
+  assert.deepEqual(await read(A),{membershipEpoch:A.membershipEpoch,version:1,rules:cmd().rules});
+  assert.deepEqual(await read(B),{membershipEpoch:B.membershipEpoch,version:0,rules:defaults});
+  assert.deepEqual(shared(),initial,"personal Save cannot mutate organizer-owned source");
+  assert.equal((await p.save(A,{...cmd(),requestId:"reset",expectedVersion:1,rules:defaults},f.reply)).kind,"committed");
+  assert.deepEqual(await read(A),{membershipEpoch:A.membershipEpoch,version:2,rules:defaults});
+  assert.deepEqual(await read(B),{membershipEpoch:B.membershipEpoch,version:0,rules:defaults});
+  assert.deepEqual(shared(),initial,"personal reset cannot mutate shared Board/Applet source");
+  assert.equal(f.rows().pagePersonalSettings.length,1);
+  assert.equal(f.rows().pagePersonalReceipts.length,2);
+  assert.equal(f.leaseCount(),0);
+});
+
+test("release gate: losing stale CAS must settle and not strand OAuth Disconnect", async t => {
+  const f=fixture(t),p=provider(f);
+  assert.equal((await p.save(A,cmd(),f.reply)).kind,"committed");
+  const sharedBefore=structuredClone(f.rows().canvasEntities);
+  const stale=await p.save(A,{...cmd(),requestId:"stale_second_tab",
+    rules:{hideOptionalDescription:false,meetingPlace:"normal"}},f.reply);
+  assert.notEqual(stale.kind,"committed");
+  assert.equal(f.rows().pagePersonalSettings[0].version,1,"stale tab cannot overwrite");
+  assert.equal(f.rows().pagePersonalReceipts.length,1,"stale tab must not create receipt");
+  assert.deepEqual(f.rows().canvasEntities,sharedBefore);
+  let disconnect, disconnectError;
+  try {
+    disconnect=await disconnectAfterMcpWritesDrain(f.sql,A.subjectId,{grantId:A.grantId,
+      clientId:A.clientId,expectedVersion:A.grantVersion,requestId:"after_stale_cas"},
+      {maxWaitMs:25,pollMs:5});
+  } catch(error) { disconnectError=String(error); }
+  const state=f.sql.prepare("SELECT grant_version,revoked_at_ms FROM patchboard_oauth_grant WHERE id=?").get(A.grantId);
+  t.diagnostic(JSON.stringify({stale,leaseCount:f.leaseCount(),disconnect,disconnectError,state}));
+  assert.equal(stale.kind,"rejected","definite business CAS rejection must not be reported as ambiguous");
+  assert.equal(f.leaseCount(),0,"definitive rejection must settle only its own lease");
+  assert.equal(disconnect?.committedVersion,2,"post-CAS Disconnect must commit, not remain pending");
+  assert.notEqual(state.revoked_at_ms,null);
+  await p.read(B,f.reply);
+  assert.equal(f.emitted.at(-1).version,0);
 });
