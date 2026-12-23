@@ -15,7 +15,8 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-const scope = { accountId: "account-a", boardId: "board-a", rootId: null }
+const scope = { accountId: "11111111-1111-4111-8111-111111111111", boardId: "22222222-2222-4222-8222-222222222222", rootId: null }
+const oldPageId = "33333333-3333-4333-8333-333333333333"
 const capability = { kind: "confirmed" as const, value: {
   enabled: true as const, accountId: scope.accountId, boardId: scope.boardId, layerId: scope.rootId,
 } }
@@ -27,7 +28,7 @@ function attempt(legacy: () => Promise<unknown>, confirmed = false) {
   let active: FirstPageSave | null = null
   const retain = vi.fn((value: FirstPageSave | null) => { active = value })
   const task = saveFirstPageWithReceipt({
-    scope, id: "old-page", markdown: "old draft", prior: null,
+    scope, id: oldPageId, markdown: "old draft", prior: null,
     read: () => active, retain, legacy,
     capability: confirmed ? capability : { kind: "explicitly-off" },
     requestId: () => "old-request", beforeDispatch: () => "old draft",
@@ -60,7 +61,7 @@ describe("delayed first-save responses after attempt replacement", () => {
   )
 
   it.each([
-    { kind: "committed", receipt: { kind: "historical_commit", receiptId: "receipt", pageId: "old-page", bornLifetimeId: "lifetime", replayed: false } },
+    { kind: "committed", receipt: { kind: "historical_commit", receiptId: "receipt", pageId: oldPageId, bornLifetimeId: "44444444-4444-4444-8444-444444444444", replayed: false } },
     { kind: "outcome_unknown", readBeforeRetry: true },
     { kind: "conflict" },
     { kind: "invalid" },
@@ -72,10 +73,25 @@ describe("delayed first-save responses after attempt replacement", () => {
       vi.mocked(createJazzBoardPageFirst).mockReset().mockReturnValueOnce(delayed.promise)
       const legacy = vi.fn()
       const current = attempt(legacy, true)
+      expect(createJazzBoardPageFirst).toHaveBeenCalledOnce()
+      expect(createJazzBoardPageFirst).toHaveBeenCalledWith(scope.boardId, {
+        layer_id: scope.rootId, markdown: "old draft", request_id: "old-request",
+      }, scope.accountId, capability.value)
       current.replace(replacement)
-      const handled = current.task.catch(error => error)
+      const handled = current.task.catch((error: unknown) => error)
       delayed.resolve(result)
-      expect(await handled).toBeInstanceOf(Error)
+      const error = await handled
+      if (result.kind === "committed" || result.kind === "outcome_unknown") {
+        expect(error).toBeInstanceOf(FirstPageSaveOutcomeUnknown)
+      } else {
+        const messages = {
+          conflict: "The configuration changed in another window. Your input was not submitted again.",
+          invalid: "Check the selected notes, fields and frame.",
+          unavailable: "Page creation is unavailable. Your input is still in the form.",
+        }
+        expect(error).toBeInstanceOf(Error)
+        expect((error as Error).message).toBe(messages[result.kind])
+      }
       expect(current.read()).toBe(replacement)
       expect(current.retain).toHaveBeenCalledTimes(1)
       expect(legacy).not.toHaveBeenCalled()
@@ -87,7 +103,7 @@ describe("delayed first-save responses after attempt replacement", () => {
     const retain = vi.fn((value: FirstPageSave | null) => { active = value })
     const legacy = vi.fn()
     const task = saveFirstPageWithReceipt({
-      scope, id: "old-page", markdown: "old draft", prior: null,
+      scope, id: oldPageId, markdown: "old draft", prior: null,
       read: () => active, retain, legacy, capability: { kind: "explicitly-off" },
       requestId: () => "old-request",
       beforeDispatch: () => { active = replacement; return "old draft" },
