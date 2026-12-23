@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, expect, test, vi } from "vitest"
 import { JazzInviteLandingPage } from "./jazz-invite-landing-page"
 import { redeemJazzInvite } from "./jazz-invite-lifecycle"
-import { currentJazzIdentity, redeemPendingJazzInvitation, savePendingJazzInvitation } from "./jazz-auth-client"
+import { clearPendingJazzInvitation, currentJazzIdentity, redeemPendingJazzInvitation, savePendingJazzInvitation } from "./jazz-auth-client"
 const boardId = "11111111-2222-4333-8444-555555555555"
 vi.mock("@tanstack/react-router", () => ({
   useParams: () => ({ id: boardId }),
@@ -146,6 +146,9 @@ test.each(["en", "ru"] as const)("incomplete invitation is localized in %s witho
   history.replaceState(null, "", "/jazz-invite/" + boardId + "#invite=short")
   render(<JazzInviteLandingPage />)
   expect(await screen.findByText(invalidMessages.incomplete[locale === "ru" ? 1 : 0])).toBeTruthy()
+  expect(screen.queryByRole("button", { name: locale === "ru" ? "Повторить попытку" : "Retry invitation" })).toBeNull()
+  expect(screen.getByRole("button", { name: locale === "ru" ? "На главную" : "Back home" })).toBeTruthy()
+  expect(screen.getByRole("heading", { name: locale === "ru" ? "Это приглашение недействительно" : "This invitation isn't usable" })).toBeTruthy()
   expect(currentJazzIdentity).not.toHaveBeenCalled()
   expect(fetcher).not.toHaveBeenCalled()
   expect(redeemPendingJazzInvitation).not.toHaveBeenCalled()
@@ -158,7 +161,11 @@ test.each(["en", "ru"] as const)("preview 404 is localized in %s", async locale 
   vi.stubGlobal("fetch", fetcher)
   visit()
   expect(await screen.findByText(invalidMessages.preview[locale === "ru" ? 1 : 0])).toBeTruthy()
+  expect(screen.queryByRole("button", { name: locale === "ru" ? "Повторить попытку" : "Retry invitation" })).toBeNull()
+  expect(screen.getByRole("button", { name: locale === "ru" ? "На главную" : "Back home" })).toBeTruthy()
+  expect(screen.getByRole("heading", { name: locale === "ru" ? "Это приглашение недействительно" : "This invitation isn't usable" })).toBeTruthy()
   expect(fetcher).toHaveBeenCalledExactlyOnceWith("/patchboard-private/api/invites/preview", expect.any(Object))
+  expect(clearPendingJazzInvitation).toHaveBeenCalledExactlyOnceWith({ boardId, token: "x".repeat(43) })
   expect(redeemPendingJazzInvitation).not.toHaveBeenCalled()
 })
 
@@ -166,10 +173,17 @@ test.each(["en", "ru"] as const)("redemption 404 is localized in %s after accept
   if (locale === "ru") applyAccountLocale("ru-RU", 1, localeSessionEpoch())
   vi.mocked(currentJazzIdentity).mockResolvedValue({ accountId: "test-account" } as NonNullable<Awaited<ReturnType<typeof currentJazzIdentity>>>)
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ role: "viewer" }))))
+  const clearIfCurrent = vi.fn()
   vi.mocked(redeemPendingJazzInvitation).mockImplementation(() =>
-    redeemJazzInvite({ boardId, token: "x".repeat(43) }, async () => ({ ok: false, status: 404 }), vi.fn()))
+    redeemJazzInvite({ boardId, token: "x".repeat(43) }, async () => ({ ok: false, status: 404 }), clearIfCurrent))
   visit()
-  fireEvent.click(await screen.findByRole("button", { name: locale === "ru" ? "Принять приглашение" : "Accept invitation" }))
+  const accept = await screen.findByRole("button", { name: locale === "ru" ? "Принять приглашение" : "Accept invitation" })
+  expect(redeemPendingJazzInvitation).not.toHaveBeenCalled()
+  fireEvent.click(accept)
   expect(await screen.findByText(invalidMessages.join[locale === "ru" ? 1 : 0])).toBeTruthy()
+  expect(screen.queryByRole("button", { name: locale === "ru" ? "Повторить попытку" : "Retry invitation" })).toBeNull()
+  expect(screen.getByRole("button", { name: locale === "ru" ? "На главную" : "Back home" })).toBeTruthy()
+  expect(screen.getByRole("heading", { name: locale === "ru" ? "Это приглашение недействительно" : "This invitation isn't usable" })).toBeTruthy()
   expect(redeemPendingJazzInvitation).toHaveBeenCalledTimes(1)
+  expect(clearIfCurrent).toHaveBeenCalledExactlyOnceWith({ boardId, token: "x".repeat(43) })
 })
