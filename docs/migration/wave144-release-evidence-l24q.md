@@ -9,7 +9,7 @@ A check is scoped to its exact candidate and evidence class. The numbers below a
 ## Candidate identity and source relationship
 
 - Repository: `drunkod/dim0`.
-- Exact shared source and parent of this documentation draft: `796f2cc97f7bda887cf6c0d771b5e09b527198dc`.
+- Exact shared source used for the evidence and direct parent of the initial refreshed documentation commit: `796f2cc97f7bda887cf6c0d771b5e09b527198dc`.
 - `cbcad4a03f41648d1f523f5cc9bdacc7124167dc` is the earlier candidate with incomplete-draft preservation and native Page text wrapping.
 - GitHub comparison `cbcad4a03f41648d1f523f5cc9bdacc7124167dc...9e59d42838c124e219dfc39748ac6b727c7ebfd6` is ahead 1, behind 0, with only `webui/src/features/board/community-page/view-registry.test.ts` changed. The product-source files are unchanged in that comparison; the complete Git/WebUI tree is **not identical** because the test file changes.
 - GitHub comparison `9e59d42838c124e219dfc39748ac6b727c7ebfd6...796f2cc97f7bda887cf6c0d771b5e09b527198dc` is ahead 1, behind 0. L23H changes only `integrations/patchboard/apps/server/src/http-server.ts`, adds `src/board-server-disposal.ts` and `test/board-server-disposal.test.ts` under that server package. The WebUI source is unchanged in this step; the full product is not identical to the earlier Mac build.
@@ -31,18 +31,18 @@ The responsible lead/root executed the checks below and reported the results. Th
 
 ## Separate historical build evidence
 
-The responsible root reports a **standard Mac build at exact candidate `cbcad4a03f41648d1f523f5cc9bdacc7124167dc`, exit 0**, after the original L24Q handoff. This result is attributed to that earlier candidate only. It is not a build of `9e59d42` or the current `796f2cc`. The exact command transcript, build timestamp, artifact identity/digest and later runtime result were not supplied here. No current screenshot was captured or independently inspected in this task.
+The responsible root reports a **standard Mac build at exact candidate `cbcad4a03f41648d1f523f5cc9bdacc7124167dc`** after the original L24Q handoff. Reported command: `npm run build`, exit 0 in 50.46 seconds; 17,665 modules, 511 precache entries, `dist` size 33,456 KiB. Backend strict TypeScript also exited 0; optional feature flags remained in the default off state. The reported SHA-256 `36bf9e9666304f99888d46980b05e67709800e7d5d1f289d456dfad5dd2f5162` identifies the generated **`index.html` file only**, not the complete build directory, package or release artifact. The raw command transcript, timestamp and complete artifact digest are not supplied in this index. These are attributed to the actual earlier Mac candidate, not an independent rerun or a separate build of `9e59d42` or `796f2cc`. The root also reports that a later standard shared rank run was started; its outcome, mounted behavior and any resulting screenshot are unknown. No screenshot was captured or independently inspected in this documentation task.
 
 ## Release evidence status
 
 | Evidence item | Status / limits |
 | --- | --- |
-| Current source identity and immediate parent | Exact GitHub comparator verified `796f2cc...9e59d42` relationship as described above; this document is a separate draft, not a source merge. |
+| Current source identity and immediate parent | Exact GitHub comparison `9e59d42...796f2cc` was verified ahead 1, behind 0. The evidence base is the exact shared SHA above; the initial refreshed documentation was authored as a separate draft and that historical provenance remains true if later integrated. |
 | Targeted test results | Reported with exact candidate and scope above; not additive or a complete inventory. |
 | Current exact-candidate build and artifact | Unknown. Historical Mac `cbcad4a` build pass is separately recorded, not transferable to the full current source. |
 | Runtime or two-account browser acceptance | Unknown on the present exact candidate. Neither source/pure checks nor disposable SQLite establish it. |
-| Current screenshots | Unknown/not captured for this handoff. Earlier shared browser evidence at `408ece0ce0a7276181466d189e0720471b75abee` and `1f097cecf0755de6d89c2cef8a3e5bcec241d4a7` is historical only; it is not evidence of the current build. |
-| Artifact origin/digest and full required test inventory | Unknown until candidate-bound commands, logs and artifacts are attached. |
+| Current screenshots | Unknown/not captured for this handoff. Earlier reported browser evidence for [shared supplement 408ece0](https://github.com/drunkod/dim0/blob/796f2cc97f7bda887cf6c0d771b5e09b527198dc/docs/qa/community-20261223/supplement-408ece0.json), [shared supplement 1f097ce](https://github.com/drunkod/dim0/blob/796f2cc97f7bda887cf6c0d771b5e09b527198dc/docs/qa/community-20261223/supplement-1f097ce.json), [rank c1c6d0a](https://github.com/drunkod/dim0/blob/796f2cc97f7bda887cf6c0d771b5e09b527198dc/docs/qa/community-20261223/rank-c1c6d0a.json) and the [historical runtime handoff](https://github.com/drunkod/dim0/blob/796f2cc97f7bda887cf6c0d771b5e09b527198dc/docs/qa/community-20261223/runtime.md) is in exact repository paths. These reports retain their original candidate identities; none is evidence of the current build. |
+| Artifact origin/digest and full required test inventory | Unknown until complete candidate-bound commands, logs and artifacts are attached; the historical `index.html` digest above is file-specific only. |
 | Release readiness | Not established. This index does not authorize or certify a release. |
 
 ## Updating this record
