@@ -1,0 +1,143 @@
+# DIM0 package 2: full native Chronicle loading state (review proposal only)
+# Exact patch base: 04284bf292393d901843ea8e73a8b3ede3350dce
+# Preimage blobs under webui/src/features/board/community-page/:
+#   chronicle-read.ts          348c6b41b56124d5ec57d86142ce555ba8a3dcb6
+#   community-page-surface.tsx 157fef0665a596e6f6907079a6477b1127fca1a0
+#
+# This file does not apply or enable any product change. Keep existing admission,
+# requests, Applet behavior, shared Schedule fallback and role rules unchanged.
+# Code review scope: distinguish in-flight Chronicle load from terminal or
+# unconfirmed unavailable, while a decoded empty view remains an empty view.
+# The same status uses the existing localized Loading… key; saved RU copy unchanged.
+#
+# Checks: exact preimages and both diff results reconstructed in memory. Four new
+# synthetic V8 resource checks (actual resource function extracted with local TS
+# annotations erased, fetch/decoder/browser events injected): 0/4 base -> 4/4 draft.
+# Cases: verified empty, terminal non-OK, offline/online then 503 with no extra
+# request, late root response across folder replacement. This is not TS, React or
+# native/browser acceptance. TS, React, Vitest/CI and browser/screenshots UNRUN.
+# Follow-up before integration: check all useChronicleRead consumers in the approved
+# runner, and capture real full Page root/folder loading, empty and unavailable.
+#
+diff --git a/webui/src/features/board/community-page/chronicle-read.ts b/webui/src/features/board/community-page/chronicle-read.ts
+--- a/webui/src/features/board/community-page/chronicle-read.ts
++++ b/webui/src/features/board/community-page/chronicle-read.ts
+@@ -9,11 +9,14 @@
+ type View = Readonly<{ id: string; version: number }>
+ type Entry = {
+   data: ChronicleResponse | null
++  loading: boolean
+   users: Map<() => void, number>
+   abort?: AbortController
+   detach?: () => void
+ }
+ const cache = new WeakMap<ConfirmedBoardProjection, Map<string, Entry>>()
++/** Presentation state only; no rows are retained or exposed while loading. */
++export const chronicleReadLoading = Symbol("Community Chronicle loading")
+ const noSnapshot = () => null
+ const noSubscribe = () => () => {}
+ const version = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 1
+@@ -55,25 +58,35 @@
+   const key = view.id + ":" + view.version
+   const get = () => cache.get(snapshot)?.get(key)
+   return {
+-    getSnapshot: () => get()?.data ?? null,
++    getSnapshot: (): ChronicleResponse | typeof chronicleReadLoading | null => {
++      const entry = get()
++      return !entry || entry.loading ? chronicleReadLoading : entry.data
++    },
+     subscribe(listener: () => void) {
+       let map = cache.get(snapshot)
+       if (!map) cache.set(snapshot, map = new Map())
+       let entry = map.get(key)
+       if (!entry) {
+-        const current: Entry = { data: null, users: new Map() }
++        const current: Entry = { data: null, loading: false, users: new Map() }
+         entry = current
+         map.set(key, entry)
+         const query = new URLSearchParams({ board_id: snapshot.boardId })
+         if (snapshot.rootId !== null) query.set("layer_id", snapshot.rootId)
+         let retry = false, terminal = false
+         const notify = () => current.users.forEach((_, listener) => listener())
++        const finishLoading = () => {
++          if (!current.loading) return
++          current.loading = false
++          notify()
++        }
+         const start = () => {
+           if (terminal || current.abort || get() !== current) return
+           if (navigator.onLine === false) { retry = true; return }
+           retry = false
+           const abort = new AbortController()
+           current.abort = abort
++          current.loading = true
++          notify()
+           const active = () => get() === current && current.abort === abort && !abort.signal.aborted
+           void (async () => {
+             try {
+@@ -91,9 +104,13 @@
+               if (!active() || !current.users.size) return
+               if (!data) { terminal = true; return }
+               current.data = data
+-              notify()
+             } catch { if (active()) retry = true }
+-            finally { if (current.abort === abort) current.abort = undefined }
++            finally {
++              if (current.abort === abort) {
++                current.abort = undefined
++                finishLoading()
++              }
++            }
+           })()
+         }
+         const offline = () => {
+@@ -101,6 +118,7 @@
+           current.abort = undefined
+           retry = !terminal
+           current.data = null
++          current.loading = false
+           notify()
+         }
+         const online = () => { if (retry && current.users.size) start() }
+@@ -130,7 +148,7 @@
+   }
+ }
+ 
+-export function useChronicleRead(snapshot: ConfirmedBoardProjection | null, view: View | null): ChronicleResponse | null {
++export function useChronicleRead(snapshot: ConfirmedBoardProjection | null, view: View | null): ChronicleResponse | typeof chronicleReadLoading | null {
+   const viewId = view?.id
+   const revision = view?.version
+   const source = useMemo(() =>
+diff --git a/webui/src/features/board/community-page/community-page-surface.tsx b/webui/src/features/board/community-page/community-page-surface.tsx
+--- a/webui/src/features/board/community-page/community-page-surface.tsx
++++ b/webui/src/features/board/community-page/community-page-surface.tsx
+@@ -4,7 +4,7 @@
+ import { useBoardAppStore } from "../harness/store/board-app-store"
+ import { useConfirmedBoardProjection } from "../view-data/confirmed-board"
+ import { readAuthoring } from "./authoring"
+-import { useChronicleRead } from "./chronicle-read"
++import { chronicleReadLoading, useChronicleRead } from "./chronicle-read"
+ import { projectChronicle } from "./chronicle"
+ import { projectCommunityPage } from "./model"
+ import { ParticipantPage } from "./participant-page"
+@@ -55,7 +55,7 @@
+   const request = baseModel?.chronicleRead ?? null
+   const chronicle = useChronicleRead(snapshot, request)
+   const model = useMemo(() => baseModel?.template === "chronicle"
+-    ? chronicle && request ? { ...baseModel, blocks: projectChronicle(chronicle) } : null
++    ? chronicle && chronicle !== chronicleReadLoading && request ? { ...baseModel, blocks: projectChronicle(chronicle) } : null
+     : baseModel, [baseModel, request, chronicle])
+   // Opt in only at the native full Page; Applet and other views retain the base projection.
+   const source = native && density === "full" && appletId === undefined &&
+@@ -70,6 +70,11 @@
+     const { current, conflict } = readAuthoring(snapshot)
+     return !current && !conflict
+   }, [native, density, appletId, model, snapshot, role])
++  if (native && density === "full" && appletId === undefined && chronicle === chronicleReadLoading) {
++    return <p role="status" data-community-page="loading" className="p-4 text-sm text-muted-foreground">
++      {t("Loading…")}
++    </p>
++  }
+   return <>
+     {temporarilyUnavailable && (role === "member" || role === "viewer") &&
+       <p role="status" className="mx-auto max-w-3xl px-5 pt-4 text-sm text-muted-foreground">
