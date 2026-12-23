@@ -15,8 +15,6 @@ import { handlePrivateAuth } from "./private-auth/http.ts";
 import {configuredLocalMcpActivity} from "./external-mcp-activity.ts";
 import { handlePrivateMcp } from "./private-mcp.ts";
 import { createPrivateDemoPersonalPageEntry } from "./community-view/private-demo-page-entry.ts";
-import { createBoardPageFirstCreateEntry } from "./community-view/personal-page-board-first-create-entry.ts";
-import { createPersonalPageLifetimeBirthWithReceipt } from "./community-view/personal-page-lifetime-birth.ts";
 import privatePermissions from "@patchboard/jazz-schema/private.permissions.json" with { type: "json" };
 
 const httpsCatalog = qaHttpsCatalogProfile();
@@ -24,15 +22,14 @@ const config = privateAuthConfig();
 const activity=configuredLocalMcpActivity(config.origin,process.env.PATCHBOARD_MCP_OBSERVE);
 const staticDir = resolve(fileURLToPath(new URL("../../web/dist", import.meta.url)));
 const jazzDataPath = join(config.root, "jazz");
-// Source-only opt-in: the ordinary Board host remains unchanged unless explicitly enabled.
-const boardPageFirstCreateEnabled = process.env.PATCHBOARD_BOARD_PAGE_FIRST_CREATE === "1";
 if (jazzDataPath === config.databasePath || jazzDataPath.includes("/patchboard-nov21/")) {
   throw new Error("Private Jazz and Better Auth stores must be separate from the guest demo");
 }
 // Own the lifetime of application read streams; Jazz drains its own sockets.
 const readStreams = new AbortController();
 setMaxListeners(0, readStreams.signal);
-// No verified Page grant/proxy authority is supplied at this entry today.
+// No verified operator capability covering both Page birth and retirement is supplied here.
+// First-create must remain absent until that capability is available and both paths are wired.
 // Source-only dependency wiring. Do not enable until lifetime birth, all
 // mutation authorities and isolated acceptance share the same Jazz store.
 const pageLifetimes = createJazzPageLifetimeRetirementStore({ enabled: false });
@@ -57,11 +54,6 @@ const server = await startBoardServer({
     };
   },
   extraHandler: (request, response, db) => {
-    // Use this same authenticated Board host and its Jazz store; no second route or identity.
-    const birth = boardPageFirstCreateEnabled
-      ? createPersonalPageLifetimeBirthWithReceipt(db, { enabled: true }) : undefined;
-    const pageFirstCreate = birth
-      ? createBoardPageFirstCreateEntry({ enabled: true, publicOrigin: config.origin, birth }) : undefined;
     if (readStreams.signal.aborted) {
       response.writeHead(503, { "cache-control": "no-store", Connection: "close" }).end();
       return true;
@@ -85,7 +77,7 @@ const server = await startBoardServer({
     handlePrivateCanvasStream(request, response, db, (subject) => server.jazz.createAccountFor(subject), readStreams.signal) ||
     handlePrivateAuth(request, response, db, (subject) => server.jazz.createAccountFor(subject),
       (received) => privateBoardRequest(received, db,
-        (subject) => server.jazz.createAccountFor(subject),activity,undefined,pageLifetimes,pageFirstCreate),
+        (subject) => server.jazz.createAccountFor(subject),activity,undefined,pageLifetimes),
     ) || handlePrivateMcp(request, response, db, (subject) => server.jazz.createAccountFor(subject), readStreams.signal,activity,pageLifetimes);
   },
 });
