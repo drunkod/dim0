@@ -6,6 +6,8 @@ import { readAuthoring, type AuthoringState } from "./authoring"
 export type FirstPageSave = Readonly<{
   id: string
   markdown: string
+  requestId?: string
+  channel?: "legacy" | "receipt"
   state: "pending" | "unknown" | "retry-ready" | "conflict"
 }>
 type Scope = Pick<ConfirmedBoardProjection, "boardId" | "rootId" | "accountId">
