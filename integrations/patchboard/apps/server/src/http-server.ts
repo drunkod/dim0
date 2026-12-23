@@ -128,16 +128,26 @@ export async function startBoardServer(
     throw error;
   }
 
-  let closing = false;
+  let closing: Promise<void> | undefined;
   return {
     jazz,
     port: (server.address() as import("node:net").AddressInfo).port,
     dataPath,
-    async close() {
-      if (closing) return;
-      closing = true;
-      await jazz.close();
-      await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    close() {
+      return (closing ??= Promise.resolve().then(async () => {
+        let jazzFailure: { error: unknown } | undefined;
+        try {
+          await jazz.close();
+        } catch (error) {
+          jazzFailure = { error };
+        }
+        try {
+          await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+        } catch (error) {
+          if (!jazzFailure) throw error;
+        }
+        if (jazzFailure) throw jazzFailure.error;
+      }));
     },
   };
 }
