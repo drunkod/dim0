@@ -3,6 +3,7 @@ import { communityPageEnabled } from "@/features/board/community-page/feature"
 import { CommunityBoardAuthoring } from "@/features/board/community-page/community-board-authoring"
 import { CommunityPageSurface } from "@/features/board/community-page/community-page-surface"
 import { readConfirmedBoardProjection, readConfirmedRecordVersion } from "../../view-data/confirmed-board"
+import { createHarnessPersonalPageTestSource, type HarnessPersonalPageTestInput } from "./personal-page-test-source"
 import { HarnessChangeView } from "../chrome/toolbar"
 import { useCopy } from "@/i18n"
 import { JazzLogoutButton } from "@/features/signin/components/jazz-logout-button"
@@ -131,7 +132,18 @@ const MAX_VIEWPORT_CAPTURE_DIM = 1568
 const VIEWPORT_CAPTURE_MARGIN = 0.12
 
 
-export function HarnessCanvas({ local = false, onCanvasRoute = false, onLocalBoardChecked, onLocalBoardBlocked }: { local?: boolean; onCanvasRoute?: boolean; onLocalBoardChecked?: () => void; onLocalBoardBlocked?: (message: string) => void } = {}) {
+type HarnessCanvasProps = {
+  local?: boolean
+  onCanvasRoute?: boolean
+  onLocalBoardChecked?: () => void
+  onLocalBoardBlocked?: (message: string) => void
+  /** Dormant test seam: only the verified first-party owner may supply it. */
+  verifiedPersonalPageTest?: HarnessPersonalPageTestInput
+}
+
+export function HarnessCanvas({
+  local = false, onCanvasRoute = false, onLocalBoardChecked, onLocalBoardBlocked, verifiedPersonalPageTest,
+}: HarnessCanvasProps = {}) {
   const boardId = useBoardAppStore((s) => s.boardId)
   const rootId = useBoardAppStore((s) => s.rootId)
   const canEdit = useBoardAppStore((s) => s.canEdit)
@@ -153,6 +165,11 @@ export function HarnessCanvas({ local = false, onCanvasRoute = false, onLocalBoa
   const tool = useBoardAppStore((s) => s.tool)
   const storedViewMode = useBoardAppStore((s) => s.viewMode)
   const allowCommunityPage = communityPageEnabled && jazzEnabled && onCanvasRoute && !!boardId
+  const personalPageTestSource = useMemo(() => createHarnessPersonalPageTestSource(
+    typeof window !== "undefined" && !isTauri() && allowCommunityPage &&
+      import.meta.env.VITE_DIM0_PERSONAL_PAGE_TEST === "1",
+    verifiedPersonalPageTest,
+  ), [allowCommunityPage, verifiedPersonalPageTest])
   // A save conflict may suspend edits. Keep the draft for this board/layer; check write access at commit.
   const transitionScope = allowCommunityPage ? JSON.stringify([boardId, rootId]) : null
   const transition = useMemo(() => transitionScope === null ? null : createPageViewTransition((id) => readConfirmedRecordVersion(store, id)), [transitionScope, store])
@@ -733,6 +750,7 @@ export function HarnessCanvas({ local = false, onCanvasRoute = false, onLocalBoa
               surfaceReady={jazzCreation.surfaceReady}
               viewMode={viewMode}
               allowCommunityPage={allowCommunityPage}
+              personalPageTestSource={personalPageTestSource}
               canCollab={!local}
               arrowDefaults={arrowDefaults}
               inkDefaults={inkDefaults}
@@ -766,6 +784,7 @@ type InnerProps = {
   surfaceReady: boolean
   viewMode: BoardAppState["viewMode"]
   allowCommunityPage: boolean
+  personalPageTestSource?: ReturnType<typeof createHarnessPersonalPageTestSource>
   canCollab: boolean
   arrowDefaults: ArrowToolDefaults
   inkDefaults: InkToolDefaults
@@ -785,6 +804,7 @@ function HarnessCanvasInner({
   surfaceReady,
   viewMode,
   allowCommunityPage,
+  personalPageTestSource,
   canCollab,
   arrowDefaults,
   inkDefaults,
@@ -827,7 +847,8 @@ function HarnessCanvasInner({
           <HarnessChangeView allowCommunityPage={allowCommunityPage} />
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <CommunityPageSurface density="full" native />
+          <CommunityPageSurface density="full" native
+            verifiedPersonalPage={ready && jazzWeb && allowCommunityPage ? personalPageTestSource : undefined} />
         </div>
       </div>
     )
