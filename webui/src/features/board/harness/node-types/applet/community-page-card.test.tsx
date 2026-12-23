@@ -58,7 +58,7 @@ vi.mock("../../shared-views", () => ({
 
 
 /** Publish confirmed changes through the real projection, not a rerender with new host props. */
-function publish(time: string, version: number, source = bound) {
+function publish(time: string, version: number, source = bound, tripTitle = "Start") {
   const row = (key: string, kind: "node" | "link", payload: JazzCanvasRecord["payload"]): JazzCanvasRecord => ({
     id: key, boardId, kind, version: key === trip ? version : 1, updatedBy: "editor",
     payload: { ...payload, id: key, graphUid: boardId },
@@ -68,7 +68,7 @@ function publish(time: string, version: number, source = bound) {
     properties: { privateNote: "not a page field" },
   })
   owner.publish({ board_id: boardId, role: "member", entities: [
-    note(applet, "applet", "Applet", source), note(trip, "text", "Start", time),
+    note(applet, "applet", "Applet", source), note(trip, "text", tripTitle, time),
     note(finish, "text", "Finish", "Park"), note(id(5), "text", "Unbound", "Not part of this page"),
     row(edge, "link", { type: "link", source: trip, target: finish }),
   ] }, "editor")
@@ -127,6 +127,22 @@ describe("community Page Applet host boundary", () => {
     expect(surfaces.every(area => !!area.querySelector('[data-community-page="unavailable"]'))).toBe(true)
     expect(fixture.state).not.toHaveBeenCalled()
     expect(fixture.interpret).not.toHaveBeenCalled()
+  })
+
+  it("keeps a maximum-length unbroken record title wrappable in every shared presentation", () => {
+    const title = "A".repeat(240)
+    publish("10:00", 3, bound, title)
+    // The card is narrow; jsdom checks text and wrap policy, not physical geometry.
+    render(<div style={{ width: 240 }}><Hosts /></div>)
+    for (const name of ["card", "inspect", "page"]) {
+      const area = screen.getByTestId(name)
+      const heading = within(area).getByRole("heading", { name: title, level: 2 })
+      expect(heading.textContent).toBe(title)
+      expect(heading.classList.contains("break-words")).toBe(true)
+      const row = heading.closest("li")
+      expect(row?.dataset.entityId).toBe(trip)
+      expect(row?.dataset.entityVersion).toBe("3")
+    }
   })
 
   it("never substitutes a different canonical Applet and still defers off-screen previews", () => {
