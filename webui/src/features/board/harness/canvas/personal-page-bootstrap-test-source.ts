@@ -1,5 +1,6 @@
 import { createPersonalPageSessionBootstrap } from "../../community-page/jazz-personal-page-session-bootstrap.ts"
 import { createHarnessPersonalPageTestSource } from "./personal-page-test-source.ts"
+import type { VerifiedPersonalPageSessionContext } from "../../community-page/jazz-personal-page-session-read"
 import type { VerifiedPersonalPageSource } from "../../community-page/jazz-personal-page-source"
 
 type BootstrapOptions = Parameters<typeof createPersonalPageSessionBootstrap>[0]
@@ -33,6 +34,34 @@ export function createHarnessPersonalPageBootstrapTestSource(
   const expected = Object.freeze({ ...ownerInput.activation })
   let retired = false
   let owner: object | null = null
+  let cachedReader: {
+    context: VerifiedPersonalPageSessionContext
+    source: VerifiedPersonalPageSource
+    token: object
+  } | null = null
+  let activeReader: { token: object; live: () => boolean; end: () => void } | null = null
+
+  function readerFor(context: VerifiedPersonalPageSessionContext) {
+    const next = context.binding
+    const previous = cachedReader?.context
+    const current = previous?.binding
+    // Keep the mapper's version floor only after a fresh bootstrap confirms the exact same binding.
+    if (cachedReader && previous && current && current.authorityRevision === next.authorityRevision &&
+        current.accountId === next.accountId && current.boardId === next.boardId &&
+        current.canonicalPageId === next.canonicalPageId && current.lifetimeId === next.lifetimeId &&
+        current.membershipEpoch === next.membershipEpoch && previous.locator.pageId === context.locator.pageId &&
+        previous.locator.layerId === context.locator.layerId) return cachedReader
+
+    const token = {}
+    const source = createHarnessPersonalPageTestSource(true, {
+      context, rootId: ownerInput.rootId,
+      getCurrentContext: () => activeReader?.token === token && activeReader.live() ? context : null,
+      onAccessLost: () => { if (activeReader?.token === token) activeReader.end() },
+      request: ownerInput.request,
+    })
+    cachedReader = source ? { context, source, token } : null
+    return cachedReader
+  }
 
   function matchesOwner() {
     try {
@@ -49,6 +78,7 @@ export function createHarnessPersonalPageBootstrapTestSource(
       // native full Schedule Page. Independently reject the wrong UI scope.
       if (retired || owner || scope.boardId !== expected.boardId || scope.rootId !== input.rootId ||
           !scope.accountId || !matchesOwner()) {
+        if (!owner) cachedReader = null
         publish(null)
         return () => {}
       }
@@ -62,6 +92,7 @@ export function createHarnessPersonalPageBootstrapTestSource(
       function close() {
         if (owner !== lease) return
         owner = null
+        activeReader = null
         controller.abort()
         try { stopRead?.() } catch { /* The lease is already retired. */ }
         try { stopOwner?.() } catch { /* The lease is already retired. */ }
@@ -69,6 +100,7 @@ export function createHarnessPersonalPageBootstrapTestSource(
       function end() {
         if (owner !== lease) return
         retired = true
+        cachedReader = null
         try { close() } finally { publish(null) }
       }
 
@@ -103,14 +135,10 @@ export function createHarnessPersonalPageBootstrapTestSource(
             end()
             return
           }
-          const source = createHarnessPersonalPageTestSource(true, {
-            context, rootId: input.rootId,
-            getCurrentContext: () => live() ? context : null,
-            onAccessLost: end,
-            request: input.request,
-          })
-          if (!source) { end(); return }
-          const stop = source.subscribe(scope, bind, view => {
+          const reader = readerFor(context)
+          if (!reader) { end(); return }
+          activeReader = { token: reader.token, live, end }
+          const stop = reader.source.subscribe(scope, bind, view => {
             if (owner !== lease) return
             if (view === null || !live()) end()
             else publish(view)
