@@ -1,7 +1,7 @@
 import { useCopy } from "@/i18n"
 import { isScheduleTimeZone } from "./schedule"
 import { CommunityTemplateTransfer as TemplateTransfer } from "./template-transfer"
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import { parseBlocks } from "./view-registry"
 
 type Field = "title" | "text"
@@ -36,7 +36,7 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose, 
     ...((template === "schedule" || template === "chronicle") ? { timeZone: timeZone.trim() } : {}),
   }
   // The keyed sheet owner survives form unmounts and retains newer unsent input.
-  useEffect(() => { onDraftChange?.(draftConfig) }, [template, blocks, frameId, prefix, timeZone, onDraftChange])
+  useLayoutEffect(() => { onDraftChange?.(draftConfig) }, [template, blocks, frameId, prefix, timeZone, onDraftChange])
 
   function applyTemplate(candidate: unknown) {
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return

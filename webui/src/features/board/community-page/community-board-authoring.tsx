@@ -17,7 +17,7 @@ import { reconcileFirstPageSave, type FirstPageSave } from "./first-save-reconci
 import { FirstPageSaveOutcomeUnknown, saveFirstPageWithReceipt, type BoardFirstCreateCapabilityState } from "./first-save-ui"
 
 /** Mount only in Board chrome; the authority for all writes is still the existing Jazz service. */
-export function CommunityBoardAuthoring({ firstCreateCapability }: { firstCreateCapability?: BoardFirstCreateCapabilityState } = {}) {
+export function CommunityBoardAuthoring({ firstCreateCapability = { kind: "explicitly-off" } }: { firstCreateCapability?: BoardFirstCreateCapabilityState } = {}) {
   const store = useCanvasStore()
   const snapshot = useConfirmedBoardProjection(store)
   const boardId = useBoardAppStore(s => s.boardId)
@@ -41,8 +41,12 @@ function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
   const firstSaveRef = useRef<FirstPageSave | null>(null)
   const [firstSave, setFirstSaveValue] = useState<FirstPageSave | null>(null)
   const draftRef = useRef<unknown | null>(null)
-  const retainDraft = useCallback((draft: unknown) => { draftRef.current = draft }, [])
-  const clearDraft = useCallback(() => { draftRef.current = null }, [])
+  const draftGeneration = useRef(0)
+  const retainDraft = useCallback((draft: unknown) => { draftRef.current = draft; draftGeneration.current++ }, [])
+  const captureDraftGeneration = useCallback(() => draftGeneration.current, [])
+  const clearDraft = useCallback((generation: number) => {
+    if (draftGeneration.current === generation) draftRef.current = null
+  }, [])
   const readFirstSave = useCallback(() => firstSaveRef.current, [])
   const setFirstSave = useCallback((next: FirstPageSave | null) => {
     firstSaveRef.current = next
@@ -57,20 +61,21 @@ function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
       {open && <BoardControls store={store} snapshot={snapshot} onPreviewFocus={closeAfterFocus}
         firstSave={firstSave} readFirstSave={readFirstSave} setFirstSave={setFirstSave}
         firstCreateCapability={firstCreateCapability} retainedDraft={draftRef.current}
-        retainDraft={retainDraft} clearDraft={clearDraft} />}
+        retainDraft={retainDraft} captureDraftGeneration={captureDraftGeneration} clearDraft={clearDraft} />}
     </SheetContent>
   </Sheet>
 }
 
 function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus, firstSave, readFirstSave, setFirstSave,
-  retainedDraft, retainDraft, clearDraft }: Props & {
+  retainedDraft, retainDraft, captureDraftGeneration, clearDraft }: Props & {
   onPreviewFocus: () => void
   firstSave: FirstPageSave | null
   readFirstSave: () => FirstPageSave | null
   setFirstSave: (value: FirstPageSave | null) => void
   retainedDraft: unknown | null
   retainDraft: (value: unknown) => void
-  clearDraft: () => void
+  captureDraftGeneration: () => number
+  clearDraft: (generation: number) => void
 }) {
   const { t } = useCopy()
   const [editing, setEditing] = useState<AuthoringState | null>(null)
@@ -94,6 +99,7 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
   const saveConfig = async (config: unknown) => {
     if (!editing) return
     const base = editing
+    const generation = captureDraftGeneration()
     const prior = readFirstSave()
     if (prior && (prior.state !== "retry-ready" || base.current))
       throw new Error(t("Save not confirmed. Check the saved page before trying again."))
@@ -130,7 +136,7 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
           throw error
         }
       }
-      clearDraft()
+      clearDraft(generation)
     } catch (error) {
       if (error instanceof JazzCanvasApiError && error.status === 409)
         throw new Error(t("The configuration changed in another window. Your input was not submitted again."))

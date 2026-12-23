@@ -55,6 +55,10 @@ export async function saveFirstPageWithReceipt(options: SaveOptions): Promise<vo
       if (read() === pending) retain(null)
       return
     } catch (error) {
+      if (error instanceof JazzCanvasApiError && error.status === 409) {
+        if (read() === pending) retain(prior ? { ...pending, state: "conflict" } : null)
+        throw error
+      }
       const unknown = prior !== null || !(error instanceof JazzCanvasApiError) || error.status >= 500
       if (read() === pending) retain(unknown ? { ...pending, state: "unknown" } : null)
       if (unknown) throw new FirstPageSaveOutcomeUnknown()
