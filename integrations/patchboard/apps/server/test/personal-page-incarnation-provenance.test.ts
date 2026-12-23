@@ -30,8 +30,13 @@ check(observe({ ...expected, locator: unknown }, [row]).kind === "unconfirmed", 
 check(observe({ ...expected, locator: unknown }, []).kind === "unconfirmed", "unknown locator cannot assert empty selection");
 const missing = observe(expected, []);
 const ambiguous = observe(expected, [row, { ...row, incarnationId: "other" }]);
-check(missing.kind === "missing" && missing.locator.kind === "unknown", "complete empty selection remains missing");
+check(missing.kind === "missing" && missing.locator.kind === "unknown", "no supplied candidate remains missing");
 check(ambiguous.kind === "ambiguous" && ambiguous.locator.kind === "unknown", "competing rows remain ambiguous");
+
+const malformedExpected = { ...expected, authorityStoreId: "" } as PageProvenanceExpectation;
+check(observe(malformedExpected, []).kind === "unconfirmed", "malformed expectation with no supplied candidates is unconfirmed");
+check(observe(malformedExpected, [row, { ...row, incarnationId: "other" }]).kind === "unconfirmed",
+  "malformed expectation with competing supplied candidates is unconfirmed");
 
 const wrong: readonly Partial<PageProvenanceRecord>[] = [
   { authorityStoreId: "other" }, { boardId: "other" }, { pageId: "other" }, { configEntityId: "other" },
