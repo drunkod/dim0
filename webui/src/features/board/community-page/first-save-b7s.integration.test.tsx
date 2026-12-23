@@ -1,0 +1,98 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { CommunityBoardAuthoring } from "./community-board-authoring"
+
+const mocks = vi.hoisted(() => {
+  const snapshot = { accountId: "91b1719b-c5c7-4e51-8083-8d3b23143ee2", boardId: "fc1ca26a-4e76-47d0-81d1-1b9ed7d1c848", rootId: null, publicRead: false }
+  const state = { boardId: snapshot.boardId, rootId: null, boardRole: "owner", boardVisibility: "private", canEdit: true, viewMode: "board" }
+  const authoring = { current: null, value: null, conflict: false, data: { rows: () => [{ id: "frame", type: "frame", fields: () => [{ value: "Frame" }] }] } }
+  return { snapshot, state, authoring, write: vi.fn(), load: vi.fn(), reconcile: vi.fn(), create: vi.fn() }
+})
+vi.mock("@canvas-harness/react", () => ({ useCanvasStore: () => ({}) }))
+vi.mock("@/i18n", () => ({ useCopy: () => ({ t: (s: string) => s }) }))
+vi.mock("@/components/ui/sheet", async () => {
+  const React = await import("react")
+  const Context = React.createContext<() => void>(() => {})
+  return {
+    Sheet: ({ children, open, onOpenChange }: any) => <Context.Provider value={() => onOpenChange(!open)}>{children}</Context.Provider>,
+    SheetTrigger: ({ children }: any) => <button onClick={React.useContext(Context)}>{children}</button>,
+    SheetContent: ({ children }: any) => <div>{children}</div>,
+    SheetHeader: ({ children }: any) => <div>{children}</div>,
+    SheetTitle: ({ children }: any) => <div>{children}</div>,
+  }
+})
+vi.mock("../harness/store/board-app-store", () => {
+  const useBoardAppStore = Object.assign((selector: any) => selector(mocks.state), { getState: () => mocks.state })
+  return { useBoardAppStore }
+})
+vi.mock("../view-data/confirmed-board", () => ({ useConfirmedBoardProjection: () => mocks.snapshot, readConfirmedBoardProjection: () => mocks.snapshot }))
+vi.mock("./authoring", () => ({
+  configurationId: async () => "page-id", configurationTitle: "Page", readAuthoring: () => mocks.authoring,
+  readEventEditor: () => null, sameConfiguration: () => true, validatedBody: (value: unknown) => JSON.stringify(value),
+}))
+vi.mock("../jazz/jazz-canvas-api", () => ({
+  JazzCanvasApiError: class JazzCanvasApiError extends Error { status: number; operation: string; code: string; constructor(status: number, operation = "write", code = "") { super(code); this.status = status; this.operation = operation; this.code = code } },
+  writeJazzNote: (...args: unknown[]) => mocks.write(...args), loadJazzCanvas: (...args: unknown[]) => mocks.load(...args),
+  createJazzBoardPageFirst: (...args: unknown[]) => mocks.create(...args),
+  patchJazzCanvasMarkdown: vi.fn(), patchJazzScheduleSupplement: vi.fn(),
+}))
+vi.mock("./first-save-reconciliation", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./first-save-reconciliation")>(),
+  reconcileFirstPageSave: (...args: unknown[]) => mocks.reconcile(...args),
+}))
+vi.mock("./preview-control", () => ({ CommunityPreviewControl: () => null }))
+vi.mock("./queue-rank-editor", () => ({ QueueRankSection: () => null }))
+vi.mock("./event-editor", () => ({ CommunityEventEditor: () => null }))
+vi.mock("./template-transfer", () => ({ CommunityTemplateTransfer: () => null }))
+
+const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
+function open() { click("Page settings"); click("Configure page") }
+function setDraft(prefix: string) {
+  fireEvent.change(screen.getByRole("combobox", { name: "Template" }), { target: { value: "catalog" } })
+  fireEvent.change(screen.getByRole("combobox", { name: "Frame" }), { target: { value: "frame" } })
+  fireEvent.change(screen.getByRole("textbox", { name: /Title prefix/ }), { target: { value: prefix } })
+}
+const prefix = () => (screen.getByRole("textbox", { name: /Title prefix/ }) as HTMLInputElement).value
+beforeEach(() => { vi.clearAllMocks(); mocks.load.mockResolvedValue({}); mocks.write.mockResolvedValue({}) })
+afterEach(cleanup)
+
+describe("B7S scope replacement during first save", () => {
+  it("isolates a new board from the pending old-board completion", async () => {
+    const oldBoard = mocks.snapshot.boardId
+    const newBoard = "a22a754e-d461-4205-9bd5-3d3713117db4"
+    let finish: () => void = () => { throw new Error("save did not start") }
+    const pending = new Promise<void>(resolve => { finish = resolve })
+    mocks.write.mockReturnValueOnce(pending)
+    const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+
+    open()
+    setDraft("old board")
+    click("Save view")
+    await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1))
+    expect(mocks.write.mock.calls[0][0]).toBe(oldBoard)
+
+    // Change the real keyed board scope while the first write remains pending.
+    mocks.snapshot.boardId = newBoard
+    mocks.state.boardId = newBoard
+    try {
+      rerender(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      open()
+      setDraft("new board")
+      expect(prefix()).toBe("new board")
+      expect((screen.getByRole("button", { name: "Save view" }) as HTMLButtonElement).disabled).toBe(false)
+      expect(screen.queryByRole("button", { name: "Check saved page" })).toBeNull()
+
+      await act(async () => { finish(); await pending })
+      expect(prefix()).toBe("new board")
+      expect(screen.queryByRole("alert")).toBeNull()
+      expect((screen.getByRole("button", { name: "Save view" }) as HTMLButtonElement).disabled).toBe(false)
+
+      click("Save view")
+      await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(2))
+      expect(mocks.write.mock.calls[1][0]).toBe(newBoard)
+    } finally {
+      mocks.snapshot.boardId = oldBoard
+      mocks.state.boardId = oldBoard
+    }
+  })
+})
