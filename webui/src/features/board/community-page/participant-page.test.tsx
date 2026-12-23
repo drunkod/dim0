@@ -2,7 +2,9 @@ import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i1
 import { act, cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import type { JazzCanvasRecord } from "../jazz/jazz-canvas-api"
+import { createViewReadPort } from "../view-data/fields"
 import { projectCommunityPage } from "./model"
+import { projectSchedule } from "./schedule"
 import { applyPersonalLayout, loadPersonalLayout, savePersonalLayout } from "./personal-layout"
 import { ParticipantPage } from "./participant-page"
 
@@ -153,18 +155,53 @@ it("labels an untitled schedule entry without inventing a queue number or a miss
   check("Без названия")
 })
 
-// The independent client bridge will test the personal transform on top of this
-// shared projection. Both current presentation surfaces must preserve the slot.
-it("renders the same optional schedule field on shared native Page and Applet", () => {
-  const block = { blockId: "ride", entityId: "same-ride", version: 7,
-    fields: [{ name: "title" as const, value: "Ride" },
-      { name: "text" as const, value: "Meet at south gate" },
-      { name: "optionalDescription" as const, value: "Photos later" }] }
-  const model = { template: "schedule", blocks: [block] }
-  render(<><ParticipantPage model={model} density="full" />
-    <ParticipantPage model={model} density="preview" previewAppletId="applet" /></>)
-  expect(screen.getAllByText("Photos later")).toHaveLength(2)
-  expect(screen.getAllByText("Meet at south gate")).toHaveLength(2)
-  expect(screen.getAllByRole("listitem").map(item => item.getAttribute("data-entity-id")))
-    .toEqual(["same-ride", "same-ride"])
+// Both ordinary surfaces render the same projected record. Supplemental text
+// may look like a schedule marker; only the required note text provides timing.
+it("preserves shared schedule details and timing when a supplement is removed", () => {
+  const boardId = "community-board"
+  const row = (id: string, type: string, title: string, text: string, version: number): JazzCanvasRecord => ({
+    id, boardId, kind: "node", version, updatedBy: "organizer",
+    payload: {
+      id, graphUid: boardId, type: "note",
+      style: { type }, label: { markdown: title }, content: { markdown: text },
+      properties: { nodePosition: { position: { x: 0, y: 0 } }, nodeSize: { size: { width: 10, height: 10 } } },
+    },
+  })
+  const frame = row("frame", "slide", "Frame", "", 1)
+  const requiredText = "Начало: 2027-04-14T18:00+02:00\nКонец: 2027-04-14T19:00+02:00\nMeet at south gate"
+  const optionalDescription = "Начало: 2027-04-14T21:00+02:00"
+  const original = row("same-ride", "text", "Wednesday ride", requiredText, 7)
+  const withSupplement = { ...original, payload: { ...original.payload,
+    communityScheduleV1: { optionalDescription } } }
+  const withoutSupplement = { ...original, version: 8 }
+
+  function show(record: JazzCanvasRecord) {
+    const template = "schedule"
+    const blocks = projectSchedule({ template, frameId: frame.id, timeZone: "Europe/Amsterdam" },
+      createViewReadPort([frame, record], undefined, true))
+    expect(blocks).not.toBeNull()
+    const model = { template, blocks: blocks! }
+    return <><ParticipantPage model={model} density="full" />
+      <ParticipantPage model={model} density="preview" previewAppletId="applet" /></>
+  }
+  function expectEvent(version: number) {
+    const regions = ["Page", "Participant page preview"]
+    for (const name of regions) {
+      const item = within(screen.getByRole("region", { name })).getByRole("listitem")
+      expect(item.getAttribute("data-entity-id")).toBe("same-ride")
+      expect(item.getAttribute("data-entity-version")).toBe(String(version))
+      expect(within(item).getByRole("heading", { name: "Wednesday ride" })).toBeTruthy()
+      expect(within(item).getByText("Meet at south gate")).toBeTruthy()
+      expect(Array.from(item.querySelectorAll("time"), time => time.dateTime)).toEqual([
+        "2027-04-14T16:00:00.000Z", "2027-04-14T17:00:00.000Z",
+      ])
+    }
+  }
+
+  const { rerender } = render(show(withSupplement))
+  expectEvent(7)
+  expect(screen.getAllByText(optionalDescription)).toHaveLength(2)
+  rerender(show(withoutSupplement))
+  expectEvent(8)
+  expect(screen.queryByText(optionalDescription)).toBeNull()
 })
