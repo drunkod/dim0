@@ -1,0 +1,33 @@
+# DIM0 #397: confirmed Viewer vs stale Board authoring chrome. QA UNRUN.
+# Base: 732853a97cef92072bf8bd6bba972905baaef578
+# Test only; not applied. No permission, Save, or production change.
+diff --git a/webui/src/features/board/community-page/first-save-b7s.integration.test.tsx b/webui/src/features/board/community-page/first-save-b7s.integration.test.tsx
+--- a/webui/src/features/board/community-page/first-save-b7s.integration.test.tsx
++++ b/webui/src/features/board/community-page/first-save-b7s.integration.test.tsx
+@@ -95,4 +95,26 @@
+       mocks.state.boardId = oldBoard
+     }
+   })
+ })
++
++it("removes open Page settings when the confirmed snapshot becomes Viewer before Board chrome updates", () => {
++  const priorRole = Object.getOwnPropertyDescriptor(mocks.snapshot, "nativeRole")
++  Object.assign(mocks.snapshot, { nativeRole: "member" })
++  try {
++    expect(mocks.state).toMatchObject({ boardRole: "owner", canEdit: true })
++    const { rerender } = render(<CommunityBoardAuthoring />)
++    open()
++    expect(screen.getByText("Configure page", { selector: "button" })).toBeTruthy()
++
++    Object.assign(mocks.snapshot, { nativeRole: "viewer" })
++    rerender(<CommunityBoardAuthoring />)
++    expect(mocks.state).toMatchObject({ boardRole: "owner", canEdit: true })
++    expect(screen.queryByRole("button", { name: "Page settings" })).toBeNull()
++    expect(screen.queryByText("Configure page", { selector: "button" })).toBeNull()
++    expect(mocks.write).not.toHaveBeenCalled()
++    expect(mocks.create).not.toHaveBeenCalled()
++  } finally {
++    if (priorRole) Object.defineProperty(mocks.snapshot, "nativeRole", priorRole)
++    else Reflect.deleteProperty(mocks.snapshot, "nativeRole")
++  }
++})
