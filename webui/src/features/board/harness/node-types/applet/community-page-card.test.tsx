@@ -3,6 +3,7 @@ import { createCanvasStore, type NodeId } from "@canvas-harness/core"
 import { act, cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
 import { CommunityPageSurface } from "@/features/board/community-page/community-page-surface"
 import { bindCommunityPageProjection } from "@/features/board/community-page/projection"
 import type { JazzCanvasRecord } from "@/features/board/jazz/jazz-canvas-api"
@@ -108,6 +109,33 @@ afterEach(() => {
 
 
 describe("community Page Applet host boundary", () => {
+  it("localizes the deferred Community card without changing generic Applet copy", () => {
+    fixture.mounted = false
+    const noFetch = vi.fn()
+    vi.stubGlobal("fetch", noFetch)
+    clearAccountLocale()
+    try {
+      const { rerender } = render(<AppletNodeView id={applet as NodeId} />)
+      expect(screen.getByText("Loading…")).toBeTruthy()
+      act(() => applyAccountLocale("ru-RU", 1, localeSessionEpoch()))
+      expect(screen.getByText("Загрузка…")).toBeTruthy()
+      expect(screen.queryByText("Loading…")).toBeNull()
+      expect(fixture.state).not.toHaveBeenCalled()
+      expect(fixture.interpret).not.toHaveBeenCalled()
+      expect(noFetch).not.toHaveBeenCalled()
+
+      fixture.source = '<Widget data={{ label: "ordinary" }}><div /></Widget>'
+      rerender(<AppletNodeView id={applet as NodeId} />)
+      expect(screen.getByText("Loading…")).toBeTruthy()
+      expect(screen.queryByText("Загрузка…")).toBeNull()
+      expect(noFetch).not.toHaveBeenCalled()
+    } finally {
+      cleanup()
+      clearAccountLocale()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it("uses the participant renderer in both hosts, reacts in place and never hydrates or executes JSX", () => {
     publish("10:00", 1)
     render(<Hosts />)
