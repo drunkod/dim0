@@ -4,7 +4,7 @@ import { useCopy } from "@/i18n"
 import { useBoardAppStore } from "../harness/store/board-app-store"
 import { useConfirmedBoardProjection } from "../view-data/confirmed-board"
 import { readAuthoring } from "./authoring"
-import { useChronicleRead } from "./chronicle-read"
+import { chronicleReadLoading, useChronicleRead } from "./chronicle-read"
 import { projectChronicle } from "./chronicle"
 import { projectCommunityPage } from "./model"
 import { ParticipantPage } from "./participant-page"
@@ -55,7 +55,7 @@ export function CommunityPageSurface({ density, appletId, native, verifiedPerson
   const request = baseModel?.chronicleRead ?? null
   const chronicle = useChronicleRead(snapshot, request)
   const model = useMemo(() => baseModel?.template === "chronicle"
-    ? chronicle && request ? { ...baseModel, blocks: projectChronicle(chronicle) } : null
+    ? chronicle && chronicle !== chronicleReadLoading && request ? { ...baseModel, blocks: projectChronicle(chronicle) } : null
     : baseModel, [baseModel, request, chronicle])
   // Opt in only at the native full Page; Applet and other views retain the base projection.
   const source = native && density === "full" && appletId === undefined &&
@@ -70,6 +70,11 @@ export function CommunityPageSurface({ density, appletId, native, verifiedPerson
     const { current, conflict } = readAuthoring(snapshot)
     return !current && !conflict
   }, [native, density, appletId, model, snapshot, role])
+  if (native && density === "full" && appletId === undefined && chronicle === chronicleReadLoading) {
+    return <p role="status" data-community-page="loading" className="p-4 text-sm text-muted-foreground">
+      {t("Loading…")}
+    </p>
+  }
   return <>
     {temporarilyUnavailable && (role === "member" || role === "viewer") &&
       <p role="status" className="mx-auto max-w-3xl px-5 pt-4 text-sm text-muted-foreground">
