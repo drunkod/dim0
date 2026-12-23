@@ -148,32 +148,39 @@ it("does not render loading for a cold offline scope until its first request sta
   }
 })
 
-// QA UNRUN: same-key React replacement/true teardown regression for the Chronicle loading candidate.
-it("keeps a pending Chronicle request for a same-commit keyed replacement and aborts on final unmount", async () => {
-  const network = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(true)
-  const pending = new Promise<Response>(() => {})
-  const fetcher = vi.fn((_target: string, _init: RequestInit) => pending)
-  vi.stubGlobal("fetch", fetcher)
-  const snapshot = base()
-  const lifecycle: string[] = []
-  function Child({ label }: { label: string }) {
+// QA UNRUN: same-key React replacement and true teardown for the Chronicle loading candidate.
+function holdChronicleReply() {
+  let finish!: (response: Response) => void
+  const promise = new Promise<Response>(resolve => { finish = resolve })
+  return { promise, finish }
+}
+
+function chronicleChild(snapshot: ConfirmedBoardProjection, lifecycle?: string[]) {
+  return function Child({ label }: { label: string }) {
     const current = useChronicleRead(snapshot, view)
     useEffect(() => {
-      lifecycle.push("mount:" + label)
-      return () => { lifecycle.push("unmount:" + label) }
+      lifecycle?.push("mount:" + label)
+      return () => { lifecycle?.push("unmount:" + label) }
     }, [label])
-    return createElement("span", { "data-testid": "chronicle-status" },
-      label + ":" + (current === chronicleReadLoading ? "loading" : "not loading"))
+    const text = current === chronicleReadLoading ? "loading" : current
+      ? current.rows.flatMap(row => row.fields.map(field => field.value)).join(",") : "unavailable"
+    return createElement("span", { "data-testid": "chronicle-status" }, label + ":" + text)
   }
+}
 
+it("delivers the one pending Chronicle reply to a same-commit keyed replacement", async () => {
+  const network = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(true)
+  const pending = holdChronicleReply()
+  const fetcher = vi.fn((_target: string, _init: RequestInit) => pending.promise)
+  vi.stubGlobal("fetch", fetcher)
+  const lifecycle: string[] = []
+  const Child = chronicleChild(base(), lifecycle)
   try {
     const h = render(createElement(Child, { key: "first", label: "first" }), { reactStrictMode: false })
     expect(h.getByTestId("chronicle-status").textContent).toBe("first:loading")
     expect(fetcher).toHaveBeenCalledTimes(1)
     const signal = fetcher.mock.calls[0][1].signal
-    expect(signal?.aborted).toBe(false)
 
-    // The old and replacement children are never mounted concurrently.
     h.rerender(createElement(Child, { key: "replacement", label: "replacement" }))
     await act(async () => { await Promise.resolve() })
     expect(lifecycle).toEqual(["mount:first", "unmount:first", "mount:replacement"])
@@ -181,12 +188,40 @@ it("keeps a pending Chronicle request for a same-commit keyed replacement and ab
     expect(fetcher).toHaveBeenCalledTimes(1)
     expect(signal?.aborted).toBe(false)
 
-    h.unmount()
-    await act(async () => { await Promise.resolve() })
-    expect(lifecycle.at(-1)).toBe("unmount:replacement")
-    expect(signal?.aborted).toBe(true)
+    await act(async () => { pending.finish(reply(dto)) })
+    expect(h.getByTestId("chronicle-status").textContent).toBe("replacement:Hello")
     expect(fetcher).toHaveBeenCalledTimes(1)
-  } finally {
-    network.mockRestore()
-  }
+  } finally { network.mockRestore() }
+})
+
+it("aborts at true last unmount and paints only a later same-binding mount's own reply", async () => {
+  const network = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(true)
+  const previous = holdChronicleReply(), current = holdChronicleReply()
+  const fetcher = vi.fn((_target: string, _init: RequestInit): Promise<Response> => {
+    throw new Error("Unexpected Chronicle request")
+  }).mockReturnValueOnce(previous.promise).mockReturnValueOnce(current.promise)
+  vi.stubGlobal("fetch", fetcher)
+  const Child = chronicleChild(base())
+  try {
+    const first = render(createElement(Child, { label: "first" }), { reactStrictMode: false })
+    expect(first.getByTestId("chronicle-status").textContent).toBe("first:loading")
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    const oldSignal = fetcher.mock.calls[0][1].signal
+    expect(oldSignal?.aborted).toBe(false)
+    first.unmount()
+    await act(async () => { await Promise.resolve() })
+    expect(oldSignal?.aborted).toBe(true)
+
+    const later = render(createElement(Child, { label: "later" }), { reactStrictMode: false })
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(fetcher.mock.calls[1][1].signal).not.toBe(oldSignal)
+    expect(later.getByTestId("chronicle-status").textContent).toBe("later:loading")
+    await act(async () => { previous.finish(reply(dto)) })
+    expect(later.getByTestId("chronicle-status").textContent).toBe("later:loading")
+
+    const fresh = { ...dto, rows: [{ ...dto.rows[0], fields: [{ name: "title", value: "Fresh" }] }] }
+    await act(async () => { current.finish(reply(fresh)) })
+    expect(later.getByTestId("chronicle-status").textContent).toBe("later:Fresh")
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  } finally { network.mockRestore() }
 })
