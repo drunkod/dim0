@@ -36,6 +36,7 @@ export const privatePermissions = definePermissions({
   boardAdoptionReceipts: { read: false, insert: false, update: false, delete: false },
   historicalNoteRevisionImports: { read: false, insert: false, update: false, delete: false },
   pageConfigLifetimes: { read: false, insert: false, update: false, delete: false },
+  pageConfigIncarnationEvidence: { read: false, insert: false, update: false, delete: false },
   pagePersonalSettings: { read: false, insert: false, update: false, delete: false },
   pagePersonalSaveAttempts: { read: false, insert: false, update: false, delete: false },
   pagePersonalReceipts: { read: false, insert: false, update: false, delete: false },

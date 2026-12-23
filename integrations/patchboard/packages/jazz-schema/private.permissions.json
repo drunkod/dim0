@@ -278,6 +278,12 @@
       "update": "false",
       "delete": "false"
     },
+    "pageConfigIncarnationEvidence": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "pageConfigLifetimes": {
       "read": "false",
       "insert": "false",
