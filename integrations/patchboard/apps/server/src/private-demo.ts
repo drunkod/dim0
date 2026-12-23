@@ -77,7 +77,7 @@ const server = await startBoardServer({
     handlePrivateAuth(request, response, db, (subject) => server.jazz.createAccountFor(subject),
       (received) => privateBoardRequest(received, db,
         (subject) => server.jazz.createAccountFor(subject),activity,undefined,pageLifetimes),
-    ) || handlePrivateMcp(request, response, db, (subject) => server.jazz.createAccountFor(subject), readStreams.signal,activity);
+    ) || handlePrivateMcp(request, response, db, (subject) => server.jazz.createAccountFor(subject), readStreams.signal,activity,pageLifetimes);
   },
 });
 // Test-only process identification, never enabled for public HTTPS.

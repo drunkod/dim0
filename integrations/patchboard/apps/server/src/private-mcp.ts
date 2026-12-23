@@ -1,4 +1,5 @@
 import type {ExternalMcpActivityTracker} from "./external-mcp-activity.ts";
+import type {PageLifetimeRetirementStore} from "./page-lifetime-retirement.ts";
 import {registerPrivateAnalyzerRead} from "./private-mcp-portable-analyzer.ts";
 import {registerPrivateCreateCanvasEntity,registerPrivateUpdateCanvasEntity} from "./private-mcp-canvas-writes.ts";
 import {JazzNodeQuotaReached} from "./jazz-document-quota.ts";
@@ -102,6 +103,7 @@ async function executePrivateMcp(
   admission: GrantAdmission,
   readShutdown?: AbortSignal,
   activity?:ExternalMcpActivityTracker,
+  pageLifetimes?: PageLifetimeRetirementStore,
 ) {
   // The transport can dispatch multiple/delayed callbacks for one HTTP
   // request. Guard EACH callback with the immutable server-minted SQL receipt.
@@ -745,7 +747,7 @@ async function executePrivateMcp(
     try {
       return output(await deleteCanvasEntity(db, {
         boardId: board_id, actorId, id: entity_id, expectedVersion: expected_version,...(incident_link?{incidentLink:incident_link}:{}),...(incident_links?{incidentLinks:incident_links}:{}),beforeWriteSubmit,
-      }));
+      }, pageLifetimes));
     } catch (error) { return canvasFailure(error); }
   },undefined,{tool:"delete_canvas_entity"}));
 
@@ -756,7 +758,7 @@ async function executePrivateMcp(
   }, async ({ board_id, ...input }) => withWriteLease(async () => {
     if (!admitted("board:write")) return errorText("GRANT_ADMISSION_EXPIRED_OR_INVALID");
     if (board_id !== grant.boardId) return errorText("BOARD_ACCESS_DENIED");
-    try { return output(await deleteSheetSubtree(db, board_id, actorId, input, { beforeWriteSubmit })); }
+    try { return output(await deleteSheetSubtree(db, board_id, actorId, input, { beforeWriteSubmit, ...(pageLifetimes ? { pageLifetimes } : {}) })); }
     catch (error) { return canvasFailure(error); }
   }, input.request_id, { tool: "delete_sheet_subtree",
     ...(board_id === grant.boardId ? { identity: canvasSheetSubtreeIdentity(board_id, actorId, input) } : {}),
@@ -837,6 +839,7 @@ export function handlePrivateMcp(
   jazzAccountFor: (subject: string) => Promise<string>,
   readShutdown?: AbortSignal,
   activity?:ExternalMcpActivityTracker,
+  pageLifetimes?: PageLifetimeRetirementStore,
 ): boolean {
   const url = new URL(req.url ?? "/", privateAuthConfig().origin);
   if (url.pathname !== "/patchboard-private-mcp") return false;
@@ -949,7 +952,7 @@ export function handlePrivateMcp(
     if(await db.one(app.boardDeletionReceipts.where({id:(grant as VerifiedBoardGrant).boardId}))){
       res.writeHead(401,{"cache-control":"no-store"});res.end();return;
     }
-    await executePrivateMcp(req, res, db, actorId, row.name, grantedScopes, grant, admission, readShutdown, activity);
+    await executePrivateMcp(req, res, db, actorId, row.name, grantedScopes, grant, admission, readShutdown, activity, pageLifetimes);
   })().catch(() => {
     if (!res.headersSent) res.writeHead(503, { "cache-control": "no-store" });
     if (!res.writableEnded) res.end();
