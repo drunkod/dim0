@@ -1192,7 +1192,7 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
       if(request.method!=="POST")return Response.json({error:"METHOD_NOT_ALLOWED"},{status:405,headers:{...noStore,allow:"POST"}});
       if(request.headers.get("origin")!==url.origin||expectedAccount!==accountId)return json({error:"ACCOUNT_OR_ORIGIN_CHANGED"},403);
       if(url.search)return json({error:"Invalid input"},400);
-      if(request.headers.get("content-type")?.split(";")[0].trim().toLowerCase()!=="application/json")
+      if(request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase()!=="application/json")
         return json({error:"UNSUPPORTED_MEDIA_TYPE"},415);
       let body:unknown;
       try{body=await safeJson(request,100_000)}catch(error){
