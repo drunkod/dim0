@@ -2,7 +2,7 @@ import type { BoundPersonalPageRead, VerifiedPersonalPageBinding } from "./jazz-
 
 const SESSION_PAGE_PATH = "/patchboard-private/api/personal-page/browser/v1"
 // Normal locator shapes in the published browser read contract.
-const BOARD_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
+const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 const CANVAS_ID = /^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i
 const MAX_VERSION = 2_147_483_647
 
@@ -22,7 +22,8 @@ const record = (value: unknown): value is Record<string, unknown> =>
 
 function copyContext({ binding, locator }: VerifiedPersonalPageSessionContext): VerifiedPersonalPageSessionContext | null {
   if (!binding || !locator || !record(binding.authorityRevision) ||
-      !nonempty(binding.accountId) || !nonempty(binding.boardId) || !BOARD_ID.test(binding.boardId) ||
+      typeof binding.accountId !== "string" || binding.accountId.length !== 36 || !UUID.test(binding.accountId) ||
+      !nonempty(binding.boardId) || !UUID.test(binding.boardId) ||
       !nonempty(binding.canonicalPageId) || !nonempty(binding.lifetimeId) || !nonempty(binding.membershipEpoch) ||
       !nonempty(locator.pageId) || !CANVAS_ID.test(locator.pageId) ||
       (locator.layerId !== undefined && (!nonempty(locator.layerId) || !CANVAS_ID.test(locator.layerId)))) return null
@@ -45,6 +46,8 @@ function sameContext(
 /**
  * Ordinary first-party read, not authority or admission. Create for one
  * verified context; the host supplies and rotates its opaque revision.
+ * Its exact Jazz account UUID must come from the current first-party binding,
+ * not from the Page response, route, or cached presentation.
  * The existing polling source owns scheduling and the accepted version fence.
  * The server's empty 404 retires this reader and notifies only the still-current
  * host; future authenticated context requires a fresh reader. A 404 is not
@@ -73,7 +76,8 @@ export function createPersonalPageSessionRead({
 
       const response = await request(SESSION_PAGE_PATH + "?" + params, {
         method: "GET", credentials: "same-origin", cache: "no-store",
-        redirect: "error", headers: { accept: "application/json" }, signal,
+        redirect: "error", signal,
+        headers: { accept: "application/json", "X-Expected-Account-Id": captured.binding.accountId },
       })
       if (!live()) return null
       if (response.status === 404) {

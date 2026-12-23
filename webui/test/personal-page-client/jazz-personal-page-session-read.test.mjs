@@ -3,12 +3,14 @@ import assert from "node:assert/strict"
 import { createPersonalPageSessionRead } from "../../src/features/board/community-page/jazz-personal-page-session-read.ts"
 
 const PATH = "/patchboard-private/api/personal-page/browser/v1"
+const ACCOUNT = "A0000000-0000-4000-8000-000000000001"
+const OTHER_ACCOUNT = "b0000000-0000-4000-8000-000000000002"
 const BOARD = "10000000-0000-4000-8000-000000000001"
 const ROOT_PAGE = "20000000000040008000000000000001"
 const CHILD_PAGE = "30000000-0000-4000-8000-000000000001"
 const LAYER = "40000000000040008000000000000001"
 const rootContext = () => ({
-  binding: { accountId: "local-viewer", boardId: BOARD, canonicalPageId: "canonical-1",
+  binding: { accountId: ACCOUNT, boardId: BOARD, canonicalPageId: "canonical-1",
     lifetimeId: "lifetime-1", membershipEpoch: "epoch-1", authorityRevision: {} },
   locator: { pageId: ROOT_PAGE },
 })
@@ -22,7 +24,7 @@ function deferred() {
   return { promise, resolve }
 }
 
-test("root sends only board and original Page with ordinary first-party request options", async () => {
+test("root sends only board and original Page with exact bound account header and ordinary first-party request options", async () => {
   const calls = []
   const context = rootContext()
   const read = createPersonalPageSessionRead({ context, getCurrentContext: () => context,
@@ -31,7 +33,7 @@ test("root sends only board and original Page with ordinary first-party request 
   const result = await read(abort)
   assert.deepEqual(calls, [[PATH + `?board_id=${BOARD}&page_id=${ROOT_PAGE}`, {
     method: "GET", credentials: "same-origin", cache: "no-store",
-    redirect: "error", headers: { accept: "application/json" }, signal: abort,
+    redirect: "error", headers: { accept: "application/json", "X-Expected-Account-Id": ACCOUNT }, signal: abort,
   }]])
   assert.deepEqual(result, { binding: context.binding, value: initial })
   assert.notEqual(result.binding, context.binding)
@@ -40,12 +42,14 @@ test("root sends only board and original Page with ordinary first-party request 
 test("non-root sends the verified original Page locator and supplied layer", async () => {
   const context = rootContext()
   context.locator = { pageId: CHILD_PAGE, layerId: LAYER }
+  let observed
   const read = createPersonalPageSessionRead({ context, getCurrentContext: () => context,
-    request: async path => {
-      assert.equal(path, PATH + `?board_id=${BOARD}&page_id=${CHILD_PAGE}&layer_id=${LAYER}`)
+    request: async (path, init) => {
+      observed = [path, new Headers(init.headers).get("X-Expected-Account-Id")]
       return ok(initial)
     } })
   assert.deepEqual((await read(signal())).value, initial)
+  assert.deepEqual(observed, [PATH + `?board_id=${BOARD}&page_id=${CHILD_PAGE}&layer_id=${LAYER}`, ACCOUNT])
 })
 
 test("a missing or non-normal local fixture locator never dispatches", async () => {
@@ -151,8 +155,39 @@ test("a stale terminal response never retires or notifies the new ordinary sessi
   const read = createPersonalPageSessionRead({ context, getCurrentContext: () => current,
     request: async () => reply.promise, onAccessLost: () => losses++ })
   const pending = read(signal())
-  current = { ...context, binding: { ...context.binding, accountId: "new-viewer", authorityRevision: {} } }
+  current = { ...context, binding: { ...context.binding, accountId: OTHER_ACCOUNT, authorityRevision: {} } }
   reply.resolve(new Response(null, { status: 404 }))
   assert.equal(await pending, null)
   assert.equal(losses, 0)
+})
+
+test("absent or malformed verified account stays neutral without invoking the transport", async () => {
+  const valid = rootContext()
+  let calls = 0
+  const request = async () => { calls++; return ok(initial) }
+  for (const accountId of [undefined, "", "local-viewer", " " + ACCOUNT, ACCOUNT + "\n"]) {
+    const context = { ...valid, binding: { ...valid.binding, accountId } }
+    const read = createPersonalPageSessionRead({ context, getCurrentContext: () => context, request })
+    assert.equal(await read(signal()), null)
+  }
+  for (const current of [null, { ...valid, binding: { ...valid.binding, accountId: OTHER_ACCOUNT } }]) {
+    const read = createPersonalPageSessionRead({ context: valid, getCurrentContext: () => current, request })
+    assert.equal(await read(signal()), null)
+  }
+  assert.equal(calls, 0)
+})
+
+test("ordinary late reply stays neutral after the current verified account changes", async () => {
+  const context = rootContext(), reply = deferred()
+  let current = context, sentAccount
+  const read = createPersonalPageSessionRead({ context, getCurrentContext: () => current,
+    request: async (_path, init) => {
+      sentAccount = new Headers(init.headers).get("X-Expected-Account-Id")
+      return reply.promise
+    } })
+  const pending = read(signal())
+  current = { ...context, binding: { ...context.binding, accountId: OTHER_ACCOUNT, authorityRevision: {} } }
+  reply.resolve(ok(initial))
+  assert.equal(await pending, null)
+  assert.equal(sentAccount, ACCOUNT)
 })
