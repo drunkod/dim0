@@ -63,16 +63,17 @@ export function observePageProvenanceCandidate(
   expected: PageProvenanceExpectation,
   candidates: readonly PageProvenanceRecord[],
 ): PageProvenanceObservation {
-  if (expected.locator.kind !== "known") return notObserved("unconfirmed");
+  if (expected.locator.kind !== "known" || expected.provenanceStatus !== "verified" ||
+      ![expected.authorityStoreId, expected.boardId, expected.pageId, expected.configEntityId,
+        expected.incarnationId, expected.lifetimeId].every(id) ||
+      (expected.locator.layerId !== null && !id(expected.locator.layerId)) ||
+      !positive(expected.version) || !positive(expected.provenanceVersion))
+    return notObserved("unconfirmed");
   if (candidates.length === 0) return notObserved("missing");
   if (candidates.length !== 1) return notObserved("ambiguous");
   const row = candidates[0];
   if (!row || row.status !== "active" || row.provenanceStatus !== "verified" ||
-      expected.provenanceStatus !== "verified" || row.locator.kind !== "known" ||
-      ![expected.authorityStoreId, expected.boardId, expected.pageId, expected.configEntityId,
-        expected.incarnationId, expected.lifetimeId].every(id) ||
-      (expected.locator.layerId !== null && !id(expected.locator.layerId)) ||
-      !positive(expected.version) || !positive(expected.provenanceVersion) ||
+      row.locator.kind !== "known" ||
       row.authorityStoreId !== expected.authorityStoreId || row.boardId !== expected.boardId ||
       row.pageId !== expected.pageId || row.configEntityId !== expected.configEntityId ||
       row.incarnationId !== expected.incarnationId || row.lifetimeId !== expected.lifetimeId ||
