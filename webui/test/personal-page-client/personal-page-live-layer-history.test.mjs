@@ -7,6 +7,7 @@ import { temporaryPersonalPageBootstrap } from "../../src/features/board/communi
 import { readJazzPersonalPageDirectoryRole } from "../../src/features/board/jazz/jazz-board-directory.ts"
 import { createNativePersonalPageOwner, sameNativePersonalPageSelection } from "../../src/features/board/harness/canvas/personal-page-native-owner.ts"
 import { createNativePersonalPageVersionWatermark } from "../../src/features/board/harness/canvas/personal-page-route-watermark.ts"
+import { legacyPlainNumericLayerId } from "../../src/features/board/utils/legacy-plain-layer-id.ts"
 
 const read = relative => readFileSync(new URL("../../src/features/board/" + relative, import.meta.url), "utf8")
 const hook = stripTypeScriptTypes(read("harness/canvas/use-native-personal-page-source.ts")
@@ -77,7 +78,7 @@ function fixture(t, withStockHistory = false) {
     subscribeJazzPageSession: () => () => {}, readConfirmedBoardProjection: () => confirmed,
     subscribeConfirmedBoardProjection: () => () => {}, useBoardAppStore: { getState: () => state, subscribe },
     createNativePersonalPageOwner, sameNativePersonalPageSelection, createNativePersonalPageVersionWatermark,
-    document: doc, window: win,
+    legacyPlainNumericLayerId, document: doc, window: win,
   }
   const useRealHook = new Function(...Object.keys(deps), routeMatcher + "\n" + hook + "\nreturn useNativePersonalPageSource")(...Object.values(deps))
   t.after(() => closes.forEach(close => close()))
@@ -224,4 +225,47 @@ test("stock target confirmed before quiet physical flush becomes observable with
   assert.equal(old.getSnapshot(), null)
   assert.equal(selection.at(-1)?.rootId, folder, "quiet address-bar flush must be noticed without a later store event")
   assert.equal(f.reads.length, 1, "observation alone does not reopen a request")
+})
+
+
+test("reselecting the confirmed folder and changing unrelated search retain the shown Page and its polling lease", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] })
+  const f = fixture(t, true)
+  const quotedLayer = "?root_id=" + encodeURIComponent(JSON.stringify(folder))
+  f.stockHistory("PUSH", quotedLayer, true)
+  f.applyFolder()
+  await flush()
+  f.select("page")
+  const selection = f.watchSelection()
+  const page = f.mount()
+  await flush()
+  assert.equal(f.reads.length, 1)
+  assert.equal(f.reads[0].layer, folder)
+  f.reads[0].finish()
+  await flush()
+
+  const accepted = page.getSnapshot()
+  const captured = selection.at(-1)
+  const calls = [...f.calls]
+  assert.equal(accepted?.personal?.rules.hideOptionalDescription, true)
+  assert.equal(captured?.rootId, folder)
+  f.stockHistory("PUSH", quotedLayer, true)
+  f.stockHistory("PUSH", quotedLayer, true)
+  f.stockHistory("REPLACE", "?current_chat_id=synthetic-thread&root_id=" + folder, true)
+  assert.equal(page.getSnapshot(), accepted, "same target must survive the logical/physical URL gap")
+  await flush()
+
+  assert.deepEqual(selection, [captured], "the durable selection must not acquire a new revision")
+  assert.equal(page.getSnapshot(), accepted)
+  assert.equal(f.reads[0].signal.aborted, false)
+  assert.deepEqual(f.calls, calls, "same target must not restart identity, directory, bootstrap or Read")
+
+  t.mock.timers.tick(1_999)
+  await flush()
+  assert.deepEqual(f.calls, calls)
+  t.mock.timers.tick(1)
+  await flush()
+  assert.equal(f.reads.length, 2, "the original normal poll is still active")
+  assert.equal(f.reads[1].layer, folder)
+  assert.deepEqual(f.calls, [...calls, calls.at(-1)])
 })

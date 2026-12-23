@@ -9,6 +9,7 @@ import { readJazzPageSessionRevision, subscribeJazzPageSession } from "../../jaz
 import { readConfirmedBoardProjection, subscribeConfirmedBoardProjection,
   type ConfirmedBoardProjection } from "../../view-data/confirmed-board"
 import { isBoardCanvasPath, useBoardAppStore } from "../store/board-app-store"
+import { legacyPlainNumericLayerId } from "../../utils/legacy-plain-layer-id"
 import { createNativePersonalPageOwner, sameNativePersonalPageSelection,
   type NativePersonalPageSelection } from "./personal-page-native-owner"
 import { createNativePersonalPageVersionWatermark } from "./personal-page-route-watermark"
@@ -40,6 +41,8 @@ function matchesNativePageRoute({ pathname, search }: RouteLocation, boardId: st
   const roots = new URLSearchParams(search).getAll("root_id")
   if (roots.length === 0) return rootId === null
   if (roots.length !== 1 || rootId === null) return false
+  const legacyRootId = legacyPlainNumericLayerId(roots)
+  if (legacyRootId !== null) return legacyRootId === rootId
 
   // TanStack's default search format retains JSON-quoted strings. A
   // non-string parsed value cannot match a confirmed, string-valued layer.
