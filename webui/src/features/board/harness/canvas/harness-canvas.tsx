@@ -4,6 +4,7 @@ import { CommunityBoardAuthoring } from "@/features/board/community-page/communi
 import { CommunityPageSurface } from "@/features/board/community-page/community-page-surface"
 import { readConfirmedBoardProjection, readConfirmedRecordVersion } from "../../view-data/confirmed-board"
 import { createHarnessPersonalPageTestSource, type HarnessPersonalPageTestInput } from "./personal-page-test-source"
+import { createHarnessPersonalPageBootstrapTestSource, type HarnessPersonalPageBootstrapTestInput } from "./personal-page-bootstrap-test-source"
 import { HarnessChangeView } from "../chrome/toolbar"
 import { useCopy } from "@/i18n"
 import { JazzLogoutButton } from "@/features/signin/components/jazz-logout-button"
@@ -139,10 +140,12 @@ type HarnessCanvasProps = {
   onLocalBoardBlocked?: (message: string) => void
   /** Dormant test seam: only the verified first-party owner may supply it. */
   verifiedPersonalPageTest?: HarnessPersonalPageTestInput
+  /** A verified first-party owner plus an explicit test flag are required. */
+  verifiedPersonalPageBootstrapTest?: HarnessPersonalPageBootstrapTestInput
 }
 
 export function HarnessCanvas({
-  local = false, onCanvasRoute = false, onLocalBoardChecked, onLocalBoardBlocked, verifiedPersonalPageTest,
+  local = false, onCanvasRoute = false, onLocalBoardChecked, onLocalBoardBlocked, verifiedPersonalPageTest, verifiedPersonalPageBootstrapTest,
 }: HarnessCanvasProps = {}) {
   const boardId = useBoardAppStore((s) => s.boardId)
   const rootId = useBoardAppStore((s) => s.rootId)
@@ -165,11 +168,15 @@ export function HarnessCanvas({
   const tool = useBoardAppStore((s) => s.tool)
   const storedViewMode = useBoardAppStore((s) => s.viewMode)
   const allowCommunityPage = communityPageEnabled && jazzEnabled && onCanvasRoute && !!boardId
-  const personalPageTestSource = useMemo(() => createHarnessPersonalPageTestSource(
-    typeof window !== "undefined" && !isTauri() && allowCommunityPage &&
-      import.meta.env.VITE_DIM0_PERSONAL_PAGE_TEST === "1",
-    verifiedPersonalPageTest,
-  ), [allowCommunityPage, verifiedPersonalPageTest])
+  const personalPageTestSource = useMemo(() => {
+    const enabled = typeof window !== "undefined" && !isTauri() && allowCommunityPage &&
+      import.meta.env.VITE_DIM0_PERSONAL_PAGE_TEST === "1"
+    // Source construction is inert. Subscription (including first-party
+    // bootstrap) is gated by the confirmed visible Schedule Page host.
+    return verifiedPersonalPageBootstrapTest
+      ? createHarnessPersonalPageBootstrapTestSource(enabled, verifiedPersonalPageBootstrapTest)
+      : createHarnessPersonalPageTestSource(enabled, verifiedPersonalPageTest)
+  }, [allowCommunityPage, verifiedPersonalPageTest, verifiedPersonalPageBootstrapTest])
   // A save conflict may suspend edits. Keep the draft for this board/layer; check write access at commit.
   const transitionScope = allowCommunityPage ? JSON.stringify([boardId, rootId]) : null
   const transition = useMemo(() => transitionScope === null ? null : createPageViewTransition((id) => readConfirmedRecordVersion(store, id)), [transitionScope, store])
