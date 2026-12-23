@@ -43,6 +43,7 @@ function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
   const draftRef = useRef<unknown | null>(null)
   const draftGeneration = useRef(0)
   const retainDraft = useCallback((draft: unknown) => { draftRef.current = draft; draftGeneration.current++ }, [])
+  const readRetainedDraft = useCallback(() => draftRef.current, [])
   const captureDraftGeneration = useCallback(() => draftGeneration.current, [])
   const clearDraft = useCallback((generation: number) => {
     if (draftGeneration.current === generation) draftRef.current = null
@@ -60,19 +61,19 @@ function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
       <SheetHeader><SheetTitle>{t("Page settings")}</SheetTitle></SheetHeader>
       {open && <BoardControls store={store} snapshot={snapshot} onPreviewFocus={closeAfterFocus}
         firstSave={firstSave} readFirstSave={readFirstSave} setFirstSave={setFirstSave}
-        firstCreateCapability={firstCreateCapability} retainedDraft={draftRef.current}
+        firstCreateCapability={firstCreateCapability} readRetainedDraft={readRetainedDraft}
         retainDraft={retainDraft} captureDraftGeneration={captureDraftGeneration} clearDraft={clearDraft} />}
     </SheetContent>
   </Sheet>
 }
 
 function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus, firstSave, readFirstSave, setFirstSave,
-  retainedDraft, retainDraft, captureDraftGeneration, clearDraft }: Props & {
+  readRetainedDraft, retainDraft, captureDraftGeneration, clearDraft }: Props & {
   onPreviewFocus: () => void
   firstSave: FirstPageSave | null
   readFirstSave: () => FirstPageSave | null
   setFirstSave: (value: FirstPageSave | null) => void
-  retainedDraft: unknown | null
+  readRetainedDraft: () => unknown | null
   retainDraft: (value: unknown) => void
   captureDraftGeneration: () => number
   clearDraft: (generation: number) => void
@@ -223,7 +224,7 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
         {t("No events are available to edit.")}</p>}
       {latest.conflict && <p role="status">{t("This layer has two page configurations. Keep only one configuration note on the board.")}</p>}
     </div>}
-    {editing && <CommunityViewBuilder initialConfig={retainedDraft ?? (firstSave ? JSON.parse(firstSave.markdown) : editing.value)}
+    {editing && <CommunityViewBuilder initialConfig={readRetainedDraft() ?? (firstSave ? JSON.parse(firstSave.markdown) : editing.value)}
       choices={choices} onSave={saveConfig} onDraftChange={retainDraft}
       onClose={() => setEditing(null)}
       saveBlocked={!!firstSave && firstSave.state !== "retry-ready"}
