@@ -106,6 +106,33 @@ describe("explicit community page projection", () => {
     })]))).toBeNull()
   })
 
+  it("keeps the saved legacy Note and arrow identities across updates and refuses a look-alike arrow", () => {
+    const saved = board("10:30", 2).map(record =>
+      record.id === arrow1 ? { ...record, version: 3 } : record).reverse()
+    const savedProjection = projection(saved)
+    const page = projectCommunityPage(savedProjection)
+    expect(projectCommunityPage(savedProjection, appletId)).toEqual(page)
+    expect(page?.appletId).toBe(appletId)
+    expect(page?.blocks.map(({ blockId, entityId, version, fields, next }) =>
+      [blockId, entityId, version, fields, next])).toEqual([
+      [first, first, 2, [{ name: "title", value: "Start" }, { name: "text", value: "10:30" }], { id: arrow1, version: 3 }],
+      [middle, middle, 1, [{ name: "title", value: "Route" }, { name: "text", value: "Second" }], { id: arrow2, version: 1 }],
+      [last, last, 1, [{ name: "title", value: "Finish" }, { name: "text", value: "Third" }], undefined],
+    ])
+
+    const replacement = row(id(12), 1, { type: "link", source: first, target: middle })
+    const missingArrow = projection([...saved.filter(record => record.id !== arrow1), replacement])
+    expect(projectCommunityPage(missingArrow)).toBeNull()
+    expect(projectCommunityPage(missingArrow, appletId)).toBeNull()
+
+    const ordinarySource = '<Widget data={{ label: "communityPage" }}><div /></Widget>'
+    expect(isCommunityPageAppletSource(ordinarySource)).toBe(false)
+    const ordinaryProjection = projection([...saved.filter(record => record.id !== appletId),
+      optInPreview(ordinarySource)])
+    expect(projectCommunityPage(ordinaryProjection)).toBeNull()
+    expect(projectCommunityPage(ordinaryProjection, appletId)).toBeNull()
+  })
+
   it("projects ordered blocks without arrows and never includes unselected fields", () => {
     const snapshot = projection(withConfig({ blocks: refs }))
     const page = projectCommunityPage(snapshot)
@@ -153,6 +180,24 @@ describe("explicit community page projection", () => {
     expect(projectCommunityPage(withApplet, id(7))).toBeNull()
     expect(projectCommunityPage(projection([...records, optInPreview("<Widget><div /></Widget>")]), appletId)).toBeNull()
     expect(projectCommunityPage(projection([optInPreview(), ...board().filter(r => r.id !== appletId)]))).toBeNull()
+  })
+
+  it("keeps original IDs and versions in a legacy nested standalone Cards page", () => {
+    const rootId = id(90)
+    const nested = standalone(board("10:45", 7)).map(record => ({
+      ...record,
+      version: record.id === middle ? 12 : record.version,
+      payload: { ...record.payload, parentId: rootId,
+        ...(record.id === configId ? { style: { type: "rectangle" } } : {}) },
+    }))
+    const snapshot = { ...projection([...nested, standaloneConfig(id(91))]), rootId }
+    expect(projectCommunityPage(snapshot)).toEqual({ blocks: [
+      { blockId: "time", entityId: first, version: 7, fields: [{ name: "text", value: "10:45" }] },
+      { blockId: "route", entityId: middle, version: 12, fields: [{ name: "title", value: "Route" }] },
+      { blockId: "summary", entityId: first, version: 7, fields: [
+        { name: "text", value: "10:45" }, { name: "title", value: "Start" },
+      ] },
+    ] })
   })
 
   it("gives standalone configuration precedence without making native Page depend on JSX", () => {
