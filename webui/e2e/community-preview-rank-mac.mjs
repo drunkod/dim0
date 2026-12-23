@@ -49,6 +49,7 @@ async function run(){
  const A=await actor("organizer"),B=await actor("participant-a"),C=await actor("second-organizer",A),D=await actor("participant-b");
  assert.equal(A.me.accountId,C.me.accountId);assert.equal(new Set([A.me.accountId,B.me.accountId,D.me.accountId]).size,3);
  mark("production Chromium on Mac; three real accounts and four browser contexts",{browser:browser.version()});
+ const privateRequests=[];for(const {page,label} of [A,B,C,D])page.on("request",r=>{const path=new URL(r.url()).pathname;if(path.startsWith("/patchboard-private/api/personal-page/")||path==="/patchboard-private/api/community/personal-view")privateRequests.push({label,method:r.method(),path})});
  const edit=A.page,part=B.page,boardPage=C.page,partB=D.page;const btn=(p,name)=>p.getByRole("button",{name,exact:true});
  const title="Soundcheck · Acoustic set",board=(await api(A,"boards",{title})).board_id;
  const inv=await api(A,"invite",{board_id:board,role:"viewer"});await api(B,"join",{board_id:board,token:new URL(inv.invite_url).searchParams.get("invite")});
@@ -165,5 +166,6 @@ async function run(){
  await change.press("Enter");const dest=edit.getByRole("menuitem",{name:"Список",exact:true});await dest.focus();await edit.keyboard.press("Enter");await expect(edit.getByRole("menu")).toHaveCount(0);await expect(edit.locator('[data-community-page="full"]')).toHaveCount(0);
  const guest=await browser.newContext({locale:"en-US"});try{const p=await guest.newPage();await p.goto(origin+"/signin");await expect(btn(p,"Sign in with passkey")).toBeVisible();await expect(p.locator("html")).toHaveAttribute("lang","en");}finally{await guest.close()}
  mark("confirmed RU account: four Russian view choices, keyboard Enter/Escape and List; new English guest can sign in");
+ await sleep(2500);assert.deepEqual(privateRequests,[],"dormant private Page host must not poll from Board, Page, or Applet");mark("zero private Page HTTP requests across four ordinary actors including an idle polling interval");
  assert.deepEqual(errors,[],"uncaught browser JavaScript error");assert.equal(rev(root,"HEAD"),sha,"candidate changed during run");mark("no uncaught JS errors; exact candidate unchanged");
 }
