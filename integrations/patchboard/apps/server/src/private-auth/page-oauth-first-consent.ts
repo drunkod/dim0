@@ -26,6 +26,8 @@ const refuse = (): never => { throw Error("PAGE_FIRST_CONSENT_UNAVAILABLE"); };
 export type VerifiedPageFirstFlow = Readonly<{
   flowId: string; subject: string; sessionId: string; client: string; resource: string;
   scopes: readonly string[]; expiresAtMs: number;
+  /** Optional provider-verified continuation binding, absent on the older seam. */
+  verifiedContinuationBinding?: string;
 }>;
 export type PageFirstSelection = Readonly<{ board: string; layerId: string | null; page: string }>;
 export type PageFirstBinding = PageFirstSelection & Readonly<{
@@ -66,13 +68,15 @@ function immediate<T>(db: DatabaseSync, run: () => T): T {
 }
 
 function pinFlow(input: VerifiedPageFirstFlow, resource: string, now: number) {
-  const { flowId, subject, sessionId, client, expiresAtMs, scopes } = input;
+  const { flowId, subject, sessionId, client, expiresAtMs, scopes, verifiedContinuationBinding } = input;
   if (![flowId, subject, sessionId, client].every(text) || !/^[A-Za-z0-9._-]{1,128}$/.test(flowId) ||
+      (verifiedContinuationBinding !== undefined && !text(verifiedContinuationBinding)) ||
       input.resource !== resource || !Number.isSafeInteger(expiresAtMs) || expiresAtMs <= now ||
       expiresAtMs > now + MAX_PROVIDER_MS || !Array.isArray(scopes) || !scopes.includes(PAGE) ||
       !scopes.every(s => s === PAGE || s === OFFLINE) || new Set(scopes).size !== scopes.length) return refuse();
   const stable = Object.freeze(scopes.includes(OFFLINE) ? [PAGE, OFFLINE] : [PAGE]);
-  return Object.freeze({ flowId, subject, sessionId, client, resource, expiresAtMs, scopes: stable });
+  return Object.freeze({ flowId, subject, sessionId, client, resource, expiresAtMs, scopes: stable,
+    ...(verifiedContinuationBinding === undefined ? {} : { verifiedContinuationBinding }) });
 }
 function pinSelection(input: PageFirstSelection): PageFirstSelection {
   const { board, layerId, page } = input;
@@ -143,6 +147,24 @@ export function pageFirstConsent(
         // Keep bind fields/receipt internal until a trusted confirmation wins.
         return Object.freeze({ ticket, expiresAtMs, selection });
       });
+    },
+    /** Re-observe the same consumed approval without admitting a grant.
+     * Always re-resolve the canonical Page, membership and lifetime. */
+    async revalidateConfirmed(verified: VerifiedPageFirstFlow, binding: PageFirstBinding, sessionCreatedAt: number) {
+      if (db.isTransaction) return refuse();
+      const flow = pinFlow(verified, resource, now());
+      session(db, flow, now(), sessionCreatedAt);
+      if (binding.subject !== flow.subject || binding.client !== flow.client ||
+          binding.resource !== resource || await authority.verifiedAccountForSubject(flow.subject) !== binding.account) return refuse();
+      const target = await inspectTarget(authority, binding.account, pinSelection(binding));
+      if (target.membershipEpoch !== binding.membershipEpoch || target.lifetimeId !== binding.lifetimeId || db.isTransaction) return refuse();
+      const at = now();
+      const current = session(db, flow, at, sessionCreatedAt);
+      const row = db.prepare(`SELECT expires_at_ms FROM patchboard_page_first_consent_intent
+        WHERE flow_id=? AND provider_proof=? AND snapshot=? AND decision='confirmed' AND expires_at_ms>?`)
+        .get(flow.flowId, JSON.stringify(flow), JSON.stringify({binding,sessionCreatedAt}), at);
+      if (!row || typeof row.expires_at_ms !== "number" || !Number.isSafeInteger(row.expires_at_ms)) return refuse();
+      return Object.freeze({ approvalExpiresAtMs: row.expires_at_ms, sessionExpiresAtMs: current.expiresAt });
     },
     async finish(verified: VerifiedPageFirstFlow, ticket: string, accept: boolean): Promise<Outcome> {
       if (typeof ticket !== "string" || !ticketPattern.test(ticket) || typeof accept !== "boolean") return refuse();
