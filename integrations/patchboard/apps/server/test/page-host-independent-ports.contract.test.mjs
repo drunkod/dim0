@@ -127,3 +127,62 @@ test("retirement failure discards staged Board deletion changes in fake transact
   assert.equal(commits,0);
   assert.deepEqual(rows,original);
 });
+
+test("successful scoped retirement and receipt replay use staged fixture only", async()=>{
+  const otherBoard="7ec047b2-416f-4f16-99ec-4ecf7f3fef77";
+  const rows={
+    boards:[{id:boardId,ownerId:accountId},{id:otherBoard,ownerId:accountId}],
+    boardMembers:[{id:"member-a",boardId},{id:"member-other",boardId:otherBoard}],
+    pageConfigLifetimes:[
+      {id:"life-a",boardId,configEntityId:"page-a",lifetimeId:"one",active:true},
+      {id:"life-b",boardId,configEntityId:"page-b",lifetimeId:"two",active:true},
+      {id:"life-old",boardId,configEntityId:"page-old",lifetimeId:"old",active:false},
+      {id:"life-other",boardId:otherBoard,configEntityId:"page-other",lifetimeId:"three",active:true},
+      {id:"life-other-old",boardId:otherBoard,configEntityId:"page-other-old",lifetimeId:"four",active:false},
+    ],
+    boardDeletionReceipts:[{id:otherBoard,boardId:otherBoard,actorId:accountId,requestId:"other"}],
+  };
+  const original=structuredClone(rows), operations=[], calls=[];
+  let waits=0, transactions=0, transaction;
+  const db={async serializableTransaction(run){
+    transactions++;
+    const staged=structuredClone(rows);
+    const tx={
+      async all({table,filter}){return (staged[table]??[]).filter(row=>Object.entries(filter).every(([k,v])=>row[k]===v));},
+      async one(q){return (await this.all(q))[0]??null;},
+      update({table},id,change){operations.push(["update",table,id,structuredClone(change)]); Object.assign(staged[table].find(row=>row.id===id),change);},
+      delete({table},id){operations.push(["delete",table,id]); staged[table]=(staged[table]??[]).filter(row=>row.id!==id);},
+      insert({table},row,{id}){operations.push(["insert",table,id]); (staged[table]??=[]).push({...row,id});},
+    };
+    transaction=tx;
+    const value=await run(tx);
+    Object.assign(rows,staged);
+    return {value,wait:async()=>{waits++;}};
+  }};
+  const store=createJazzPageLifetimeRetirementStore({enabled:true});
+  const port={
+    async listActive(tx,s){calls.push(["list",structuredClone(s)]); assert.equal(tx,transaction); return store.listActive(tx,s);},
+    setInactive(tx,id){calls.push(["retire",id]); assert.equal(tx,transaction); store.setInactive(tx,id);},
+  };
+  const input={boardId,actorId:accountId,requestId:"delete"};
+  assert.deepEqual(await deletePrivateBoard(db,input,0,port),{boardId,deleted:true,replayed:false});
+  assert.deepEqual(calls,[["list",{kind:"board",boardId}],["retire","life-a"],["retire","life-b"]]);
+  assert.deepEqual(operations.filter(([op,table])=>op==="update" && table==="pageConfigLifetimes"),[
+    ["update","pageConfigLifetimes","life-a",{active:false}],
+    ["update","pageConfigLifetimes","life-b",{active:false}],
+  ]);
+  assert.deepEqual(rows.pageConfigLifetimes,original.pageConfigLifetimes.map(row=>
+    row.id==="life-a" || row.id==="life-b" ? {...row,active:false} : row));
+  assert.deepEqual(rows.boards,[original.boards[1]]);
+  assert.deepEqual(rows.boardMembers,[original.boardMembers[1]]);
+  assert.deepEqual(rows.boardDeletionReceipts.filter(row=>row.id===otherBoard),[original.boardDeletionReceipts[0]]);
+  assert.equal(rows.boardDeletionReceipts.filter(row=>row.id===boardId && row.requestId===input.requestId).length,1);
+  assert.equal(waits,1);
+  const afterFirst=structuredClone(rows), operationsAfterFirst=structuredClone(operations), callsAfterFirst=structuredClone(calls);
+  assert.deepEqual(await deletePrivateBoard(db,input,0,port),{boardId,deleted:true,replayed:true});
+  assert.equal(transactions,2); // Replay still reads its receipt in a transaction.
+  assert.equal(waits,1);
+  assert.deepEqual(calls,callsAfterFirst);
+  assert.deepEqual(operations,operationsAfterFirst);
+  assert.deepEqual(rows,afterFirst);
+});
