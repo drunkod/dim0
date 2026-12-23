@@ -1,3 +1,4 @@
+import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { asNodeId, createCanvasStore } from "@canvas-harness/core"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -40,9 +41,22 @@ function mount(...records: JazzCanvasRecord[]) {
 }
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
 const centered = () => expect(nav).toHaveBeenCalledOnce()
-afterEach(() => { cleanup(); nav.mockReset(); action.mockReset(); useBoardAppStore.setState(useBoardAppStore.getInitialState()) })
+afterEach(() => { cleanup(); clearAccountLocale(); nav.mockReset(); action.mockReset(); useBoardAppStore.setState(useBoardAppStore.getInitialState()) })
 
 describe("Board preview control", () => {
+  it.each([
+    ["en-US", "Add preview to board", "Community page preview"],
+    ["ru-RU", "Добавить предпросмотр на доску", "Предпросмотр страницы сообщества"],
+  ] as const)("uses the current %s copy only when the editor explicitly creates a preview", async (locale, label, title) => {
+    applyAccountLocale(locale, 1, localeSessionEpoch())
+    mount(event, config)
+    action.mockResolvedValue({ ok: true, id: preview.id, disposition: "created" })
+    expect(action).not.toHaveBeenCalled()
+    await act(async () => click(label))
+    expect(action).toHaveBeenCalledOnce()
+    expect(action).toHaveBeenCalledWith(expect.objectContaining({ title }))
+  })
+
   it("only creates on an explicit click, waits for both the confirmed ID and actual canvas node, then centers the same layer", async () => {
     const env = mount(event, config)
     action.mockResolvedValue({ ok: true, id: preview.id, disposition: "created" })
