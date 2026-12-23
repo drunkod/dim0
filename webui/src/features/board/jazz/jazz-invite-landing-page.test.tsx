@@ -113,3 +113,21 @@ test.each(["en", "ru"] as const)("%s: unknown retry details stay unchanged", asy
   fireEvent.click(await screen.findByRole("button", { name: lang === "ru" ? "Принять приглашение" : "Accept invitation" }))
   expect((await screen.findByRole("alert")).textContent).toBe("Unrecognized service detail")
 })
+
+test.each([
+  ["en", "Accept invitation", "Retry invitation"],
+  ["ru", "Принять приглашение", "Повторить попытку"],
+] as const)("%s: unexpected thrown error stays raw and can be retried", async (lang, accept, retry) => {
+  applyAccountLocale(lang, 1, localeSessionEpoch())
+  vi.mocked(currentJazzIdentity).mockResolvedValue({ accountId: "test-account" } as NonNullable<Awaited<ReturnType<typeof currentJazzIdentity>>>)
+  const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ role: "viewer" })))
+  vi.stubGlobal("fetch", fetcher)
+  vi.mocked(redeemPendingJazzInvitation).mockRejectedValue(new Error("Unexpected service failure"))
+  visit()
+  fireEvent.click(await screen.findByRole("button", { name: accept }))
+  expect((await screen.findByRole("alert")).textContent).toBe("Unexpected service failure")
+  expect(redeemPendingJazzInvitation).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole("button", { name: retry }))
+  expect(redeemPendingJazzInvitation).toHaveBeenCalledTimes(2)
+  expect(fetcher).toHaveBeenCalledTimes(1)
+})
