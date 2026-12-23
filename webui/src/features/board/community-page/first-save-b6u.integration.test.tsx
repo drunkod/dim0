@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CommunityBoardAuthoring } from "./community-board-authoring"
 
@@ -76,8 +76,9 @@ describe("B6U retained draft in the mounted form", () => {
   })
 
   it("does not erase a newer generation when an older save finishes after reopening", async () => {
-    let finish: (() => void) | undefined
-    mocks.write.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve }))
+    let finish: () => void = () => { throw new Error("save did not start") }
+    const pending = new Promise<void>(resolve => { finish = resolve })
+    mocks.write.mockReturnValueOnce(pending)
     render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
     open()
     setDraft("old")
@@ -88,8 +89,8 @@ describe("B6U retained draft in the mounted form", () => {
     click("Configure page")
     setDraft("new generation")
     expect(prefix()).toBe("new generation")
-    finish?.()
-    await waitFor(() => expect(prefix()).toBe("new generation"))
+    await act(async () => { finish(); await pending })
+    expect(prefix()).toBe("new generation")
     click("Cancel")
     click("Configure page")
     expect(prefix()).toBe("new generation")
