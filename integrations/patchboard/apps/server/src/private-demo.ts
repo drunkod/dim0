@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { startBoardServer } from "./http-server.ts";
 import { auth } from "./private-auth/auth.ts";
 import { privateBoardRequest } from "./private-board-routes.ts";
+import { createJazzPageLifetimeRetirementStore } from "./page-lifetime-retirement.ts";
 import { handlePrivateCanvasStream } from "./private-canvas-stream.ts";
 import {qaHttpsCatalogProfile} from "./qa-https-catalog-profile.ts";
 import { privateAuthConfig } from "./private-auth/config.ts";
@@ -28,6 +29,9 @@ if (jazzDataPath === config.databasePath || jazzDataPath.includes("/patchboard-n
 const readStreams = new AbortController();
 setMaxListeners(0, readStreams.signal);
 // No verified Page grant/proxy authority is supplied at this entry today.
+// Source-only dependency wiring. Do not enable until lifetime birth, all
+// mutation authorities and isolated acceptance share the same Jazz store.
+const pageLifetimes = createJazzPageLifetimeRetirementStore({ enabled: false });
 const personalPageEntry = createPrivateDemoPersonalPageEntry({
   publicOrigin: config.origin,
   shutdown: readStreams.signal,
@@ -72,7 +76,7 @@ const server = await startBoardServer({
     handlePrivateCanvasStream(request, response, db, (subject) => server.jazz.createAccountFor(subject), readStreams.signal) ||
     handlePrivateAuth(request, response, db, (subject) => server.jazz.createAccountFor(subject),
       (received) => privateBoardRequest(received, db,
-        (subject) => server.jazz.createAccountFor(subject),activity),
+        (subject) => server.jazz.createAccountFor(subject),activity,undefined,pageLifetimes),
     ) || handlePrivateMcp(request, response, db, (subject) => server.jazz.createAccountFor(subject), readStreams.signal,activity);
   },
 });

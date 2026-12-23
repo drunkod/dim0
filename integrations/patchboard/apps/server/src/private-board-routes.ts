@@ -17,6 +17,7 @@ import {adoptCapturedBoard, adoptionDocumentsSchema,adoptionImageSchema,adoption
 import {reconcileBoardAdoptionTail,verifyAdoptedDocumentCapture} from "./board-adoption-reconcile.ts";
 import {isDirectFolderImageCapture,folderNestedAdoptionTailIds,isFolderDocumentCapture,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {deletePrivateBoard} from "./board-deletion.ts";
+import type {PageLifetimeRetirementStore} from "./page-lifetime-retirement.ts";
 import {jazzBillingRequest} from "./jazz-billing.ts";
 import {stripeTestSessionRequest} from "./stripe-test-sessions.ts";
 import {deletionReauthRequest} from "./account-adapters/account-deletion-reauth.ts";
@@ -130,6 +131,7 @@ export async function privateBoardRequest(
   jazzAccountFor: (subject: string) => Promise<string>,
   activity?:ExternalMcpActivityTracker,
   localCodeServices?:LocalCodeServices,
+  pageLifetimes?: PageLifetimeRetirementStore,
 ): Promise<Response> {
   const url = new URL(request.url);
   const pathname = url.pathname;
@@ -171,10 +173,10 @@ export async function privateBoardRequest(
     }
   }
   if (!session) return json({ error: "Sign in required" }, 401);
-  return runNativeAccountRequest(privateAuthDatabase(),session.user.id,request,lease=>authorizedPrivateBoardRequest(request,db,jazzAccountFor,session,url,pathname,lease,activity,localCodeServices),undefined,{trackRead:true});
+  return runNativeAccountRequest(privateAuthDatabase(),session.user.id,request,lease=>authorizedPrivateBoardRequest(request,db,jazzAccountFor,session,url,pathname,lease,activity,localCodeServices,pageLifetimes),undefined,{trackRead:true});
 }
 
-async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFor:(subject:string)=>Promise<string>,session:NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,url:URL,pathname:string,lease:AccountWorkLease|null,activity?:ExternalMcpActivityTracker,localCodeServices?:LocalCodeServices):Promise<Response>{
+async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFor:(subject:string)=>Promise<string>,session:NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,url:URL,pathname:string,lease:AccountWorkLease|null,activity?:ExternalMcpActivityTracker,localCodeServices?:LocalCodeServices,pageLifetimes?:PageLifetimeRetirementStore):Promise<Response>{
   if(pathname==="/patchboard-private/api/assistant-local-document-parser"){
     const subjectId=session.user.id,accountId=await jazzAccountFor(subjectId);
     return localDocumentParserRequest(request,{subjectId,accountId},async()=>{
@@ -563,7 +565,7 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
       if(request.method!=="POST")return json({error:"METHOD_NOT_ALLOWED"},405);
       if(request.headers.get("origin")!==url.origin)return json({error:"ORIGIN_MISMATCH"},403);
       const input=z.object({board_id:boardIdSchema,request_id:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)}).strict().parse(await safeJson(request));
-      const result=await deletePrivateBoard(db,{boardId:input.board_id,actorId:accountId,requestId:input.request_id});
+      const result=await deletePrivateBoard(db,{boardId:input.board_id,actorId:accountId,requestId:input.request_id},0,pageLifetimes);
       // Jazz deletion is the access cutoff. Revoke the separate SQL credentials
       // after commit, on EVERY exact replay as well, so lost responses and
       // transient draining cannot leave a successfully reported stale grant.
@@ -1240,14 +1242,14 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
       return json(await deleteCanvasEntity(db, {
         boardId: parsed.board_id, actorId: accountId, id: parsed.entity_id,
         expectedVersion: parsed.expected_version,...(parsed.incident_link?{incidentLink:parsed.incident_link}:{}),...(parsed.incident_links?{incidentLinks:parsed.incident_links}:{}),
-      }));
+      }, pageLifetimes));
     }
     if (pathname === "/patchboard-private/api/canvas/delete-sheet-subtree" && request.method === "POST") {
       const parsed = z.object({ board_id: boardIdSchema, ...deleteSheetSubtreeInput.shape }).strict()
         .parse(await safeJson(request, 32_768));
       return json(await deleteSheetSubtree(db, parsed.board_id, accountId, {
         root_id: parsed.root_id, entities: parsed.entities, request_id: parsed.request_id,
-      }));
+      }, pageLifetimes ? { pageLifetimes } : undefined));
     }
     return json({ error: "Not found" }, 404);
   } catch (error) {

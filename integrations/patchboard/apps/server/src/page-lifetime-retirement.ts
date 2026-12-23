@@ -1,4 +1,5 @@
 import type {Db} from "jazz-tools";
+import {app} from "@patchboard/jazz-schema";
 
 type CallerTx = Parameters<Parameters<Db["serializableTransaction"]>[0]>[0];
 export type PageLifetimeScope =
@@ -15,6 +16,26 @@ export type PageLifetimeRow = Readonly<{
 export interface PageLifetimeRetirementStore<Tx = CallerTx> {
   listActive(tx: Tx, scope: Readonly<PageLifetimeScope>): Promise<readonly PageLifetimeRow[]>;
   setInactive(tx: Tx, rowId: string): void;
+}
+
+/** Trusted runtime dependency. Disabled by default; all reads and staged
+ * changes use the caller's existing mutation transaction and canonical scope.
+ * This adapter neither provisions nor exposes a Page or lifetime. */
+export function createJazzPageLifetimeRetirementStore(
+  options?: Readonly<{ enabled: boolean }>,
+): PageLifetimeRetirementStore | undefined {
+  if (options?.enabled !== true) return undefined;
+  const store: PageLifetimeRetirementStore = {
+    listActive(tx, scope) {
+      const byBoard = { boardId: scope.boardId, active: true };
+      const where = scope.kind === "config" ? { ...byBoard, configEntityId: scope.configEntityId } : byBoard;
+      return tx.all(app.pageConfigLifetimes.where(where));
+    },
+    setInactive(tx, rowId) {
+      tx.update(app.pageConfigLifetimes, rowId, { active: false });
+    },
+  };
+  return Object.freeze(store);
 }
 
 export async function retirePageLifetimes<Tx>(
