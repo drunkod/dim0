@@ -2,6 +2,7 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { createServer } from "node:http";
+import { createBoardServerDisposal } from "./board-server-disposal.ts";
 import { handleBoardMcp } from "./mcp.ts";
 import { dim0EntryLocation } from "./dim0-entry-location.ts";
 import { acceptDeviceAccounts, createJazz, sqlite } from "jazz-tools/backend";
@@ -128,16 +129,14 @@ export async function startBoardServer(
     throw error;
   }
 
-  let closing = false;
+  const close = createBoardServerDisposal(
+    () => jazz.close(),
+    () => new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())),
+  );
   return {
     jazz,
     port: (server.address() as import("node:net").AddressInfo).port,
     dataPath,
-    async close() {
-      if (closing) return;
-      closing = true;
-      await jazz.close();
-      await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-    },
+    close,
   };
 }
