@@ -3,6 +3,7 @@ import { createCanvasStore, type NodeId } from "@canvas-harness/core"
 import { act, cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
 import { CommunityPageSurface } from "@/features/board/community-page/community-page-surface"
 import { bindCommunityPageProjection } from "@/features/board/community-page/projection"
 import type { JazzCanvasRecord } from "@/features/board/jazz/jazz-canvas-api"
@@ -58,7 +59,7 @@ vi.mock("../../shared-views", () => ({
 
 
 /** Publish confirmed changes through the real projection, not a rerender with new host props. */
-function publish(time: string, version: number, source = bound) {
+function publish(time: string, version: number, source = bound, tripTitle = "Start") {
   const row = (key: string, kind: "node" | "link", payload: JazzCanvasRecord["payload"]): JazzCanvasRecord => ({
     id: key, boardId, kind, version: key === trip ? version : 1, updatedBy: "editor",
     payload: { ...payload, id: key, graphUid: boardId },
@@ -68,7 +69,7 @@ function publish(time: string, version: number, source = bound) {
     properties: { privateNote: "not a page field" },
   })
   owner.publish({ board_id: boardId, role: "member", entities: [
-    note(applet, "applet", "Applet", source), note(trip, "text", "Start", time),
+    note(applet, "applet", "Applet", source), note(trip, "text", tripTitle, time),
     note(finish, "text", "Finish", "Park"), note(id(5), "text", "Unbound", "Not part of this page"),
     row(edge, "link", { type: "link", source: trip, target: finish }),
   ] }, "editor")
@@ -108,6 +109,33 @@ afterEach(() => {
 
 
 describe("community Page Applet host boundary", () => {
+  it("localizes the deferred Community card without changing generic Applet copy", () => {
+    fixture.mounted = false
+    const noFetch = vi.fn()
+    vi.stubGlobal("fetch", noFetch)
+    clearAccountLocale()
+    try {
+      const { rerender } = render(<AppletNodeView id={applet as NodeId} />)
+      expect(screen.getByText("Loading…")).toBeTruthy()
+      act(() => applyAccountLocale("ru-RU", 1, localeSessionEpoch()))
+      expect(screen.getByText("Загрузка…")).toBeTruthy()
+      expect(screen.queryByText("Loading…")).toBeNull()
+      expect(fixture.state).not.toHaveBeenCalled()
+      expect(fixture.interpret).not.toHaveBeenCalled()
+      expect(noFetch).not.toHaveBeenCalled()
+
+      fixture.source = '<Widget data={{ label: "ordinary" }}><div /></Widget>'
+      rerender(<AppletNodeView id={applet as NodeId} />)
+      expect(screen.getByText("Loading…")).toBeTruthy()
+      expect(screen.queryByText("Загрузка…")).toBeNull()
+      expect(noFetch).not.toHaveBeenCalled()
+    } finally {
+      cleanup()
+      clearAccountLocale()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it("uses the participant renderer in both hosts, reacts in place and never hydrates or executes JSX", () => {
     publish("10:00", 1)
     render(<Hosts />)
@@ -127,6 +155,22 @@ describe("community Page Applet host boundary", () => {
     expect(surfaces.every(area => !!area.querySelector('[data-community-page="unavailable"]'))).toBe(true)
     expect(fixture.state).not.toHaveBeenCalled()
     expect(fixture.interpret).not.toHaveBeenCalled()
+  })
+
+  it("keeps a maximum-length unbroken record title wrappable in every shared presentation", () => {
+    const title = "A".repeat(240)
+    publish("10:00", 3, bound, title)
+    // The card is narrow; jsdom checks text and wrap policy, not physical geometry.
+    render(<div style={{ width: 240 }}><Hosts /></div>)
+    for (const name of ["card", "inspect", "page"]) {
+      const area = screen.getByTestId(name)
+      const heading = within(area).getByRole("heading", { name: title, level: 2 })
+      expect(heading.textContent).toBe(title)
+      expect(heading.classList.contains("break-words")).toBe(true)
+      const row = heading.closest("li")
+      expect(row?.dataset.entityId).toBe(trip)
+      expect(row?.dataset.entityVersion).toBe("3")
+    }
   })
 
   it("never substitutes a different canonical Applet and still defers off-screen previews", () => {
