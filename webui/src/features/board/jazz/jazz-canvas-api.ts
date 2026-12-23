@@ -309,6 +309,113 @@ export function searchJazzCanvasNotes(boardId: string, query: string, offset?: n
 }
 
 
+/** A server-confirmed, currently scoped Board first-create capability.
+ * It must come from the ordinary authenticated Board owner/dispatcher, never
+ * from local storage, a feature flag, a Page projection, or a guessed URL.
+ * This value is an admission precondition, not an authorization credential.
+ */
+export type JazzBoardPageFirstCreateCapability = Readonly<{
+  enabled: true
+  boardId: string
+  accountId: string
+}>
+
+export type JazzBoardPageFirstCreateCommand = Readonly<{
+  layer_id: string | null
+  markdown: string
+  request_id: string
+}>
+
+export type JazzBoardPageFirstCreateReceipt = Readonly<{
+  kind: "historical_commit"
+  receiptId: string
+  pageId: string
+  bornLifetimeId: string
+  replayed: boolean
+}>
+
+export type JazzBoardPageFirstCreateResult =
+  | { kind: "committed"; receipt: JazzBoardPageFirstCreateReceipt }
+  | { kind: "outcome_unknown"; readBeforeRetry: true }
+  | { kind: "conflict" | "invalid" | "unavailable" }
+
+const boardPageFirstCreateId = /^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i
+const boardPageFirstCreateUuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
+const boardPageFirstCreateRequestId = /^[A-Za-z0-9_-]{1,128}$/
+const boardPageFirstCreatePath = "/community-page/first-create"
+
+function boardPageFirstCreateReceipt(value: unknown): JazzBoardPageFirstCreateReceipt | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null
+  const result = value as Record<string, unknown>
+  if (result.kind !== "historical_commit" ||
+      typeof result.receiptId !== "string" || !result.receiptId ||
+      typeof result.pageId !== "string" || !boardPageFirstCreateId.test(result.pageId) ||
+      typeof result.bornLifetimeId !== "string" || !boardPageFirstCreateUuid.test(result.bornLifetimeId) ||
+      typeof result.replayed !== "boolean") return null
+  return {
+    kind: "historical_commit",
+    receiptId: result.receiptId,
+    pageId: result.pageId,
+    bornLifetimeId: result.bornLifetimeId,
+    replayed: result.replayed,
+  }
+}
+
+/** Opt-in Board first-create wire helper; no route discovery or activation.
+ * A caller must first obtain capability from the ordinary authenticated Board
+ * service, then recheck its live account/Board/layer scope before invoking.
+ * A dispatched request is NEVER followed by a legacy note write or an
+ * automatic retry, including network rejection or an unrecognised response.
+ */
+export async function createJazzBoardPageFirst(
+  boardId: string,
+  input: JazzBoardPageFirstCreateCommand,
+  expectedAccountId: string,
+  capability: JazzBoardPageFirstCreateCapability | null | undefined,
+): Promise<JazzBoardPageFirstCreateResult> {
+  if (!capability || capability.enabled !== true ||
+      capability.boardId !== boardId || capability.accountId !== expectedAccountId)
+    return { kind: "unavailable" }
+
+  if (!boardPageFirstCreateUuid.test(boardId) ||
+      !boardPageFirstCreateUuid.test(expectedAccountId) ||
+      (input.layer_id !== null && !boardPageFirstCreateId.test(input.layer_id)) ||
+      typeof input.markdown !== "string" || input.markdown.length > 16_000 ||
+      !boardPageFirstCreateRequestId.test(input.request_id))
+    return { kind: "invalid" }
+
+  // This is the existing same-origin cookie + X-Expected-Account-Id transport.
+  // jsonRequest throws on non-2xx; preserve its typed errors for the caller.
+  const response: unknown = await jsonRequest<unknown>(
+    "first Page create", boardPageFirstCreatePath,
+    { method: "POST", data: {
+      board_id: boardId, layer_id: input.layer_id,
+      markdown: input.markdown, request_id: input.request_id,
+    } },
+    expectedAccountId,
+  ).catch((error: unknown) => {
+    if (error instanceof JazzCanvasApiError) {
+      switch (error.status) {
+        case 400: return { kind: "invalid" as const }
+        case 409: return { kind: "conflict" as const }
+        case 404: return { kind: "unavailable" as const }
+      }
+    }
+    // A transport failure, 503, or malformed error response cannot prove
+    // absence. Keep the original request_id for an explicit later check.
+    return { kind: "outcome_unknown" as const, readBeforeRetry: true as const }
+  })
+  if (typeof response === "object" && response !== null && "kind" in response) {
+    const result = response as { kind?: unknown }
+    if (result.kind === "invalid" || result.kind === "conflict" ||
+        result.kind === "unavailable" || result.kind === "outcome_unknown")
+      return response as JazzBoardPageFirstCreateResult
+  }
+  const receipt = boardPageFirstCreateReceipt(response)
+  return receipt ? { kind: "committed", receipt } :
+    { kind: "outcome_unknown", readBeforeRetry: true }
+}
+
 /** Create a typed ordinary note using the same semantic operation as OAuth MCP. */
 export function writeJazzNote(boardId: string, input: {
   id: string; title: string; markdown: string; x: number; y: number;
