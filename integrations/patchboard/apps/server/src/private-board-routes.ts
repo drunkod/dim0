@@ -1,5 +1,5 @@
 import type {ExternalMcpActivityTracker} from "./external-mcp-activity.ts";
-import {runNativeAccountRequest} from "./account-adapters/account-native-work.ts";
+import {isNativeAccountWorkActive,runNativeAccountRequest} from "./account-adapters/account-native-work.ts";
 import type {AccountWorkLease} from "./account-adapters/account-deletion-fence.ts";
 import {bindNativePatchLease,bindNativeScheduleSupplementLease} from "./account-adapters/account-native-patch-recovery.ts";
 import {parseScheduleSupplementCommand} from "./community-view/schedule-supplement-command.ts";
@@ -18,6 +18,7 @@ import {reconcileBoardAdoptionTail,verifyAdoptedDocumentCapture} from "./board-a
 import {isDirectFolderImageCapture,folderNestedAdoptionTailIds,isFolderDocumentCapture,hasSheetSubpageCapture,sheetSubpageAdoptionTailIds,hasLinkedAdoptionCapture,linkedAdoptionWithFrozenImagesTailIds} from "@patchboard/jazz-schema/canvas-adoption-nested-tail";
 import {deletePrivateBoard} from "./board-deletion.ts";
 import type {PageLifetimeRetirementStore} from "./page-lifetime-retirement.ts";
+import {BOARD_PAGE_FIRST_CREATE_PATH,BoardPageFirstCreateAdmissionEnded,type BoardPageFirstCreateEntry} from "./community-view/personal-page-board-first-create-entry.ts";
 import {jazzBillingRequest} from "./jazz-billing.ts";
 import {stripeTestSessionRequest} from "./stripe-test-sessions.ts";
 import {deletionReauthRequest} from "./account-adapters/account-deletion-reauth.ts";
@@ -132,6 +133,7 @@ export async function privateBoardRequest(
   activity?:ExternalMcpActivityTracker,
   localCodeServices?:LocalCodeServices,
   pageLifetimes?: PageLifetimeRetirementStore,
+  pageFirstCreate?: BoardPageFirstCreateEntry,
 ): Promise<Response> {
   const url = new URL(request.url);
   const pathname = url.pathname;
@@ -173,10 +175,10 @@ export async function privateBoardRequest(
     }
   }
   if (!session) return json({ error: "Sign in required" }, 401);
-  return runNativeAccountRequest(privateAuthDatabase(),session.user.id,request,lease=>authorizedPrivateBoardRequest(request,db,jazzAccountFor,session,url,pathname,lease,activity,localCodeServices,pageLifetimes),undefined,{trackRead:true});
+  return runNativeAccountRequest(privateAuthDatabase(),session.user.id,request,lease=>authorizedPrivateBoardRequest(request,db,jazzAccountFor,session,url,pathname,lease,activity,localCodeServices,pageLifetimes,pageFirstCreate),undefined,{trackRead:true});
 }
 
-async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFor:(subject:string)=>Promise<string>,session:NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,url:URL,pathname:string,lease:AccountWorkLease|null,activity?:ExternalMcpActivityTracker,localCodeServices?:LocalCodeServices,pageLifetimes?:PageLifetimeRetirementStore):Promise<Response>{
+async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFor:(subject:string)=>Promise<string>,session:NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>,url:URL,pathname:string,lease:AccountWorkLease|null,activity?:ExternalMcpActivityTracker,localCodeServices?:LocalCodeServices,pageLifetimes?:PageLifetimeRetirementStore,pageFirstCreate?:BoardPageFirstCreateEntry):Promise<Response>{
   if(pathname==="/patchboard-private/api/assistant-local-document-parser"){
     const subjectId=session.user.id,accountId=await jazzAccountFor(subjectId);
     return localDocumentParserRequest(request,{subjectId,accountId},async()=>{
@@ -318,6 +320,18 @@ async function authorizedPrivateBoardRequest(request:Request,db:Db,jazzAccountFo
   if(expectedAccount!==null&&expectedAccount!==accountId)return json({error:"ACCOUNT_CHANGED"},403);
 
   try {
+    if (pageFirstCreate && pathname === BOARD_PAGE_FIRST_CREATE_PATH) {
+      // Stock launch supplies no capability. An enabled operator composition
+      // must use the existing authenticated native account-work lease.
+      const subjectId = session.user.id;
+      if (!lease || lease.subjectId !== subjectId || !isNativeAccountWorkActive(lease.id))
+        return json({error:"PAGE_UNAVAILABLE"},404);
+      const beforeWriteSubmit = () => {
+        if (!isNativeAccountWorkActive(lease.id) || deletionFenced(privateAuthDatabase(),subjectId))
+          throw new BoardPageFirstCreateAdmissionEnded();
+      };
+      return await pageFirstCreate(request,{accountId,beforeWriteSubmit});
+    }
     if(activity&&pathname==="/patchboard-private/api/agent-activity"){
       if(request.method!=="GET")return json({error:"METHOD_NOT_ALLOWED"},405);
       const origin=request.headers.get("origin");
