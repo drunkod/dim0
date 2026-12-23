@@ -49,12 +49,12 @@ describe("typed Board Page first-create client (not mounted)", () => {
   })
 
   it("sends one exact POST with the existing account-bound cookie transport", async () => {
-    const fetch = vi.fn(async () => Response.json(receipt, {status:201}))
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json(receipt, {status:201}))
     vi.stubGlobal("fetch", fetch)
     expect(await createJazzBoardPageFirst(boardId,input,accountId,capability))
       .toEqual({kind:"committed",receipt})
     expect(fetch).toHaveBeenCalledTimes(1)
-    const [url, options] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    const [url, options] = fetch.mock.calls[0]
     expect(url).toBe("/patchboard-private/api/canvas/community-page/first-create")
     expect(options.method).toBe("POST")
     expect(options.credentials).toBe("include")
