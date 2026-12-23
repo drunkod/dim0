@@ -30,6 +30,27 @@ function consumeFixture(events, mixed) {
   assert.equal(summary.validated, true)
   assert.equal(summary.projections, 1, 'one confirmed displayed A projection required')
   assert.equal(verifyMixedProjectionTrace(mixed), true)
+  const applies = events.filter(event => event.kind === 'apply')
+  assert.equal(applies.length, 1, 'one observed apply required')
+  const apply = applies[0]
+  const starts = events.filter(event => event.kind === 'start' && event.id === apply.id)
+  assert.equal(starts.length, 1, 'matching observed request required')
+  const pages = mixed.filter(event => event.kind === 'surface' && event.id === 'a_page')
+  assert.equal(pages.length, 1, 'one A Page surface required')
+  const page = pages[0]
+  assert.equal(page.actor, 'a')
+  assert.deepEqual(page.durableBinding, starts[0].binding, 'surface/request durable binding mismatch')
+  assert.deepEqual(page.durableBinding, apply.binding, 'surface/apply durable binding mismatch')
+  const reads = mixed.filter(event => ['read-start', 'read-end'].includes(event.kind) && event.surfaceId === page.id)
+  assert.deepEqual(reads.map(({ kind, id }) => ({ kind, id })), [
+    { kind: 'read-start', id: apply.id }, { kind: 'read-end', id: apply.id },
+  ], 'mixed read/request ID mismatch')
+  const changes = mixed.filter(event => event.kind === 'personal-change' && event.actor === page.actor &&
+    event.scopeId === page.scopeId && event.bindingKey === page.bindingKey)
+  assert.equal(changes.length, 1, 'one linked A personal change required')
+  assert.equal(changes[0].requestId, apply.id, 'personal change/request ID mismatch')
+  assert.equal(changes[0].version, apply.version, 'personal change/apply version mismatch')
+  assert.equal(changes[0].fingerprint, apply.projectionFingerprint, 'personal change/apply fingerprint mismatch')
 }
 
 const validEvents = [
@@ -40,7 +61,10 @@ const validEvents = [
   { kind: 'commit', id: 'a_request' },
   { kind: 'apply', id: 'a_request', generation, binding, version: 2, projectionFingerprint: fingerprint },
 ]
-const validMixed = [ ...sharedBaseline, aPersonal, observed('a_page', projected),
+const validMixed = [ ...sharedBaseline.map(event => event.id === 'a_page' ? { ...event, durableBinding: binding } : event),
+  { kind: 'read-start', surfaceId: 'a_page', id: 'a_request' },
+  { kind: 'read-end', surfaceId: 'a_page', id: 'a_request' },
+  { ...aPersonal, requestId: 'a_request' }, observed('a_page', projected),
   observed('b_page'), observed('board'), observed('applet'), { kind: 'barrier' } ]
 
 test('synthetic consumer links A request and projection with shared Board, Applet and B contract', () => {
@@ -58,3 +82,12 @@ test('synthetic consumer rejects private projection leaking into B or Applet', (
 test('synthetic consumer requires shared Board observation at convergence', () => {
   assert.throws(() => consumeFixture(validEvents, validMixed.filter(e => e.surfaceId !== 'board')), /surface absent/)
 })
+test('synthetic consumer rejects apply version different from mixed A personal change', () => {
+  const events = validEvents.map(event => event.kind === 'apply' ? { ...event, version: 3 } : event)
+  assert.throws(() => consumeFixture(events, validMixed), /personal change\/apply version mismatch/)
+})
+test('synthetic consumer rejects apply fingerprint different from mixed A personal change', () => {
+  const events = validEvents.map(event => event.kind === 'apply' ? { ...event, projectionFingerprint: '11111111111111111111111111111111' } : event)
+  assert.throws(() => consumeFixture(events, validMixed), /personal change\/apply fingerprint mismatch/)
+})
+
