@@ -7,6 +7,7 @@ const fixture = vi.hoisted(() => ({ pathname: "/boards/A", enabled: true }))
 vi.mock("../community-page/feature", () => ({ get communityPageEnabled() { return fixture.enabled } }))
 vi.mock("@tanstack/react-router", () => ({
   useSearch: () => ({}), useNavigate: () => vi.fn(),
+  useRouter: () => ({ history: { location: { pathname: fixture.pathname, search: "" }, subscribe: () => () => {} } }),
   useRouterState: ({ select }: { select: (state: { location: typeof fixture }) => string }) => select({ location: fixture }),
 }))
 vi.mock("../harness/canvas", () => ({

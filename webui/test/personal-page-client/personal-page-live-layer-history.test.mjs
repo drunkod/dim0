@@ -26,18 +26,24 @@ const rootNote = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const folder = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 const folderNote = "cccccccccccccccccccccccccccccccc"
 
-function fixture(t) {
+function fixture(t, withStockHistory = false) {
   const prior = Object.getOwnPropertyDescriptor(globalThis, "document")
   const doc = Object.assign(new EventTarget(), { visibilityState: "visible" })
   Object.defineProperty(globalThis, "document", { configurable: true, value: doc })
   t.after(() => prior ? Object.defineProperty(globalThis, "document", prior) : Reflect.deleteProperty(globalThis, "document"))
   const win = Object.assign(new EventTarget(), { location: { pathname: "/boards/" + boardId, search: "" } })
+  const stockListeners = new Set()
+  const stockHistory = {
+    location: { ...win.location },
+    subscribe(listener) { stockListeners.add(listener); return () => stockListeners.delete(listener) },
+  }
   let state = { boardId, rootId: null, boardRole: "viewer", boardVisibility: "private", viewMode: "board" }
   let confirmed = { boardId, rootId: null, accountId, publicRead: false, nativeRole: "viewer", note: rootNote }
   const sessionRevision = {}
   const listeners = new Set()
   const subscribe = listener => { listeners.add(listener); return () => listeners.delete(listener) }
   const setState = partial => { state = { ...state, ...partial }; for (const listener of [...listeners]) listener() }
+  let observeExternal
   const reads = []
   const calls = []
   const closes = []
@@ -60,7 +66,10 @@ function fixture(t) {
   })
 
   const deps = {
-    useMemo: fn => fn(), useSyncExternalStore: (_subscribe, current) => current(),
+    useMemo: fn => fn(), useSyncExternalStore: (subscribe, current) => {
+      observeExternal?.(subscribe, current)
+      return current()
+    },
     readAuthoring: snapshot => ({ current: { id: snapshot.note } }), projectCommunityPage: () => ({ template: "schedule" }),
     temporaryPersonalPageBootstrap,
     readPersonalPageJazzAccount: async () => { calls.push("identity"); return { accountId } },
@@ -76,12 +85,32 @@ function fixture(t) {
     reads, calls,
     select(viewMode) { selectStock(undefined, selected => setState({ viewMode: selected }), { id: viewMode }) },
     history(search) { win.location.search = search; win.dispatchEvent(new Event("popstate")) },
+    stockHistory(action, search, flushQueued = false) {
+      // TanStack queues the physical flush before notifying logical listeners.
+      stockHistory.location = { ...stockHistory.location, search }
+      if (flushQueued) queueMicrotask(() => { win.location.search = stockHistory.location.search })
+      for (const listener of [...stockListeners]) listener({ location: stockHistory.location, action: { type: action } })
+    },
+    watchSelection() {
+      const observed = []
+      observeExternal = (subscribe, current) => {
+        observed.push(current())
+        closes.push(subscribe(() => {
+          const next = current()
+          if (next !== observed.at(-1)) observed.push(next)
+        }))
+      }
+      try { useRealHook(true, {}, true, withStockHistory ? stockHistory : undefined) }
+      finally { observeExternal = undefined }
+      return observed
+    },
+    flushAddressBar() { win.location.search = stockHistory.location.search },
     applyFolder() {
       confirmed = { ...confirmed, rootId: folder, note: folderNote }
       setState({ rootId: folder, viewMode: "board" })
     },
     mount() {
-      const source = useRealHook(true, {})
+      const source = useRealHook(true, {}, true, withStockHistory ? stockHistory : undefined)
       if (!source) return null
       const scope = { accountId, boardId, rootId: state.rootId }
       const resource = visiblePersonalPageResource(personalPageResource(source, scope, source.authorityRevision))
@@ -131,4 +160,68 @@ test("same-Board history changes layer before BoardScreen store sync; only confi
   assert.equal(current.getSnapshot()?.personal?.rules.hideOptionalDescription, true)
   f.history("?root_id=" + folder + "&root_id=" + folder)
   assert.equal(current.getSnapshot(), null)
+})
+
+
+test("stock PUSH retires a held old-layer Read before address-bar flush or store synchronization", async t => {
+  const f = fixture(t, true)
+  f.select("page")
+  const old = f.mount()
+  await flush()
+  assert.equal(f.reads.length, 1)
+  f.stockHistory("PUSH", "?root_id=" + folder)
+  assert.equal(f.reads[0].signal.aborted, true, "logical PUSH must fence the old root synchronously")
+  f.reads[0].finish()
+  await flush()
+  assert.equal(old.getSnapshot(), null)
+  assert.equal(f.mount(), null)
+  f.applyFolder()
+  f.select("page")
+  assert.equal(f.mount(), null, "must not dispatch while browser URL still addresses the old layer")
+  assert.equal(f.reads.length, 1)
+  f.flushAddressBar()
+  const current = f.mount()
+  await flush()
+  assert.equal(f.reads.length, 2)
+  assert.equal(f.reads[1].layer, folder)
+  f.reads[1].finish()
+  await flush()
+  assert.equal(current.getSnapshot()?.personal?.rules.hideOptionalDescription, true)
+})
+
+
+test("stock REPLACE clears already displayed old-layer personalization without popstate", async t => {
+  const f = fixture(t, true)
+  f.select("page")
+  const old = f.mount()
+  await flush()
+  f.reads[0].finish()
+  await flush()
+  assert.equal(old.getSnapshot()?.personal?.rules.hideOptionalDescription, true)
+  f.stockHistory("REPLACE", "?root_id=" + folder)
+  assert.equal(old.getSnapshot(), null, "logical REPLACE must clear the old projection synchronously")
+  assert.equal(f.mount(), null)
+  assert.equal(f.reads.length, 1)
+})
+
+
+test("stock target confirmed before quiet physical flush becomes observable without another event", async t => {
+  const f = fixture(t, true)
+  f.select("page")
+  const old = f.mount()
+  const selection = f.watchSelection()
+  await flush()
+  assert.equal(selection.at(-1)?.rootId, null)
+  assert.equal(f.reads.length, 1)
+  f.stockHistory("PUSH", "?root_id=" + folder, true)
+  assert.equal(f.reads[0].signal.aborted, true)
+  f.applyFolder()
+  f.select("page")
+  assert.equal(selection.at(-1), null, "must remain closed while the URL still points to the old layer")
+  assert.equal(f.reads.length, 1, "the route recheck is not a request")
+  f.reads[0].finish()
+  await flush()
+  assert.equal(old.getSnapshot(), null)
+  assert.equal(selection.at(-1)?.rootId, folder, "quiet address-bar flush must be noticed without a later store event")
+  assert.equal(f.reads.length, 1, "observation alone does not reopen a request")
 })

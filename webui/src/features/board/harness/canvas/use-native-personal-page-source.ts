@@ -27,9 +27,15 @@ function scheduleNote(snapshot: ConfirmedBoardProjection) {
   return result
 }
 
-/** Compare the live router location before BoardScreen mirrors a history change into its store. */
-function isCurrentNativePageRoute(boardId: string, rootId: string | null) {
-  const { pathname, search } = window.location
+type RouteLocation = Readonly<{ pathname: string; search: string }>
+export type NativePersonalPageHistory = Readonly<{
+  location: RouteLocation
+  subscribe(listener: () => void): () => void
+}>
+
+
+/** Compare a real route before BoardScreen mirrors navigation into its store. */
+function matchesNativePageRoute({ pathname, search }: RouteLocation, boardId: string, rootId: string | null) {
   if (!isBoardCanvasPath(pathname, boardId)) return false
   const roots = new URLSearchParams(search).getAll("root_id")
   if (roots.length === 0) return rootId === null
@@ -42,7 +48,9 @@ function isCurrentNativePageRoute(boardId: string, rootId: string | null) {
 
 
 /** First-party owner for the isolated opt-in native Page, not a new Board or Applet task. */
-export function useNativePersonalPageSource(enabled: boolean, store: CanvasStore, trackWatermark = enabled) {
+export function useNativePersonalPageSource(
+  enabled: boolean, store: CanvasStore, trackWatermark = enabled, history?: NativePersonalPageHistory,
+) {
   const browserEnabled = enabled && typeof window !== "undefined" && typeof document !== "undefined"
   const browserTracking = (trackWatermark || enabled) && typeof window !== "undefined" && typeof document !== "undefined"
   const versionWatermark = useMemo(createNativePersonalPageVersionWatermark, [store])
@@ -67,7 +75,11 @@ export function useNativePersonalPageSource(enabled: boolean, store: CanvasStore
         const roleAllowsPage = boardRole === "member" || boardRole === "viewer"
         const sessionRevision = readJazzPageSessionRevision()
         const snapshot = readConfirmedBoardProjection(store)
-        if (!boardId || viewMode !== "page" || !isCurrentNativePageRoute(boardId, rootId) ||
+        // TanStack commits PUSH/REPLACE to its logical history before flushing
+        // the address bar. Do not retain an old lease or start a new one in that gap.
+        if (!boardId || viewMode !== "page" ||
+            (history && !matchesNativePageRoute(history.location, boardId, rootId)) ||
+            !matchesNativePageRoute(window.location, boardId, rootId) ||
             boardVisibility !== "private" || !roleAllowsPage || !sessionRevision || !snapshot ||
             snapshot.boardId !== boardId || snapshot.rootId !== rootId || snapshot.publicRead || !snapshot.accountId ||
             (snapshot.nativeRole !== "member" && snapshot.nativeRole !== "viewer")) {
@@ -85,17 +97,34 @@ export function useNativePersonalPageSource(enabled: boolean, store: CanvasStore
         const stopScope = useBoardAppStore.subscribe(notify)
         const stopBoard = subscribeConfirmedBoardProjection(store, notify)
         const stopAuth = subscribeJazzPageSession(notify)
+        let active = true
+        let recheckQueued = false
+        const stopHistory = history?.subscribe(() => {
+          notify()
+          if (!active || recheckQueued || !history ||
+              (history.location.pathname === window.location.pathname &&
+              history.location.search === window.location.search)) return
+          // TanStack schedules its native URL flush before this notification
+          // and suppresses notifications during the flush. Recheck once after it.
+          recheckQueued = true
+          queueMicrotask(() => {
+            recheckQueued = false
+            if (active) notify()
+          })
+        })
         window.addEventListener("popstate", notify)
         observeRoute()
         return () => {
+          active = false
           stopScope()
           stopBoard()
           stopAuth()
+          stopHistory?.()
           window.removeEventListener("popstate", notify)
         }
       },
     }
-  }, [browserTracking, store, versionWatermark])
+  }, [browserTracking, history, store, versionWatermark])
   const selection = useSyncExternalStore(port?.subscribe ?? noSubscription, port?.getSelection ?? noScope, noScope)
   return useMemo(() => port ? createNativePersonalPageOwner({
     enabled: browserEnabled,

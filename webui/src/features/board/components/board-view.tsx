@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { useNavigate, useSearch, useRouterState } from "@tanstack/react-router"
+import { useNavigate, useRouter, useSearch, useRouterState } from "@tanstack/react-router"
 import { boardChatThreadFromPath } from "@/features/agent/jazz/jazz-board-chat-route"
 import { seedTranscriptsFromServer } from "@/features/agent/local/seed-transcripts"
 import { useLocalMessagesStore } from "@/features/agent/store/local-messages-store"
@@ -21,6 +21,7 @@ import { CopilotSheet } from "./flow/copilot-sheet"
  */
 export const BoardView: React.FC = () => {
   const navigate = useNavigate()
+  const { history } = useRouter()
   const boardId = useBoardAppStore((s) => s.boardId)
   const boardRole = useBoardAppStore((s) => s.boardRole)
   const chatSheetOpen = useBoardAppStore((s) => s.chatSheetOpen)
@@ -72,7 +73,8 @@ export const BoardView: React.FC = () => {
     <div className="absolute inset-0 h-full w-full overflow-hidden">
       <div data-fit-scope="" className="relative h-full w-full bg-background">
         <div className="absolute inset-0" inert={fullChat||undefined} aria-hidden={fullChat||undefined}>
-          <HarnessCanvas onCanvasRoute={onCanvasRoute} nativePersonalPageOwner={onCanvasRoute && !fullChat} />
+          <HarnessCanvas onCanvasRoute={onCanvasRoute} nativePersonalPageOwner={onCanvasRoute && !fullChat}
+            nativePersonalPageHistory={history} />
         </div>
         {!showingPage && jazzMode && boardRole && !presentationMode && boardId && <JazzBoardAssistant key={boardId} boardId={boardId} />}
         {!jazzMode && !chatSheetOpen && !presentationMode && boardId && (
