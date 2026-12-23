@@ -1,0 +1,92 @@
+diff --git a/webui/src/features/board/community-page/community-page-surface-coordinated.test.tsx b/webui/src/features/board/community-page/community-page-surface-coordinated.test.tsx
+index 2b4a42e6e48c504929acede09d3510e0f7f3f7af..eeb324df10e8503d5f1dc3f6c19e82aecd1dfa53 100644
+--- a/webui/src/features/board/community-page/community-page-surface-coordinated.test.tsx
++++ b/webui/src/features/board/community-page/community-page-surface-coordinated.test.tsx
+@@ -179,3 +179,25 @@ it("aborts A's pending read on navigation and keeps a remounted A and independen
+   expectRead("shared", true)
+   expect(b.reads).toHaveLength(1)
+ })
++
++
++it("updates the shared Schedule while A's ordinary private Read is unavailable", async () => {
++  const { a, b, aBoard, bBoard, show } = fixture()
++  render(show())
++  await act(async () => { await Promise.resolve() })
++  await a.settle(9, true)
++  expectRead("page-a", false)
++
++  await a.poll()
++  const unavailable = a.reads.at(-1)!
++  await act(async () => unavailable.complete(null))
++  expectRead("page-a", true)
++  const timer = [...a.polls][0]
++  expect(a.polls.size).toBe(1)
++
++  act(() => { aBoard.publish(2, laterTime); bBoard.publish(2, laterTime) })
++  for (const name of ["page-a", "page-b", "applet", "shared"]) expectRead(name, true, laterTime, 2)
++  expect(a.reads).toHaveLength(2)
++  expect(b.reads).toHaveLength(1)
++  expect([...a.polls]).toEqual([timer])
++})
+diff --git a/webui/src/features/board/jazz/use-jazz-canvas-sync.test.tsx b/webui/src/features/board/jazz/use-jazz-canvas-sync.test.tsx
+index b43221652edf58a59825cbe25a0030b664874863..080bc47238fc22cdefcf126c889c88dfe17d2832 100644
+--- a/webui/src/features/board/jazz/use-jazz-canvas-sync.test.tsx
++++ b/webui/src/features/board/jazz/use-jazz-canvas-sync.test.tsx
+@@ -12,6 +12,7 @@ import { useJazzCanvasSync } from "./use-jazz-canvas-sync"
+ import { isGenerationActive } from "../harness/canvas/generation-barrier"
+ import { JazzCanvasApiError, JazzCanvasReadNetworkError, type JazzCanvasRecord, type JazzCanvasSnapshot } from "./jazz-canvas-api"
+ import { currentJazzIdentity } from "./jazz-auth-client"
++import { offlineIdentityKey } from "./jazz-offline-identity"
+ import { getLocalStores, createLocalStores } from "@/features/local-stores"
+ import { loadJazzCanvas, patchJazzCanvasMarkdown, formatJazzCanvasEntity, updateJazzCanvasEntity, subscribeJazzCanvas, createJazzCanvasEntity, deleteJazzCanvasEntity } from "./jazz-canvas-api"
+ 
+@@ -193,6 +194,49 @@ describe("useJazzCanvasSync", () => {
+   })
+ 
+ 
++  it("retires the confirmed account-A Page projection before hydrating the same Board for account B", async () => {
++    vi.stubEnv("VITE_DIM0_COMMUNITY_PAGE", "1")
++    const previous = window.localStorage.getItem(offlineIdentityKey)
++    const accountB = { accountId: "account-b", id: "subject-b", name: "Account B" }
++    try {
++      mount()
++      await waitForReady()
++      expect(readCommunityPageProjection(store)?.accountId).toBe(ACCOUNT_ID)
++
++      let finishA!: (value: JazzCanvasSnapshot) => void
++      vi.mocked(loadJazzCanvas).mockImplementationOnce(() => new Promise(resolve => { finishA = resolve }))
++      const signalA = vi.mocked(subscribeJazzCanvas).mock.calls[0][1]
++      await act(async () => { signalA(snapshot()) })
++
++      // A sibling tab changed the offline partition hint. It invalidates A;
++      // this event alone does not grant B a confirmed online projection.
++      const next = JSON.stringify({ accountId: accountB.accountId, subjectId: accountB.id })
++      await act(async () => {
++        window.localStorage.setItem(offlineIdentityKey, next)
++        window.dispatchEvent(new StorageEvent("storage", { key: offlineIdentityKey, newValue: next }))
++      })
++      expect(readCommunityPageProjection(store)).toBeNull()
++      await act(async () => { finishA(snapshot(record(4, "late A"), "viewer")) })
++      expect(readCommunityPageProjection(store)).toBeNull()
++
++      // The supported recovery supplies a fresh online identity and a freshly
++      // confirmed read; the Board ID and original Note ID deliberately match.
++      await act(async () => root.render(null))
++      vi.mocked(currentJazzIdentity).mockResolvedValue(accountB)
++      vi.mocked(loadJazzCanvas).mockResolvedValue(snapshot(record(5, "confirmed B"), "viewer"))
++      mount()
++      await vi.waitFor(() => expect(readCommunityPageProjection(store)).toMatchObject({
++        accountId: accountB.accountId, boardId: BOARD_ID, records: [{ id: NOTE_ID, version: 5 }],
++      }))
++      expect(loadJazzCanvas).toHaveBeenLastCalledWith(BOARD_ID, accountB.accountId)
++    } finally {
++      if (previous === null) window.localStorage.removeItem(offlineIdentityKey)
++      else window.localStorage.setItem(offlineIdentityKey, previous)
++      vi.unstubAllEnvs()
++    }
++  })
++
++
+   it("publishes the canonical deletion through a 409 and reconnect without discarding the editor draft", async () => {
+     vi.stubEnv("VITE_DIM0_COMMUNITY_PAGE", "1")
+     const id = (n: number) => n.toString(16).padStart(32, "0")
