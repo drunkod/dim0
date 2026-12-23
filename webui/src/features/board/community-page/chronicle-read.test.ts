@@ -1,4 +1,5 @@
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
+import { createElement, useEffect } from "react"
+import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 import type { ConfirmedBoardProjection } from "../view-data/confirmed-board"
 import { chronicleReadLoading, useChronicleRead } from "./chronicle-read"
@@ -142,6 +143,49 @@ it("does not render loading for a cold offline scope until its first request sta
     const empty = { ...dto, rows: [] }
     await act(async () => { finish(reply(empty)) })
     expect(h.result.current).toEqual(empty)
+  } finally {
+    network.mockRestore()
+  }
+})
+
+// QA UNRUN: same-key React replacement/true teardown regression for the Chronicle loading candidate.
+it("keeps a pending Chronicle request for a same-commit keyed replacement and aborts on final unmount", async () => {
+  const network = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(true)
+  const pending = new Promise<Response>(() => {})
+  const fetcher = vi.fn((_target: string, _init: RequestInit) => pending)
+  vi.stubGlobal("fetch", fetcher)
+  const snapshot = base()
+  const lifecycle: string[] = []
+  function Child({ label }: { label: string }) {
+    const current = useChronicleRead(snapshot, view)
+    useEffect(() => {
+      lifecycle.push("mount:" + label)
+      return () => { lifecycle.push("unmount:" + label) }
+    }, [label])
+    return createElement("span", { "data-testid": "chronicle-status" },
+      label + ":" + (current === chronicleReadLoading ? "loading" : "not loading"))
+  }
+
+  try {
+    const h = render(createElement(Child, { key: "first", label: "first" }), { reactStrictMode: false })
+    expect(h.getByTestId("chronicle-status").textContent).toBe("first:loading")
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    const signal = fetcher.mock.calls[0][1].signal
+    expect(signal?.aborted).toBe(false)
+
+    // The old and replacement children are never mounted concurrently.
+    h.rerender(createElement(Child, { key: "replacement", label: "replacement" }))
+    await act(async () => { await Promise.resolve() })
+    expect(lifecycle).toEqual(["mount:first", "unmount:first", "mount:replacement"])
+    expect(h.getByTestId("chronicle-status").textContent).toBe("replacement:loading")
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(signal?.aborted).toBe(false)
+
+    h.unmount()
+    await act(async () => { await Promise.resolve() })
+    expect(lifecycle.at(-1)).toBe("unmount:replacement")
+    expect(signal?.aborted).toBe(true)
+    expect(fetcher).toHaveBeenCalledTimes(1)
   } finally {
     network.mockRestore()
   }
