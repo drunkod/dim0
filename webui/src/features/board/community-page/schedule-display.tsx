@@ -27,11 +27,28 @@ export function ScheduleDisplay({ timing, compact }: { timing: Timing; compact: 
     const clock = new Intl.DateTimeFormat(language, {
       timeZone: timing.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
     })
+    // A civil-time range can repeat (or appear reversed) when its offset changes.
+    // Keep ordinary labels unchanged and fall back to them on older Intl engines.
+    let visibleClock = clock
+    if (end) {
+      try {
+        const withOffset = new Intl.DateTimeFormat(language, {
+          timeZone: timing.timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "shortOffset",
+        })
+        const offset = (date: Date) => withOffset.formatToParts(date)
+          .find(part => part.type === "timeZoneName")?.value
+        const firstOffset = offset(start)
+        const lastOffset = offset(end)
+        if (firstOffset && lastOffset && firstOffset !== lastOffset) visibleClock = withOffset
+      } catch {
+        // Offset names are supplemental, not a prerequisite for showing the schedule.
+      }
+    }
     const firstDate = calendar.format(start)
     const lastDate = end ? calendar.format(end) : undefined
     return <p className={compact ? "text-xs tabular-nums" : "text-sm tabular-nums"} aria-label={t("Schedule time")}>
-      <time dateTime={timing.start}>{firstDate}, {clock.format(start)}</time>
-      {end && <>{" – "}<time dateTime={timing.end}>{lastDate !== firstDate && lastDate + ", "}{clock.format(end)}</time></>}
+      <time dateTime={timing.start}>{firstDate}, {visibleClock.format(start)}</time>
+      {end && <>{" – "}<time dateTime={timing.end}>{lastDate !== firstDate && lastDate + ", "}{visibleClock.format(end)}</time></>}
     </p>
   } catch {
     return null
