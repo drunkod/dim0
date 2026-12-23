@@ -1,0 +1,38 @@
+diff --git a/integrations/patchboard/packages/jazz-schema/schema.ts b/integrations/patchboard/packages/jazz-schema/schema.ts
+--- a/integrations/patchboard/packages/jazz-schema/schema.ts
++++ b/integrations/patchboard/packages/jazz-schema/schema.ts
+@@ -150,6 +150,15 @@
+   pageConfigLifetimes: s.table({
+     boardId: s.uuid(), configEntityId: s.uuid(), lifetimeId: s.uuid(), active: s.boolean(),
+   }).indexOnly(["boardId", "configEntityId"]),
++  // Dormant immutable Page incarnation evidence; legacy absence is not a root locator.
++  pageConfigIncarnationEvidence: s.table({
++    authorityStoreId: s.string(), boardId: s.uuid(), pageId: s.string(),
++    configEntityId: s.uuid(), incarnationId: s.uuid(), lifetimeId: s.uuid(),
++    locatorKind: s.enum("root", "layer"), layerId: s.string().optional(),
++    version: s.int(), provenanceVersion: s.int(),
++    status: s.enum("active", "retired"),
++    provenanceStatus: s.enum("verified", "unconfirmed"),
++  }).indexOnly(["authorityStoreId", "boardId", "configEntityId", "provenanceVersion"]),
+   // Private v2 payloads are bound to an explicit lifetime; never infer one for older rows.
+   pagePersonalSettings: s.table({
+     accountId: s.uuid(), boardId: s.uuid(), pageId: s.string(), membershipEpoch: s.uuid(),
+@@ -509,6 +518,7 @@
+   boardDeletionReceipts: { read: false, insert: false, update: false, delete: false },
+   historicalNoteRevisionImports: { read: false, insert: false, update: false, delete: false },
+   pageConfigLifetimes: { read: false, insert: false, update: false, delete: false },
++  pageConfigIncarnationEvidence: { read: false, insert: false, update: false, delete: false },
+   pagePersonalSettings: { read: false, insert: false, update: false, delete: false },
+   pagePersonalSaveAttempts: { read: false, insert: false, update: false, delete: false },
+   pagePersonalReceipts: { read: false, insert: false, update: false, delete: false },
+diff --git a/integrations/patchboard/packages/jazz-schema/private-permissions.ts b/integrations/patchboard/packages/jazz-schema/private-permissions.ts
+--- a/integrations/patchboard/packages/jazz-schema/private-permissions.ts
++++ b/integrations/patchboard/packages/jazz-schema/private-permissions.ts
+@@ -36,6 +36,7 @@
+   boardAdoptionReceipts: { read: false, insert: false, update: false, delete: false },
+   historicalNoteRevisionImports: { read: false, insert: false, update: false, delete: false },
+   pageConfigLifetimes: { read: false, insert: false, update: false, delete: false },
++  pageConfigIncarnationEvidence: { read: false, insert: false, update: false, delete: false },
+   pagePersonalSettings: { read: false, insert: false, update: false, delete: false },
+   pagePersonalSaveAttempts: { read: false, insert: false, update: false, delete: false },
+   pagePersonalReceipts: { read: false, insert: false, update: false, delete: false },
