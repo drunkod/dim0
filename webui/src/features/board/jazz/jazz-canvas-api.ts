@@ -123,6 +123,11 @@ async function jsonRequest<T>(
     }
     if (path === "/move" && operation === "move entities" && response.status === 409 && code === "VERSION_CONFLICT")
       throw new JazzCanvasApiError(response.status, operation, code)
+    if (operation === "first Page create" && path === "/community-page/first-create" &&
+        ((response.status === 400 && code === "INVALID_PAGE_CONFIGURATION") ||
+         (response.status === 409 && code === "PAGE_CREATE_CONFLICT") ||
+         (response.status === 404 && code === "PAGE_UNAVAILABLE")))
+      throw new JazzCanvasApiError(response.status, operation, code)
     if (code === "NOTE_REVISION_NOT_FOUND" || code === "DOCUMENT_LIMIT_REACHED" || code === "APPLET_LIMIT_REACHED" || code === "MINI_APP_LIMIT_REACHED" || code === "CODE_SANDBOX_LIMIT_REACHED") throw new JazzCanvasApiError(response.status, operation, code)
     if(code==="APPLET_SOURCE_INVALID"||code==="MINI_APP_SOURCE_INVALID"||(code==="WIDGET_SOURCE_INVALID"&&response.status===400))throw new JazzCanvasApiError(response.status,operation,code,typeof body?.detail==="string"?body.detail.slice(0,600):undefined)
     // A standalone Sheet recovery requires proof of a canonical version
@@ -386,25 +391,31 @@ export async function createJazzBoardPageFirst(
 
   // This is the existing same-origin cookie + X-Expected-Account-Id transport.
   // jsonRequest throws on non-2xx; map only proven denials.
-  const response: unknown = await jsonRequest<unknown>(
-    "first Page create", boardPageFirstCreatePath,
-    { method: "POST", data: {
-      board_id: boardId, layer_id: input.layer_id,
-      markdown: input.markdown, request_id: input.request_id,
-    } },
-    expectedAccountId,
-  ).catch((error: unknown) => {
+  let response: unknown
+  try {
+    response = await jsonRequest<unknown>(
+      "first Page create", boardPageFirstCreatePath,
+      { method: "POST", data: {
+        board_id: boardId, layer_id: input.layer_id,
+        markdown: input.markdown, request_id: input.request_id,
+      } },
+      expectedAccountId,
+    )
+  } catch (error) {
     if (error instanceof JazzCanvasApiError) {
-      switch (error.status) {
-        case 400: return { kind: "invalid" as const }
-        case 409: return { kind: "conflict" as const }
-        case 404: return { kind: "unavailable" as const }
-      }
+      // Only exact documented statuses with a recognized first-create code
+      // prove a definite denial; generic 404/409 and decode failures do not.
+      if (error.status === 400 && error.code === "INVALID_PAGE_CONFIGURATION")
+        return { kind: "invalid" }
+      if (error.status === 409 && error.code === "PAGE_CREATE_CONFLICT")
+        return { kind: "conflict" }
+      if (error.status === 404 && error.code === "PAGE_UNAVAILABLE")
+        return { kind: "unavailable" }
     }
-    // A transport failure, 503, or malformed error response cannot prove
+    // A transport failure, 503 or undecodable server response cannot prove
     // absence. Keep the original request_id for an explicit later check.
-    return { kind: "outcome_unknown" as const, readBeforeRetry: true as const }
-  })
+    return { kind: "outcome_unknown", readBeforeRetry: true }
+  }
   const receipt = boardPageFirstCreateReceipt(response)
   return receipt ? { kind: "committed", receipt } :
     { kind: "outcome_unknown", readBeforeRetry: true }
