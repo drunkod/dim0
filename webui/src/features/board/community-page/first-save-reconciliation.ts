@@ -1,4 +1,4 @@
-import { splitJazzCanvasEntities, type JazzCanvasSnapshot } from "../jazz/jazz-canvas-api"
+import { splitJazzCanvasEntities, type JazzCanvasSnapshot, type JazzBoardPageFirstCreateReceipt } from "../jazz/jazz-canvas-api"
 import type { ConfirmedBoardProjection } from "../view-data/confirmed-board"
 import { markdown } from "../view-data/fields"
 import { readAuthoring, type AuthoringState } from "./authoring"
@@ -6,6 +6,9 @@ import { readAuthoring, type AuthoringState } from "./authoring"
 export type FirstPageSave = Readonly<{
   id: string
   markdown: string
+  requestId?: string
+  channel?: "legacy" | "receipt"
+  receipt?: JazzBoardPageFirstCreateReceipt
   state: "pending" | "unknown" | "retry-ready" | "conflict"
 }>
 type Scope = Pick<ConfirmedBoardProjection, "boardId" | "rootId" | "accountId">

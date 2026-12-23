@@ -1,7 +1,7 @@
 import { useCopy } from "@/i18n"
 import { isScheduleTimeZone } from "./schedule"
 import { CommunityTemplateTransfer as TemplateTransfer } from "./template-transfer"
-import { useRef, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { parseBlocks } from "./view-registry"
 
 type Field = "title" | "text"
@@ -14,12 +14,13 @@ type Props = {
   choices: readonly Choice[]
   onSave: (config: unknown) => Promise<void>
   onClose: () => void
+  onDraftChange?: (draft: unknown) => void
   saveBlocked?: boolean
   onCheckSave?: () => Promise<string>
 }
 const LIMIT = 12
 
-export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose, saveBlocked = false, onCheckSave }: Props) {
+export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose, onDraftChange, saveBlocked = false, onCheckSave }: Props) {
   const { t } = useCopy()
   const config = initialConfig && typeof initialConfig === "object" && !Array.isArray(initialConfig)
     ? initialConfig as Record<string, unknown> : null
@@ -34,6 +35,9 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose, 
     ...(template === "catalog" && prefix.trim() ? { prefix: prefix.trim() } : {}),
     ...((template === "schedule" || template === "chronicle") ? { timeZone: timeZone.trim() } : {}),
   }
+  // The keyed sheet owner survives form unmounts and retains newer unsent input.
+  useEffect(() => { onDraftChange?.(draftConfig) }, [template, blocks, frameId, prefix, timeZone, onDraftChange])
+
   function applyTemplate(candidate: unknown) {
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return
     const next = candidate as Record<string, unknown>
