@@ -97,6 +97,7 @@ async function run(){
  await expect(page.locator('[data-community-page="full"]')).toHaveCount(0);
  await expect(page.getByRole("button",{name:"Change view",exact:true})).toBeVisible();await expect(page.locator("[data-canvas-host]")).toBeVisible();assert.equal(joins,2);
  mark("ordinary invitation keeps Board and existing role flow");
+ await checkRussianInvitation(A,context,page);
  await checkSettings(A);
  assert.deepEqual(errors,[]);assert.equal(rev(root,"HEAD"),sha);
 }
@@ -154,5 +155,96 @@ async function checkSettings(A) {
      await expect.poll(async()=>(await read()).version,{timeout:18000}).toBe(version+1);assert.equal(writes(),1);
    } else {await ef.getByRole("button",{name:l.cancel,exact:true}).click();assert.equal(writes(),0);assert.equal((await read()).version,version);}
    mark(locale+": native settings Save visible, template JSON closed; real event preselected, unchanged content is not translated and never auto-saved",{writes:writes()});
+ }
+}
+
+
+/** #425: confirmed account locale, not Accept-Language, selects copy.
+ * Signed-out guest/passkey entry is deliberately covered by the EN fixture
+ * above. This fixture proves the signed-in RU invitation and viewer path with
+ * real Jazz/Better Auth; only preference and board construction are seeded. */
+async function checkRussianInvitation(A, viewerContext, page) {
+ stage="RU invite: seed confirmed account preferences and a separate board";
+ const setLocale=async(context,locale)=>{
+   const actor={context};
+   const pref=await api(actor,"account/preferences");
+   if(pref.locale!==locale){
+     const result=await context.request.patch(base+"account/preferences",{data:{locale,expected_version:pref.version,request_id:randomUUID()},headers:{origin,referer:origin+"/"}});
+     assert.equal(result.status(),200);
+   }
+   assert.equal((await api(actor,"account/preferences")).locale,locale);
+ };
+ await setLocale(A.context,"ru");
+ await setLocale(viewerContext,"ru");
+ const owner=A.page, title="Проверка русской страницы", recordTitle="Page", body="Сбор у Северных ворот в 10:30";
+ const board=(await api(A,"boards",{title})).board_id, noteId=randomUUID();
+ const write=(id,note_type,title,markdown,x)=>api(A,"canvas/write-note",{board_id:board,id,note_type,title,markdown,x,y:0});
+ await write(noteId,"rectangle",recordTitle,body,0);
+ await write(randomUUID(),"text","DIM0 Community Page",JSON.stringify({blocks:[{blockId:"meet",entityId:noteId,fields:["title","text"]}]}),400);
+ const read=async()=>{const row=(await api(A,"canvas?board_id="+board)).entities.find(x=>x.id===noteId);assert.ok(row);return row};
+ const original=await read();
+ try {
+   stage="RU invite: owner uses localized Share dialog";
+   await owner.goto(origin+"/boards/"+board);
+   await expect(owner.locator("html")).toHaveAttribute("lang","ru");
+   await owner.getByRole("button",{name:"Поделиться",exact:true}).click();
+   const dialog=owner.getByRole("dialog");
+   await dialog.getByRole("radio",{name:"Просмотр",exact:true}).click();
+   await dialog.getByRole("button",{name:"Создать приглашение на страницу сообщества",exact:true}).click();
+   const pageLink=()=>dialog.locator("input[readonly]").evaluateAll(nodes=>nodes.map(e=>e.value).find(s=>s.includes("community=page"))||"");
+   await expect.poll(pageLink,{timeout:10000}).not.toEqual("");
+   const href=await pageLink(), selected=new URL(href);
+   assert.equal(selected.origin,origin);assert.equal(selected.searchParams.get("community"),"page");
+   await owner.screenshot({path:join(evidence,"425-ru-share.png"),animations:"disabled",timeout:20000,mask:[dialog.locator("input[readonly]")]});
+
+   stage="RU invite: signed-in viewer must explicitly accept";
+   let joins=0;
+   const trackJoin=r=>{if(r.method()==="POST"&&new URL(r.url()).pathname.endsWith("/api/join"))joins++};
+   page.on("request",trackJoin);
+   const writes=writeCount(page);
+   try {
+     await page.goto(href);
+     await expect(page.locator("html")).toHaveAttribute("lang","ru");
+     await expect(page.getByText("Приглашение на страницу сообщества",{exact:true})).toBeVisible();
+     const accept=page.getByRole("button",{name:"Принять приглашение",exact:true});
+     await expect(accept).toBeVisible();
+     await expect(page.getByText(body,{exact:true})).toHaveCount(0);
+     assert.equal(joins,0);
+     await snap(page,"425-ru-invitation-review");
+     await accept.click();
+     const region=page.getByRole("region",{name:"Страница",exact:true});
+     const row=region.locator('li[data-entity-id="'+noteId+'"]');
+     await expect(row).toHaveAttribute("data-entity-version",String(original.version),{timeout:20000});
+     await expect(row.getByRole("heading",{name:recordTitle,exact:true})).toBeVisible();
+     await expect(row.getByText(body,{exact:true})).toBeVisible();
+     await expect(region.getByRole("heading",{name:"Программа сообщества",exact:true})).toBeVisible();
+     const actual=new URL(page.url());
+     assert.equal(actual.pathname,"/boards/"+board);assert.equal(actual.searchParams.get("community"),"page");
+     assert.equal(joins,1);
+     for(const label of ["Настроить страницу","Настройка страницы","Изменить событие","Configure page","Page settings","Edit event"]){
+       await expect(page.getByRole("button",{name:label,exact:true})).toHaveCount(0);
+     }
+     await expect(region.locator('form,input,select,textarea,[contenteditable="true"]')).toHaveCount(0);
+     await snap(page,"425-ru-viewer-page");
+
+     stage="RU invite: viewer switches Board and Page without authoring or rewriting data";
+     const chooseRu=async(name)=>{
+       await page.getByRole("button",{name:"Сменить вид",exact:true}).click();
+       await page.getByRole("menuitem",{name,exact:true}).click();
+     };
+     await chooseRu("Доска");
+     await expect(page.locator("[data-canvas-host]")).toBeVisible();
+     await expect(page.getByRole("button",{name:"Настройка страницы",exact:true})).toHaveCount(0);
+     await chooseRu("Страница");
+     await expect(row.getByRole("heading",{name:recordTitle,exact:true})).toBeVisible();
+     await expect(row.getByText(body,{exact:true})).toBeVisible();
+     assert.equal(joins,1);assert.equal(writes(),0);
+     assert.deepEqual(await read(),original);
+     mark("425 RU: real Share and explicit viewer acceptance; localized invitation/Page/menu, original record and version, no manual authoring or writes",{joins,writes:writes()});
+   } finally {page.off("request",trackJoin)}
+ } finally {
+   // Preserve the pre-existing EN→RU editor fixture below; account data belongs
+   // only to these isolated synthetic actors.
+   await setLocale(A.context,"en");
  }
 }
