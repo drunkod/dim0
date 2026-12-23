@@ -1,0 +1,190 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:net";
+import { request as wireRequest } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+import { betterAuth } from "better-auth";
+import { getMigrations } from "better-auth/db/migration";
+import { testUtils } from "better-auth/plugins";
+import { app } from "@patchboard/jazz-schema";
+import privatePermissions from "@patchboard/jazz-schema/private.permissions.json" with { type: "json" };
+import { jazzCanvasStorageId } from "../src/canvas-entity-service.ts";
+import { PERSONAL_PAGE_BROWSER_READ_PATH as PATH } from "../src/community-view/personal-page-browser-http.ts";
+import { personalSettingsId } from "../src/personal-page-jazz-storage.ts";
+import { createTestOnlyBrowserPageLoopbackEntry } from "./helpers/personal-page-browser-loopback-entry.mjs";
+
+const uuid=n=>"00000000-0000-4000-8000-"+n.toString(16).padStart(12,"0");
+const board=uuid(1), configId=uuid(2), card=uuid(3).replaceAll("-",""), epochA=uuid(4), epochB=uuid(5);
+const lifetime=uuid(6), lifetimeRow=uuid(7), page=configId.replaceAll("-","");
+const defaultPath=PATH+`?board_id=${board}&page_id=${page}`;
+const noCache={"cache-control":"no-store"};
+const localPort=()=>new Promise((resolve,reject)=>{
+  const s=createServer().once("error",reject).listen(0,"127.0.0.1",()=>{
+    const port=s.address().port;
+    s.close(err=>err?reject(err):resolve(port));
+  });
+});
+const closed=response=>{assert.equal(response.status,404);assert.equal(response.headers["cache-control"],"no-store");};
+const live=(membershipEpoch,version,hideOptionalDescription,meetingPlace)=>({membershipEpoch,version,
+  rules:{hideOptionalDescription,meetingPlace},lifetimeId:lifetime});
+
+test("test-only cookie Page remains off; real HTTP /me establishes native two-Viewer cookie Read", {
+  timeout:30000,skip:process.env.NODE_ENV!=="test"||process.env.DIM0_TEST_PAGE_COOKIE_LOOPBACK!=="1",
+}, async t=>{
+  assert.equal(process.env.NODE_ENV,"test");
+  const root=await mkdtemp(join(tmpdir(),"dim0-private-page-direct-"));
+  const port=await localPort();
+  const origin=`http://127.0.0.1:${port}`;
+  Object.assign(process.env,{PATCHBOARD_PRIVATE_ROOT:join(root,"auth-fixture"),PATCHBOARD_PRIVATE_ORIGIN:origin,
+    PATCHBOARD_PRIVATE_DEV:"1",PATCHBOARD_PRIVATE_PORT:String(port),PATCHBOARD_PRIVATE_DIM0_ONLY:"1"});
+  let server, closeAuth;
+  const shutdown=new AbortController();
+  t.after(async()=>{
+    shutdown.abort();
+    await server?.close();
+    closeAuth?.();
+    await rm(root,{recursive:true,force:true});
+  });
+  const { auth }=await import("../src/private-auth/auth.ts");
+  const { privateAuthDatabase, closePrivateAuthDatabase }=await import("../src/private-auth/db.ts");
+  const { handlePrivateAuth }=await import("../src/private-auth/http.ts");
+  const { privateBoardRequest }=await import("../src/private-board-routes.ts");
+  const { startBoardServer }=await import("../src/http-server.ts");
+  const { deletionFenced }=await import("../src/account-adapters/account-deletion-fence.ts");
+  closeAuth=closePrivateAuthDatabase;
+  const sql=privateAuthDatabase();
+  await (await getMigrations(auth.options)).runMigrations();
+  // Official Better Auth test helper creates fixture credentials only in this
+  // disposable instance; application's private auth object verifies them normally.
+  const testAuth=betterAuth({...auth.options,plugins:[...auth.options.plugins,testUtils()]});
+  const nativeCtx=await auth.$context;
+  const {test:helper}=await testAuth.$context;
+  async function signed(key) {
+    const subject=uuid(key);
+    await nativeCtx.internalAdapter.createUser({id:subject,name:"Loopback Fixture",email:undefined,emailVerified:false},{method:"passkey"});
+    const created=await helper.login({userId:subject});
+    const cookie=created.headers.get("cookie");
+    assert.ok(cookie);
+    return { subject, cookie };
+  }
+  const a=await signed(20), b=await signed(21), owner=await signed(22);
+  let pageEntry;
+  const jazzAccount=subject=>server.jazz.createAccountFor(subject);
+  function enable(enabled) {
+    return createTestOnlyBrowserPageLoopbackEntry({enabled,publicOrigin:origin,database:sql,jazz:server.jazz.db,
+      getSession:input=>auth.api.getSession(input),shutdown:shutdown.signal});
+  }
+  server=await startBoardServer({port,publicOrigin:origin,privatePermissions,dataPath:join(root,"jazz"),
+    authenticate:async request=>{
+      const session=await auth.api.getSession({headers:request.headers});
+      if(!session||deletionFenced(sql,session.user.id))return null;
+      return {userId:session.user.id,expiresAt:Math.floor(session.session.expiresAt.getTime()/1000)};
+    },extraHandler:(req,res,db)=>{
+      if(pageEntry?.(req,res))return true;
+      // Real existing private-demo ordering for the ordinary auth/Board paths,
+      // but never expose discovery, OAuth, Jazz clients or static assets in this fixture.
+      const rawPath=(req.url??"").split("?",1)[0];
+      if(rawPath==="/patchboard-private/api/me"||rawPath==="/patchboard-private/api/boards"||
+         rawPath==="/patchboard-auth/sign-out"||rawPath===PATH)
+        return handlePrivateAuth(req,res,db,jazzAccount,received=>privateBoardRequest(received,db,jazzAccount));
+      res.writeHead(404,noCache).end();return true;
+    },
+  });
+  assert.equal(server.port,port);
+  assert.equal(enable(false),undefined);
+  assert.equal(createTestOnlyBrowserPageLoopbackEntry({enabled:true,publicOrigin:"https://fixture.invalid"}),
+    undefined); // no guessed HTTPS/proxy config
+  const get=(cookie,{path=defaultPath,method="GET",headers={},site="same-origin",json}={})=>new Promise((resolve,reject)=>{
+    const incoming={...headers};
+    const payload=json===undefined?undefined:JSON.stringify(json);
+    if(payload!==undefined) {
+      incoming["content-type"]="application/json";
+      incoming["content-length"]=String(Buffer.byteLength(payload));
+    }
+    if(cookie)incoming.cookie=cookie;
+    if(site)incoming["sec-fetch-site"]=site;
+    const r=wireRequest({host:"127.0.0.1",port,path,method,headers:incoming,agent:false},res=>{
+      const chunks=[];
+      res.on("data",chunk=>chunks.push(chunk));
+      res.once("error",reject);
+      res.once("end",()=>resolve({status:res.statusCode,headers:res.headers,body:Buffer.concat(chunks).toString("utf8")}));
+    });
+    r.setTimeout(8000,()=>r.destroy(Error("fixture HTTP deadline")));
+    r.once("error",reject);
+    r.end(payload);
+  });
+  const me=async s=>{
+    const response=await get(s.cookie,{path:"/patchboard-private/api/me"});
+    assert.equal(response.status,200);
+    const found=JSON.parse(response.body);
+    assert.equal(found.signedIn,true);
+    assert.equal(found.id,s.subject);
+    return found.accountId;
+  };
+  const maps=()=>sql.prepare("SELECT count(*) n FROM patchboard_jazz_identity").get().n;
+  assert.equal(maps(),0);
+  const aId=await me(a); // real /me calls canonical Jazz account bootstrap and persists cross-reference
+  const bId=await jazzAccount(b.subject), oId=await jazzAccount(owner.subject);
+  assert.equal(maps(),1);
+  const defaultResponse=await get(a.cookie);
+  closed(defaultResponse);
+  assert.equal(defaultResponse.body.includes("membershipEpoch"),false); // default boot did not expose a Page route
+  assert.equal((await get(a.cookie,{path:"/patchboard-private/api/boards"})).status,200);
+
+  const db=server.jazz.db;
+  const setup=await db.serializableTransaction(async tx=>{
+    tx.insert(app.boards,{title:"Fixture Board",ownerId:oId,visibility:"private"},{id:board});
+    tx.insert(app.boardMembers,{boardId:board,userId:aId,role:"viewer"},{id:epochA});
+    tx.insert(app.boardMembers,{boardId:board,userId:bId,role:"viewer"},{id:epochB});
+    const note=(id,label,content)=>({
+      boardId:board,kind:"node",version:1,updatedBy:oId,
+      payload:{id,graphUid:board,type:"note",version:1,style:{type:"text"},label:{markdown:label},content:{markdown:content}},
+    });
+    tx.insert(app.canvasEntities,note(card,"Fixture Card","Fixture body"),{id:jazzCanvasStorageId(card)});
+    tx.insert(app.canvasEntities,note(page,"DIM0 Community Page",JSON.stringify({
+      template:"cards",blocks:[{blockId:"fixture-block",entityId:card,fields:["title","text"]}],
+    })),{id:configId});
+    tx.insert(app.pageConfigLifetimes,{boardId:board,configEntityId:configId,lifetimeId:lifetime,active:true},{id:lifetimeRow});
+    for(const [accountId,membershipEpoch,version,hideOptionalDescription,meetingPlace] of
+        [[aId,epochA,4,true,"first"],[bId,epochB,9,false,"normal"]]){
+      const row={accountId,boardId:board,pageId:page,lifetimeId:lifetime,membershipEpoch,version,hideOptionalDescription,meetingPlace};
+      tx.insert(app.pagePersonalSettings,row,{id:personalSettingsId({...row,layerId:null})});
+    }
+  });
+  await setup.wait({timeoutMs:10000});
+  const initialBoard=await db.one(app.boards.where({id:board}));
+  pageEntry=enable(true);
+  assert.equal(typeof pageEntry,"function");
+  await closed(await get(b.cookie)); // healthy cookie, but no first-party account mapping yet
+  assert.equal(maps(),1);
+  assert.equal(await me(b),bId);
+  assert.equal(maps(),2);
+  const snapshot=async(current)=>{
+    const r=await get(current.cookie);
+    assert.equal(r.status,200);assert.equal(r.headers["cache-control"],"no-store");
+    assert.equal(r.headers["cross-origin-resource-policy"],"same-origin");
+    assert.equal(r.headers["set-cookie"],undefined);
+    assert.equal(r.headers.etag,undefined);
+    return JSON.parse(r.body);
+  };
+  assert.deepEqual(await snapshot(a),live(epochA,4,true,"first"));
+  assert.deepEqual(await snapshot(b),live(epochB,9,false,"normal"));
+  for (const invalid of [{headers:{host:"fixture.invalid"}},{headers:{forwarded:"fixture-only"}},
+    {headers:{"x-forwarded-host":`127.0.0.1:${port}`}},
+    {headers:{origin:"http://other-fixture.invalid"}},{site:"same-site"},
+    {headers:{authorization:"Bearer synthetic-marker"}},{method:"POST"}]){
+    await closed(await get(a.cookie,invalid));
+  }
+  await closed(await get(a.cookie,{path:PATH+"/?board_id="+board+"&page_id="+page}));
+  assert.equal((await get(a.cookie,{path:"/patchboard-private/api/boards"})).status,200);
+  assert.equal((await get(a.cookie,{path:"/patchboard-auth/sign-out",method:"POST",headers:{origin},json:{}})).status,200);
+  await closed(await get(a.cookie));
+  assert.deepEqual(await snapshot(b),live(epochB,9,false,"normal"));
+  assert.equal(sql.prepare("SELECT count(*) n FROM patchboard_oauth_grant").get().n,0);
+  assert.deepEqual(await db.one(app.boards.where({id:board})),initialBoard);
+  assert.equal((await db.all(app.pagePersonalReceipts.where({boardId:board}))).length,0);
+  t.diagnostic("Native Better Auth cookie verification and /me over actual direct TCP HTTP; fixture-only mount does not prove browser or proxy.");
+});

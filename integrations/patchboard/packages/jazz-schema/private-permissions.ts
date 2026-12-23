@@ -37,6 +37,7 @@ export const privatePermissions = definePermissions({
   historicalNoteRevisionImports: { read: false, insert: false, update: false, delete: false },
   pageConfigLifetimes: { read: false, insert: false, update: false, delete: false },
   pagePersonalSettings: { read: false, insert: false, update: false, delete: false },
+  pagePersonalSaveAttempts: { read: false, insert: false, update: false, delete: false },
   pagePersonalReceipts: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisionHeads: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisions: { read: false, insert: false, update: false, delete: false },

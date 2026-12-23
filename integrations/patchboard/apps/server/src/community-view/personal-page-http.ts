@@ -30,6 +30,8 @@ type Host = Readonly<{
   // Resolve only cryptographically/authoritatively verified Page credentials AND
   // their immutable original binding. Never return an authority derived from URL/body.
   authorize(request: Request): Promise<VerifiedPageReadGrant | null>;
+  /** Trusted, synchronous check of this exact admitted grant/version and
+   * original recipient binding. An indeterminate check must not allow output. */
   isLiveGrant(grant: VerifiedPageReadGrant, scope: "page:personalize"): boolean;
   provider: ReadPort;
   watch?: PersonalPageWatchPort;
@@ -133,10 +135,17 @@ function watch(h: Host, port: PersonalPageWatchPort, g: VerifiedPageReadGrant, a
   } catch { finish(true); return null; }
 }
 
+type PageFetch = ((request: Request) => Promise<Response | undefined>) & Readonly<{
+  /** A Node emitter must call this after the final await. Only the exact Read
+   * Response and originating Request may consume the local one-shot proof. */
+  verifyBufferedReadDelivery?(response: Response, request: Request): boolean;
+}>;
+
 /** Unmounted server seam. Returns undefined for every unrelated path, leaving
  * Board/Applet/ordinary auth routes untouched. No Save, scope mint or delivery ACK. */
-export function createPersonalPageReadHttp(host?: Host, options?: Readonly<{ enabled?: boolean }>) {
-  return async (request: Request): Promise<Response | undefined> => {
+export function createPersonalPageReadHttp(host?: Host, options?: Readonly<{ enabled?: boolean }>): PageFetch {
+  const pendingDelivery = new WeakMap<Response, Readonly<{ request: Request; grant: VerifiedPageReadGrant }>>();
+  const handle = async (request: Request): Promise<Response | undefined> => {
     const url = new URL(request.url);
     const isWatch = url.pathname === PERSONAL_PAGE_WATCH_PATH;
     if (!isWatch && url.pathname !== PERSONAL_PAGE_READ_PATH) return undefined;
@@ -148,11 +157,26 @@ export function createPersonalPageReadHttp(host?: Host, options?: Readonly<{ ena
       if (!grant || request.signal.aborted) return closed();
       const snapshot = await read(host, grant);
       if (request.signal.aborted || !live(host, grant)) return closed();
-      if (!isWatch) return Response.json(snapshot, { headers });
+      if (!isWatch) {
+        const response = Response.json(snapshot, { headers });
+        pendingDelivery.set(response, { request, grant });
+        return response;
+      }
       // Bind first, then reread on first pull to cover changes since preflight.
       const stream = host.watch && watch(host, host.watch, grant, request.signal);
       return stream ? new Response(stream, { headers: { ...headers, "content-type": "text/event-stream; charset=utf-8",
         "x-accel-buffering": "no" } }) : closed();
     } catch { return closed(); }
   };
+  return Object.freeze(Object.assign(handle, {
+    verifyBufferedReadDelivery(response: Response, request: Request): boolean {
+      const proof = pendingDelivery.get(response);
+      if (!proof || proof.request !== request || !host) return false;
+      pendingDelivery.delete(response);
+      // Re-read the pinned authority, not the current URL, headers or a freshly
+      // authorized replacement. No await here and no proof in the wire response.
+      try { return !request.signal.aborted && live(host, proof.grant); }
+      catch { return false; }
+    },
+  }));
 }

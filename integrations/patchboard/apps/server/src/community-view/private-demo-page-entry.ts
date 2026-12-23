@@ -61,14 +61,17 @@ async function readOnce(fetchPage: FetchPage, url: URL, req: IncomingMessage, ou
       const value = req.headers[key];
       if (typeof value === "string") headers.set(key, value);
     }
-    page = await fetchPage(new Request(url, { method: "GET", headers, signal: controller.signal }));
+    const received = new Request(url, { method: "GET", headers, signal: controller.signal });
+    page = await fetchPage(received);
     if (controller.signal.aborted || out.destroyed) return;
     if (!page?.body || page.status !== 200 || page.headers.get("content-type") !== "application/json") {
       closed(out); return;
     }
     const payload = await readBoundedPageSnapshot(page.body, controller.signal);
     if (controller.signal.aborted || out.destroyed) return;
-    if (payload.length === 0) { closed(out); return; }
+    if (payload.length === 0 || fetchPage.verifyBufferedReadDelivery?.(page, received) !== true) { closed(out); return; }
+    // No await, recipient substitution or private bytes before this synchronous
+    // authority recheck. This is not a cross-store/process atomic send barrier.
     out.writeHead(200, { ...readHeaders, "content-type": "application/json", "content-length": String(payload.length) });
     out.end(payload);
   } finally {
