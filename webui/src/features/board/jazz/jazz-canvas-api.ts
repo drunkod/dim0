@@ -123,6 +123,11 @@ async function jsonRequest<T>(
     }
     if (path === "/move" && operation === "move entities" && response.status === 409 && code === "VERSION_CONFLICT")
       throw new JazzCanvasApiError(response.status, operation, code)
+    if (operation === "first Page create" && path === "/community-page/first-create" &&
+        ((response.status === 400 && code === "INVALID_PAGE_CONFIGURATION") ||
+         (response.status === 409 && code === "PAGE_CREATE_CONFLICT") ||
+         (response.status === 404 && code === "PAGE_UNAVAILABLE")))
+      throw new JazzCanvasApiError(response.status, operation, code)
     if (code === "NOTE_REVISION_NOT_FOUND" || code === "DOCUMENT_LIMIT_REACHED" || code === "APPLET_LIMIT_REACHED" || code === "MINI_APP_LIMIT_REACHED" || code === "CODE_SANDBOX_LIMIT_REACHED") throw new JazzCanvasApiError(response.status, operation, code)
     if(code==="APPLET_SOURCE_INVALID"||code==="MINI_APP_SOURCE_INVALID"||(code==="WIDGET_SOURCE_INVALID"&&response.status===400))throw new JazzCanvasApiError(response.status,operation,code,typeof body?.detail==="string"?body.detail.slice(0,600):undefined)
     // A standalone Sheet recovery requires proof of a canonical version
@@ -308,6 +313,117 @@ export function searchJazzCanvasNotes(boardId: string, query: string, offset?: n
   return jsonRequest("search", "/search", { method: "POST", data: { board_id: boardId, query, offset } })
 }
 
+
+/** A server-confirmed, currently scoped Board first-create capability.
+ * It must come from the ordinary authenticated Board owner/dispatcher, never
+ * from local storage, a feature flag, a Page projection, or a guessed URL.
+ * This value is an admission precondition, not an authorization credential.
+ */
+export type JazzBoardPageFirstCreateCapability = Readonly<{
+  enabled: true
+  boardId: string
+  accountId: string
+  layerId: string | null
+}>
+
+export type JazzBoardPageFirstCreateCommand = Readonly<{
+  layer_id: string | null
+  markdown: string
+  request_id: string
+}>
+
+export type JazzBoardPageFirstCreateReceipt = Readonly<{
+  kind: "historical_commit"
+  receiptId: string
+  pageId: string
+  bornLifetimeId: string
+  replayed: boolean
+}>
+
+export type JazzBoardPageFirstCreateResult =
+  | { kind: "committed"; receipt: JazzBoardPageFirstCreateReceipt }
+  | { kind: "outcome_unknown"; readBeforeRetry: true }
+  | { kind: "conflict" | "invalid" | "unavailable" }
+
+const boardPageFirstCreateId = /^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i
+const boardPageFirstCreateUuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
+const boardPageFirstCreateAccountId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
+const boardPageFirstCreateRequestId = /^[A-Za-z0-9_-]{1,128}$/
+const boardPageFirstCreatePath = "/community-page/first-create"
+
+function boardPageFirstCreateReceipt(value: unknown): JazzBoardPageFirstCreateReceipt | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null
+  const result = value as Record<string, unknown>
+  if (result.kind !== "historical_commit" ||
+      typeof result.receiptId !== "string" || !result.receiptId ||
+      typeof result.pageId !== "string" || !boardPageFirstCreateId.test(result.pageId) ||
+      typeof result.bornLifetimeId !== "string" || !boardPageFirstCreateUuid.test(result.bornLifetimeId) ||
+      typeof result.replayed !== "boolean") return null
+  return {
+    kind: "historical_commit",
+    receiptId: result.receiptId,
+    pageId: result.pageId,
+    bornLifetimeId: result.bornLifetimeId,
+    replayed: result.replayed,
+  }
+}
+
+/** Opt-in Board first-create wire helper; no route discovery or activation.
+ * A caller must first obtain capability from the ordinary authenticated Board
+ * service for the exact account/Board/layer, then recheck its live scope before invoking.
+ * The expected account must already be the canonical lowercase UUID from the
+ * verified identity; do not normalize an incompatible identity here.
+ * A dispatched request is NEVER followed by a legacy note write or an
+ * automatic retry, including network rejection or an unrecognised response.
+ */
+export async function createJazzBoardPageFirst(
+  boardId: string,
+  input: JazzBoardPageFirstCreateCommand,
+  expectedAccountId: string,
+  capability: JazzBoardPageFirstCreateCapability | null | undefined,
+): Promise<JazzBoardPageFirstCreateResult> {
+  if (!capability || capability.enabled !== true ||
+      capability.boardId !== boardId || capability.accountId !== expectedAccountId ||
+      capability.layerId !== input.layer_id || !boardPageFirstCreateAccountId.test(expectedAccountId))
+    return { kind: "unavailable" }
+
+  if (!boardPageFirstCreateUuid.test(boardId) ||
+      (input.layer_id !== null && !boardPageFirstCreateId.test(input.layer_id)) ||
+      typeof input.markdown !== "string" || input.markdown.length > 16_000 ||
+      !boardPageFirstCreateRequestId.test(input.request_id))
+    return { kind: "invalid" }
+
+  // This is the existing same-origin cookie + X-Expected-Account-Id transport.
+  // jsonRequest throws on non-2xx; map only proven denials.
+  let response: unknown
+  try {
+    response = await jsonRequest<unknown>(
+      "first Page create", boardPageFirstCreatePath,
+      { method: "POST", data: {
+        board_id: boardId, layer_id: input.layer_id,
+        markdown: input.markdown, request_id: input.request_id,
+      } },
+      expectedAccountId,
+    )
+  } catch (error) {
+    if (error instanceof JazzCanvasApiError) {
+      // Only exact documented statuses with a recognized first-create code
+      // prove a definite denial; generic 404/409 and decode failures do not.
+      if (error.status === 400 && error.code === "INVALID_PAGE_CONFIGURATION")
+        return { kind: "invalid" }
+      if (error.status === 409 && error.code === "PAGE_CREATE_CONFLICT")
+        return { kind: "conflict" }
+      if (error.status === 404 && error.code === "PAGE_UNAVAILABLE")
+        return { kind: "unavailable" }
+    }
+    // A transport failure, 503 or undecodable server response cannot prove
+    // absence. Keep the original request_id for an explicit later check.
+    return { kind: "outcome_unknown", readBeforeRetry: true }
+  }
+  const receipt = boardPageFirstCreateReceipt(response)
+  return receipt ? { kind: "committed", receipt } :
+    { kind: "outcome_unknown", readBeforeRetry: true }
+}
 
 /** Create a typed ordinary note using the same semantic operation as OAuth MCP. */
 export function writeJazzNote(boardId: string, input: {
