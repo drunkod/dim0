@@ -135,8 +135,15 @@ async function run(){
  await expect(edit.getByRole("alert")).toContainText("Your rank was not saved.");await expect(rank).toHaveValue("7");
  const canonical=await record(vera);assert.equal(canonical.version,rr.version);assert.equal(canonical.payload.content.markdown,other);
  for(const [p,m] of [[part,"full"],[partB,"full"],[boardPage,"preview"]]){
-   await expect(rows(p,m).filter({hasText:"Ira"}).getByLabel("Number 2",{exact:true})).toHaveText("2");
-   await expect(rows(p,m).filter({hasText:"Vera"}).getByLabel("Number 4",{exact:true})).toHaveText("4");
+    for(const [id,title,number] of [[ira,"Ira",2],[vera,"Vera",4]]){
+      const row=p.locator('[data-community-page="'+m+'"] li[data-entity-id="'+id+'"]');
+      await expect(row.getByRole("heading",{level:2,name:title,exact:true})).toBeVisible();
+      const rankText=row.getByText("Number "+number,{exact:true});
+      await expect(rankText).toHaveCount(1);
+      const visibleRank=rankText.locator("..").locator(':scope > [aria-hidden="true"]');
+      await expect(visibleRank).toBeVisible();
+      await expect(visibleRank).toHaveText(String(number));
+    }
  }assert.deepEqual(reloads,[]);assert.deepEqual(await apps(),[app]);
  mark("two real sessions: conflicting participant-visible update retained; organizer input stays 7, no destructive retry");
  stage="remove Viewer A, re-invite same identity without touching Viewer B";
