@@ -88,15 +88,25 @@ describe("typed Board Page first-create client (not mounted)", () => {
     }
   })
 
-  it("maps definite server denials without trying the legacy write path", async () => {
+  it("maps only documented server denials without trying the legacy write path", async () => {
     for (const [status, kind] of [
       [400,"invalid"],[409,"conflict"],[404,"unavailable"],
     ] as const) {
-      const fetch = vi.fn(async () => Response.json({error:"denied"},{status}))
+      const fetch = vi.fn(async () => Response.json({error: status === 400 ? "INVALID_PAGE_CONFIGURATION" : status === 409 ? "PAGE_CREATE_CONFLICT" : "PAGE_UNAVAILABLE"},{status}))
       vi.stubGlobal("fetch", fetch)
       expect(await createJazzBoardPageFirst(boardId,input,accountId,capability))
         .toEqual({kind})
       expect(fetch).toHaveBeenCalledTimes(1)
     }
   })
+  it("treats generic status codes and unrecognized error details as uncertain", async () => {
+    for (const status of [400, 404, 409, 500]) {
+      const fetch = vi.fn(async () => Response.json({error:"unrecognized"},{status}))
+      vi.stubGlobal("fetch", fetch)
+      expect(await createJazzBoardPageFirst(boardId,input,accountId,capability))
+        .toEqual({kind:"outcome_unknown",readBeforeRetry:true})
+      expect(fetch).toHaveBeenCalledTimes(1)
+    }
+  })
+
 })
