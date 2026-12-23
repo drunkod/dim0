@@ -29,6 +29,14 @@ function openChangeView() {
 }
 
 describe("Community Page in the native Change view menu", () => {
+  it("keeps Change view discoverable and at least 44px in the narrow layout", () => {
+    render(<HarnessChangeView allowCommunityPage />)
+    const trigger = screen.getByRole("button", { name: "Change view" })
+    expect(trigger.querySelector("span")?.className).not.toContain("sr-only")
+    expect(trigger.className).toContain("min-h-11")
+    expect(trigger.className).toContain("min-w-11")
+  })
+
   it("keeps the existing three options by default", async () => {
     render(<HarnessToolbar />)
     openChangeView()
