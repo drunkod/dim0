@@ -10,6 +10,7 @@ type PageKey = Readonly<{ accountId: string; boardId: string; pageId: string }>;
 /** Trusted grant/session supplies account and board; its binding supplies the layer.
  * Neither a client-supplied actor nor a UI/Applet projection is evidence of access. */
 export type CanonicalPageBinding = PageKey & Readonly<{ layerId: string | null }>;
+export type CanonicalPageLocation = Omit<CanonicalPageBinding, "pageId">;
 export class PageCanonicalUnavailable extends Error {
   constructor() { super("PERSONAL_PAGE_UNAVAILABLE"); this.name = "PageCanonicalUnavailable"; }
 }
@@ -70,8 +71,21 @@ function validBody(row: CanvasEntity, rows: ReadonlyMap<string, CanvasEntity>): 
  * No nested transaction, new Db, scope widening, external notification or mutation.
  * Storage failures propagate; lack of an affirmative answer does not prove revocation. */
 export async function resolveCanonicalPageInTransaction(tx: Reader, binding: CanonicalPageBinding): Promise<PageKey> {
-  const { accountId, boardId, layerId, pageId } = binding;
-  if (!entityId(accountId) || !entityId(boardId) || !entityId(pageId) || (layerId !== null && !entityId(layerId))) return deny();
+  return resolve(tx,binding,binding.pageId);
+}
+
+/** Discover from the authorized saved layer, never a UI root, title or Applet.
+ * Callers still bind and verify their own membership/authority and lifetime. */
+export async function discoverCanonicalPageInTransaction(tx: Reader, location: CanonicalPageLocation): Promise<PageKey> {
+  return resolve(tx,location,null);
+}
+
+async function resolve(tx: Reader, { accountId, boardId, layerId }: CanonicalPageLocation,
+  expectedPageId: string | null,
+): Promise<PageKey> {
+  if (!entityId(accountId) || !entityId(boardId) ||
+      (expectedPageId !== null && !entityId(expectedPageId)) ||
+      (layerId !== null && !entityId(layerId))) return deny();
   const board = await tx.one(app.boards.where({ id: boardId }));
   if (!board || board.id !== boardId || board.visibility !== "private") return deny();
   if (board.ownerId !== accountId) {
@@ -107,6 +121,6 @@ export async function resolveCanonicalPageInTransaction(tx: Reader, binding: Can
     return ordinary(r) && typeof label === "string" && label.trim() === "DIM0 Community Page";
   });
   const row = configs[0];
-  if (configs.length !== 1 || !row || row.id !== pageId || !validBody(row, rows)) return deny();
+  if (configs.length !== 1 || !row || (expectedPageId !== null && row.id !== expectedPageId) || !validBody(row, rows)) return deny();
   return { accountId, boardId, pageId: row.id };
 }

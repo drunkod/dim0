@@ -1,5 +1,7 @@
 import {
-  createPersonalPageBrowserRead, PERSONAL_PAGE_BROWSER_READ_PATH as PATH, PERSONAL_PAGE_EXPECTED_ACCOUNT_HEADER,
+  createPersonalPageBrowserBootstrap, createPersonalPageBrowserRead,
+  PERSONAL_PAGE_BROWSER_BOOTSTRAP_PATH as BOOTSTRAP, PERSONAL_PAGE_BROWSER_READ_PATH as PATH,
+  PERSONAL_PAGE_EXPECTED_ACCOUNT_HEADER,
 } from "../../src/community-view/personal-page-browser-http.ts";
 import { readBoundedPageSnapshot } from "../../src/community-view/private-demo-page-entry.ts";
 
@@ -16,13 +18,15 @@ export function createTestOnlyBrowserPageLoopbackEntry(options) {
       origin.hostname !== "127.0.0.1" || !origin.port) return undefined;
 
   const accepted = new WeakSet();
-  const read = createPersonalPageBrowserRead({
+  const browserOptions = {
     enabled: true, publicOrigin: origin.origin, database: options.database, jazz: options.jazz,
     getSession: options.getSession,
     verifyCanonicalDelivery: options.verifyCanonicalDelivery,
     verifySameOriginIngress: (request, expected) => expected === origin.origin && accepted.has(request),
-  });
-  if (!read) return undefined;
+  };
+  const pageRead = createPersonalPageBrowserRead(browserOptions);
+  const bootstrap = createPersonalPageBrowserBootstrap(browserOptions);
+  if (!pageRead) return undefined;
   const direct = request => {
     const socket = request.socket;
     let hostHeaders = 0;
@@ -37,7 +41,9 @@ export function createTestOnlyBrowserPageLoopbackEntry(options) {
 
   return (req,res) => {
     const wire = req.url ?? "";
-    if (wire.split("?",1)[0] !== PATH) return false; // exact origin-form path only; no aliases
+    const route = wire.split("?",1)[0];
+    const read = route===PATH ? pageRead : route===BOOTSTRAP ? bootstrap : undefined;
+    if (!read) return false; // exact origin-form path only; no aliases
     if (!direct(req) || req.method !== "GET" || options.shutdown?.aborted) { blocked(res);return true; }
 
     const abort = new AbortController();

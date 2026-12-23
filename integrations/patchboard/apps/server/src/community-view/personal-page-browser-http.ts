@@ -5,9 +5,10 @@ import { deletionFenced } from "../account-adapters/account-deletion-fence.ts";
 import { membership, sameAdmission, sameScope, snapshot, type Membership, type Snapshot } from "../page-private-contract.ts";
 import { personalSettingsId, type PageBinding, type StorageTx } from "../personal-page-jazz-storage.ts";
 import { readBoundSession } from "../private-auth/session-timestamps.ts";
-import { readCurrentCanonicalPageLifetime } from "./personal-page-binding.ts";
+import { discoverCurrentCanonicalPageLifetime, readCurrentCanonicalPageLifetime } from "./personal-page-binding.ts";
 
 export const PERSONAL_PAGE_BROWSER_READ_PATH = "/patchboard-private/api/personal-page/browser/v1";
+export const PERSONAL_PAGE_BROWSER_BOOTSTRAP_PATH = "/patchboard-private/api/personal-page/browser/bootstrap/v1";
 export const PERSONAL_PAGE_EXPECTED_ACCOUNT_HEADER = "X-Expected-Account-Id";
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const canvasId = /^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i;
@@ -22,7 +23,9 @@ const unavailable = (): never => { throw Error("PERSONAL_BROWSER_PAGE_UNAVAILABL
 const id = (v: unknown, pattern: RegExp): v is string => typeof v === "string" && pattern.test(v);
 const text = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 2048 &&
   v === v.trim() && !/[\u0000-\u001f\u007f]/.test(v);
-type Target = Readonly<{ boardId: string; pageId: string; layerId: string | null }>;
+type Location = Readonly<{ boardId: string; layerId: string | null }>;
+type Target = Location & Readonly<{ pageId: string }>;
+const hasPageTarget = (value: Location | Target): value is Target => "pageId" in value && typeof value.pageId === "string";
 type Principal = Readonly<{ subject: string; sessionId: string; createdAtMs: number }>;
 type NativeSession = Readonly<{
   user: Readonly<{ id: string }>;
@@ -56,6 +59,10 @@ type BrowserReadOptions = Readonly<{
   }>): Promise<NativeSession | null>;
 }>;
 export type BrowserPersonalPageSnapshot = Snapshot & Readonly<{ lifetimeId: string }>;
+export type BrowserPersonalPageBootstrap = Readonly<{
+  accountId: string; boardId: string; canonicalPageId: string; layerId: string | null;
+  lifetimeId: string; membershipEpoch: string;
+}>;
 
 function target(url: URL): Target | null {
   if (url.search.length > 320 || [...url.searchParams.keys()].some(k =>
@@ -67,6 +74,15 @@ function target(url: URL): Target | null {
   return url.searchParams.getAll("board_id").length === 1 && url.searchParams.getAll("page_id").length === 1 &&
     layers.length <= 1 && id(boardId, uuid) && id(pageId, canvasId) && (layerId === null || id(layerId, canvasId))
     ? Object.freeze({ boardId, pageId, layerId }) : null;
+}
+
+function bootstrapLocation(url: URL): Location | null {
+  if (url.search.length > 224 || [...url.searchParams.keys()].some(k => k !== "board_id" && k !== "layer_id"))
+    return null;
+  const boards=url.searchParams.getAll("board_id"), layers=url.searchParams.getAll("layer_id");
+  const boardId=boards[0], layerId=layers.length ? layers[0] : null;
+  return boards.length===1 && layers.length<=1 && id(boardId,uuid) && (layerId===null || id(layerId,canvasId))
+    ? Object.freeze({boardId,layerId}) : null;
 }
 
 function principal(value: NativeSession | null): Principal | null {
@@ -92,7 +108,7 @@ function liveAccount(db: DatabaseSync, p: Principal): string | null {
   } finally { db.exec("ROLLBACK"); }
 }
 
-async function livePage(tx: StorageTx, accountId: string, selection: Target) {
+async function livePage(tx: StorageTx, accountId: string, selection: Location | Target) {
   const board = await tx.one(app.boards.where({ id: selection.boardId }));
   if (!board || board.id !== selection.boardId || board.visibility !== "private" || board.ownerId === accountId ||
       await tx.one(app.boardDeletionReceipts.where({ id: board.id }))) return unavailable();
@@ -100,7 +116,9 @@ async function livePage(tx: StorageTx, accountId: string, selection: Target) {
   const row = rows[0];
   if (rows.length !== 1 || !row || row.boardId !== board.id || row.userId !== accountId) return unavailable();
   const admitted = membership(row); // only Viewer/Editor; membership ID is the epoch
-  const p = await readCurrentCanonicalPageLifetime(tx, { accountId, ...selection });
+  const p = hasPageTarget(selection)
+    ? await readCurrentCanonicalPageLifetime(tx, { accountId, ...selection })
+    : await discoverCurrentCanonicalPageLifetime(tx, { accountId, ...selection });
   return { admitted, binding: { ...p, membershipEpoch: admitted.membershipEpoch } satisfies PageBinding };
 }
 
@@ -134,15 +152,47 @@ async function readBrowserPage(jazz: Db, accountId: string, selection: Target): 
   };
 }
 
+async function readBrowserBootstrap(jazz: Db, accountId: string, selection: Location) {
+  const first = await jazz.serializableTransaction(tx => livePage(tx, accountId, selection));
+  await first.wait({ timeoutMs: 10000 });
+  const a = first.value;
+  // Do not silently adopt a different saved Page or lifetime during a read.
+  const second = await jazz.serializableTransaction(tx => livePage(tx, accountId, selection));
+  await second.wait({ timeoutMs: 10000 });
+  const b = second.value;
+  if (!sameAdmission(a.admitted,b.admitted) || !sameScope(a.binding,b.binding) ||
+      a.binding.layerId !== b.binding.layerId || a.binding.lifetimeId !== b.binding.lifetimeId) return unavailable();
+  const binding=Object.freeze({...b.binding}), admitted=Object.freeze({...b.admitted});
+  const value: BrowserPersonalPageBootstrap = Object.freeze({
+    accountId:binding.accountId, boardId:binding.boardId, canonicalPageId:binding.pageId,
+    layerId:binding.layerId, lifetimeId:binding.lifetimeId, membershipEpoch:binding.membershipEpoch,
+  });
+  return {value,admission:Object.freeze({binding,admitted})};
+}
+
 /** Standalone OFF-by-default first-party Read. No MCP claims, tokens, scope,
  * Save, Watch, Board mutation, account provisioning or cache revalidation. */
 export function createPersonalPageBrowserRead(options?: BrowserReadOptions): BrowserPersonalPageRead | undefined {
+  return createBrowserEndpoint(false,options);
+}
+
+/** Scope disclosure is deliberately not a stock product route. A host must
+ * additionally provide actual loopback ingress and a synchronous trusted
+ * canonical delivery fence; feature flags alone confer no authority. */
+export function createPersonalPageBrowserBootstrap(options?: BrowserReadOptions): BrowserPersonalPageRead | undefined {
+  if (process.env.NODE_ENV !== "test" || process.env.DIM0_TEST_PAGE_COOKIE_BOOTSTRAP !== "1" ||
+      typeof options?.verifyCanonicalDelivery !== "function") return undefined;
+  return createBrowserEndpoint(true,options);
+}
+
+function createBrowserEndpoint(bootstrap: boolean, options?: BrowserReadOptions): BrowserPersonalPageRead | undefined {
   if (options?.enabled !== true || typeof options.verifySameOriginIngress !== "function" ||
       typeof options.getSession !== "function") return undefined;
   let publicOrigin: string;
   try {
     const url = new URL(options.publicOrigin);
-    if (url.origin !== options.publicOrigin || (url.protocol !== "https:" && url.protocol !== "http:")) return undefined;
+    if (url.origin !== options.publicOrigin || (url.protocol !== "https:" && url.protocol !== "http:") ||
+        (bootstrap && (url.protocol !== "http:" || url.hostname !== "127.0.0.1" || !url.port))) return undefined;
     publicOrigin = url.origin;
   } catch { return undefined; }
   const { database, jazz, getSession, verifySameOriginIngress, verifyCanonicalDelivery } = options;
@@ -154,7 +204,7 @@ export function createPersonalPageBrowserRead(options?: BrowserReadOptions): Bro
   }>>();
   const read = async (request: Request): Promise<Response | undefined> => {
     const url = new URL(request.url);
-    if (url.pathname !== PERSONAL_PAGE_BROWSER_READ_PATH) return undefined;
+    if (url.pathname !== (bootstrap ? PERSONAL_PAGE_BROWSER_BOOTSTRAP_PATH : PERSONAL_PAGE_BROWSER_READ_PATH)) return undefined;
     try {
       const origin = request.headers.get("origin"), site = request.headers.get("sec-fetch-site");
       const cookie = request.headers.get("cookie");
@@ -163,7 +213,7 @@ export function createPersonalPageBrowserRead(options?: BrowserReadOptions): Bro
           (origin !== null && origin !== publicOrigin) || (site !== null && site !== "same-origin") ||
           (origin !== publicOrigin && site !== "same-origin") || !cookie || cookie.length > 16384 ||
           verifySameOriginIngress(request,publicOrigin) !== true) return deny();
-      const selection = target(url);
+      const selection = bootstrap ? bootstrapLocation(url) : target(url);
       const expectedAccount = request.headers.get(PERSONAL_PAGE_EXPECTED_ACCOUNT_HEADER);
       // A stale-context precondition, not an identity claim or a selector.
       if (!selection || !id(expectedAccount, uuid) || expectedAccount !== expectedAccount.toLowerCase()) return deny();
@@ -172,7 +222,8 @@ export function createPersonalPageBrowserRead(options?: BrowserReadOptions): Bro
       if (!p || request.signal.aborted) return deny();
       const account = liveAccount(database,p);
       if (account !== expectedAccount) return deny();
-      const { value, admission } = await readBrowserPage(jazz,account,selection);
+      const { value, admission } = hasPageTarget(selection) ? await readBrowserPage(jazz,account,selection) :
+        await readBrowserBootstrap(jazz,account,selection);
       // Recheck the exact verified principal and its live mapping immediately
       // before returning JSON. An HTTP adapter that buffers must check again.
       if (request.signal.aborted || request.headers.get(PERSONAL_PAGE_EXPECTED_ACCOUNT_HEADER) !== expectedAccount ||

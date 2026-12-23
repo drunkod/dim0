@@ -3,10 +3,13 @@ import type { AddressInfo } from "node:net";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { createPersonalPageSaveMcp } from "./personal-page-mcp-save.ts";
+import { PERSONAL_PAGE_BROWSER_BOOTSTRAP_PATH, PERSONAL_PAGE_BROWSER_READ_PATH } from "./personal-page-browser-http.ts";
 
 export const PERSONAL_PAGE_SAVE_PILOT_PATH = "/patchboard-private/api/personal-page/mcp/v1";
 export const PERSONAL_PAGE_SAVE_PILOT_FLAG = "DIM0_NATIVE_PAGE_MCP_SAVE_PILOT";
+export const PRIVATE_PAGE_DEMO_LOOPBACK_FLAG = "DIM0_PRIVATE_PAGE_DEMO_LOOPBACK";
 type Host = NonNullable<Parameters<typeof createPersonalPageSaveMcp>[1]>;
+type CookieReadEntry = (request:IncomingMessage,response:ServerResponse)=>boolean;
 
 function opaque(res: ServerResponse, status = 404) {
   if (res.destroyed || res.writableEnded) return;
@@ -26,7 +29,13 @@ function headerCount(req: IncomingMessage, expected: string) {
  * If the isolated authority is missing, every HTTP call remains closed. */
 export async function openPersonalPageSaveLoopbackPilot(
   resolveHost?: (exactResource: string) => Host | undefined,
-  options?: Readonly<{ enabled: true }>,
+  options?: Readonly<{ enabled: true;
+    /** Test-only first-party Node entry with its own Cookie/session, direct
+     * ingress, contextual account and buffered delivery authority. Never
+     * widened to an arbitrary path or shared with the MCP bearer entry. */
+    resolveVerifiedCookieRead?: (exactOrigin: string) => CookieReadEntry | undefined;
+    resolveFixtureMe?: (request: Request) => Promise<{accountId: string} | undefined>;
+  }>,
 ): Promise<Readonly<{ resource:string; close():Promise<void> }> | undefined> {
   if (options?.enabled !== true || process.env.NODE_ENV !== "test" ||
       process.env[PERSONAL_PAGE_SAVE_PILOT_FLAG] !== "1" || !resolveHost) return;
@@ -36,11 +45,37 @@ export async function openPersonalPageSaveLoopbackPilot(
 
   async function dispatch(req: IncomingMessage, res: ServerResponse) {
     const target = resource;
-    if (!target || req.url !== PERSONAL_PAGE_SAVE_PILOT_PATH || req.method !== "POST" ||
-        headerCount(req,"host") !== 1 || req.headers.host !== target.host ||
-        headerCount(req,"authorization") !== 1 || headerCount(req,"origin") > 1 ||
-        (req.headers.origin !== undefined && req.headers.origin !== target.origin))
-      return opaque(res);
+    if (!target || headerCount(req,"host") !== 1 || req.headers.host !== target.host ||
+        headerCount(req,"origin") > 1 ||
+        (req.headers.origin !== undefined && req.headers.origin !== target.origin)) return opaque(res);
+    const path = req.url?.split("?",1)[0];
+    if (path === "/patchboard-private/api/me" && options?.resolveFixtureMe) {
+      // The detached runner injects a fixture-owned account adapter, never a
+      // generic auth dispatcher. Its only authority is the verified Cookie.
+      if (process.env[PRIVATE_PAGE_DEMO_LOOPBACK_FLAG] !== "1" || req.url !== path ||
+          req.method !== "GET" || headerCount(req,"authorization") !== 0 ||
+          headerCount(req,"cookie") !== 1 || typeof req.headers.cookie !== "string") return opaque(res);
+      try {
+        const me = await options.resolveFixtureMe(new Request(new URL(path,target), {
+          headers:{cookie:req.headers.cookie},
+        }));
+        if (!me || res.destroyed || res.writableEnded) return opaque(res);
+        res.writeHead(200, {"cache-control":"no-store", "content-type":"application/json"}).end(JSON.stringify(me));
+      } catch { opaque(res); }
+      return;
+    }
+    if (path === PERSONAL_PAGE_BROWSER_READ_PATH || path === PERSONAL_PAGE_BROWSER_BOOTSTRAP_PATH) {
+      // Detached private-demo composition only. Cookie authority never
+      // reaches the stock MCP transport, and bearer never reaches Cookie GET.
+      if (process.env[PRIVATE_PAGE_DEMO_LOOPBACK_FLAG] !== "1" || req.method !== "GET" ||
+          headerCount(req,"authorization") !== 0 || !options?.resolveVerifiedCookieRead) return opaque(res);
+      try {
+        if (options.resolveVerifiedCookieRead(target.origin)?.(req,res) !== true) opaque(res);
+      } catch { opaque(res); }
+      return;
+    }
+    if (req.url !== PERSONAL_PAGE_SAVE_PILOT_PATH || req.method !== "POST" ||
+        headerCount(req,"authorization") !== 1) return opaque(res);
     const auth = req.headers.authorization;
     if (typeof auth !== "string" || !auth.startsWith("Bearer ") || auth.length > 12_288) return opaque(res);
     const interrupted = new AbortController();

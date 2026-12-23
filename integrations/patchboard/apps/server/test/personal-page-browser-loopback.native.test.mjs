@@ -13,7 +13,8 @@ import { app } from "@patchboard/jazz-schema";
 import privatePermissions from "@patchboard/jazz-schema/private.permissions.json" with { type: "json" };
 import { jazzCanvasStorageId } from "../src/canvas-entity-service.ts";
 import {
-  PERSONAL_PAGE_BROWSER_READ_PATH as PATH, PERSONAL_PAGE_EXPECTED_ACCOUNT_HEADER as EXPECTED,
+  PERSONAL_PAGE_BROWSER_BOOTSTRAP_PATH as BOOTSTRAP, PERSONAL_PAGE_BROWSER_READ_PATH as PATH,
+  PERSONAL_PAGE_EXPECTED_ACCOUNT_HEADER as EXPECTED,
 } from "../src/community-view/personal-page-browser-http.ts";
 import { personalSettingsId } from "../src/personal-page-jazz-storage.ts";
 import { createTestOnlyBrowserPageLoopbackEntry } from "./helpers/personal-page-browser-loopback-entry.mjs";
@@ -22,6 +23,8 @@ const uuid=n=>"00000000-0000-4000-8000-"+n.toString(16).padStart(12,"0");
 const board=uuid(1), configId=uuid(2), card=uuid(3).replaceAll("-",""), epochA=uuid(4), epochB=uuid(5);
 const lifetime=uuid(6), lifetimeRow=uuid(7), page=configId.replaceAll("-","");
 const defaultPath=PATH+`?board_id=${board}&page_id=${page}`;
+const bootstrapPath=BOOTSTRAP+`?board_id=${board}`;
+const bootstrapEnabled=process.env.DIM0_TEST_PAGE_COOKIE_BOOTSTRAP==="1";
 const noCache={"cache-control":"no-store"};
 const localPort=()=>new Promise((resolve,reject)=>{
   const s=createServer().once("error",reject).listen(0,"127.0.0.1",()=>{
@@ -151,6 +154,7 @@ test("test-only cookie Page remains off; real HTTP /me establishes native two-Vi
   const defaultResponse=await get(a.cookie);
   closed(defaultResponse);
   assert.equal(defaultResponse.body.includes("membershipEpoch"),false); // default boot did not expose a Page route
+  withheld(await get(a.cookie,{path:bootstrapPath,headers:{[EXPECTED]:aId}}));
   assert.equal((await get(a.cookie,{path:"/patchboard-private/api/boards"})).status,200);
 
   const db=server.jazz.db;
@@ -183,6 +187,7 @@ test("test-only cookie Page remains off; real HTTP /me establishes native two-Vi
   pageEntry=enable(true);
   assert.equal(typeof pageEntry,"function");
   closed(await pageGet(b)); // healthy cookie, but no first-party account mapping yet
+  withheld(await pageGet(b,{path:bootstrapPath}));
   assert.equal(maps(),1);
   assert.equal(await me(b),bId);
   assert.equal(maps(),2);
@@ -196,6 +201,28 @@ test("test-only cookie Page remains off; real HTTP /me establishes native two-Vi
   };
   assert.deepEqual(await snapshot(a),live(epochA,4,true,"first"));
   assert.deepEqual(await snapshot(b),live(epochB,9,false,"normal"));
+  const expectedBinding=(accountId,membershipEpoch)=>({
+    accountId,boardId:board,canonicalPageId:page,layerId:null,lifetimeId:lifetime,membershipEpoch,
+  });
+  const bootstrap=async current=>{
+    const r=await pageGet(current,{path:bootstrapPath});
+    assert.equal(r.status,200);assert.equal(r.headers["cache-control"],"no-store");
+    assert.equal(r.headers["cross-origin-resource-policy"],"same-origin");
+    assert.equal(r.headers["set-cookie"],undefined);
+    assert.equal(r.headers.etag,undefined);
+    return JSON.parse(r.body);
+  };
+  if (bootstrapEnabled) {
+    assert.deepEqual(await bootstrap(a),expectedBinding(aId,epochA));
+    assert.deepEqual(await bootstrap(b),expectedBinding(bId,epochB));
+    for (const invalid of [
+      {headers:{[EXPECTED]:bId}}, {site:"same-site"}, {headers:{authorization:"Bearer synthetic-marker"}},
+      {path:bootstrapPath+"&page_id="+page}, {path:bootstrapPath+"&lifetime_id="+lifetime},
+      {path:bootstrapPath+"&board_id="+board}, {path:bootstrapPath+"&layer_id="+uuid(98)},
+      {path:BOOTSTRAP+"?board_id="+uuid(99)}, {method:"POST"},
+    ]) withheld(await pageGet(a,{path:bootstrapPath,...invalid}));
+    withheld(await get(a.cookie,{path:bootstrapPath})); // absent expected /me account
+  } else withheld(await pageGet(a,{path:bootstrapPath}));
   for (const invalid of [{headers:{host:"fixture.invalid"}},{headers:{forwarded:"fixture-only"}},
     {headers:{"x-forwarded-host":`127.0.0.1:${port}`}},
     {headers:{origin:"http://other-fixture.invalid"}},{site:"same-site"},
@@ -207,6 +234,7 @@ test("test-only cookie Page remains off; real HTTP /me establishes native two-Vi
   closed(await pageGet(b,{headers:{[EXPECTED]:aId}}));
   pageEntry=enable(true,null);
   withheld(await pageGet(b)); // no synchronous canonical port: fail closed
+  withheld(await pageGet(b,{path:bootstrapPath}));
   pageEntry=enable(true);
   assert.equal((await get(a.cookie,{path:"/patchboard-private/api/boards"})).status,200);
 
@@ -228,6 +256,10 @@ test("test-only cookie Page remains off; real HTTP /me establishes native two-Vi
   assert.equal(turnedMembership,true,"real Jazz membership rotation committed before response handoff");
   assert.deepEqual(await snapshot(a),live(nextEpochA,0,false,"normal"));
   assert.deepEqual(await snapshot(b),live(epochB,9,false,"normal"));
+  if (bootstrapEnabled) {
+    assert.deepEqual(await bootstrap(a),expectedBinding(aId,nextEpochA));
+    assert.deepEqual(await bootstrap(b),expectedBinding(bId,epochB));
+  }
 
   let signedOut=false;
   beforeDelivery=async headersSent=>{
@@ -236,12 +268,18 @@ test("test-only cookie Page remains off; real HTTP /me establishes native two-Vi
     assert.equal(response.status,200);
     signedOut=true;
   };
-  withheld(await pageGet(a));
+  withheld(await pageGet(a,bootstrapEnabled?{path:bootstrapPath}:{}));
   assert.equal(signedOut,true,"native sign-out committed after buffering, before headers");
   closed(await pageGet(a));
+  if (bootstrapEnabled) {
+    withheld(await pageGet(a,{path:bootstrapPath}));
+    assert.deepEqual(await bootstrap(b),expectedBinding(bId,epochB));
+  }
   assert.deepEqual(await snapshot(b),live(epochB,9,false,"normal"));
   assert.equal(sql.prepare("SELECT count(*) n FROM patchboard_oauth_grant").get().n,0);
   assert.deepEqual(await db.one(app.boards.where({id:board})),initialBoard);
   assert.equal((await db.all(app.pagePersonalReceipts.where({boardId:board}))).length,0);
   t.diagnostic("Native /me, cookie and sign-out over direct TCP; committed test Jazz membership rotation reflected in a fixture-owned synchronous port, not a production or cross-store claim.");
+  t.diagnostic(bootstrapEnabled ? "Private first-party bootstrap disclosed only the current native A/B binding after /me." :
+    "Private first-party bootstrap was not enabled, so its route remained unavailable.");
 });
