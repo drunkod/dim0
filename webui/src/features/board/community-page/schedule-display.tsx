@@ -46,10 +46,10 @@ export function ScheduleDisplay({ timing, compact }: { timing: Timing; compact: 
     }
     const firstDate = calendar.format(start)
     const lastDate = end ? calendar.format(end) : undefined
-    return <p className={compact ? "text-xs tabular-nums" : "text-sm tabular-nums"} aria-label={t("Schedule time")}>
+    return <div role="group" className={compact ? "text-xs tabular-nums" : "text-sm tabular-nums"} aria-label={t("Schedule time")}>
       <time dateTime={timing.start}>{firstDate}, {visibleClock.format(start)}</time>
       {end && <>{" – "}<time dateTime={timing.end}>{lastDate !== firstDate && lastDate + ", "}{visibleClock.format(end)}</time></>}
-    </p>
+    </div>
   } catch {
     return null
   }
