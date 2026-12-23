@@ -27,6 +27,7 @@ test("migrate exact cbd6196f1795 Page snapshot without backfilling incarnation e
   const activeLifetimeRowId = randomUUID(), inactiveLifetimeRowId = randomUUID();
   const activeSettingsId = randomUUID(), inactiveSettingsId = randomUUID();
   const activeReceiptId = randomUUID(), inactiveReceiptId = randomUUID();
+  const activeSaveAttemptId = randomUUID();
   const entityId = randomUUID();
   const activeBinding = { accountId: memberId, boardId, pageId: activeConfigId, membershipEpoch: memberId, lifetimeId: activeLifetimeId };
   const inactiveBinding = { accountId: memberId, boardId, pageId: inactiveConfigId, membershipEpoch: memberId, lifetimeId: inactiveLifetimeId };
@@ -42,6 +43,17 @@ test("migrate exact cbd6196f1795 Page snapshot without backfilling incarnation e
     { ...activeBinding, requestId: "active-legacy-save", version: 3, changed: true, fingerprint: "active-fingerprint" },
     { ...inactiveBinding, requestId: "inactive-legacy-save", version: 8, changed: false, fingerprint: "inactive-fingerprint" },
   ];
+  // Inert historical storage data; no grant or authorization is created.
+  const activeSaveAttempt = {
+    ...activeBinding,
+    admissionId: activeSaveAttemptId,
+    grantId: "storage-only-grant-marker", subjectId: "storage-only-subject-marker",
+    clientId: "storage-only-client-marker", resource: "storage-only-resource-marker",
+    authorityStoreId: "storage-only-authority-store-marker",
+    layerId: null, requestId: receipts[0].requestId, fingerprint: receipts[0].fingerprint,
+    grantVersion: 4, expectedVersion: 2, version: 3, openedAtMs: 1_767_000_000_000,
+    changed: true, businessReplay: false,
+  };
   const sharedEntity = {
     boardId, kind: "node", payload: { id: entityId, graphUid: boardId, type: "note", version: 11, label: { markdown: "Shared legacy page" } },
     version: 11, updatedBy: ownerId, deleted: false,
@@ -68,6 +80,7 @@ test("migrate exact cbd6196f1795 Page snapshot without backfilling incarnation e
     await server.db.insert(old.pagePersonalSettings, settings[1], { id: inactiveSettingsId }).wait({ tier: "global" });
     await server.db.insert(old.pagePersonalReceipts, receipts[0], { id: activeReceiptId }).wait({ tier: "global" });
     await server.db.insert(old.pagePersonalReceipts, receipts[1], { id: inactiveReceiptId }).wait({ tier: "global" });
+    await server.db.insert(old.pagePersonalSaveAttempts, activeSaveAttempt, { id: activeSaveAttemptId }).wait({ tier: "global" });
     await server.db.insert(old.canvasEntities, sharedEntity, { id: entityId }).wait({ tier: "global" });
     await server.close(); server = null;
 
@@ -87,6 +100,7 @@ test("migrate exact cbd6196f1795 Page snapshot without backfilling incarnation e
       assertRow(await db.one(app.pagePersonalSettings.where({ id: inactiveSettingsId })), settings[1]);
       assertRow(await db.one(app.pagePersonalReceipts.where({ id: activeReceiptId })), receipts[0]);
       assertRow(await db.one(app.pagePersonalReceipts.where({ id: inactiveReceiptId })), receipts[1]);
+      assertRow(await db.one(app.pagePersonalSaveAttempts.where({ id: activeSaveAttemptId })), { id: activeSaveAttemptId, ...activeSaveAttempt });
       assertRow(await db.one(app.canvasEntities.where({ id: entityId })), sharedEntity);
       assert.deepEqual(await db.all(app.pageConfigIncarnationEvidence), [], "legacy rows must not mint historical provenance");
       await server.close(); server = null;
