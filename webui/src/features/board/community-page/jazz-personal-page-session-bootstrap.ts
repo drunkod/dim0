@@ -50,6 +50,8 @@ type BootstrapOptions = Readonly<{
   getCurrentActivation: () => PersonalPageSessionActivation | null
   readFreshIdentity: (signal: AbortSignal) => Promise<BootstrapIdentity>
   request?: BootstrapRequest
+  /** Only the actual bootstrap HTTP response; never a temporary identity/directory result. */
+  onBootstrapTemporarilyUnavailable?: () => void
 }>
 
 type BootstrapAttempt = VerifiedPersonalPageSessionContext | null | typeof temporaryPersonalPageBootstrap
@@ -61,7 +63,7 @@ type BootstrapAttempt = VerifiedPersonalPageSessionContext | null | typeof tempo
  * Importing or constructing this adapter does not read identity or the network.
  */
 export function createPersonalPageSessionBootstrapAttempt({
-  getCurrentActivation, readFreshIdentity, request = appRequest,
+  getCurrentActivation, readFreshIdentity, request = appRequest, onBootstrapTemporarilyUnavailable,
 }: BootstrapOptions): (signal: AbortSignal) => Promise<BootstrapAttempt> {
   return async signal => {
     try {
@@ -86,7 +88,10 @@ export function createPersonalPageSessionBootstrapAttempt({
       const { status } = response
       // Only a known bootstrap transport response is temporary, not a thrown
       // error, missing identity, stale owner or a rejected/invalid binding.
-      if (isTemporaryPersonalPageBootstrapStatus(status)) return temporaryPersonalPageBootstrap
+      if (isTemporaryPersonalPageBootstrapStatus(status)) {
+        onBootstrapTemporarilyUnavailable?.()
+        return temporaryPersonalPageBootstrap
+      }
       if (status !== 200) return null
 
       const value: unknown = await response.json()

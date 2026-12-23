@@ -66,7 +66,7 @@ import { setBoardPersistenceRef } from "@/features/board/persist/local/board-per
 import { acquireLocalBoardWriter } from "@/features/board/persist/local/local-writer-fence"
 import { BoardRegistry } from "@/features/board/persist/local/board-registry"
 import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
-import { useNativePersonalPageSource } from "./use-native-personal-page-source"
+import { useNativePersonalPageSource, type NativePersonalPageHistory } from "./use-native-personal-page-source"
 import { isTauri } from "@/platform"
 import { NativeBoardDataControl } from "@/features/board/data/native-board-data"
 import { JazzOfflineDownloadControl } from "@/features/board/jazz/jazz-offline-download"
@@ -139,6 +139,7 @@ type HarnessCanvasProps = {
   onCanvasRoute?: boolean
   /** Only the ordinary live BoardView supplies this host opt-in, not fixtures or previews. */
   nativePersonalPageOwner?: boolean
+  nativePersonalPageHistory?: NativePersonalPageHistory
   onLocalBoardChecked?: () => void
   onLocalBoardBlocked?: (message: string) => void
   /** Dormant test seam: only the verified first-party owner may supply it. */
@@ -149,7 +150,7 @@ type HarnessCanvasProps = {
 
 export function HarnessCanvas({
   local = false, onCanvasRoute = false, nativePersonalPageOwner = false, onLocalBoardChecked, onLocalBoardBlocked,
-  verifiedPersonalPageTest, verifiedPersonalPageBootstrapTest,
+  nativePersonalPageHistory, verifiedPersonalPageTest, verifiedPersonalPageBootstrapTest,
 }: HarnessCanvasProps = {}) {
   const boardId = useBoardAppStore((s) => s.boardId)
   const rootId = useBoardAppStore((s) => s.rootId)
@@ -199,7 +200,7 @@ export function HarnessCanvas({
     typeof window !== "undefined" && !isTauri() && import.meta.env.VITE_DIM0_PERSONAL_PAGE_TEST === "1" &&
     verifiedPersonalPageTest === undefined && verifiedPersonalPageBootstrapTest === undefined
   const nativePersonalPageSource = useNativePersonalPageSource(
-    nativePersonalPageEnabled && viewMode === "page", store, nativePersonalPageEnabled,
+    nativePersonalPageEnabled && viewMode === "page", store, nativePersonalPageEnabled, nativePersonalPageHistory,
   )
   const invitePageIntent = useSearch({ strict: false, select: (search) =>
     (search as Record<string, unknown>).community === "page" })

@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from "react"
 import { useCanvasStore } from "@canvas-harness/react"
+import { useCopy } from "@/i18n"
 import { useBoardAppStore } from "../harness/store/board-app-store"
 import { useConfirmedBoardProjection } from "../view-data/confirmed-board"
 import { readAuthoring } from "./authoring"
@@ -8,7 +9,8 @@ import { projectChronicle } from "./chronicle"
 import { projectCommunityPage } from "./model"
 import { ParticipantPage } from "./participant-page"
 import { projectJazzPersonalPage } from "./jazz-personal-page"
-import { personalPageResource, visiblePersonalPageResource, type PrivatePageUiScope, type VerifiedPersonalPageSource } from "./jazz-personal-page-source"
+import { personalPageResource, personalPageTemporarilyUnavailable, visiblePersonalPageResource,
+  type PrivatePageUiScope, type VerifiedPersonalPageSource } from "./jazz-personal-page-source"
 
 export type { VerifiedPersonalPageSource } from "./jazz-personal-page-source"
 
@@ -36,6 +38,7 @@ function useVerifiedPersonalPage(source: VerifiedPersonalPageSource | undefined,
 
 /** Applet and native view receive the same base model; none of these surfaces author shared records. */
 export function CommunityPageSurface({ density, appletId, native, verifiedPersonalPage }: SurfaceProps) {
+  const { t } = useCopy()
   const store = useCanvasStore()
   const boardId = useBoardAppStore(state => state.boardId)
   const rootId = useBoardAppStore(state => state.rootId)
@@ -58,12 +61,20 @@ export function CommunityPageSurface({ density, appletId, native, verifiedPerson
   const source = native && density === "full" && appletId === undefined &&
     model?.template === "schedule" && snapshot ? verifiedPersonalPage : undefined
   const presentation = useVerifiedPersonalPage(source, snapshot)
-  const displayedModel = presentation ? projectJazzPersonalPage(model, "personal-full-page", presentation) : model
+  const temporarilyUnavailable = presentation === personalPageTemporarilyUnavailable
+  const displayedModel = presentation && !temporarilyUnavailable
+    ? projectJazzPersonalPage(model, "personal-full-page", presentation) : model
   const setupNeeded = useMemo(() => {
     if (!native || density !== "full" || appletId !== undefined || model || !snapshot ||
         (role !== "owner" && role !== "member")) return false
     const { current, conflict } = readAuthoring(snapshot)
     return !current && !conflict
   }, [native, density, appletId, model, snapshot, role])
-  return <ParticipantPage model={displayedModel} density={density} previewAppletId={appletId} setupNeeded={setupNeeded} />
+  return <>
+    {temporarilyUnavailable && (role === "member" || role === "viewer") &&
+      <p role="status" className="mx-auto max-w-3xl px-5 pt-4 text-sm text-muted-foreground">
+        {t("Personal settings are temporarily unavailable. Showing the shared view.")}
+      </p>}
+    <ParticipantPage model={displayedModel} density={density} previewAppletId={appletId} setupNeeded={setupNeeded} />
+  </>
 }

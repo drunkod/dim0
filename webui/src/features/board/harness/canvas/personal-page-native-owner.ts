@@ -58,18 +58,20 @@ export function createNativePersonalPageOwner({
     },
     request,
     openVersionGate: versionWatermark ? binding => versionWatermark.bind(binding) : undefined,
-  })
+  }, { reportBootstrapStatus: true })
 
   if (!source) return undefined
   return {
     ...source,
-    subscribe(scope, bind, publish) {
+    subscribe(scope, bind, publish, reportTemporaryUnavailable) {
       if (scope.accountId !== expected.accountId || !stillSelected()) {
         publish(null)
         return () => {}
       }
       versionWatermark?.observeSelection(expected)
-      return source.subscribe(scope, bind, publish)
+      return source.subscribe(scope, bind, publish,
+        expected.nativeRole === "member" || expected.nativeRole === "viewer"
+          ? reportTemporaryUnavailable : undefined)
     },
   }
 }

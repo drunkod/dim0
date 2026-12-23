@@ -28,6 +28,7 @@ export type HarnessPersonalPageBootstrapTestInput = Readonly<{
 
 export function createHarnessPersonalPageBootstrapTestSource(
   enabled: boolean, input?: HarnessPersonalPageBootstrapTestInput,
+  { reportBootstrapStatus = false }: Readonly<{ reportBootstrapStatus?: boolean }> = {},
 ): VerifiedPersonalPageSource | undefined {
   if (!enabled || !input || !input.activation || typeof input.subscribeActivation !== "function" ||
       typeof input.getCurrentActivation !== "function" || typeof input.readFreshIdentity !== "function" ||
@@ -85,7 +86,7 @@ export function createHarnessPersonalPageBootstrapTestSource(
 
   return {
     authorityRevision: expected.generation,
-    subscribe(scope, bind, publish) {
+    subscribe(scope, bind, publish, reportTemporaryUnavailable) {
       // CommunityPageSurface subscribes only for the confirmed, visible
       // native full Schedule Page. Independently reject the wrong UI scope.
       if (retired || owner || scope.boardId !== expected.boardId || scope.rootId !== input.rootId ||
@@ -129,6 +130,7 @@ export function createHarnessPersonalPageBootstrapTestSource(
       }
       if (!live()) { end(); return close }
 
+      let bootstrapTemporarilyUnavailable = false
       const bootstrap = createPersonalPageSessionBootstrapAttempt({
         getCurrentActivation: () => live() ? expected : null,
         readFreshIdentity: async signal => {
@@ -137,6 +139,7 @@ export function createHarnessPersonalPageBootstrapTestSource(
             identity?.accountId === scope.accountId) ? identity : null
         },
         request: input.request,
+        onBootstrapTemporarilyUnavailable: () => { bootstrapTemporarilyUnavailable = true },
       })
 
       void (async () => {
@@ -146,7 +149,10 @@ export function createHarnessPersonalPageBootstrapTestSource(
           if (!live()) { end(); return }
           // No reader or timer on this lease; remain neutral until a new
           // visible lease repeats bootstrap with freshly verified identity.
-          if (context === temporaryPersonalPageBootstrap) return
+          if (context === temporaryPersonalPageBootstrap) {
+            if (reportBootstrapStatus && bootstrapTemporarilyUnavailable) reportTemporaryUnavailable?.()
+            return
+          }
           if (!context || context.binding.authorityRevision !== expected.generation ||
               context.binding.accountId !== scope.accountId || context.binding.boardId !== scope.boardId ||
               context.binding.canonicalPageId !== expected.expectedPageId ||
