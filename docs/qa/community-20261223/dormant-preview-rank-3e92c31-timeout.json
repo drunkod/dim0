@@ -1,0 +1,14 @@
+{
+  "sha": "3e92c3121e1ed9162631154025ba7b0c982b78af",
+  "checks": [
+    {
+      "check": "production Chromium on Mac; three real accounts and four browser contexts",
+      "browser": "153.0.8010.12"
+    },
+    {
+      "failed": "start",
+      "error": "page.goto: Timeout 11000ms exceeded. Call log: \u001b[2m  - navigating to \"[url] waiting until \"load\"\u001b[22m "
+    }
+  ],
+  "errors": []
+}

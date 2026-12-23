@@ -1,0 +1,19 @@
+{
+  "sha": "3e92c3121e1ed9162631154025ba7b0c982b78af",
+  "checks": [
+    {
+      "check": "two real accounts",
+      "browser": "153.0.8010.12"
+    },
+    {
+      "check": "organizer retains Board, Files, List and ordinary JSX; no Page markup"
+    },
+    {
+      "check": "viewer retains Board, Files, List and ordinary JSX; no Page markup"
+    },
+    {
+      "check": "zero Chronicle/personal-view/private Page HTTP requests or uncaught browser errors"
+    }
+  ],
+  "errors": []
+}
