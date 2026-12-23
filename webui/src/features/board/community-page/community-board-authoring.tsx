@@ -17,7 +17,7 @@ import { reconcileFirstPageSave, type FirstPageSave } from "./first-save-reconci
 import { FirstPageSaveOutcomeUnknown, saveFirstPageWithReceipt, type BoardFirstCreateCapabilityState } from "./first-save-ui"
 
 /** Mount only in Board chrome; the authority for all writes is still the existing Jazz service. */
-export function CommunityBoardAuthoring({ firstCreateCapability = { kind: "explicitly-off" } }: { firstCreateCapability?: BoardFirstCreateCapabilityState } = {}) {
+export function CommunityBoardAuthoring({ firstCreateCapability }: { firstCreateCapability?: BoardFirstCreateCapabilityState } = {}) {
   const store = useCanvasStore()
   const snapshot = useConfirmedBoardProjection(store)
   const boardId = useBoardAppStore(s => s.boardId)
