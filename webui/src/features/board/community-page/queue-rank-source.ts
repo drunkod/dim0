@@ -4,7 +4,7 @@ import { configurationRows, readAuthoring } from "./authoring"
 import { inQueueFrame, readQueueHeader, writeQueueRank } from "./queue-rank"
 
 export type RankScope = Pick<ConfirmedBoardProjection, "boardId" | "rootId" | "accountId">
-type State = { boardId: string | null; rootId: string | null; boardVisibility: string | null; boardRole: string | null }
+type State = { boardId: string | null; rootId: string | null; boardVisibility: string | null; boardRole: string | null; viewMode: "board" | "files" | "list" | "page"; canEdit: boolean }
 type Selected = { id: string; version: number }
 export type RankEditBase = { configuration: Selected }
 
@@ -30,7 +30,7 @@ export function prepareRankPatch(expected: RankScope, base: RankEditBase, target
   current: ConfirmedBoardProjection | null, state: State) {
   if (!current || current.publicRead || current.boardId !== expected.boardId || current.rootId !== expected.rootId ||
       current.accountId !== expected.accountId || state.boardId !== expected.boardId || state.rootId !== expected.rootId ||
-      state.boardVisibility !== "private" || (state.boardRole !== "owner" && state.boardRole !== "member")) return null
+      state.viewMode !== "board" || !state.canEdit || state.boardVisibility !== "private" || (state.boardRole !== "owner" && state.boardRole !== "member")) return null
   const live = readQueueSource(current)
   if (!live || live.configuration.id !== base.configuration.id || live.configuration.version !== base.configuration.version ||
       !live.choices.some(item => item.id === target.id && item.version === target.version)) return null
