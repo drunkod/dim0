@@ -16,8 +16,17 @@
 # Cases: verified empty, terminal non-OK, offline/online then 503 with no extra
 # request, late root response across folder replacement. This is not TS, React or
 # native/browser acceptance. TS, React, Vitest/CI and browser/screenshots UNRUN.
-# Follow-up before integration: check all useChronicleRead consumers in the approved
-# runner, and capture real full Page root/folder loading, empty and unavailable.
+# Mandatory merge gates (not included as product or test changes here):
+# - Existing webui/src/features/board/community-page/chronicle-read.test.ts:34–50:
+#   make the second account's 403 controllably pending. Assert the loading
+#   sentinel on switch at L45 (never old account data), then null after the 403.
+#   Preserve null on removal, old-request abort and ignored late completion.
+# - Same fixture L66–90: assert pending sentinel during online recovery and
+#   null on offline before re-entering; preserve counts and canceled-result fence.
+# - React/DOM: pending status only on full native Page; both Applet hosts retain
+#   existing unavailable UI, and public/unbound reads still do not start.
+# - Browser: capture real full Page root/folder loading, empty and unavailable;
+#   run approved TypeScript and focused React/Vitest checks before integration.
 #
 diff --git a/webui/src/features/board/community-page/chronicle-read.ts b/webui/src/features/board/community-page/chronicle-read.ts
 --- a/webui/src/features/board/community-page/chronicle-read.ts
