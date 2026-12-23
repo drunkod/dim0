@@ -3,8 +3,11 @@ import { isScheduleTimeZone, projectSchedule } from "./schedule"
 import { projectCatalog } from "./catalog"
 import { object, type AllowedField, type ProjectedField, type ViewReadPort } from "../view-data/fields"
 
+/** Presentation-only slot for separately authored supplemental prose; not a readable board field. */
+export type ViewField = ProjectedField | Readonly<{ name: "optionalDescription"; value: string }>
+
 export type ViewBlock = Readonly<{
-  blockId: string; entityId: string; version: number; fields: readonly ProjectedField[]
+  blockId: string; entityId: string; version: number; fields: readonly ViewField[]
   /** Queue number from the canonical record, independent of view ordering. */
   officialRank?: number
   next?: Readonly<{ id: string; version: number }>
