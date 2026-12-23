@@ -27,6 +27,20 @@ function scheduleNote(snapshot: ConfirmedBoardProjection) {
   return result
 }
 
+/** Compare the live router location before BoardScreen mirrors a history change into its store. */
+function isCurrentNativePageRoute(boardId: string, rootId: string | null) {
+  const { pathname, search } = window.location
+  if (!isBoardCanvasPath(pathname, boardId)) return false
+  const roots = new URLSearchParams(search).getAll("root_id")
+  if (roots.length === 0) return rootId === null
+  if (roots.length !== 1 || rootId === null) return false
+
+  // TanStack's default search format retains JSON-quoted strings. A
+  // non-string parsed value cannot match a confirmed, string-valued layer.
+  try { return JSON.parse(roots[0]) === rootId } catch { return roots[0] === rootId }
+}
+
+
 /** First-party owner for the isolated opt-in native Page, not a new Board or Applet task. */
 export function useNativePersonalPageSource(enabled: boolean, store: CanvasStore, trackWatermark = enabled) {
   const browserEnabled = enabled && typeof window !== "undefined" && typeof document !== "undefined"
@@ -53,7 +67,7 @@ export function useNativePersonalPageSource(enabled: boolean, store: CanvasStore
         const roleAllowsPage = boardRole === "member" || boardRole === "viewer"
         const sessionRevision = readJazzPageSessionRevision()
         const snapshot = readConfirmedBoardProjection(store)
-        if (!boardId || viewMode !== "page" || !isBoardCanvasPath(window.location.pathname, boardId) ||
+        if (!boardId || viewMode !== "page" || !isCurrentNativePageRoute(boardId, rootId) ||
             boardVisibility !== "private" || !roleAllowsPage || !sessionRevision || !snapshot ||
             snapshot.boardId !== boardId || snapshot.rootId !== rootId || snapshot.publicRead || !snapshot.accountId ||
             (snapshot.nativeRole !== "member" && snapshot.nativeRole !== "viewer")) {

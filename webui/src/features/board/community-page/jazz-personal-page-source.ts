@@ -4,6 +4,9 @@ import type { JazzPersonalPagePresentation } from "./jazz-personal-page"
 export type PrivatePageUiScope = Readonly<Pick<ConfirmedBoardProjection, "accountId" | "boardId" | "rootId">>
 type VerifiedPersonalPageSnapshot = Pick<JazzPersonalPagePresentation, "personal" | "optionalDescriptions">
 
+/** A presentation-only marker; it is never part of a verified read snapshot. */
+export const personalPageTemporarilyUnavailable = Symbol("Personal Page temporarily unavailable")
+
 /**
  * Optional adapter for a verified native Personal Page context. UI scope only
  * identifies the current surface; the adapter owns canonical Page/epoch and
@@ -17,6 +20,7 @@ export type VerifiedPersonalPageSource = Readonly<{
     scope: PrivatePageUiScope,
     bind: object,
     publish: (snapshot: VerifiedPersonalPageSnapshot | null) => void,
+    reportTemporaryUnavailable?: () => void,
   ): () => void
 }>
 
@@ -31,11 +35,13 @@ export function personalPageResource(source: VerifiedPersonalPageSource, scope: 
   let active: Lease | null = null
   let ended = false
   let data: JazzPersonalPagePresentation | null = null
+  let temporarilyUnavailable = false
 
   function retire(lease: Lease, terminal: boolean) {
     if (active === lease) {
       active = null
       data = null
+      temporarilyUnavailable = false
       ended = terminal
     }
     const close = lease.close
@@ -44,7 +50,8 @@ export function personalPageResource(source: VerifiedPersonalPageSource, scope: 
   }
 
   return {
-    getSnapshot: () => current() ? data : null,
+    getSnapshot: (): JazzPersonalPagePresentation | typeof personalPageTemporarilyUnavailable | null =>
+      current() ? temporarilyUnavailable ? personalPageTemporarilyUnavailable : data : null,
     subscribe(listener: () => void) {
       if (ended || !current()) return () => {}
       if (active) retire(active, false)
@@ -59,11 +66,16 @@ export function personalPageResource(source: VerifiedPersonalPageSource, scope: 
             return
           }
           if (snapshot.personal && snapshot.personal.bind !== lease.bind) return
+          temporarilyUnavailable = false
           data = {
             activeBind: lease.bind,
             personal: snapshot.personal,
             optionalDescriptions: snapshot.optionalDescriptions,
           }
+          listener()
+        }, () => {
+          if (active !== lease || !current() || data || temporarilyUnavailable) return
+          temporarilyUnavailable = true
           listener()
         })
         if (typeof close !== "function") throw new Error("Missing Personal Page unsubscribe")

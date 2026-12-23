@@ -731,6 +731,7 @@
   "Could not save this view. Try again.": "Не удалось сохранить вид. Попробуйте ещё раз.",
   "Selected page configuration could not be read. You can rebuild it.": "Не удалось прочитать прежнюю настройку. Вы можете собрать её заново.",
   "Personal view": "Личный вид",
+  "Personal settings are temporarily unavailable. Showing the shared view.": "Личные настройки временно недоступны. Показан общий вид.",
   "Only in this browser and only on your screen": "Только в этом браузере, только на вашем экране",
   "Reverse order": "Обратный порядок",
   "Hide descriptions": "Скрыть описания",
