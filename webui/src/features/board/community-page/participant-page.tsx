@@ -59,7 +59,7 @@ export function ParticipantPage({ model, density, previewAppletId, setupNeeded =
                 </div>}
               </>}
               {block.fields.map(({ name, value }) => name === "title"
-                ? <h2 key={name} className={compact ? "text-sm font-semibold" : "text-lg font-semibold"}>{value || (style.numbered ? block.officialRank ?? index + 1 : t("Untitled"))}</h2>
+                ? <h2 key={name} className={compact ? "break-words text-sm font-semibold" : "break-words text-lg font-semibold"}>{value || (style.numbered ? block.officialRank ?? index + 1 : t("Untitled"))}</h2>
                 : value && <p key={name} className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{value}</p>)}
               </div>
             </article>
