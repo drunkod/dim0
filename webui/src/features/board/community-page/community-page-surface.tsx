@@ -4,7 +4,7 @@ import { QueueRankSection } from "./queue-rank-editor"
 import { CommunityEventEditor } from "./event-editor"
 import { useChronicleRead } from "./chronicle-read"
 import { projectChronicle } from "./chronicle"
-import { useMemo, useState } from "react"
+import { useMemo, useState, useSyncExternalStore } from "react"
 import { useCanvasStore } from "@canvas-harness/react"
 import type { CanvasStore } from "@canvas-harness/core"
 import { useBoardAppStore } from "../harness/store/board-app-store"
@@ -13,13 +13,36 @@ import { readConfirmedBoardProjection, useConfirmedBoardProjection, type Confirm
 import { ParticipantPage } from "./participant-page"
 import { projectCommunityPage, type CommunityPageModel } from "./model"
 import { CommunityViewBuilder } from "./view-builder"
+import { projectJazzPersonalPage } from "./jazz-personal-page"
+import { personalPageResource, type PrivatePageUiScope, type VerifiedPersonalPageSource } from "./jazz-personal-page-source"
 import { applyPersonalLayout, loadPersonalLayout, savePersonalLayout, type PersonalLayout } from "./personal-layout"
 import { configurationId, configurationTitle, readAuthoring, readEventEditor, sameConfiguration, validatedBody, type AuthoringState } from "./authoring"
 
-type SurfaceProps = { density: "preview" | "full"; appletId?: string; native?: boolean }
+export type { VerifiedPersonalPageSource } from "./jazz-personal-page-source"
+
+type SurfaceProps = {
+  density: "preview" | "full"
+  appletId?: string
+  native?: boolean
+  verifiedPersonalPage?: VerifiedPersonalPageSource
+}
+
+const noPresentation = () => null
+const noSubscription = () => () => {}
+
+function useVerifiedPersonalPage(source: VerifiedPersonalPageSource | undefined, scope: PrivatePageUiScope) {
+  const { accountId, boardId, rootId } = scope
+  const authorityRevision = source?.authorityRevision
+  const resource = useMemo(() =>
+    source && authorityRevision
+      ? personalPageResource(source, Object.freeze({ accountId, boardId, rootId }), authorityRevision)
+      : null,
+    [source, accountId, boardId, rootId, authorityRevision])
+  return useSyncExternalStore(resource?.subscribe ?? noSubscription, resource?.getSnapshot ?? noPresentation, noPresentation)
+}
 
 /** Applet and native view receive the same base model; only the native page may personalize it. */
-export function CommunityPageSurface({ density, appletId, native }: SurfaceProps) {
+export function CommunityPageSurface({ density, appletId, native, verifiedPersonalPage }: SurfaceProps) {
   const store = useCanvasStore()
   const boardId = useBoardAppStore(state => state.boardId)
   const rootId = useBoardAppStore(state => state.rootId)
@@ -39,17 +62,24 @@ export function CommunityPageSurface({ density, appletId, native }: SurfaceProps
     ? chronicle && request ? { ...baseModel, blocks: projectChronicle(chronicle) } : null
     : baseModel, [baseModel, request, chronicle])
   if (native && appletId === undefined && density === "full" && snapshot) {
-    return <PrivatePage key={JSON.stringify([snapshot.accountId, snapshot.boardId, snapshot.rootId])}
-      store={store} snapshot={snapshot} model={model} canConfigure={role === "owner" || role === "member"} />
+    const scopeKey = JSON.stringify([snapshot.accountId, snapshot.boardId, snapshot.rootId])
+    return <PrivatePage key={verifiedPersonalPage ? scopeKey + ":jazz" : scopeKey}
+      store={store} snapshot={snapshot} model={model}
+      canConfigure={!verifiedPersonalPage && (role === "owner" || role === "member")}
+      verifiedPersonalPage={verifiedPersonalPage} />
   }
   return <ParticipantPage model={model} density={density} previewAppletId={appletId} />
 }
 
-function PrivatePage({ model, snapshot, store, canConfigure }: { model: CommunityPageModel | null
-  snapshot: ConfirmedBoardProjection; store: CanvasStore; canConfigure: boolean }) {
+function PrivatePage({ model, snapshot, store, canConfigure, verifiedPersonalPage }: { model: CommunityPageModel | null
+  snapshot: ConfirmedBoardProjection; store: CanvasStore; canConfigure: boolean; verifiedPersonalPage?: VerifiedPersonalPageSource }) {
   const { t } = useCopy()
   const writable = useBoardAppStore(state => state.canEdit)
-  const [layout, setLayout] = useState<PersonalLayout>(() => loadPersonalLayout(snapshot))
+  const [layout, setLayout] = useState<PersonalLayout>(() => verifiedPersonalPage ? {} : loadPersonalLayout(snapshot))
+  const presentation = useVerifiedPersonalPage(model?.template === "schedule" ? verifiedPersonalPage : undefined, snapshot)
+  const displayedModel = verifiedPersonalPage
+    ? presentation ? projectJazzPersonalPage(model, "personal-full-page", presentation) : model
+    : model ? applyPersonalLayout(model, layout) : null
   const [editing, setEditing] = useState<AuthoringState | null>(null)
   const [eventSource, setEventSource] = useState<{ base: AuthoringState; editor: NonNullable<ReturnType<typeof readEventEditor>> } | null>(null)
   const [notice, setNotice] = useState<string>()
@@ -59,6 +89,7 @@ function PrivatePage({ model, snapshot, store, canConfigure }: { model: Communit
     id: row.id, kind: row.type, title: row.fields(["title"])[0]?.value || "",
   })) : [], [latest])
   const changeLayout = (next: PersonalLayout) => {
+    if (verifiedPersonalPage) return
     const saved = savePersonalLayout(snapshot, next)
     setLayout(next)
     setNotice(saved ? undefined : t("The settings apply until you close the page: the browser did not allow saving them."))
@@ -121,7 +152,7 @@ function PrivatePage({ model, snapshot, store, canConfigure }: { model: Communit
   }
   return <>
     <div className="mx-auto flex w-full max-w-3xl flex-wrap items-start gap-4 px-5 pt-4 md:px-10">
-      {model && <details className="text-sm">
+      {model && !verifiedPersonalPage && <details className="text-sm">
         <summary className="cursor-pointer">{t("Personal view")}</summary>
         <p className="mt-1 text-xs text-muted-foreground">{t("Only in this browser and only on your screen")}</p>
         <label className="mt-2 block"><input type="checkbox" checked={layout.order === "reverse"}
@@ -151,7 +182,7 @@ function PrivatePage({ model, snapshot, store, canConfigure }: { model: Communit
         choices={eventEditor && latest && sameConfiguration(eventSource.base, latest) ? eventEditor.choices : eventSource.editor.choices}
         onSave={saveEvent} onClose={() => setEventSource(null)} />
     </div>}
-    <ParticipantPage model={model ? applyPersonalLayout(model, layout) : null} density="full"
+    <ParticipantPage model={displayedModel} density="full"
       setupNeeded={!!(canConfigure && latest && !latest.current && !latest.conflict)} />
   </>
 }
