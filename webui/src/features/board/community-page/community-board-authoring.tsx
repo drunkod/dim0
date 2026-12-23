@@ -12,7 +12,7 @@ import { CommunityPreviewControl } from "./preview-control"
 import { scheduleFieldPatch } from "./schedule-supplement"
 import { scheduleSupplementEnabled } from "./schedule-supplement-flag"
 import { QueueRankSection } from "./queue-rank-editor"
-import { CommunityViewBuilder } from "./view-builder"
+import { CommunityViewBuilder, type CommunityViewDraft } from "./view-builder"
 import { reconcileFirstPageSave, type FirstPageSave } from "./first-save-reconciliation"
 import { FirstPageSaveOutcomeUnknown, saveFirstPageWithReceipt, type BoardFirstCreateCapabilityState } from "./first-save-ui"
 
@@ -40,9 +40,9 @@ function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
   // first-create evidence on the account/Board/layer-keyed owner, not the form.
   const firstSaveRef = useRef<FirstPageSave | null>(null)
   const [firstSave, setFirstSaveValue] = useState<FirstPageSave | null>(null)
-  const draftRef = useRef<unknown | null>(null)
+  const draftRef = useRef<CommunityViewDraft | null>(null)
   const draftGeneration = useRef(0)
-  const retainDraft = useCallback((draft: unknown) => { draftRef.current = draft; draftGeneration.current++ }, [])
+  const retainDraft = useCallback((draft: CommunityViewDraft) => { draftRef.current = draft; draftGeneration.current++ }, [])
   const readRetainedDraft = useCallback(() => draftRef.current, [])
   const captureDraftGeneration = useCallback(() => draftGeneration.current, [])
   const clearDraft = useCallback((generation: number) => {
@@ -73,8 +73,8 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
   firstSave: FirstPageSave | null
   readFirstSave: () => FirstPageSave | null
   setFirstSave: (value: FirstPageSave | null) => void
-  readRetainedDraft: () => unknown | null
-  retainDraft: (value: unknown) => void
+  readRetainedDraft: () => CommunityViewDraft | null
+  retainDraft: (value: CommunityViewDraft) => void
   captureDraftGeneration: () => number
   clearDraft: (generation: number) => void
 }) {
@@ -224,7 +224,8 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
         {t("No events are available to edit.")}</p>}
       {latest.conflict && <p role="status">{t("This layer has two page configurations. Keep only one configuration note on the board.")}</p>}
     </div>}
-    {editing && <CommunityViewBuilder initialConfig={readRetainedDraft() ?? (firstSave ? JSON.parse(firstSave.markdown) : editing.value)}
+    {editing && <CommunityViewBuilder initialDraft={readRetainedDraft()}
+      initialConfig={firstSave ? JSON.parse(firstSave.markdown) : editing.value}
       choices={choices} onSave={saveConfig} onDraftChange={retainDraft}
       onClose={() => setEditing(null)}
       saveBlocked={!!firstSave && firstSave.state !== "retry-ready"}
