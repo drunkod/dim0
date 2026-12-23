@@ -29,11 +29,26 @@ function fixture() {
       style: { type }, label: { markdown: title }, content: { markdown: text },
     },
   })
-  owner.publish({ board_id: boardId, role: "viewer", visibility: "private", entities: [
-    note(viewId, "text", "DIM0 Community Page", JSON.stringify({ template: "chronicle", frameId, timeZone: "UTC" })),
-    note(frameId, "slide", "Frame", ""),
-    note(appletId, "applet", "", "<Widget data={{ communityPage: true }}><div /></Widget>"),
-  ] }, "viewer")
+  const positioned = (entry: JazzCanvasRecord): JazzCanvasRecord => ({
+    ...entry,
+    payload: { ...entry.payload, properties: {
+      nodePosition: { position: { x: 0, y: 0 } },
+      nodeSize: { size: { width: 100, height: 100 } },
+    } },
+  })
+  const frame = positioned(note(frameId, "slide", "Frame", ""))
+  const applet = note(appletId, "applet", "", "<Widget data={{ communityPage: true }}><div /></Widget>")
+  const publish = (template: "chronicle" | "schedule", revision: number, records: JazzCanvasRecord[] = []) => {
+    owner.publish({ board_id: boardId, role: "viewer", visibility: "private", entities: [
+      { ...note(viewId, "text", "DIM0 Community Page", JSON.stringify({ template, frameId, timeZone: "UTC" })), version: revision },
+      frame, applet, ...records,
+    ] }, "viewer")
+  }
+  publish("chronicle", 1)
+  const publishSchedule = () => {
+    const event = note(id(4), "text", "Current Schedule card", "Начало: 2026-12-28T17:00:00Z\nMeet at the south gate.")
+    publish("schedule", 2, [positioned({ ...event, version: 2 })])
+  }
   const mounted = render(<CanvasProvider store={store}>
     <div data-testid="native"><CommunityPageSurface density="full" native /></div>
     <div data-testid="applet-card"><CommunityPageSurface density="preview" appletId={appletId} /></div>
@@ -45,7 +60,7 @@ function fixture() {
     expect(visible).toHaveLength(1)
     expect(visible[0].getAttribute("data-community-page")).toBe(state)
   }
-  return { area, status }
+  return { area, status, publishSchedule }
 }
 
 function pendingReply() {
@@ -133,4 +148,41 @@ it("stays neutral offline, ignores the superseded Chronicle read and renders a c
     expect(within(area(surface)).getByRole("status").textContent).toBe("No records yet.")
     expect(area(surface).querySelector('[data-community-page="loading"],[data-community-page="unavailable"]')).toBeNull()
   }
+})
+
+// QA UNRUN: confirmed same-board template replacement during a pending Chronicle request.
+it("shows the current Schedule on Page and Applet even if the previous Chronicle reply arrives later", async () => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(true)
+  const previous = pendingReply()
+  const transport = installFetch(previous)
+  const { area, status, publishSchedule } = fixture()
+  status("native", "loading")
+  expect(transport).toHaveBeenCalledTimes(1)
+
+  act(() => publishSchedule())
+  const scheduleRow = (surface: typeof names[number]) => {
+    const host = area(surface)
+    expect(host.querySelector('[data-community-template="schedule"]')).not.toBeNull()
+    expect(host.querySelector('[data-community-page="loading"],[data-community-page="unavailable"]')).toBeNull()
+    expect(within(host).queryByText("Obsolete Chronicle card")).toBeNull()
+    const row = within(host).getByRole("listitem")
+    expect(row.getAttribute("data-entity-id")).toBe(id(4))
+    expect(row.getAttribute("data-entity-version")).toBe("2")
+    expect(within(row).getByText("Meet at the south gate.")).toBeTruthy()
+    expect(row.querySelector("time")?.getAttribute("datetime")).toBe("2026-12-28T17:00:00.000Z")
+    return row
+  }
+  const currentRows = names.map(scheduleRow)
+  expect(transport).toHaveBeenCalledTimes(1)
+
+  await act(async () => {
+    previous.resolve(Response.json({ viewId, revision: 1, timeZone: "UTC", rows: [
+      { id: id(5), version: 1, fields: [
+        { name: "title", value: "Obsolete Chronicle card" },
+        { name: "text", value: "Фаза: planned\nНачало: 2026-12-28T15:00:00Z" },
+      ] },
+    ] }))
+  })
+  for (const [index, surface] of names.entries()) expect(scheduleRow(surface)).toBe(currentRows[index])
+  expect(transport).toHaveBeenCalledTimes(1)
 })
