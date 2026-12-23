@@ -159,6 +159,31 @@ export const schema = s.defineSchema({
     status: s.enum("active", "retired"),
     provenanceStatus: s.enum("verified", "unconfirmed"),
   }).indexOnly(["authorityStoreId", "boardId", "configEntityId", "provenanceVersion"]),
+  // PROPOSAL ONLY: the DSL optional() permits either locator representation;
+  // it cannot enforce root => no layerId / layer => required layerId. Keep this
+  // conditional invariant as an explicit unresolved proposal constraint.
+  pageCurrentSlots: s.table({
+    authorityStoreId: s.string(), boardId: s.uuid(), configEntityId: s.uuid(),
+    slotRole: s.enum("page_config"), pageId: s.string(),
+    lifetimeRowId: s.uuid(), incarnationId: s.uuid(), lifetimeId: s.uuid(),
+    locatorKind: s.enum("root", "layer"), layerId: s.string().optional(),
+    currentStatus: s.enum("active", "retired"), version: s.int(), transitionVersion: s.int(),
+  }).indexOnly(["authorityStoreId", "boardId", "configEntityId", "slotRole"]),
+  pageCurrentSlotTransitions: s.table({
+    authorityStoreId: s.string(), boardId: s.uuid(), configEntityId: s.uuid(),
+    slotRole: s.enum("page_config"), pageId: s.string(),
+    actorId: s.uuid(), role: s.string(), requestId: s.string(),
+    operation: s.enum("adopt", "retire", "rebirth"),
+    operationFingerprint: s.string(), priorFingerprint: s.string(),
+    transitionVersion: s.int(), observedCanvasVersion: s.int(),
+    priorPresent: s.boolean(), priorLifetimeRowId: s.uuid().optional(),
+    priorIncarnationId: s.uuid().optional(), priorLifetimeId: s.uuid().optional(),
+    priorLocatorKind: s.enum("root", "layer").optional(), priorLayerId: s.string().optional(),
+    priorStatus: s.enum("active", "retired").optional(), priorVersion: s.int().optional(),
+    resultLifetimeRowId: s.uuid(), resultIncarnationId: s.uuid(), resultLifetimeId: s.uuid(),
+    resultLocatorKind: s.enum("root", "layer"), resultLayerId: s.string().optional(),
+    resultStatus: s.enum("active", "retired"), resultVersion: s.int(), resultFingerprint: s.string(),
+  }).indexOnly(["authorityStoreId", "boardId", "configEntityId", "slotRole", "actorId", "role", "requestId"]),
   // Private v2 payloads are bound to an explicit lifetime; never infer one for older rows.
   pagePersonalSettings: s.table({
     accountId: s.uuid(), boardId: s.uuid(), pageId: s.string(), membershipEpoch: s.uuid(),
@@ -519,6 +544,8 @@ export const permissions = definePermissions({
   historicalNoteRevisionImports: { read: false, insert: false, update: false, delete: false },
   pageConfigLifetimes: { read: false, insert: false, update: false, delete: false },
   pageConfigIncarnationEvidence: { read: false, insert: false, update: false, delete: false },
+  pageCurrentSlots: { read: false, insert: false, update: false, delete: false },
+  pageCurrentSlotTransitions: { read: false, insert: false, update: false, delete: false },
   pagePersonalSettings: { read: false, insert: false, update: false, delete: false },
   pagePersonalSaveAttempts: { read: false, insert: false, update: false, delete: false },
   pagePersonalReceipts: { read: false, insert: false, update: false, delete: false },
