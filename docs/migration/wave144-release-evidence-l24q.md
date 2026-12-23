@@ -45,6 +45,27 @@ The responsible root reports a **standard Mac build at exact candidate `cbcad4a0
 | Artifact origin/digest and full required test inventory | Unknown until complete candidate-bound commands, logs and artifacts are attached; the historical `index.html` digest above is file-specific only. |
 | Release readiness | Not established. This index does not authorize or certify a release. |
 
+## Focused combined WebUI diagnostic — exact d4c22da
+
+This section supplements the earlier shared evidence at `796f2cc97f7bda887cf6c0d771b5e09b527198dc`. Its candidate and direct source base for this documentation draft is the combined Peter/Alex UI staging commit `d4c22da48159b91edc2e90859a4e4c76fc68fe0e`, not a release or a claim that the staging branch is merged. The earlier evidence remains historical and scoped as above.
+
+Independent read-only GitHub comparisons establish:
+
+- `07975da4a9818a7b0afe967ae2ced0ebe7b46a12...d4c22da48159b91edc2e90859a4e4c76fc68fe0e`: ahead 9, behind 0, exactly 13 changed files, all in WebUI.
+- `b16f604701ffb6972dc52c525c2598aea3235490...d4c22da48159b91edc2e90859a4e4c76fc68fe0e`: ahead 24, behind 0, 37 changed paths, of which 17 are WebUI files.
+- The combined `webui/src/features/board/community-page/participant-page.test.tsx` blob `991d215fd272a5e3f9d50b1808d77f5cd94c4eaa` contains both the Peter untitled-heading regression and the Alex shared schedule supplement-removal/timing regression. Neither is silently replaced by the other.
+
+The responsible root reports an actual **focused local-cloud diagnostic**: archived exact `b16f604` WebUI tree (reported abbreviated tree ID `21138d6e`), applied all 17 exact final WebUI files from that complete GitHub compare, verified their Git blob identities, used an isolated temporary checkout and existing lock-matched dependencies (Vitest 4.1.11). This document independently verified the compare scope above, not the execution environment or raw logs.
+
+| Diagnostic | Reported result on the reconstructed exact WebUI source |
+| --- | --- |
+| Focused Vitest, nine files | **50/50 passed**, exit 0, 6.62 s; Chronicle read, Chronicle loading surface, B4T/B6U/B7S first-save cases, participant-page, model, schedule-display and collab-status. jsdom canvas-not-implemented warnings were observed. No live browser. |
+| WebUI app TypeScript | Initial check in a flat temp layout failed because relative sibling schema/source imports were missing. The root reconstructed the proper repository structure with exact unchanged imports (document-plan-limit, canvas-layout-core, canvas-adoption-nested-tail, adoption-transcript, canvas-folder-limits, Git blob identities checked), then `./node_modules/.bin/tsc -p tsconfig.app.json --noEmit` exited 0. This is the corrected-layout result, not a claim that the initial attempt passed. |
+
+The diagnostic used Node **24.24.0**. The exact candidate's [WebUI package manifest](https://github.com/drunkod/dim0/blob/d4c22da48159b91edc2e90859a4e4c76fc68fe0e/webui/package.json) declares `engines.node: "^20 || ^22"`, so this is useful evidence for a shared development integration review, **not an official supported-runtime or release acceptance run**. Exact raw test command transcript/log digest and full artifact digest are not supplied in this index. Do not combine 50/50 with historical counts above.
+
+Next release gate: repeat or confirm the focused checks under a declared supported Node version, then build and accept one exact combined candidate through the ordinary shared Board/Page/Applet product flow. Confirm saved shared changes propagate with unchanged entity ID, role-appropriate controls, draft recovery and long mobile text in actual browser presentation. Current combined build, live backend/host, mobile screenshot, two-account browser acceptance and external personal MCP remain unknown/not verified. No authority, deployment or release readiness follows from this diagnostic.
+
 ## Updating this record
 
 For each new evidence item record exact candidate SHA, exact command or capture procedure, date/time, result and a retained report or artifact SHA-256. Keep a test pass, build, migration fixture, runtime acceptance, artifact provenance and screenshot separately identified. Mark unavailable evidence unknown/not run, never infer success from related source or an earlier screenshot.
