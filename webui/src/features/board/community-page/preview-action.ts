@@ -13,7 +13,7 @@ const fail = (code: Failure): CommunityPreviewResult => ({ ok: false, code })
 const existing = (id: string): CommunityPreviewResult => ({ ok: true, id, disposition: "existing" })
 const deps = { read: readConfirmedBoardProjection, state: useBoardAppStore.getState, load: loadJazzCanvas, write: writeJazzNote }
 type Ports = Pick<typeof deps, "read" | "load" | "write"> & {
-  state(): Pick<ReturnType<typeof deps.state>, "boardId" | "rootId" | "boardVisibility" | "boardRole" | "canEdit">
+  state(): Pick<ReturnType<typeof deps.state>, "boardId" | "rootId" | "boardVisibility" | "boardRole" | "canEdit" | "viewMode">
 }
 
 // All native first-run actions for a layer address the same record; never upsert it.
@@ -39,7 +39,7 @@ export async function ensureCommunityPreview({ store, snapshot: initial, title =
     const s = port.read(store), board = port.state()
     return !initial.publicRead && !!accountId && s && !s.publicRead && s.accountId === accountId &&
       s.boardId === boardId && s.rootId === rootId && board.boardId === boardId &&
-      (board.rootId ?? null) === rootId && board.boardVisibility === "private" && editor(board.boardRole) && board.canEdit
+      (board.rootId ?? null) === rootId && board.viewMode === "board" && board.boardVisibility === "private" && editor(board.boardRole) && board.canEdit
       ? s : null
   }
   // Needed only on create/conflict: the ordinary scoped GET also finds existing legacy

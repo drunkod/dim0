@@ -25,7 +25,7 @@ const store = {} as CanvasStore
 function context(rows = records, accountId = "organizer") {
   let snapshot: ConfirmedBoardProjection | null = { boardId, rootId: null, accountId, publicRead: false, records: rows }
   const input = { store, snapshot }
-  const board: ReturnType<Port["state"]> = { boardId, rootId: null, boardRole: "owner", boardVisibility: "private", canEdit: true }
+  const board: ReturnType<Port["state"]> = { boardId, rootId: null, boardRole: "owner", boardVisibility: "private", canEdit: true, viewMode: "board" }
   let server = rows.slice()
   const response = (): JazzCanvasSnapshot => ({ board_id: boardId, visibility: "private", role: "owner", entities: server.slice() })
   const load = vi.fn<Port["load"]>(async () => response())
@@ -131,6 +131,15 @@ describe("explicit private Page preview action", () => {
       expect(await c.run()).toEqual({ ok: false, code: "scope" })
       if (check !== "late-write") expect(c.write).not.toHaveBeenCalled()
     }
+  })
+  it("does not create a shared Applet after the editor leaves Board during its pending read", async () => {
+    const c = context()
+    c.load.mockImplementation(async () => {
+      c.board.viewMode = "page"
+      return c.response()
+    })
+    expect(await c.run()).toEqual({ ok: false, code: "scope" })
+    expect(c.write).not.toHaveBeenCalled()
   })
   it("fails closed on a changed server configuration or a failed write; never blindly resubmits", async () => {
     const changed = context()
