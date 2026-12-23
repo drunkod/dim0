@@ -1,8 +1,8 @@
 /** Real Jazz/Better Auth. Candidate checkout + its production build (dev optional for preparation).
- * Run DIM0_QA_PROJECT=<absolute candidate> DIM0_QA_BACKEND=<source-identical checkout with deps> node community-registry-mac.mjs
- * Two synthetic passkey accounts, three isolated contexts, ephemeral loopback ports/stores. No personal profiles. */
+ * Run DIM0_QA_PROJECT=<absolute candidate> DIM0_QA_BACKEND=<source-identical checkout with deps> node community-preview-rank-mac.mjs
+ * Three synthetic passkey accounts, four isolated contexts, ephemeral loopback ports/stores. No personal profiles. */
 import assert from "node:assert/strict";
-import { openBoardSettings, checkReadOnlySurface } from "./community-board-settings.mjs";
+import { openBoardSettings, checkReadOnlySurface, checkNoBoardAuthoring, checkReadOnlyFullPage } from "./community-board-settings.mjs";
 import {spawn,execFileSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {createServer} from "node:net";
@@ -46,12 +46,13 @@ try{await run()}catch(error){process.exitCode=1;for(const a of actors){try{await
 async function run(){
  console.log("QA_FIXTURE",fixture,"EVIDENCE",evidence,"SHA",sha);await starts();
  assert.ok(process.env.DIM0_QA_CHROMIUM);browser=await chromium.launch({headless:true,executablePath:process.env.DIM0_QA_CHROMIUM,args:["--disable-background-networking","--host-resolver-rules=MAP localhost 127.0.0.1, MAP * ~NOTFOUND"]});
- const A=await actor("organizer"),B=await actor("participant"),C=await actor("second-organizer",A);
- assert.equal(A.me.accountId,C.me.accountId);assert.notEqual(A.me.accountId,B.me.accountId);
- mark("production Chromium on Mac; two real accounts and three browser contexts",{browser:browser.version()});
- const edit=A.page,part=B.page,boardPage=C.page;const btn=(p,name)=>p.getByRole("button",{name,exact:true});
+ const A=await actor("organizer"),B=await actor("participant-a"),C=await actor("second-organizer",A),D=await actor("participant-b");
+ assert.equal(A.me.accountId,C.me.accountId);assert.equal(new Set([A.me.accountId,B.me.accountId,D.me.accountId]).size,3);
+ mark("production Chromium on Mac; three real accounts and four browser contexts",{browser:browser.version()});
+ const edit=A.page,part=B.page,boardPage=C.page,partB=D.page;const btn=(p,name)=>p.getByRole("button",{name,exact:true});
  const title="Soundcheck · Acoustic set",board=(await api(A,"boards",{title})).board_id;
  const inv=await api(A,"invite",{board_id:board,role:"viewer"});await api(B,"join",{board_id:board,token:new URL(inv.invite_url).searchParams.get("invite")});
+ const invB=await api(A,"invite",{board_id:board,role:"viewer"});await api(D,"join",{board_id:board,token:new URL(invB.invite_url).searchParams.get("invite")});
  const read=async()=> (await api(A,"canvas?board_id="+board)).entities;
  const record=async id=>(await read()).find(r=>r.id===id);
  const assertNoApplet=async()=>assert.equal((await read()).filter(r=>r.kind==="node" && r.payload.type==="note" && r.payload.style?.type==="applet").length,0);
@@ -62,10 +63,10 @@ async function run(){
  await note(ira,"rectangle","Ira","Порядок: 2\nAcoustic guitar",2440,1170);
  await note(outside,"rectangle","Backstage","Not in the set",3300,1000);
  const initialV=await record(vera);assert.ok(initialV);await assertNoApplet();assert.equal((await read()).length,4);
- const url=origin+"/boards/"+board, actors3=[edit,part,boardPage];
- await Promise.all(actors3.map(async p=>{await p.goto(url);await expect(btn(p,"Change view")).toBeVisible({timeout:20000});await choose(p,"Page")}));
+ const url=origin+"/boards/"+board, actors4=[edit,part,boardPage,partB];
+ await Promise.all(actors4.map(async p=>{await p.goto(url);await expect(btn(p,"Change view")).toBeVisible({timeout:20000});await choose(p,"Page")}));
  stage="native UI creates configuration, board has no Applet";
- for(const p of actors3)for(const name of ["Configure page","Page settings","Edit performance order"])await expect(btn(p,name)).toHaveCount(0);
+ for(const p of actors4)await checkNoBoardAuthoring(expect,p);
  await openBoardSettings(edit);await btn(edit,"Configure page").click();
  const form=edit.getByRole("form",{name:"Page settings",exact:true});
  await form.getByRole("combobox",{name:"Template",exact:true}).selectOption("performance-queue");
@@ -74,7 +75,11 @@ async function run(){
  const rows=(p,m)=>p.locator('[data-community-page="'+m+'"] li[data-entity-id]');
  const ids=(p,m)=>rows(p,m).evaluateAll(es=>es.map(e=>e.getAttribute("data-entity-id")));
  const order=(p,m,want)=>expect.poll(()=>ids(p,m),{timeout:17000}).toEqual(want);
- await order(part,"full",[ira]);await assertNoApplet();assert.equal((await read()).length,5);
+ await order(part,"full",[ira]);await order(partB,"full",[ira]);
+ for(const p of [part,partB,boardPage])await checkReadOnlyFullPage(expect,p);
+ await choose(boardPage,"Board");await expect(btn(boardPage,"Page settings")).toBeVisible();
+ for(const p of [part,partB]){await choose(p,"Board");await checkNoBoardAuthoring(expect,p);await choose(p,"Page");await checkReadOnlyFullPage(expect,p);await order(p,"full",[ira]);}
+ await assertNoApplet();assert.equal((await read()).length,5);
  assert.deepEqual(await record(vera),initialV);await expect(btn(part,"Add preview to board")).toHaveCount(0);
  mark("Board > Page settings > Configure > Save creates the only configuration; participant reads the same record; no seeded Applet");
  stage="two organizers click explicit Add preview; actual Board, one Applet and no duplicate";
@@ -103,15 +108,15 @@ async function run(){
  await edit.getByRole("button",{name:"Download source",exact:true}).locator("..").getByRole("button",{name:"Close",exact:true}).click();
  await expect(expanded).toHaveCount(0);
  stage="Open preview again performs no write";await openBoardSettings(edit);
- await expect(btn(edit,open)).toBeVisible({timeout:15000});const writes=writeCount(edit),viewerWrites=writeCount(part);
+ await expect(btn(edit,open)).toBeVisible({timeout:15000});const writes=writeCount(edit),viewerWrites=writeCount(part),viewerBWrites=writeCount(partB);
  await btn(edit,open).click();await expect(appView(edit)).toBeVisible({timeout:16000});
  assert.equal(writes(),0);assert.deepEqual(await apps(),[app]);
  mark("Open preview on board reuses exact saved entity/version with no write");
  await openBoardSettings(edit);await expect(btn(edit,"Edit performance order")).toBeVisible();
  await expect(btn(part,"Edit performance order")).toHaveCount(0);
  const rank=edit.getByRole("spinbutton",{name:"Performance rank",exact:true}),who=edit.getByRole("combobox",{name:"Performer",exact:true}),save=btn(edit,"Save rank");
- const pair=async want=>{await order(part,"full",want);await order(boardPage,"preview",want)};
- const reloads=[];for(const [p,n] of [[part,"Page"],[boardPage,"Applet"]])p.on("domcontentloaded",()=>reloads.push(n));
+ const pair=async want=>{await order(part,"full",want);await order(partB,"full",want);await order(boardPage,"preview",want)};
+ const reloads=[];for(const [p,n] of [[part,"Viewer A Page"],[partB,"Viewer B Page"],[boardPage,"Applet"]])p.on("domcontentloaded",()=>reloads.push(n));
  stage="rank draft, explicit Save and two live renderers";
  await btn(edit,"Edit performance order").click();await who.selectOption({label:"Vera"});
  await expect(who.getByRole("option",{name:"Backstage",exact:true})).toHaveCount(0);
@@ -119,7 +124,7 @@ async function run(){
  await pair([ira]);assert.equal(writes(),0);assert.deepEqual(await record(vera),initialV);
  await save.click();await pair([vera,ira]);const revised=await record(vera);
  assert.equal(revised.id,vera);assert.equal(revised.version,initialV.version+1);assert.equal(revised.payload.content.markdown,"Порядок: 1\nUnplugged set");
- assert.deepEqual(reloads,[]);assert.equal(writes(),1);assert.equal(viewerWrites(),0);assert.equal((await read()).length,6);
+ assert.deepEqual(reloads,[]);assert.equal(writes(),1);assert.equal(viewerWrites(),0);assert.equal(viewerBWrites(),0);assert.equal((await read()).length,6);
  await snap(part,"wave9-queue-after-save");
  mark("unranked existing performer joined Page and same Applet only after Save; same ID, +1 version, unchanged prose, no reload/edit by viewer");
  stage="stale draft after independent real save";await btn(edit,"Edit performance order").click();await who.selectOption({label:"Vera"});await rank.fill("7");
@@ -127,14 +132,31 @@ async function run(){
  const rr=await api(C,"canvas/patch",{board_id:board,entity_id:vera,expected_version:revised.version,request_id:randomUUID(),field_patch:{content_markdown:other}});
  assert.equal(rr.version,revised.version+1);await pair([ira,vera]);await save.click();
  await expect(edit.getByRole("alert")).toContainText("Your rank was not saved.");await expect(rank).toHaveValue("7");
- const canonical=await record(vera);assert.equal(canonical.version,rr.version);assert.equal(canonical.payload.content.markdown,other);assert.deepEqual(reloads,[]);assert.deepEqual(await apps(),[app]);
+ const canonical=await record(vera);assert.equal(canonical.version,rr.version);assert.equal(canonical.payload.content.markdown,other);
+ for(const [p,m] of [[part,"full"],[partB,"full"],[boardPage,"preview"]]){
+   await expect(rows(p,m).filter({hasText:"Ira"}).getByLabel("Number 2",{exact:true})).toHaveText("2");
+   await expect(rows(p,m).filter({hasText:"Vera"}).getByLabel("Number 4",{exact:true})).toHaveText("4");
+ }assert.deepEqual(reloads,[]);assert.deepEqual(await apps(),[app]);
  mark("two real sessions: conflicting participant-visible update retained; organizer input stays 7, no destructive retry");
+ stage="remove Viewer A, re-invite same identity without touching Viewer B";
+ await api(A,"members/remove",{board_id:board,user_id:B.me.accountId});
+ assert.equal((await raw(B,"canvas?board_id="+board)).status,403);
+ await expect(rows(part,"full")).toHaveCount(0,{timeout:20000});
+ await order(partB,"full",[ira,vera]);await order(boardPage,"preview",[ira,vera]);
+ const again=await api(A,"invite",{board_id:board,role:"viewer"});
+ await api(B,"join",{board_id:board,token:new URL(again.invite_url).searchParams.get("invite")});
+ await part.goto(url);await expect(btn(part,"Change view")).toBeVisible({timeout:20000});
+ await choose(part,"Page");await checkReadOnlyFullPage(expect,part);
+ await order(part,"full",[ira,vera]);const sameAccount=await api(B,"me");assert.equal(sameAccount.accountId,B.me.accountId);
+ await order(partB,"full",[ira,vera]);assert.deepEqual(await apps(),[app]);
+ mark("real Viewer A revoke/rejoin leaves Viewer B and shared Applet unchanged; private membership epoch tested separately");
+
  stage="Russian Change view menu by keyboard, account-confirmed locale";
  const pref=await api(A,"account/preferences");const loc=await A.context.request.patch(base+"account/preferences",{data:{locale:"ru",expected_version:pref.version,request_id:randomUUID()},headers:{origin,referer:origin+"/"}});
  assert.equal(loc.status(),200);assert.equal((await api(A,"account/preferences")).locale,"ru");
  await edit.goto(url+"?community=page");await expect(edit.locator("html")).toHaveAttribute("lang","ru");
  await expect(edit.locator('[data-community-page="full"]')).toBeVisible({timeout:17000});
- await expect(btn(edit,"Изменить порядок выступлений")).toHaveCount(0);
+ await checkReadOnlyFullPage(expect,edit,"ru");
  const change=btn(edit,"Сменить вид");await change.focus();await edit.keyboard.press("Enter");
  const options=["Доска","Файлы","Список","Страница"];
  for(const s of options)await expect(edit.getByRole("menuitem",{name:s,exact:true})).toBeVisible();
