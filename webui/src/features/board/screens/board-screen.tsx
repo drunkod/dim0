@@ -1,8 +1,9 @@
 import { useEffect } from "react"
-import { Outlet, useParams, useSearch } from "@tanstack/react-router"
+import { Outlet, useParams, useRouterState, useSearch } from "@tanstack/react-router"
 import { BoardView } from "../components/board-view"
 import { useHarnessSurfaceFromUrl } from "../harness/hooks/use-surface-from-url"
 import { useBoardAppStore } from "../harness/store/board-app-store"
+import { legacyPlainNumericLayerId } from "../utils/legacy-plain-layer-id"
 
 
 // Board screen — parent route for the canvas. The surface routes
@@ -20,7 +21,12 @@ export const BoardScreen = () => {
     strict: false,
     select: (s: { root_id?: string }) => ({ rootId: s?.root_id }),
   })
-  const rootId = boardSearch?.rootId
+  // Read just the old plain numeric ID before the router's JSON decoding
+  // can turn it into a number. The regular quoted/string route stays unchanged.
+  const legacyRootId = useRouterState({
+    select: ({ location }) => legacyPlainNumericLayerId(new URLSearchParams(location.searchStr).getAll("root_id")),
+  })
+  const rootId = legacyRootId ?? boardSearch?.rootId
 
   const setBoardScope = useBoardAppStore((s) => s.setBoardScope)
 
