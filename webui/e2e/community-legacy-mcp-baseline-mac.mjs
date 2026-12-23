@@ -8,6 +8,7 @@ import {createWriteStream} from "node:fs";
 import {tmpdir} from "node:os";
 import {join,resolve} from "node:path";
 import {createRequire} from "node:module";
+import {readCoexistenceContract,goldenBoardNames,discoverResource,verifyMountedCoexistence} from "./community-mcp-coexistence-contract.mjs";
 const root=resolve(process.env.DIM0_QA_PROJECT||new URL("../../",import.meta.url).pathname),backendTree=resolve(process.env.DIM0_QA_BACKEND||root),web=join(root,"webui"),server=join(backendTree,"integrations/patchboard/apps/server");
 const {chromium,expect}=createRequire(join(web,"package.json"))("@playwright/test");
 const serverRequire=createRequire(join(server,"package.json"));
@@ -23,6 +24,8 @@ const ui=await port();let back=await port();while(ui===back)back=await port();
 const origin="http://localhost:"+ui,base=origin+"/patchboard-private/api/";
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!(/^(PATCHBOARD_|DIM0_|VITE_|JAZZ_|DATABASE_URL$|APP_PORT$|PORT$|BETTER_AUTH_|.*_PROXY$)/i.test(k))));
 Object.assign(env,{PATCHBOARD_PRIVATE_ROOT:fixture,PATCHBOARD_PRIVATE_ORIGIN:origin,PATCHBOARD_PRIVATE_DEV:"1",PATCHBOARD_PRIVATE_DIM0_ONLY:"1",PATCHBOARD_PRIVATE_PORT:String(back),VITE_DIM0_JAZZ_CANVAS:"1",VITE_DIM0_COMMUNITY_PAGE:"1",BETTER_AUTH_TELEMETRY:"0",DO_NOT_TRACK:"1",CI:"1"});
+const mountedContract=process.env.DIM0_QA_PAGE_CONTRACT?await readCoexistenceContract(process.env.DIM0_QA_PAGE_CONTRACT,origin):null;
+if(mountedContract)Object.assign(env,mountedContract.fixtureFlags);
 let stage="start";const jobs=[],checks=[],errors=[];let browser;const actors=[];
 const mark=(s,details={})=>{checks.push({check:s,...details});console.log(s,JSON.stringify(details))};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -38,8 +41,15 @@ async function raw(a,path,data){const r=data===undefined?await a.context.request
 async function api(a,path,data){const r=await raw(a,path,data);assert.ok(r.status>=200&&r.status<300,path+" returned "+r.status+" "+(r.body?.error??""));return r.body}
 
 const mcpURL=origin+"/patchboard-private-mcp", callbackURL="http://127.0.0.1:7432/callback";
-let provider;const clients=[];
+let provider,boardDiscovery;const clients=[];
 async function discovery(){
+  if(mountedContract){
+    const same=new URL(mountedContract.mcpResourcePath,origin).href===mcpURL;
+    boardDiscovery=await discoverResource(discoverOAuthServerInfo,mcpURL,origin,same?["board:read","board:write","page:personalize"]:["board:read","board:write"]);
+    provider=boardDiscovery.provider;
+    mark("mounted ordinary OAuth resource discovery",{scopes:boardDiscovery.issuerScopes});
+    return;
+  }
   const unauth=await fetch(mcpURL,{redirect:"manual"});assert.equal(unauth.status,401);
   assert.match(unauth.headers.get("www-authenticate")||"",/resource_metadata=/);
   const discovered=await discoverOAuthServerInfo(mcpURL);
@@ -89,7 +99,7 @@ async function grant(a,scope,board){
   assert.equal(names.includes("patch_canvas_entity"),scope.includes("board:write"));
   assert.ok(!names.some(n=>/personal[_-]?page|page[_-]?personaliz/i.test(n)));
   mark(a.label+" tools/list",{scope,names});
-  return {client,names};
+  return {client,names,token:token.access_token};
 }
 async function call(c,name,args){
   const r=await c.callTool({name,arguments:args});
@@ -149,6 +159,26 @@ async function run(){
  assert.equal(updated.version,ownerAfter.version);assert.equal(updated.version,before.version+1);
  assert.equal(updated.payload.content.markdown,newBody);assert.equal(ownerAfter.payload.content.markdown,newBody);
  mark("legacy read-only and cross-board denials; Viewer with write scope denied without mutation; non-owner Editor writes exactly one shared version; Viewer sees same note update",{beforeVersion:before.version,afterVersion:updated.version});
+ if(mountedContract){
+   stage="mounted coexistence: exact golden legacy inventory and isolated Page grant";
+   const golden=await goldenBoardNames(join(root,"docs/qa/community-20261223/legacy-mcp-baseline-c66ec47.json"));
+   // Create a separate supported schedule configuration only in this synthetic board.
+   const frame=randomUUID(),ride=randomUUID(),canonical=randomUUID();
+   const note=(id,type,caption,md,x,y)=>api(owner,"canvas/write-note",{board_id:board,id,note_type:type,title:caption,markdown:md,x,y});
+   await note(frame,"slide","Synthetic ride frame","",0,300);
+   await note(ride,"rectangle","Fixture ride","Начало: 2027-01-15T10:00:00+05:00\nКонец: 2027-01-15T13:00:00+05:00\nMeet at south gate.",150,400);
+   await note(canonical,"text","DIM0 Community Page",JSON.stringify({template:"schedule",frameId:frame,timeZone:"Asia/Yekaterinburg"}),0,950);
+   const legacyAfter=await readOwner();
+   async function connect(token,resource){
+    const c=new Client({name:"dim0 synthetic coexistence baseline",version:"1.0"});
+    clients.push(c);
+    await c.connect(new StreamableHTTPClientTransport(new URL(resource),{requestInit:{headers:{Authorization:"Bearer "+token}}}));
+    return c;
+   }
+   await verifyMountedCoexistence({contract:mountedContract,golden,origin,boardResource:mcpURL,boardDiscovery,actor:viewer,board,canonical,callbackURL,
+    boardGrant:viewerWrite,viewerRead,editorGrant:editorWrite,discover:discoverOAuthServerInfo,connect,deny,readArgs,patchArgs:patch(legacyAfter.version),expect,mark});
+   assert.deepEqual(await readOwner(),legacyAfter,"scope family checks mutated the existing shared Board note");
+ }
  assert.deepEqual(errors,[]);assert.equal(rev(root,"HEAD"),sha);
 }
 try{await run()}catch(error){process.exitCode=1;const safe=String(error?.message||error).split("\n").slice(0,7).join(" ").replace(/https?:\/\/[^\s]+/g,"[url]").replace(/[A-Za-z0-9_-]{43,}/g,"[redacted]");console.error("FAIL at",stage,safe);checks.push({failed:stage,error:safe})}finally{
