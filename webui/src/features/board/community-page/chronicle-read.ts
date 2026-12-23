@@ -9,11 +9,14 @@ export type ChronicleResponse = Readonly<{
 type View = Readonly<{ id: string; version: number }>
 type Entry = {
   data: ChronicleResponse | null
+  loading: boolean
   users: Map<() => void, number>
   abort?: AbortController
   detach?: () => void
 }
 const cache = new WeakMap<ConfirmedBoardProjection, Map<string, Entry>>()
+/** Presentation state only; no rows are retained or exposed while loading. */
+export const chronicleReadLoading = Symbol("Community Chronicle loading")
 const noSnapshot = () => null
 const noSubscribe = () => () => {}
 const version = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 1
@@ -55,25 +58,35 @@ function resource(snapshot: ConfirmedBoardProjection, view: View) {
   const key = view.id + ":" + view.version
   const get = () => cache.get(snapshot)?.get(key)
   return {
-    getSnapshot: () => get()?.data ?? null,
+    getSnapshot: (): ChronicleResponse | typeof chronicleReadLoading | null => {
+      const entry = get()
+      return entry?.loading ? chronicleReadLoading : entry?.data ?? null
+    },
     subscribe(listener: () => void) {
       let map = cache.get(snapshot)
       if (!map) cache.set(snapshot, map = new Map())
       let entry = map.get(key)
       if (!entry) {
-        const current: Entry = { data: null, users: new Map() }
+        const current: Entry = { data: null, loading: false, users: new Map() }
         entry = current
         map.set(key, entry)
         const query = new URLSearchParams({ board_id: snapshot.boardId })
         if (snapshot.rootId !== null) query.set("layer_id", snapshot.rootId)
         let retry = false, terminal = false
         const notify = () => current.users.forEach((_, listener) => listener())
+        const finishLoading = () => {
+          if (!current.loading) return
+          current.loading = false
+          notify()
+        }
         const start = () => {
           if (terminal || current.abort || get() !== current) return
           if (navigator.onLine === false) { retry = true; return }
           retry = false
           const abort = new AbortController()
           current.abort = abort
+          current.loading = true
+          notify()
           const active = () => get() === current && current.abort === abort && !abort.signal.aborted
           void (async () => {
             try {
@@ -88,12 +101,18 @@ function resource(snapshot: ConfirmedBoardProjection, view: View) {
                 return
               }
               const data = decode(await response.json(), view)
-              if (!active() || !current.users.size) return
+              // Keep a verified result during same-key unsubscribe/reacquire grace.
+              // Final cleanup removes the entry; late or foreign entries cannot publish.
+              if (!active()) return
               if (!data) { terminal = true; return }
               current.data = data
-              notify()
             } catch { if (active()) retry = true }
-            finally { if (current.abort === abort) current.abort = undefined }
+            finally {
+              if (get() === current && current.abort === abort) {
+                current.abort = undefined
+                finishLoading()
+              }
+            }
           })()
         }
         const offline = () => {
@@ -101,6 +120,7 @@ function resource(snapshot: ConfirmedBoardProjection, view: View) {
           current.abort = undefined
           retry = !terminal
           current.data = null
+          current.loading = false
           notify()
         }
         const online = () => { if (retry && current.users.size) start() }
@@ -130,7 +150,7 @@ function resource(snapshot: ConfirmedBoardProjection, view: View) {
   }
 }
 
-export function useChronicleRead(snapshot: ConfirmedBoardProjection | null, view: View | null): ChronicleResponse | null {
+export function useChronicleRead(snapshot: ConfirmedBoardProjection | null, view: View | null): ChronicleResponse | typeof chronicleReadLoading | null {
   const viewId = view?.id
   const revision = view?.version
   const source = useMemo(() =>
