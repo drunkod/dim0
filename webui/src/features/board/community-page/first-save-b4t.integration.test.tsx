@@ -27,10 +27,13 @@ vi.mock("../harness/store/board-app-store", () => {
   return { useBoardAppStore }
 })
 vi.mock("../view-data/confirmed-board", () => ({ useConfirmedBoardProjection: () => mocks.snapshot, readConfirmedBoardProjection: () => mocks.snapshot }))
-vi.mock("./authoring", () => ({
-  configurationId: async () => "page-id", configurationTitle: "Page", readAuthoring: () => mocks.authoring,
-  readEventEditor: () => null, sameConfiguration: () => true, validatedBody: (value: unknown) => JSON.stringify(value),
-}))
+vi.mock("./authoring", async (importOriginal) => {
+  const { sameConfiguration } = await importOriginal<typeof import("./authoring")>()
+  return {
+    configurationId: async () => "page-id", configurationTitle: "Page", readAuthoring: () => ({ ...mocks.authoring }),
+    readEventEditor: () => null, sameConfiguration, validatedBody: (value: unknown) => JSON.stringify(value),
+  }
+})
 vi.mock("../jazz/jazz-canvas-api", () => ({
   JazzCanvasApiError: class JazzCanvasApiError extends Error {
     status: number
@@ -71,6 +74,7 @@ afterEach(cleanup)
 const existingNoteId = "18b1719bc5c74e5180838d3b23143ee2"
 const priorExisting = { template: "catalog", frameId: "frame", prefix: "saved v8" }
 const sentExisting = { ...priorExisting, prefix: "sent to board" }
+const newerExisting = { ...priorExisting, prefix: "newer unsent draft" }
 const configure = () => screen.getByRole("button", { name: "Configure page" }) as HTMLButtonElement
 const save = () => screen.getByRole("button", { name: "Save view" }) as HTMLButtonElement
 const setPrefix = (value: string) => fireEvent.change(screen.getByRole("textbox", { name: /Title prefix/ }), { target: { value } })
@@ -147,7 +151,13 @@ describe("B4T first-save form integration", () => {
     const existing = existingV8()
     let acknowledge!: (value: JazzCanvasPatchReceipt) => void
     const pending = new Promise<JazzCanvasPatchReceipt>(resolve => { acknowledge = resolve })
-    mocks.patch.mockReturnValueOnce(pending)
+    const acknowledgedV9 = existing.receipt()
+    const acknowledgedV10: JazzCanvasPatchReceipt = {
+      ...acknowledgedV9, version: 10, previousVersion: 9,
+      payload: { ...acknowledgedV9.payload, version: 10, content: { markdown: JSON.stringify(newerExisting) } },
+      receiptId: "830fb6a3-4ad3-413c-af29-bc6dfdd5687a", eventId: "f34ca41a-e5ec-44ee-8c26-ded82ab84c3e",
+    }
+    mocks.patch.mockReturnValueOnce(pending).mockResolvedValueOnce(acknowledgedV10)
     try {
       const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
       open()
@@ -166,22 +176,34 @@ describe("B4T first-save form integration", () => {
       expect(configure().disabled).toBe(false)
       click("Configure page")
       expect(prefix()).toBe(sentExisting.prefix)
-      setPrefix("newer unsent draft")
+      setPrefix(newerExisting.prefix)
+      expect(screen.getByRole("status").textContent).toBe("Saving…")
       expect(save().disabled).toBe(true)
       fireEvent.submit(screen.getByRole("form", { name: "Page settings" }))
       expect(mocks.patch).toHaveBeenCalledTimes(1)
 
-      await act(async () => { acknowledge(existing.receipt()); await pending })
-      expect(prefix()).toBe("newer unsent draft")
+      await act(async () => { acknowledge(acknowledgedV9); await pending })
+      expect(screen.getByRole("status").textContent).toBe("Loading…")
+      expect(prefix()).toBe(newerExisting.prefix)
       expect(save().disabled).toBe(true)
       fireEvent.submit(screen.getByRole("form", { name: "Page settings" }))
       expect(mocks.patch).toHaveBeenCalledTimes(1)
 
+      // Independent v9 projection describes the acknowledged Save, not the newer draft.
       existing.confirm(9, sentExisting)
       rerender(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
-      expect(prefix()).toBe("newer unsent draft")
+      await act(async () => { await Promise.resolve() })
+      expect(prefix()).toBe(newerExisting.prefix)
       expect(save().disabled).toBe(false)
       expect(mocks.patch).toHaveBeenCalledTimes(1)
+
+      click("Save view")
+      await waitFor(() => expect(mocks.patch).toHaveBeenNthCalledWith(
+        2, mocks.snapshot.boardId, existingNoteId, 9, expect.any(String),
+        { content_markdown: JSON.stringify(newerExisting) }, mocks.snapshot.accountId,
+      ))
+      await act(async () => { await Promise.resolve() })
+      expect(mocks.patch).toHaveBeenCalledTimes(2)
       expect(mocks.write).not.toHaveBeenCalled()
       expect(mocks.create).not.toHaveBeenCalled()
     } finally { existing.restore() }
