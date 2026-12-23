@@ -4,6 +4,8 @@ import { createPageWriteReconciliationClassifier } from "./personal-page-write-r
 
 const uid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
 const storeId="fixture-private-native-store";
+const grant=Object.freeze({clientId:"original-client",resource:"http://localhost/original",grantVersion:3});
+const nativeClaim=Object.freeze({authorityStoreId:storeId,...grant});
 const txn="0123456789abcdef".repeat(2);
 const attempt=Object.freeze({
   leaseId:uid(1),grantId:"fixture-original-grant",admissionId:uid(1),openedAtMs:500,subjectId:"fixture-subject",
@@ -16,11 +18,11 @@ const row=Object.freeze({
   verified_subject_id:attempt.subjectId,verified_board_id:attempt.boardId,
   operation_identity:JSON.stringify({tool:"page-personalize-save",accountId:attempt.accountId,boardId:attempt.boardId,
     layerId:attempt.layerId,pageId:attempt.pageId,membershipEpoch:attempt.membershipEpoch,lifetimeId:attempt.lifetimeId,
-    requestId:attempt.requestId,expectedVersion:attempt.expectedVersion,fingerprint:attempt.fingerprint}),
+    requestId:attempt.requestId,expectedVersion:attempt.expectedVersion,fingerprint:attempt.fingerprint,nativeClaim}),
 });
 const closed=Object.freeze({kind:"closed-original-native-attempt",attempt});
-const witness=Object.freeze({kind:"native-committed-attempt",storeId,attempt,changed:true,version:5});
-const correlation=Object.freeze({kind:"durable-original-submission",storeId,attempt,txId:txn});
+const witness=Object.freeze({kind:"native-committed-attempt",storeId,attempt,grant,changed:true,version:5});
+const correlation=Object.freeze({kind:"durable-original-submission",storeId,attempt,grant,txId:txn});
 const outcome=outcome=>({kind:"native-terminal-settlement",storeId,txId:txn,outcome});
 const decide=(evidence,input=row)=>createPageWriteReconciliationClassifier({
   storeId,readClosedOriginalAttempt:()=>evidence,
@@ -93,6 +95,27 @@ test("bad ledger rows do not even consult the authority",()=>{
     {...row,operation_identity:JSON.stringify({...JSON.parse(row.operation_identity),expectedVersion:"4"})}]) {
     assert.deepEqual(read(candidate),{kind:"hold",reason:"invalid-reservation"});
   }
+});
+test("unclaimed or malformed original metadata never consults native authority",()=>{
+  const read=createPageWriteReconciliationClassifier({storeId,readClosedOriginalAttempt(){assert.fail("unverified claim read");}});
+  for(const claim of [undefined,null,[],{clientId:grant.clientId,resource:grant.resource,grantVersion:3},
+    {...nativeClaim,authorityStoreId:" "},{...nativeClaim,clientId:" "},{...nativeClaim,resource:" "},
+    {...nativeClaim,grantVersion:"3"},{...nativeClaim,grantVersion:0},{...nativeClaim,grantVersion:2147483648}]) {
+    const input={...row,operation_identity:JSON.stringify({...JSON.parse(row.operation_identity),nativeClaim:claim})};
+    assert.deepEqual(read(input),{kind:"hold",reason:"invalid-reservation"});
+  }
+});
+test("native committed metadata is exact for both witness and correlation, with no substitutes",()=>{
+  for(const unverified of [undefined,null,{...grant,clientId:grant.clientId+" "},
+    {...grant,resource:grant.resource+"/"},{...grant,grantVersion:grant.grantVersion+1},
+    {...grant,grantVersion:String(grant.grantVersion)},Object.create(grant)]) {
+    held({...closed,commitWitness:{...witness,grant:unverified}});
+    held({...closed,correlation:{...correlation,grant:unverified},terminal:outcome("accepted")});
+  }
+  const differentAuthority=createPageWriteReconciliationClassifier({
+    storeId:"other-store",readClosedOriginalAttempt(){assert.fail("wrong authority read");},
+  });
+  assert.deepEqual(differentAuthority(row),{kind:"hold",reason:"mismatch"});
 });
 test("authority failure remains pending",()=>{
   const read=createPageWriteReconciliationClassifier({storeId,readClosedOriginalAttempt(){throw Error("unavailable");}});

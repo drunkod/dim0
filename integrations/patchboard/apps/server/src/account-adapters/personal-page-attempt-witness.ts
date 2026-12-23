@@ -4,7 +4,7 @@
  */
 import { createHash } from "node:crypto";
 import { fingerprintInput, parseCommand, type Receipt } from "../page-private-contract.ts";
-import type { OriginalPageAttempt } from "./personal-page-write-reconciliation.ts";
+import type { OriginalPageAttempt, OriginalPageNativeGrant } from "./personal-page-write-reconciliation.ts";
 
 const SCOPE="page:personalize";
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -13,7 +13,7 @@ const attemptKeys=["leaseId","grantId","admissionId","openedAtMs","subjectId","a
   "layerId","pageId","membershipEpoch","lifetimeId","requestId","expectedVersion","fingerprint"] as const;
 const grantKeys=["clientId","resource","grantVersion"] as const;
 type Command=ReturnType<typeof parseCommand>;
-type GrantKey=Readonly<{clientId:string;resource:string;grantVersion:number}>;
+type GrantKey=OriginalPageNativeGrant;
 type OriginalVerifiedLease=Readonly<{
   attempt:OriginalPageAttempt; grant:GrantKey;
   // Trusted verifier, not POST fields. Offline access is transport metadata only.
@@ -96,7 +96,7 @@ export function projectPrivateAttemptWitness(
   return Object.freeze({
     kind:"closed-original-native-attempt" as const, attempt,
     commitWitness:Object.freeze({kind:"native-committed-attempt" as const,storeId:authorityStoreId,
-      attempt,changed:w.changed,version:w.version}),
+      attempt,grant:pinGrant(w),changed:w.changed,version:w.version}),
   });
 }
 

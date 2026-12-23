@@ -24,7 +24,8 @@ function reservation(a){
   const {leaseId,admissionId,grantId,openedAtMs,subjectId,...identity}=a;
   return {id:leaseId,grant_id:grantId,admission_id:admissionId,opened_at_ms:openedAtMs,
     tool_name:"page-personalize-save",verified_subject_id:subjectId,verified_board_id:a.boardId,
-    operation_identity:JSON.stringify({tool:"page-personalize-save",...identity})};
+    operation_identity:JSON.stringify({tool:"page-personalize-save",...identity,
+      nativeClaim:{authorityStoreId:storeId,...grant}})};
 }
 
 function fixture(t) {
@@ -153,7 +154,13 @@ test("lost acknowledgment stays unknown; authoritative reopen finds only its exa
   assert.equal(projectPrivateAttemptWitness("anything-else",w),null);
   const proof=projectPrivateAttemptWitness(storeId,w);
   const read=createPageWriteReconciliationClassifier({storeId,readClosedOriginalAttempt:()=>proof});
-  assert.equal(read(reservation(f.a.attempt)).outcome,"committed");
+  assert.ok(Object.isFrozen(proof.commitWitness.grant));
+  assert.deepEqual(proof.commitWitness.grant,grant);
+  const a=reservation(f.a.attempt), unclaimed={...a};
+  const {nativeClaim:_,...legacy}=JSON.parse(unclaimed.operation_identity);
+  unclaimed.operation_identity=JSON.stringify(legacy);
+  assert.equal(read(a).outcome,"committed");
+  assert.equal(read(unclaimed).kind,"hold");
   assert.equal(read(reservation(f.b.attempt)).kind,"hold");
   assert.deepEqual(f.count(),{business:1,entries:1,claim:1,receipt:1,row:1,witness:1,write:1});
 });

@@ -32,14 +32,32 @@ function sameAttempt(candidate:unknown,expected:OriginalPageAttempt):boolean {
   return record(candidate) && attemptKeys.every(key=>Object.hasOwn(candidate,key) && candidate[key]===expected[key]);
 }
 
+export type OriginalPageNativeGrant = Readonly<{
+  clientId:string; resource:string; grantVersion:number;
+}>;
+type OriginalNativeClaim = Readonly<OriginalPageNativeGrant & {authorityStoreId:string}>;
+const grantKeys = ["clientId","resource","grantVersion"] as const;
+function sameGrant(input:unknown,expected:OriginalPageNativeGrant):boolean {
+  return record(input) && grantKeys.every(key=>Object.hasOwn(input,key) && input[key]===expected[key]);
+}
+function readNativeClaim(input:unknown):OriginalNativeClaim|null {
+  if(!record(input) || !Object.hasOwn(input,"authorityStoreId") ||
+      !grantKeys.every(key=>Object.hasOwn(input,key)))return null;
+  const {authorityStoreId,clientId,resource,grantVersion}=input;
+  if(!nonempty(authorityStoreId) || !nonempty(clientId) || !nonempty(resource) ||
+      !boundedVersion(grantVersion) || grantVersion===0)return null;
+  return Object.freeze({authorityStoreId,clientId,resource,grantVersion});
+}
+
 type NativeCommitWitness=Readonly<{
-  kind:"native-committed-attempt"; storeId:string; attempt:OriginalPageAttempt;
+  kind:"native-committed-attempt"; storeId:string; attempt:OriginalPageAttempt; grant:OriginalPageNativeGrant;
   changed:boolean; version:number;
 }>;
 type NativeLink=Readonly<{
   // A durable verifier-defined linkage to the actual committed transaction
   // ID, never a mutable OpenTransactionId or ID supplied by the caller.
-  kind:"durable-original-submission"; storeId:string; attempt:OriginalPageAttempt; txId:string;
+  kind:"durable-original-submission"; storeId:string; attempt:OriginalPageAttempt;
+  grant:OriginalPageNativeGrant; txId:string;
 }>;
 type NativeTerminal=Readonly<{
   kind:"native-terminal-settlement"; storeId:string; txId:string; outcome:"accepted"|"rejected";
@@ -55,8 +73,9 @@ type ClosedNativeObservation=Readonly<{
 type TrustedAuthority=Readonly<{
   storeId:string;
   /** Reads a pre-verified private native authority observation. It must not
-   * echo the looked-up attempt, convert a business receipt to a witness, or
-   * tag an exception as definitive. No untrusted input or RPC is allowed. */
+   * echo the looked-up attempt, substitute current grant metadata, convert a
+   * business receipt to a witness, or tag an exception as definitive.
+   * No untrusted input or RPC is allowed. */
   readClosedOriginalAttempt(attempt:OriginalPageAttempt):ClosedNativeObservation|null;
 }>;
 type HeldReason="invalid-reservation"|"authority-unavailable"|"not-proven"|"mismatch"|"conflicting-evidence";
@@ -69,7 +88,7 @@ export type PageRecoveryDecision =
     reservation:PageReservationRow;
   }>;
 
-function readReservation(input:unknown):{row:PageReservationRow;attempt:OriginalPageAttempt}|null {
+function readReservation(input:unknown):{row:PageReservationRow;attempt:OriginalPageAttempt;claim:OriginalNativeClaim}|null {
   if(!record(input))return null;
   const {id,grant_id,admission_id,opened_at_ms,tool_name,operation_identity,verified_subject_id,verified_board_id}=input;
   if(!sqlKeys.every(k=>Object.hasOwn(input,k)) || !matches(id,uuid) || !nonempty(grant_id) ||
@@ -78,7 +97,12 @@ function readReservation(input:unknown):{row:PageReservationRow;attempt:Original
       !nonempty(verified_subject_id) || !matches(verified_board_id,uuid))return null;
   let p:unknown;
   try { p=JSON.parse(operation_identity); } catch { return null; }
-  if(!record(p) || p.tool!==PAGE_TOOL || !identityKeys.every(k=>Object.hasOwn(p,k)))return null;
+  if(!record(p) || p.tool!==PAGE_TOOL || !identityKeys.every(k=>Object.hasOwn(p,k)) ||
+      !Object.hasOwn(p,"nativeClaim"))return null;
+  // A reserved row without the exact durable pre-submission claim cannot be
+  // settled with a current grant, a later replay, or any legacy business receipt.
+  const claim=readNativeClaim(p.nativeClaim);
+  if(!claim)return null;
   const {accountId,boardId,layerId,pageId,membershipEpoch,lifetimeId,requestId,expectedVersion}=p;
   const hash=p.fingerprint;
   if(!matches(accountId,uuid) || boardId!==verified_board_id ||
@@ -89,7 +113,7 @@ function readReservation(input:unknown):{row:PageReservationRow;attempt:Original
   const row=Object.freeze({id,grant_id,admission_id,opened_at_ms,tool_name,operation_identity,verified_subject_id,verified_board_id});
   const attempt=Object.freeze({leaseId:id,grantId:grant_id,admissionId:admission_id,openedAtMs:opened_at_ms,
     subjectId:verified_subject_id,accountId,boardId,layerId,pageId,membershipEpoch,lifetimeId,requestId,expectedVersion,fingerprint:hash});
-  return {row,attempt};
+  return {row,attempt,claim};
 }
 
 /** Application logic only. Supply observations from a trusted same-store native
@@ -101,7 +125,8 @@ export function createPageWriteReconciliationClassifier(authority:TrustedAuthori
     const reservation=readReservation(input);
     if(!reservation)return hold("invalid-reservation");
     if(!nonempty(storeId))return hold("authority-unavailable");
-    const {row,attempt}=reservation;
+    const {row,attempt,claim}=reservation;
+    if(storeId!==claim.authorityStoreId)return hold("mismatch");
     let observed:unknown;
     try{observed=readClosedOriginalAttempt(attempt);}catch{return hold("authority-unavailable");}
     if(observed===null)return hold("not-proven");
@@ -110,11 +135,12 @@ export function createPageWriteReconciliationClassifier(authority:TrustedAuthori
     const {commitWitness,correlation,terminal}=observed;
     const witness=commitWitness!==undefined;
     if(witness && (!record(commitWitness) || commitWitness.kind!=="native-committed-attempt" ||
-      commitWitness.storeId!==storeId || !sameAttempt(commitWitness.attempt,attempt) ||
-      typeof commitWitness.changed!=="boolean" || !boundedVersion(commitWitness.version) ||
+      commitWitness.storeId!==claim.authorityStoreId || !sameAttempt(commitWitness.attempt,attempt) ||
+      !sameGrant(commitWitness.grant,claim) || typeof commitWitness.changed!=="boolean" || !boundedVersion(commitWitness.version) ||
       commitWitness.version!==attempt.expectedVersion+Number(commitWitness.changed)))return hold("mismatch");
     if(correlation!==undefined && (!record(correlation) || correlation.kind!=="durable-original-submission" ||
-      correlation.storeId!==storeId || !sameAttempt(correlation.attempt,attempt) || !matches(correlation.txId,tx)))
+      correlation.storeId!==claim.authorityStoreId || !sameAttempt(correlation.attempt,attempt) ||
+      !sameGrant(correlation.grant,claim) || !matches(correlation.txId,tx)))
       return hold("mismatch");
     let terminalOutcome: "accepted"|"rejected"|undefined;
     if(terminal!==undefined){
