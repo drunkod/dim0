@@ -90,4 +90,18 @@ test('synthetic consumer rejects apply fingerprint different from mixed A person
   const events = validEvents.map(event => event.kind === 'apply' ? { ...event, projectionFingerprint: '11111111111111111111111111111111' } : event)
   assert.throws(() => consumeFixture(events, validMixed), /personal change\/apply fingerprint mismatch/)
 })
-
+test('synthetic consumer rejects mismatched A Page durable Note binding', () => {
+  const mixed = validMixed.map(event => event.kind === 'surface' && event.id === 'a_page'
+    ? { ...event, durableBinding: { ...event.durableBinding, noteId: 'other_note' } } : event)
+  assert.throws(() => consumeFixture(validEvents, mixed), /surface\/request durable binding mismatch/)
+})
+test('synthetic consumer rejects mixed read request ID mismatch', () => {
+  const mixed = validMixed.map(event => ['read-start', 'read-end'].includes(event.kind) && event.surfaceId === 'a_page'
+    ? { ...event, id: 'other_request' } : event)
+  assert.throws(() => consumeFixture(validEvents, mixed), /mixed read\/request ID mismatch/)
+})
+test('synthetic consumer rejects personal change request ID mismatch', () => {
+  const mixed = validMixed.map(event => event.kind === 'personal-change'
+    ? { ...event, requestId: 'other_request' } : event)
+  assert.throws(() => consumeFixture(validEvents, mixed), /personal change\/request ID mismatch/)
+})
