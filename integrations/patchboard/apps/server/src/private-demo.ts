@@ -15,6 +15,8 @@ import { handlePrivateAuth } from "./private-auth/http.ts";
 import {configuredLocalMcpActivity} from "./external-mcp-activity.ts";
 import { handlePrivateMcp } from "./private-mcp.ts";
 import { createPrivateDemoPersonalPageEntry } from "./community-view/private-demo-page-entry.ts";
+import { createBoardPageFirstCreateEntry } from "./community-view/personal-page-board-first-create-entry.ts";
+import { createPersonalPageLifetimeBirthWithReceipt } from "./community-view/personal-page-lifetime-birth.ts";
 import privatePermissions from "@patchboard/jazz-schema/private.permissions.json" with { type: "json" };
 
 const httpsCatalog = qaHttpsCatalogProfile();
@@ -22,6 +24,8 @@ const config = privateAuthConfig();
 const activity=configuredLocalMcpActivity(config.origin,process.env.PATCHBOARD_MCP_OBSERVE);
 const staticDir = resolve(fileURLToPath(new URL("../../web/dist", import.meta.url)));
 const jazzDataPath = join(config.root, "jazz");
+// Source-only opt-in: the ordinary Board host remains unchanged unless explicitly enabled.
+const boardPageFirstCreateEnabled = process.env.PATCHBOARD_BOARD_PAGE_FIRST_CREATE === "1";
 if (jazzDataPath === config.databasePath || jazzDataPath.includes("/patchboard-nov21/")) {
   throw new Error("Private Jazz and Better Auth stores must be separate from the guest demo");
 }
@@ -53,6 +57,11 @@ const server = await startBoardServer({
     };
   },
   extraHandler: (request, response, db) => {
+    // Use this same authenticated Board host and its Jazz store; no second route or identity.
+    const birth = boardPageFirstCreateEnabled
+      ? createPersonalPageLifetimeBirthWithReceipt(db, { enabled: true }) : undefined;
+    const pageFirstCreate = birth
+      ? createBoardPageFirstCreateEntry({ enabled: true, publicOrigin: config.origin, birth }) : undefined;
     if (readStreams.signal.aborted) {
       response.writeHead(503, { "cache-control": "no-store", Connection: "close" }).end();
       return true;
@@ -76,7 +85,7 @@ const server = await startBoardServer({
     handlePrivateCanvasStream(request, response, db, (subject) => server.jazz.createAccountFor(subject), readStreams.signal) ||
     handlePrivateAuth(request, response, db, (subject) => server.jazz.createAccountFor(subject),
       (received) => privateBoardRequest(received, db,
-        (subject) => server.jazz.createAccountFor(subject),activity,undefined,pageLifetimes),
+        (subject) => server.jazz.createAccountFor(subject),activity,undefined,pageLifetimes,pageFirstCreate),
     ) || handlePrivateMcp(request, response, db, (subject) => server.jazz.createAccountFor(subject), readStreams.signal,activity,pageLifetimes);
   },
 });
