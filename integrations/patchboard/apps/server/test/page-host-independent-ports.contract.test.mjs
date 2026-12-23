@@ -127,3 +127,42 @@ test("retirement failure discards staged Board deletion changes in fake transact
   assert.equal(commits,0);
   assert.deepEqual(rows,original);
 });
+
+test("malformed retirement candidates reject the entire set before setInactive", async()=>{
+  const valid={id:"row-a",boardId,configEntityId:"page-a",lifetimeId:"life-a",active:true};
+  const cases=[
+    ["wrong board",{...valid,id:"row-b",boardId:"another-board",configEntityId:"page-b"}],
+    ["duplicate row id",{...valid,configEntityId:"page-b"}],
+    ["duplicate config",{...valid,id:"row-b"}],
+  ];
+  for(const [label,bad] of cases){
+    const rows={boards:[{id:boardId,ownerId:accountId}],pageConfigLifetimes:[valid],boardDeletionReceipts:[]};
+    const original=structuredClone(rows), operations=[];
+    let commits=0, calls=0, transaction;
+    const db={async serializableTransaction(run){
+      const staged=structuredClone(rows);
+      const tx={
+        async all({table,filter}){return (staged[table]??[]).filter(row=>Object.entries(filter).every(([k,v])=>row[k]===v));},
+        async one(q){return (await this.all(q))[0]??null;},
+        update({table},id,change){operations.push(["update",table,id]); Object.assign(staged[table].find(row=>row.id===id),change);},
+        delete({table},id){operations.push(["delete",table,id]); staged[table]=(staged[table]??[]).filter(row=>row.id!==id);},
+        insert({table},row,{id}){operations.push(["insert",table,id]); (staged[table]??=[]).push({...row,id});},
+      };
+      transaction=tx;
+      const value=await run(tx);
+      Object.assign(rows,staged); commits++;
+      return {value,wait:async()=>{}};
+    }};
+    const port={
+      async listActive(tx,s){assert.equal(tx,transaction); assert.deepEqual(s,{kind:"board",boardId}); return [valid,bad];},
+      setInactive(){calls++;},
+    };
+    await assert.rejects(deletePrivateBoard(db,{boardId,actorId:accountId,requestId:"delete"},0,port),
+      {message:"Invalid active Page lifetime set"},label);
+    assert.equal(calls,0,label);
+    assert.equal(commits,0,label);
+    assert.equal(operations.some(([op,table])=>(op==="delete" && table==="boards") || (op==="insert" && table==="boardDeletionReceipts")),false,label);
+    assert.deepEqual(rows,original,label);
+  }
+});
+
