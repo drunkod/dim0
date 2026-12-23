@@ -2,7 +2,9 @@ import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
-import { createServer, request } from "node:http";
+import { createServer, request, type ServerResponse } from "node:http";
+import { DatabaseSync } from "node:sqlite";
+import { installGrantAdmissionLedger, revokeVerifiedSubjectGrant } from "../account-adapters/grant-admission.ts";
 import {
   createPrivateDemoPersonalPageEntry as make, readBoundedPageSnapshot,
 } from "./private-demo-page-entry.ts";
@@ -21,9 +23,10 @@ function signal() {
   const wait = new Promise<void>(resolve => { fire = () => resolve(); });
   return { fire, wait };
 }
-async function loopback(t: TestContext, build: (origin: string)=>ReturnType<typeof make>) {
+async function loopback(t: TestContext, build: (origin: string)=>ReturnType<typeof make>, observe?: (out:ServerResponse)=>void) {
   let entry: ReturnType<typeof make>;
   const server=createServer((req,out)=>{
+    observe?.(out);
     if(entry?.(req,out)) return;
     out.writeHead(410,{"x-fixture-dispatch":"legacy"});out.end("existing dispatcher");
   });
@@ -173,4 +176,40 @@ test("passive shutdown aborts the Fetch signal of a Read still awaiting its host
     await began.wait;shutdown.abort();
     await Promise.all([result,canceled.wait]);
   } finally { release.fire(); }
+});
+
+// A response object is not yet a socket write. Prove the committed ledger
+// revocation boundary between Fetch's last live check and Node's buffered GET.
+test("release gate: committed grant revoke before Node sends headers withholds private snapshot", {timeout:3000}, async t=>{
+  const sql=new DatabaseSync(":memory:");t.after(()=>sql.close());
+  sql.exec("CREATE TABLE patchboard_oauth_grant(id TEXT PRIMARY KEY,user_id TEXT,client_id TEXT,board_id TEXT,created_at_ms INTEGER NOT NULL,revoked_at_ms INTEGER)");
+  installGrantAdmissionLedger(sql);
+  sql.prepare("INSERT INTO patchboard_oauth_grant(id,user_id,client_id,board_id,created_at_ms,revoked_at_ms,grant_version) VALUES(?,?,?,?,?,NULL,1)")
+    .run("fixture-ref","fixture-subject","fixture-client",uid(2),Date.now());
+  let checks=0, sentBeforeRevoke:boolean|undefined, response:ServerResponse|undefined;
+  let receipt:ReturnType<typeof revokeVerifiedSubjectGrant>|undefined;
+  const origin=await loopback(t,publicOrigin=>{
+    const f=syntheticHost(publicOrigin);
+    return make({publicOrigin,enabled:true,verifyOuterOrigin:directOrigin,verifiedHost:{...f.host,
+      isLiveGrant(g,scope) {
+        const live=f.host.isLiveGrant(g,scope) && !!sql.prepare("SELECT 1 FROM patchboard_oauth_grant WHERE id=? AND grant_version=? AND revoked_at_ms IS NULL").get(g.grantId,g.grantVersion);
+        if(live && ++checks===4) {
+          queueMicrotask(()=>{
+            sentBeforeRevoke=response?.headersSent;
+            receipt=revokeVerifiedSubjectGrant(sql,g.subjectId,{grantId:g.grantId,clientId:g.clientId,
+              expectedVersion:g.grantVersion,requestId:"fixture-before-node-write"});
+          });
+        }
+        return live;
+      },
+    }});
+  },out=>{response=out;});
+  const result=await fetch(origin+READ,{headers:{authorization:"Fixture exact"}});
+  const body=await result.text();
+  t.diagnostic(JSON.stringify({checks,sentBeforeRevoke,receipt,responseStatus:result.status,privateRulesSent:body.includes("hideOptionalDescription")}));
+  assert.equal(receipt?.committedVersion,2,"real committed revoke receipt must exist");
+  assert.equal(sentBeforeRevoke,false,"revocation happened before any Node response headers");
+  assert.equal((await fetch(origin+READ,{headers:{authorization:"Fixture exact"}})).status,404);
+  assert.equal(result.status,404,"private response not yet sent at commit must fail closed");
+  assert.equal(body,"");
 });
