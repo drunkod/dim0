@@ -9,34 +9,44 @@ type Block = { blockId: string; entityId: string; fields: Field[] }
 type Template = "cards" | "performance-queue" | "catalog" | "schedule" | "chronicle"
 const initialTemplate = (value: unknown): Template => value === "performance-queue" || value === "catalog" || value === "schedule" || value === "chronicle" ? value : "cards"
 type Choice = { id: string; title: string; kind: "note" | "frame" }
+
+/** In-memory editor state may be incomplete; it is not a persisted Page configuration. */
+export type CommunityViewDraft = Readonly<{
+  template: Template
+  blocks: readonly Readonly<{ blockId: string; entityId: string; fields: readonly Field[] }>[]
+  frameId: string
+  prefix: string
+  timeZone: string
+}>
 type Props = {
   initialConfig: unknown
+  initialDraft?: CommunityViewDraft | null
   choices: readonly Choice[]
   onSave: (config: unknown) => Promise<void>
   onClose: () => void
-  onDraftChange?: (draft: unknown) => void
+  onDraftChange?: (draft: CommunityViewDraft) => void
   saveBlocked?: boolean
   onCheckSave?: () => Promise<string>
 }
 const LIMIT = 12
 
-export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose, onDraftChange, saveBlocked = false, onCheckSave }: Props) {
+export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onSave, onClose, onDraftChange, saveBlocked = false, onCheckSave }: Props) {
   const { t } = useCopy()
   const config = initialConfig && typeof initialConfig === "object" && !Array.isArray(initialConfig)
     ? initialConfig as Record<string, unknown> : null
-  const [template, setTemplate] = useState<Template>(() => initialTemplate(config?.template))
+  const [template, setTemplate] = useState<Template>(() => initialDraft?.template ?? initialTemplate(config?.template))
   const [blocks, setBlocks] = useState<Block[]>(() =>
-    (parseBlocks(config?.blocks) ?? []).map(block => ({ ...block, fields: [...block.fields] })))
-  const [frameId, setFrameId] = useState(() => typeof config?.frameId === "string" ? config.frameId : "")
-  const [prefix, setPrefix] = useState(() => typeof config?.prefix === "string" ? config.prefix : "")
-  const [timeZone, setTimeZone] = useState(() => isScheduleTimeZone(config?.timeZone) ? config.timeZone : "")
+    (initialDraft?.blocks ?? parseBlocks(config?.blocks) ?? []).map(block => ({ ...block, fields: [...block.fields] })))
+  const [frameId, setFrameId] = useState(() => initialDraft?.frameId ?? (typeof config?.frameId === "string" ? config.frameId : ""))
+  const [prefix, setPrefix] = useState(() => initialDraft?.prefix ?? (typeof config?.prefix === "string" ? config.prefix : ""))
+  const [timeZone, setTimeZone] = useState(() => initialDraft?.timeZone ?? (isScheduleTimeZone(config?.timeZone) ? config.timeZone : ""))
   const draftConfig = template === "cards" ? { blocks } : {
     template, frameId,
     ...(template === "catalog" && prefix.trim() ? { prefix: prefix.trim() } : {}),
     ...((template === "schedule" || template === "chronicle") ? { timeZone: timeZone.trim() } : {}),
   }
   // The keyed sheet owner survives form unmounts and retains newer unsent input.
-  useLayoutEffect(() => { onDraftChange?.(draftConfig) }, [template, blocks, frameId, prefix, timeZone, onDraftChange])
+  useLayoutEffect(() => { onDraftChange?.({ template, blocks, frameId, prefix, timeZone }) }, [template, blocks, frameId, prefix, timeZone, onDraftChange])
 
   function applyTemplate(candidate: unknown) {
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return
