@@ -28,13 +28,17 @@ export function readConfirmedBoardProjection(store: CanvasStore): ConfirmedBoard
 }
 
 
+/** Synchronous lease changes also retire a mounted first-party private Page owner. */
+export function subscribeConfirmedBoardProjection(store: CanvasStore, listener: () => void) {
+  let listeners = subscriptions.get(store)
+  if (!listeners) subscriptions.set(store, listeners = new Set())
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+
+
 export function useConfirmedBoardProjection(store: CanvasStore): ConfirmedBoardProjection | null {
-  const subscribe = useCallback((listener: () => void) => {
-    let listeners = subscriptions.get(store)
-    if (!listeners) subscriptions.set(store, listeners = new Set())
-    listeners.add(listener)
-    return () => { listeners.delete(listener) }
-  }, [store])
+  const subscribe = useCallback((listener: () => void) => subscribeConfirmedBoardProjection(store, listener), [store])
   const getSnapshot = useCallback(() => readConfirmedBoardProjection(store), [store])
   return useSyncExternalStore(subscribe, getSnapshot, () => null)
 }

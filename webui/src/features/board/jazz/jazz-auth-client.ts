@@ -3,6 +3,7 @@ import { forgetOfflineIdentity, offlineIdentityKey, rememberVerifiedOfflineIdent
 import { createAuthClient } from "better-auth/client"
 import { passkeyClient } from "@better-auth/passkey/client"
 import { redeemJazzInvite, type JazzInviteRedemption } from "./jazz-invite-lifecycle"
+import { abandonJazzPageSessionChange, beginJazzPageSessionChange, confirmJazzPageSessionChange, readJazzPageSessionRevision } from "./jazz-page-session-owner"
 
 /**
  * Native Dim0 passkey entry point. The verified session and OAuth protocol
@@ -73,6 +74,7 @@ function beginPasskey(owner?: AbortSignal) {
   owner?.throwIfAborted()
   cancelPasskey?.()
   identityCheck++
+  const pageSession = beginJazzPageSessionChange()
   const controller = new AbortController()
   const storage = (event: StorageEvent) => {
     if (event.key === null || event.key === offlineIdentityKey) cancel()
@@ -82,11 +84,15 @@ function beginPasskey(owner?: AbortSignal) {
     owner?.removeEventListener("abort", cancel)
     window.removeEventListener?.("storage", storage)
   }
-  const cancel = () => { close(); controller.abort() }
+  const cancel = () => {
+    close()
+    abandonJazzPageSessionChange(pageSession)
+    controller.abort()
+  }
   cancelPasskey = cancel
   owner?.addEventListener("abort", cancel)
   window.addEventListener?.("storage", storage)
-  return { origin, signal: controller.signal, cancel, close }
+  return { origin, signal: controller.signal, cancel, close, pageSession }
 }
 
 
@@ -137,6 +143,24 @@ export async function currentJazzIdentity(signal?: AbortSignal): Promise<JazzIde
 }
 
 
+
+/** A passive first-party Page read. It never mutates the offline identity or cancels an active ceremony. */
+export async function readPersonalPageJazzAccount(signal: AbortSignal): Promise<Readonly<{ accountId: string }> | null> {
+  const revision = readJazzPageSessionRevision()
+  if (!revision || signal.aborted) return null
+  try {
+    jazzHttpOrigin()
+    const response = await fetch("/patchboard-private/api/me", {
+      credentials: "same-origin", cache: "no-store", redirect: "error", signal,
+    })
+    if (response.status !== 200 || signal.aborted || revision !== readJazzPageSessionRevision()) return null
+    const data = await response.json() as { signedIn?: unknown; id?: unknown; accountId?: unknown } | null
+    if (signal.aborted || revision !== readJazzPageSessionRevision() || data?.signedIn !== true ||
+        typeof data.id !== "string" || !data.id.trim() || typeof data.accountId !== "string") return null
+    return Object.freeze({ accountId: data.accountId })
+  } catch { return null }
+}
+
 /** Retain only the provider-confirmed subject, not the response, session or challenge. */
 async function confirmSession(operation: ReturnType<typeof beginPasskey>, subject: string): Promise<JazzIdentity> {
   try {
@@ -145,12 +169,13 @@ async function confirmSession(operation: ReturnType<typeof beginPasskey>, subjec
     operation.signal.throwIfAborted()
     if (!identity) throw new Error("Passkey did not establish an authenticated session")
     operation.close()
+    confirmJazzPageSessionChange(operation.pageSession)
     return identity
   } catch (error) {
     if (!operation.signal.aborted && error instanceof IdentityUnavailable) {
       throw new JazzSessionPending(operation, subject)
     }
-    operation.close()
+    operation.cancel()
     throw error
   }
 }
@@ -171,7 +196,7 @@ async function authenticate(signal: AbortSignal | undefined, verify: (signal: Ab
       throw new Error("Passkey did not establish an authenticated session")
     }
   } catch (error) {
-    operation.close()
+    operation.cancel()
     throw error
   }
   return confirmSession(operation, subject)
@@ -214,12 +239,18 @@ export async function signOutOfJazz(): Promise<void> {
   const auth = getClient()
   cancelPasskey?.()
   identityCheck++
-  const result = await auth.signOut()
-  if (result.error) throw new Error(result.error.message ?? "Unable to sign out")
-  cancelPasskey?.()
-  identityCheck++
-  forgetOfflineIdentity()
-  clearAccountLocale()
+  const pageSession = beginJazzPageSessionChange()
+  try {
+    const result = await auth.signOut()
+    if (result.error) throw new Error(result.error.message ?? "Unable to sign out")
+    cancelPasskey?.()
+    identityCheck++
+    // A provider-confirmed sign-out can also settle after another ceremony;
+    // never keep its previously verified Page active after that cookie change.
+    if (readJazzPageSessionRevision()) abandonJazzPageSessionChange(beginJazzPageSessionChange())
+    forgetOfflineIdentity()
+    clearAccountLocale()
+  } finally { abandonJazzPageSessionChange(pageSession) }
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

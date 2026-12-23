@@ -66,6 +66,7 @@ import { setBoardPersistenceRef } from "@/features/board/persist/local/board-per
 import { acquireLocalBoardWriter } from "@/features/board/persist/local/local-writer-fence"
 import { BoardRegistry } from "@/features/board/persist/local/board-registry"
 import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
+import { useNativePersonalPageSource } from "./use-native-personal-page-source"
 import { isTauri } from "@/platform"
 import { NativeBoardDataControl } from "@/features/board/data/native-board-data"
 import { JazzOfflineDownloadControl } from "@/features/board/jazz/jazz-offline-download"
@@ -846,6 +847,12 @@ function HarnessCanvasInner({
   // managed by their own components.
   const presenting = useBoardAppStore((s) => s.presentationMode)
   const jazzWeb = jazzMode && !isTauri()
+  const nativePersonalPageSource = useNativePersonalPageSource(
+    viewMode === "page" && ready && jazzWeb && allowCommunityPage &&
+      import.meta.env.VITE_DIM0_PERSONAL_PAGE_TEST === "1" &&
+      !verifiedPersonalPageTest && !verifiedPersonalPageBootstrapTest,
+    store,
+  )
   if (viewMode === "page") {
     return (
       <div className="flex h-full min-h-0 flex-col bg-background">
@@ -855,7 +862,7 @@ function HarnessCanvasInner({
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <CommunityPageSurface density="full" native
-            verifiedPersonalPage={ready && jazzWeb && allowCommunityPage ? personalPageTestSource : undefined} />
+            verifiedPersonalPage={ready && jazzWeb && allowCommunityPage ? nativePersonalPageSource ?? personalPageTestSource : undefined} />
         </div>
       </div>
     )

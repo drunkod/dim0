@@ -1,0 +1,64 @@
+import { createHarnessPersonalPageBootstrapTestSource, type HarnessPersonalPageBootstrapTestInput } from "./personal-page-bootstrap-test-source.ts"
+import type { VerifiedPersonalPageSource } from "../../community-page/jazz-personal-page-source"
+
+export type NativePersonalPageSelection = Readonly<{
+  accountId: string
+  boardId: string
+  rootId: string | null
+  expectedPageId: string
+  sessionRevision: object
+}>
+
+export function sameNativePersonalPageSelection(
+  a: NativePersonalPageSelection | null, b: NativePersonalPageSelection | null,
+) {
+  return a === b || (a !== null && b !== null &&
+    a.accountId === b.accountId && a.boardId === b.boardId && a.rootId === b.rootId &&
+    a.expectedPageId === b.expectedPageId && a.sessionRevision === b.sessionRevision)
+}
+
+/** The route owner supplies committed canonical scope, not a role-derived grant. Construction is inert. */
+export function createNativePersonalPageOwner({
+  enabled, selection, readSelection, subscribeSelection, readFreshIdentity, request,
+}: Readonly<{
+  enabled: boolean
+  selection: NativePersonalPageSelection | null
+  readSelection: () => NativePersonalPageSelection | null
+  subscribeSelection: HarnessPersonalPageBootstrapTestInput["subscribeActivation"]
+  readFreshIdentity: HarnessPersonalPageBootstrapTestInput["readFreshIdentity"]
+  request?: HarnessPersonalPageBootstrapTestInput["request"]
+}>): VerifiedPersonalPageSource | undefined {
+  if (!enabled || !selection) return undefined
+
+  const expected = Object.freeze({ ...selection })
+  const activation = Object.freeze({
+    generation: {},
+    boardId: expected.boardId,
+    layerId: expected.rootId ?? undefined,
+    expectedPageId: expected.expectedPageId,
+  })
+
+  const stillSelected = () => sameNativePersonalPageSelection(expected, readSelection())
+  const source = createHarnessPersonalPageBootstrapTestSource(true, {
+    activation, getCurrentActivation: () => stillSelected() ? activation : null,
+    subscribeActivation: subscribeSelection, rootId: expected.rootId,
+    readFreshIdentity: async signal => {
+      if (!stillSelected() || signal.aborted) return null
+      const identity = await readFreshIdentity(signal)
+      return stillSelected() && !signal.aborted && identity?.accountId === expected.accountId ? identity : null
+    },
+    request,
+  })
+
+  if (!source) return undefined
+  return {
+    ...source,
+    subscribe(scope, bind, publish) {
+      if (scope.accountId !== expected.accountId || !stillSelected()) {
+        publish(null)
+        return () => {}
+      }
+      return source.subscribe(scope, bind, publish)
+    },
+  }
+}
