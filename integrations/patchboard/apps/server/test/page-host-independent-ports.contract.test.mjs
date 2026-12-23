@@ -1,0 +1,89 @@
+// Run from the repository root with Node 24:
+// node --experimental-transform-types --test integrations/patchboard/apps/server/test/page-host-independent-ports.contract.test.mjs
+// Exercises actual factories and Board deletion with synthetic dependencies only.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { registerHooks } from "node:module";
+
+const zod = 'const z=new Proxy(()=>z,{apply:()=>z,get:(_,k)=>k==="safeParse"?v=>({success:true,data:v}):k==="ZodError"?class ZodError extends Error{}:z});export {z};';
+const errors = 'export class CanvasConflict extends Error{};export class CanvasHierarchyConflict extends Error{};export class CanvasInvalid extends Error{};export class CanvasPermissionDenied extends Error{};export const canvasEntityIdPattern=/./;';
+const modules = {
+  "zod":zod,
+  "jazz-tools":'export class WriteWaitTimeoutError extends Error{};export class PersistedWriteRejectedError extends Error{}',
+  "@patchboard/jazz-schema":'export const app=new Proxy({},{get:(_,table)=>({table,where:filter=>({table,filter})})});',
+  "../canvas-entity-service.ts":errors, "./canvas-entity-service.ts":errors,
+  "../canvas-commit-identity.ts":'export class CanvasPatchCommitUnknown extends Error{}',
+  "../canvas-versioned-patch.ts":'export class CanvasPatchRequestConflict extends Error{}',
+  "./canvas-versioned-patch.ts":'export class CanvasPatchCommitUnknown extends Error{}',
+  "./canonical-page.ts":'export class PageCanonicalUnavailable extends Error{}',
+  "./personal-page-binding.ts":'export class PageLifetimeUnavailable extends Error{}',
+  "./historical-note-revision-retention.ts":'export const retireHistoricalImports=async()=>{}',
+};
+const hooks=registerHooks({resolve(spec,context,next){
+  return Object.hasOwn(modules,spec) ? {url:"data:text/javascript,"+encodeURIComponent(modules[spec]),shortCircuit:true} : next(spec,context);
+}});
+let createBoardPageFirstCreateEntry, BOARD_PAGE_FIRST_CREATE_PATH, createJazzPageLifetimeRetirementStore, deletePrivateBoard;
+try {
+  ({createBoardPageFirstCreateEntry,BOARD_PAGE_FIRST_CREATE_PATH}=await import("../src/community-view/personal-page-board-first-create-entry.ts"));
+  ({createJazzPageLifetimeRetirementStore}=await import("../src/page-lifetime-retirement.ts"));
+  ({deletePrivateBoard}=await import("../src/board-deletion.ts"));
+} finally {
+  hooks.deregister();
+}
+test("loader hook is deregistered after fixture imports",()=>{
+  assert.equal(import.meta.resolve("../canvas-entity-service.ts"),new URL("../canvas-entity-service.ts",import.meta.url).href);
+});
+const boardId="fc1ca26a-4e76-47d0-81d1-1b9ed7d1c848", accountId="91b1719b-c5c7-4e51-8083-8d3b23143ee2";
+const origin="https://board.example", scope={accountId,boardId,layerId:null};
+const receipt={kind:"historical_commit",receiptId:"receipt",pageId:"page",bornLifetimeId:"lifetime",replayed:false};
+const req=()=>new Request(origin+BOARD_PAGE_FIRST_CREATE_PATH,{method:"POST",headers:{origin,"content-type":"application/json","x-expected-account-id":accountId},body:JSON.stringify({board_id:boardId,layer_id:null,markdown:"{}",request_id:"req"})});
+
+function boardFixture(){
+  const rows={boards:[{id:boardId,ownerId:accountId}],pageConfigLifetimes:[{id:"row",boardId,configEntityId:"page",lifetimeId:"life",active:true}]};
+  let txUsed;
+  const db={async serializableTransaction(run){
+    const tx={async all({table,filter}){return (rows[table]??[]).filter(row=>Object.entries(filter).every(([k,v])=>row[k]===v));},
+      async one(q){return (await this.all(q))[0]??null;},
+      update({table},id,change){Object.assign(rows[table].find(row=>row.id===id),change);},
+      delete({table},id){rows[table]=(rows[table]??[]).filter(row=>row.id!==id);},
+      insert({table},row,{id}){(rows[table]??=[]).push({...row,id});}};
+    txUsed=tx; return {value:await run(tx),wait:async()=>{}};
+  }};
+  return {db,rows,tx:()=>txUsed};
+}
+const remove=(h,port)=>deletePrivateBoard(h.db,{boardId,actorId:accountId,requestId:"delete"},0,port);
+
+test("absent and explicitly off ports preserve ordinary Board deletion",async()=>{
+  for(const options of [undefined,{enabled:false,publicOrigin:origin,birth:()=>assert.fail()}]){
+    assert.equal(createBoardPageFirstCreateEntry(options),undefined);
+    const port=createJazzPageLifetimeRetirementStore(options);
+    assert.equal(port,undefined);
+    const h=boardFixture(); assert.equal((await remove(h,port)).deleted,true);
+    assert.equal(h.rows.boards.length,0); assert.equal(h.rows.boardDeletionReceipts.length,1);
+    assert.equal(h.rows.pageConfigLifetimes[0].active,true);
+  }
+});
+
+test("partial injection remains independent: neither factory supplies its missing peer",async()=>{
+  const birth=async()=>receipt;
+  const entry=createBoardPageFirstCreateEntry({enabled:true,publicOrigin:origin,birth});
+  assert.equal(typeof entry,"function");
+  assert.equal(createJazzPageLifetimeRetirementStore(),undefined);
+  const retirement=createJazzPageLifetimeRetirementStore({enabled:true});
+  assert.ok(retirement);
+  assert.equal(createBoardPageFirstCreateEntry(),undefined);
+});
+
+test("individually injected ports pass scope, lease and caller transaction without mounting a host",async()=>{
+  const calls=[]; const beforeWriteSubmit=()=>calls.push("lease");
+  const entry=createBoardPageFirstCreateEntry({enabled:true,publicOrigin:origin,async birth(s,input,controls){
+    calls.push("birth"); assert.deepEqual(s,scope); assert.deepEqual(input,{markdown:"{}",requestId:"req"});
+    assert.equal(controls.beforeWriteSubmit,beforeWriteSubmit); return receipt;
+  }});
+  const response=await entry(req(),{accountId,beforeWriteSubmit});
+  assert.equal(response.status,201); assert.deepEqual(await response.json(),receipt); assert.deepEqual(calls,["lease","birth"]);
+  const store=createJazzPageLifetimeRetirementStore({enabled:true}), h=boardFixture();
+  let observed; const wrapped={async listActive(tx,s){observed=tx;return store.listActive(tx,s);},setInactive:store.setInactive};
+  assert.equal((await remove(h,wrapped)).deleted,true); assert.equal(observed,h.tx());
+  assert.equal(h.rows.pageConfigLifetimes[0].active,false); assert.equal(h.rows.boards.length,0);
+});
