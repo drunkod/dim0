@@ -39,13 +39,19 @@ function sameActivation(expected: PersonalPageSessionActivation, current: Person
     current.expectedPageId === expected.expectedPageId
 }
 
+export const temporaryPersonalPageBootstrap = Symbol("Temporary Personal Page bootstrap")
+
+export function isTemporaryPersonalPageBootstrapStatus(status: number) {
+  return status === 502 || status === 503 || status === 504
+}
+
+type BootstrapIdentity = Readonly<{ accountId: string }> | null | typeof temporaryPersonalPageBootstrap
 type BootstrapOptions = Readonly<{
   getCurrentActivation: () => PersonalPageSessionActivation | null
-  readFreshIdentity: (signal: AbortSignal) => Promise<Readonly<{ accountId: string }> | null>
+  readFreshIdentity: (signal: AbortSignal) => Promise<BootstrapIdentity>
   request?: BootstrapRequest
 }>
 
-export const temporaryPersonalPageBootstrap = Symbol("Temporary Personal Page bootstrap")
 type BootstrapAttempt = VerifiedPersonalPageSessionContext | null | typeof temporaryPersonalPageBootstrap
 
 /**
@@ -65,8 +71,10 @@ export function createPersonalPageSessionBootstrapAttempt({
       const live = () => !signal.aborted && sameActivation(activation, getCurrentActivation())
 
       const identity = await readFreshIdentity(signal)
+      if (!live()) return null
+      if (identity === temporaryPersonalPageBootstrap) return identity
       const accountId = identity?.accountId
-      if (!live() || !isUuid(accountId) || !accountUuid.test(accountId)) return null
+      if (!isUuid(accountId) || !accountUuid.test(accountId)) return null
 
       const params = new URLSearchParams({ board_id: activation.boardId })
       if (activation.layerId !== undefined) params.set("layer_id", activation.layerId)
@@ -78,7 +86,7 @@ export function createPersonalPageSessionBootstrapAttempt({
       const { status } = response
       // Only a known bootstrap transport response is temporary, not a thrown
       // error, missing identity, stale owner or a rejected/invalid binding.
-      if (status === 502 || status === 503 || status === 504) return temporaryPersonalPageBootstrap
+      if (isTemporaryPersonalPageBootstrapStatus(status)) return temporaryPersonalPageBootstrap
       if (status !== 200) return null
 
       const value: unknown = await response.json()

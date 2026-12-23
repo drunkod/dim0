@@ -17,13 +17,14 @@ export type HarnessPersonalPageTestInput = Readonly<{
   onAccessLost: () => void
   /** Optional in-process request function for isolated testing, not authority. */
   request?: SessionReadOptions["request"]
+  acceptSnapshot?: Parameters<typeof createVerifiedPersonalPagePollingSource>[0]["acceptSnapshot"]
 }>
 
 export function createHarnessPersonalPageTestSource(
   enabled: boolean, input?: HarnessPersonalPageTestInput,
 ): VerifiedPersonalPageSource | undefined {
   if (!enabled || !input) return undefined
-  const { context, getCurrentContext, rootId, onAccessLost, request } = input
+  const { context, getCurrentContext, rootId, onAccessLost, request, acceptSnapshot } = input
   const binding = context?.binding
   if (!binding || !context.locator || typeof getCurrentContext !== "function" ||
       typeof onAccessLost !== "function" || (rootId !== null && typeof rootId !== "string") ||
@@ -44,7 +45,7 @@ export function createHarnessPersonalPageTestSource(
       try { active?.end() } finally { onAccessLost() }
     },
   })
-  const source = createVerifiedPersonalPagePollingSource({ binding, rootId, read })
+  const source = createVerifiedPersonalPagePollingSource({ binding, rootId, read, acceptSnapshot })
   return {
     authorityRevision: source.authorityRevision,
     subscribe(scope, bind, publish) {

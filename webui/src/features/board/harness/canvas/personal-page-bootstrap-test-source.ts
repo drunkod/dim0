@@ -1,5 +1,7 @@
 import { createPersonalPageSessionBootstrapAttempt, temporaryPersonalPageBootstrap } from "../../community-page/jazz-personal-page-session-bootstrap.ts"
 import { createHarnessPersonalPageTestSource } from "./personal-page-test-source.ts"
+import type { PersonalPageVersionGate } from "./personal-page-route-watermark"
+import type { VerifiedPersonalPageBinding } from "../../community-page/jazz-personal-page-bound-snapshot"
 import type { VerifiedPersonalPageSessionContext } from "../../community-page/jazz-personal-page-session-read"
 import type { VerifiedPersonalPageSource } from "../../community-page/jazz-personal-page-source"
 
@@ -21,6 +23,7 @@ export type HarnessPersonalPageBootstrapTestInput = Readonly<{
   /** Local UI scope only; not a canonical Page locator. */
   rootId: string | null
   request?: BootstrapOptions["request"]
+  openVersionGate?: (binding: VerifiedPersonalPageBinding) => PersonalPageVersionGate
 }>
 
 export function createHarnessPersonalPageBootstrapTestSource(
@@ -39,7 +42,12 @@ export function createHarnessPersonalPageBootstrapTestSource(
     source: VerifiedPersonalPageSource
     token: object
   } | null = null
-  let activeReader: { token: object; live: () => boolean; end: () => void } | null = null
+  let activeReader: {
+    token: object
+    live: () => boolean
+    end: () => void
+    versionGate?: PersonalPageVersionGate
+  } | null = null
 
   function readerFor(context: VerifiedPersonalPageSessionContext) {
     const next = context.binding
@@ -58,6 +66,10 @@ export function createHarnessPersonalPageBootstrapTestSource(
       getCurrentContext: () => activeReader?.token === token && activeReader.live() ? context : null,
       onAccessLost: () => { if (activeReader?.token === token) activeReader.end() },
       request: ownerInput.request,
+      acceptSnapshot: ownerInput.openVersionGate
+        ? snapshot => activeReader?.token === token && activeReader.live() &&
+            activeReader.versionGate?.accept(snapshot) === true
+        : undefined,
     })
     cachedReader = source ? { context, source, token } : null
     return cachedReader
@@ -92,7 +104,9 @@ export function createHarnessPersonalPageBootstrapTestSource(
       function close() {
         if (owner !== lease) return
         owner = null
+        const versionGate = activeReader?.versionGate
         activeReader = null
+        versionGate?.close()
         controller.abort()
         try { stopRead?.() } catch { /* The lease is already retired. */ }
         try { stopOwner?.() } catch { /* The lease is already retired. */ }
@@ -119,7 +133,8 @@ export function createHarnessPersonalPageBootstrapTestSource(
         getCurrentActivation: () => live() ? expected : null,
         readFreshIdentity: async signal => {
           const identity = await input.readFreshIdentity(signal)
-          return live() && identity?.accountId === scope.accountId ? identity : null
+          return live() && (identity === temporaryPersonalPageBootstrap ||
+            identity?.accountId === scope.accountId) ? identity : null
         },
         request: input.request,
       })
@@ -141,7 +156,10 @@ export function createHarnessPersonalPageBootstrapTestSource(
           }
           const reader = readerFor(context)
           if (!reader) { end(); return }
-          activeReader = { token: reader.token, live, end }
+          activeReader = {
+            token: reader.token, live, end,
+            versionGate: ownerInput.openVersionGate?.(context.binding),
+          }
           const stop = reader.source.subscribe(scope, bind, view => {
             if (owner !== lease) return
             if (view === null || !live()) end()

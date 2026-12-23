@@ -37,7 +37,10 @@ function complete(binding: VerifiedPersonalPageBinding): boolean {
  * it cannot confirm identity on its own or supply shared description marks.
  * Null hides subordinate presentation but does not erase the version fence.
  */
-export function createBoundPersonalPageSnapshotMapper(binding: VerifiedPersonalPageBinding) {
+export function createBoundPersonalPageSnapshotMapper(
+  binding: VerifiedPersonalPageBinding,
+  acceptSnapshot?: (snapshot: ConfirmedPersonalPageRead["snapshot"]) => boolean,
+) {
   const expected = complete(binding) ? Object.freeze({ ...binding }) : null
   let last: ConfirmedPersonalPageRead["snapshot"] | undefined
 
@@ -65,6 +68,7 @@ export function createBoundPersonalPageSnapshotMapper(binding: VerifiedPersonalP
       version,
       rules: Object.freeze({ hideOptionalDescription, meetingPlace }),
     })
+    if (acceptSnapshot && !acceptSnapshot(snapshot)) return null
     last = snapshot
     // "meetingPlace" is carried as a rule only. Do not infer a placement,
     // a marker, or any shared time/place/order/rank from this snapshot.

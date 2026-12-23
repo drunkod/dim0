@@ -1,5 +1,9 @@
+import { temporaryPersonalPageBootstrap } from "../../community-page/jazz-personal-page-session-bootstrap.ts"
 import { createHarnessPersonalPageBootstrapTestSource, type HarnessPersonalPageBootstrapTestInput } from "./personal-page-bootstrap-test-source.ts"
 import type { VerifiedPersonalPageSource } from "../../community-page/jazz-personal-page-source"
+import type { NativePersonalPageVersionWatermark } from "./personal-page-route-watermark"
+
+export { createNativePersonalPageVersionWatermark } from "./personal-page-route-watermark.ts"
 
 export type NativePersonalPageSelection = Readonly<{
   accountId: string
@@ -7,6 +11,8 @@ export type NativePersonalPageSelection = Readonly<{
   rootId: string | null
   expectedPageId: string
   sessionRevision: object
+  /** Changes retire this local lease; they do not key the verified version floor. */
+  nativeRole?: "member" | "viewer"
 }>
 
 export function sameNativePersonalPageSelection(
@@ -14,12 +20,13 @@ export function sameNativePersonalPageSelection(
 ) {
   return a === b || (a !== null && b !== null &&
     a.accountId === b.accountId && a.boardId === b.boardId && a.rootId === b.rootId &&
-    a.expectedPageId === b.expectedPageId && a.sessionRevision === b.sessionRevision)
+    a.expectedPageId === b.expectedPageId && a.sessionRevision === b.sessionRevision &&
+    a.nativeRole === b.nativeRole)
 }
 
 /** The route owner supplies committed canonical scope, not a role-derived grant. Construction is inert. */
 export function createNativePersonalPageOwner({
-  enabled, selection, readSelection, subscribeSelection, readFreshIdentity, request,
+  enabled, selection, readSelection, subscribeSelection, readFreshIdentity, request, versionWatermark,
 }: Readonly<{
   enabled: boolean
   selection: NativePersonalPageSelection | null
@@ -27,6 +34,7 @@ export function createNativePersonalPageOwner({
   subscribeSelection: HarnessPersonalPageBootstrapTestInput["subscribeActivation"]
   readFreshIdentity: HarnessPersonalPageBootstrapTestInput["readFreshIdentity"]
   request?: HarnessPersonalPageBootstrapTestInput["request"]
+  versionWatermark?: NativePersonalPageVersionWatermark
 }>): VerifiedPersonalPageSource | undefined {
   if (!enabled || !selection) return undefined
 
@@ -45,9 +53,11 @@ export function createNativePersonalPageOwner({
     readFreshIdentity: async signal => {
       if (!stillSelected() || signal.aborted) return null
       const identity = await readFreshIdentity(signal)
-      return stillSelected() && !signal.aborted && identity?.accountId === expected.accountId ? identity : null
+      return stillSelected() && !signal.aborted && (identity === temporaryPersonalPageBootstrap ||
+        identity?.accountId === expected.accountId) ? identity : null
     },
     request,
+    openVersionGate: versionWatermark ? binding => versionWatermark.bind(binding) : undefined,
   })
 
   if (!source) return undefined
@@ -58,6 +68,7 @@ export function createNativePersonalPageOwner({
         publish(null)
         return () => {}
       }
+      versionWatermark?.observeSelection(expected)
       return source.subscribe(scope, bind, publish)
     },
   }
