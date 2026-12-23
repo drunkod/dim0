@@ -280,10 +280,10 @@ export function HarnessChangeView({ allowCommunityPage = false }: { allowCommuni
               onKeyDownCapture={e => { if (["Enter", " ", "ArrowDown"].includes(e.key)) transition?.beginMenu() }}
               aria-label={t("Change view")}
               aria-pressed={viewMenuOpen}
-              className={viewMenuOpen ? activeClass : inactiveClass}
+              className={cn(viewMenuOpen ? activeClass : inactiveClass, "min-h-11 min-w-11")}
             >
               <ActiveViewIcon className="size-4 shrink-0" weight="fill" />
-              <span className="sr-only text-[10px] md:not-sr-only">
+              <span className="text-[10px]">
                 {t(activeView.label)}
               </span>
               <ChevronDownIcon className="hidden size-3 shrink-0 text-muted-foreground md:block" />
