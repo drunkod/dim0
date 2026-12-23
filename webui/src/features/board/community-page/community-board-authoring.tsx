@@ -40,6 +40,9 @@ function AuthoringSheet({ store, snapshot, firstCreateClient }: Props) {
   // first-create evidence on the account/Board/layer-keyed owner, not the form.
   const firstSaveRef = useRef<FirstPageSave | null>(null)
   const [firstSave, setFirstSaveValue] = useState<FirstPageSave | null>(null)
+  const draftRef = useRef<unknown | null>(null)
+  const retainDraft = useCallback((draft: unknown) => { draftRef.current = draft }, [])
+  const clearDraft = useCallback(() => { draftRef.current = null }, [])
   const readFirstSave = useCallback(() => firstSaveRef.current, [])
   const setFirstSave = useCallback((next: FirstPageSave | null) => {
     firstSaveRef.current = next
@@ -53,16 +56,21 @@ function AuthoringSheet({ store, snapshot, firstCreateClient }: Props) {
       <SheetHeader><SheetTitle>{t("Page settings")}</SheetTitle></SheetHeader>
       {open && <BoardControls store={store} snapshot={snapshot} onPreviewFocus={closeAfterFocus}
         firstSave={firstSave} readFirstSave={readFirstSave} setFirstSave={setFirstSave}
-        firstCreateClient={firstCreateClient} />}
+        firstCreateClient={firstCreateClient} retainedDraft={draftRef.current}
+        retainDraft={retainDraft} clearDraft={clearDraft} />}
     </SheetContent>
   </Sheet>
 }
 
-function BoardControls({ snapshot, store, firstCreateClient, onPreviewFocus, firstSave, readFirstSave, setFirstSave }: Props & {
+function BoardControls({ snapshot, store, firstCreateClient, onPreviewFocus, firstSave, readFirstSave, setFirstSave,
+  retainedDraft, retainDraft, clearDraft }: Props & {
   onPreviewFocus: () => void
   firstSave: FirstPageSave | null
   readFirstSave: () => FirstPageSave | null
   setFirstSave: (value: FirstPageSave | null) => void
+  retainedDraft: unknown | null
+  retainDraft: (value: unknown) => void
+  clearDraft: () => void
 }) {
   const { t } = useCopy()
   const [editing, setEditing] = useState<AuthoringState | null>(null)
@@ -208,8 +216,9 @@ function BoardControls({ snapshot, store, firstCreateClient, onPreviewFocus, fir
         {t("No events are available to edit.")}</p>}
       {latest.conflict && <p role="status">{t("This layer has two page configurations. Keep only one configuration note on the board.")}</p>}
     </div>}
-    {editing && <CommunityViewBuilder initialConfig={firstSave ? JSON.parse(firstSave.markdown) : editing.value}
-      choices={choices} onSave={saveConfig} onClose={() => setEditing(null)}
+    {editing && <CommunityViewBuilder initialConfig={retainedDraft ?? (firstSave ? JSON.parse(firstSave.markdown) : editing.value)}
+      choices={choices} onSave={saveConfig} onDraftChange={retainDraft}
+      onClose={() => { if (!readFirstSave()) clearDraft(); setEditing(null) }}
       saveBlocked={!!firstSave && firstSave.state !== "retry-ready"}
       onCheckSave={firstSave && firstSave.state !== "pending" ? checkFirstSave : undefined} />}
     {eventSource && <CommunityEventEditor allowSupplement={scheduleSupplementEnabled && snapshot.rootId === null}
