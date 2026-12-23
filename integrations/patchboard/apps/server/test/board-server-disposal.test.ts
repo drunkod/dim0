@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createBoardServerDisposal } from "../src/board-server-disposal.ts";
+import { createBoardServerDisposal, rejectAfterFailedBoardServerStartup } from "../src/board-server-disposal.ts";
 
 test("concurrent and repeated calls share one promise and close resources once in order", async () => {
   const calls: string[] = [];
@@ -59,4 +59,38 @@ test("second resource rejection is retained if first succeeds", async () => {
   assert.strictEqual(close(), result);
   await assert.rejects(close(), reason => reason === error);
   assert.deepEqual(calls, ["jazz", "http"]);
+});
+
+test("failed startup preserves the original rejection when cleanup succeeds", async () => {
+  const startupError = new Error("startup failed");
+  let cleanups = 0;
+  await assert.rejects(rejectAfterFailedBoardServerStartup(startupError, () => { cleanups++; }),
+    reason => reason === startupError);
+  assert.equal(cleanups, 1);
+});
+
+test("failed startup and cleanup retain both reasons in order and the original cause", async () => {
+  const startupError = new Error("startup failed");
+  const cleanupError = new Error("cleanup failed");
+  let cleanups = 0;
+  await assert.rejects(rejectAfterFailedBoardServerStartup(startupError, async () => { cleanups++; throw cleanupError; }),
+    reason => {
+      assert.ok(reason instanceof AggregateError);
+      assert.strictEqual(reason.cause, startupError);
+      assert.deepEqual(reason.errors, [startupError, cleanupError]);
+      return true;
+    });
+  assert.equal(cleanups, 1);
+});
+
+test("non-Error startup and synchronous cleanup failures are retained without coercion", async () => {
+  let cleanups = 0;
+  await assert.rejects(rejectAfterFailedBoardServerStartup(undefined, () => { cleanups++; throw null; }),
+    reason => {
+      assert.ok(reason instanceof AggregateError);
+      assert.strictEqual(reason.cause, undefined);
+      assert.deepEqual(reason.errors, [undefined, null]);
+      return true;
+    });
+  assert.equal(cleanups, 1);
 });
