@@ -45,8 +45,10 @@ export function ParticipantPage({ model, density, previewAppletId, setupNeeded =
         {model.blocks.map((block, index) => (
           <li key={block.blockId} data-block-id={block.blockId} data-entity-id={block.entityId} data-entity-version={block.version}>
             <article className={compact ? "flex gap-2 rounded-lg border bg-card p-3" : "flex gap-4 rounded-xl border bg-card p-5"}>
-              {style.numbered && <span aria-label={t("Number {{number}}", { number: block.officialRank ?? index + 1 })}
-                className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-primary px-2 text-sm font-bold text-primary-foreground">{block.officialRank ?? index + 1}</span>}
+              {style.numbered && <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-primary px-2 text-sm font-bold text-primary-foreground">
+                <span className="sr-only">{t("Number {{number}}", { number: block.officialRank ?? index + 1 })}</span>
+                <span aria-hidden="true">{block.officialRank ?? index + 1}</span>
+              </span>}
               <div className="min-w-0">
               {block.phase && <ChroniclePhaseBadge phase={block.phase} />}
               {block.timing && <>

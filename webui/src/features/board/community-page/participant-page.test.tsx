@@ -92,7 +92,8 @@ it("keeps sparse official queue ranks on the same records after personal reverse
     const items = within(screen.getByRole("region", { name: region })).getAllByRole("listitem")
     expect(items.map(item => item.getAttribute("data-entity-id"))).toEqual(ids)
     for (const [i, item] of items.entries()) {
-      expect(within(item).getByLabelText("Number " + ranks[i]).textContent).toBe(String(ranks[i]))
+      expect(within(item).getByText("Number " + ranks[i])).toBeTruthy()
+      expect(within(item).getByText(String(ranks[i]), { selector: '[aria-hidden="true"]' })).toBeTruthy()
     }
   }
   try {
@@ -120,8 +121,12 @@ it("keeps position-based numbering on numbered blocks without an official rank",
     { blockId: "a", entityId: "a", version: 1, fields: [{ name: "title", value: "" }] },
     { blockId: "b", entityId: "b", version: 1, fields: [{ name: "title", value: "B" }] },
   ] }} />)
-  expect(screen.getByLabelText("Number 1").textContent).toBe("1")
-  expect(screen.getByLabelText("Number 2").textContent).toBe("2")
+  const items = screen.getAllByRole("listitem")
+  expect(items).toHaveLength(2)
+  for (const [index, item] of items.entries()) {
+    expect(within(item).getByText("Number " + (index + 1))).toBeTruthy()
+    expect(within(item).getByText(String(index + 1), { selector: '[aria-hidden="true"]' })).toBeTruthy()
+  }
   expect(screen.getByRole("heading", { name: "1" })).toBeTruthy()
 })
 
@@ -140,7 +145,7 @@ it("labels an untitled schedule entry without inventing a queue number or a miss
     for (const surface of screen.getAllByRole("region")) {
       const [ride, bodyOnly] = within(surface).getAllByRole("listitem")
       expect(within(ride).getByRole("heading", { name: heading, level: 2 })).toBeTruthy()
-      expect(within(ride).queryByLabelText("Number 1")).toBeNull()
+      expect(within(ride).queryByText(/^(?:Number|Номер) 1$/)).toBeNull()
       expect(ride.getAttribute("data-entity-id")).toBe("same-ride")
       expect(ride.getAttribute("data-entity-version")).toBe("7")
       expect(ride.querySelector("time")?.getAttribute("datetime")).toBe(startsAt)

@@ -50,8 +50,13 @@ describe("#425: native Page and shared Applet copy", () => {
         expect(rows.map(row => [row.getAttribute("data-entity-id"), row.getAttribute("data-entity-version")]))
           .toEqual([["first-record", "7"], ["second-record", "9"]])
         if (template === "performance-queue") {
-          expect(within(rows[0]).getByLabelText(ru ? "Номер 7" : "Number 7").textContent).toBe("7")
-          expect(within(rows[1]).getByLabelText(ru ? "Номер 2" : "Number 2").textContent).toBe("2")
+          for (const [index, rank] of [7, 2].entries()) {
+            const row = within(rows[index])
+            const label = row.getByText((ru ? "Номер " : "Number ") + rank)
+            expect(label.classList.contains("sr-only")).toBe(true)
+            expect(label.closest('[aria-hidden="true"], [hidden]')).toBeNull()
+            expect(row.getByText(String(rank), { selector: '[aria-hidden="true"]' })).toBeTruthy()
+          }
         }
         // Content-only surface: do not infer server authorization from this assertion.
         expect(surface.queryAllByRole("button")).toHaveLength(0)
