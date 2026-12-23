@@ -16,6 +16,9 @@ const uuid = (id: unknown): id is string => typeof id === "string" &&
 const canvasId = (id: unknown): id is string => typeof id === "string" && canvasEntityIdPattern.test(id);
 
 function validExpectation(exact: PageProvenanceExpectation): boolean {
+  // Runtime callers can violate the static contract; reject malformed shapes before dereferencing.
+  if (!exact || typeof exact !== "object" || !exact.locator || typeof exact.locator !== "object" ||
+      exact.locator.kind !== "known") return false;
   // A temporary empty array checks expectation precedence; it is not a storage result.
   return observePageProvenanceCandidate(exact, []).kind === "missing" &&
     exact.locator.kind === "known" &&
