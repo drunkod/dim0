@@ -32,6 +32,11 @@ export function CommunityBoardAuthoring({ firstCreateCapability }: { firstCreate
 }
 
 type Props = { snapshot: ConfirmedBoardProjection; store: CanvasStore; firstCreateCapability?: BoardFirstCreateCapabilityState }
+type AcknowledgedConfig = Readonly<{ id: string; version: number }>
+function awaitingConfigProjection(authoring: AuthoringState, acknowledged: AcknowledgedConfig | null): boolean {
+  const current = authoring.current
+  return acknowledged !== null && current !== null && current.id === acknowledged.id && current.version < acknowledged.version
+}
 
 function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
   const { t } = useCopy()
@@ -40,6 +45,17 @@ function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
   // first-create evidence on the account/Board/layer-keyed owner, not the form.
   const firstSaveRef = useRef<FirstPageSave | null>(null)
   const [firstSave, setFirstSaveValue] = useState<FirstPageSave | null>(null)
+  // Keep only the acknowledged identity/version on this account/Board/layer owner.
+  // The returned payload never becomes a confirmed Board projection.
+  const acknowledgedConfigRef = useRef<AcknowledgedConfig | null>(null)
+  const [acknowledgedConfig, setAcknowledgedConfig] = useState<AcknowledgedConfig | null>(null)
+  const readAcknowledgedConfig = useCallback(() => acknowledgedConfigRef.current, [])
+  const acknowledgeConfig = useCallback((next: AcknowledgedConfig) => {
+    const previous = acknowledgedConfigRef.current
+    if (previous?.id === next.id && previous.version >= next.version) return
+    acknowledgedConfigRef.current = next
+    setAcknowledgedConfig(next)
+  }, [])
   const draftRef = useRef<CommunityViewDraft | null>(null)
   const draftGeneration = useRef(0)
   const retainDraft = useCallback((draft: CommunityViewDraft) => { draftRef.current = draft; draftGeneration.current++ }, [])
@@ -62,13 +78,15 @@ function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
       {open && <BoardControls store={store} snapshot={snapshot} onPreviewFocus={closeAfterFocus}
         firstSave={firstSave} readFirstSave={readFirstSave} setFirstSave={setFirstSave}
         firstCreateCapability={firstCreateCapability} readRetainedDraft={readRetainedDraft}
-        retainDraft={retainDraft} captureDraftGeneration={captureDraftGeneration} clearDraft={clearDraft} />}
+        retainDraft={retainDraft} captureDraftGeneration={captureDraftGeneration} clearDraft={clearDraft}
+        acknowledgedConfig={acknowledgedConfig} readAcknowledgedConfig={readAcknowledgedConfig} acknowledgeConfig={acknowledgeConfig} />}
     </SheetContent>
   </Sheet>
 }
 
 function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus, firstSave, readFirstSave, setFirstSave,
-  readRetainedDraft, retainDraft, captureDraftGeneration, clearDraft }: Props & {
+  readRetainedDraft, retainDraft, captureDraftGeneration, clearDraft,
+  acknowledgedConfig, readAcknowledgedConfig, acknowledgeConfig }: Props & {
   onPreviewFocus: () => void
   firstSave: FirstPageSave | null
   readFirstSave: () => FirstPageSave | null
@@ -77,12 +95,16 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
   retainDraft: (value: CommunityViewDraft) => void
   captureDraftGeneration: () => number
   clearDraft: (generation: number) => void
+  acknowledgedConfig: AcknowledgedConfig | null
+  readAcknowledgedConfig: () => AcknowledgedConfig | null
+  acknowledgeConfig: (value: AcknowledgedConfig) => void
 }) {
   const { t } = useCopy()
   const [editing, setEditing] = useState<AuthoringState | null>(null)
   const [eventSource, setEventSource] = useState<{ base: AuthoringState; editor: NonNullable<ReturnType<typeof readEventEditor>> } | null>(null)
   const uncertainSupplement = useRef<{ id: string; version: number } | null>(null)
   const latest = useMemo(() => readAuthoring(snapshot), [snapshot])
+  const awaitingProjection = awaitingConfigProjection(latest, acknowledgedConfig)
   const eventEditor = useMemo(() => readEventEditor(snapshot, latest), [snapshot, latest])
   const choices = useMemo(() => Array.from(latest.data.rows(), row => ({
     id: row.id, kind: row.type, title: row.fields(["title"])[0]?.value || "",
@@ -106,6 +128,8 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
       throw new Error(t("Save not confirmed. Check the saved page before trying again."))
     const stillCurrent = () => {
       const authoring = readAuthoring(currentAuthoringScope())
+      if (awaitingConfigProjection(authoring, readAcknowledgedConfig()))
+        throw new Error(t("Loading…"))
       if (!sameConfiguration(base, authoring)) throw new Error(t("Someone changed the configuration on the board. Close it and open it again."))
       const body = validatedBody(config, authoring)
       if (!body) throw new Error(t("Check the selected notes, fields and frame."))
@@ -115,8 +139,13 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
     try {
       if (base.current) {
         const content_markdown = stillCurrent()
-        await patchJazzCanvasMarkdown(boardId, base.current.id, base.current.version, crypto.randomUUID(),
+        const receipt = await patchJazzCanvasMarkdown(boardId, base.current.id, base.current.version, crypto.randomUUID(),
           { content_markdown }, accountId)
+        if (receipt.id !== base.current.id || receipt.boardId !== boardId ||
+            receipt.previousVersion !== base.current.version || !Number.isSafeInteger(receipt.version) ||
+            receipt.version !== base.current.version + 1)
+          throw new Error(t("Could not verify the saved page. Your input is still in the form."))
+        acknowledgeConfig({ id: receipt.id, version: receipt.version })
       } else {
         const id = await configurationId(boardId, rootId)
         const body = stillCurrent()
@@ -213,8 +242,9 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
   }
   return <div data-community-board-authoring className="space-y-4 px-4 pb-4">
     {!editing && !eventSource && <div className="flex flex-wrap items-start gap-3">
-      <button className="rounded border px-2 py-1 text-sm" type="button" disabled={latest.conflict && !firstSave}
+      <button className="rounded border px-2 py-1 text-sm" type="button" disabled={awaitingProjection || (latest.conflict && !firstSave)} aria-busy={awaitingProjection}
         onClick={() => setEditing(latest)}>{t("Configure page")}</button>
+      {awaitingProjection && <p role="status" className="text-sm text-muted-foreground">{t("Loading…")}</p>}
       {!latest.conflict && <CommunityPreviewControl store={store} snapshot={snapshot} onFocusPreview={onPreviewFocus} />}
       <QueueRankSection store={store} snapshot={snapshot} canConfigure />
       {eventEditor && <button className="rounded border px-2 py-1 text-sm" type="button"
@@ -228,7 +258,7 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
       initialConfig={firstSave ? JSON.parse(firstSave.markdown) : editing.value}
       choices={choices} onSave={saveConfig} onDraftChange={retainDraft}
       onClose={() => setEditing(null)}
-      saveBlocked={!!firstSave && firstSave.state !== "retry-ready"}
+      saveBlocked={awaitingProjection || (!!firstSave && firstSave.state !== "retry-ready")}
       onCheckSave={firstSave && firstSave.state !== "pending" ? checkFirstSave : undefined} />}
     {eventSource && <CommunityEventEditor allowSupplement={scheduleSupplementEnabled && snapshot.rootId === null}
       template={eventSource.editor.template} timeZone={eventSource.editor.timeZone}
