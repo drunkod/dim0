@@ -5,8 +5,8 @@ import { CommunityBoardAuthoring } from "./community-board-authoring"
 const mocks = vi.hoisted(() => {
   const snapshot = { accountId: "91b1719b-c5c7-4e51-8083-8d3b23143ee2", boardId: "fc1ca26a-4e76-47d0-81d1-1b9ed7d1c848", rootId: null, publicRead: false }
   const state = { boardId: snapshot.boardId, rootId: null, boardRole: "owner", boardVisibility: "private", canEdit: true, viewMode: "board" }
-  const authoring = { current: null, value: null, conflict: false, data: { rows: () => [{ id: "frame", type: "frame", fields: () => [{ value: "Frame" }] }] } }
-  return { snapshot, state, authoring, write: vi.fn(), load: vi.fn(), reconcile: vi.fn(), create: vi.fn() }
+  const authoring = { current: null as { id: string; version: number } | null, value: null as unknown, conflict: false, data: { rows: () => [{ id: "frame", type: "frame", fields: () => [{ value: "Frame" }] }] } }
+  return { snapshot, state, authoring, write: vi.fn(), load: vi.fn(), reconcile: vi.fn(), create: vi.fn(), patch: vi.fn() }
 })
 vi.mock("@canvas-harness/react", () => ({ useCanvasStore: () => ({}) }))
 vi.mock("@/i18n", () => ({ useCopy: () => ({ t: (s: string) => s }) }))
@@ -44,7 +44,7 @@ vi.mock("../jazz/jazz-canvas-api", () => ({
   },
   writeJazzNote: (...args: unknown[]) => mocks.write(...args), loadJazzCanvas: (...args: unknown[]) => mocks.load(...args),
   createJazzBoardPageFirst: (...args: unknown[]) => mocks.create(...args),
-  patchJazzCanvasMarkdown: vi.fn(), patchJazzScheduleSupplement: vi.fn(),
+  patchJazzCanvasMarkdown: (...args: unknown[]) => mocks.patch(...args), patchJazzScheduleSupplement: vi.fn(),
 }))
 vi.mock("./first-save-reconciliation", async (importOriginal) => ({
   ...await importOriginal<typeof import("./first-save-reconciliation")>(),
@@ -67,6 +67,51 @@ beforeEach(() => { vi.clearAllMocks(); mocks.load.mockResolvedValue({}); mocks.w
 afterEach(cleanup)
 
 describe("B4T first-save form integration", () => {
+  it("blocks reopening existing Page settings after a successful patch until the confirmed Board catches up", async () => {
+    const savedSnapshot = mocks.snapshot
+    const savedAuthoring = { current: mocks.authoring.current, value: mocks.authoring.value }
+    const configId = "existing-page"
+    const older = { template: "catalog", frameId: "frame", prefix: "old existing" }
+    const newer = { ...older, prefix: "confirmed newer" }
+    mocks.authoring.current = { id: configId, version: 7 }
+    mocks.authoring.value = older
+    mocks.patch.mockResolvedValueOnce({
+      id: configId, boardId: mocks.snapshot.boardId, kind: "node",
+      payload: { id: configId, graphUid: mocks.snapshot.boardId, version: 8, type: "note",
+        content: { markdown: JSON.stringify(newer) } },
+      version: 8, updatedBy: mocks.snapshot.accountId, receiptId: "receipt", eventId: "event",
+      previousVersion: 7, replayed: false,
+    })
+    try {
+      const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      open()
+      expect(prefix()).toBe("old existing")
+      fireEvent.change(screen.getByRole("textbox", { name: /Title prefix/ }), { target: { value: "confirmed newer" } })
+      click("Save view")
+      await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Save view" })).toBeNull())
+      const configure = screen.getByRole("button", { name: "Configure page" }) as HTMLButtonElement
+      expect(configure.disabled).toBe(true)
+      fireEvent.click(configure)
+      expect(screen.queryByRole("button", { name: "Save view" })).toBeNull()
+      mocks.authoring.current = { id: configId, version: 8 }
+      mocks.authoring.value = newer
+      mocks.snapshot = { ...mocks.snapshot }
+      rerender(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      expect((screen.getByRole("button", { name: "Configure page" }) as HTMLButtonElement).disabled).toBe(false)
+      click("Configure page")
+      expect(prefix()).toBe("confirmed newer")
+      expect(mocks.patch).toHaveBeenCalledTimes(1)
+      expect(mocks.write).not.toHaveBeenCalled()
+      expect(mocks.create).not.toHaveBeenCalled()
+    } finally {
+      mocks.snapshot = savedSnapshot
+      mocks.authoring.current = savedAuthoring.current
+      mocks.authoring.value = savedAuthoring.value
+    }
+  })
+
+
   it("removes a mounted first-Save draft when confirmed Viewer supersedes stale authoring chrome", () => {
     const original = mocks.snapshot
     const author = { ...original, nativeRole: "member" as const }
