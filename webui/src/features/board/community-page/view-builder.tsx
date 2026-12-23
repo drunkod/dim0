@@ -14,10 +14,12 @@ type Props = {
   choices: readonly Choice[]
   onSave: (config: unknown) => Promise<void>
   onClose: () => void
+  saveBlocked?: boolean
+  onCheckSave?: () => Promise<string>
 }
 const LIMIT = 12
 
-export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }: Props) {
+export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose, saveBlocked = false, onCheckSave }: Props) {
   const { t } = useCopy()
   const config = initialConfig && typeof initialConfig === "object" && !Array.isArray(initialConfig)
     ? initialConfig as Record<string, unknown> : null
@@ -44,6 +46,8 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
   }
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  const [checking, setChecking] = useState(false)
+  const [checkMessage, setCheckMessage] = useState("")
   const busy = useRef(false)
   const nextBlock = useRef(0)
   const notes = choices.filter(choice => choice.kind === "note")
@@ -76,7 +80,7 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy.current) return
+    if (busy.current || saveBlocked) return
     if (template === "cards" && (!parseBlocks(blocks) || blocks.some(block => missing(block.entityId)))) {
       setError(t("Choose a note and at least one field for each block."))
       return
@@ -92,6 +96,7 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
     busy.current = true
     setSaving(true)
     setError("")
+    setCheckMessage("")
     try {
       await onSave(draftConfig)
       onClose()
@@ -103,17 +108,30 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
     }
   }
 
+  async function checkSavedPage() {
+    if (busy.current || !onCheckSave) return
+    busy.current = true
+    setChecking(true)
+    setError("")
+    setCheckMessage("")
+    try { setCheckMessage(await onCheckSave()) }
+    catch (reason) { setError(reason instanceof Error && reason.message ? reason.message : t("Could not verify the saved page. Your input is still in the form.")) }
+    finally { busy.current = false; setChecking(false) }
+  }
+
   return <form aria-label={t("Page settings")} onSubmit={submit}
     className="space-y-4 rounded-lg border bg-background p-4">
     <div className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-wrap items-center justify-between gap-3 rounded-t-lg border-b bg-background px-4 py-3">
       <h2 className="text-lg font-semibold">{t("Page settings")}</h2>
       <div className="flex flex-wrap gap-3">
-        <button className="rounded border px-3 py-1 font-medium" type="submit" disabled={saving}>{saving ? t("Saving…") : t("Save view")}</button>
-        <button type="button" disabled={saving} onClick={onClose}>{t("Cancel")}</button>
+        <button className="rounded border px-3 py-1 font-medium" type="submit" disabled={saving || checking || saveBlocked}>{saving ? t("Saving…") : t("Save view")}</button>
+        {onCheckSave && <button className="rounded border px-3 py-1" type="button" disabled={saving || checking}
+          onClick={checkSavedPage}>{checking ? t("Checking saved page…") : t("Check saved page")}</button>}
+        <button type="button" disabled={saving || checking} onClick={onClose}>{t("Cancel")}</button>
       </div>
     </div>
     {malformed && <p role="status">{t("Selected page configuration could not be read. You can rebuild it.")}</p>}
-    <fieldset disabled={saving} className="space-y-4">
+    <fieldset disabled={saving || checking} className="space-y-4">
       <label className="block">{t("Template")}
         <select className="ml-2 rounded border bg-background p-1" value={template}
           onChange={event => setTemplate(event.target.value as Template)}>
@@ -171,6 +189,7 @@ export function CommunityViewBuilder({ initialConfig, choices, onSave, onClose }
       </>}
       <TemplateTransfer config={draftConfig} choices={choices} onApply={applyTemplate} />
     </fieldset>
+    {checkMessage && <p role="status">{checkMessage}</p>}
     {error && <p role="alert">{error}</p>}
   </form>
 }

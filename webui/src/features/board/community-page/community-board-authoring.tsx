@@ -4,7 +4,7 @@ import { useCanvasStore } from "@canvas-harness/react"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { useCopy } from "@/i18n"
 import { useBoardAppStore } from "../harness/store/board-app-store"
-import { JazzCanvasApiError, patchJazzCanvasMarkdown, patchJazzScheduleSupplement, writeJazzNote } from "../jazz/jazz-canvas-api"
+import { JazzCanvasApiError, loadJazzCanvas, patchJazzCanvasMarkdown, patchJazzScheduleSupplement, writeJazzNote } from "../jazz/jazz-canvas-api"
 import { readConfirmedBoardProjection, useConfirmedBoardProjection, type ConfirmedBoardProjection } from "../view-data/confirmed-board"
 import { configurationId, configurationTitle, readAuthoring, readEventEditor, sameConfiguration, validatedBody, type AuthoringState } from "./authoring"
 import { CommunityEventEditor } from "./event-editor"
@@ -13,6 +13,7 @@ import { scheduleFieldPatch } from "./schedule-supplement"
 import { scheduleSupplementEnabled } from "./schedule-supplement-flag"
 import { QueueRankSection } from "./queue-rank-editor"
 import { CommunityViewBuilder } from "./view-builder"
+import { firstPageSaveCanSubmit, reconcileFirstPageSave, type FirstPageSave } from "./first-save-reconciliation"
 
 /** Mount only in Board chrome; the authority for all writes is still the existing Jazz service. */
 export function CommunityBoardAuthoring() {
@@ -34,18 +35,33 @@ type Props = { snapshot: ConfirmedBoardProjection; store: CanvasStore }
 function AuthoringSheet({ store, snapshot }: Props) {
   const { t } = useCopy()
   const [open, setOpen] = useState(false)
+  // The sheet may close while a response is outstanding. Keep its exact
+  // first-create evidence on the account/Board/layer-keyed owner, not the form.
+  const firstSaveRef = useRef<FirstPageSave | null>(null)
+  const [firstSave, setFirstSaveValue] = useState<FirstPageSave | null>(null)
+  const readFirstSave = useCallback(() => firstSaveRef.current, [])
+  const setFirstSave = useCallback((next: FirstPageSave | null) => {
+    firstSaveRef.current = next
+    setFirstSaveValue(next)
+  }, [])
   const closeAfterFocus = useCallback(() => setOpen(false), [])
   return <Sheet open={open} onOpenChange={setOpen}>
     <SheetTrigger className="rounded border bg-background px-2 py-1 text-sm">{t("Page settings")}</SheetTrigger>
     <SheetContent side="right" className="w-[min(94vw,42rem)] overflow-y-auto"
       onKeyDown={event => { if (event.key !== "Escape") event.stopPropagation() }}>
       <SheetHeader><SheetTitle>{t("Page settings")}</SheetTitle></SheetHeader>
-      {open && <BoardControls store={store} snapshot={snapshot} onPreviewFocus={closeAfterFocus} />}
+      {open && <BoardControls store={store} snapshot={snapshot} onPreviewFocus={closeAfterFocus}
+        firstSave={firstSave} readFirstSave={readFirstSave} setFirstSave={setFirstSave} />}
     </SheetContent>
   </Sheet>
 }
 
-function BoardControls({ snapshot, store, onPreviewFocus }: Props & { onPreviewFocus: () => void }) {
+function BoardControls({ snapshot, store, onPreviewFocus, firstSave, readFirstSave, setFirstSave }: Props & {
+  onPreviewFocus: () => void
+  firstSave: FirstPageSave | null
+  readFirstSave: () => FirstPageSave | null
+  setFirstSave: (value: FirstPageSave | null) => void
+}) {
   const { t } = useCopy()
   const [editing, setEditing] = useState<AuthoringState | null>(null)
   const [eventSource, setEventSource] = useState<{ base: AuthoringState; editor: NonNullable<ReturnType<typeof readEventEditor>> } | null>(null)
@@ -55,18 +71,24 @@ function BoardControls({ snapshot, store, onPreviewFocus }: Props & { onPreviewF
   const choices = useMemo(() => Array.from(latest.data.rows(), row => ({
     id: row.id, kind: row.type, title: row.fields(["title"])[0]?.value || "",
   })), [latest])
-  const saveConfig = async (config: unknown) => {
-    if (!editing) return
-    const base = editing
-    const stillCurrent = () => {
-      const current = readConfirmedBoardProjection(store)
-      const state = useBoardAppStore.getState()
+  const currentAuthoringScope = () => {
+    const current = readConfirmedBoardProjection(store)
+    const state = useBoardAppStore.getState()
       if (!current || current.publicRead || current.boardId !== snapshot.boardId ||
           current.accountId !== snapshot.accountId || current.rootId !== snapshot.rootId ||
           state.boardId !== snapshot.boardId || (state.rootId ?? null) !== snapshot.rootId ||
           state.viewMode !== "board" || !state.canEdit || state.boardVisibility !== "private" || (state.boardRole !== "owner" && state.boardRole !== "member"))
         throw new Error(t("Configuration access or the active board changed."))
-      const authoring = readAuthoring(current)
+    return current
+  }
+  const saveConfig = async (config: unknown) => {
+    if (!editing) return
+    const base = editing
+    const prior = readFirstSave()
+    if (prior && (prior.state !== "retry-ready" || base.current))
+      throw new Error(t("Save not confirmed. Check the saved page before trying again."))
+    const stillCurrent = () => {
+      const authoring = readAuthoring(currentAuthoringScope())
       if (!sameConfiguration(base, authoring)) throw new Error(t("Someone changed the configuration on the board. Close it and open it again."))
       const body = validatedBody(config, authoring)
       if (!body) throw new Error(t("Check the selected notes, fields and frame."))
@@ -80,14 +102,50 @@ function BoardControls({ snapshot, store, onPreviewFocus }: Props & { onPreviewF
           { content_markdown }, accountId)
       } else {
         const id = await configurationId(boardId, rootId)
-        await writeJazzNote(boardId, { id, title: configurationTitle, markdown: stillCurrent(),
-          x: 0, y: 0, note_type: "text", parent_id: rootId }, accountId)
+        const body = stillCurrent()
+        if (readFirstSave() !== prior || !firstPageSaveCanSubmit(prior, id, body))
+          throw new Error(t("Retry only the original saved input after checking the board."))
+        const pending: FirstPageSave = { id, markdown: body, state: "pending" }
+        setFirstSave(pending)
+        try {
+          await writeJazzNote(boardId, { id, title: configurationTitle, markdown: body,
+            x: 0, y: 0, note_type: "text", parent_id: rootId }, accountId)
+          if (readFirstSave() === pending) setFirstSave(null)
+        } catch (error) {
+          const uncertain = !(error instanceof JazzCanvasApiError) || error.status >= 500
+          if (readFirstSave() === pending) setFirstSave(uncertain || prior ? { ...pending, state: "unknown" } : null)
+          if (uncertain) throw new Error(t("Save not confirmed. Check the saved page before trying again."))
+          throw error
+        }
       }
     } catch (error) {
       if (error instanceof JazzCanvasApiError && error.status === 409)
         throw new Error(t("The configuration changed in another window. Your input was not submitted again."))
       throw error
     }
+  }
+  const checkFirstSave = async () => {
+    const pending = readFirstSave()
+    if (!pending || pending.state === "pending") throw new Error(t("Save not confirmed. Check the saved page before trying again."))
+    currentAuthoringScope()
+    // Explicit ordinary authenticated full Board read, never a cached or private Page projection.
+    const fresh = await loadJazzCanvas(snapshot.boardId, snapshot.accountId)
+    currentAuthoringScope()
+    if (readFirstSave() !== pending) throw new Error(t("Configuration access or the active board changed."))
+    const checked = reconcileFirstPageSave(snapshot, fresh, pending)
+    if (!checked) throw new Error(t("Could not verify the saved page. Your input is still in the form."))
+    if (checked.result === "matching") {
+      setFirstSave(null)
+      // Do not reset the builder: a newer unsent draft may still be open.
+      setEditing(checked.authoring)
+      return t("The page was saved. Your latest input is still in the form.")
+    }
+    if (checked.result === "absent") {
+      setFirstSave({ ...pending, state: "retry-ready" })
+      return t("The page was not found. Only retry the original input; the earlier outcome is still uncertain.")
+    }
+    setFirstSave({ ...pending, state: "conflict" })
+    return t("A different configuration is saved. Copy your input and reload before editing again.")
   }
   const saveEvent = async (id: string, version: number, content_markdown: string, supplement?: string | null) => {
     const current = readConfirmedBoardProjection(store)
@@ -135,7 +193,7 @@ function BoardControls({ snapshot, store, onPreviewFocus }: Props & { onPreviewF
   }
   return <div data-community-board-authoring className="space-y-4 px-4 pb-4">
     {!editing && !eventSource && <div className="flex flex-wrap items-start gap-3">
-      <button className="rounded border px-2 py-1 text-sm" type="button" disabled={latest.conflict}
+      <button className="rounded border px-2 py-1 text-sm" type="button" disabled={latest.conflict && !firstSave}
         onClick={() => setEditing(latest)}>{t("Configure page")}</button>
       {!latest.conflict && <CommunityPreviewControl store={store} snapshot={snapshot} onFocusPreview={onPreviewFocus} />}
       <QueueRankSection store={store} snapshot={snapshot} canConfigure />
@@ -146,7 +204,10 @@ function BoardControls({ snapshot, store, onPreviewFocus }: Props & { onPreviewF
         {t("No events are available to edit.")}</p>}
       {latest.conflict && <p role="status">{t("This layer has two page configurations. Keep only one configuration note on the board.")}</p>}
     </div>}
-    {editing && <CommunityViewBuilder initialConfig={editing.value} choices={choices} onSave={saveConfig} onClose={() => setEditing(null)} />}
+    {editing && <CommunityViewBuilder initialConfig={firstSave ? JSON.parse(firstSave.markdown) : editing.value}
+      choices={choices} onSave={saveConfig} onClose={() => setEditing(null)}
+      saveBlocked={!!firstSave && firstSave.state !== "retry-ready"}
+      onCheckSave={firstSave && firstSave.state !== "pending" ? checkFirstSave : undefined} />}
     {eventSource && <CommunityEventEditor allowSupplement={scheduleSupplementEnabled && snapshot.rootId === null}
       template={eventSource.editor.template} timeZone={eventSource.editor.timeZone}
       choices={eventEditor && sameConfiguration(eventSource.base, latest) ? eventEditor.choices : eventSource.editor.choices}
