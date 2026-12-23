@@ -32,7 +32,7 @@ const excluded = row(another, "text", 5, "Out", "Порядок: 1\noutside") //
 const snapshot = (...notes: JazzCanvasRecord[]): ConfirmedBoardProjection =>
   ({ boardId, accountId, rootId: null, publicRead: false, records: [cfg, frame, ...notes] })
 const base = snapshot(performer, excluded)
-const state = { boardId, rootId: null, boardRole: "member", boardVisibility: "private" }
+const state = { boardId, rootId: null, boardRole: "member", boardVisibility: "private", viewMode: "board", canEdit: true }
 const show = (s = base) => render(<QueueRankSection store={store} snapshot={s} canConfigure={true} />)
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name })
 const open = () => fireEvent.click(button("Edit performance order"))
@@ -80,7 +80,7 @@ describe("queue rank authoring", () => {
     fireEvent.click(button("Cancel"))
     expect(mocked.patch).not.toHaveBeenCalled()
   })
-  it.each(["record update", "removed", "left frame", "viewer", "changed board", "public", "different account", "changed config"] as const)(
+  it.each(["record update", "removed", "left frame", "viewer", "changed board", "public", "different account", "changed config", "switched to Page", "lost editing capability"] as const)(
     "revalidates on Save after %s and keeps input without any write", async reason => {
       show(); open(); change("12")
       if (reason === "record update") mocked.current.mockReturnValue(snapshot({ ...performer, version: 8 }))
@@ -91,6 +91,8 @@ describe("queue rank authoring", () => {
       if (reason === "public") mocked.current.mockReturnValue({ ...base, publicRead: true })
       if (reason === "different account") mocked.current.mockReturnValue({ ...base, accountId: "other" })
       if (reason === "changed config") mocked.current.mockReturnValue({ ...base, records: [{ ...cfg, version: 2 }, frame, performer] })
+      if (reason === "switched to Page") mocked.state.mockReturnValue({ ...state, viewMode: "page" })
+      if (reason === "lost editing capability") mocked.state.mockReturnValue({ ...state, canEdit: false })
       save()
       expect(screen.getByRole("alert").textContent).toContain("rank was not saved")
       expect(rank().value).toBe("12")
