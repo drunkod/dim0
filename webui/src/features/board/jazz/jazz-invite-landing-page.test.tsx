@@ -1,3 +1,4 @@
+import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, expect, test, vi } from "vitest"
 import { JazzInviteLandingPage } from "./jazz-invite-landing-page"
@@ -13,7 +14,7 @@ vi.mock("./jazz-auth-client", () => ({
   savePendingJazzInvitation: vi.fn(),
   clearPendingJazzInvitation: vi.fn(),
 }))
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); history.replaceState(null, "", "/") })
+afterEach(() => { cleanup(); clearAccountLocale(); vi.unstubAllGlobals(); vi.clearAllMocks(); history.replaceState(null, "", "/") })
 function visit() {
   history.replaceState(null, "", "/jazz-invite/" + boardId + "?community=page#invite=" + "x".repeat(43))
   render(<JazzInviteLandingPage />)
@@ -40,5 +41,17 @@ test("a signed-in invite shows an explicit acceptance without joining on load", 
   visit()
   expect(await screen.findByRole("button", { name: "Accept invitation" })).toBeTruthy()
   expect(fetcher).toHaveBeenCalledExactlyOnceWith("/patchboard-private/api/invites/preview", expect.any(Object))
+  expect(redeemPendingJazzInvitation).not.toHaveBeenCalled()
+})
+
+test("signed-in Russian Viewer sees localized explicit acceptance without joining", async () => {
+  applyAccountLocale("ru-RU", 1, localeSessionEpoch())
+  vi.mocked(currentJazzIdentity).mockResolvedValue({ accountId: "test-account" } as NonNullable<Awaited<ReturnType<typeof currentJazzIdentity>>>)
+  const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ role: "viewer" })))
+  vi.stubGlobal("fetch", fetcher)
+  visit()
+  expect(await screen.findByRole("button", { name: "Принять приглашение" })).toBeTruthy()
+  expect(screen.getByText("Вы сможете только просматривать доску.")).toBeTruthy()
+  expect(screen.getByRole("button", { name: "Отменить приглашение" })).toBeTruthy()
   expect(redeemPendingJazzInvitation).not.toHaveBeenCalled()
 })

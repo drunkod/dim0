@@ -111,7 +111,7 @@ function JazzInviteVisit({ boardId }: { boardId: string }) {
       <AccountCard mode="invite">
         {status === "loading" && <InviteStatus text={t("Checking invitation…")} />}
         {status === "signed-out" && <SignInPanel onGoSignIn={signIn} signup={{ href: "/signup", remember }} communityPage={communityPage} />}
-        {status === "ready" && <div className="space-y-3"><ReadyPanel communityPage={communityPage} role={role} onOpen={() => void accept()} /><Button variant="outline" className="w-full" onClick={cancel}>{t("Cancel invitation")}</Button></div>}
+        {status === "ready" && <div className="space-y-3"><ReadyPanel localize communityPage={communityPage} role={role} onOpen={() => void accept()} /><Button variant="outline" className="w-full" onClick={cancel}>{t("Cancel invitation")}</Button></div>}
         {status === "joining" && <InviteStatus text={t("Joining the board…")} />}
         {status === "invalid" && <ErrorPanel localize message={error} onGoHome={() => location.assign("/boards")} />}
         {status === "retry" && <div className="space-y-3">
