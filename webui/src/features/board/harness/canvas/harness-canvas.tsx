@@ -882,7 +882,7 @@ function HarnessCanvasInner({
       {canCollab && (jazzMode ? <JazzCollabStatus /> : <HarnessCollabStatus />)}
       {canCollab && jazzMode && <NativeBoardDataControl />}
       {jazzMode && ready && scopeBoard && !presenting && <JazzOfflineDownloadControl key={scopeBoard} boardId={scopeBoard} />}
-      {isBoard && ready && allowCommunityPage && canEdit && !presenting && <CommunityBoardAuthoring />}
+      {isBoard && ready && allowCommunityPage && canEdit && !presenting && <CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />}
       {canCollab && <ShareButton jazz={jazzMode} />}
     </>
   )

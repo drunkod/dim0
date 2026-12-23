@@ -13,10 +13,11 @@ import { scheduleFieldPatch } from "./schedule-supplement"
 import { scheduleSupplementEnabled } from "./schedule-supplement-flag"
 import { QueueRankSection } from "./queue-rank-editor"
 import { CommunityViewBuilder } from "./view-builder"
-import { firstPageSaveCanSubmit, reconcileFirstPageSave, type FirstPageSave } from "./first-save-reconciliation"
+import { reconcileFirstPageSave, type FirstPageSave } from "./first-save-reconciliation"
+import { FirstPageSaveOutcomeUnknown, saveFirstPageWithReceipt, type BoardFirstCreateCapabilityState } from "./first-save-ui"
 
 /** Mount only in Board chrome; the authority for all writes is still the existing Jazz service. */
-export function CommunityBoardAuthoring() {
+export function CommunityBoardAuthoring({ firstCreateCapability }: { firstCreateCapability?: BoardFirstCreateCapabilityState } = {}) {
   const store = useCanvasStore()
   const snapshot = useConfirmedBoardProjection(store)
   const boardId = useBoardAppStore(s => s.boardId)
@@ -27,18 +28,26 @@ export function CommunityBoardAuthoring() {
   if (!writable || visibility !== "private" || (role !== "owner" && role !== "member") ||
       !snapshot || snapshot.publicRead || snapshot.boardId !== boardId || snapshot.rootId !== (rootId ?? null)) return null
   return <AuthoringSheet key={JSON.stringify([snapshot.accountId, snapshot.boardId, snapshot.rootId])}
-    store={store} snapshot={snapshot} />
+    store={store} snapshot={snapshot} firstCreateCapability={firstCreateCapability} />
 }
 
-type Props = { snapshot: ConfirmedBoardProjection; store: CanvasStore }
+type Props = { snapshot: ConfirmedBoardProjection; store: CanvasStore; firstCreateCapability?: BoardFirstCreateCapabilityState }
 
-function AuthoringSheet({ store, snapshot }: Props) {
+function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
   const { t } = useCopy()
   const [open, setOpen] = useState(false)
   // The sheet may close while a response is outstanding. Keep its exact
   // first-create evidence on the account/Board/layer-keyed owner, not the form.
   const firstSaveRef = useRef<FirstPageSave | null>(null)
   const [firstSave, setFirstSaveValue] = useState<FirstPageSave | null>(null)
+  const draftRef = useRef<unknown | null>(null)
+  const draftGeneration = useRef(0)
+  const retainDraft = useCallback((draft: unknown) => { draftRef.current = draft; draftGeneration.current++ }, [])
+  const readRetainedDraft = useCallback(() => draftRef.current, [])
+  const captureDraftGeneration = useCallback(() => draftGeneration.current, [])
+  const clearDraft = useCallback((generation: number) => {
+    if (draftGeneration.current === generation) draftRef.current = null
+  }, [])
   const readFirstSave = useCallback(() => firstSaveRef.current, [])
   const setFirstSave = useCallback((next: FirstPageSave | null) => {
     firstSaveRef.current = next
@@ -51,16 +60,23 @@ function AuthoringSheet({ store, snapshot }: Props) {
       onKeyDown={event => { if (event.key !== "Escape") event.stopPropagation() }}>
       <SheetHeader><SheetTitle>{t("Page settings")}</SheetTitle></SheetHeader>
       {open && <BoardControls store={store} snapshot={snapshot} onPreviewFocus={closeAfterFocus}
-        firstSave={firstSave} readFirstSave={readFirstSave} setFirstSave={setFirstSave} />}
+        firstSave={firstSave} readFirstSave={readFirstSave} setFirstSave={setFirstSave}
+        firstCreateCapability={firstCreateCapability} readRetainedDraft={readRetainedDraft}
+        retainDraft={retainDraft} captureDraftGeneration={captureDraftGeneration} clearDraft={clearDraft} />}
     </SheetContent>
   </Sheet>
 }
 
-function BoardControls({ snapshot, store, onPreviewFocus, firstSave, readFirstSave, setFirstSave }: Props & {
+function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus, firstSave, readFirstSave, setFirstSave,
+  readRetainedDraft, retainDraft, captureDraftGeneration, clearDraft }: Props & {
   onPreviewFocus: () => void
   firstSave: FirstPageSave | null
   readFirstSave: () => FirstPageSave | null
   setFirstSave: (value: FirstPageSave | null) => void
+  readRetainedDraft: () => unknown | null
+  retainDraft: (value: unknown) => void
+  captureDraftGeneration: () => number
+  clearDraft: (generation: number) => void
 }) {
   const { t } = useCopy()
   const [editing, setEditing] = useState<AuthoringState | null>(null)
@@ -84,6 +100,7 @@ function BoardControls({ snapshot, store, onPreviewFocus, firstSave, readFirstSa
   const saveConfig = async (config: unknown) => {
     if (!editing) return
     const base = editing
+    const generation = captureDraftGeneration()
     const prior = readFirstSave()
     if (prior && (prior.state !== "retry-ready" || base.current))
       throw new Error(t("Save not confirmed. Check the saved page before trying again."))
@@ -103,21 +120,24 @@ function BoardControls({ snapshot, store, onPreviewFocus, firstSave, readFirstSa
       } else {
         const id = await configurationId(boardId, rootId)
         const body = stillCurrent()
-        if (readFirstSave() !== prior || !firstPageSaveCanSubmit(prior, id, body))
-          throw new Error(t("Retry only the original saved input after checking the board."))
-        const pending: FirstPageSave = { id, markdown: body, state: "pending" }
-        setFirstSave(pending)
         try {
-          await writeJazzNote(boardId, { id, title: configurationTitle, markdown: body,
-            x: 0, y: 0, note_type: "text", parent_id: rootId }, accountId)
-          if (readFirstSave() === pending) setFirstSave(null)
+          await saveFirstPageWithReceipt({
+            scope: { accountId, boardId, rootId }, id, markdown: body, prior,
+            read: readFirstSave, retain: setFirstSave, capability: firstCreateCapability,
+            requestId: () => crypto.randomUUID(),
+            beforeDispatch: stillCurrent,
+            legacy: () => writeJazzNote(boardId, {
+              id, title: configurationTitle, markdown: body,
+              x: 0, y: 0, note_type: "text", parent_id: rootId,
+            }, accountId),
+          })
         } catch (error) {
-          const uncertain = !(error instanceof JazzCanvasApiError) || error.status >= 500
-          if (readFirstSave() === pending) setFirstSave(uncertain || prior ? { ...pending, state: "unknown" } : null)
-          if (uncertain) throw new Error(t("Save not confirmed. Check the saved page before trying again."))
+          if (error instanceof FirstPageSaveOutcomeUnknown)
+            throw new Error(t("Save not confirmed. Check the saved page before trying again."))
           throw error
         }
       }
+      clearDraft(generation)
     } catch (error) {
       if (error instanceof JazzCanvasApiError && error.status === 409)
         throw new Error(t("The configuration changed in another window. Your input was not submitted again."))
@@ -204,8 +224,9 @@ function BoardControls({ snapshot, store, onPreviewFocus, firstSave, readFirstSa
         {t("No events are available to edit.")}</p>}
       {latest.conflict && <p role="status">{t("This layer has two page configurations. Keep only one configuration note on the board.")}</p>}
     </div>}
-    {editing && <CommunityViewBuilder initialConfig={firstSave ? JSON.parse(firstSave.markdown) : editing.value}
-      choices={choices} onSave={saveConfig} onClose={() => setEditing(null)}
+    {editing && <CommunityViewBuilder initialConfig={readRetainedDraft() ?? (firstSave ? JSON.parse(firstSave.markdown) : editing.value)}
+      choices={choices} onSave={saveConfig} onDraftChange={retainDraft}
+      onClose={() => setEditing(null)}
       saveBlocked={!!firstSave && firstSave.state !== "retry-ready"}
       onCheckSave={firstSave && firstSave.state !== "pending" ? checkFirstSave : undefined} />}
     {eventSource && <CommunityEventEditor allowSupplement={scheduleSupplementEnabled && snapshot.rootId === null}
