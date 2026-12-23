@@ -385,7 +385,7 @@ export async function createJazzBoardPageFirst(
     return { kind: "invalid" }
 
   // This is the existing same-origin cookie + X-Expected-Account-Id transport.
-  // jsonRequest throws on non-2xx; preserve its typed errors for the caller.
+  // jsonRequest throws on non-2xx; map only proven denials.
   const response: unknown = await jsonRequest<unknown>(
     "first Page create", boardPageFirstCreatePath,
     { method: "POST", data: {
@@ -405,12 +405,6 @@ export async function createJazzBoardPageFirst(
     // absence. Keep the original request_id for an explicit later check.
     return { kind: "outcome_unknown" as const, readBeforeRetry: true as const }
   })
-  if (typeof response === "object" && response !== null && "kind" in response) {
-    const result = response as { kind?: unknown }
-    if (result.kind === "invalid" || result.kind === "conflict" ||
-        result.kind === "unavailable" || result.kind === "outcome_unknown")
-      return response as JazzBoardPageFirstCreateResult
-  }
   const receipt = boardPageFirstCreateReceipt(response)
   return receipt ? { kind: "committed", receipt } :
     { kind: "outcome_unknown", readBeforeRetry: true }
