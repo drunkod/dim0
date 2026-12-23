@@ -8,7 +8,7 @@ import { projectChronicle } from "./chronicle"
 import { projectCommunityPage } from "./model"
 import { ParticipantPage } from "./participant-page"
 import { projectJazzPersonalPage } from "./jazz-personal-page"
-import { personalPageResource, type PrivatePageUiScope, type VerifiedPersonalPageSource } from "./jazz-personal-page-source"
+import { personalPageResource, visiblePersonalPageResource, type PrivatePageUiScope, type VerifiedPersonalPageSource } from "./jazz-personal-page-source"
 
 export type { VerifiedPersonalPageSource } from "./jazz-personal-page-source"
 
@@ -29,7 +29,7 @@ function useVerifiedPersonalPage(source: VerifiedPersonalPageSource | undefined,
   const authorityRevision = source?.authorityRevision
   const resource = useMemo(() => {
     if (!source || !authorityRevision || !accountId || !boardId || rootId === undefined) return null
-    return personalPageResource(source, Object.freeze({ accountId, boardId, rootId }), authorityRevision)
+    return visiblePersonalPageResource(personalPageResource(source, Object.freeze({ accountId, boardId, rootId }), authorityRevision))
   }, [source, accountId, boardId, rootId, authorityRevision])
   return useSyncExternalStore(resource?.subscribe ?? noSubscription, resource?.getSnapshot ?? noPresentation, noPresentation)
 }

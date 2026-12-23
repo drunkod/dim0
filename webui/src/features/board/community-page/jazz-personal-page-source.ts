@@ -79,3 +79,56 @@ export function personalPageResource(source: VerifiedPersonalPageSource, scope: 
     },
   }
 }
+
+/**
+ * Gate only the opted-in Page observer, not its verified authority or version
+ * floor. Showing it starts a fresh local bind on the same scoped resource.
+ * A terminal source still needs a genuinely new authority revision.
+ */
+export function visiblePersonalPageResource(resource: ReturnType<typeof personalPageResource>) {
+  return {
+    getSnapshot: () => typeof document !== "undefined" && document.visibilityState === "visible"
+      ? resource.getSnapshot() : null,
+    subscribe(listener: () => void) {
+      if (typeof document === "undefined") return () => {}
+      const page = document
+      let live = true
+      let activation: { close?: () => void } | null = null
+
+      function deactivate() {
+        const previous = activation
+        // Fence reentrant/late callbacks before disposing the subscription.
+        activation = null
+        previous?.close?.()
+      }
+
+      function reconcile() {
+        if (!live) return
+        if (page.visibilityState !== "visible") {
+          deactivate()
+        } else if (!activation) {
+          const lease: { close?: () => void } = {}
+          activation = lease
+          const close = resource.subscribe(() => {
+            if (live && activation === lease && page.visibilityState === "visible") listener()
+          })
+          if (activation === lease) lease.close = close
+          else close()
+        }
+      }
+
+      function visibilityChanged() {
+        reconcile()
+        if (live) listener()
+      }
+
+      page.addEventListener("visibilitychange", visibilityChanged)
+      reconcile()
+      return () => {
+        live = false
+        page.removeEventListener("visibilitychange", visibilityChanged)
+        deactivate()
+      }
+    },
+  }
+}
