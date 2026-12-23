@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Cloud-only research evidence; no product enablement",
+  "application": {
+    "commit": "06f232a77de37fcec7ed543483aa4dcfdde04c92",
+    "tree": "7984de0f493f0493383e5c392ef549d610164d3a"
+  },
+  "vendor": {
+    "repository": "https://github.com/better-auth/better-auth.git",
+    "package": "@better-auth/oauth-provider",
+    "version": "1.7.1",
+    "commit": "2344536054f9164ca5d1670c270d299049ee233e",
+    "tree": "146b5f06b1e262bc0affbce216bdb7ce7923bd5d",
+    "lockBlob": "848fe606f62ad2495567047c7b9efb2b1161a351",
+    "license": {
+      "spdx": "MIT",
+      "file": "UPSTREAM-LICENSE.md",
+      "sha256": "7a07f7d9085cb3157e4377d944988c9712933141b0f7201955ceccfac92abde4"
+    }
+  },
+  "testedTools": {
+    "os": "Linux x86_64",
+    "node": "24.24.0",
+    "pnpm": "11.1.1",
+    "typescript": "6.0.3",
+    "tsdown": "0.21.10",
+    "turbo": "2.9.18",
+    "vitest": "4.1.10"
+  },
+  "orderedSourcePatches": [
+    {
+      "file": "patches/better-auth-1.7.1-verified-authorize-predecision.patch",
+      "sha256": "5ac3ce9839494683a066d48dee4c73c439288c03fbe9ef8b8f0928e6921e2b8d",
+      "beforeTree": "146b5f06b1e262bc0affbce216bdb7ce7923bd5d",
+      "afterTree": "6fd0475fef2c12879c16648c38736d8a363801ed",
+      "purpose": "Validated authorize pre-decision gate, default unchanged"
+    },
+    {
+      "file": "patches/better-auth-1.7.1-approved-consent-resume.patch",
+      "sha256": "18bcd55e84460958bca696fde0d1b654b5e62c3aee1ec2ab8d908dd67f5b75e6",
+      "beforeTree": "6fd0475fef2c12879c16648c38736d8a363801ed",
+      "afterTree": "81b5be67b6e0673906cd41e09093bd687bf70335",
+      "purpose": "Provider-owned explicit approval and one-shot resume"
+    },
+    {
+      "file": "patches/better-auth-1.7.1-two-phase-consent-verification.patch",
+      "sha256": "ca816057261983ac82b9fc449884a385d39b34d48c261ad15d65bc5536e949e5",
+      "beforeTree": "81b5be67b6e0673906cd41e09093bd687bf70335",
+      "afterTree": "063081bafbaf641a5aa5ca93dc1686d297f74191",
+      "purpose": "Two-phase consent; distinguish stored row time from precise post-read observation"
+    },
+    {
+      "file": "patches/DIM0-better-auth-1.7.1-R2-page-pre-mint-source.patch",
+      "sha256": "d7ba26bd6ad68378d0cb9f11a3519545643fb3a7f6dbc101117b690917767967",
+      "beforeTree": "063081bafbaf641a5aa5ca93dc1686d297f74191",
+      "afterTree": "3413c038cf8ed974dc38cc8dc7ff6d6a6226a51b",
+      "purpose": "Initial Page-only authorization code pre-mint check; activation and readbacks"
+    }
+  ],
+  "sharedWorkspaceImportSha256": {
+    "packages/better-auth/dist/index.mjs": "d713cb623436fc49d7d488bab4e25a159622e4c0fc6aa5bacfd55d34f873d84a",
+    "packages/core/dist/context/index.mjs": "fec4d28921f1dd3a5f06de124d75629bda335c440d93feef712c2fc426a65932"
+  },
+  "profiles": {
+    "consent-only": {
+      "patchCount": 3,
+      "sourceTree": "063081bafbaf641a5aa5ca93dc1686d297f74191",
+      "provider": {
+        "entry": "dist/index.mjs",
+        "declarations": "dist/index.d.mts",
+        "validatedRuntimeChunks": [
+          "dist/authorize-CluY0R60.mjs"
+        ],
+        "distManifestSha256": "fed3a7b711e0c4646db7db03919af80a3a58275bf65bbaf0500b1d25dff75b3a",
+        "distFilesSha256": {
+          "dist/authorize-CluY0R60.mjs": "469896887a3a6d2df49fcf555b810746881f39d04151f05a2e77b786990213dd",
+          "dist/client-resource.d.mts": "70592a9311ee08076be7c50883612d138594ef302ee35a19713c089987c333a9",
+          "dist/client-resource.mjs": "1e860f3d6f683c737bab2525f2a3ed53e041d2687ef9b53704c2d047c6f6c854",
+          "dist/client.d.mts": "ddbf221a5acce76eae2b4d403a64f09d40ada653b2d732e715f47bc194b7d570",
+          "dist/client.mjs": "749e4f9b873f43da25a40aa3cb6463b8ed9b82c4e38ed2a82f4b27d2ee581639",
+          "dist/index.d.mts": "aa8db4503192d0a1c8ae2b8a748fbe91e9e681174a1ff9cbe68ffabd05b14298",
+          "dist/index.mjs": "2937b90445c8cf5569bd326d74d16ecdc749506a264c6a04adab0cefebd71e93",
+          "dist/internal.d.mts": "8bc4c3f3f5a920f060539d2391405bcf2d484b6f0aa34f7645f1f9f6c61c45a4",
+          "dist/internal.mjs": "6007215f8111cab753018a67cd967a550d2ee63bf2a1c5a50ceb6023f15515b4",
+          "dist/introspect-D4EkaRUI.mjs": "715d5bfa6d1a5c0a54fbfbbb37a363f5e6957b92d8cff051fff88a437271a9be",
+          "dist/oauth-BYoQXd4-.d.mts": "204e3b6f0469f962312c30cecca7cf6a88bb67f033f76842f85599dfcd51474f",
+          "dist/oauth-Dbvplewv.d.mts": "c093df88ee021661c2c5f30c70399822a16ea42b09502e47af2610f05b6516ca",
+          "dist/resource-challenge-Damwi0Or.mjs": "315b6ff5fe94686bf4d212ac671e352b863f41e2e03f0143a347d8126301e39e",
+          "dist/rolldown-runtime-wcPFST8Q.mjs": "16a983b80655888fa521be8504570aef2fc3713d1a723ff439beddac3a2428c3",
+          "dist/signed-query-CS4eITsF.mjs": "9023e2205af7289c501f6f63640243b3b244ea2c6164f31bff302c3d78949eb9",
+          "dist/utils-DO0f0n_D.mjs": "3a7b1b0e1d987e7beb6c8134c2bd37ee7cf0f7c64198b1d1e70a9c404f310239",
+          "dist/version-DWXDeMXU.mjs": "998bab8cee6f000b91acfd01309a7b3edc15bd4f0a6af9e5ac45b17d01c400ff"
+        },
+        "localPackSha256": "8b2fc7e7e83baa1963829272a65b1407fddfd14e13e8d5f6d0ab03cf5d9990e6"
+      },
+      "buildChecks": {
+        "providerSourceTypecheck": "pass",
+        "compiledConsumerTypecheck": "pass",
+        "scopedUpstreamTests": {
+          "passed": 51,
+          "total": 51
+        }
+      },
+      "syntheticNative": {
+        "fixtureFile": "native-consent-only.mjs",
+        "fixtureSha256": "95117088c0030a89951f5f685e2beb19bc26e96fa9f4805d59cb1498a51a267d",
+        "archivedEvidenceName": "DIM0-native-Page-consent-06f232a-proof.tar.gz",
+        "archivedEvidenceSha256": "17450eb217841cfd7f22c27a32981c7b45369b866eab94471be18a516d9ba50f",
+        "passedRuns": 1
+      }
+    },
+    "initial-pre-mint": {
+      "patchCount": 4,
+      "sourceTree": "3413c038cf8ed974dc38cc8dc7ff6d6a6226a51b",
+      "provider": {
+        "entry": "dist/index.mjs",
+        "declarations": "dist/index.d.mts",
+        "validatedRuntimeChunks": [
+          "dist/authorize-D1K2kRmi.mjs",
+          "dist/introspect-BoBCGW3F.mjs"
+        ],
+        "distManifestSha256": "8ba911f3f43d84ad8d10e69720fc1e589b63c60080ef9a5636c11cb152496a16",
+        "distFilesSha256": {
+          "dist/authorize-D1K2kRmi.mjs": "d88308bb1c29d65d4254a456704534c6cbeca12730224c9b18bbcfd7ccdad9ed",
+          "dist/client-resource.d.mts": "1fef2a3632b6c2aef90480a4a210923d9866ade1a8faada0dcd70ba070fba931",
+          "dist/client-resource.mjs": "4809e97d46430f6a199924108586def1433316669f93552c9319869e3618c8f4",
+          "dist/client.d.mts": "945c8027573bef4a2a8f91c01a1e0127deca90128529a269742f566be88ad381",
+          "dist/client.mjs": "749e4f9b873f43da25a40aa3cb6463b8ed9b82c4e38ed2a82f4b27d2ee581639",
+          "dist/index.d.mts": "021e6dc38b5482114f05d92dfaaeb69feb942f15c76a6b10120bd09334397103",
+          "dist/index.mjs": "2184a5adc441af9ee0775b45c3b38986130d1d45a3ce6fd7dd1e035bbcb28237",
+          "dist/internal.d.mts": "b8766ef438dbfe8a8c803b04f1d10bf5abb0088568e20a6902ac7799b214b09a",
+          "dist/internal.mjs": "fa9022baefb5e9b73c44076935cdbb40237aea068538e1b1189e210b0860222f",
+          "dist/introspect-BoBCGW3F.mjs": "80658eab6fb8721f2ff99bbc29fb7fadf85c7d7f08c16625bfb86c0bcbf75667",
+          "dist/oauth-EmRjsUYn.d.mts": "e89c6e724f85819adba2f2befdc08b8edae926a90930c3b08c025728468cf431",
+          "dist/oauth-ZcmD7QcD.d.mts": "663cbf324b18250a5f30d1e3e2f47c6bde61214a07d7a11be1c7b0ee22cb9707",
+          "dist/resource-challenge-Damwi0Or.mjs": "315b6ff5fe94686bf4d212ac671e352b863f41e2e03f0143a347d8126301e39e",
+          "dist/rolldown-runtime-wcPFST8Q.mjs": "16a983b80655888fa521be8504570aef2fc3713d1a723ff439beddac3a2428c3",
+          "dist/signed-query-CS4eITsF.mjs": "9023e2205af7289c501f6f63640243b3b244ea2c6164f31bff302c3d78949eb9",
+          "dist/utils-u3rXCBgM.mjs": "6b0a91b0df8e56d2b8164fd65ede1a07f41add7c34212680ab4077cb87c00988",
+          "dist/version-DWXDeMXU.mjs": "998bab8cee6f000b91acfd01309a7b3edc15bd4f0a6af9e5ac45b17d01c400ff"
+        },
+        "localPackSha256": "4d2211008de9ffb7bd2c4c07dc622d7f59d2700c54e3b6ed97b88eb9d24fbf10"
+      },
+      "buildChecks": {
+        "providerSourceTypecheck": "pass",
+        "compiledConsumerTypecheck": "pass",
+        "scopedUpstreamTests": {
+          "passed": 51,
+          "total": 51
+        }
+      },
+      "syntheticNative": {
+        "fixtureFile": "native-initial-page-exchange.mjs",
+        "fixtureSha256": "9e645134aa774c29c3c80a7c5dc244817de5825ccadacd0ddcd1f4e47fc420dd",
+        "archivedEvidenceName": "DIM0-native-Page-initial-exchange-06f232a-proof.tar.gz",
+        "archivedEvidenceSha256": "f7ca130609c45ac868d4934fee862c3f3b7e80e68f3b20831c51fced16b5e031",
+        "passedRuns": 2
+      }
+    }
+  }
+}

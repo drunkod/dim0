@@ -1,0 +1,267 @@
+diff --git a/packages/oauth-provider/src/approved-consent-resume.ts b/packages/oauth-provider/src/approved-consent-resume.ts
+index f9100c7..cc6259c 100644
+--- a/packages/oauth-provider/src/approved-consent-resume.ts
++++ b/packages/oauth-provider/src/approved-consent-resume.ts
+@@ -1,5 +1,7 @@
+-import type { OAuthConsent, OAuthOptions, Scope, VerifiedExplicitConsentInput, ConsumedExplicitConsent } from "./types";
++import type { OAuthConsent, OAuthOptions, Scope, VerifiedExplicitConsentInput, ConsumedExplicitConsent, StoredExplicitConsentEvidence } from "./types";
++import type { Verification } from "better-auth/db";
+ import type { GenericEndpointContext } from "@better-auth/core";
++import { getCurrentDBAdapterAsyncLocalStorage } from "@better-auth/core/context";
+ 
+ /** Reserved signed query field. Never copy it from an incoming raw authorize. */
+ export const protectedConsentParam = "_ba_verified_consent";
+@@ -74,9 +76,95 @@ export async function verifyProtectedConsentResume(
+ 			...current, flowId: proof.verified.flowId, expiresAtMs: proof.verified.expiresAtMs,
+ 		})) return null;
+ 	try {
+-		if (await opts.verifiedExplicitConsent.checkPersisted(proof) !== true ||
+-			!(await freshProtectedConsentRow(ctx, proof)) ||
+-			proof.verified.expiresAtMs <= Date.now()) return null;
+-		return proof.referenceId;
++		if (!(await freshProtectedConsentRow(ctx, proof))) return null;
++		const pending = await opts.verifiedExplicitConsent.readPendingApproval(proof);
++		// The actual one-shot permit, live pending approval, and provider
++		// consent row are required. No durable application sidecar is read here.
++		const pendingObservedAtMs = Date.now();
++		if (!pending || pending.kind !== "pending-exact-approval" ||
++			pending.approval !== proof || !Number.isSafeInteger(pendingObservedAtMs) ||
++			pendingObservedAtMs < 0 || proof.verified.expiresAtMs <= pendingObservedAtMs) return null;
++		return Object.freeze({ approval: proof, pendingObservedAtMs });
+ 	} catch { return null; }
+ }
++
++/** Only the existing database-backed, plain provider verification identifier
++ * is evidenced here. Alternate storage needs an independently verified
++ * committed read port; don't accidentally accept a cache-only result. */
++export async function supportsCommittedVerificationRead(ctx: GenericEndpointContext) {
++	const identifierMode = ctx.context.options.verification?.storeIdentifier;
++	if (ctx.context.options.secondaryStorage || (identifierMode !== undefined && identifierMode !== "plain")) return false;
++	try {
++		// In the pinned provider's normal root-adapter flow, awaited writes
++		// complete outside a managed transaction. A nested transaction or a
++		// replaced current adapter must not pass even if a read can see its row.
++		const store = (await getCurrentDBAdapterAsyncLocalStorage()).getStore();
++		return !store || (!store.isTransactionActive && store.adapter === ctx.context.adapter);
++	} catch { return false; }
++}
++
++type ExactStoredFields = Pick<Verification, "identifier" | "value" | "createdAt" | "updatedAt" | "expiresAt">;
++export type ExactStoredExpectation = Readonly<{
++	identifier: string;
++	value: string;
++	createdAtMs: number;
++	updatedAtMs: number;
++	expiresAtMs: number;
++}>;
++const sameStoredFields = (row: ExactStoredFields, expected: ExactStoredExpectation) =>
++	row.identifier === expected.identifier && row.value === expected.value &&
++	new Date(row.createdAt).getTime() === expected.createdAtMs &&
++	new Date(row.updatedAt).getTime() === expected.updatedAtMs &&
++	new Date(row.expiresAt).getTime() === expected.expiresAtMs;
++
++export type VerifiedPendingResume = Readonly<{
++	approval: ConsumedExplicitConsent;
++	pendingObservedAtMs: number;
++}>;
++
++export async function commitProtectedStoredVerification(
++	ctx: GenericEndpointContext,
++	opts: OAuthOptions<Scope[]>,
++	resume: VerifiedPendingResume,
++	created: Verification | null,
++	expected: ExactStoredExpectation,
++) {
++	const { approval, pendingObservedAtMs } = resume;
++	const at = Date.now();
++	if (!Number.isSafeInteger(at) || at < pendingObservedAtMs || !opts.verifiedExplicitConsent || !(await supportsCommittedVerificationRead(ctx)) ||
++		!created || typeof created.id !== "string" || !created.id ||
++		!sameStoredFields(created, expected) ||
++		approval.verified.expiresAtMs <= at || expected.expiresAtMs <= at) return false;
++
++	// Use the base database adapter, not the current transaction/secondary
++	// cache read path, and verify uniqueness for this exact stored identifier.
++	const rows = await ctx.context.adapter.findMany<Verification>({
++		model: "verification",
++		where: [{field: "identifier", value: expected.identifier}],
++		limit: 2,
++	});
++	const row = rows[0];
++	if (rows.length !== 1 || !row || row.id !== created.id ||
++		!sameStoredFields(row, expected) || !(await freshProtectedConsentRow(ctx, approval))) return false;
++	const verifiedAtMs = Date.now();
++	// The provider's stored creation timestamp is rounded to seconds. It must
++	// match the stored record exactly, but is not a chronology witness.
++	if (!Number.isSafeInteger(verifiedAtMs) || verifiedAtMs < at ||
++		verifiedAtMs < expected.createdAtMs || approval.verified.expiresAtMs <= verifiedAtMs ||
++		expected.expiresAtMs <= verifiedAtMs) return false;
++
++	const evidence: StoredExplicitConsentEvidence = Object.freeze({
++		kind: "stored-exact-authorization-verification",
++		approval,
++		verificationRecordId: row.id,
++		verificationStoredAtMs: expected.createdAtMs,
++		verificationObservedAtMs: verifiedAtMs,
++		verificationExpiresAtMs: expected.expiresAtMs,
++	});
++	// The trusted app callback commits its immutable original and acknowledges
++	// this exact object only then. It cannot acknowledge with a bare boolean.
++	if (await opts.verifiedExplicitConsent.commitStoredApproval(evidence) !== evidence) return false;
++	const afterCommit = Date.now();
++	return Number.isSafeInteger(afterCommit) && afterCommit >= verifiedAtMs &&
++		approval.verified.expiresAtMs > afterCommit && expected.expiresAtMs > afterCommit;
++}
+diff --git a/packages/oauth-provider/src/authorize.ts b/packages/oauth-provider/src/authorize.ts
+index 87a2534..453dd74 100644
+--- a/packages/oauth-provider/src/authorize.ts
++++ b/packages/oauth-provider/src/authorize.ts
+@@ -4,9 +4,15 @@ import { isLoopbackHost, isLoopbackIP } from "@better-auth/core/utils/host";
+ import { getSessionFromCtx } from "better-auth/api";
+ import { generateRandomString, makeSignature } from "better-auth/crypto";
+ import type { Verification } from "better-auth/db";
++import type { VerifiedPendingResume } from "./approved-consent-resume";
+ import { APIError } from "better-call";
+ import { LEVEL_0_ACR } from "./authentication-context";
+-import { protectedConsentParam, verifyProtectedConsentResume } from "./approved-consent-resume";
++import {
++	commitProtectedStoredVerification,
++	protectedConsentParam,
++	supportsCommittedVerificationRead,
++	verifyProtectedConsentResume,
++} from "./approved-consent-resume";
+ import {
+ 	canSatisfyEssentialAcrRequest,
+ 	getRequestedUserInfoClaims,
+@@ -817,7 +823,7 @@ export async function authorizeEndpoint(
+ 		if (decision === "require-explicit-consent") {
+ 			if (settings?.approvedConsentResume && !promptNone &&
+ 				query.code_challenge_method === "S256" && query.code_challenge) {
+-				const referenceId = await verifyProtectedConsentResume(
++				const verifiedResume = await verifyProtectedConsentResume(
+ 					ctx, opts, settings.approvedConsentResume, {
+ 						subject: session.user.id,
+ 						sessionId: session.session.id,
+@@ -828,16 +834,16 @@ export async function authorizeEndpoint(
+ 						resources: requestedResources,
+ 					}, effectiveScopes, query.code_challenge, query.state,
+ 				);
+-				if (!referenceId) {
++				if (!verifiedResume) {
+ 					return redirectWithPromptNoneError(ctx, opts, query, "access_denied", "Authorization unavailable");
+ 				}
+-				// The consumed proof already required a freshly persisted exact
+-				// consent. Continue the existing native code store; no cache path.
++				// A pending approval is enough to use the native verification
++				// store, never enough to expose its code or to admit a token.
+ 				return redirectWithAuthorizationCode(ctx, opts, {
+ 					query, clientId: client.clientId, userId: session.user.id,
+ 					sessionId: session.session.id, authTime: new Date(session.session.createdAt).getTime(),
+-					referenceId, resource: requestedResources,
+-				});
++					referenceId: verifiedResume.approval.referenceId, resource: requestedResources,
++				}, verifiedResume);
+ 			}
+ 			if (settings?.approvedConsentResume) {
+ 				return redirectWithPromptNoneError(ctx, opts, query, "access_denied", "Authorization unavailable");
+@@ -1027,7 +1033,17 @@ async function redirectWithAuthorizationCode(
+ 		referenceId?: string;
+ 		resource?: string[];
+ 	},
++	protectedResume?: VerifiedPendingResume,
+ ) {
++	const withheld = () => redirectWithPromptNoneError(
++		ctx, opts, verificationValue.query, "access_denied", "Authorization unavailable",
++	);
++	if (protectedResume && !(await supportsCommittedVerificationRead(ctx))) return withheld();
++	if (protectedResume) {
++		const nowMs = Date.now();
++		if (!Number.isSafeInteger(nowMs) || nowMs < protectedResume.pendingObservedAtMs ||
++			nowMs >= protectedResume.approval.verified.expiresAtMs) return withheld();
++	}
+ 	const code = generateRandomString(32, "a-z", "A-Z", "0-9");
+ 	const iat = Math.floor(Date.now() / 1000);
+ 	const exp = iat + (opts.codeExpiresIn ?? 600);
+@@ -1046,10 +1062,29 @@ async function redirectWithAuthorizationCode(
+ 			resource: verificationValue.resource,
+ 		} satisfies VerificationValue),
+ 	};
+-	await ctx.context.internalAdapter.createVerificationValue({
+-		...data,
+-		createdAt: new Date(iat * 1000),
+-	});
++	const record = {...data, createdAt: new Date(iat * 1000)};
++	if (protectedResume) {
++		try {
++			// Snapshot scalar values before the adapter/hook boundary so a
++			// hook cannot inadvertently mutate the provider's expected record.
++			const expected = Object.freeze({
++				identifier: record.identifier, value: record.value,
++				createdAtMs: record.createdAt.getTime(), updatedAtMs: record.updatedAt.getTime(),
++				expiresAtMs: record.expiresAt.getTime(),
++			});
++			const created = await ctx.context.internalAdapter.createVerificationValue(record);
++			if (!(await commitProtectedStoredVerification(ctx, opts, protectedResume, created, expected))) {
++				return withheld();
++			}
++		} catch {
++			// A stored row may remain after a failed app commit or response;
++			// this branch only attests that no code was released.
++			return withheld();
++		}
++	} else {
++		// Ordinary Board/default flow retains its existing store and response.
++		await ctx.context.internalAdapter.createVerificationValue(record);
++	}
+ 
+ 	const redirectUriWithCode = new URL(verificationValue.query.redirect_uri);
+ 	redirectUriWithCode.searchParams.set("code", code);
+diff --git a/packages/oauth-provider/src/types/index.ts b/packages/oauth-provider/src/types/index.ts
+index 82f3f2a..ebfa026 100644
+--- a/packages/oauth-provider/src/types/index.ts
++++ b/packages/oauth-provider/src/types/index.ts
+@@ -513,6 +513,26 @@ export type ConsumedExplicitConsent = Readonly<{
+ 	immutableAuthorization: string;
+ }>;
+ 
++/** Read-only evidence about one consumed, still-live interactive approval.
++ * It is pending: it asserts neither a stored verification nor an active grant. */
++export type PendingExplicitConsentEvidence = Readonly<{
++	kind: "pending-exact-approval";
++	approval: ConsumedExplicitConsent;
++}>;
++
++/** Created by the provider only after a committed exact verification readback.
++ * No raw code, storage identifier, request challenge, or redirect response. */
++export type StoredExplicitConsentEvidence = Readonly<{
++	kind: "stored-exact-authorization-verification";
++	approval: ConsumedExplicitConsent;
++	verificationRecordId: string;
++	/** Exact native row creation time, at provider storage granularity. */
++	verificationStoredAtMs: number;
++	/** Wall-clock millisecond observation after exact committed readback. */
++	verificationObservedAtMs: number;
++	verificationExpiresAtMs: number;
++}>;
++
+ /** An opt-in narrowing decision, never proof of approval or a way to mint. */
+ export type VerifiedAuthorizeDecision = "default" | "require-explicit-consent" | "deny";
+ 
+@@ -1017,11 +1037,15 @@ export interface OAuthOptions<
+ 	 * "require-explicit-consent" does not recognize a completed approval or
+ 	 * permit a protected flow to resume through the ordinary cache.
+ 	 */
+-	/** Protected flows remain unmountable without an atomic app approval store
+-	 * and an exact persisted live grant check. No ordinary cache fallback. */
++	/** Protected flows require one consumed approval and two distinct phases.
++	 * Pending proof cannot depend on the app's original sidecar or admit use.
++	 * Commit only after the provider's stored exact verification evidence.
++	 * Return that same evidence object after committing, or null on failure.
++	 * Neither phase authorizes token issue or reuse of ordinary consent. */
+ 	verifiedExplicitConsent?: {
+ 		consumeExactApproval: (input: VerifiedExplicitConsentInput) => Awaitable<ConsumedExplicitConsent | null>;
+-		checkPersisted: (approval: ConsumedExplicitConsent) => Awaitable<boolean>;
++		readPendingApproval: (approval: ConsumedExplicitConsent) => Awaitable<PendingExplicitConsentEvidence | null>;
++		commitStoredApproval: (evidence: StoredExplicitConsentEvidence) => Awaitable<StoredExplicitConsentEvidence | null>;
+ 	};
+ 	verifiedAuthorizeDecision?: (
+ 		context: VerifiedAuthorizeDecisionInput,

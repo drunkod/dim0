@@ -1,0 +1,355 @@
+diff --git a/packages/oauth-provider/src/approved-consent-resume.ts b/packages/oauth-provider/src/approved-consent-resume.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..f9100c779646329ca0ceaced8f0c18580752f554
+--- /dev/null
++++ b/packages/oauth-provider/src/approved-consent-resume.ts
+@@ -0,0 +1,82 @@
++import type { OAuthConsent, OAuthOptions, Scope, VerifiedExplicitConsentInput, ConsumedExplicitConsent } from "./types";
++import type { GenericEndpointContext } from "@better-auth/core";
++
++/** Reserved signed query field. Never copy it from an incoming raw authorize. */
++export const protectedConsentParam = "_ba_verified_consent";
++export const sameItems = (a: readonly string[], b: readonly string[]) =>
++	a.length === new Set(a).size && b.length === new Set(b).size && a.length === b.length &&
++	a.every(value => b.includes(value));
++
++export function readProtectedFlow(value: string) {
++	const match = /^([a-zA-Z0-9]{40})\.(\d{10})$/.exec(value);
++	if (!match) return null;
++	const expiresAtMs = Number(match[2]) * 1000;
++	return expiresAtMs > Date.now() ? { flowId: match[1]!, expiresAtMs } : null;
++}
++
++type Bound = Readonly<{
++	approval: ConsumedExplicitConsent;
++	pkceChallenge: string;
++	state: string | undefined;
++}>;
++const permits = new WeakMap<object, Bound>();
++
++/** Internal provider interface; this object is never serialized or exported
++ * via an endpoint. Only verified explicit consent creates one. */
++export function providerConsentPermit(bound: Bound): object {
++	const permit = Object.freeze({});
++	permits.set(permit, bound);
++	return permit;
++}
++
++export function takeProviderConsentPermit(permit: object) {
++	const bound = permits.get(permit);
++	permits.delete(permit);
++	return bound;
++}
++
++export function sameVerifiedConsent(a: VerifiedExplicitConsentInput, b: VerifiedExplicitConsentInput) {
++	return a.flowId === b.flowId && a.expiresAtMs === b.expiresAtMs &&
++		a.subject === b.subject && a.sessionId === b.sessionId && a.sessionCreatedAtMs === b.sessionCreatedAtMs &&
++		a.clientId === b.clientId && a.redirectUri === b.redirectUri &&
++		sameItems(a.scopes, b.scopes) && sameItems(a.resources, b.resources);
++}
++
++export async function freshProtectedConsentRow(
++	ctx: GenericEndpointContext, approval: ConsumedExplicitConsent,
++) {
++	const rows = await ctx.context.adapter.findMany<OAuthConsent<Scope[]>>({
++		model: "oauthConsent",
++		where: [{ field: "referenceId", value: approval.referenceId }],
++		limit: 2,
++	});
++	const row = rows[0], e = approval.verified;
++	return rows.length === 1 && !!row && row.referenceId === approval.referenceId &&
++		row.userId === e.subject && row.clientId === e.clientId && Array.isArray(row.scopes) &&
++		Array.isArray(row.resources) && sameItems(row.scopes, e.scopes) && sameItems(row.resources, e.resources);
++}
++
++export async function verifyProtectedConsentResume(
++	ctx: GenericEndpointContext,
++	opts: OAuthOptions<Scope[]>,
++	permit: object,
++	current: Omit<VerifiedExplicitConsentInput, "flowId" | "expiresAtMs">,
++	effectiveScopes: readonly string[],
++	pkceChallenge: string | undefined,
++	state: string | undefined,
++) {
++	const bound = takeProviderConsentPermit(permit);
++	const proof = bound?.approval;
++	if (!bound || !proof || !opts.verifiedExplicitConsent || proof.verified.expiresAtMs <= Date.now() ||
++		bound.pkceChallenge !== pkceChallenge || bound.state !== state ||
++		!sameItems(effectiveScopes, proof.verified.scopes) ||
++		!sameVerifiedConsent(proof.verified, {
++			...current, flowId: proof.verified.flowId, expiresAtMs: proof.verified.expiresAtMs,
++		})) return null;
++	try {
++		if (await opts.verifiedExplicitConsent.checkPersisted(proof) !== true ||
++			!(await freshProtectedConsentRow(ctx, proof)) ||
++			proof.verified.expiresAtMs <= Date.now()) return null;
++		return proof.referenceId;
++	} catch { return null; }
++}
+diff --git a/packages/oauth-provider/src/authorize.ts b/packages/oauth-provider/src/authorize.ts
+index 0877a3ce5e7694623923c85fa75dba7801eaf80e..87a2534898b5d8fed069642efb6f7faa2d5b2d50 100644
+--- a/packages/oauth-provider/src/authorize.ts
++++ b/packages/oauth-provider/src/authorize.ts
+@@ -6,6 +6,7 @@ import { generateRandomString, makeSignature } from "better-auth/crypto";
+ import type { Verification } from "better-auth/db";
+ import { APIError } from "better-call";
+ import { LEVEL_0_ACR } from "./authentication-context";
++import { protectedConsentParam, verifyProtectedConsentResume } from "./approved-consent-resume";
+ import {
+ 	canSatisfyEssentialAcrRequest,
+ 	getRequestedUserInfoClaims,
+@@ -345,6 +346,8 @@ export function authorizeRedirectOnError(
+ }
+ 
+ export type AuthorizeEndpointSettings = {
++	/** Private nested dispatch only; requires a provider-issued one-use object. */
++	approvedConsentResume?: object;
+ 	isAuthorize?: boolean;
+ 	postLogin?: boolean;
+ };
+@@ -365,6 +368,9 @@ export async function authorizeEndpoint(
+ 			error: "invalid_request",
+ 		});
+ 	}
++	if (opts.verifiedExplicitConsent && !opts.verifiedAuthorizeDecision) {
++		throw new APIError("BAD_REQUEST", { error: "server_error", error_description: "Authorization unavailable" });
++	}
+ 	const request = ctx.request;
+ 
+ 	// Normalize GET query serialization and POST form serialization through one
+@@ -441,6 +447,8 @@ export async function authorizeEndpoint(
+ 		});
+ 	}
+ 	query = parsedQuery.data as OAuthAuthorizationQuery;
++	// Never carry an externally supplied protected marker into provider state.
++	delete (query as unknown as Record<string, unknown>)[protectedConsentParam];
+ 	ctx.query = query;
+ 	await oAuthState.set({
+ 		query: serializeAuthorizationQuery(query).toString(),
+@@ -807,6 +815,33 @@ export async function authorizeEndpoint(
+ 			// No policy result is not continuation. Do not expose host errors.
+ 		}
+ 		if (decision === "require-explicit-consent") {
++			if (settings?.approvedConsentResume && !promptNone &&
++				query.code_challenge_method === "S256" && query.code_challenge) {
++				const referenceId = await verifyProtectedConsentResume(
++					ctx, opts, settings.approvedConsentResume, {
++						subject: session.user.id,
++						sessionId: session.session.id,
++						sessionCreatedAtMs: new Date(session.session.createdAt).getTime(),
++						clientId: client.clientId,
++						redirectUri: query.redirect_uri,
++						scopes: requestedScopes,
++						resources: requestedResources,
++					}, effectiveScopes, query.code_challenge, query.state,
++				);
++				if (!referenceId) {
++					return redirectWithPromptNoneError(ctx, opts, query, "access_denied", "Authorization unavailable");
++				}
++				// The consumed proof already required a freshly persisted exact
++				// consent. Continue the existing native code store; no cache path.
++				return redirectWithAuthorizationCode(ctx, opts, {
++					query, clientId: client.clientId, userId: session.user.id,
++					sessionId: session.session.id, authTime: new Date(session.session.createdAt).getTime(),
++					referenceId, resource: requestedResources,
++				});
++			}
++			if (settings?.approvedConsentResume) {
++				return redirectWithPromptNoneError(ctx, opts, query, "access_denied", "Authorization unavailable");
++			}
+ 			if (promptNone) {
+ 				return redirectWithPromptNoneError(
+ 					ctx,
+@@ -818,8 +853,12 @@ export async function authorizeEndpoint(
+ 			}
+ 			return redirectWithPromptCode(ctx, opts, "consent", {
+ 				sessionId: session.session.id,
++				protectedConsent: !!opts.verifiedExplicitConsent,
+ 			});
+ 		}
++		if (settings?.approvedConsentResume) {
++			return redirectWithPromptNoneError(ctx, opts, query, "access_denied", "Authorization unavailable");
++		}
+ 		if (decision !== "default") {
+ 			return handleRedirect(
+ 				ctx,
+@@ -834,6 +873,10 @@ export async function authorizeEndpoint(
+ 		}
+ 	}
+ 
++	if (settings?.approvedConsentResume) {
++		return redirectWithPromptNoneError(ctx, opts, query, "access_denied", "Authorization unavailable");
++	}
++
+ 	if (!settings?.postLogin && opts.postLogin) {
+ 		const postLoginRedirect = await opts.postLogin.shouldRedirect({
+ 			headers: request.headers,
+@@ -1025,7 +1068,7 @@ async function redirectWithPromptCode(
+ 	ctx: GenericEndpointContext,
+ 	opts: OAuthOptions<Scope[]>,
+ 	type: "login" | "create" | "consent" | "select_account" | "post_login",
+-	options?: { page?: string; sessionId?: string },
++	options?: { page?: string; sessionId?: string; protectedConsent?: boolean },
+ ) {
+ 	// `consent` is the only type reachable past the postLogin gate in
+ 	// authorize, so when `opts.postLogin` is configured its signed query
+@@ -1034,7 +1077,8 @@ async function redirectWithPromptCode(
+ 	// to clear, and an unused session id does not belong in the URL.
+ 	const queryParams = await signParams(ctx, opts, {
+ 		postLoginClearedForSession:
+-			type === "consent" && opts.postLogin ? options?.sessionId : undefined,
++			type === "consent" && (opts.postLogin || options?.protectedConsent) ? options?.sessionId : undefined,
++		protectedConsent: type === "consent" && options?.protectedConsent === true,
+ 	});
+ 	let path = opts.loginPage;
+ 	if (type === "select_account") {
+@@ -1056,7 +1100,7 @@ async function redirectWithPromptCode(
+ async function signParams(
+ 	ctx: GenericEndpointContext,
+ 	opts: OAuthOptions<Scope[]>,
+-	flags?: { postLoginClearedForSession?: string },
++	flags?: { postLoginClearedForSession?: string; protectedConsent?: boolean },
+ ) {
+ 	// Add expiration to query parameters
+ 	const issuedAt = Date.now();
+@@ -1068,6 +1112,10 @@ async function signParams(
+ 	params.set("exp", String(exp));
+ 	params.set(signedQueryIssuedAtParam, String(issuedAt));
+ 	params.delete("sig");
++	params.delete(protectedConsentParam);
++	if (flags?.protectedConsent) {
++		params.set(protectedConsentParam, generateRandomString(40, "a-z", "A-Z", "0-9") + "." + exp);
++	}
+ 	// Reserved marker: only server-issued consent redirects may sign this.
+ 	params.delete(postLoginClearedParam);
+ 	if (flags?.postLoginClearedForSession) {
+diff --git a/packages/oauth-provider/src/consent.ts b/packages/oauth-provider/src/consent.ts
+index 33c7aa7c15f299fc228c37660d81206fa249bf27..9b393e718838795e6de19a21b87d2ce8beb60c55 100644
+--- a/packages/oauth-provider/src/consent.ts
++++ b/packages/oauth-provider/src/consent.ts
+@@ -1,6 +1,10 @@
+ import type { GenericEndpointContext } from "@better-auth/core";
+ import { APIError, getSessionFromCtx } from "better-auth/api";
+ import { formatErrorURL, getIssuer } from "./authorize";
++import {
++	protectedConsentParam, providerConsentPermit, readProtectedFlow, sameItems, sameVerifiedConsent,
++} from "./approved-consent-resume";
++import type { ConsumedExplicitConsent, VerifiedExplicitConsentInput } from "./types";
+ import {
+ 	filterClaimsRequestUserInfoClaims,
+ 	getRequestedUserInfoClaims,
+@@ -104,10 +108,52 @@ export async function consentEndpoint<Result>(
+ 		return await authorize(ctx);
+ 	}
+ 
+-	const referenceId = await opts.postLogin?.consentReferenceId?.({
++	const scopeForConsent = requestedScopes ?? originalRequestedScopes;
++	const marker = query.get(protectedConsentParam);
++	const rejectProtected = (): never => {
++		throw new APIError("BAD_REQUEST", {
++			error: "access_denied", error_description: "Authorization unavailable",
++		});
++	};
++	let approved: ConsumedExplicitConsent | undefined;
++	if (query.has(protectedConsentParam)) {
++		const flow = marker && readProtectedFlow(marker);
++		const sessionCreatedAtMs = session && new Date(session.session.createdAt).getTime();
++		const issuedAtMs = oauthRequest?.signedQueryIssuedAt?.getTime();
++		const redirectUri = query.get("redirect_uri");
++		const resources = query.getAll("resource");
++		const challenge = query.get("code_challenge");
++		const bridge = opts.verifiedExplicitConsent;
++		if (!flow || query.getAll(protectedConsentParam).length !== 1 || !bridge || !session ||
++			oauthRequest?.postLoginClearedForSession !== session.session.id ||
++			issuedAtMs === undefined || !Number.isSafeInteger(issuedAtMs) || issuedAtMs > Date.now() ||
++			typeof sessionCreatedAtMs !== "number" || !Number.isSafeInteger(sessionCreatedAtMs) || sessionCreatedAtMs < 0 ||
++			sessionCreatedAtMs > Date.now() || !redirectUri || !challenge ||
++			query.get("code_challenge_method") !== "S256" || resources.length !== 1 ||
++			!originalRequestedScopes.length || !sameItems(scopeForConsent, originalRequestedScopes)) return rejectProtected();
++		const verified: VerifiedExplicitConsentInput = Object.freeze({
++			...flow, subject: session.user.id, sessionId: session.session.id, sessionCreatedAtMs,
++			clientId, redirectUri, scopes: Object.freeze([...originalRequestedScopes]), resources: Object.freeze(resources),
++		});
++		let won: ConsumedExplicitConsent | null;
++		try { won = await bridge.consumeExactApproval(verified); }
++		catch { return rejectProtected(); }
++		if (!won || !sameVerifiedConsent(verified, won.verified) ||
++			typeof won.referenceId !== "string" || !won.referenceId.trim() || won.referenceId.length > 256 ||
++			typeof won.immutableAuthorization !== "string" || !won.immutableAuthorization.trim() ||
++			won.immutableAuthorization.length > 2048 || verified.expiresAtMs <= Date.now()) return rejectProtected();
++		approved = Object.freeze({
++			verified, referenceId: won.referenceId, immutableAuthorization: won.immutableAuthorization,
++		});
++		const prior = await ctx.context.adapter.findMany<OAuthConsent<Scope[]>>({
++			model: "oauthConsent", where: [{ field: "referenceId", value: approved.referenceId }], limit: 1,
++		});
++		if (prior.length) return rejectProtected();
++	}
++	const referenceId = approved?.referenceId ?? await opts.postLogin?.consentReferenceId?.({
+ 		user: session?.user!,
+ 		session: session?.session!,
+-		scopes: requestedScopes ?? originalRequestedScopes,
++		scopes: scopeForConsent,
+ 	});
+ 	const foundConsent = await ctx.context.adapter.findOne<OAuthConsent<Scope[]>>(
+ 		{
+@@ -189,11 +235,16 @@ export async function consentEndpoint<Result>(
+ 		authorizationQuery = removePromptFromQuery(authorizationQuery, "login");
+ 		authorizationQuery = removeMaxAgeFromQuery(authorizationQuery);
+ 	}
++	authorizationQuery.delete(protectedConsentParam);
+ 	ctx.query = searchParamsToQuery(authorizationQuery);
+ 	const postLoginClearedForThisSession =
+ 		oauthRequest?.postLoginClearedForSession !== undefined &&
+ 		oauthRequest.postLoginClearedForSession === session?.session.id;
+ 	return await authorize(ctx, {
+ 		postLogin: postLoginClearedForThisSession,
++		...(approved ? { approvedConsentResume: providerConsentPermit({
++			approval: approved, pkceChallenge: query.get("code_challenge")!,
++			state: query.get("state") ?? undefined,
++		}) } : {}),
+ 	});
+ }
+diff --git a/packages/oauth-provider/src/types/index.ts b/packages/oauth-provider/src/types/index.ts
+index f73ee3bda689a8076299423ac884812b3f51e855..82f3f2a5bad4b54d919a3337bb3f218a86855192 100644
+--- a/packages/oauth-provider/src/types/index.ts
++++ b/packages/oauth-provider/src/types/index.ts
+@@ -494,6 +494,25 @@ export interface InitialAccessTokenAuthorization {
+ 	referenceId?: string;
+ }
+ 
++/** Provider-verified interactive consent input, not a caller POST shape. */
++export type VerifiedExplicitConsentInput = Readonly<{
++	flowId: string;
++	expiresAtMs: number;
++	subject: string;
++	sessionId: string;
++	sessionCreatedAtMs: number;
++	clientId: string;
++	redirectUri: string;
++	scopes: readonly string[];
++	resources: readonly string[];
++}>;
++
++export type ConsumedExplicitConsent = Readonly<{
++	verified: VerifiedExplicitConsentInput;
++	referenceId: string;
++	immutableAuthorization: string;
++}>;
++
+ /** An opt-in narrowing decision, never proof of approval or a way to mint. */
+ export type VerifiedAuthorizeDecision = "default" | "require-explicit-consent" | "deny";
+ 
+@@ -998,6 +1017,12 @@ export interface OAuthOptions<
+ 	 * "require-explicit-consent" does not recognize a completed approval or
+ 	 * permit a protected flow to resume through the ordinary cache.
+ 	 */
++	/** Protected flows remain unmountable without an atomic app approval store
++	 * and an exact persisted live grant check. No ordinary cache fallback. */
++	verifiedExplicitConsent?: {
++		consumeExactApproval: (input: VerifiedExplicitConsentInput) => Awaitable<ConsumedExplicitConsent | null>;
++		checkPersisted: (approval: ConsumedExplicitConsent) => Awaitable<boolean>;
++	};
+ 	verifiedAuthorizeDecision?: (
+ 		context: VerifiedAuthorizeDecisionInput,
+ 	) => Awaitable<VerifiedAuthorizeDecision>;

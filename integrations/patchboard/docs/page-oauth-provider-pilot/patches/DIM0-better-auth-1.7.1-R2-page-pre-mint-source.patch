@@ -1,0 +1,422 @@
+diff --git a/packages/oauth-provider/src/authorize.ts b/packages/oauth-provider/src/authorize.ts
+index 453dd74..be5720d 100644
+--- a/packages/oauth-provider/src/authorize.ts
++++ b/packages/oauth-provider/src/authorize.ts
+@@ -1,3 +1,4 @@
++import { PAGE_SCOPE } from "./verified-page-initial-issuance";
+ import type { GenericEndpointContext } from "@better-auth/core";
+ import { isBrowserFetchRequest } from "@better-auth/core/utils/fetch-metadata";
+ import { isLoopbackHost, isLoopbackIP } from "@better-auth/core/utils/host";
+@@ -1060,6 +1061,11 @@ async function redirectWithAuthorizationCode(
+ 			referenceId: verificationValue.referenceId,
+ 			authTime: verificationValue.authTime,
+ 			resource: verificationValue.resource,
++			...(opts.verifiedInitialPageIssuance && protectedResume &&
++				protectedResume.approval.verified.scopes.length === 1 &&
++				protectedResume.approval.verified.scopes[0] === PAGE_SCOPE
++				? { protectedPageSessionCreatedAtMs: protectedResume.approval.verified.sessionCreatedAtMs }
++				: {}),
+ 		} satisfies VerificationValue),
+ 	};
+ 	const record = {...data, createdAt: new Date(iat * 1000)};
+diff --git a/packages/oauth-provider/src/token.ts b/packages/oauth-provider/src/token.ts
+index 301cd71..6bfe74b 100644
+--- a/packages/oauth-provider/src/token.ts
++++ b/packages/oauth-provider/src/token.ts
+@@ -50,6 +50,10 @@ import type {
+ import type { GrantType } from "./types/oauth";
+ import { verificationValueSchema } from "./types/zod";
+ import { pickClaims } from "./userinfo";
++import {
++	activePageExpiryCeiling, inspectInitialPagePreMint, PAGE_SCOPE,
++	type ActivationRequest, type InitialCodeEvidence, type VerifiedInitialPageIssuance,
++} from "./verified-page-initial-issuance";
+ import {
+ 	clientAllowsGrant,
+ 	decryptStoredClientSecret,
+@@ -1091,10 +1095,19 @@ function replayRefreshTokenRotationResponse(
+ 	});
+ }
+ 
++function unavailablePageGrant() {
++	return new APIError("BAD_REQUEST", {
++		error: "invalid_grant",
++		error_description: "authorization unavailable",
++	});
++}
++
+ async function createUserTokens(
+ 	ctx: GenericEndpointContext,
+ 	opts: OAuthOptions<Scope[]>,
+ 	params: CreateUserTokensParams,
++	// Fourth, module-private argument. Extensions cannot supply it via params.
++	initialPageCode?: InitialCodeEvidence,
+ ): Promise<OAuthTokenResponse> {
+ 	const {
+ 		client,
+@@ -1108,6 +1121,12 @@ async function createUserTokens(
+ 		authTime,
+ 		verificationValue,
+ 	} = params;
++	const originallyPage = scopes.includes(PAGE_SCOPE) ||
++		existingRefreshToken?.scopes?.includes(PAGE_SCOPE) === true;
++	if (originallyPage && (!initialPageCode || !opts.verifiedInitialPageIssuance ||
++		grantType !== "authorization_code" || existingRefreshToken)) {
++		throw unavailablePageGrant();
++	}
+ 
+ 	const iat = Math.floor(Date.now() / 1000);
+ 	const baseExpiry = user
+@@ -1137,7 +1156,7 @@ async function createUserTokens(
+ 	});
+ 	const audienceClaim = grantIssuance.audienceClaim;
+ 	const effectiveScopes = grantIssuance.effectiveScopes;
+-	const exp = grantIssuance.accessTokenExpiresAtSeconds;
++	let exp = grantIssuance.accessTokenExpiresAtSeconds;
+ 	const refreshTokenExp = grantIssuance.refreshTokenExpiresAtSeconds;
+ 	// Only mint a refresh token when the client may use refresh tokens.
+ 	// Otherwise an `offline_access` scope alone would hand a refresh token to a
+@@ -1149,6 +1168,40 @@ async function createUserTokens(
+ 			scopes.includes("offline_access"));
+ 	const isJwtAccessToken = audienceClaim && !opts.disableJwtPlugin;
+ 	const isIdToken = user && effectiveScopes.includes("openid");
++
++	let pageIssuance: { request: ActivationRequest; policy: VerifiedInitialPageIssuance } | undefined;
++	let pageConfirmation: Confirmation | undefined;
++	if (originallyPage || effectiveScopes.includes(PAGE_SCOPE)) {
++		const policy = opts.verifiedInitialPageIssuance;
++		if (!policy || !initialPageCode || !isJwtAccessToken || typeof policy.readActivePageGrant !== "function" ||
++			!user || !sessionId || isRefreshToken || isIdToken) throw unavailablePageGrant();
++		// Check the signer is configured; evaluate native sender constraint once,
++		// before activating Page. The existing Board ordering stays exactly below.
++		getJwtPlugin(ctx.context);
++		pageConfirmation = params.confirmation ?? (await resolveDpopTokenBinding(ctx, opts, {
++			client, grantIssuance, verificationValue, refreshToken: existingRefreshToken,
++		}));
++		let admitted: ActivationRequest | undefined;
++		const decision = await inspectInitialPagePreMint({
++			originScopes: scopes, effectiveScopes,
++			originResources: params.originalResources ?? [],
++			effectiveResources: params.resources ?? [],
++			audience: audienceClaim, grantType, referenceId, userId: user.id,
++			clientId: client.clientId, sessionId,
++			willIssueRefresh: Boolean(isRefreshToken), willIssueIdToken: Boolean(isIdToken),
++			willSignJwt: Boolean(isJwtAccessToken), accessTokenExpiresAtSeconds: exp,
++		}, initialPageCode, {
++			resource: policy.resource, nowMs: Date.now,
++			activateInitialPageGrant: async request => {
++				admitted = request;
++				return policy.activateInitialPageGrant(request);
++			},
++		});
++		if (decision.kind !== "page-activation-verified" || !admitted) throw unavailablePageGrant();
++		pageIssuance = { request: admitted, policy };
++		exp = decision.accessTokenExpiresAtSeconds;
++	}
++
+ 	const metadata = parseClientMetadata(client.metadata);
+ 	const additionalIdTokenClaims =
+ 		isIdToken && user
+@@ -1187,14 +1240,15 @@ async function createUserTokens(
+ 	// the fallback. Either way the AS owns the RFC 7800 `cnf`: stamped into a JWT
+ 	// access token, persisted on opaque access and refresh tokens, and surfaced
+ 	// as `cnf` at introspection.
+-	const confirmation =
+-		params.confirmation ??
+-		(await resolveDpopTokenBinding(ctx, opts, {
+-			client,
+-			grantIssuance,
+-			verificationValue,
+-			refreshToken: existingRefreshToken,
+-		}));
++	const confirmation = pageIssuance
++		? pageConfirmation
++		: (params.confirmation ??
++			(await resolveDpopTokenBinding(ctx, opts, {
++				client,
++				grantIssuance,
++				verificationValue,
++				refreshToken: existingRefreshToken,
++			})));
+ 	const requestedUserInfoClaims =
+ 		params.requestedUserInfoClaims ??
+ 		existingRefreshToken?.requestedUserInfoClaims ??
+@@ -1244,6 +1298,12 @@ async function createUserTokens(
+ 			})
+ 		: undefined;
+ 
++	if (pageIssuance) {
++		const bound = await activePageExpiryCeiling(pageIssuance.request, pageIssuance.policy, exp, Date.now);
++		if (bound === null) throw unavailablePageGrant();
++		exp = bound;
++	}
++
+ 	// Create access token and refresh token in parallel
+ 	const [accessToken, refreshToken] = await Promise.all([
+ 		isJwtAccessToken
+@@ -1307,6 +1367,13 @@ async function createUserTokens(
+ 				: undefined,
+ 	]);
+ 
++	if (pageIssuance) {
++		const bound = await activePageExpiryCeiling(pageIssuance.request, pageIssuance.policy, exp, Date.now);
++		// Do not return an already signed token if the grant was revoked or the
++		// new cap undercuts that signature. This is a readback, not a signer lock.
++		if (bound !== exp) throw unavailablePageGrant();
++	}
++
+ 	// ID token created after access token so at_hash can be computed
+ 	const idToken = isIdToken
+ 		? await createIdToken(
+@@ -1323,11 +1390,13 @@ async function createUserTokens(
+ 			)
+ 		: undefined;
+ 
++	const responseAt = pageIssuance ? Math.floor(Date.now() / 1000) : iat;
++	if (pageIssuance && exp <= responseAt) throw unavailablePageGrant();
+ 	const responseBody: OAuthTokenResponse = {
+ 		...customFields,
+ 		...(params.tokenResponse ?? {}),
+ 		access_token: accessToken,
+-		expires_in: exp - iat,
++		expires_in: exp - responseAt,
+ 		expires_at: exp,
+ 		token_type: confirmationTokenType(confirmation),
+ 		refresh_token: refreshToken?.token,
+@@ -1670,6 +1739,29 @@ async function handleAuthorizationCodeGrant(
+ 		getSupportedClaims(opts),
+ 	);
+ 
++	// This evidence cannot be manufactured with an extension's issueTokens
++	// request. Only the consumed provider row and this native S256/session
++	// verification can pass the private fourth argument to createUserTokens.
++	let initialPageCode: InitialCodeEvidence | undefined;
++	if (scopes.includes(PAGE_SCOPE) && opts.verifiedInitialPageIssuance &&
++		pkceUsedInAuth && pkceUsedInToken && verificationValue.query.code_challenge_method === "S256" &&
++		verificationValue.query.redirect_uri && redirect_uri === verificationValue.query.redirect_uri &&
++		session.id === verificationValue.sessionId && session.userId === user.id && user.id === verificationValue.userId &&
++		typeof verificationValue.referenceId === "string" && verificationValue.referenceId) {
++		const sessionCreatedAtMs = normalizeTimestampValue(session.createdAt)?.getTime();
++		const sessionExpiresAtMs = normalizeTimestampValue(session.expiresAt)?.getTime();
++		if (sessionCreatedAtMs !== undefined && sessionExpiresAtMs !== undefined &&
++			sessionCreatedAtMs === verificationValue.protectedPageSessionCreatedAtMs &&
++			sessionCreatedAtMs === verificationValue.authTime) {
++			initialPageCode = Object.freeze({
++				flow: "authorization_code", verifiedS256: true,
++				immutablePageRef: verificationValue.referenceId,
++				sessionId: session.id, sessionSubject: session.userId,
++				sessionCreatedAtMs, sessionExpiresAtMs,
++			});
++		}
++	}
++
+ 	return createUserTokens(ctx, opts, {
+ 		client,
+ 		scopes: verificationValue.query.scope?.split(" ") ?? [],
+@@ -1684,7 +1776,7 @@ async function handleAuthorizationCodeGrant(
+ 		requestedUserInfoClaims,
+ 		resources: effectiveResources,
+ 		originalResources: authorizedResources,
+-	});
++	}, initialPageCode);
+ }
+ 
+ /**
+@@ -1895,6 +1987,10 @@ async function handleRefreshTokenGrant(
+ 		authMethod,
+ 	);
+ 
++	// Original Page scope may not be attenuated into an ordinary refresh or
++	// reuse a cached response. This includes any legacy Page-scoped rows.
++	if (scopes.includes(PAGE_SCOPE)) throw unavailablePageGrant();
++
+ 	if (refreshToken.revoked) {
+ 		if (isWithinRefreshTokenReuseInterval(refreshToken)) {
+ 			const replayRequest = await resolveRefreshTokenRotationReplayRequest(
+diff --git a/packages/oauth-provider/src/types/index.ts b/packages/oauth-provider/src/types/index.ts
+index ebfa026..0d6f669 100644
+--- a/packages/oauth-provider/src/types/index.ts
++++ b/packages/oauth-provider/src/types/index.ts
+@@ -3,6 +3,7 @@ import type { JWSAlgorithms } from "better-auth/plugins";
+ import type { InferOptionSchema, Session, User } from "better-auth/types";
+ import type { JWTPayload } from "jose";
+ import type { schema } from "../schema";
++import type { VerifiedInitialPageIssuance } from "../verified-page-initial-issuance";
+ import type { Awaitable } from "./helpers";
+ import type {
+ 	AuthServerMetadata,
+@@ -28,6 +29,7 @@ export type {
+ 	TokenType,
+ } from "./oauth";
+ export type { ClientRegistrationRequest } from "./zod";
++export type { ActivationProof as VerifiedPageActivationProof, ActivationRequest as VerifiedPageActivationRequest, VerifiedInitialPageIssuance } from "../verified-page-initial-issuance";
+ 
+ export type StoreTokenType =
+ 	| "access_token"
+@@ -1050,6 +1052,9 @@ export interface OAuthOptions<
+ 	verifiedAuthorizeDecision?: (
+ 		context: VerifiedAuthorizeDecisionInput,
+ 	) => Awaitable<VerifiedAuthorizeDecision>;
++	/** Opt-in protected initial Page code only. No opaque, ID or refresh token;
++	 * exact original grant activation and read-only rechecks are mandatory. */
++	verifiedInitialPageIssuance?: VerifiedInitialPageIssuance;
+ 	/**
+ 	 * Post login page settings
+ 	 */
+@@ -1717,6 +1722,8 @@ export interface VerificationValue {
+ 	resource?: string[];
+ 	referenceId?: string;
+ 	authTime?: number;
++	/** Written only by the opt-in protected native consent resume path. */
++	protectedPageSessionCreatedAtMs?: number;
+ }
+ 
+ /**
+diff --git a/packages/oauth-provider/src/verified-page-initial-issuance.ts b/packages/oauth-provider/src/verified-page-initial-issuance.ts
+new file mode 100644
+index 0000000..f763670
+--- /dev/null
++++ b/packages/oauth-provider/src/verified-page-initial-issuance.ts
+@@ -0,0 +1,142 @@
++/** Source-only proposal for Better Auth oauth-provider 1.7.1.
++ * Module-private in a production provider: construct evidence from the verified
++ * consumed authorization-code record, never from request JSON or hooks. */
++export const PAGE_SCOPE = "page:personalize";
++const exact = (a: readonly string[], x: string) => a.length===1 && a[0]===x;
++const validTime = (n: unknown): n is number => typeof n==="number" && Number.isSafeInteger(n) && n>=0;
++const present = (v: unknown): v is string => typeof v==="string" && v.length>0 && v.trim()===v;
++const exactRef = (v: unknown): v is string => present(v) && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
++
++/** Only from native PKCE/user/session verification + the persisted code record. */
++export type InitialCodeEvidence = Readonly<{
++  flow: "authorization_code";
++  verifiedS256: true;
++  immutablePageRef: string;
++  sessionId: string;
++  sessionSubject: string;
++  sessionCreatedAtMs: number;
++  sessionExpiresAtMs: number;
++}>;
++export type TokenPlan = Readonly<{
++  originScopes: readonly string[];
++  effectiveScopes: readonly string[];
++  originResources: readonly string[];
++  effectiveResources: readonly string[];
++  audience: string | readonly string[] | undefined;
++  grantType: string;
++  referenceId?: string;
++  userId?: string;
++  clientId?: string;
++  sessionId?: string;
++  willIssueRefresh: boolean;
++  willIssueIdToken: boolean;
++  willSignJwt: boolean;
++  accessTokenExpiresAtSeconds: number;
++}>;
++export type ActivationRequest = Readonly<{
++  phase: "verified-normalized-initial-code";
++  family: "page";
++  grantType: "authorization_code";
++  ref: string; subject: string; client: string; sessionId: string; sessionCreatedAtMs: number;
++  resource: string;
++  authorizedScopes: readonly string[]; effectiveScopes: readonly string[];
++  authorizedResources: readonly string[]; effectiveResources: readonly string[];
++  providerWillMintRefresh: false;
++}>;
++export type ActivationProof = Readonly<{
++  ref: string; subject: string; client: string; sessionId: string; sessionCreatedAtMs: number;
++  resource: string; grantVersion: 1;
++  expiresAtMs: number;
++}>;
++export type VerifiedInitialPageIssuance = Readonly<{
++  resource: string;
++  /** Confirm first durable activation under the exact immutable grant reference. */
++  activateInitialPageGrant(request: ActivationRequest): Promise<ActivationProof | null>;
++  /** Read only: verify the same active, non-Pending grant and live session/authority. */
++  readActivePageGrant(request: ActivationRequest): Promise<ActivationProof | null>;
++}>;
++type InitialPageOptions = Readonly<Pick<VerifiedInitialPageIssuance,
++  "resource" | "activateInitialPageGrant"> & { nowMs(): number }>;
++export type InitialPageDecision =
++  | { kind: "unchanged" }
++  | { kind: "deny-page" }
++  | { kind: "page-activation-verified"; accessTokenExpiresAtSeconds: number };
++
++/** No Page route or provider change is enabled by this proposal. Its result is
++ * evidence of activation and a TTL ceiling, not token issuance or a native
++ * signing/Disconnect synchronization guarantee. */
++export async function inspectInitialPagePreMint(
++  plan: TokenPlan,
++  evidence: InitialCodeEvidence | undefined,
++  options: InitialPageOptions | undefined
++): Promise<InitialPageDecision> {
++  // Check stored original and normalized effective scopes before selecting the
++  // legacy path. Attenuation cannot make a Page code an ordinary Board code.
++  if (!plan.originScopes.includes(PAGE_SCOPE) && !plan.effectiveScopes.includes(PAGE_SCOPE))
++    return { kind: "unchanged" };
++  const deny = { kind:"deny-page" } as const;
++  if (!options || !evidence || evidence.flow!=="authorization_code" || evidence.verifiedS256!==true ||
++      plan.grantType!=="authorization_code" || plan.willSignJwt!==true ||
++      plan.willIssueRefresh!==false || plan.willIssueIdToken!==false ||
++      !exactRef(evidence.immutablePageRef) || plan.referenceId!==evidence.immutablePageRef ||
++      !present(plan.userId) || !present(plan.clientId) || !present(plan.sessionId) ||
++      evidence.sessionId!==plan.sessionId || evidence.sessionSubject!==plan.userId ||
++      !validTime(evidence.sessionCreatedAtMs) || !validTime(evidence.sessionExpiresAtMs) ||
++      !validTime(plan.accessTokenExpiresAtSeconds) || !present(options.resource) ||
++      !exact(plan.originScopes,PAGE_SCOPE) || !exact(plan.effectiveScopes,PAGE_SCOPE) ||
++      !exact(plan.originResources,options.resource) || !exact(plan.effectiveResources,options.resource) ||
++      !(typeof plan.audience==="string" ? plan.audience===options.resource :
++        plan.audience!==undefined && exact(plan.audience,options.resource))) return deny;
++  try {
++    const before = options.nowMs();
++    if (!validTime(before) || before<evidence.sessionCreatedAtMs || before>=evidence.sessionExpiresAtMs ||
++        plan.accessTokenExpiresAtSeconds<=Math.floor(before/1_000)) return deny;
++    const authorizedScopes = Object.freeze([...plan.originScopes]);
++    const effectiveScopes = Object.freeze([...plan.effectiveScopes]);
++    const authorizedResources = Object.freeze([...plan.originResources]);
++    const effectiveResources = Object.freeze([...plan.effectiveResources]);
++    const ctx: ActivationRequest = Object.freeze({
++      phase:"verified-normalized-initial-code", family:"page", grantType:"authorization_code",
++      ref:evidence.immutablePageRef, subject:plan.userId, client:plan.clientId, sessionId:plan.sessionId,
++      sessionCreatedAtMs:evidence.sessionCreatedAtMs, resource:options.resource,
++      authorizedScopes,effectiveScopes,authorizedResources,effectiveResources,providerWillMintRefresh:false,
++    });
++    // Snapshot bounds before awaiting the trusted callback. Never take a TTL
++    // extension from output or read request/claim arrays again after awaiting.
++    const sessionCap = evidence.sessionExpiresAtMs;
++    const tokenCap = plan.accessTokenExpiresAtSeconds;
++    const proof = await options.activateInitialPageGrant(ctx);
++    const after = options.nowMs();
++    if (!validTime(after) || after<before || !matchesActivePageProof(ctx,proof)) return deny;
++    const cap = Math.min(tokenCap,Math.floor(sessionCap/1_000),Math.floor(proof.expiresAtMs/1_000));
++    if (cap<=Math.floor(after/1_000)) return deny;
++    return {kind:"page-activation-verified",accessTokenExpiresAtSeconds:cap};
++  } catch { return deny; }
++}
++
++function matchesActivePageProof(
++  request: ActivationRequest, proof: ActivationProof | null,
++): proof is ActivationProof {
++  return !!proof && proof.grantVersion===1 &&
++    proof.ref===request.ref && proof.subject===request.subject && proof.client===request.client &&
++    proof.sessionId===request.sessionId && proof.sessionCreatedAtMs===request.sessionCreatedAtMs &&
++    proof.resource===request.resource && validTime(proof.expiresAtMs);
++}
++
++/** Snapshot a fresh, read-only proof at a provider-controlled clock. This is
++ * not an atomic signing/Disconnect fence: do not expose a token response if
++ * the second observation after async signing is absent or bounds fewer seconds. */
++export async function activePageExpiryCeiling(
++  request: ActivationRequest, options: VerifiedInitialPageIssuance,
++  expiryCeiling: number, nowMs: () => number,
++): Promise<number | null> {
++  try {
++    const before = nowMs();
++    if (!validTime(before) || before<request.sessionCreatedAtMs || !validTime(expiryCeiling)) return null;
++    const active = await options.readActivePageGrant(request);
++    const after = nowMs();
++    if (!validTime(after) || after<before || !matchesActivePageProof(request,active)) return null;
++    const cap=Math.min(expiryCeiling,Math.floor(active.expiresAtMs/1_000));
++    return cap>Math.floor(after/1_000) ? cap : null;
++  } catch { return null; }
++}

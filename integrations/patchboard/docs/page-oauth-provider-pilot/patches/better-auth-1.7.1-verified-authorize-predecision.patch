@@ -1,0 +1,147 @@
+diff --git a/packages/oauth-provider/src/authorize.ts b/packages/oauth-provider/src/authorize.ts
+index c9c5e69248e7bf300808fc84353854e54edfb27c..0877a3ce5e7694623923c85fa75dba7801eaf80e 100644
+--- a/packages/oauth-provider/src/authorize.ts
++++ b/packages/oauth-provider/src/authorize.ts
+@@ -28,6 +28,7 @@ import type {
+ 	OAuthOptions,
+ 	Scope,
+ 	VerificationValue,
++	VerifiedAuthorizeDecision,
+ } from "./types";
+ import { authorizationQuerySchema } from "./types/zod";
+ 
+@@ -516,6 +517,7 @@ export async function authorizeEndpoint(
+ 			getErrorURL(ctx, "invalid_redirect", "invalid redirect uri"),
+ 		);
+ 	}
++	const explicitScopes = query.scope !== undefined;
+ 	// Check for invalid scopes if requested from query
+ 	let requestedScopes = query.scope?.split(" ").filter((s) => s);
+ 	if (requestedScopes) {
+@@ -590,13 +592,17 @@ export async function authorizeEndpoint(
+ 	// entities — fail-fast at /authorize so clients see misconfigured
+ 	// resources before consent UI. Re-validated at /oauth2/token because
+ 	// clients typically re-supply the parameter there.
++	let effectiveScopes = requestedScopes;
+ 	if (query.resource !== undefined) {
+ 		try {
+-			await resolveResourcePolicy(ctx, opts, {
++			const resourcePolicy = await resolveResourcePolicy(ctx, opts, {
+ 				resource: query.resource,
+ 				clientId: client.clientId,
+ 				requestedScopes,
+ 			});
++			if (opts.verifiedAuthorizeDecision) {
++				effectiveScopes = resourcePolicy.effectiveScopes;
++			}
+ 		} catch (err) {
+ 			if (err instanceof APIError) {
+ 				const error =
+@@ -774,6 +780,60 @@ export async function authorizeEndpoint(
+ 		}
+ 	}
+ 
++	// This decision can only narrow the native flow. Run it on the validated
++	// authorization, before postLogin, skipConsent, or saved-consent reuse.
++	if (opts.verifiedAuthorizeDecision) {
++		let decision: VerifiedAuthorizeDecision | undefined;
++		try {
++			const sessionCreatedAtMs = new Date(session.session.createdAt).getTime();
++			if (Number.isSafeInteger(sessionCreatedAtMs) && sessionCreatedAtMs >= 0) {
++				decision = await opts.verifiedAuthorizeDecision(
++					Object.freeze({
++						clientId: client.clientId,
++						subject: session.user.id,
++						sessionId: session.session.id,
++						sessionCreatedAtMs,
++						redirectUri: query.redirect_uri,
++						requestedScopes: Object.freeze([...requestedScopes]),
++						effectiveScopes: Object.freeze([...effectiveScopes]),
++						resources: Object.freeze([...requestedResources]),
++						explicitScopes,
++						pkceMethod: query.code_challenge_method === "S256" ? "S256" : null,
++						promptNone,
++					}),
++				);
++			}
++		} catch {
++			// No policy result is not continuation. Do not expose host errors.
++		}
++		if (decision === "require-explicit-consent") {
++			if (promptNone) {
++				return redirectWithPromptNoneError(
++					ctx,
++					opts,
++					query,
++					"consent_required",
++					"End-User consent is required",
++				);
++			}
++			return redirectWithPromptCode(ctx, opts, "consent", {
++				sessionId: session.session.id,
++			});
++		}
++		if (decision !== "default") {
++			return handleRedirect(
++				ctx,
++				formatErrorURL(
++					query.redirect_uri,
++					decision === "deny" ? "access_denied" : "server_error",
++					"Authorization unavailable",
++					query.state,
++					getIssuer(ctx, opts),
++				),
++			);
++		}
++	}
++
+ 	if (!settings?.postLogin && opts.postLogin) {
+ 		const postLoginRedirect = await opts.postLogin.shouldRedirect({
+ 			headers: request.headers,
+diff --git a/packages/oauth-provider/src/types/index.ts b/packages/oauth-provider/src/types/index.ts
+index bafc455bb25dfe2546f59c7468e1e42117f1b801..f73ee3bda689a8076299423ac884812b3f51e855 100644
+--- a/packages/oauth-provider/src/types/index.ts
++++ b/packages/oauth-provider/src/types/index.ts
+@@ -494,6 +494,26 @@ export interface InitialAccessTokenAuthorization {
+ 	referenceId?: string;
+ }
+ 
++/** An opt-in narrowing decision, never proof of approval or a way to mint. */
++export type VerifiedAuthorizeDecision = "default" | "require-explicit-consent" | "deny";
++
++/** Normalized authorization after validating client, redirect, resource,
++ * PKCE parameters, and the current session. No raw request, challenge,
++ * bearer token, or writable provider context is exposed to the policy. */
++export type VerifiedAuthorizeDecisionInput = Readonly<{
++	clientId: string;
++	subject: string;
++	sessionId: string;
++	sessionCreatedAtMs: number;
++	redirectUri: string;
++	requestedScopes: readonly string[];
++	effectiveScopes: readonly string[];
++	resources: readonly string[];
++	explicitScopes: boolean;
++	pkceMethod: "S256" | null;
++	promptNone: boolean;
++}>;
++
+ export interface OAuthOptions<
+ 	Scopes extends readonly Scope[] = InternallySupportedScopes[],
+ > {
+@@ -972,6 +992,15 @@ export interface OAuthOptions<
+ 			scopes: Scopes;
+ 		}) => Awaitable<boolean>;
+ 	};
++	/**
++	 * Narrow the validated authorize request before any automatic or cached
++	 * consent. Without this option the existing authorize path is unchanged.
++	 * "require-explicit-consent" does not recognize a completed approval or
++	 * permit a protected flow to resume through the ordinary cache.
++	 */
++	verifiedAuthorizeDecision?: (
++		context: VerifiedAuthorizeDecisionInput,
++	) => Awaitable<VerifiedAuthorizeDecision>;
+ 	/**
+ 	 * Post login page settings
+ 	 */
