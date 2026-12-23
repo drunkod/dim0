@@ -32,6 +32,20 @@ describe("schedule display", () => {
     expect(Array.from(container.querySelectorAll("time")).map(t => t.outerHTML)).toEqual(full)
   })
 
+  it("disambiguates repeated local clock times across a DST offset change in both views", () => {
+    const timing = { start: "2027-11-07T05:30:00Z", end: "2027-11-07T06:30:00Z", timeZone: "America/New_York" }
+    const { container, rerender } = render(<ScheduleDisplay timing={timing} compact={false} />)
+    const verify = () => expect(Array.from(container.querySelectorAll("time")).map(t => [t.dateTime, t.textContent])).toEqual([
+      [timing.start, expect.stringMatching(/01:30.*GMT-4/)],
+      [timing.end, expect.stringMatching(/01:30.*GMT-5/)],
+    ])
+    verify()
+    rerender(<ScheduleDisplay timing={timing} compact />)
+    verify()
+    act(() => applyAccountLocale("ru-RU", 1, localeSessionEpoch()))
+    verify()
+  })
+
   it.each([
     { start, timeZone: "Mars/Olympus" },
     { start: "2027-01-15T17:30:00", timeZone: "UTC" },
