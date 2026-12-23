@@ -15,6 +15,26 @@ const click = (name: string) => fireEvent.click(screen.getByRole("button", { nam
 afterEach(cleanup)
 
 describe("community view authoring", () => {
+  it("reports newer unsent input to the sheet owner without submitting a write", async () => {
+    const onDraftChange = vi.fn()
+    const onSave = vi.fn()
+    const onClose = vi.fn()
+    const { unmount } = render(<CommunityViewBuilder initialConfig={null} choices={choices}
+      onDraftChange={onDraftChange} onSave={onSave} onClose={onClose} saveBlocked />)
+    fireEvent.change(screen.getByRole("combobox", { name: "Template" }), { target: { value: "catalog" } })
+    fireEvent.change(screen.getByRole("combobox", { name: "Frame" }), { target: { value: frame } })
+    fireEvent.change(screen.getByRole("textbox", { name: /Title prefix/ }), { target: { value: "New unsent draft" } })
+    await waitFor(() => expect(onDraftChange).toHaveBeenLastCalledWith({
+      template: "catalog", frameId: frame, prefix: "New unsent draft",
+    }))
+    click("Save view")
+    expect(onSave).not.toHaveBeenCalled()
+    unmount()
+    render(<CommunityViewBuilder initialConfig={onDraftChange.mock.lastCall?.[0]}
+      choices={choices} onSave={onSave} onClose={onClose} saveBlocked />)
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Title prefix/ }).value).toBe("New unsent draft")
+  })
+
   it("chooses notes by title, selects fields, reorders, and saves references only", async () => {
     const onSave = vi.fn(async () => {})
     const onClose = vi.fn()
