@@ -102,6 +102,12 @@ Changed, missing or linked entities are reported for manual reconciliation;
 do not erase later user edits. Full-store backup is the recovery route for
 a separately approved complete rollback.
 
+
+
+### Lifecycle integration prerequisite
+
+The offline entry point is `src/legacy-note-migration-cli.ts`; the mutation owner is `migrateLegacyCanvasNotes` in `src/legacy-note-migration.ts`. Rollback stages canonical entity deletion and the migration-ledger state update in its serializable transaction. It calls `retirePageLifetimes` only when a `PageLifetimeRetirementStore` is supplied; the CLI currently supplies none. Any future integration must explicitly compose the server-only retirement adapter into that same caller transaction, preserving the existing offline operator boundary and Owner check. Its integration test belongs at the CLI composition seam and must prove one reviewed rollback plan atomically retires matching active lifetime rows, removes the imported entity and marks the ledger rolled back; a failed/changed plan must leave all three unchanged. Do not infer this behavior from the existing migration unit test, which calls the mutation owner without the optional dependency.
+
 ## Cutover remains a separate decision
 
 This tool has no HTTP/MCP registration, does not migrate live boards by
