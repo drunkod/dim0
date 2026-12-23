@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { setImmediate as flush } from "node:timers/promises"
 import { createHarnessPersonalPageBootstrapTestSource } from "../../src/features/board/harness/canvas/personal-page-bootstrap-test-source.ts"
 
-const ACCOUNT = "A0000000-0000-4000-8000-000000000001"
+const ACCOUNT = "a0000000-0000-4000-8000-000000000001"
 const BOARD = "10000000-0000-4000-8000-000000000001"
 const PAGE = "20000000000040008000000000000001"
 const FOLDER = "30000000000040008000000000000001"

@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { createPersonalPageSessionBootstrap } from "../../src/features/board/community-page/jazz-personal-page-session-bootstrap.ts"
 
-const accountId = "ABCDEF00-0000-4000-8000-000000000001"
+const accountId = "abcdef00-0000-4000-8000-000000000001"
 const otherAccountId = "abcdef00-0000-4000-8000-000000000002"
 const boardId = "12345678-0000-4000-8000-000000000001"
 const otherBoardId = "12345678-0000-4000-8000-000000000004"
@@ -64,6 +64,18 @@ test("unavailable /me, Better Auth ID only, and malformed Jazz account never dis
     })
     assert.equal(await read(new AbortController().signal), null)
   }
+})
+
+test("uppercase Jazz UUID is rejected before bootstrap without normalization", async () => {
+  const activation = { generation: {}, boardId }
+  let requests = 0
+  const read = createPersonalPageSessionBootstrap({
+    getCurrentActivation: () => activation,
+    readFreshIdentity: async () => ({ accountId: accountId.toUpperCase() }),
+    request: async () => { requests++; throw new Error("unexpected request") },
+  })
+  assert.equal(await read(new AbortController().signal), null)
+  assert.equal(requests, 0)
 })
 
 test("returned DTO must match captured account, Board, layer, and independently issued original Page", async () => {

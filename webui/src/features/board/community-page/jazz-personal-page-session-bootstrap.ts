@@ -1,6 +1,7 @@
 import type { VerifiedPersonalPageSessionContext } from "./jazz-personal-page-session-read"
 
 const BOOTSTRAP_PATH = "/patchboard-private/api/personal-page/browser/bootstrap/v1"
+const accountUuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 const canvasId = /^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i
 const isUuid = (id: unknown): id is string =>
@@ -60,7 +61,7 @@ export function createPersonalPageSessionBootstrap({
 
       const identity = await readFreshIdentity(signal)
       const accountId = identity?.accountId
-      if (!live() || !isUuid(accountId)) return null
+      if (!live() || !isUuid(accountId) || !accountUuid.test(accountId)) return null
 
       const params = new URLSearchParams({ board_id: activation.boardId })
       if (activation.layerId !== undefined) params.set("layer_id", activation.layerId)
