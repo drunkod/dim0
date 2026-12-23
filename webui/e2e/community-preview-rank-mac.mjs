@@ -129,9 +129,10 @@ async function run(){
  await snap(part,"wave9-queue-after-save");
  mark("unranked existing performer joined Page and same Applet only after Save; same ID, +1 version, unchanged prose, no reload/edit by viewer");
  stage="stale draft after independent real save";await btn(edit,"Edit performance order").click();await who.selectOption({label:"Vera"});await rank.fill("7");
+ await expect(save).toBeEnabled();const staleWritesBefore=writes();
  const other="Порядок: 4\nSecond organizer confirmed";
  const rr=await api(C,"canvas/patch",{board_id:board,entity_id:vera,expected_version:revised.version,request_id:randomUUID(),field_patch:{content_markdown:other}});
- assert.equal(rr.version,revised.version+1);await pair([ira,vera]);await save.click();
+ assert.equal(rr.version,revised.version+1);await pair([ira,vera]);await expect(save).toBeDisabled();
  await expect(edit.getByRole("alert")).toContainText("Your rank was not saved.");await expect(rank).toHaveValue("7");
  const canonical=await record(vera);assert.equal(canonical.version,rr.version);assert.equal(canonical.payload.content.markdown,other);
  for(const [p,m] of [[part,"full"],[partB,"full"],[boardPage,"preview"]]){
@@ -145,6 +146,8 @@ async function run(){
       await expect(visibleRank).toHaveText(String(number));
     }
  }assert.deepEqual(reloads,[]);assert.deepEqual(await apps(),[app]);
+ assert.equal(writes(),staleWritesBefore,"stale organizer draft performs no write");
+ assert.equal(viewerWrites(),0);assert.equal(viewerBWrites(),0);
  mark("two real sessions: conflicting participant-visible update retained; organizer input stays 7, no destructive retry");
  stage="remove Viewer A, re-invite same identity without touching Viewer B";
  await api(A,"members/remove",{board_id:board,user_id:B.me.accountId});
