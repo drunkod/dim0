@@ -63,6 +63,7 @@ function installFetch(...replies: Array<ReturnType<typeof pendingReply>>) {
     return reply.promise
   })
   vi.stubGlobal("fetch", transport)
+  return transport
 }
 
 afterEach(() => {
@@ -76,13 +77,15 @@ afterEach(() => {
 it("shows only native full Chronicle loading while pending and removes it on terminal response", async () => {
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(true)
   const pending = pendingReply()
-  installFetch(pending)
+  const transport = installFetch(pending)
   const { status } = fixture()
+  expect(transport).toHaveBeenCalledTimes(1)
   status("native", "loading")
   status("applet-card", "unavailable")
   status("applet-panel", "unavailable")
 
   await act(async () => { pending.resolve(new Response(null, { status: 403 })) })
+  expect(transport).toHaveBeenCalledTimes(1)
   for (const surface of names) status(surface, "unavailable")
 })
 
@@ -90,20 +93,23 @@ it("stays neutral offline, ignores the superseded Chronicle read and renders a c
   let online = true
   vi.spyOn(navigator, "onLine", "get").mockImplementation(() => online)
   const previous = pendingReply(), current = pendingReply()
-  installFetch(previous, current)
+  const transport = installFetch(previous, current)
   const { area, status } = fixture()
+  expect(transport).toHaveBeenCalledTimes(1)
   status("native", "loading")
 
   await act(async () => {
     online = false
     window.dispatchEvent(new Event("offline"))
   })
+  expect(transport).toHaveBeenCalledTimes(1)
   for (const surface of names) status(surface, "unavailable")
 
   await act(async () => {
     online = true
     window.dispatchEvent(new Event("online"))
   })
+  expect(transport).toHaveBeenCalledTimes(2)
   status("native", "loading")
   status("applet-card", "unavailable")
   status("applet-panel", "unavailable")
@@ -116,10 +122,12 @@ it("stays neutral offline, ignores the superseded Chronicle read and renders a c
       ] },
     ] }))
   })
+  expect(transport).toHaveBeenCalledTimes(2)
   for (const surface of names) expect(within(area(surface)).queryByText("Superseded Chronicle card")).toBeNull()
   status("native", "loading")
 
   await act(async () => { current.resolve(Response.json({ viewId, revision: 1, timeZone: "UTC", rows: [] })) })
+  expect(transport).toHaveBeenCalledTimes(2)
   for (const surface of names) {
     expect(area(surface).querySelector('[data-community-template="chronicle"]')).not.toBeNull()
     expect(within(area(surface)).getByRole("status").textContent).toBe("No records yet.")
