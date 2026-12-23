@@ -209,9 +209,12 @@ describe("B4T first-save form integration", () => {
     } finally { existing.restore() }
   })
 
-  it("does not turn a mismatched existing Page ACK into a confirmed-version fence", async () => {
+  it.each(["wrong Note", "link kind"] as const)("does not turn a mismatched existing Page ACK into a confirmed-version fence (%s)", async mismatch => {
     const existing = existingV8()
-    mocks.patch.mockResolvedValueOnce(existing.receipt("28b1719bc5c74e5180838d3b23143ee2"))
+    const receipt: JazzCanvasPatchReceipt = mismatch === "wrong Note"
+      ? existing.receipt("28b1719bc5c74e5180838d3b23143ee2")
+      : { ...existing.receipt(), kind: "link" }
+    mocks.patch.mockResolvedValueOnce(receipt)
     try {
       render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
       open()
