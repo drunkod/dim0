@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useMemo, useSyncExternalStore } from "react"
 import { useCanvasStore } from "@canvas-harness/react"
 import { useBoardAppStore } from "../harness/store/board-app-store"
 import { useConfirmedBoardProjection } from "../view-data/confirmed-board"
@@ -7,11 +7,35 @@ import { useChronicleRead } from "./chronicle-read"
 import { projectChronicle } from "./chronicle"
 import { projectCommunityPage } from "./model"
 import { ParticipantPage } from "./participant-page"
+import { projectJazzPersonalPage } from "./jazz-personal-page"
+import { personalPageResource, type PrivatePageUiScope, type VerifiedPersonalPageSource } from "./jazz-personal-page-source"
 
-type SurfaceProps = { density: "preview" | "full"; appletId?: string; native?: boolean }
+export type { VerifiedPersonalPageSource } from "./jazz-personal-page-source"
+
+type SurfaceProps = {
+  density: "preview" | "full"
+  appletId?: string
+  native?: boolean
+  verifiedPersonalPage?: VerifiedPersonalPageSource
+}
+
+const noPresentation = () => null
+const noSubscription = () => () => {}
+
+function useVerifiedPersonalPage(source: VerifiedPersonalPageSource | undefined, scope: PrivatePageUiScope | null) {
+  const accountId = scope?.accountId
+  const boardId = scope?.boardId
+  const rootId = scope?.rootId
+  const authorityRevision = source?.authorityRevision
+  const resource = useMemo(() => {
+    if (!source || !authorityRevision || !accountId || !boardId || rootId === undefined) return null
+    return personalPageResource(source, Object.freeze({ accountId, boardId, rootId }), authorityRevision)
+  }, [source, accountId, boardId, rootId, authorityRevision])
+  return useSyncExternalStore(resource?.subscribe ?? noSubscription, resource?.getSnapshot ?? noPresentation, noPresentation)
+}
 
 /** Applet and native view receive the same base model; none of these surfaces author shared records. */
-export function CommunityPageSurface({ density, appletId, native }: SurfaceProps) {
+export function CommunityPageSurface({ density, appletId, native, verifiedPersonalPage }: SurfaceProps) {
   const store = useCanvasStore()
   const boardId = useBoardAppStore(state => state.boardId)
   const rootId = useBoardAppStore(state => state.rootId)
@@ -30,11 +54,16 @@ export function CommunityPageSurface({ density, appletId, native }: SurfaceProps
   const model = useMemo(() => baseModel?.template === "chronicle"
     ? chronicle && request ? { ...baseModel, blocks: projectChronicle(chronicle) } : null
     : baseModel, [baseModel, request, chronicle])
+  // Opt in only at the native full Page; Applet and other views retain the base projection.
+  const source = native && density === "full" && appletId === undefined &&
+    model?.template === "schedule" && snapshot ? verifiedPersonalPage : undefined
+  const presentation = useVerifiedPersonalPage(source, snapshot)
+  const displayedModel = presentation ? projectJazzPersonalPage(model, "personal-full-page", presentation) : model
   const setupNeeded = useMemo(() => {
     if (!native || density !== "full" || appletId !== undefined || model || !snapshot ||
         (role !== "owner" && role !== "member")) return false
     const { current, conflict } = readAuthoring(snapshot)
     return !current && !conflict
   }, [native, density, appletId, model, snapshot, role])
-  return <ParticipantPage model={model} density={density} previewAppletId={appletId} setupNeeded={setupNeeded} />
+  return <ParticipantPage model={displayedModel} density={density} previewAppletId={appletId} setupNeeded={setupNeeded} />
 }
