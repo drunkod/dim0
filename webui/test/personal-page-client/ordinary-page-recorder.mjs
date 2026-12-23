@@ -40,8 +40,15 @@ const locator = ({accountId,boardId,noteId,layerId}) => ({accountId,boardId,note
 export function createOrdinaryPageRecorder({maxEvents = 1024} = {}) {
   if (!Number.isSafeInteger(maxEvents) || maxEvents < 1 || maxEvents > 10000)
     throw new RangeError('invalid event cap')
-  const requestEvents = [], versionEvents = [], pending = new Map()
+  const requestEvents = [], versionEvents = [], pending = new Map(), requests = new Map()
   let current = null, visible = true, sealed = false
+  // Invalidate observed leases without inventing cancellation evidence.
+  function invalidate() {
+    for (const r of requests.values()) if (!r.committed) {
+      r.invalid = true
+      if (pending.has(r.id)) r.mustAbort = true
+    }
+  }
   function record(event) {
     if (sealed) throw new Error('recorder already sealed')
     exact(event, ['kind','actor','generation','binding','id','visible','ok','version','projectionFingerprint'])
@@ -55,12 +62,13 @@ export function createOrdinaryPageRecorder({maxEvents = 1024} = {}) {
       visible = event.visible
       requestEvents.push({kind, visible})
       versionEvents.push({kind, visible})
-      if (!visible) current = null
+      if (!visible) { current = null; invalidate() }
       return
     }
     if (kind === 'deactivate') {
       exact(event, ['kind'])
       current = null
+      invalidate()
       versionEvents.push({kind})
       return
     }
@@ -69,6 +77,7 @@ export function createOrdinaryPageRecorder({maxEvents = 1024} = {}) {
       const b = binding(event.binding)
       const g = generation(event.generation)
       if (!visible) throw new Error('cannot activate while hidden')
+      if (current && (g !== current.generation || JSON.stringify(b)!==JSON.stringify(current.binding))) invalidate()
       current = { binding:b, generation:g }
       requestEvents.push({kind, generation:g, ...locator(b)})
       versionEvents.push({kind, generation:g, binding:b})
@@ -94,14 +103,32 @@ export function createOrdinaryPageRecorder({maxEvents = 1024} = {}) {
       const b = binding(event.binding), g = generation(event.generation)
       if (g !== current.generation || JSON.stringify(b)!==JSON.stringify(current.binding))
         throw new Error('stale request observation')
+      if (requests.has(id)) throw new Error('duplicate request id')
       requestEvents.push({kind,id,generation:g,...locator(b)})
-      pending.set(id,{binding:b,generation:g})
+      const request = {id,binding:b,generation:g,invalid:false,committed:false,aborted:false,response:false,mustAbort:false}
+      requests.set(id,request)
+      pending.set(id,request)
     } else {
-      if (!pending.has(id)) throw new Error('unknown local request id')
+      const request = requests.get(id)
+      if (!request) throw new Error('unknown local request id')
       if (kind === 'response') {
         if (typeof event.ok !== 'boolean') throw new TypeError('ok must be boolean')
+        if (request.response) throw new Error('duplicate response')
+        request.response = true
+        request.ok = event.ok
         requestEvents.push({kind,id,ok:event.ok})
-      } else requestEvents.push({kind,id})
+      } else if (kind === 'commit') {
+        if (!current || !visible || request.invalid || request.aborted || request.committed ||
+            !request.response || !request.ok || request.generation !== current.generation ||
+            JSON.stringify(request.binding)!==JSON.stringify(current.binding))
+          throw new Error('invalid personal projection commit')
+        request.committed = true
+        requestEvents.push({kind,id})
+      } else {
+        if (kind === 'abort') { request.aborted = true; request.invalid = true }
+        pending.delete(id)
+        requestEvents.push({kind,id})
+      }
     }
   }
   function seal() {
@@ -109,8 +136,12 @@ export function createOrdinaryPageRecorder({maxEvents = 1024} = {}) {
     sealed = true
     verifyPageTrace(requestEvents)
     verifyPersonalVersionTrace(versionEvents)
+    for (const request of requests.values())
+      if (request.mustAbort && !request.aborted) throw new Error('missing observed abort')
+    if (pending.size) throw new Error('unfinished request lifecycle')
     return Object.freeze({validated:true, requests:requestEvents.length,
       projections:versionEvents.filter(x => x.kind === 'apply').length})
   }
   return Object.freeze({record,seal})
 }
+

@@ -58,3 +58,26 @@ test('bounded memory and one-shot seal',()=>{
  assert.equal(r.seal().validated,true);
  assert.throws(()=>r.seal(),/sealed/)
 })
+
+test('deactivation invalidates a finished response even after the same binding is reactivated',()=>{
+ const r=createOrdinaryPageRecorder();activate(r);req(r);outcome(r)
+ r.record({kind:'deactivate'});activate(r)
+ assert.throws(()=>r.record({kind:'commit',id:'req_a'}),/invalid personal projection commit/)
+ assert.equal(r.seal().validated,true)
+})
+test('deactivation of a pending request requires actual abort evidence',()=>{
+ const r=createOrdinaryPageRecorder();activate(r);req(r);r.record({kind:'deactivate'})
+ r.record({kind:'response',id:'req_a',ok:true});r.record({kind:'finish',id:'req_a'})
+ assert.throws(()=>r.seal(),/missing observed abort/)
+})
+test('observed abort and finish release pending requests without erasing terminal records',()=>{
+ const r=createOrdinaryPageRecorder();activate(r);req(r);r.record({kind:'deactivate'})
+ r.record({kind:'abort',id:'req_a'});r.record({kind:'finish',id:'req_a'});activate(r,2)
+ req(r,'req_b',2);outcome(r,'req_b');r.record({kind:'commit',id:'req_b'});apply(r,2)
+ assert.equal(r.seal().validated,true)
+})
+test('seal rejects an unfinished visible request even with an observed response',()=>{
+ const r=createOrdinaryPageRecorder();activate(r);req(r);r.record({kind:'response',id:'req_a',ok:true})
+ assert.throws(()=>r.seal(),/unfinished request lifecycle/)
+})
+
