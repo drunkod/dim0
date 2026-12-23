@@ -16,6 +16,7 @@ import { ChartLineIcon } from "@phosphor-icons/react"
 import { type NodeId } from "@canvas-harness/core"
 import { useCanvasStore, useNode, useSelection } from "@canvas-harness/react"
 
+import { useCopy } from "@/i18n"
 import { AppletRenderer, deleteAppletState, useAppletInitialState } from "@/features/applet/render"
 import { CommunityPageSurface } from "@/features/board/community-page/community-page-surface"
 import { communityPageEnabled } from "@/features/board/community-page/feature"
@@ -88,13 +89,19 @@ function AppletConflictNotice({ shared, onCopy, onRefresh }: {
 
 
 /** Retained or off-screen applets keep the same cheap placeholder as the ordinary canvas. */
-function AppletPlaceholder({ source }: { source: string }) {
+function AppletPlaceholder({ source, loadingLabel = "Loading…" }: { source: string; loadingLabel?: string }) {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-4 text-center text-sm text-muted-foreground">
       <ChartLineIcon className="size-5 shrink-0" />
-      <span>{source ? "Loading…" : "Applet source will render here"}</span>
+      <span>{source ? loadingLabel : "Applet source will render here"}</span>
     </div>
   )
+}
+
+
+function CommunityAppletPlaceholder({ source }: { source: string }) {
+  const { t } = useCopy()
+  return <AppletPlaceholder source={source} loadingLabel={t("Loading…")} />
 }
 
 
@@ -186,7 +193,7 @@ export function AppletNodeView({ id }: AppletViewProps) {
               <div className="applet-root h-full w-full">
                 <CommunityPageSurface density="preview" appletId={noteId} />
               </div>
-            ) : <AppletPlaceholder source={source} />
+            ) : <CommunityAppletPlaceholder source={source} />
           ) : (
             <StoredAppletBody noteId={noteId} source={source} active={shouldMount || isSelected} />
           )}

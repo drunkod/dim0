@@ -60,7 +60,7 @@ export function readEventEditor(snapshot: ConfirmedBoardProjection, authoring: A
     const cx = row.bounds.x + row.bounds.w / 2, cy = row.bounds.y + row.bounds.h / 2
     const record = source.get(row.id)
     if (!record || cx < x || cx >= x + w || cy < y || cy >= y + h) return []
-    return [{ id: row.id, version: row.version, title: row.fields(["title"])[0]?.value || "Без названия",
+    return [{ id: row.id, version: row.version, title: row.fields(["title"])[0]?.value ?? "",
       ...(view.template === "schedule" && row.optionalScheduleDescription !== undefined
         ? { optionalDescription: row.optionalScheduleDescription } : {}),
       markdown: markdown(record.payload.content) }]

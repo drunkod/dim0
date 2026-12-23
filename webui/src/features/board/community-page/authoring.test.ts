@@ -29,9 +29,12 @@ describe("event source scope", () => {
     outside.payload.properties = position(200, 120, 200, 200)
     const config = seed("55".repeat(16), configurationTitle, 1)
     config.payload.content = { markdown: JSON.stringify({ template: "chronicle", frameId, timeZone: "UTC" }) }
-    const data = snapshot(frame, original, outside, config)
+    const unnamed = seed("66".repeat(16), "", 3)
+    unnamed.payload.properties = position(90, 30, 50, 50)
+    const data = snapshot(frame, original, outside, config, unnamed)
     expect(readEventEditor(data, readAuthoring(data))).toEqual({ template: "chronicle", timeZone: "UTC",
-      choices: [{ id, version: 7, title: "Event", markdown: body }] })
+      choices: [{ id, version: 7, title: "Event", markdown: body },
+        { id: unnamed.id, version: 3, title: "", markdown: "{}" }] })
   })
 })
 

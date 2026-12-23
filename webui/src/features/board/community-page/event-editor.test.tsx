@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
 import { CommunityEventEditor } from "./event-editor"
 
 const choices = [{
@@ -13,6 +14,23 @@ const save = () => fireEvent.click(screen.getByRole("button", { name: "Save even
 afterEach(cleanup)
 
 describe("event editor", () => {
+  it.each([["en", "Untitled"], ["ru", "Без названия"]] as const)(
+    "uses the %s label only for an unnamed event",
+    (locale, label) => {
+      clearAccountLocale()
+      applyAccountLocale(locale, 1, localeSessionEpoch())
+      try {
+        render(<CommunityEventEditor {...props}
+          choices={[...choices, { ...choices[0], id: "unnamed", title: "" }]} onSave={vi.fn()} onClose={vi.fn()} />)
+        expect(screen.getByRole<HTMLOptionElement>("option", { name: label }).value).toBe("unnamed")
+        expect(screen.getByRole<HTMLOptionElement>("option", { name: "Поездка" }).value).toBe("ride")
+      } finally {
+        cleanup()
+        clearAccountLocale()
+      }
+    },
+  )
+
   it("uses explicit zone and only saves the chosen version on submit", async () => {
     const onSave = vi.fn(async () => {})
     const onClose = vi.fn()
