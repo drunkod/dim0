@@ -21,6 +21,27 @@ const uuid = (value: string): boolean =>
 const sameScope = (a: Scope, b: Scope): boolean => a.boardId === b.boardId && a.configEntityId === b.configEntityId;
 const hold = (reason: Extract<Decision, { kind: "hold" }>["reason"]): Decision => ({ kind: "hold", reason });
 
+/** Shared validation only; this does not evaluate evidence or authorize an action. */
+export function inspectHistoricalPageLifetimeRows(scope: Scope, rows: readonly Lifetime[]):
+  | Readonly<{ kind: "valid"; active: Lifetime | undefined }>
+  | Readonly<{ kind: "invalid"; reason: "scope" | "lineage" }> {
+  if (!uuid(scope.boardId) || !uuid(scope.configEntityId)) return { kind: "invalid", reason: "scope" };
+  const ids = new Set<string>();
+  const lifetimes = new Set<string>();
+  let active: Lifetime | undefined;
+  for (const row of rows) {
+    if (!sameScope(row, scope) || !uuid(row.id) || !uuid(row.lifetimeId) || typeof row.active !== "boolean")
+      return { kind: "invalid", reason: "scope" };
+    const id = row.id.toLowerCase(), lifetime = row.lifetimeId.toLowerCase();
+    if (ids.has(id) || lifetimes.has(lifetime) || (row.active && active)) return { kind: "invalid", reason: "lineage" };
+    ids.add(id);
+    lifetimes.add(lifetime);
+    if (row.active) active = row;
+  }
+
+  return { kind: "valid", active };
+}
+
 export function classifyHistoricalPageLifetime(input: Readonly<{
   authorityStoreId: string;
   scope: Scope;
@@ -31,18 +52,9 @@ export function classifyHistoricalPageLifetime(input: Readonly<{
   const { authorityStoreId, scope, rows, evidence } = input;
   if (!authorityStoreId || !uuid(scope.boardId) || !uuid(scope.configEntityId)) return hold("scope");
 
-  const ids = new Set<string>();
-  const lifetimes = new Set<string>();
-  let active: Lifetime | undefined;
-  for (const row of rows) {
-    if (!sameScope(row, scope) || !uuid(row.id) || !uuid(row.lifetimeId) || typeof row.active !== "boolean")
-      return hold("scope");
-    const id = row.id.toLowerCase(), lifetime = row.lifetimeId.toLowerCase();
-    if (ids.has(id) || lifetimes.has(lifetime) || (row.active && active)) return hold("lineage");
-    ids.add(id);
-    lifetimes.add(lifetime);
-    if (row.active) active = row;
-  }
+  const inspected = inspectHistoricalPageLifetimeRows(scope, rows);
+  if (inspected.kind !== "valid") return hold(inspected.reason);
+  const { active } = inspected;
 
   if (evidence.kind === "unconfirmed") return hold("unconfirmed");
   if (evidence.authorityStoreId !== authorityStoreId || !sameScope(evidence, scope)) return hold("scope");
