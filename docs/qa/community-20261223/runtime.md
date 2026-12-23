@@ -1,0 +1,54 @@
+# DIM0 community integration runtime handoff
+
+The integration candidate is separate from main. On Mac the prepared source tree uses pinned dependencies already installed in a source-compatible donor; no SDK or dependency download is required. Do not mount Personal Page authority merely by setting a feature flag.
+
+## Reuse a matching dependency donor
+
+In a disposable Git checkout of the exact candidate (never a live product checkout), choose a donor with identical Patchboard workspace package manifests and lockfile. The rebind helper verifies the manifest/lock bytes, refuses existing destination dependency trees, links external package real paths and binds the @patchboard/jazz-schema and account-domain workspace packages to **candidate** source. This avoids silently evaluating donor-generated schema.
+
+```sh
+export DONOR=/absolute/source-compatible-donor/integrations/patchboard
+python3 scripts/rebind-patchboard-deps.py "$DONOR" "$PWD/integrations/patchboard"
+```
+
+A WebUI dependency donor must likewise match its package manifest and lock. Link its existing node_modules only in a fresh disposable checkout. Pinned runner observed Jazz 2.0.0-beta.5, Better Auth 1.7.1, MCP SDK 1.29.0, TSX 4.23.15, server TypeScript 7.0.2, Node 26.14.0, Playwright and Chromium 153. No credentials or real accounts are needed.
+
+## Scoped tests from the candidate
+
+```sh
+(cd webui && NODE_OPTIONS="--localstorage-file=/tmp/dim0-isolated-vitest-storage" \
+ ./node_modules/.bin/vitest run src/features/board/community-page src/features/board/view-data \
+ src/features/board/jazz/jazz-invite-landing-page.test.tsx --maxWorkers=2 --no-cache)
+(cd webui && ./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --incremental false)
+dir="$PWD/webui/src/features/board/community-page"
+PRIVATE_PAGE_SOURCE="$dir/jazz-personal-page-source.ts" \
+ PRIVATE_PAGE_READ_SOURCE="$dir/jazz-personal-page-read-source.ts" \
+ PAGE_BOUND_MAPPER="$dir/jazz-personal-page-bound-snapshot.ts" \
+ node --test webui/test/personal-page-client/*.test.mjs
+(cd integrations/patchboard/apps/server && node --import tsx --test --test-concurrency=1 \
+ test/community-schedule-supplement.test.mjs test/account-native-patch-recovery.test.mjs \
+ test/community-schedule-supplement-route.test.mjs && ./node_modules/.bin/tsc --noEmit)
+```
+
+Synthetic passkey browser proof on an installed Chromium headless binary, using dev Vite to avoid a heavy build:
+
+```sh
+export DIM0_QA_CHROMIUM=/absolute/path/to/installed/chromium
+DIM0_QA_DEV=1 DIM0_QA_PROJECT="$PWD" DIM0_QA_BACKEND="$PWD" node webui/e2e/community-preview-rank-mac.mjs
+DIM0_QA_DEV=1 DIM0_QA_PROJECT="$PWD" DIM0_QA_BACKEND="$PWD" node webui/e2e/community-schedule-supplement-mac.mjs
+DIM0_QA_DEV=1 DIM0_QA_PROJECT="$PWD" DIM0_QA_BACKEND="$PWD" node webui/e2e/community-invitation-ux-mac.mjs
+```
+
+Each allocates new loopback ports and fixture roots, uses synthetic Better Auth/WebAuthn accounts and blocks external origins; no production browser or stores. The schedule supplement harness enables only the test-specific shared writer and frontend slot. Its normal production flags remain off.
+
+## Verified evidence
+
+- `c1c6d0a380d196c0c04f2d27222ef6b1e1b9f442`: real Chromium/Jazz Board configuration, concurrent preview/create (one Applet), rank live update/stale draft, RU switch, 0 JS errors (49.57s; summary recorded).
+- `408ece0ce0a7276181466d189e0720471b75abee`: 122/122 frontend tests; strict frontend/server TypeScript; 3/3 real pinned-Jazz tests including 22 authenticated route rejections with no write and two replays. Real browser shared supplement: explicit Save, same Page/Applet entity, original meeting/time/markdown, legacy client update retains slot, Viewer 403, explicit clear, no reload (31.60s).
+- `1f097cecf0755de6d89c2cef8a3e5bcec241d4a7`: client port integrated without resurrecting authoring controls or old localStorage. 142/142 Vitest, 30/30 client standalone Node, both TypeScript checks 0. Real EN/RU invite acceptance on current candidate (58.77s): Russian consent button fixed by existing localize prop, Viewer join once and zero writes, Board/Page switch, exact record version; signed-out English and ordinary invites also preserved. Optional shared field browser rerun on exact same client-integrated SHA: exit 0 in 31.99s, no shared regression while the personal provider is unmounted.
+
+## Remaining gate (not a product rollout)
+
+The real native private Page entry is still disabled and no verified browser host is mounted. The client adapter accepts an externally verified scope and never finds credentials itself. Native QA red gates remain in separate test branches until the native owner resolves exact CAS lease drainage and final read delivery after revocation. Current browser evidence proves only shared fields and invitation/rank behavior; client isolation tests use injected source. An end-to-end personal Page requires the same exact combined SHA, authenticated same-origin binding, canonical Page/lifetime/membership epoch and real Read/Write/Disconnect/Watch semantics. Keep flag off until those proofs pass.
+
+Expanded rank/browser gate: test files from c2ddfab1980356bf95914842503f33901064bf67 exercised exact source 1f097cecf0755de6d89c2cef8a3e5bcec241d4a7 (60.18s, exit 0). Three actual synthetic accounts and four contexts, global owner Page and Viewer Board authoring denied, sparse ranks 2/4, one Applet, Viewer A revoke/rejoin leaves B/Applet unchanged, no JS errors. The test-only source is preserved in its independent branch; native red gate is not merged. Actual native personal preferences were not mounted.

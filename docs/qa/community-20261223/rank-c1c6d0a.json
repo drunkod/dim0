@@ -1,0 +1,37 @@
+{
+  "sha": "c1c6d0a380d196c0c04f2d27222ef6b1e1b9f442",
+  "checks": [
+    {
+      "check": "production Chromium on Mac; two real accounts and three browser contexts",
+      "browser": "153.0.8010.12"
+    },
+    {
+      "check": "Board > Page settings > Configure > Save creates the only configuration; participant reads the same record; no seeded Applet"
+    },
+    {
+      "check": "two real concurrent Add preview controls opened the same persisted Applet DOM id on Board; one successful insert",
+      "requests": [
+        {
+          "actor": "organizer",
+          "status": 201
+        }
+      ]
+    },
+    {
+      "check": "Open preview on board reuses exact saved entity/version with no write"
+    },
+    {
+      "check": "unranked existing performer joined Page and same Applet only after Save; same ID, +1 version, unchanged prose, no reload/edit by viewer"
+    },
+    {
+      "check": "two real sessions: conflicting participant-visible update retained; organizer input stays 7, no destructive retry"
+    },
+    {
+      "check": "confirmed RU account: four Russian view choices, keyboard Enter/Escape and List; new English guest can sign in"
+    },
+    {
+      "check": "no uncaught JS errors; exact candidate unchanged"
+    }
+  ],
+  "errors": []
+}

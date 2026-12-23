@@ -1,0 +1,31 @@
+{
+  "sha": "1f097cecf0755de6d89c2cef8a3e5bcec241d4a7",
+  "checks": [
+    {
+      "check": "real Share generated a private Viewer invitation; signed-out context does not read the room"
+    },
+    {
+      "check": "direct signup, one accept, real viewer lands on Page with the same note"
+    },
+    {
+      "check": "manual Change view stays available after incoming Page hint"
+    },
+    {
+      "check": "ordinary invitation keeps Board and existing role flow"
+    },
+    {
+      "check": "425 RU: real Share and explicit viewer acceptance; localized invitation/Page/menu, original record and version, no manual authoring or writes",
+      "joins": 1,
+      "writes": 0
+    },
+    {
+      "check": "en: native settings Save visible, template JSON closed; real event preselected, unchanged content is not translated and never auto-saved",
+      "writes": 1
+    },
+    {
+      "check": "ru: native settings Save visible, template JSON closed; real event preselected, unchanged content is not translated and never auto-saved",
+      "writes": 0
+    }
+  ],
+  "errors": []
+}

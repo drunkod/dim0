@@ -1,0 +1,16 @@
+{
+  "sha": "1f097cecf0755de6d89c2cef8a3e5bcec241d4a7",
+  "checks": [
+    {
+      "check": "actual Better Auth passkeys on separate local accounts",
+      "browser": "153.0.8010.12"
+    },
+    {
+      "check": "same shared entity and optional prose update Page/Applet after one explicit writer command; original meeting/time/body retained"
+    },
+    {
+      "check": "old client update preserved slot, Viewer rejected, explicit clear removes only slot; no reload, no JS error"
+    }
+  ],
+  "errors": []
+}
