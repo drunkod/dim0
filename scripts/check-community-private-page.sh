@@ -25,12 +25,16 @@ case "$mode" in
     cd webui
     test -x node_modules/.bin/vitest || { echo "BLOCKED: existing locked WebUI dependencies not available" >&2; exit 2; }
     node_modules/.bin/vitest run \
+      src/features/board/community-page/chronicle-read.test.ts \
+      src/features/board/community-page/community-page-surface-chronicle-loading.test.tsx \
+      src/features/board/community-page/model.test.tsx \
       src/features/board/community-page/participant-page.test.tsx \
       src/features/board/community-page/personal-layout.test.ts \
       src/features/board/community-page/schedule-display.test.tsx \
       src/features/board/community-page/schedule-supplement.test.ts \
       src/features/board/community-page/queue-rank.test.ts \
       src/features/board/components/board-view-community-shell.test.tsx \
+      src/features/board/harness/chrome/collab-status.test.tsx \
       src/features/board/harness/chrome/toolbar-community-page.test.tsx \
       src/features/board/harness/node-types/applet/community-page-card.test.tsx
     ;;
