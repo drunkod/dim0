@@ -16,7 +16,7 @@ Use the existing Jazz row identity as the uniqueness boundary. Derive a stable s
 
 The row at that stable ID is the sole current-slot witness. It binds the scope to exactly one `incarnationId`, `lifetimeId`, locator, Canvas version, and provenance version. Readers fetch that exact row by ID inside the caller-owned Jazz read transaction and validate every field against the resolved current Page and the single active lifetime. Zero, malformed, mismatched, or non-current slot evidence is unknown/unconfirmed. Never select a winner by sorting or taking the largest `provenanceVersion`, and never treat a candidate or receipt as authorization.
 
-Do not use the stable slot row as the history log. Preserve retired history in the existing `pageConfigLifetimes` rows, whose durable Jazz row IDs are the lifetime IDs. On each accepted transition, the slot is replaced atomically to point at the new lifetime/incarnation; the retired lifetime row remains inactive. If an immutable transition receipt is needed for retry/unknown-commit resolution, use the existing receipt pattern and an operation/request identity, recording the prior and resulting slot identities; it must commit in the same transaction. Do not infer the result from a failed response alone.
+Do not use the stable slot row as the history log. Preserve retired rows in `pageConfigLifetimes`. The physical Jazz row `id` and logical `lifetimeId` are distinct fields and may differ on legacy rows: the existing retirement path updates the resolved physical row ID, while binding uses the logical lifetime ID. See `page-incarnation-evidence-migration.test.mjs` (distinct IDs in the legacy fixture). Retired lifetime rows alone do not retain historical incarnation, locator, or provenance versions. On each accepted transition the slot points atomically to the new lifetime/incarnation, and the retired lifetime row remains inactive. If exact retry or unknown-commit reconciliation by request ID is advertised, the transition must commit an immutable, operation/request-bound receipt recording the exact prior and resulting transition state in the same transaction. An exact replay reports only that historical outcome, even after the slot changes, and performs no new mutation. A missing receipt or failed response on its own does not prove rollback.
 
 ## Permitted transition boundary
 
@@ -24,7 +24,7 @@ Only an explicitly invoked authenticated organizer action may adopt a legacy Pag
 
 1. resolve and validate the exact current Board/Page scope and actor under that transaction;
 2. require the organizer's explicit adoption/rebirth intent and exact expected prior slot state (including explicit “no slot” for legacy adoption);
-3. stage the ordinary Page/lifetime mutation and the current-slot replacement, plus any idempotency receipt, in the same `serializableTransaction`;
+3. stage the ordinary Page/lifetime mutation and current-slot replacement in the same `serializableTransaction`, including an immutable transition receipt whenever exact retry or unknown-commit reconciliation by request ID is advertised;
 4. preserve all retired lifetime rows and reject stale/conflicting prior-slot expectations; and
 5. return only the existing typed public result needed by the caller, with no private evidence row exposed.
 
