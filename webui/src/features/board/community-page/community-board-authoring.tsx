@@ -13,10 +13,11 @@ import { scheduleFieldPatch } from "./schedule-supplement"
 import { scheduleSupplementEnabled } from "./schedule-supplement-flag"
 import { QueueRankSection } from "./queue-rank-editor"
 import { CommunityViewBuilder } from "./view-builder"
-import { firstPageSaveCanSubmit, reconcileFirstPageSave, type FirstPageSave } from "./first-save-reconciliation"
+import { reconcileFirstPageSave, type FirstPageSave } from "./first-save-reconciliation"
+import { FirstPageSaveOutcomeUnknown, saveFirstPageWithReceipt, type BoardFirstCreateClient } from "./first-save-ui"
 
 /** Mount only in Board chrome; the authority for all writes is still the existing Jazz service. */
-export function CommunityBoardAuthoring() {
+export function CommunityBoardAuthoring({ firstCreateClient }: { firstCreateClient?: BoardFirstCreateClient } = {}) {
   const store = useCanvasStore()
   const snapshot = useConfirmedBoardProjection(store)
   const boardId = useBoardAppStore(s => s.boardId)
@@ -27,12 +28,12 @@ export function CommunityBoardAuthoring() {
   if (!writable || visibility !== "private" || (role !== "owner" && role !== "member") ||
       !snapshot || snapshot.publicRead || snapshot.boardId !== boardId || snapshot.rootId !== (rootId ?? null)) return null
   return <AuthoringSheet key={JSON.stringify([snapshot.accountId, snapshot.boardId, snapshot.rootId])}
-    store={store} snapshot={snapshot} />
+    store={store} snapshot={snapshot} firstCreateClient={firstCreateClient} />
 }
 
-type Props = { snapshot: ConfirmedBoardProjection; store: CanvasStore }
+type Props = { snapshot: ConfirmedBoardProjection; store: CanvasStore; firstCreateClient?: BoardFirstCreateClient }
 
-function AuthoringSheet({ store, snapshot }: Props) {
+function AuthoringSheet({ store, snapshot, firstCreateClient }: Props) {
   const { t } = useCopy()
   const [open, setOpen] = useState(false)
   // The sheet may close while a response is outstanding. Keep its exact
@@ -51,12 +52,13 @@ function AuthoringSheet({ store, snapshot }: Props) {
       onKeyDown={event => { if (event.key !== "Escape") event.stopPropagation() }}>
       <SheetHeader><SheetTitle>{t("Page settings")}</SheetTitle></SheetHeader>
       {open && <BoardControls store={store} snapshot={snapshot} onPreviewFocus={closeAfterFocus}
-        firstSave={firstSave} readFirstSave={readFirstSave} setFirstSave={setFirstSave} />}
+        firstSave={firstSave} readFirstSave={readFirstSave} setFirstSave={setFirstSave}
+        firstCreateClient={firstCreateClient} />}
     </SheetContent>
   </Sheet>
 }
 
-function BoardControls({ snapshot, store, onPreviewFocus, firstSave, readFirstSave, setFirstSave }: Props & {
+function BoardControls({ snapshot, store, firstCreateClient, onPreviewFocus, firstSave, readFirstSave, setFirstSave }: Props & {
   onPreviewFocus: () => void
   firstSave: FirstPageSave | null
   readFirstSave: () => FirstPageSave | null
@@ -103,18 +105,20 @@ function BoardControls({ snapshot, store, onPreviewFocus, firstSave, readFirstSa
       } else {
         const id = await configurationId(boardId, rootId)
         const body = stillCurrent()
-        if (readFirstSave() !== prior || !firstPageSaveCanSubmit(prior, id, body))
-          throw new Error(t("Retry only the original saved input after checking the board."))
-        const pending: FirstPageSave = { id, markdown: body, state: "pending" }
-        setFirstSave(pending)
         try {
-          await writeJazzNote(boardId, { id, title: configurationTitle, markdown: body,
-            x: 0, y: 0, note_type: "text", parent_id: rootId }, accountId)
-          if (readFirstSave() === pending) setFirstSave(null)
+          await saveFirstPageWithReceipt({
+            scope: { accountId, boardId, rootId }, id, markdown: body, prior,
+            read: readFirstSave, retain: setFirstSave, client: firstCreateClient,
+            requestId: () => crypto.randomUUID(),
+            beforeDispatch: stillCurrent,
+            legacy: () => writeJazzNote(boardId, {
+              id, title: configurationTitle, markdown: body,
+              x: 0, y: 0, note_type: "text", parent_id: rootId,
+            }, accountId),
+          })
         } catch (error) {
-          const uncertain = !(error instanceof JazzCanvasApiError) || error.status >= 500
-          if (readFirstSave() === pending) setFirstSave(uncertain || prior ? { ...pending, state: "unknown" } : null)
-          if (uncertain) throw new Error(t("Save not confirmed. Check the saved page before trying again."))
+          if (error instanceof FirstPageSaveOutcomeUnknown)
+            throw new Error(t("Save not confirmed. Check the saved page before trying again."))
           throw error
         }
       }
