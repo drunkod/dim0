@@ -55,3 +55,61 @@ test("signed-in Russian Viewer sees localized explicit acceptance without joinin
   expect(screen.getByRole("button", { name: "Отменить приглашение" })).toBeTruthy()
   expect(redeemPendingJazzInvitation).not.toHaveBeenCalled()
 })
+
+test.each([
+  ["en", "Could not check your account or this invitation. Retry when connected.", "Retry invitation"],
+  ["ru", "Не удалось проверить ваш аккаунт или приглашение. Повторите попытку после восстановления соединения.", "Повторить попытку"],
+] as const)("%s: preview failure presents localized retry without joining", async (lang, message, retry) => {
+  applyAccountLocale(lang, 1, localeSessionEpoch())
+  vi.mocked(currentJazzIdentity).mockResolvedValue({ accountId: "test-account" } as NonNullable<Awaited<ReturnType<typeof currentJazzIdentity>>>)
+  const fetcher = vi.fn().mockRejectedValue(new Error("offline"))
+  vi.stubGlobal("fetch", fetcher)
+  visit()
+  expect((await screen.findByRole("alert")).textContent).toBe(message)
+  expect(screen.getByRole("button", { name: retry })).toBeTruthy()
+  expect(fetcher).toHaveBeenCalledTimes(1)
+  expect(redeemPendingJazzInvitation).not.toHaveBeenCalled()
+})
+
+test.each([
+  ["en", "Accept invitation", "Retry invitation", "Could not join board (HTTP 503). Retry or cancel the invitation."],
+  ["ru", "Принять приглашение", "Повторить попытку", "Не удалось присоединиться к доске (HTTP 503). Повторите попытку или отмените приглашение."],
+] as const)("%s: HTTP retry preserves code and retries only on click", async (lang, accept, retry, message) => {
+  applyAccountLocale(lang, 1, localeSessionEpoch())
+  vi.mocked(currentJazzIdentity).mockResolvedValue({ accountId: "test-account" } as NonNullable<Awaited<ReturnType<typeof currentJazzIdentity>>>)
+  const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ role: "viewer" })))
+  vi.stubGlobal("fetch", fetcher)
+  vi.mocked(redeemPendingJazzInvitation).mockResolvedValue({ status: "retryable", message: "Could not join board (HTTP 503). Retry or cancel the invitation." })
+  visit()
+  fireEvent.click(await screen.findByRole("button", { name: accept }))
+  expect((await screen.findByRole("alert")).textContent).toBe(message)
+  expect(redeemPendingJazzInvitation).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole("button", { name: retry }))
+  expect(redeemPendingJazzInvitation).toHaveBeenCalledTimes(2)
+  expect(fetcher).toHaveBeenCalledTimes(1)
+  expect(savePendingJazzInvitation).toHaveBeenCalledTimes(2)
+  expect(savePendingJazzInvitation).toHaveBeenLastCalledWith(boardId, "x".repeat(43))
+})
+
+test.each([
+  ["en", "Accept invitation", "Invitation service unavailable."],
+  ["ru", "Принять приглашение", "Сервис приглашений недоступен."],
+] as const)("%s: empty retry message uses the localized fallback", async (lang, accept, fallback) => {
+  applyAccountLocale(lang, 1, localeSessionEpoch())
+  vi.mocked(currentJazzIdentity).mockResolvedValue({ accountId: "test-account" } as NonNullable<Awaited<ReturnType<typeof currentJazzIdentity>>>)
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ role: "viewer" }))))
+  vi.mocked(redeemPendingJazzInvitation).mockResolvedValue({ status: "retryable", message: "" })
+  visit()
+  fireEvent.click(await screen.findByRole("button", { name: accept }))
+  expect((await screen.findByRole("alert")).textContent).toBe(fallback)
+})
+
+test.each(["en", "ru"] as const)("%s: unknown retry details stay unchanged", async lang => {
+  applyAccountLocale(lang, 1, localeSessionEpoch())
+  vi.mocked(currentJazzIdentity).mockResolvedValue({ accountId: "test-account" } as NonNullable<Awaited<ReturnType<typeof currentJazzIdentity>>>)
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ role: "viewer" }))))
+  vi.mocked(redeemPendingJazzInvitation).mockResolvedValue({ status: "retryable", message: "Unrecognized service detail" })
+  visit()
+  fireEvent.click(await screen.findByRole("button", { name: lang === "ru" ? "Принять приглашение" : "Accept invitation" }))
+  expect((await screen.findByRole("alert")).textContent).toBe("Unrecognized service detail")
+})
