@@ -164,7 +164,8 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
           const receipt = await patchJazzCanvasMarkdown(boardId, current.id, current.version, crypto.randomUUID(),
             { content_markdown: body }, accountId)
           if (!receipt || typeof receipt.receiptId !== "string" || receipt.receiptId.length !== 36 || !patchReceiptId.test(receipt.receiptId) ||
-              receipt.id !== current.id || receipt.boardId !== boardId || receipt.previousVersion !== current.version ||
+              receipt.kind !== "node" || receipt.id !== current.id || receipt.boardId !== boardId ||
+              receipt.previousVersion !== current.version ||
               !Number.isSafeInteger(receipt.version) || receipt.version !== current.version + 1)
             throw new Error(t("Could not verify the saved page. Your input is still in the form."))
           if (!changeExistingConfigSave(pending, { ...pending, kind: "acknowledged", version: receipt.version }))
