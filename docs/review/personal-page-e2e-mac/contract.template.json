@@ -1,0 +1,19 @@
+{
+  "consentPath": null,
+  "boardSelectLabel": null,
+  "pageSelectLabel": null,
+  "approveButton": null,
+  "readTool": null,
+  "saveTool": "save_personal_page",
+  "staleErrorCode": "PAGE_SAVE_REJECTED",
+  "readResultPath": [],
+  "receiptResultPath": [
+    "receipt"
+  ],
+  "browserReadPath": "/patchboard-private/api/personal-page/browser/v1",
+  "browserVersionPath": [
+    "version"
+  ],
+  "fixtureFlags": {},
+  "mcpResourcePath": null
+}
