@@ -2,19 +2,20 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { deletionFenced } from "../account-adapters/account-deletion-fence.ts";
-import { membership, sameAdmission, sameScope, snapshot, type Snapshot } from "../page-private-contract.ts";
+import { membership, sameAdmission, sameScope, snapshot, type Membership, type Snapshot } from "../page-private-contract.ts";
 import { personalSettingsId, type PageBinding, type StorageTx } from "../personal-page-jazz-storage.ts";
 import { readBoundSession } from "../private-auth/session-timestamps.ts";
 import { readCurrentCanonicalPageLifetime } from "./personal-page-binding.ts";
 
 export const PERSONAL_PAGE_BROWSER_READ_PATH = "/patchboard-private/api/personal-page/browser/v1";
+export const PERSONAL_PAGE_EXPECTED_ACCOUNT_HEADER = "X-Expected-Account-Id";
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const canvasId = /^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i;
 const privateHeaders = {
   "cache-control": "no-store",
   "cross-origin-resource-policy": "same-origin",
   "referrer-policy": "no-referrer",
-  vary: "Cookie",
+  vary: "Cookie, X-Expected-Account-Id",
 };
 const deny = () => new Response(null, { status: 404, headers: privateHeaders });
 const unavailable = (): never => { throw Error("PERSONAL_BROWSER_PAGE_UNAVAILABLE"); };
@@ -27,6 +28,15 @@ type NativeSession = Readonly<{
   user: Readonly<{ id: string }>;
   session: Readonly<{ id: string; userId: string; createdAt: Date | string }>;
 }>;
+/** Server-derived Page admission; never reconstructed from HTTP fields. */
+export type BrowserPageDeliveryAdmission = Readonly<{
+  binding: Readonly<PageBinding>;
+  admitted: Membership;
+}>;
+export type BrowserPersonalPageRead = {
+  (request: Request): Promise<Response | undefined>;
+  verifyBufferedReadDelivery(request: Request, response: Response): boolean;
+};
 type BrowserReadOptions = Readonly<{
   enabled: true;
   publicOrigin: string;
@@ -35,6 +45,9 @@ type BrowserReadOptions = Readonly<{
   /** Must be based on the verified actual ingress, never a reconstructed
    * URL/Host or arbitrary forwarded headers. Indexed per request by host. */
   verifySameOriginIngress(request: Request, publicOrigin: string): boolean;
+  /** A Node emitter also needs trusted synchronous current Page/membership
+   * authority. No callback means no permission to forward a buffered 200. */
+  verifyCanonicalDelivery?(admission: BrowserPageDeliveryAdmission): boolean;
   /** Only the application's trusted native cookie verifier (Better Auth getSession).
    * Called with Cookie alone and fresh DB/no-refresh options, never bearer headers. */
   getSession(input: Readonly<{
@@ -91,7 +104,10 @@ async function livePage(tx: StorageTx, accountId: string, selection: Target) {
   return { admitted, binding: { ...p, membershipEpoch: admitted.membershipEpoch } satisfies PageBinding };
 }
 
-async function readBrowserPage(jazz: Db, accountId: string, selection: Target): Promise<BrowserPersonalPageSnapshot> {
+async function readBrowserPage(jazz: Db, accountId: string, selection: Target): Promise<Readonly<{
+  value: BrowserPersonalPageSnapshot;
+  admission: BrowserPageDeliveryAdmission;
+}>> {
   const first = await jazz.serializableTransaction(async tx => {
     const current = await livePage(tx, accountId, selection);
     const { binding: b } = current;
@@ -109,12 +125,18 @@ async function readBrowserPage(jazz: Db, accountId: string, selection: Target): 
   const a = first.value.current, b = second.value;
   if (!sameAdmission(a.admitted,b.admitted) || !sameScope(a.binding,b.binding) ||
       a.binding.layerId !== b.binding.layerId || a.binding.lifetimeId !== b.binding.lifetimeId) return unavailable();
-  return first.value.value;
+  return {
+    value: first.value.value,
+    admission: Object.freeze({
+      binding: Object.freeze({ ...b.binding }),
+      admitted: Object.freeze({ ...b.admitted }),
+    }),
+  };
 }
 
 /** Standalone OFF-by-default first-party Read. No MCP claims, tokens, scope,
  * Save, Watch, Board mutation, account provisioning or cache revalidation. */
-export function createPersonalPageBrowserRead(options?: BrowserReadOptions) {
+export function createPersonalPageBrowserRead(options?: BrowserReadOptions): BrowserPersonalPageRead | undefined {
   if (options?.enabled !== true || typeof options.verifySameOriginIngress !== "function" ||
       typeof options.getSession !== "function") return undefined;
   let publicOrigin: string;
@@ -123,8 +145,14 @@ export function createPersonalPageBrowserRead(options?: BrowserReadOptions) {
     if (url.origin !== options.publicOrigin || (url.protocol !== "https:" && url.protocol !== "http:")) return undefined;
     publicOrigin = url.origin;
   } catch { return undefined; }
-  const { database, jazz, getSession, verifySameOriginIngress } = options;
-  return async (request: Request): Promise<Response | undefined> => {
+  const { database, jazz, getSession, verifySameOriginIngress, verifyCanonicalDelivery } = options;
+  const buffered = new WeakMap<Response, Readonly<{
+    request: Request;
+    principal: Principal;
+    account: string;
+    admission: BrowserPageDeliveryAdmission;
+  }>>();
+  const read = async (request: Request): Promise<Response | undefined> => {
     const url = new URL(request.url);
     if (url.pathname !== PERSONAL_PAGE_BROWSER_READ_PATH) return undefined;
     try {
@@ -136,17 +164,36 @@ export function createPersonalPageBrowserRead(options?: BrowserReadOptions) {
           (origin !== publicOrigin && site !== "same-origin") || !cookie || cookie.length > 16384 ||
           verifySameOriginIngress(request,publicOrigin) !== true) return deny();
       const selection = target(url);
-      if (!selection) return deny();
+      const expectedAccount = request.headers.get(PERSONAL_PAGE_EXPECTED_ACCOUNT_HEADER);
+      // A stale-context precondition, not an identity claim or a selector.
+      if (!selection || !id(expectedAccount, uuid) || expectedAccount !== expectedAccount.toLowerCase()) return deny();
       const p = principal(await getSession({ headers: new Headers({ cookie }),
         query: { disableCookieCache: true, disableRefresh: true } }));
       if (!p || request.signal.aborted) return deny();
       const account = liveAccount(database,p);
-      if (!account) return deny();
-      const view = await readBrowserPage(jazz,account,selection);
-      // Synchronous last check; detects sign-out/deletion/remap during read.
-      // No cross-store atomic fence or already-delivered response recall.
-      if (request.signal.aborted || liveAccount(database,p) !== account) return deny();
-      return Response.json(view,{ headers: privateHeaders });
+      if (account !== expectedAccount) return deny();
+      const { value, admission } = await readBrowserPage(jazz,account,selection);
+      // Recheck the exact verified principal and its live mapping immediately
+      // before returning JSON. An HTTP adapter that buffers must check again.
+      if (request.signal.aborted || request.headers.get(PERSONAL_PAGE_EXPECTED_ACCOUNT_HEADER) !== expectedAccount ||
+          liveAccount(database,p) !== expectedAccount) return deny();
+      const response = Response.json(value,{ headers: privateHeaders });
+      buffered.set(response,Object.freeze({request,principal:p,account:expectedAccount,admission}));
+      return response;
     } catch { return deny(); }
   };
+  return Object.freeze(Object.assign(read,{
+    verifyBufferedReadDelivery(request: Request, response: Response): boolean {
+      const proof = buffered.get(response);
+      buffered.delete(response);
+      if (!proof || proof.request !== request || !verifyCanonicalDelivery) return false;
+      try {
+        return !request.signal.aborted &&
+          request.headers.get(PERSONAL_PAGE_EXPECTED_ACCOUNT_HEADER) === proof.account &&
+          liveAccount(database,proof.principal) === proof.account &&
+          verifyCanonicalDelivery(proof.admission) === true &&
+          !request.signal.aborted && liveAccount(database,proof.principal) === proof.account;
+      } catch { return false; }
+    },
+  }));
 }

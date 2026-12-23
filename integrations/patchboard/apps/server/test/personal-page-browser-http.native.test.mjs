@@ -15,7 +15,10 @@ import privatePermissions from "@patchboard/jazz-schema/private.permissions.json
 import { installAccountDeletionFence } from "../src/account-adapters/account-deletion-fence.ts";
 import { installGrantAdmissionLedger, revokeVerifiedSubjectGrant } from "../src/account-adapters/grant-admission.ts";
 import { jazzCanvasStorageId } from "../src/canvas-entity-service.ts";
-import { createPersonalPageBrowserRead, PERSONAL_PAGE_BROWSER_READ_PATH as PATH } from "../src/community-view/personal-page-browser-http.ts";
+import {
+  createPersonalPageBrowserRead, PERSONAL_PAGE_BROWSER_READ_PATH as PATH,
+  PERSONAL_PAGE_EXPECTED_ACCOUNT_HEADER as EXPECTED_ACCOUNT,
+} from "../src/community-view/personal-page-browser-http.ts";
 import { personalSettingsId } from "../src/personal-page-jazz-storage.ts";
 import { installJazzMemberDirectory, rememberJazzMemberIdentity } from "../src/private-auth/member-directory.ts";
 
@@ -58,17 +61,21 @@ test("real two-cookie Better Auth + pinned Jazz: exact read, role/epoch/lifetime
   await runMigrations();
   installAccountDeletionFence(sql);
   installJazzMemberDirectory(sql);
-  native=await createJazz({app,permissions:privatePermissions,store:sqlite({path:join(root,"jazz")}),authenticate:()=>null}).ready();
+  native=await createJazz({app,permissions:privatePermissions,store:sqlite({path:join(root,"jazz")}),async authenticate(request) {
+    const verified=await auth.api.getSession({headers:new Headers({cookie:request.headers.get("cookie")??""}),
+      query:{disableCookieCache:true,disableRefresh:true}});
+    return verified?{userId:verified.user.id,expiresAt:Math.floor(new Date(verified.session.expiresAt).getTime()/1000)}:null;
+  }}).ready();
   const db=native.db;
   const helper=(await auth.$context).test;
-  async function who(k) {
+  async function who(k,provision=true) {
     const user=await helper.saveUser(helper.createUser({email:`isolated-${k}@dim0.invalid`,name:`Fixture ${k}`}));
     const signed=await helper.login({userId:user.id});
     assert.ok(signed.headers.has("cookie"));
-    const account=await native.createAccountFor(user.id);
+    const account=provision?await native.createAccountFor(user.id):null;
     return {account,subject:user.id,session:signed.session.id,cookie:signed.headers.get("cookie")};
   }
-  const [a,b,organizer]=await Promise.all([who("a"),who("b"),who("organizer")]);
+  const [a,b,organizer,unprovisioned]=await Promise.all([who("a"),who("b"),who("organizer"),who("unprovisioned",false)]);
   assert.equal(new Set([a.account,b.account,organizer.account]).size,3);
   assert.notEqual(a.session,b.session);
   const scope=(accountId,membershipEpoch,lifetimeId=lifetime)=>({accountId,boardId:board,pageId:page,layerId:null,membershipEpoch,lifetimeId});
@@ -96,9 +103,10 @@ test("real two-cookie Better Auth + pinned Jazz: exact read, role/epoch/lifetime
   const liveBoardBefore=await db.one(app.boards.where({id:board}));
 
   const verifiedIngress=new WeakSet();
-  let called=0, afterTransaction;
+  let called=0, jazzReads=0, afterTransaction, canonicalDelivery;
   const actualTransactions={
     async serializableTransaction(run) {
+      jazzReads++;
       const result=await db.serializableTransaction(run);
       if (afterTransaction) {
         const hook=afterTransaction;
@@ -109,7 +117,7 @@ test("real two-cookie Better Auth + pinned Jazz: exact read, role/epoch/lifetime
       return result;
     },
   };
-  const fetchPage=createPersonalPageBrowserRead({
+  const options={
     enabled:true,publicOrigin:origin,database:sql,jazz:actualTransactions,
     verifySameOriginIngress:(r,o)=>o===origin&&verifiedIngress.has(r),
     async getSession(input){
@@ -118,19 +126,27 @@ test("real two-cookie Better Auth + pinned Jazz: exact read, role/epoch/lifetime
       assert.deepEqual(input.query,{disableCookieCache:true,disableRefresh:true});
       return auth.api.getSession(input); // Actual Better Auth cookie verification against SQLite.
     },
-  });
+  };
+  const fetchPage=createPersonalPageBrowserRead({...options,verifyCanonicalDelivery:admission=>canonicalDelivery?.(admission)});
   assert.ok(fetchPage);
-  const request=(cookie,{path=PATH+"?"+query,site="same-origin",presentedOrigin,authorize,method="GET",ingress=true,etag}={})=>{
+  const accounts=new Map([a,b,organizer].map(v=>[v.cookie,v.account]));
+  const prepare=(cookie,{
+    path=PATH+"?"+query,site="same-origin",presentedOrigin,authorize,method="GET",ingress=true,etag,
+    expectedAccount=accounts.get(cookie),otherExpectedAccount,
+  }={})=>{
     const headers=new Headers();
     if(cookie) headers.set("Cookie",cookie);
     if(site) headers.set("Sec-Fetch-Site",site);
     if(presentedOrigin) headers.set("Origin",presentedOrigin);
     if(authorize) headers.set("Authorization",authorize);
     if(etag) headers.set("If-None-Match",etag);
+    if(expectedAccount) headers.set(EXPECTED_ACCOUNT,expectedAccount);
+    if(otherExpectedAccount) headers.append(EXPECTED_ACCOUNT,otherExpectedAccount);
     const req=new Request(origin+path,{method,headers});
     if(ingress) verifiedIngress.add(req);
-    return fetchPage(req);
+    return req;
   };
+  const request=(cookie,opts)=>fetchPage(prepare(cookie,opts));
   const snapshot=async(cookie,opts)=>{
     const resp=await request(cookie,opts);
     assert.equal(resp.status,200);
@@ -151,14 +167,80 @@ test("real two-cookie Better Auth + pinned Jazz: exact read, role/epoch/lifetime
   await denied(await request(a.cookie,{authorize:"Bearer synthetic-marker"}));
   await denied(await request(a.cookie,{path:PATH+"?"+query+"&board_id="+board}));
   await denied(await request(a.cookie,{path:PATH+"?"+query+"&account_id="+b.account}));
+  await denied(await request(a.cookie,{expectedAccount:null}));
+  await denied(await request(a.cookie,{expectedAccount:page}));
+  await denied(await request(a.cookie,{expectedAccount:uuid(0xabc).toUpperCase()}));
+  await denied(await request(a.cookie,{otherExpectedAccount:a.account}));
   assert.equal(called,0);
+  assert.equal(jazzReads,0);
 
   await denied(await request(a.cookie)); // existing native account but no established server identity mapping
   assert.equal(sql.prepare("SELECT count(*) n FROM patchboard_jazz_identity").get().n,0);
   for(const viewer of [a,b,organizer]) rememberJazzMemberIdentity(sql,viewer.account,viewer.subject);
   const A=expected(epochA,lifetime,4,true,"first"), B=expected(epochB,lifetime,9,false,"normal");
+  await denied(await request(b.cookie,{expectedAccount:a.account})); // stale A tab, browser now owns B cookie
+  await denied(await request(a.cookie,{expectedAccount:b.account}));
+  assert.equal(jazzReads,0); // mismatched authenticated principals never select a Jazz account
   assert.deepEqual(await snapshot(a.cookie),A);
   assert.deepEqual(await snapshot(b.cookie,{site:null,presentedOrigin:origin,etag:'"old-viewer-etag"'}),B);
+
+  // The client's expected account is a fence, never an identity credential.
+  // An old Page A must not accept private data from the new cookie B.
+  await t.test("cookie B with stale expected account A returns empty no-store 404",async()=>{
+    const wrong=await request(b.cookie,{expectedAccount:a.account});
+    if(wrong.status===200)assert.deepEqual(await wrong.clone().json(),B);
+    await denied(wrong);
+  });
+  await t.test("healthy cookie without expected account is denied",async()=>{
+    await denied(await request(a.cookie,{expectedAccount:null}));
+  });
+  await t.test("matching A/B cookie and expected account still return their own rules",async()=>{
+    assert.deepEqual(await snapshot(a.cookie,{expectedAccount:a.account}),A);
+    assert.deepEqual(await snapshot(b.cookie,{expectedAccount:b.account}),B);
+  });
+  await t.test("auth-only subject cannot provision a Jazz account or identity mapping through read",async()=>{
+    const probe=()=>new Request(origin,{headers:{cookie:unprovisioned.cookie}});
+    assert.equal(await native.accountFor(probe()),null);
+    const mappings=sql.prepare("SELECT * FROM patchboard_jazz_identity ORDER BY auth_user_id").all();
+    await denied(await request(unprovisioned.cookie,{expectedAccount:a.account}));
+    assert.equal(await native.accountFor(probe()),null);
+    assert.deepEqual(sql.prepare("SELECT * FROM patchboard_jazz_identity ORDER BY auth_user_id").all(),mappings);
+  });
+
+  const matched=prepare(a.cookie);
+  const fetched=await fetchPage(matched);
+  assert.equal(fetched.status,200);
+  assert.equal(fetched.headers.has(EXPECTED_ACCOUNT),false);
+  assert.equal(fetched.headers.get("vary"),"Cookie, X-Expected-Account-Id");
+  assert.deepEqual(await fetched.json(),A);
+  canonicalDelivery=({binding,admitted})=>{
+    assert.ok(Object.isFrozen(binding)&&Object.isFrozen(admitted));
+    for (const [field,id] of Object.entries(scope(a.account,epochA))) assert.equal(binding[field],id);
+    assert.deepEqual(admitted,{membershipEpoch:epochA,role:"viewer",roleVersion:1});
+    return true;
+  };
+  assert.equal(fetchPage.verifyBufferedReadDelivery(matched,fetched),true);
+  assert.equal(fetchPage.verifyBufferedReadDelivery(matched,fetched),false);
+  const wrongRequest=await fetchPage(matched);
+  assert.equal(fetchPage.verifyBufferedReadDelivery(prepare(a.cookie),wrongRequest),false);
+  assert.equal(fetchPage.verifyBufferedReadDelivery(matched,wrongRequest),false);
+  const rawFetchOnly=createPersonalPageBrowserRead(options);
+  const unguarded=await rawFetchOnly(matched);
+  assert.equal(unguarded.status,200); // Fetch-only still performs both native Jazz observations.
+  assert.equal(rawFetchOnly.verifyBufferedReadDelivery(matched,unguarded),false);
+  canonicalDelivery=()=>{throw Error("synthetic delivery authority unavailable");};
+  const guardedOutage=await fetchPage(matched);
+  assert.equal(fetchPage.verifyBufferedReadDelivery(matched,guardedOutage),false);
+  canonicalDelivery=undefined;
+
+  // A legitimate change to the trusted mapping during a read must not return
+  // the old admitted Page or reinterpret the expectation as a different account.
+  const remap=uuid(98);
+  afterTransaction=()=>rememberJazzMemberIdentity(sql,remap,a.subject);
+  await denied(await request(a.cookie));
+  rememberJazzMemberIdentity(sql,a.account,a.subject);
+  assert.deepEqual(await snapshot(a.cookie),A);
+  assert.deepEqual(await snapshot(b.cookie),B);
   await denied(await request(organizer.cookie));
   await denied(await request(a.cookie,{path:PATH+"?"+query+"&layer_id="+uuid(88)}));
 

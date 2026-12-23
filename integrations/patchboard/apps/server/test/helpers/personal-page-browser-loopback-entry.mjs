@@ -1,8 +1,10 @@
-import { createPersonalPageBrowserRead, PERSONAL_PAGE_BROWSER_READ_PATH as PATH } from "../../src/community-view/personal-page-browser-http.ts";
+import {
+  createPersonalPageBrowserRead, PERSONAL_PAGE_BROWSER_READ_PATH as PATH, PERSONAL_PAGE_EXPECTED_ACCOUNT_HEADER,
+} from "../../src/community-view/personal-page-browser-http.ts";
 import { readBoundedPageSnapshot } from "../../src/community-view/private-demo-page-entry.ts";
 
 const blocked = response => response.writeHead(404, { "cache-control": "no-store" }).end();
-const allowedHeaders = ["cookie","origin","sec-fetch-site","authorization","if-none-match"];
+const allowedHeaders = ["cookie","origin","sec-fetch-site","authorization","if-none-match",PERSONAL_PAGE_EXPECTED_ACCOUNT_HEADER.toLowerCase()];
 
 /** Standalone DEV TEST ONLY: verified direct TCP loopback, not a production
  * ingress assertion or a way to trust a proxy. Never import in private-demo. */
@@ -17,6 +19,7 @@ export function createTestOnlyBrowserPageLoopbackEntry(options) {
   const read = createPersonalPageBrowserRead({
     enabled: true, publicOrigin: origin.origin, database: options.database, jazz: options.jazz,
     getSession: options.getSession,
+    verifyCanonicalDelivery: options.verifyCanonicalDelivery,
     verifySameOriginIngress: (request, expected) => expected === origin.origin && accepted.has(request),
   });
   if (!read) return undefined;
@@ -59,7 +62,16 @@ export function createTestOnlyBrowserPageLoopbackEntry(options) {
         const body = await readBoundedPageSnapshot(result.body,abort.signal);
         if (abort.signal.aborted || res.destroyed) return;
         if (!body.length) { blocked(res);return; }
-        res.writeHead(200,{...Object.fromEntries(result.headers),"content-length":String(body.length)}).end(body);
+        const outgoing = {...Object.fromEntries(result.headers),"content-length":String(body.length)};
+        // Only this standalone test helper has a pre-delivery pause; it cannot
+        // supply identity or authorize emission, and is complete before verify.
+        if (typeof options.beforeVerifyBufferedDelivery === "function")
+          await options.beforeVerifyBufferedDelivery(res.headersSent);
+        if (abort.signal.aborted || res.destroyed) return;
+        // Exact same Fetch objects, single-use trusted proof and no await or
+        // additional application callback between permission and Node handoff.
+        if (read.verifyBufferedReadDelivery(request,result) !== true) { blocked(res);return; }
+        res.writeHead(200,outgoing).end(body);
       } catch {
         if (!res.destroyed&&!res.headersSent) blocked(res);
       } finally {

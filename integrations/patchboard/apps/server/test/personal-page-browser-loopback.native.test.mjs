@@ -12,7 +12,9 @@ import { testUtils } from "better-auth/plugins";
 import { app } from "@patchboard/jazz-schema";
 import privatePermissions from "@patchboard/jazz-schema/private.permissions.json" with { type: "json" };
 import { jazzCanvasStorageId } from "../src/canvas-entity-service.ts";
-import { PERSONAL_PAGE_BROWSER_READ_PATH as PATH } from "../src/community-view/personal-page-browser-http.ts";
+import {
+  PERSONAL_PAGE_BROWSER_READ_PATH as PATH, PERSONAL_PAGE_EXPECTED_ACCOUNT_HEADER as EXPECTED,
+} from "../src/community-view/personal-page-browser-http.ts";
 import { personalSettingsId } from "../src/personal-page-jazz-storage.ts";
 import { createTestOnlyBrowserPageLoopbackEntry } from "./helpers/personal-page-browser-loopback-entry.mjs";
 
@@ -28,6 +30,7 @@ const localPort=()=>new Promise((resolve,reject)=>{
   });
 });
 const closed=response=>{assert.equal(response.status,404);assert.equal(response.headers["cache-control"],"no-store");};
+const withheld=response=>{closed(response);assert.equal(response.body,"");};
 const live=(membershipEpoch,version,hideOptionalDescription,meetingPlace)=>({membershipEpoch,version,
   rules:{hideOptionalDescription,meetingPlace},lifetimeId:lifetime});
 
@@ -71,11 +74,27 @@ test("test-only cookie Page remains off; real HTTP /me establishes native two-Vi
     return { subject, cookie };
   }
   const a=await signed(20), b=await signed(21), owner=await signed(22);
-  let pageEntry;
+  let pageEntry, beforeDelivery;
+  // Test-driver authority only. It samples the native membership just after
+  // awaited fixture setup/mutations, never exposes or claims a native sync
+  // Jazz admission implementation. No authority is synthesized from HTTP.
+  const fixtureAdmissions=new Map();
+  function verifyCanonicalDelivery({binding,admitted}) {
+    const current=fixtureAdmissions.get(binding.accountId);
+    return !!current && binding.boardId===board && binding.pageId===page && binding.layerId===null &&
+      binding.lifetimeId===lifetime && binding.membershipEpoch===current.id &&
+      admitted.membershipEpoch===current.id && admitted.roleVersion===current.roleVersion &&
+      admitted.role===current.role;
+  }
   const jazzAccount=subject=>server.jazz.createAccountFor(subject);
-  function enable(enabled) {
+  function enable(enabled, verify=verifyCanonicalDelivery) {
     return createTestOnlyBrowserPageLoopbackEntry({enabled,publicOrigin:origin,database:sql,jazz:server.jazz.db,
-      getSession:input=>auth.api.getSession(input),shutdown:shutdown.signal});
+      getSession:input=>auth.api.getSession(input),shutdown:shutdown.signal,verifyCanonicalDelivery:verify,
+      async beforeVerifyBufferedDelivery(headersSent) {
+        const action=beforeDelivery;
+        beforeDelivery=undefined;
+        if (action) await action(headersSent);
+      }});
   }
   server=await startBoardServer({port,publicOrigin:origin,privatePermissions,dataPath:join(root,"jazz"),
     authenticate:async request=>{
@@ -156,14 +175,19 @@ test("test-only cookie Page remains off; real HTTP /me establishes native two-Vi
   });
   await setup.wait({timeoutMs:10000});
   const initialBoard=await db.one(app.boards.where({id:board}));
+  fixtureAdmissions.set(aId,await db.one(app.boardMembers.where({id:epochA})));
+  fixtureAdmissions.set(bId,await db.one(app.boardMembers.where({id:epochB})));
+  const pageGet=(who,options={})=>get(who.cookie,{...options,headers:{
+    [EXPECTED]:who===a?aId:bId,...options.headers,
+  }});
   pageEntry=enable(true);
   assert.equal(typeof pageEntry,"function");
-  await closed(await get(b.cookie)); // healthy cookie, but no first-party account mapping yet
+  closed(await pageGet(b)); // healthy cookie, but no first-party account mapping yet
   assert.equal(maps(),1);
   assert.equal(await me(b),bId);
   assert.equal(maps(),2);
   const snapshot=async(current)=>{
-    const r=await get(current.cookie);
+    const r=await pageGet(current);
     assert.equal(r.status,200);assert.equal(r.headers["cache-control"],"no-store");
     assert.equal(r.headers["cross-origin-resource-policy"],"same-origin");
     assert.equal(r.headers["set-cookie"],undefined);
@@ -176,15 +200,48 @@ test("test-only cookie Page remains off; real HTTP /me establishes native two-Vi
     {headers:{"x-forwarded-host":`127.0.0.1:${port}`}},
     {headers:{origin:"http://other-fixture.invalid"}},{site:"same-site"},
     {headers:{authorization:"Bearer synthetic-marker"}},{method:"POST"}]){
-    await closed(await get(a.cookie,invalid));
+    closed(await pageGet(a,invalid));
   }
-  await closed(await get(a.cookie,{path:PATH+"/?board_id="+board+"&page_id="+page}));
+  await closed(await pageGet(a,{path:PATH+"/?board_id="+board+"&page_id="+page}));
+  closed(await get(a.cookie)); // contextual account header is mandatory, never authority
+  closed(await pageGet(b,{headers:{[EXPECTED]:aId}}));
+  pageEntry=enable(true,null);
+  withheld(await pageGet(b)); // no synchronous canonical port: fail closed
+  pageEntry=enable(true);
   assert.equal((await get(a.cookie,{path:"/patchboard-private/api/boards"})).status,200);
-  assert.equal((await get(a.cookie,{path:"/patchboard-auth/sign-out",method:"POST",headers:{origin},json:{}})).status,200);
-  await closed(await get(a.cookie));
+
+  const nextEpochA=uuid(8);
+  let turnedMembership=false;
+  beforeDelivery=async headersSent=>{
+    assert.equal(headersSent,false);
+    const changed=await db.serializableTransaction(async tx=>{
+      await tx.delete(app.boardMembers,epochA);
+      await tx.insert(app.boardMembers,{boardId:board,userId:aId,role:"viewer"},{id:nextEpochA});
+    });
+    await changed.wait({timeoutMs:10000});
+    const newRow=await db.one(app.boardMembers.where({id:nextEpochA}));
+    assert.equal(newRow?.userId,aId);
+    fixtureAdmissions.set(aId,newRow);
+    turnedMembership=true;
+  };
+  withheld(await pageGet(a));
+  assert.equal(turnedMembership,true,"real Jazz membership rotation committed before response handoff");
+  assert.deepEqual(await snapshot(a),live(nextEpochA,0,false,"normal"));
+  assert.deepEqual(await snapshot(b),live(epochB,9,false,"normal"));
+
+  let signedOut=false;
+  beforeDelivery=async headersSent=>{
+    assert.equal(headersSent,false);
+    const response=await get(a.cookie,{path:"/patchboard-auth/sign-out",method:"POST",headers:{origin},json:{}});
+    assert.equal(response.status,200);
+    signedOut=true;
+  };
+  withheld(await pageGet(a));
+  assert.equal(signedOut,true,"native sign-out committed after buffering, before headers");
+  closed(await pageGet(a));
   assert.deepEqual(await snapshot(b),live(epochB,9,false,"normal"));
   assert.equal(sql.prepare("SELECT count(*) n FROM patchboard_oauth_grant").get().n,0);
   assert.deepEqual(await db.one(app.boards.where({id:board})),initialBoard);
   assert.equal((await db.all(app.pagePersonalReceipts.where({boardId:board}))).length,0);
-  t.diagnostic("Native Better Auth cookie verification and /me over actual direct TCP HTTP; fixture-only mount does not prove browser or proxy.");
+  t.diagnostic("Native /me, cookie and sign-out over direct TCP; committed test Jazz membership rotation reflected in a fixture-owned synchronous port, not a production or cross-store claim.");
 });
