@@ -66,6 +66,7 @@ import { setBoardPersistenceRef } from "@/features/board/persist/local/board-per
 import { acquireLocalBoardWriter } from "@/features/board/persist/local/local-writer-fence"
 import { BoardRegistry } from "@/features/board/persist/local/board-registry"
 import { currentJazzIdentity } from "@/features/board/jazz/jazz-auth-client"
+import { useNativePersonalPageSource } from "./use-native-personal-page-source"
 import { isTauri } from "@/platform"
 import { NativeBoardDataControl } from "@/features/board/data/native-board-data"
 import { JazzOfflineDownloadControl } from "@/features/board/jazz/jazz-offline-download"
@@ -136,6 +137,8 @@ const VIEWPORT_CAPTURE_MARGIN = 0.12
 type HarnessCanvasProps = {
   local?: boolean
   onCanvasRoute?: boolean
+  /** Only the ordinary live BoardView supplies this host opt-in, not fixtures or previews. */
+  nativePersonalPageOwner?: boolean
   onLocalBoardChecked?: () => void
   onLocalBoardBlocked?: (message: string) => void
   /** Dormant test seam: only the verified first-party owner may supply it. */
@@ -145,7 +148,8 @@ type HarnessCanvasProps = {
 }
 
 export function HarnessCanvas({
-  local = false, onCanvasRoute = false, onLocalBoardChecked, onLocalBoardBlocked, verifiedPersonalPageTest, verifiedPersonalPageBootstrapTest,
+  local = false, onCanvasRoute = false, nativePersonalPageOwner = false, onLocalBoardChecked, onLocalBoardBlocked,
+  verifiedPersonalPageTest, verifiedPersonalPageBootstrapTest,
 }: HarnessCanvasProps = {}) {
   const boardId = useBoardAppStore((s) => s.boardId)
   const rootId = useBoardAppStore((s) => s.rootId)
@@ -173,7 +177,7 @@ export function HarnessCanvas({
       import.meta.env.VITE_DIM0_PERSONAL_PAGE_TEST === "1"
     // Source construction is inert. Subscription (including first-party
     // bootstrap) is gated by the confirmed visible Schedule Page host.
-    return verifiedPersonalPageBootstrapTest
+    return verifiedPersonalPageBootstrapTest !== undefined
       ? createHarnessPersonalPageBootstrapTestSource(enabled, verifiedPersonalPageBootstrapTest)
       : createHarnessPersonalPageTestSource(enabled, verifiedPersonalPageTest)
   }, [allowCommunityPage, verifiedPersonalPageTest, verifiedPersonalPageBootstrapTest])
@@ -191,6 +195,12 @@ export function HarnessCanvas({
   const boardRole = useBoardAppStore((state) => state.boardRole)
   const boardVisibility = useBoardAppStore((state) => state.boardVisibility)
   const [ready, setReady] = useState(false)
+  const nativePersonalPageEnabled = nativePersonalPageOwner && ready && allowCommunityPage &&
+    typeof window !== "undefined" && !isTauri() && import.meta.env.VITE_DIM0_PERSONAL_PAGE_TEST === "1" &&
+    verifiedPersonalPageTest === undefined && verifiedPersonalPageBootstrapTest === undefined
+  const nativePersonalPageSource = useNativePersonalPageSource(
+    nativePersonalPageEnabled && viewMode === "page", store, nativePersonalPageEnabled,
+  )
   const invitePageIntent = useSearch({ strict: false, select: (search) =>
     (search as Record<string, unknown>).community === "page" })
   const consumedInviteView = useRef<string | null>(null)
@@ -757,7 +767,7 @@ export function HarnessCanvas({
               surfaceReady={jazzCreation.surfaceReady}
               viewMode={viewMode}
               allowCommunityPage={allowCommunityPage}
-              personalPageTestSource={personalPageTestSource}
+              personalPageSource={nativePersonalPageSource ?? personalPageTestSource}
               canCollab={!local}
               arrowDefaults={arrowDefaults}
               inkDefaults={inkDefaults}
@@ -791,7 +801,7 @@ type InnerProps = {
   surfaceReady: boolean
   viewMode: BoardAppState["viewMode"]
   allowCommunityPage: boolean
-  personalPageTestSource?: ReturnType<typeof createHarnessPersonalPageTestSource>
+  personalPageSource?: ReturnType<typeof createHarnessPersonalPageTestSource>
   canCollab: boolean
   arrowDefaults: ArrowToolDefaults
   inkDefaults: InkToolDefaults
@@ -811,7 +821,7 @@ function HarnessCanvasInner({
   surfaceReady,
   viewMode,
   allowCommunityPage,
-  personalPageTestSource,
+  personalPageSource,
   canCollab,
   arrowDefaults,
   inkDefaults,
@@ -855,7 +865,7 @@ function HarnessCanvasInner({
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <CommunityPageSurface density="full" native
-            verifiedPersonalPage={ready && jazzWeb && allowCommunityPage ? personalPageTestSource : undefined} />
+            verifiedPersonalPage={ready && jazzWeb && allowCommunityPage ? personalPageSource : undefined} />
         </div>
       </div>
     )

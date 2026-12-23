@@ -71,7 +71,9 @@ export const BoardView: React.FC = () => {
   return (
     <div className="absolute inset-0 h-full w-full overflow-hidden">
       <div data-fit-scope="" className="relative h-full w-full bg-background">
-        <div className="absolute inset-0" inert={fullChat||undefined} aria-hidden={fullChat||undefined}><HarnessCanvas onCanvasRoute={onCanvasRoute} /></div>
+        <div className="absolute inset-0" inert={fullChat||undefined} aria-hidden={fullChat||undefined}>
+          <HarnessCanvas onCanvasRoute={onCanvasRoute} nativePersonalPageOwner={onCanvasRoute && !fullChat} />
+        </div>
         {!showingPage && jazzMode && boardRole && !presentationMode && boardId && <JazzBoardAssistant key={boardId} boardId={boardId} />}
         {!jazzMode && !chatSheetOpen && !presentationMode && boardId && (
           <FloatingAssistant

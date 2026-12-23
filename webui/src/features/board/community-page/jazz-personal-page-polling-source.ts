@@ -12,15 +12,16 @@ import type { PrivatePageUiScope, VerifiedPersonalPageSource } from "./jazz-pers
 // retire the source on authorization loss, and supply a new source/revision
 // for reacquisition. No endpoint, credentials, Watch, or product mount here.
 export function createVerifiedPersonalPagePollingSource({
-  binding, rootId, read, schedule,
+  binding, rootId, read, schedule, acceptSnapshot,
 }: Readonly<{
   binding: VerifiedPersonalPageBinding
   rootId: PrivatePageUiScope["rootId"]
   read: (signal: AbortSignal) => Promise<BoundPersonalPageRead | null>
   schedule?: NonNullable<Parameters<typeof createConfirmedPersonalPagePollingPort>[0]["schedule"]>
+  acceptSnapshot?: NonNullable<Parameters<typeof createBoundPersonalPageSnapshotMapper>[1]>
 }>): VerifiedPersonalPageSource {
   const expected = Object.freeze({ ...binding })
-  const map = createBoundPersonalPageSnapshotMapper(expected)
+  const map = createBoundPersonalPageSnapshotMapper(expected, acceptSnapshot)
   let owner: AbortSignal | undefined
   return createVerifiedPersonalPageReadSource({
     authorityRevision: expected.authorityRevision,

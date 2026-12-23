@@ -8,6 +8,8 @@ export type ConfirmedBoardProjection = Readonly<{
   rootId: string | null
   accountId: string
   publicRead: boolean
+  /** Canonical canvas read role; never the conflict-adjusted UI role. */
+  nativeRole?: JazzCanvasSnapshot["role"]
   records: readonly JazzCanvasRecord[]
 }>
 
@@ -28,13 +30,17 @@ export function readConfirmedBoardProjection(store: CanvasStore): ConfirmedBoard
 }
 
 
+/** Synchronous lease changes also retire a mounted first-party private Page owner. */
+export function subscribeConfirmedBoardProjection(store: CanvasStore, listener: () => void) {
+  let listeners = subscriptions.get(store)
+  if (!listeners) subscriptions.set(store, listeners = new Set())
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+
+
 export function useConfirmedBoardProjection(store: CanvasStore): ConfirmedBoardProjection | null {
-  const subscribe = useCallback((listener: () => void) => {
-    let listeners = subscriptions.get(store)
-    if (!listeners) subscriptions.set(store, listeners = new Set())
-    listeners.add(listener)
-    return () => { listeners.delete(listener) }
-  }, [store])
+  const subscribe = useCallback((listener: () => void) => subscribeConfirmedBoardProjection(store, listener), [store])
   const getSnapshot = useCallback(() => readConfirmedBoardProjection(store), [store])
   return useSyncExternalStore(subscribe, getSnapshot, () => null)
 }
@@ -80,11 +86,13 @@ export function bindConfirmedBoardProjection(store: CanvasStore, scope: Scope, i
         !Object.hasOwn(payload, "sheetParentId") && (payload.parentId ?? null) === scope.rootId)
       const previous = entry.snapshot
       const publicRead = snapshot.public_read === true
-      if (previous?.accountId === accountId && previous.publicRead === publicRead &&
+      const { role } = snapshot
+      const nativeRole = role === "owner" || role === "member" || role === "viewer" ? role : undefined
+      if (previous?.accountId === accountId && previous.publicRead === publicRead && previous.nativeRole === nativeRole &&
           previous.records.length === records.length &&
           previous.records.every((record, index) => record.id === records[index].id &&
             record.version === records[index].version)) return
-      entry.snapshot = { ...scope, accountId, publicRead, records: structuredClone(records) }
+      entry.snapshot = { ...scope, accountId, publicRead, ...(nativeRole ? { nativeRole } : {}), records: structuredClone(records) }
       notify(store)
     },
   }

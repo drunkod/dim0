@@ -39,19 +39,30 @@ function sameActivation(expected: PersonalPageSessionActivation, current: Person
     current.expectedPageId === expected.expectedPageId
 }
 
+export const temporaryPersonalPageBootstrap = Symbol("Temporary Personal Page bootstrap")
+
+export function isTemporaryPersonalPageBootstrapStatus(status: number) {
+  return status === 502 || status === 503 || status === 504
+}
+
+type BootstrapIdentity = Readonly<{ accountId: string }> | null | typeof temporaryPersonalPageBootstrap
+type BootstrapOptions = Readonly<{
+  getCurrentActivation: () => PersonalPageSessionActivation | null
+  readFreshIdentity: (signal: AbortSignal) => Promise<BootstrapIdentity>
+  request?: BootstrapRequest
+}>
+
+type BootstrapAttempt = VerifiedPersonalPageSessionContext | null | typeof temporaryPersonalPageBootstrap
+
 /**
  * Read a server-issued private Page binding from an owner-enabled loopback.
  * The caller owns eligibility and rotates generation/aborts on every departure,
  * logout or reactivation. Identity is a fresh first-party /me read, never cache.
  * Importing or constructing this adapter does not read identity or the network.
  */
-export function createPersonalPageSessionBootstrap({
+export function createPersonalPageSessionBootstrapAttempt({
   getCurrentActivation, readFreshIdentity, request = appRequest,
-}: Readonly<{
-  getCurrentActivation: () => PersonalPageSessionActivation | null
-  readFreshIdentity: (signal: AbortSignal) => Promise<Readonly<{ accountId: string }> | null>
-  request?: BootstrapRequest
-}>): (signal: AbortSignal) => Promise<VerifiedPersonalPageSessionContext | null> {
+}: BootstrapOptions): (signal: AbortSignal) => Promise<BootstrapAttempt> {
   return async signal => {
     try {
       if (signal.aborted) return null
@@ -60,8 +71,10 @@ export function createPersonalPageSessionBootstrap({
       const live = () => !signal.aborted && sameActivation(activation, getCurrentActivation())
 
       const identity = await readFreshIdentity(signal)
+      if (!live()) return null
+      if (identity === temporaryPersonalPageBootstrap) return identity
       const accountId = identity?.accountId
-      if (!live() || !isUuid(accountId) || !accountUuid.test(accountId)) return null
+      if (!isUuid(accountId) || !accountUuid.test(accountId)) return null
 
       const params = new URLSearchParams({ board_id: activation.boardId })
       if (activation.layerId !== undefined) params.set("layer_id", activation.layerId)
@@ -69,7 +82,12 @@ export function createPersonalPageSessionBootstrap({
         method: "GET", credentials: "same-origin", cache: "no-store", redirect: "error", signal,
         headers: { accept: "application/json", "X-Expected-Account-Id": accountId },
       })
-      if (!live() || response.status !== 200) return null
+      if (!live()) return null
+      const { status } = response
+      // Only a known bootstrap transport response is temporary, not a thrown
+      // error, missing identity, stale owner or a rejected/invalid binding.
+      if (isTemporaryPersonalPageBootstrapStatus(status)) return temporaryPersonalPageBootstrap
+      if (status !== 200) return null
 
       const value: unknown = await response.json()
       if (!live() || !record(value) || value.accountId !== accountId ||
@@ -96,5 +114,15 @@ export function createPersonalPageSessionBootstrap({
         locator: Object.freeze(locator),
       })
     } catch { return null }
+  }
+}
+
+
+/** Plain context readers keep the existing verified-context-or-null contract. */
+export function createPersonalPageSessionBootstrap(options: BootstrapOptions) {
+  const attempt = createPersonalPageSessionBootstrapAttempt(options)
+  return async (signal: AbortSignal): Promise<VerifiedPersonalPageSessionContext | null> => {
+    const result = await attempt(signal)
+    return result === temporaryPersonalPageBootstrap ? null : result
   }
 }
