@@ -67,6 +67,31 @@ beforeEach(() => { vi.clearAllMocks(); mocks.load.mockResolvedValue({}); mocks.w
 afterEach(cleanup)
 
 describe("B4T first-save form integration", () => {
+  it("removes a mounted first-Save draft when confirmed Viewer supersedes stale authoring chrome", () => {
+    const original = mocks.snapshot
+    const author = { ...original, nativeRole: "member" as const }
+    const viewer = { ...original, nativeRole: "viewer" as const }
+    mocks.snapshot = author
+    try {
+      expect(mocks.state).toMatchObject({ boardRole: "owner", canEdit: true })
+      const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      open(); setDraft("unsent first Save")
+      expect(prefix()).toBe("unsent first Save")
+      expect(screen.getByRole("button", { name: "Save view" })).toBeTruthy()
+
+      mocks.snapshot = viewer
+      rerender(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      expect(mocks.state).toMatchObject({ boardRole: "owner", canEdit: true })
+      expect(screen.queryByRole("button", { name: "Page settings" })).toBeNull()
+      expect(screen.queryByRole("button", { name: "Save view" })).toBeNull()
+      expect(screen.queryByRole("textbox", { name: /Title prefix/ })).toBeNull()
+      expect(mocks.write).not.toHaveBeenCalled()
+      expect(mocks.create).not.toHaveBeenCalled()
+    } finally {
+      mocks.snapshot = original
+    }
+  })
+
   it("stock explicit-off mount sends exactly one legacy save", async () => {
     render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
     open(); setDraft("stock"); click("Save view")
