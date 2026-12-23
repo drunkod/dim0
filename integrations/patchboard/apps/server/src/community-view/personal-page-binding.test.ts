@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readVerifiedPersonalPageBinding as read, PageLifetimeUnavailable } from "./personal-page-binding.ts";
+import {
+  discoverCurrentCanonicalPageLifetime as discover, readVerifiedPersonalPageBinding as read,
+  PageLifetimeUnavailable,
+} from "./personal-page-binding.ts";
 import { PageCanonicalUnavailable } from "./canonical-page.ts";
 
 const uuid = (c: string) => [8,4,4,4,12].map(n => c.repeat(n)).join("-");
@@ -26,19 +29,28 @@ function fixture(rows: typeof active[], options: {layerId?: string|null; error?:
   const page = note(givenId,"text",layerId,"DIM0 Community Page",JSON.stringify({
     blocks:[{blockId:"one",entityId:cardId,fields:["title"]}],
   }));
-  function before(receiver: unknown, args: Record<string, unknown>) {
+  function before(receiver: unknown, query: { toJSON(): unknown }) {
     assert.equal(receiver, stamp);
+    // Jazz beta.5 takes typed query builders; assert the actual serialized
+    // filter columns without reflecting on private builder fields.
+    const wire = JSON.parse(JSON.stringify(query)) as {
+      conditions: readonly { column: string; op: string; value: unknown }[];
+    };
+    assert.ok(Array.isArray(wire.conditions));
+    assert.ok(wire.conditions.every(item=>item.op==="eq"));
+    const args=Object.fromEntries(wire.conditions.map(item=>[item.column,item.value]));
     calls.push(args);
+    return args;
   }
   const tx = Object.assign(stamp, {
-    async one(args: Record<string,unknown>) {
-      before(this,args);
+    async one(query: { toJSON(): unknown }) {
+      const args=before(this,query);
       if(args.id===boardId) return { id:boardId, ownerId:uuid("c"), visibility:"private" };
       assert.equal(args.id,uuid("3"));
       return note(folderId,"folder",null,"Folder");
     },
-    async all(args: Record<string,unknown>) {
-      before(this,args);
+    async all(query: { toJSON(): unknown }) {
+      const args=before(this,query);
       if(args.userId===accountId) return options.member===false?[]:[{boardId,userId:accountId,role:"viewer"}];
       if(args.kind==="node") return [page,note(cardId,"text",layerId,"Card")];
       assert.deepEqual(args,{boardId,configEntityId});
@@ -92,4 +104,15 @@ test("stop before ledger lookup for an unauthorized Viewer or a Jazz alias suppl
 test("a ledger read failure is not reported as stale or revoked",async()=>{
   const fault=new Error("temporary Jazz failure");
   await assert.rejects(read(fixture([active],{error:fault}).tx,binding),e=>e===fault);
+});
+
+test("first-party discovery selects the canonical saved Note without a client Page ID",async()=>{
+  for(const layerId of [null,folderId]){
+    const f=fixture([retired,active],{layerId});
+    assert.deepEqual(await discover(f.tx,{accountId,boardId,layerId}),{
+      accountId,boardId,pageId:givenId,layerId,configEntityId,lifetimeId,
+    });
+    assert.deepEqual(f.calls.at(-1),{boardId,configEntityId});
+  }
+  await assert.rejects(discover(fixture([retired]).tx,{accountId,boardId,layerId:null}),PageLifetimeUnavailable);
 });

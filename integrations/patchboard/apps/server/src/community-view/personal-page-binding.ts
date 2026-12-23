@@ -1,7 +1,10 @@
 import type { Db } from "jazz-tools";
 import { app } from "@patchboard/jazz-schema";
 import { jazzCanvasStorageId } from "../canvas-entity-service.ts";
-import { resolveCanonicalPageInTransaction, type CanonicalPageBinding } from "./canonical-page.ts";
+import {
+  discoverCanonicalPageInTransaction, resolveCanonicalPageInTransaction,
+  type CanonicalPageBinding, type CanonicalPageLocation,
+} from "./canonical-page.ts";
 
 type Reader = Pick<Db, "one" | "all">;
 type ExistingBinding = CanonicalPageBinding & Readonly<{ expectedLifetimeId: string }>;
@@ -38,6 +41,19 @@ export async function readCurrentCanonicalPageLifetime(
   tx: Reader, { accountId, boardId, layerId, pageId }: CanonicalPageBinding,
 ): Promise<VerifiedPersonalPageBinding> {
   const resolved = await resolveCanonicalPageInTransaction(tx, { accountId, boardId, layerId, pageId });
+  return readResolvedLifetime(tx,{...resolved,layerId});
+}
+
+/** First-party discovery only. This is not a grant or an independent
+ * authorization decision; the same trusted caller must check membership. */
+export async function discoverCurrentCanonicalPageLifetime(
+  tx: Reader, location: CanonicalPageLocation,
+): Promise<VerifiedPersonalPageBinding> {
+  const resolved = await discoverCanonicalPageInTransaction(tx,location);
+  return readResolvedLifetime(tx,{...resolved,layerId:location.layerId});
+}
+
+async function readResolvedLifetime(tx: Reader, resolved: CanonicalPageBinding): Promise<VerifiedPersonalPageBinding> {
   // Only the sidecar join uses a Jazz row ID. Keep the original Page ID for
   // grants, settings, receipts and client addressing.
   const configEntityId = jazzCanvasStorageId(resolved.pageId);
@@ -57,5 +73,5 @@ export async function readCurrentCanonicalPageLifetime(
     }
   }
   if (active === undefined) throw new PageLifetimeUnavailable();
-  return Object.freeze({ ...resolved, layerId, configEntityId, lifetimeId: active });
+  return Object.freeze({ ...resolved, configEntityId, lifetimeId: active });
 }
