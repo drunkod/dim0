@@ -160,6 +160,15 @@ export const schema = s.defineSchema({
     accountId: s.uuid(), boardId: s.uuid(), pageId: s.string(), membershipEpoch: s.uuid(),
     lifetimeId: s.uuid(), requestId: s.string(), version: s.int(), changed: s.boolean(), fingerprint: s.string(),
   }).indexOnly(["accountId", "boardId", "pageId", "requestId"]),
+  // Private attempt witness for one already reserved Page Save. Physical id is
+  // its original lease UUID, never a business requestId. No inferred backfill.
+  pagePersonalSaveAttempts: s.table({
+    admissionId: s.uuid(), accountId: s.uuid(), boardId: s.uuid(), membershipEpoch: s.uuid(), lifetimeId: s.uuid(),
+    grantId: s.string(), subjectId: s.string(), clientId: s.string(), resource: s.string(), authorityStoreId: s.string(),
+    pageId: s.string(), layerId: s.string().optional(), requestId: s.string(), fingerprint: s.string(),
+    grantVersion: s.int(), expectedVersion: s.int(), version: s.int(), openedAtMs: s.float(),
+    changed: s.boolean(), businessReplay: s.boolean(),
+  }).indexOnly(["admissionId"]),
   canvasNoteRevisionHeads:s.table({
     boardId:s.uuid(),entityId:s.uuid(),lastVersion:s.int(),nextSequence:s.int(),deleted:s.boolean(),
   }).indexOnly(["boardId","entityId"]),
@@ -501,6 +510,7 @@ export const permissions = definePermissions({
   historicalNoteRevisionImports: { read: false, insert: false, update: false, delete: false },
   pageConfigLifetimes: { read: false, insert: false, update: false, delete: false },
   pagePersonalSettings: { read: false, insert: false, update: false, delete: false },
+  pagePersonalSaveAttempts: { read: false, insert: false, update: false, delete: false },
   pagePersonalReceipts: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisionHeads: { read: false, insert: false, update: false, delete: false },
   canvasNoteRevisions: { read: false, insert: false, update: false, delete: false },

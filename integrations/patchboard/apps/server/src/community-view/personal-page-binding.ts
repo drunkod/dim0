@@ -23,8 +23,20 @@ const uuid = (v: unknown): v is string =>
 export async function readVerifiedPersonalPageBinding(
   tx: Reader, input: ExistingBinding,
 ): Promise<VerifiedPersonalPageBinding> {
-  const { accountId, boardId, layerId, pageId, expectedLifetimeId } = input;
+  const { expectedLifetimeId } = input;
   if (!uuid(expectedLifetimeId)) throw new PageLifetimeUnavailable();
+  const binding = await readCurrentCanonicalPageLifetime(tx, input);
+  if (binding.lifetimeId !== expectedLifetimeId) throw new PageLifetimeUnavailable();
+  return binding;
+}
+
+/** Observation only, NOT authorization or lifetime mint. First-party callers
+ * must independently prove an existing private Board membership and check
+ * the same generation again before returning data. MCP keeps the pinned
+ * expectedLifetimeId guard above; it must not adopt a newer generation. */
+export async function readCurrentCanonicalPageLifetime(
+  tx: Reader, { accountId, boardId, layerId, pageId }: CanonicalPageBinding,
+): Promise<VerifiedPersonalPageBinding> {
   const resolved = await resolveCanonicalPageInTransaction(tx, { accountId, boardId, layerId, pageId });
   // Only the sidecar join uses a Jazz row ID. Keep the original Page ID for
   // grants, settings, receipts and client addressing.
@@ -44,6 +56,6 @@ export async function readVerifiedPersonalPageBinding(
       active = row.lifetimeId;
     }
   }
-  if (active !== expectedLifetimeId) throw new PageLifetimeUnavailable();
+  if (active === undefined) throw new PageLifetimeUnavailable();
   return Object.freeze({ ...resolved, layerId, configEntityId, lifetimeId: active });
 }

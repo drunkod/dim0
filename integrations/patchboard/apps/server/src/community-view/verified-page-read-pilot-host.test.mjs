@@ -46,7 +46,7 @@ const prefs=(g,version,hide)=>({ id:personalSettingsId(g),accountId:g.accountId,
   meetingPlace:hide?"first":"normal" });
 function fixture(){
   const f={calls:[],settingsReads:[],detached:[],subscriptions:new Map(),credentials:new Map(),
-    original:new Map(),dead:new Set(),outage:false};
+    original:new Map(),dead:new Set(),outage:false,grants:[A,B]};
   for(const [key,g] of [["a",A],["b",B]]) {
     f.credentials.set("Fixture "+key,cred(g));f.original.set(g.grantId,own(g));
   }
@@ -72,7 +72,7 @@ function fixture(){
     const key=r.headers.get("authorization");f.calls.push(key);
     return f.credentials.get(key)??null;
   },readOriginalPageConsent(ref){if(f.outage)throw Error("fixture unavailable");return f.original.get(ref)??null;},
-  isCurrentPageGrant(g){return !f.dead.has(g.grantId)&&[A,B].some(p=>p.grantId===g.grantId&&
+  isCurrentPageGrant(g){return !f.dead.has(g.grantId)&&f.grants.some(p=>p.grantId===g.grantId&&
     p.grantVersion===g.grantVersion&&p.subjectId===g.subjectId&&p.clientId===g.clientId&&p.resource===g.resource);},
   addressedWatch:{subscribe(addr,observer){
     assert.ok(Object.isFrozen(addr));
@@ -175,4 +175,42 @@ test("synchronous terminal during addressed attachment detaches exactly once wit
   }},{enabled:true});
   const response=await createPersonalPageReadHttp(host,{enabled:true})(req(WATCH));
   assert.equal(response.status,404);assert.equal(await response.text(),"");assert.equal(detached,1);
+});
+
+// Synthetic verified credentials, two grants for the SAME logical private
+// context. Browser first-party credential exchange is not implemented here.
+test("same private settings row, separate grants: addressed delivery and independent retirement", {timeout:3000}, async()=>{
+  const f=fixture(), other={...A,grantId:id(20),clientId:"browser-fixture-client"};
+  f.grants.push(other);f.credentials.set("Fixture other",cred(other));f.original.set(other.grantId,own(other));
+  assert.equal(personalSettingsId(other),personalSettingsId(A));
+  assert.notEqual(personalSettingsId(other),personalSettingsId(B));
+  const ar=(await f.handler(req(WATCH))).body.getReader();
+  const or=(await f.handler(req(WATCH,"other"))).body.getReader();
+  const br=(await f.handler(req(WATCH,"b"))).body.getReader();
+  try {
+    assert.equal(await next(ar),event(1));assert.equal(await next(or),event(1));assert.equal(await next(br),event(3));
+    const a=f.subscriptions.get(A.grantId),o=f.subscriptions.get(other.grantId),b=f.subscriptions.get(B.grantId);
+    assert.notEqual(a.addr.grantId,o.addr.grantId);
+    const before=f.settingsReads.length;
+    f.rows.pagePersonalSettings[0].version=2;
+    const outA=next(ar),outO=next(or),outB=next(br);
+    // Negative routing control: an event addressed to the MCP grant alone
+    // must not be interpreted by another independently authorized watch.
+    o.observer.change(a.addr);b.observer.change(a.addr);
+    a.observer.change(a.addr);
+    assert.equal(await outA,event(2));
+    assert.deepEqual(f.settingsReads.slice(before),[personalSettingsId(A)]);
+    // The production publisher must fan out by trusted private row identity
+    // and re-address the hint to each currently admitted watch, never reuse A.
+    o.observer.change(o.addr);assert.equal(await outO,event(2));
+    assert.deepEqual(f.settingsReads.slice(before),[personalSettingsId(A),personalSettingsId(other)]);
+    f.dead.add(A.grantId);
+    o.observer.terminal(a.addr);b.observer.terminal(a.addr);a.observer.terminal(a.addr);
+    assert.equal((await ar.read()).done,true);assert.deepEqual(f.detached,[A.grantId]);
+    assert.equal((await f.handler(req(READ))).status,404);
+    const retained=await f.handler(req(READ,"other"));assert.equal(retained.status,200);assert.equal((await retained.json()).version,2);
+    f.rows.pagePersonalSettings[0].version=3;
+    const nextO=next(or);o.observer.change(o.addr);assert.equal(await nextO,event(3));
+    f.rows.pagePersonalSettings[1].version=4;b.observer.change(b.addr);assert.equal(await outB,event(4));
+  } finally {await Promise.all([ar.cancel(),or.cancel(),br.cancel()]);}
 });

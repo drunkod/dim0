@@ -290,6 +290,12 @@
       "update": "false",
       "delete": "false"
     },
+    "pagePersonalSaveAttempts": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
     "pagePersonalSettings": {
       "read": "false",
       "insert": "false",

@@ -4,7 +4,8 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { fingerprintInput, parseCommand, type Receipt } from "../page-private-contract.ts";
+import { fingerprintInput, parseCommand, readPageSaveStaleBeforeStage, type Receipt } from "../page-private-contract.ts";
+import type { createPageAttemptWitnessSave } from "./personal-page-attempt-witness.ts";
 import type { PageBinding } from "../personal-page-jazz-storage.ts";
 import { deletionFenced } from "./account-deletion-fence.ts";
 
@@ -15,6 +16,17 @@ type Grant = Readonly<{
   expiresAtMs:number; tokenScopes:readonly string[]; binding:PageBinding;
 }>;
 type Command = ReturnType<typeof parseCommand>;
+type ClaimAuthority=Parameters<typeof createPageAttemptWitnessSave>[0];
+type VerifiedOriginalLease=Parameters<ClaimAuthority["claimOnce"]>[0];
+type NativeAttempt=Readonly<{
+  original:VerifiedOriginalLease;
+  claimInStore(authorityStoreId:string):ClaimAuthority;
+}>;
+/** Internal trusted code may throw only after the actual callback aborted
+ * BEFORE any native business or witness mutation could be staged. */
+export class PageSaveNotSubmitted extends Error {
+  constructor(){super("PAGE_SAVE_NOT_SUBMITTED");this.name="PageSaveNotSubmitted";}
+}
 type Host = Readonly<{
   resource:string;
   /** Read the committed immutable Page-grant binding under this SQLite lock.
@@ -86,7 +98,7 @@ export function createPagePersonalizationWriteFence(
      * Its one-attempt admission callback must feed only Save's Page binding check. */
     async write(
       verified:Grant,rawCommand:unknown,
-      action:(binding:PageBinding,command:Command,permit:(binding:PageBinding)=>void)=>Promise<{persisted:true;receipt:Receipt}>
+      action:(binding:PageBinding,command:Command,permit:(binding:PageBinding)=>void,attempt:NativeAttempt)=>Promise<{persisted:true;receipt:Receipt}>
     ):Promise<PageReservationOutcome>{
       if(!valid(verified)) return {kind:"denied"};
       let command:Command;
@@ -96,22 +108,63 @@ export function createPagePersonalizationWriteFence(
         binding:Object.freeze({...verified.binding})});
       const {requestId,expectedVersion}=command;
       const intent = {requestId,expectedVersion,fingerprint:createHash("sha256").update(fingerprintInput(command)).digest("hex")};
-      const id=randomUUID();
+      const id=randomUUID(), openedAtMs=Date.now();
+      const originalIdentity=JSON.stringify({tool:TOOL,...g.binding,...intent});
+      const original:VerifiedOriginalLease=Object.freeze({
+        attempt:Object.freeze({leaseId:id,grantId:g.grantId,admissionId:id,openedAtMs,
+          subjectId:g.subjectId,...g.binding,...intent}),
+        grant:Object.freeze({clientId:g.clientId,resource:g.resource,grantVersion:g.grantVersion}),
+        tokenScopes:g.tokenScopes,expiresAtMs:g.expiresAtMs,
+      });
       const admitted=serialized(db,()=>{
         if(!permitsLocked(g))return false;
         // New operation type is intentionally not recognized by the Board
         // reconciler. There is no TTL and no auto-release after worker loss.
         db.prepare(`INSERT INTO patchboard_mcp_write_lease(
           id,grant_id,admission_id,opened_at_ms,tool_name,operation_identity,verified_subject_id,verified_board_id)
-          VALUES(?,?,?,?,?,?,?,?)`).run(id,g.grantId,id,Date.now(),TOOL,
-            JSON.stringify({tool:TOOL,...g.binding,...intent}),g.subjectId,g.binding.boardId);
+          VALUES(?,?,?,?,?,?,?,?)`).run(id,g.grantId,id,openedAtMs,TOOL,originalIdentity,g.subjectId,g.binding.boardId);
         return true;
       });
       if(!admitted)return {kind:"denied"};
       let running=true, checked=false, value:Awaited<ReturnType<typeof action>>;
+      let claimedIdentity:string|undefined;
+      const exactAttempt=(candidate:VerifiedOriginalLease["attempt"])=>Object.keys(original.attempt).every(k=>
+        candidate[k as keyof typeof candidate]===original.attempt[k as keyof typeof candidate]);
+      const exactGrant=(candidate:VerifiedOriginalLease["grant"])=>candidate.clientId===original.grant.clientId &&
+        candidate.resource===original.grant.resource && candidate.grantVersion===original.grant.grantVersion;
+      const claimInStore=(authorityStoreId:string):ClaimAuthority=>{
+        if(!authorityStoreId.trim())throw Error("PAGE_SAVE_AUTHORITY_MISSING");
+        const identity=JSON.stringify({...JSON.parse(originalIdentity),nativeClaim:{
+          authorityStoreId,...original.grant,
+        }});
+        return Object.freeze({
+          authorityStoreId,
+          claimOnce(v:VerifiedOriginalLease){
+            if(!running||claimedIdentity||!exactAttempt(v.attempt)||!exactGrant(v.grant)||
+                v.expiresAtMs!==g.expiresAtMs||v.tokenScopes.length!==g.tokenScopes.length||
+                !v.tokenScopes.every(s=>g.tokenScopes.includes(s)))return null;
+            const ok=serialized(db,()=>permitsLocked(g,id) && db.prepare(`UPDATE patchboard_mcp_write_lease
+              SET operation_identity=? WHERE id=? AND grant_id=? AND admission_id=? AND tool_name=?
+              AND verified_subject_id=? AND verified_board_id=? AND opened_at_ms=? AND operation_identity=?`)
+              .run(identity,id,g.grantId,id,TOOL,g.subjectId,g.binding.boardId,openedAtMs,originalIdentity).changes===1);
+            if(!ok)return null;
+            claimedIdentity=identity;
+            return Object.freeze({attempt:original.attempt,grant:original.grant,authorityStoreId});
+          },
+          correctClaim(c:Parameters<ClaimAuthority["correctClaim"]>[0]){
+            return running && claimedIdentity===identity && c.authorityStoreId===authorityStoreId &&
+              exactAttempt(c.attempt) && exactGrant(c.grant) && serialized(db,()=>permitsLocked(g,id) &&
+                !!db.prepare(`SELECT 1 FROM patchboard_mcp_write_lease WHERE id=? AND grant_id=? AND
+                  admission_id=? AND tool_name=? AND verified_subject_id=? AND verified_board_id=? AND opened_at_ms=?
+                  AND operation_identity=?`).get(id,g.grantId,id,TOOL,g.subjectId,g.binding.boardId,openedAtMs,identity));
+          },
+        });
+      };
       const release=()=>{
         try{return db.prepare(`DELETE FROM patchboard_mcp_write_lease
-          WHERE id=? AND grant_id=? AND admission_id=? AND tool_name=?`).run(id,g.grantId,id,TOOL).changes===1;}
+          WHERE id=? AND grant_id=? AND admission_id=? AND tool_name=? AND verified_subject_id=?
+          AND verified_board_id=? AND opened_at_ms=? AND operation_identity=?`)
+          .run(id,g.grantId,id,TOOL,g.subjectId,g.binding.boardId,openedAtMs,claimedIdentity??originalIdentity).changes===1;}
         catch{return false;}
       };
       try {
@@ -119,10 +172,15 @@ export function createPagePersonalizationWriteFence(
           if (!running || !matches(g.binding,binding) ||
               !serialized(db,()=>permitsLocked(g,id))) throw Error("PAGE_SAVE_ADMISSION_LOST");
           checked=true;
-        });
+        },Object.freeze({original,claimInStore}));
       } catch(error) {
         running=false;
-        if(checked && host.isDefinitiveJazzRejection(error)===true) return {kind:"rejected",leaseReleased:release()};
+        const stale=readPageSaveStaleBeforeStage(error);
+        if(checked && claimedIdentity===undefined && stale && stale.membershipEpoch===g.binding.membershipEpoch &&
+           stale.requestId===intent.requestId && stale.expectedVersion===intent.expectedVersion)
+          return {kind:"rejected",leaseReleased:release()};
+        if(checked && ((claimedIdentity!==undefined && error instanceof PageSaveNotSubmitted) ||
+            (claimedIdentity===undefined && host.isDefinitiveJazzRejection(error)===true))) return {kind:"rejected",leaseReleased:release()};
         return {kind:"unknown"};
       }
       running=false;

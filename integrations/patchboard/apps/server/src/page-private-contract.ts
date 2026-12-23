@@ -46,6 +46,25 @@ export function snapshot(row:Row|null|undefined,scope:Identity,epoch:string):Sna
 export function fingerprintInput(c:ReturnType<typeof parseCommand>):string {
   return JSON.stringify([c.membershipEpoch,c.requestId,c.expectedVersion,c.rules.hideOptionalDescription,c.rules.meetingPlace]);
 }
+// This is an application CAS decision, not a native persistence error. Do not
+// broaden it to arbitrary failures by comparing a message or error name.
+class PageStaleVersion extends Error {
+  constructor(){super("PAGE_STALE_VERSION");}
+}
+export const isPageStaleVersion=(error:unknown):boolean=>error instanceof PageStaleVersion;
+type PageSaveStaleBeforeStage = Readonly<{ membershipEpoch:string; requestId:string; expectedVersion:number }>;
+const staleBeforeStage=new WeakMap<PageStaleVersion,PageSaveStaleBeforeStage>();
+// Only the Page storage adapter calls this after correlating the transaction
+// abort with the exact error thrown by its own pre-stage CAS decision.
+export function recordPageSaveStaleBeforeStage(error:unknown, command:PageSaveStaleBeforeStage):void {
+  if(error instanceof PageStaleVersion && !staleBeforeStage.has(error)){
+    const {membershipEpoch,requestId,expectedVersion}=command;
+    staleBeforeStage.set(error,Object.freeze({membershipEpoch,requestId,expectedVersion}));
+  }
+}
+export function readPageSaveStaleBeforeStage(error:unknown):PageSaveStaleBeforeStage|undefined {
+  return error instanceof PageStaleVersion ? staleBeforeStage.get(error) : undefined;
+}
 export function decide(before:Snapshot,c:ReturnType<typeof parseCommand>,scope:Identity,digest:string,prior?:ReceiptRow|null) {
   if(c.membershipEpoch!==before.membershipEpoch)throw Error("PAGE_MEMBERSHIP_CHANGED");
   if(prior){
@@ -55,7 +74,7 @@ export function decide(before:Snapshot,c:ReturnType<typeof parseCommand>,scope:I
     const {membershipEpoch,requestId,version,changed}=prior;
     return {snapshot:before,receipt:{membershipEpoch,requestId,version,changed},replay:true};
   }
-  if(before.version!==c.expectedVersion)throw Error("PAGE_STALE_VERSION");
+  if(before.version!==c.expectedVersion)throw new PageStaleVersion();
   const changed=before.rules.hideOptionalDescription!==c.rules.hideOptionalDescription ||
     before.rules.meetingPlace!==c.rules.meetingPlace;
   if(changed && before.version>=2147483647)throw Error("PAGE_VERSION_EXHAUSTED");
