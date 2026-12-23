@@ -2,7 +2,6 @@ import assert from "node:assert/strict"
 import { createViewReadPort } from "../view-data/fields.ts"
 import type { JazzCanvasRecord } from "../jazz/jazz-canvas-api"
 import { projectSchedule } from "./schedule.ts"
-import { applySchedulePersonalPresentation } from "./personal-view-layout.ts"
 import { readScheduleSupplement } from "../view-data/schedule-supplement-field.ts"
 import { scheduleFieldPatch, scheduleSupplementChange } from "./schedule-supplement.ts"
 
@@ -24,10 +23,13 @@ export function checkScheduleSupplement(test: (name: string, fn: () => void) => 
     const shared = { template: "schedule", blocks: projectSchedule(config, data)! }
     assert.deepEqual(shared.blocks[0].fields, [{ name: "title", value: "ride" }, { name: "text", value: "Сбор у южных ворот." },
       { name: "optionalDescription", value: "Фото будут позже" }])
-    const context = { surface: "native-page", rootId: null, visibility: "private" } as const
-    const personal = applySchedulePersonalPresentation(shared, context, { hideOptionalDescriptions: true })!
-    assert.deepEqual(personal.blocks[0], { ...shared.blocks[0], fields: shared.blocks[0].fields.slice(0, 2) })
-    assert.equal(applySchedulePersonalPresentation(shared, { ...context, surface: "applet" }, { hideOptionalDescriptions: true }), shared)
+    // The bridge is intentionally owned by the independent client slice. This
+    // test verifies that repeated shared projections stay independent and keep
+    // the optional field; it does not pretend to exercise native preferences.
+    const applet = projectSchedule(config, createViewReadPort(source, undefined, true))!
+    assert.deepEqual(applet, shared.blocks)
+    assert.notEqual(applet, shared.blocks)
+    assert.notEqual(applet[0].fields, shared.blocks[0].fields)
     assert.equal(shared.blocks[0].entityId, "ride")
     assert.equal(shared.blocks[0].version, 7)
     assert.deepEqual(source, before)

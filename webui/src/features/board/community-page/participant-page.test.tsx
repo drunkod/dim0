@@ -122,3 +122,19 @@ it("keeps position-based numbering on numbered blocks without an official rank",
   expect(screen.getByLabelText("Number 2").textContent).toBe("2")
   expect(screen.getByRole("heading", { name: "1" })).toBeTruthy()
 })
+
+// The independent client bridge will test the personal transform on top of this
+// shared projection. Both current presentation surfaces must preserve the slot.
+it("renders the same optional schedule field on shared native Page and Applet", () => {
+  const block = { blockId: "ride", entityId: "same-ride", version: 7,
+    fields: [{ name: "title" as const, value: "Ride" },
+      { name: "text" as const, value: "Meet at south gate" },
+      { name: "optionalDescription" as const, value: "Photos later" }] }
+  const model = { template: "schedule", blocks: [block] }
+  render(<><ParticipantPage model={model} density="full" />
+    <ParticipantPage model={model} density="preview" previewAppletId="applet" /></>)
+  expect(screen.getAllByText("Photos later")).toHaveLength(2)
+  expect(screen.getAllByText("Meet at south gate")).toHaveLength(2)
+  expect(screen.getAllByRole("listitem").map(item => item.getAttribute("data-entity-id")))
+    .toEqual(["same-ride", "same-ride"])
+})
