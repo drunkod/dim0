@@ -7,7 +7,7 @@ import { readConfirmedBoardProjection, type ConfirmedBoardProjection } from "../
 import { parseQueueRank } from "./queue-rank"
 import { distinctChoiceLabels } from "./choice-labels"
 import { prepareRankPatch, rankMarkdownLimit, readQueueSource, type RankEditBase } from "./queue-rank-source"
-import { awaitsRankProjection, blocksRankWrite, canRetryRankAttempt, matchesRankReceipt, sameRankScope, useQueueRankAttemptOwner, type QueueRankAttemptOwner, type QueueRankAttempt } from "./queue-rank-save"
+import { awaitsRankProjection, blocksRankWrite, canRetryRankAttempt, matchesRankReceipt, rankAcknowledgement, sameRankScope, useQueueRankAttemptOwner, type QueueRankAttemptOwner, type QueueRankAttempt } from "./queue-rank-save"
 
 type Props = { snapshot: ConfirmedBoardProjection; store: CanvasStore; canConfigure: boolean; owner?: QueueRankAttemptOwner }
 type Draft = { base: RankEditBase; selected: { id: string; version: number } | null; input: string }
@@ -58,7 +58,11 @@ export function QueueRankSection({ snapshot, store, canConfigure, owner }: Props
     } catch (reason) {
       const conflict = reason instanceof JazzCanvasApiError && reason.status === 409 && reason.code === "Canvas version conflict"
       if (conflict && !retry) {
-        if (saveOwner.change(pending, prior)) setNotice("rejected")
+        // This command was sent and received a documented pre-write rejection.
+        // Retain its own outcome on the scope owner, not the earlier receipt as
+        // if that receipt proved this command saved. Keep the prior projection fence.
+        if (saveOwner.change(pending, { ...pending, kind: "rejected",
+          priorAcknowledged: rankAcknowledgement(prior) })) setNotice("rejected")
       } else {
         // A conflict during a repeat does not prove that the original failed.
         saveOwner.change(pending, { ...pending, kind: conflict ? "blocked" : "unknown" })
@@ -102,13 +106,24 @@ export function QueueRankSection({ snapshot, store, canConfigure, owner }: Props
   </div> : null
   // A verified receipt belongs to the Sheet's scope-owned attempt, even if
   // the editor closed during retry. The Board projection is a separate signal.
-  const acknowledged = localAttempt?.kind === "acknowledged" ? localAttempt : null
+  const acknowledged = rankAcknowledgement(localAttempt)
+  const waitingForProjection = awaitsRankProjection(acknowledged, snapshot)
+  const rejected = localAttempt?.kind === "rejected" ? t("Rank {{rank}} for {{performer}} was sent, but the server rejected it.",
+    { rank: localAttempt.input, performer: localAttempt.label }) : null
   const acknowledgement = acknowledged ? <p role="status">
-    {t(acknowledged.originalRetry
-      ? draft ? "The original rank save was confirmed. Your current input was not submitted." : "The original rank save was confirmed."
-      : draft ? "The previous rank save was confirmed. Your current input was not submitted." : "Order saved.")}
-    {awaitsRankProjection(acknowledged, snapshot) && <> {t("Waiting for the current Board.")}</>}
+    {t(acknowledged.originalRetry ? "The original rank save was confirmed."
+      : draft || rejected ? "The previous rank save was confirmed." : "Order saved.")}
+    {waitingForProjection && <> {t("Waiting for the current Board.")}</>}
   </p> : null
+  // A retired queue must not retain an edit control or its empty-frame hint
+  // merely because an earlier command has a receipt. Preserve unresolved
+  // outcomes, including a confirmed write still waiting for projection.
+  if (!source && !draft) return sending || unknown || waitingForProjection ? <div className="min-w-0 max-w-full">
+    {acknowledgement}
+    {rejected && <p role="alert">{rejected}</p>}
+    {sending && <p role="status">{t("Saving…")}</p>}
+    {recovery}
+  </div> : null
   if (!draft) return <div className="min-w-0 max-w-full">
     <button type="button" className="rounded border px-2 py-1 text-sm" disabled={!choices.length || sending}
       aria-describedby={!choices.length ? hint : undefined}
@@ -116,6 +131,7 @@ export function QueueRankSection({ snapshot, store, canConfigure, owner }: Props
       {t("Edit performance order")}</button>
     {!choices.length && <p id={hint} role="status">{t("No performers in this frame.")}</p>}
     {acknowledgement}
+    {rejected && <p role="alert">{rejected}</p>}
     {sending && <p role="status">{t("Saving…")}</p>}
     {recovery}
   </div>
@@ -157,7 +173,7 @@ export function QueueRankSection({ snapshot, store, canConfigure, owner }: Props
         disabled={needsFreshRead || !draft.selected || selectionChanged || configChanged || parseQueueRank(draft.input) === null}>{t("Save rank")}</button>
         <button type="button" onClick={() => { setDraft(null); setNotice(null) }}>{t("Cancel")}</button></div>
     </fieldset>
-    {alert && <p role="alert">{alert}</p>}
+    {(alert || rejected) && <p role="alert">{alert}{alert && rejected && " "}{rejected}</p>}
     {acknowledgement}
     {recovery}
   </form>

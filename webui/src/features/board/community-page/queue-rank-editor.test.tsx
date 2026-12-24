@@ -351,6 +351,212 @@ describe("queue rank authoring", () => {
     expect(mocked.patch).toHaveBeenCalledTimes(2)
   })
 
+  function StatusHost({ current }: { current: ConfirmedBoardProjection }) {
+    const owner = useQueueRankAttemptOwner()
+    const [visible, setVisible] = useState(true)
+    return <><button onClick={() => setVisible(!visible)}>Toggle host</button>
+      {visible && <QueueRankSection store={store} snapshot={current} canConfigure owner={owner} />}</>
+  }
+  it.each([
+    ["en", false], ["en", true], ["ru", false], ["ru", true],
+  ] as const)("distinguishes rejection of B from A's prior receipt across reopen (%s, close while pending=%s)", async (language, closeWhilePending) => {
+    applyAccountLocale(language, 1, localeSessionEpoch())
+    const t = (copy: string, values?: Record<string, string>) => translateCopy(language, copy, values)
+    const bob = row(another, "text", 0, "Bob", "Порядок: 3\nB", 9)
+    const initial = snapshot(performer, bob)
+    mocked.current.mockReturnValue(initial)
+    const view = render(<StatusHost current={initial} />)
+    const edit = (target: string, input: string) => {
+      fireEvent.click(button(t("Edit performance order")))
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: target } })
+      fireEvent.change(screen.getByRole("spinbutton"), { target: { value: input } })
+      fireEvent.click(button(t("Save rank")))
+    }
+    edit(id, "12")
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain(t("Order saved.")))
+    const original = mocked.patch.mock.calls[0]
+    const observed = snapshot(row(id, "rectangle", 0, "Anna", original[4].content_markdown, 8), bob)
+    mocked.current.mockReturnValue(observed)
+    view.rerender(<StatusHost current={observed} />)
+    let reject!: (reason: unknown) => void
+    mocked.patch.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail }))
+    edit(another, "4")
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(2))
+    expect(mocked.patch.mock.calls[1][1]).toBe(another)
+    expect(mocked.patch.mock.calls[1][3]).not.toBe(original[3])
+    if (closeWhilePending) fireEvent.click(button("Toggle host"))
+    reject(new JazzCanvasApiError(409, "patch", "Canvas version conflict"))
+    if (closeWhilePending) fireEvent.click(button("Toggle host"))
+    const sentRejected = t("Rank {{rank}} for {{performer}} was sent, but the server rejected it.", { rank: "4", performer: "Bob" })
+    const verify = async () => {
+      await waitFor(() => expect(screen.getByRole("alert").textContent).toContain(sentRejected))
+      expect(screen.getByRole("status").textContent).toContain(t("The previous rank save was confirmed."))
+      expect(screen.queryByText(t("The previous rank save was confirmed. Your current input was not submitted."), { exact: false })).toBeNull()
+      expect(screen.queryByText(t("Order saved."), { exact: false })).toBeNull()
+      expect(screen.queryByRole("button", { name: t("Retry original rank save") })).toBeNull()
+      expect(mocked.patch).toHaveBeenCalledTimes(2)
+    }
+    await verify()
+    if (!closeWhilePending) {
+      expect(screen.getByRole<HTMLInputElement>("spinbutton").value).toBe("4")
+      expect(button(t("Save rank")).disabled).toBe(true)
+      fireEvent.submit(screen.getByRole("form"))
+      fireEvent.click(button("Toggle host")); fireEvent.click(button("Toggle host"))
+      await verify()
+    }
+  })
+  it.each(["en", "ru"] as const)("separates locally unsent oversized B from A's prior receipt (%s)", async language => {
+    applyAccountLocale(language, 1, localeSessionEpoch())
+    const t = (copy: string) => translateCopy(language, copy)
+    const bob = row(another, "text", 0, "Bob", "X".repeat(15990), 9)
+    const initial = snapshot(performer, bob)
+    mocked.current.mockReturnValue(initial)
+    show(initial)
+    const uuid = vi.spyOn(crypto, "randomUUID")
+    try {
+      fireEvent.click(button(t("Edit performance order")))
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: id } })
+      fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "12" } })
+      fireEvent.click(button(t("Save rank")))
+      await waitFor(() => expect(screen.getByRole("status").textContent).toContain(t("Order saved.")))
+      fireEvent.click(button(t("Edit performance order")))
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: another } })
+      fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "1" } })
+      const before = uuid.mock.calls.length
+      fireEvent.click(button(t("Save rank")))
+      expect(screen.getByRole("alert").textContent).toContain(t("The note is too long to save this rank (limit: 16000). No rank change was sent. Choose another performer or a shorter number."))
+      expect(screen.getByRole("status").textContent).toContain(t("The previous rank save was confirmed."))
+      expect(screen.getByRole("status").textContent).not.toContain(t("The previous rank save was confirmed. Your current input was not submitted."))
+      expect(uuid.mock.calls.length).toBe(before)
+      expect(mocked.patch).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole<HTMLInputElement>("spinbutton").value).toBe("1")
+    } finally { uuid.mockRestore() }
+  })
+  it.each(["en", "ru"] as const)("removes resolved Queue controls on a nonqueue template, but retains unknown recovery (%s)", async language => {
+    applyAccountLocale(language, 1, localeSessionEpoch())
+    const t = (copy: string) => translateCopy(language, copy)
+    const view = render(<StatusHost current={base} />)
+    const edit = () => {
+      fireEvent.click(button(t("Edit performance order")))
+      fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "12" } })
+      fireEvent.click(button(t("Save rank")))
+    }
+    const withoutQueue = (s: ConfirmedBoardProjection): ConfirmedBoardProjection => ({
+      ...s, records: s.records.map(r => r.id === cfg.id ? { ...r, version: 2,
+        payload: { ...r.payload, content: { markdown: JSON.stringify({ template: "catalog", frameId }) } } } : r),
+    })
+    edit()
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain(t("Order saved.")))
+    const observed = snapshot(row(id, "rectangle", 0, "Anna", mocked.patch.mock.calls[0][4].content_markdown, 8), excluded)
+    mocked.current.mockReturnValue(observed)
+    view.rerender(<StatusHost current={observed} />)
+    const nonqueue = withoutQueue(observed)
+    mocked.current.mockReturnValue(nonqueue)
+    view.rerender(<StatusHost current={nonqueue} />)
+    const noControls = () => {
+      expect(screen.queryByRole("button", { name: t("Edit performance order") })).toBeNull()
+      expect(screen.queryByText(t("No performers in this frame."))).toBeNull()
+    }
+    noControls()
+    fireEvent.click(button("Toggle host")); fireEvent.click(button("Toggle host"))
+    noControls()
+    expect(screen.queryByRole("status")).toBeNull()
+    // Start again from a genuine queue and lose the next acknowledgement.
+    mocked.current.mockReturnValue(observed)
+    view.rerender(<StatusHost current={observed} />)
+    mocked.patch.mockRejectedValueOnce(new TypeError("lost response"))
+    edit()
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain(t("Could not confirm the save. The original rank change is kept. Check the current rank on the Board before saving again.")))
+    fireEvent.click(button(t("Cancel")))
+    mocked.current.mockReturnValue(nonqueue)
+    view.rerender(<StatusHost current={nonqueue} />)
+    noControls()
+    expect(screen.getByRole("alert").textContent).toContain(t("Could not confirm the save. The original rank change is kept. Check the current rank on the Board before saving again."))
+    fireEvent.click(button("Toggle host")); fireEvent.click(button("Toggle host"))
+    noControls()
+    expect(screen.getByRole("alert")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: t("Retry original rank save") })).toBeNull()
+    expect(mocked.patch).toHaveBeenCalledTimes(2)
+  })
+
+  it("preserves A's still-pending projection fence when a fresh command for B is definitively rejected", async () => {
+    const bob = row(another, "text", 0, "Bob", "Порядок: 3\nB", 9)
+    const current = snapshot(performer, bob)
+    mocked.current.mockReturnValue(current)
+    const view = render(<StatusHost current={current} />)
+    const pick = (target: string, value: string) => {
+      open()
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: target } })
+      change(value)
+    }
+    pick(id, "12"); save()
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Waiting for the current Board."))
+    mocked.patch.mockRejectedValueOnce(new JazzCanvasApiError(409, "patch", "Canvas version conflict"))
+    pick(another, "4"); save()
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Rank 4 for Bob was sent"))
+    expect(screen.getByRole("status").textContent).toContain("Waiting for the current Board.")
+    fireEvent.click(button("Toggle host")); fireEvent.click(button("Toggle host"))
+    pick(id, "13")
+    expect(button("Save rank").disabled).toBe(true)
+    fireEvent.submit(screen.getByRole("form"))
+    expect(mocked.patch).toHaveBeenCalledTimes(2)
+    const observed = snapshot(row(id, "rectangle", 0, "Anna", mocked.patch.mock.calls[0][4].content_markdown, 8), bob)
+    mocked.current.mockReturnValue(observed)
+    view.rerender(<StatusHost current={observed} />)
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: id } })
+    change("13")
+    expect(button("Save rank").disabled).toBe(false)
+    expect(screen.getByRole("status").textContent).not.toContain("Waiting for the current Board.")
+    expect(mocked.patch).toHaveBeenCalledTimes(2)
+  })
+  it("keeps pending, unknown and blocked recovery without fake queue controls when the queue is removed", async () => {
+    const view = render(<StatusHost current={base} />)
+    let reject!: (reason: unknown) => void
+    mocked.patch.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail }))
+    open(); change("12"); save()
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(1))
+    fireEvent.click(button("Toggle host"))
+    const noQueue = { ...base, records: [performer] }
+    mocked.current.mockReturnValue(noQueue)
+    view.rerender(<StatusHost current={noQueue} />)
+    fireEvent.click(button("Toggle host"))
+    const noControls = () => {
+      expect(screen.queryByRole("button", { name: "Edit performance order" })).toBeNull()
+      expect(screen.queryByText("No performers in this frame.")).toBeNull()
+    }
+    noControls()
+    expect(screen.getByRole("status").textContent).toBe("Saving…")
+    reject(new TypeError("lost response"))
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Original rank: 12"))
+    noControls()
+    mocked.current.mockReturnValue(base)
+    view.rerender(<StatusHost current={base} />)
+    mocked.patch.mockRejectedValueOnce(new JazzCanvasApiError(409, "patch", "Canvas version conflict"))
+    fireEvent.click(button("Retry original rank save"))
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Original rank: 12"))
+    expect(screen.queryByRole("button", { name: "Retry original rank save" })).toBeNull()
+    expect(mocked.patch.mock.calls[1]).toEqual(mocked.patch.mock.calls[0])
+    mocked.current.mockReturnValue(noQueue)
+    view.rerender(<StatusHost current={noQueue} />)
+    noControls()
+    expect(screen.getByRole("alert").textContent).toContain("Original rank: 12")
+    expect(mocked.patch).toHaveBeenCalledTimes(2)
+  })
+  it("keeps a filled stale draft actionable for recovery when the queue has gone", () => {
+    const view = show(); open(); change("12")
+    const noQueue = { ...base, records: [performer] }
+    mocked.current.mockReturnValue(noQueue)
+    view.rerender(<QueueRankSection store={store} snapshot={noQueue} canConfigure />)
+    expect(screen.getByRole("alert").textContent).toContain("Cancel and reopen")
+    expect(rank().value).toBe("12")
+    expect(button("Save rank").disabled).toBe(true)
+    fireEvent.submit(screen.getByRole("form"))
+    expect(mocked.patch).not.toHaveBeenCalled()
+    fireEvent.click(button("Cancel"))
+    expect(screen.queryByRole("form")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Edit performance order" })).toBeNull()
+  })
+
   it("waits for the saved canonical row separately from its receipt, including an equal-version body mismatch", async () => {
     const view = show(); open(); change("12"); save()
     await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Waiting for the current Board."))

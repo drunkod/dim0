@@ -8,10 +8,16 @@ type RankRequest = Readonly<RankScope & {
   base: RankEditBase; id: string; version: number; requestId: string
   originalMarkdown: string; patch: Readonly<{ content_markdown: string }>; input: string; label: string
 }>
-export type QueueRankAttempt = Readonly<RankRequest & (
+type RankAcknowledgement = Readonly<RankRequest & { kind: "acknowledged"; originalRetry: boolean }>
+export type QueueRankAttempt = RankAcknowledgement | Readonly<RankRequest & (
   { kind: "pending" | "unknown" | "blocked" } |
-  { kind: "acknowledged"; originalRetry: boolean }
+  { kind: "rejected"; priorAcknowledged: RankAcknowledgement | null }
 )>
+
+/** The previous verified write is history, not proof about a later rejected command. */
+export function rankAcknowledgement(attempt: QueueRankAttempt | null): RankAcknowledgement | null {
+  return attempt?.kind === "acknowledged" ? attempt : attempt?.kind === "rejected" ? attempt.priorAcknowledged : null
+}
 
 /** Scope-owned in-memory hold, independent of the selected performer and open form.
  * The owning AuthoringSheet already keys its lifetime to account/Board/layer.
@@ -40,6 +46,7 @@ export function sameRankScope(attempt: RankScope, snapshot: RankScope | null): b
 export function blocksRankWrite(attempt: QueueRankAttempt | null, current: ConfirmedBoardProjection | null, id?: string): boolean {
   if (!attempt) return false
   if (!sameRankScope(attempt, current)) return true
+  if (attempt.kind === "rejected") return blocksRankWrite(attempt.priorAcknowledged, current, id)
   if (attempt.kind !== "acknowledged") return true
   if (id !== attempt.id) return false
   return awaitsRankProjection(attempt, current)

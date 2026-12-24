@@ -844,6 +844,8 @@
   "Order saved. Waiting for the current Board.": "Порядок сохранён. Ожидание обновления доски.",
   "The original rank save was confirmed.": "Исходное сохранение номера подтверждено.",
   "The previous rank save was confirmed. Your current input was not submitted.": "Предыдущее сохранение номера подтверждено. Текущее значение не отправлено.",
+  "The previous rank save was confirmed.": "Предыдущее сохранение номера подтверждено.",
+  "Rank {{rank}} for {{performer}} was sent, but the server rejected it.": "Номер {{rank}} для «{{performer}}» отправлен, но сервер отклонил изменение.",
   "Waiting for the current Board.": "Ожидание обновления доски.",
   "The note is too long to save this rank (limit: 16000). No rank change was sent. Choose another performer or a shorter number.": "Заметка слишком длинная для сохранения этого номера (предел длины: 16 000). Изменение номера не отправлено. Выберите другого исполнителя или более короткий номер.",
   "The queue changed. Cancel and reopen from the current Board before entering a new rank.": "Очередь изменилась. Отмените ввод и снова откройте редактор на текущей доске перед внесением нового номера.",
