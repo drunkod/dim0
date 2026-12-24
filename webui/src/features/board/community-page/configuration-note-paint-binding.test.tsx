@@ -85,7 +85,7 @@ describe("one local ordinary Board presentation owner (actual installed core API
     expect(bindings).toHaveLength(0)
     act(() => projection.publish())
     expect(latest().store).toBe(f.store)
-    expect(latest().resolve(f.configNode)).toBe("Page settings\nCommunity program")
+    expect(latest().resolve(f.configNode)).toBe("Page")
     expect(latest().resolve(f.sourceNode)).toBeUndefined()
     expect(JSON.stringify(f.store.getNode(f.configNode.id))).toBe(canonical)
     expect(JSON.stringify(serializeSelection(f.store))).toBe(copied)
@@ -106,14 +106,14 @@ describe("one local ordinary Board presentation owner (actual installed core API
     act(() => applyAccountLocale("ru", 1, localeSessionEpoch()))
     expect(first.released).toBe(true)
     const ru = latest()
-    expect(ru.resolve(f.configNode)).toBe("Настройка страницы\nПрограмма сообщества")
+    expect(ru.resolve(f.configNode)).toBe("Страница")
     const updated = { ...f.config, version: 4 }
     act(() => owner.publish([f.record(updated), f.record(f.source)]))
     expect(ru.released).toBe(true)
     const current = latest()
     expect(ru.resolve(f.configNode)).toBeUndefined()
     expect(current.resolve(f.configNode)).toBeUndefined()
-    expect(current.resolve(noteToNode(updated))).toContain("Программа")
+    expect(current.resolve(noteToNode(updated))).toBe("Страница")
     // Local unsaved body, even on the same captured version, stays visible.
     expect(current.resolve({ ...noteToNode(updated), content: "local unsaved body" })).toBeUndefined()
     act(() => {
@@ -138,7 +138,7 @@ describe("one local ordinary Board presentation owner (actual installed core API
       })
       act(() => useBoardAppStore.setState({ boardId, rootId: null, boardRole: "member",
         canEdit: true, boardVisibility: "private", viewMode: "board", presentationMode: false }))
-      expect(latest().resolve(f.configNode)).toBe("Page settings\nCommunity program")
+      expect(latest().resolve(f.configNode)).toBe("Page")
     }
     const beforeAccount = latest()
     const replacement = f.bind("account-B")

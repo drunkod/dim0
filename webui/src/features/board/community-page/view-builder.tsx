@@ -1,14 +1,14 @@
-import { useCopy } from "@/i18n"
+import { translateCopy, useCopy } from "@/i18n"
 import { isScheduleTimeZone } from "./schedule"
 import { CommunityTemplateTransfer as TemplateTransfer } from "./template-transfer"
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react"
+import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { parseBlocks } from "./view-registry"
+import { configurationChoiceLabels, type ConfigurationChoice } from "./choice-labels"
 
 type Field = "title" | "text"
 type Block = { blockId: string; entityId: string; fields: Field[] }
 type Template = "cards" | "performance-queue" | "catalog" | "schedule" | "chronicle"
 const initialTemplate = (value: unknown): Template => value === "performance-queue" || value === "catalog" || value === "schedule" || value === "chronicle" ? value : "cards"
-type Choice = { id: string; title: string; kind: "note" | "frame" }
 
 /** In-memory editor state may be incomplete; it is not a persisted Page configuration. */
 export type CommunityViewDraft = Readonly<{
@@ -21,7 +21,7 @@ export type CommunityViewDraft = Readonly<{
 type Props = {
   initialConfig: unknown
   initialDraft?: CommunityViewDraft | null
-  choices: readonly Choice[]
+  choices: readonly ConfigurationChoice[]
   onSave: (config: unknown) => Promise<void>
   onClose: () => void
   onDraftChange?: (draft: CommunityViewDraft, modified: boolean) => void
@@ -32,7 +32,8 @@ type Props = {
 const LIMIT = 12
 
 export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onSave, onClose, onDraftChange, saveBlocked = false, onCheckSave, onRetryOriginalSave }: Props) {
-  const { t } = useCopy()
+  const { t, language } = useCopy()
+  const labels = useMemo(() => configurationChoiceLabels(choices, (copy, values) => translateCopy(language, copy, values)), [choices, language])
   const draftHint = useId()
   const config = initialConfig && typeof initialConfig === "object" && !Array.isArray(initialConfig)
     ? initialConfig as Record<string, unknown> : null
@@ -180,7 +181,7 @@ export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onS
               onChange={event => update(index, { entityId: event.target.value })}>
               <option value="">{t("Choose a note")}</option>
               {block.entityId && missing(block.entityId) && <option value={block.entityId}>{t("Note unavailable")}</option>}
-              {notes.map(note => <option key={note.id} value={note.id}>{note.title || t("Untitled")}</option>)}
+              {notes.map(note => <option key={note.id} value={note.id}>{labels.get(note.id)}</option>)}
             </select>
           </label>
           <div className="flex flex-wrap gap-2">
@@ -205,7 +206,7 @@ export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onS
             onChange={event => setFrameId(event.target.value)}>
             <option value="">{t("Choose a frame")}</option>
             {frameId && !frames.some(item => item.id === frameId) && <option value={frameId}>{t("Frame unavailable")}</option>}
-            {frames.map(frame => <option key={frame.id} value={frame.id}>{frame.title || t("Untitled")}</option>)}
+            {frames.map(frame => <option key={frame.id} value={frame.id}>{labels.get(frame.id)}</option>)}
           </select>
         </label>
         {(template === "schedule" || template === "chronicle") && <label className="block">{t("Time zone")}

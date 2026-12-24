@@ -11,7 +11,10 @@ const mocks = vi.hoisted(() => {
   return { snapshot, state, authoring, eventEditor: null as ReturnType<typeof import("./authoring").readEventEditor>, write: vi.fn(), load: vi.fn(), reconcile: vi.fn(), create: vi.fn(), patch: vi.fn() }
 })
 vi.mock("@canvas-harness/react", () => ({ useCanvasStore: () => ({}) }))
-vi.mock("@/i18n", () => ({ useCopy: () => ({ t: (s: string) => s }) }))
+vi.mock("@/i18n", async importOriginal => ({
+  ...await importOriginal<typeof import("@/i18n")>(),
+  useCopy: () => ({ t: (s: string) => s, language: "en" }),
+}))
 vi.mock("@/components/ui/sheet", async () => {
   const React = await import("react")
   const Context = React.createContext<() => void>(() => {})
@@ -125,6 +128,173 @@ function existingV8() {
   }
 }
 
+function openRideEditor() {
+  const original = mocks.snapshot
+  const originalState = mocks.state
+  const originalAuthoring = { current: mocks.authoring.current, value: mocks.authoring.value }
+  const originalEditor = mocks.eventEditor
+  const prior = { template: "schedule", frameId: "frame", timeZone: "Asia/Yekaterinburg" }
+  const ride = { id: "ride", title: "Ride", version: 3, markdown: "Начало: 2027-01-15T10:00:00+05:00\n\nOld note" }
+  const other = { ...ride, id: "other", title: "Another ride" }
+  const publish = (role: "owner" | "member" | "viewer" = "owner", event = ride, configVersion = 8) => {
+    mocks.snapshot = { ...mocks.snapshot, nativeRole: role } as typeof mocks.snapshot
+    mocks.authoring.current = configRecord(existingNoteId, configVersion, prior)
+    mocks.authoring.value = prior
+    mocks.eventEditor = { template: "schedule", timeZone: prior.timeZone, choices: [event, other] }
+  }
+  publish()
+  const view = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+  click("Page settings"); click("Edit event")
+  fireEvent.change(screen.getByLabelText("Event"), { target: { value: ride.id } })
+  const time = () => screen.getByLabelText<HTMLInputElement>("Scheduled start")
+  fireEvent.change(time(), { target: { value: "2027-01-15T10:30" } })
+  const saveEventButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Save event" })
+  return { view, publish, ride, other, time, saveEventButton, redraw: () => view.rerender(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />), restore: () => {
+    mocks.snapshot = original; mocks.state = originalState; Object.assign(mocks.authoring, originalAuthoring); mocks.eventEditor = originalEditor
+  } }
+}
+
+describe("Ordinary event write outcome", () => {
+  it("rejects a confirmed Viewer before dispatch even while the mounted chrome still says owner", async () => {
+    const f = openRideEditor()
+    try {
+      f.publish("viewer") // canonical producer publishes before the stale chrome updates/render
+      click("Save event")
+      await waitFor(() => expect(mocks.patch).not.toHaveBeenCalled())
+      expect(await screen.findByText("Event editing access or the active board changed.")).toBeTruthy()
+      expect(f.time().value).toContain("10:30")
+    } finally { f.restore() }
+  })
+  it("does not offer a fresh Save or drop the attempted time after transport loss, reselection, event close and sheet close", async () => {
+    mocks.patch.mockRejectedValue(new TypeError("Failed to fetch"))
+    const f = openRideEditor()
+    try {
+      click("Save event")
+      await waitFor(() => expect(screen.getByText(/original event save is unconfirmed/i)).toBeTruthy())
+      expect(f.time().value).toContain("10:30")
+      expect(f.saveEventButton().disabled).toBe(true)
+      fireEvent.submit(screen.getByRole("form", { name: "Event editor" }))
+      fireEvent.change(screen.getByLabelText("Event"), { target: { value: f.other.id } })
+      expect(f.time().value).toContain("10:30")
+      click("Cancel"); click("Edit event")
+      expect(f.time().value).toContain("10:30")
+      expect(f.saveEventButton().disabled).toBe(true)
+      click("Page settings"); click("Page settings"); click("Edit event")
+      expect(f.time().value).toContain("10:30")
+      expect(f.saveEventButton().disabled).toBe(true)
+      fireEvent.submit(screen.getByRole("form", { name: "Event editor" }))
+      expect(mocks.patch).toHaveBeenCalledTimes(1)
+    } finally { f.restore() }
+  })
+  it("retries only the exact command and waits for the confirmed projection after a verified receipt", async () => {
+    mocks.patch.mockRejectedValueOnce(new TypeError("Lost acknowledgement"))
+      .mockImplementationOnce(async (...args) => exactReceipt(args, true))
+    const f = openRideEditor()
+    try {
+      click("Save event")
+      const retry = await screen.findByRole("button", { name: "Retry original event save" })
+      const original = mocks.patch.mock.calls[0]
+      fireEvent.click(retry)
+      await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(2))
+      expect(mocks.patch.mock.calls[1]).toEqual(original)
+      expect(await screen.findByText(/waiting for the saved event on the board/i)).toBeTruthy()
+      expect(f.saveEventButton().disabled).toBe(true)
+      const body = original[4].content_markdown as string
+      f.publish("owner", { ...f.ride, version: 4, markdown: body }); f.redraw()
+      expect(await screen.findByText(/original event save was confirmed/i)).toBeTruthy()
+      expect(f.saveEventButton().disabled).toBe(true) // old form still needs explicit reselect
+      fireEvent.change(screen.getByLabelText("Event"), { target: { value: f.ride.id } })
+      expect(f.saveEventButton().disabled).toBe(false)
+    } finally { f.restore() }
+  })
+  it("does not confuse a receipt mismatch or later unrelated Board version with a proven event save", async () => {
+    mocks.patch.mockImplementationOnce(async (...args) => ({ ...exactReceipt(args), receiptId: "foreign-receipt" }))
+    const f = openRideEditor()
+    try {
+      click("Save event")
+      await screen.findByRole("button", { name: "Retry original event save" })
+      f.publish("owner", { ...f.ride, version: 4 }); f.redraw()
+      expect(f.saveEventButton().disabled).toBe(true)
+      expect(screen.getByText(/original event save is unconfirmed/i)).toBeTruthy()
+      mocks.patch.mockRejectedValueOnce(new JazzCanvasApiError(409,"patch","Canvas version conflict"))
+      fireEvent.click(screen.getByRole("button", { name: "Retry original event save" }))
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Retry original event save" })).toBeNull())
+      expect(screen.getByText(/save not confirmed/i)).toBeTruthy()
+      expect(f.saveEventButton().disabled).toBe(true)
+      expect(mocks.patch).toHaveBeenCalledTimes(2)
+    } finally { f.restore() }
+  })
+  it("keeps the captured time-zone and draft when the configuration is replaced and never dispatches a stale retry", async () => {
+    mocks.patch.mockRejectedValueOnce(new TypeError("Lost acknowledgement"))
+    const f = openRideEditor()
+    try {
+      click("Save event")
+      const retry = await screen.findByRole("button", { name: "Retry original event save" })
+      f.publish("owner", f.ride, 9)
+      fireEvent.click(retry) // live pre-dispatch check; rendered old control
+      expect(mocks.patch).toHaveBeenCalledTimes(1)
+      mocks.eventEditor = { template: "chronicle", timeZone: "UTC", choices: [] }
+      f.redraw()
+      expect(screen.queryByRole("button", {name: "Retry original event save"})).toBeNull()
+      click("Cancel"); click("Edit event")
+      // The mocked copy function returns keys, not localized parameters. The
+      // retained time's wall-clock value and Schedule fields prove the old zone/template.
+      expect(screen.queryByLabelText("Phase")).toBeNull()
+      expect(f.time().value).toContain("10:30")
+      expect(f.time().readOnly).toBe(true)
+      expect(f.saveEventButton().disabled).toBe(true)
+      expect(mocks.patch).toHaveBeenCalledTimes(1)
+    } finally { f.restore() }
+  })
+  it("rejects original replay from stale chrome after the live role changes to Viewer", async () => {
+    mocks.patch.mockRejectedValueOnce(new TypeError("Lost acknowledgement"))
+    const f = openRideEditor()
+    try {
+      click("Save event")
+      const retry = await screen.findByRole("button", { name: "Retry original event save" })
+      f.publish("viewer")
+      fireEvent.click(retry)
+      expect(mocks.patch).toHaveBeenCalledTimes(1)
+      f.redraw()
+      expect(screen.queryByRole("form", { name: "Event editor" })).toBeNull()
+    } finally { f.restore() }
+  })
+  it("accepts a faithful first receipt and does not permit new commands while its projection is behind", async () => {
+    mocks.patch.mockImplementationOnce(async (...args) => exactReceipt(args))
+    const f = openRideEditor()
+    try {
+      click("Save event")
+      await screen.findByText(/waiting for the saved event on the board/i)
+      await waitFor(() => expect(screen.queryByRole("form", { name: "Event editor" })).toBeNull())
+      click("Edit event")
+      expect(f.saveEventButton().disabled).toBe(true)
+      fireEvent.submit(screen.getByRole("form", { name: "Event editor" }))
+      expect(mocks.patch).toHaveBeenCalledTimes(1)
+      const body = mocks.patch.mock.calls[0][4].content_markdown as string
+      f.publish("owner", { ...f.ride, version: 4, markdown: body }); f.redraw()
+      expect(await screen.findByText(/original event save was confirmed/i)).toBeTruthy()
+      expect(f.saveEventButton().disabled).toBe(true)
+      fireEvent.change(screen.getByLabelText("Event"), { target: { value: f.ride.id } })
+      expect(f.saveEventButton().disabled).toBe(false)
+    } finally { f.restore() }
+  })
+  it("treats a documented first version rejection separately from an unknown ACK", async () => {
+    mocks.patch.mockRejectedValueOnce(new JazzCanvasApiError(409,"patch","Canvas version conflict"))
+    const f = openRideEditor()
+    try {
+      click("Save event")
+      await screen.findByText(/event changed in another window/i)
+      expect(screen.queryByRole("button", { name: "Retry original event save" })).toBeNull()
+      expect(f.saveEventButton().disabled).toBe(true)
+      fireEvent.submit(screen.getByRole("form", { name: "Event editor" }))
+      expect(mocks.patch).toHaveBeenCalledTimes(1)
+      f.publish("owner", { ...f.ride, version: 4 }); f.redraw()
+      fireEvent.change(screen.getByLabelText("Event"), { target: { value: f.ride.id } })
+      expect(f.saveEventButton().disabled).toBe(false)
+    } finally { f.restore() }
+  })
+})
+
 describe("B4T first-save form integration", () => {
   it("blocks a mounted event draft after the confirmed Page configuration changes; reopening takes the fresh context", async () => {
     const savedSnapshot = mocks.snapshot
@@ -186,8 +356,8 @@ describe("B4T first-save form integration", () => {
       fireEvent.change(screen.getByRole("textbox", { name: /Title prefix/ }), { target: { value: "confirmed newer" } })
       click("Save view")
       await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(1))
-      await waitFor(() => expect(screen.queryByRole("button", { name: "Save view" })).toBeNull())
-      const configure = screen.getByRole("button", { name: "Configure page" }) as HTMLButtonElement
+      // Await the closed editor, not just the temporary Saving… button label.
+      const configure = await screen.findByRole<HTMLButtonElement>("button", { name: "Configure page" })
       expect(configure.disabled).toBe(true)
       fireEvent.click(configure)
       expect(screen.queryByRole("button", { name: "Save view" })).toBeNull()

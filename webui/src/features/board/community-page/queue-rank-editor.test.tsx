@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto"
+import { useState } from "react"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { CanvasStore } from "@canvas-harness/core"
@@ -6,7 +8,8 @@ import type { ConfirmedBoardProjection } from "../view-data/confirmed-board"
 import { configurationTitle, readAuthoring } from "./authoring"
 import { resolveTemplate } from "./view-registry"
 import { QueueRankSection } from "./queue-rank-editor"
-import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
+import { useQueueRankAttemptOwner } from "./queue-rank-save"
+import { applyAccountLocale, clearAccountLocale, localeSessionEpoch, translateCopy } from "@/i18n"
 
 const mocked = vi.hoisted(() => ({ patch: vi.fn(), current: vi.fn(), state: vi.fn() }))
 vi.mock("../harness/store/board-app-store", () => ({ useBoardAppStore: { getState: mocked.state } }))
@@ -40,11 +43,27 @@ const open = () => fireEvent.click(button("Edit performance order"))
 const rank = () => screen.getByRole<HTMLInputElement>("spinbutton", { name: "Performance rank" })
 const change = (value: string) => fireEvent.change(rank(), { target: { value } })
 const save = () => fireEvent.click(button("Save rank"))
+// Independent receipt derivation from the existing server contract, not an
+// echo of the implementation's return or an arbitrary successful response.
+function receiptUuid(...parts: string[]) {
+  const b = createHash("sha256").update(parts.join("\0")).digest().subarray(0, 16)
+  b[6] = (b[6] & 15) | 80; b[8] = (b[8] & 63) | 128
+  const h = b.toString("hex")
+  return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join("-")
+}
+function receipt(args: unknown[], replayed = false) {
+  const [boardId, id, previousVersion, requestId, patch, accountId] = args as [string, string, number, string, { content_markdown: string }, string]
+  const version = previousVersion + 1
+  const receiptId = receiptUuid("dim0:canvas-patch:receipt:v1", boardId, accountId, requestId)
+  return { id, boardId, kind: "node", version, updatedBy: accountId, previousVersion, replayed, receiptId,
+    eventId: receiptUuid("dim0:canvas-patch:event:v1", receiptId), payload: { id, graphUid: boardId, version,
+      type: "note", style: { type: "rectangle" }, content: { markdown: patch.content_markdown } } }
+}
 beforeEach(() => {
   vi.resetAllMocks()
   mocked.current.mockReturnValue(base)
   mocked.state.mockReturnValue(state)
-  mocked.patch.mockResolvedValue({})
+  mocked.patch.mockImplementation(async (...args) => receipt(args))
 })
 afterEach(() => { cleanup(); clearAccountLocale() })
 
@@ -203,7 +222,7 @@ describe("queue rank authoring", () => {
     expect(mocked.patch).not.toHaveBeenCalled()
   })
   it("server-side CAS rejects a race after the local check without retrying or rebasing the draft", async () => {
-    mocked.patch.mockRejectedValue(new JazzCanvasApiError(409, "patch"))
+    mocked.patch.mockRejectedValue(new JazzCanvasApiError(409, "patch", "Canvas version conflict"))
     show(); open(); change("9"); save()
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("rank was not saved"))
     expect(rank().value).toBe("9")
@@ -224,4 +243,168 @@ describe("queue rank authoring", () => {
     expect(button("Edit performance order").disabled).toBe(true)
     expect(screen.getByText("No performers in this frame.")).toBeTruthy()
   })
+  it("never dispatches Save when the native Viewer projection precedes the still-editable chrome", () => {
+    show(); open(); change("12")
+    mocked.current.mockReturnValue({ ...base, nativeRole: "viewer" })
+    save()
+    expect(mocked.patch).not.toHaveBeenCalled()
+    expect(rank().value).toBe("12")
+  })
+  it("does not discard an unknown rank outcome on blank-to-same-performer reselection", async () => {
+    mocked.patch.mockRejectedValueOnce(new TypeError("lost response"))
+    show(); open(); change("12"); save()
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Could not confirm"))
+    const select = screen.getByLabelText<HTMLSelectElement>("Performer")
+    fireEvent.change(select, { target: { value: "" } })
+    fireEvent.change(select, { target: { value: id } })
+    change("13")
+    expect(button("Save rank").disabled).toBe(true)
+    fireEvent.submit(screen.getByRole("form"))
+    expect(mocked.patch).toHaveBeenCalledTimes(1)
+  })
+
+  it("replays exactly the original rank after a lost response despite a different new selection and input", async () => {
+    const other = row(another, "text", 1, "Bob", "Порядок: 70\nB", 5)
+    const current = { ...snapshot(performer, other), nativeRole: "member" as const }
+    mocked.current.mockReturnValue(current)
+    mocked.patch.mockRejectedValueOnce(new TypeError("lost response"))
+    const view = show(current); open()
+    const select = screen.getByLabelText<HTMLSelectElement>("Performer")
+    fireEvent.change(select, { target: { value: id } }); change("12"); save()
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Original rank: 12"))
+    const original = [...mocked.patch.mock.calls[0]]
+    fireEvent.change(select, { target: { value: another } }); change("73")
+    expect(button("Save rank").disabled).toBe(true)
+    mocked.patch.mockImplementationOnce(async (...args) => receipt(args, true))
+    fireEvent.click(button("Retry original rank save"))
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("original rank save was confirmed"))
+    expect(mocked.patch.mock.calls).toEqual([original, original])
+    expect(rank().value).toBe("73")
+    expect(button("Save rank").disabled).toBe(false)
+    save()
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(3))
+    expect(mocked.patch.mock.calls[2][1]).toBe(another)
+    expect(mocked.patch.mock.calls[2][3]).not.toBe(original[3])
+    view.unmount()
+  })
+  it("retains an unknown outcome across Cancel and owner-preserved close/reopen", async () => {
+    function Host() {
+      const owner = useQueueRankAttemptOwner()
+      const [visible, setVisible] = useState(true)
+      return <><button onClick={() => setVisible(!visible)}>Toggle host</button>
+        {visible && <QueueRankSection store={store} snapshot={base} canConfigure owner={owner} />}</>
+    }
+    mocked.patch.mockRejectedValueOnce(new TypeError("lost response"))
+    render(<Host />); open(); change("12"); save()
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Original rank: 12"))
+    fireEvent.click(button("Cancel"))
+    expect(screen.getByRole("alert").textContent).toContain("Original rank: 12")
+    fireEvent.click(button("Toggle host")); fireEvent.click(button("Toggle host"))
+    expect(screen.getByRole("alert").textContent).toContain("Original rank: 12")
+    open(); change("13")
+    expect(button("Save rank").disabled).toBe(true)
+    mocked.patch.mockImplementationOnce(async (...args) => receipt(args, false))
+    fireEvent.click(button("Retry original rank save"))
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("original rank save was confirmed"))
+    expect(mocked.patch.mock.calls[1]).toEqual(mocked.patch.mock.calls[0])
+    expect(rank().value).toBe("13")
+    expect(button("Save rank").disabled).toBe(true) // no newer confirmed row yet
+  })
+  it.each(["native Viewer", "changed account", "changed layer", "changed queue"] as const)("never retries the old command on a stale control after %s", async reason => {
+    mocked.patch.mockRejectedValueOnce(new TypeError("lost response"))
+    show(); open(); change("12"); save()
+    await waitFor(() => expect(button("Retry original rank save")).toBeTruthy())
+    if (reason === "native Viewer") mocked.current.mockReturnValue({ ...base, nativeRole: "viewer" })
+    if (reason === "changed account") mocked.current.mockReturnValue({ ...base, accountId: "other" })
+    if (reason === "changed layer") mocked.current.mockReturnValue({ ...base, rootId: "other" })
+    if (reason === "changed queue") mocked.current.mockReturnValue({ ...base, records: [{ ...cfg, version: 2 }, frame, performer] })
+    fireEvent.click(button("Retry original rank save"))
+    expect(mocked.patch).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole("alert").textContent).toContain("Could not confirm")
+  })
+  it("holds a wrong receipt as unknown and does not infer a rollback from the exact retry conflict", async () => {
+    mocked.patch.mockImplementationOnce(async (...args) => ({ ...receipt(args), updatedBy: "another-account" }))
+    show(); open(); change("12"); save()
+    await waitFor(() => expect(button("Retry original rank save")).toBeTruthy())
+    mocked.patch.mockRejectedValueOnce(new JazzCanvasApiError(409, "patch", "Canvas version conflict"))
+    fireEvent.click(button("Retry original rank save"))
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Retry original rank save" })).toBeNull())
+    expect(screen.getByRole("alert").textContent).toContain("Could not confirm")
+    expect(screen.getByText(/earlier outcome is still unknown/)).toBeTruthy()
+    expect(button("Save rank").disabled).toBe(true)
+    expect(mocked.patch.mock.calls[1]).toEqual(mocked.patch.mock.calls[0])
+  })
+  it("treats a generic 409 as unconfirmed, not as the documented pre-write version rejection", async () => {
+    mocked.patch.mockRejectedValueOnce(new JazzCanvasApiError(409, "patch"))
+    show(); open(); change("12"); save()
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Could not confirm"))
+    expect(button("Retry original rank save")).toBeTruthy()
+    expect(mocked.patch).toHaveBeenCalledTimes(1)
+  })
+
+  it("replays a historical receipt at a newer confirmed rank without rebasing the original version or body", async () => {
+    mocked.patch.mockRejectedValueOnce(new TypeError("lost response"))
+    const view = show(); open(); change("12"); save()
+    await waitFor(() => expect(button("Retry original rank save")).toBeTruthy())
+    const old = [...mocked.patch.mock.calls[0]]
+    const updated = snapshot(row(id, "rectangle", 0, "Anna", "Порядок: 99\n" + text, 9), excluded)
+    mocked.current.mockReturnValue(updated)
+    view.rerender(<QueueRankSection store={store} snapshot={updated} canConfigure />)
+    mocked.patch.mockImplementationOnce(async (...args) => receipt(args, true))
+    fireEvent.click(button("Retry original rank save"))
+    await waitFor(() => expect(screen.getByText(/original rank save was confirmed/)).toBeTruthy())
+    expect(mocked.patch.mock.calls).toEqual([old, old])
+    expect(mocked.patch.mock.calls[1][2]).toBe(7)
+    expect(button("Save rank").disabled).toBe(true) // old draft version still stale
+    expect(screen.getByRole("alert").textContent).not.toContain("was not saved")
+    expect(screen.getByRole("alert").textContent).toContain("Select their current card")
+    expect(rank().value).toBe("12")
+  })
+  it("does not retry at an equal version with a different confirmed preimage even if the derived patch would match", async () => {
+    const before = snapshot(row(id, "rectangle", 0, "Anna", "Порядок: 5\n"+text, 7), excluded)
+    mocked.current.mockReturnValue(before)
+    mocked.patch.mockRejectedValueOnce(new TypeError("lost response"))
+    show(before); open(); change("12"); save()
+    await waitFor(() => expect(button("Retry original rank save")).toBeTruthy())
+    mocked.current.mockReturnValue(snapshot(row(id, "rectangle", 0, "Anna", "Порядок: 6\n"+text, 7), excluded))
+    fireEvent.click(button("Retry original rank save"))
+    expect(mocked.patch).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole("alert").textContent).toContain("Could not confirm")
+  })
+
+})
+
+it.each(["en", "ru"] as const)("keeps all performer labels distinct including literal rank and placeholder captions (%s)", async language => {
+  applyAccountLocale(language, 1, localeSessionEpoch())
+  const t = (copy: string, values?: Record<string, string | number>) => translateCopy(language, copy, values)
+  const titles = ["Café", "  Cafe\u0301  ", t("Rank {{rank}}", { rank: 2 }) + " · Café",
+    "  ", "", t("Untitled"), t("Choose a performer"), "Solo"]
+  const peers = titles.map((title, i) => row((100 + i).toString(16).padStart(32, "0"), "text", 0,
+    title, "Порядок: " + (i === 0 ? 2 : i === 1 ? 70 : i + 10) + "\nbody-" + i, 7))
+  const s = snapshot(...peers)
+  mocked.current.mockReturnValue(s)
+  const view = show(s)
+  fireEvent.click(button(t("Edit performance order")))
+  const select = screen.getByRole<HTMLSelectElement>("combobox")
+  const labels = () => new Map(Array.from(select.options, o => [o.value, o.textContent!]))
+  const before = labels()
+  const normalize = (label: string) => label.trim().replace(/\s+/g, " ").normalize("NFC")
+  expect(new Set([...before.values()].map(normalize)).size).toBe(before.size)
+  expect(before.get(peers[1].id)).toContain(t("Rank {{rank}}", { rank: 70 }))
+  expect(before.get(peers.at(-1)!.id)).toBe("Solo")
+  expect(peers.every(p => !before.get(p.id)?.includes(p.id))).toBe(true)
+  fireEvent.change(select, { target: { value: peers[1].id } })
+  const reversed = snapshot(...[...peers].reverse())
+  mocked.current.mockReturnValue(reversed)
+  view.rerender(<QueueRankSection store={store} snapshot={reversed} canConfigure />)
+  expect(select.value).toBe(peers[1].id)
+  for (const p of peers) expect(labels().get(p.id)).toBe(before.get(p.id))
+  expect(mocked.patch).not.toHaveBeenCalled()
+  const input = screen.getByRole<HTMLInputElement>("spinbutton")
+  expect(input.value).toBe("70")
+  fireEvent.change(input, { target: { value: "72" } })
+  fireEvent.click(button(t("Save rank")))
+  await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(1))
+  expect(mocked.patch).toHaveBeenCalledWith(boardId, peers[1].id, 7, expect.any(String),
+    { content_markdown: "Порядок: 72\nbody-1" }, accountId)
 })

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { contentBounds, drawTextToCanvas, getFontSizePx, getLineHeightPx, type Node } from "@canvas-harness/core"
 import { createDefaultNote, type Note } from "../types/note"
 import { createBoardStore } from "../harness/store/create-board-store"
 import { noteToNode } from "../harness/convert/note-to-node"
@@ -40,7 +41,23 @@ const scene = (rootId: string | null = null, shape: "rectangle" | "text" = "text
     prepareConfigurationNotePaint(() => readConfirmedBoardProjection(store), () => scope, language)
   return { store, lease, bind, scope, config, source, record, publish, prepare, retire: () => { current = false } }
 }
-describe("ordinary configuration Note paint (no renderer or write path)", () => {
+// Exercise the installed core's real text draw loop with a recording context:
+// line layout and clipping, not actual browser glyph metrics/pixels.
+function drawnLines(node: Node, text: string): string[] {
+  const { w, h } = contentBounds(node)
+  const style = node.style
+  const lines = new Map<number, string>()
+  const ctx = { fillText(value: string, _x: number, y: number) {
+    lines.set(y, (lines.get(y) ?? "") + value)
+  } } as unknown as CanvasRenderingContext2D
+  drawTextToCanvas(ctx, { text, width: w, height: h, align: style?.textAlign ?? "center",
+    fontFamily: style?.fontFamily ?? "handwriting", fontSize: style?.fontSize ?? "M",
+    textStyle: style?.textStyle ?? "normal", textColor: style?.textColor ?? "#000000",
+    highlightColor: "#fde68a" })
+  return [...lines.values()].map(line => line.trim())
+}
+
+describe("ordinary configuration Note paint (no scene writer)", () => {
   it.each([["text", null], ["rectangle", "layer"]] as const)("localizes %s at scope %s without changing the stored Node or serialization", (shape, layer) => {
     const f = scene(layer, shape)
     f.scope.boardRole = "member"
@@ -50,14 +67,44 @@ describe("ordinary configuration Note paint (no renderer or write path)", () => 
     const snapshot = readConfirmedBoardProjection(f.store), before = JSON.stringify(nodeToNote(node))
     let changes = 0
     const off = f.store.subscribe("change", () => { changes++ })
-    expect(f.prepare()?.(node)).toBe("Page settings\nCommunity program")
-    expect(f.prepare("ru")?.(node)).toBe("Настройка страницы\nПрограмма сообщества")
+    const expected = shape === "text"
+      ? { width: 150, height: 20, en: "Page", ru: "Страница" }
+      : { width: 320, height: 180, en: "Page settings\nCommunity program", ru: "Настройка страницы\nПрограмма сообщества" }
+    expect([node.w, node.h]).toEqual([expected.width, expected.height])
+    expect(node.style?.fontSize).toBe("M")
+    expect(getFontSizePx("M")).toBe(16)
+    expect(getLineHeightPx("M")).toBe(24)
+    expect(f.prepare()?.(node)).toBe(expected.en)
+    expect(f.prepare("ru")?.(node)).toBe(expected.ru)
+    expect(drawnLines(node, expected.en)).toEqual(expected.en.split("\n"))
+    expect(drawnLines(node, expected.ru)).toEqual(expected.ru.split("\n"))
     expect(f.prepare()?.(noteToNode(f.source))).toBeUndefined()
     expect(f.store.getNode(node.id)?.content).toBe(raw)
     expect(JSON.stringify(nodeToNote(node))).toBe(before)
     expect(readConfirmedBoardProjection(f.store)).toBe(snapshot)
     expect(changes).toBe(0)
     off()
+  })
+  it.each(["en", "ru"] as const)("uses the live geometry and typography in %s without modifying the confirmed note", language => {
+    const f = scene()
+    f.publish()
+    const n = noteToNode(f.config), paint = f.prepare(language)!
+    const compact = language === "en" ? "Page" : "Страница"
+    const detail = language === "en" ? "Page settings\nCommunity program" : "Настройка страницы\nПрограмма сообщества"
+    // The prior two-line caption actually loses the second line at 150 × 20.
+    expect(drawnLines(n, detail)).not.toContain(detail.split("\n")[1])
+    expect(paint(n)).toBe(compact)
+    // Local geometry may change before a new confirmed version arrives. The
+    // presentation, not the Node or its serialized Note, follows this geometry.
+    const spacious = { ...n, w: 320, h: 100 }
+    const before = JSON.stringify(spacious)
+    expect(paint(spacious)).toBe(detail)
+    expect(drawnLines(spacious, paint(spacious)!)).toEqual(detail.split("\n"))
+    expect(JSON.stringify(spacious)).toBe(before)
+    // A tall but narrow note, or larger type, cannot carry the intended two
+    // lines. The fallback stays short; no claim it fits arbitrarily tiny nodes.
+    expect(paint({ ...n, w: 40, h: 200 })).toBe(compact)
+    expect(paint({ ...n, w: 320, h: 70, style: { ...n.style, fontSize: "XL" } })).toBe(compact)
   })
   it("falls back on local draft, label, version, graph, layer, shape and deleted-node mismatches", () => {
     const f = scene("layer")

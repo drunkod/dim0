@@ -14,6 +14,24 @@ const save = () => fireEvent.click(screen.getByRole("button", { name: "Save even
 afterEach(cleanup)
 
 describe("event editor", () => {
+  it("localizes the explicit retry without enabling a fresh event Save, and keeps text copyable", async () => {
+    clearAccountLocale()
+    applyAccountLocale("ru", 1, localeSessionEpoch())
+    const onSave = vi.fn(), onRetryOriginalSave = vi.fn(async () => {})
+    try {
+      render(<CommunityEventEditor {...props} saveBlocked holdMessage="Сохранение не подтверждено"
+        onSave={onSave} onClose={vi.fn()} onRetryOriginalSave={onRetryOriginalSave} />)
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: "Сохранить событие" }).disabled).toBe(true)
+      const description = screen.getByLabelText<HTMLTextAreaElement>("Описание")
+      expect(description.readOnly).toBe(true)
+      expect(description.disabled).toBe(false)
+      fireEvent.submit(screen.getByRole("form", { name: "Редактор событий" }))
+      fireEvent.click(screen.getByRole("button", { name: "Повторить исходное сохранение события" }))
+      await waitFor(() => expect(onRetryOriginalSave).toHaveBeenCalledOnce())
+      expect(onSave).not.toHaveBeenCalled()
+    } finally { cleanup(); clearAccountLocale() }
+  })
+
   it("keeps long event labels and datetime inputs bounded and accessible in RU", () => {
     const title = "ДлинноеНазваниеСобытия".repeat(8)
     clearAccountLocale()

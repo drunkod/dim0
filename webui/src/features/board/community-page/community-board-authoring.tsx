@@ -13,6 +13,7 @@ import { CommunityPreviewControl } from "./preview-control"
 import { scheduleFieldPatch } from "./schedule-supplement"
 import { scheduleSupplementEnabled } from "./schedule-supplement-flag"
 import { QueueRankSection } from "./queue-rank-editor"
+import { useQueueRankAttemptOwner, type QueueRankAttemptOwner } from "./queue-rank-save"
 import { CommunityViewBuilder, type CommunityViewDraft } from "./view-builder"
 import { PageConfigurationSummary } from "./page-configuration-summary"
 import { reconcileFirstPageSave, type FirstPageSave } from "./first-save-reconciliation"
@@ -45,6 +46,42 @@ type ExistingConfigSave = Readonly<ExistingConfigRequest & (
   { kind: "pending" } | { kind: "unknown" } | { kind: "blocked" } | { kind: "acknowledged"; version: number }
 )>
 type PendingConfigSave = Extract<ExistingConfigSave, { kind: "pending" }>
+
+type EventChoice = NonNullable<ReturnType<typeof readEventEditor>>["choices"][number]
+type EventRequest = ExistingConfigRequest & Readonly<{
+  configurationId: string; configurationVersion: number; choice: EventChoice
+  template: "schedule" | "chronicle"; timeZone: string
+}>
+type EventSave = Readonly<EventRequest & (
+  { kind: "pending" | "unknown" | "blocked" | "rejected" } | { kind: "acknowledged"; version: number }
+)>
+function eventChoice(operation: EventRequest, snapshot: ConfirmedBoardProjection, current: AuthoringState) {
+  if (operation.accountId !== snapshot.accountId || operation.boardId !== snapshot.boardId ||
+      operation.rootId !== snapshot.rootId || current.conflict || current.current?.id !== operation.configurationId ||
+      current.current.version !== operation.configurationVersion) return undefined
+  return readEventEditor(snapshot, current)?.choices.find(item => item.id === operation.id)
+}
+function canRetryEvent(operation: EventSave | null, snapshot: ConfirmedBoardProjection, current: AuthoringState) {
+  if (operation?.kind !== "unknown") return false
+  const choice = eventChoice(operation, snapshot, current)
+  // New writes still need exact eligible original base; at a later revision only
+  // the existing historical receipt may succeed under the ordinary server's CAS.
+  return !!choice && (choice.version > operation.previousVersion ||
+    (choice.version === operation.previousVersion && choice.markdown === operation.originalMarkdown))
+}
+function eventSaveHeld(operation: EventSave | null, snapshot: ConfirmedBoardProjection, current: AuthoringState): boolean {
+  if (!operation) return false
+  if (operation.kind !== "acknowledged" && operation.kind !== "rejected") return true
+  const choice = eventChoice(operation, snapshot, current)
+  if (!choice) return true
+  if (operation.kind === "acknowledged") {
+    // The committed receipt is not a delivery receipt. Wait for a separately
+    // confirmed projection; a later version is a new revision, not our payload.
+    return !(choice.version > operation.version || (choice.version === operation.version && choice.markdown === operation.body))
+  }
+  return choice.version <= operation.previousVersion
+}
+
 
 function canRetryOriginal(operation: ExistingConfigSave | null, snapshot: ConfirmedBoardProjection, current: AuthoringState) {
   if (operation?.kind !== "unknown" || operation.accountId !== snapshot.accountId ||
@@ -120,6 +157,17 @@ function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
     setExistingConfigSave(next)
     return true
   }, [])
+  // Keep the exact ordinary event attempt when either editor or Sheet closes.
+  // This is session-scoped, not a durable or cross-account receipt cache.
+  const eventSaveRef = useRef<EventSave | null>(null)
+  const [eventSave, setEventSave] = useState<EventSave | null>(null)
+  const readEventSave = useCallback(() => eventSaveRef.current, [])
+  const changeEventSave = useCallback((expected: EventSave | null, next: EventSave) => {
+    if (eventSaveRef.current !== expected) return false
+    eventSaveRef.current = next
+    setEventSave(next)
+    return true
+  }, [])
   const [firstSave, setFirstSaveValue] = useState<FirstPageSave | null>(null)
   const draftRef = useRef<RetainedConfigDraft | null>(null)
   const draftGeneration = useRef(0)
@@ -134,6 +182,7 @@ function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
     firstSaveRef.current = next
     setFirstSaveValue(next)
   }, [])
+  const rankSaveOwner = useQueueRankAttemptOwner()
   const closeAfterFocus = useCallback(() => setOpen(false), [])
   return <Sheet open={open} onOpenChange={setOpen}>
     <SheetTrigger className="rounded border bg-background px-2 py-1 text-sm">{t("Page settings")}</SheetTrigger>
@@ -145,6 +194,8 @@ function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
         firstCreateCapability={firstCreateCapability} readRetainedDraft={readRetainedDraft}
         retainDraft={retainDraft} captureDraftGeneration={captureDraftGeneration} clearDraft={clearDraft}
         existingConfigSave={existingConfigSave} readExistingConfigSave={readExistingConfigSave}
+        eventSave={eventSave} readEventSave={readEventSave} changeEventSave={changeEventSave}
+        rankSaveOwner={rankSaveOwner}
         changeExistingConfigSave={changeExistingConfigSave} />}
     </SheetContent>
   </Sheet>
@@ -152,7 +203,12 @@ function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
 
 function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus, firstSave, readFirstSave, setFirstSave,
   readRetainedDraft, retainDraft, captureDraftGeneration, clearDraft,
-  existingConfigSave, readExistingConfigSave, changeExistingConfigSave }: Props & {
+  eventSave, readEventSave, changeEventSave,
+  rankSaveOwner, existingConfigSave, readExistingConfigSave, changeExistingConfigSave }: Props & {
+  rankSaveOwner: QueueRankAttemptOwner
+  eventSave: EventSave | null
+  readEventSave: () => EventSave | null
+  changeEventSave: (expected: EventSave | null, next: EventSave) => boolean
   existingConfigSave: ExistingConfigSave | null
   readExistingConfigSave: () => ExistingConfigSave | null
   changeExistingConfigSave: (expected: ExistingConfigSave | null, next: ExistingConfigSave | null) => boolean
@@ -180,8 +236,17 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
     if (editing) retainDraft(modified ? { base: editing, draft } : null)
   }, [editing, retainDraft])
   const eventEditor = useMemo(() => readEventEditor(snapshot, latest), [snapshot, latest])
+  const eventHeld = eventSaveHeld(eventSave, snapshot, latest)
+  const eventRetry = canRetryEvent(eventSave, snapshot, latest)
+  const eventNotice = eventSave?.kind === "pending" ? t("Saving…")
+    : eventSave?.kind === "rejected" && eventHeld ? t("The event changed in another window. Your input is still in the form.")
+    : eventSave?.kind === "acknowledged" ? t(eventHeld
+      ? eventChoice(eventSave, snapshot, latest) ? "Waiting for the saved event on the Board." : "The original event save was confirmed. Reload the board before editing again."
+      : "The original event save was confirmed.")
+    : eventHeld ? t(eventRetry ? "The original event save is unconfirmed. Retrying sends only the originally submitted changes." : "Save not confirmed. Copy your changes and reload the board to check the saved event before trying again.")
+    : undefined
   const choices = useMemo(() => Array.from(latest.data.rows(), row => ({
-    id: row.id, kind: row.type, title: row.fields(["title"])[0]?.value || "",
+    id: row.id, kind: row.type, title: row.fields(["title"])[0]?.value || "", bounds: row.bounds,
   })), [latest])
   const currentAuthoringScope = () => {
     const current = readConfirmedBoardProjection(store)
@@ -314,19 +379,51 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
     setFirstSave({ ...pending, state: "conflict" })
     return t("A different configuration is saved. Copy your input and reload before editing again.")
   }
-  const saveEvent = async (id: string, version: number, content_markdown: string, supplement?: string | null) => {
+  const currentEventScope = () => {
     const current = readConfirmedBoardProjection(store)
     const state = useBoardAppStore.getState()
-    if (!eventSource || !current || current.publicRead || current.boardId !== snapshot.boardId ||
+    if (!current || current.publicRead || current.nativeRole === "viewer" || current.boardId !== snapshot.boardId ||
         current.accountId !== snapshot.accountId || current.rootId !== snapshot.rootId ||
         state.boardId !== snapshot.boardId || (state.rootId ?? null) !== snapshot.rootId ||
         state.viewMode !== "board" || !state.canEdit || state.boardVisibility !== "private" || (state.boardRole !== "owner" && state.boardRole !== "member"))
       throw new Error(t("Event editing access or the active board changed."))
+    return current
+  }
+  const dispatchEvent = async (attempt: EventSave, retry: boolean) => {
+    try {
+      const receipt = await patchJazzCanvasMarkdown(attempt.boardId, attempt.id, attempt.previousVersion,
+        attempt.requestId, { content_markdown: attempt.body }, attempt.accountId)
+      if (!await matchesPatchReceipt(receipt, attempt)) throw new Error("Unverified event receipt")
+      if (!changeEventSave(attempt, { ...attempt, kind: "acknowledged", version: receipt.version }))
+        throw new Error("Event attempt changed")
+    } catch (reason) {
+      if (!retry && versionConflict(reason)) {
+        changeEventSave(attempt, { ...attempt, kind: "rejected" })
+        throw reason
+      }
+      changeEventSave(attempt, { ...attempt, kind: retry && reason instanceof JazzCanvasApiError && reason.status === 409 ? "blocked" : "unknown" })
+      throw new Error(t("Save not confirmed. Copy your changes and reload the board to check the saved event before trying again."))
+    }
+  }
+  const retryOriginalEventSave = async () => {
+    const operation = readEventSave()
+    const current = currentEventScope()
+    if (!operation || operation.kind !== "unknown" || !canRetryEvent(operation, current, readAuthoring(current)))
+      throw new Error(t("Event editing access or the active board changed."))
+    const attempt: EventSave = { ...operation, kind: "pending" }
+    if (!changeEventSave(operation, attempt)) return
+    await dispatchEvent(attempt, true)
+  }
+  const saveEvent = async (id: string, version: number, content_markdown: string, supplement?: string | null) => {
+    const current = currentEventScope()
     const authoring = readAuthoring(current)
-    if (!sameConfiguration(eventSource.base, authoring))
+    if (!eventSource || !sameConfiguration(eventSource.base, authoring))
       throw new Error(t("The frame or view settings changed. Close the form and open it again."))
     const selected = readEventEditor(current, authoring)?.choices.find(item => item.id === id)
     if (!selected || selected.version !== version) throw new Error(t("Someone changed the event on the board. Your input is still in the form."))
+    const previousEvent = readEventSave()
+    if (eventSaveHeld(previousEvent, current, authoring))
+      throw new Error(t("Save not confirmed. Copy your changes and reload the board to check the saved event before trying again."))
     if (uncertainSupplement.current?.id === id && uncertainSupplement.current.version === version)
       throw new Error(t("Save not confirmed. Copy your changes and reload the board to check the saved event before trying again."))
     if (content_markdown.length > 16_000 && (supplement === undefined || content_markdown !== selected.markdown)) throw new Error(t("The description is too long."))
@@ -350,7 +447,16 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
           throw error
         }
       } else {
-        await patchJazzCanvasMarkdown(current.boardId, id, version, crypto.randomUUID(), { content_markdown }, current.accountId)
+        if (!authoring.current) throw new Error(t("Event editing access or the active board changed."))
+        const attempt: EventSave = {
+          kind: "pending", boardId: current.boardId, accountId: current.accountId, rootId: current.rootId,
+          configurationId: authoring.current.id, configurationVersion: authoring.current.version,
+          choice: { ...selected }, template: eventSource.editor.template, timeZone: eventSource.editor.timeZone,
+          id, previousVersion: version, requestId: crypto.randomUUID(),
+          originalMarkdown: selected.markdown, body: content_markdown,
+        }
+        if (!changeEventSave(previousEvent, attempt)) throw new Error(t("Saving…"))
+        await dispatchEvent(attempt, false)
       }
     } catch (error) {
       if (error instanceof JazzCanvasApiError && error.status === 409)
@@ -361,6 +467,7 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
   return <div data-community-board-authoring className="min-w-0 space-y-4 px-4 pb-4">
     {(existingSavePending || awaitingProjection) && <p role="status" className="text-sm text-muted-foreground">
       {t(existingSavePending ? "Saving…" : "Loading…")}</p>}
+    {!eventSource && eventNotice && <p role="status">{eventNotice}</p>}
     {!editing && !eventSource && <PageConfigurationSummary authoring={latest} />}
     {!editing && !eventSource && <div className="flex min-w-0 flex-wrap items-start gap-3">
       <button className="rounded border px-2 py-1 text-sm" type="button"
@@ -372,9 +479,12 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
           setEditing(retained ? confirmedEditingBase(retained.base, latest, operation) : latest)
         }}>{t("Configure page")}</button>
       {!latest.conflict && <CommunityPreviewControl store={store} snapshot={snapshot} onFocusPreview={onPreviewFocus} />}
-      <QueueRankSection store={store} snapshot={snapshot} canConfigure />
-      {eventEditor && <button className="rounded border px-2 py-1 text-sm" type="button"
-        disabled={!eventEditor.choices.length} onClick={() => setEventSource({ base: latest, editor: eventEditor })}>
+      <QueueRankSection store={store} snapshot={snapshot} canConfigure owner={rankSaveOwner} />
+      {(eventEditor || (eventHeld && eventSave)) && <button className="rounded border px-2 py-1 text-sm" type="button"
+        disabled={!eventEditor?.choices.length && !eventHeld} onClick={() => {
+          if (eventHeld && eventSave) setEventSource({ base: latest, editor: { template: eventSave.template, timeZone: eventSave.timeZone, choices: [eventSave.choice] } })
+          else if (eventEditor) setEventSource({ base: latest, editor: eventEditor })
+        }}>
         {t("Edit event")}</button>}
       {eventEditor && !eventEditor.choices.length && <p role="status" className="text-sm text-muted-foreground">
         {t("No events are available to edit.")}</p>}
@@ -399,6 +509,9 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
       onRetryOriginalSave={canRetry ? retryOriginalSave : undefined}
       onCheckSave={firstSave && firstSave.state !== "pending" ? checkFirstSave : undefined} />}
     {eventSource && <CommunityEventEditor allowSupplement={scheduleSupplementEnabled && snapshot.rootId === null}
+      retainedAttempt={eventHeld && eventSave ? { choice: eventSave.choice, markdown: eventSave.body,
+        template: eventSave.template, timeZone: eventSave.timeZone } : undefined}
+      saveBlocked={eventHeld} holdMessage={eventNotice} onRetryOriginalSave={eventRetry ? retryOriginalEventSave : undefined}
       template={eventSource.editor.template} timeZone={eventSource.editor.timeZone}
       contextStale={!eventEditor || !sameConfiguration(eventSource.base, latest)}
       choices={eventEditor && sameConfiguration(eventSource.base, latest) ? eventEditor.choices : eventSource.editor.choices}

@@ -28,7 +28,7 @@ export function readQueueSource(snapshot: ConfirmedBoardProjection) {
 /** Recheck current authenticated scope + configuration + membership; the server enforces the final CAS. */
 export function prepareRankPatch(expected: RankScope, base: RankEditBase, target: Selected, input: string,
   current: ConfirmedBoardProjection | null, state: State) {
-  if (!current || current.publicRead || current.boardId !== expected.boardId || current.rootId !== expected.rootId ||
+  if (!current || current.publicRead || current.nativeRole === "viewer" || current.boardId !== expected.boardId || current.rootId !== expected.rootId ||
       current.accountId !== expected.accountId || state.boardId !== expected.boardId || state.rootId !== expected.rootId ||
       state.viewMode !== "board" || !state.canEdit || state.boardVisibility !== "private" || (state.boardRole !== "owner" && state.boardRole !== "member")) return null
   const live = readQueueSource(current)
@@ -37,7 +37,8 @@ export function prepareRankPatch(expected: RankScope, base: RankEditBase, target
   const persisted = configurationRows(current).find(item => item.id === target.id && item.version === target.version)
   if (!persisted) return null
   // Use the full original content rather than the clipped 2000-character display field.
-  const content = writeQueueRank(markdown(persisted.payload.content), input)
+  const originalMarkdown = markdown(persisted.payload.content)
+  const content = writeQueueRank(originalMarkdown, input)
   return content === null ? null : { boardId: current.boardId, id: persisted.id, version: persisted.version,
-    accountId: current.accountId, patch: { content_markdown: content } }
+    accountId: current.accountId, originalMarkdown, patch: { content_markdown: content } }
 }

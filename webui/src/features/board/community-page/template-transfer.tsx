@@ -1,9 +1,9 @@
-import { useRef, useState } from "react"
-import { useCopy } from "@/i18n"
+import { useMemo, useRef, useState } from "react"
+import { translateCopy, useCopy } from "@/i18n"
 import { bindTemplate, exportTemplate } from "./portable-template"
 
-type Choice = Readonly<{ id: string; title: string; kind: "note" | "frame" }>
-type Slot = Readonly<{ id: string; kind: Choice["kind"] }>
+import { configurationChoiceLabels, type ConfigurationChoice } from "./choice-labels"
+type Slot = Readonly<{ id: string; kind: ConfigurationChoice["kind"] }>
 const MAX_JSON = 8_192
 
 /** Discover slots structurally, then use the codec to validate the entire document. */
@@ -31,13 +31,14 @@ function inspect(input: string): { doc: unknown; slots: Slot[] } | null {
 
 export function CommunityTemplateTransfer({ config, choices, onApply }: {
   config: unknown
-  choices: readonly Choice[]
+  choices: readonly ConfigurationChoice[]
   onApply: (config: unknown) => void
 }) {
   const exported = exportTemplate(config)
   const json = exported ? JSON.stringify(exported, null, 2) : ""
   const [panel, setPanel] = useState<"export" | "import" | null>(null)
-  const { t } = useCopy()
+  const { t, language } = useCopy()
+  const labels = useMemo(() => configurationChoiceLabels(choices, (copy, values) => translateCopy(language, copy, values)), [choices, language])
   const fileRequest = useRef(0)
   const [input, setInput] = useState("")
   const [checked, setChecked] = useState<ReturnType<typeof inspect>>(null)
@@ -137,7 +138,7 @@ export function CommunityTemplateTransfer({ config, choices, onApply }: {
         }}>
           <option value="">{t("Not selected")}</option>
           {choices.filter(choice => choice.kind === slot.kind).map(choice =>
-            <option key={choice.id} value={choice.id}>{choice.title || t("Untitled")}</option>)}
+            <option key={choice.id} value={choice.id}>{labels.get(choice.id)}</option>)}
         </select>
       </label>)}
       <p>{t("Selected {{selected}} of {{total}}. The board will not change until you save the main form.", { selected: Object.keys(bound).length, total: checked.slots.length })}</p>

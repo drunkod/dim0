@@ -1,4 +1,4 @@
-import type { Node } from "@canvas-harness/core"
+import { contentBounds, getContentHeight, getLineHeightPx, layoutTokens, tokenize, type Node } from "@canvas-harness/core"
 import { translateCopy, type UiLanguage } from "@/i18n"
 import type { BoardAppState } from "../harness/store/board-app-store"
 import { dim0TypeToCanvas } from "../harness/convert/node-type"
@@ -9,7 +9,7 @@ import { resolveTemplate } from "./view-registry"
 
 type BoardScope = Pick<BoardAppState, "viewMode" | "boardId" | "rootId" | "boardRole" |
   "boardVisibility" | "canEdit" | "presentationMode">
-type PaintedNode = Readonly<Pick<Node, "id" | "type" | "data" | "content">>
+type PaintedNode = Readonly<Node>
 
 function admitted(scope: BoardScope, snapshot: ConfirmedBoardProjection): boolean {
   return !!snapshot.accountId && !snapshot.publicRead &&
@@ -46,6 +46,8 @@ export function prepareConfigurationNotePaint(
   const label = markdown(record.payload.label)
   const type = dim0TypeToCanvas(shape)
   const body = translateCopy(language, "Page settings") + "\n" + translateCopy(language, presentation.title)
+  const compact = translateCopy(language, "Page")
+  const detailTokens = tokenize(body)
 
   return node => {
     // An authority/scope change can precede React cleanup. A replaced lease,
@@ -57,6 +59,22 @@ export function prepareConfigurationNotePaint(
         data.version !== record.version || data.graphUid !== snapshot.boardId ||
         (data.parentId ?? null) !== snapshot.rootId || Object.hasOwn(data, "sheetParentId") ||
         markdown(data.label) !== label) return
-    return body
+    // Standard text Notes are only 150×20; even at M, the second line of
+    // the detail would be clipped. Use the actual renderer's content bounds
+    // and line layout, without resizing or changing the canonical Note.
+    // The full template name remains available in the Page settings Sheet.
+    const { w, h } = contentBounds(node)
+    const style = node.style
+    const fontSize = style?.fontSize ?? "M"
+    const lineHeight = getLineHeightPx(fontSize)
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 ||
+        !Number.isFinite(lineHeight) || lineHeight <= 0 || h < 2 * lineHeight) return compact
+    const lines = layoutTokens(detailTokens, { width: w, fontSize,
+      fontFamily: style?.fontFamily ?? "handwriting", textStyle: style?.textStyle ?? "normal",
+      textColor: style?.textColor,
+    })
+    // Only retain both lines when the intended two-line layout fits. Do not
+    // promise an arbitrarily resized Note can display even the shorter label.
+    return lines.length === 2 && getContentHeight(lines, lineHeight) <= h ? body : compact
   }
 }

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { CommunityViewBuilder, type CommunityViewDraft } from "./view-builder"
-import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
+import { applyAccountLocale, clearAccountLocale, localeSessionEpoch, translateCopy } from "@/i18n"
 
 const one = "00000000000000000000000000000001"
 const two = "00000000000000000000000000000002"
@@ -150,4 +150,62 @@ describe("community view authoring", () => {
     expect(screen.getByRole("alert")).toBeTruthy()
     expect(onSave).not.toHaveBeenCalled()
   })
+})
+
+// The selected values must remain exact entity references, even when titles look identical.
+it.each(["en", "ru"] as const)("disambiguates Note/Frame controls and template bindings without writes before Save (%s)", async language => {
+  applyAccountLocale(language, 1, localeSessionEpoch())
+  const t = (copy: string, values?: Record<string, string | number>) => translateCopy(language, copy, values)
+  const selectLabels = (select: HTMLSelectElement) => new Map(Array.from(select.options, o => [o.value, o.textContent!]))
+  const normalized = (label: string) => label.trim().replace(/\s+/g, " ").normalize("NFC")
+  for (const kind of ["note", "frame"] as const) {
+    const ordinal = kind === "note" ? "Note {{index}} of {{count}}" : "Frame {{index}} of {{count}}"
+    // Distinct IDs; two names equivalent after visible whitespace/NFC normalization.
+    // The third literal name collides with the first generated caption.
+    const names = ["Café", "  Cafe\u0301  ", t(ordinal, { index: 1, count: 2 }) + " · Café",
+      "", "  ", t("Untitled"), t(kind === "note" ? "Choose a note" : "Choose a frame"),
+      t(kind === "note" ? "Note unavailable" : "Frame unavailable"), t("Not selected"), "Solo"]
+    const peers = names.map((title, i) => ({ kind, title, id: (100 + i).toString(16).padStart(32, "0"),
+      bounds: { x: 0, y: i * 10, w: 1, h: 1 } }))
+    const onSave = vi.fn(async () => {})
+    const onClose = vi.fn()
+    const initialConfig = kind === "note" ? { blocks: [{ blockId: "test", entityId: peers[0].id, fields: ["title"] }] }
+      : { template: "catalog", frameId: peers[0].id }
+    const show = render(<CommunityViewBuilder initialConfig={initialConfig} choices={peers} onSave={onSave} onClose={onClose} />)
+    const control = () => screen.getByRole<HTMLSelectElement>("combobox", { name: t(kind === "note" ? "Note" : "Frame") })
+    const labels = selectLabels(control())
+    expect(new Set([...labels.values()].map(normalized)).size).toBe(labels.size)
+    expect(labels.get(peers[0].id)).not.toBe(labels.get(peers[1].id))
+    expect(labels.get(peers[0].id)).toContain("Café")
+    expect(labels.get(peers.at(-1)!.id)).toBe("Solo")
+    expect(peers.every(p => !labels.get(p.id)?.includes(p.id))).toBe(true)
+    fireEvent.change(control(), { target: { value: peers[1].id } })
+    show.rerender(<CommunityViewBuilder initialConfig={initialConfig} choices={[...peers].reverse()} onSave={onSave} onClose={onClose} />)
+    expect(control().value).toBe(peers[1].id)
+    expect(selectLabels(control())).toEqual(new Map([[ "", labels.get("")! ], ...peers.slice().reverse().map(p => [p.id, labels.get(p.id)!] as const)]))
+    expect(onSave).not.toHaveBeenCalled()
+
+    // Import still requires explicit binding. The same choice gets the same caption.
+    fireEvent.click(screen.getByRole("button", { name: t("Import template") }))
+    fireEvent.change(screen.getByLabelText(t("Template JSON to import")), { target: { value: JSON.stringify(
+      kind === "note" ? { version: 1, template: "cards", blocks: [{ slot: "note-1", fields: ["title"] }] }
+        : { version: 1, template: "catalog", slot: "frame" }) } })
+    fireEvent.click(screen.getByRole("button", { name: t("Check template") }))
+    const transfer = screen.getByRole("region", { name: t("Transfer template") })
+    const binding = within(transfer).getByRole<HTMLSelectElement>("combobox")
+    const bindingLabels = selectLabels(binding)
+    expect(new Set([...bindingLabels.values()].map(normalized)).size).toBe(bindingLabels.size)
+    for (const p of peers) expect(bindingLabels.get(p.id)).toBe(labels.get(p.id))
+    fireEvent.change(binding, { target: { value: peers[1].id } })
+    expect(onSave).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: t("Apply to form") }))
+    expect(control().value).toBe(peers[1].id)
+    expect(onSave).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: t("Save view") }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(kind === "note"
+      ? { blocks: [{ blockId: "block-1", entityId: peers[1].id, fields: ["title"] }] }
+      : { template: "catalog", frameId: peers[1].id })
+    show.unmount()
+  }
 })

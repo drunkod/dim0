@@ -9,7 +9,10 @@ const mocks = vi.hoisted(() => {
   return { snapshot, state, authoring, write: vi.fn(), load: vi.fn(), reconcile: vi.fn(), create: vi.fn() }
 })
 vi.mock("@canvas-harness/react", () => ({ useCanvasStore: () => ({}) }))
-vi.mock("@/i18n", () => ({ useCopy: () => ({ t: (s: string) => s }) }))
+vi.mock("@/i18n", async importOriginal => ({
+  ...await importOriginal<typeof import("@/i18n")>(),
+  useCopy: () => ({ t: (s: string) => s, language: "en" }),
+}))
 vi.mock("@/components/ui/sheet", async () => {
   const React = await import("react")
   const Context = React.createContext<() => void>(() => {})
