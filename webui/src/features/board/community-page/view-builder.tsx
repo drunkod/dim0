@@ -134,7 +134,7 @@ export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onS
   }
 
   return <form aria-label={t("Page settings")} onSubmit={submit}
-    className="space-y-4 rounded-lg border bg-background p-4">
+    className="w-full min-w-0 max-w-full space-y-4 rounded-lg border bg-background p-4">
     <div className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-wrap items-center justify-between gap-3 rounded-t-lg border-b bg-background px-4 py-3">
       <h2 className="text-lg font-semibold">{t("Page settings")}</h2>
       <div className="flex flex-wrap gap-3">
@@ -145,9 +145,9 @@ export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onS
       </div>
     </div>
     {malformed && <p role="status">{t("Selected page configuration could not be read. You can rebuild it.")}</p>}
-    <fieldset disabled={saving || checking} className="space-y-4">
+    <fieldset disabled={saving || checking} className="min-w-0 space-y-4">
       <label className="block">{t("Template")}
-        <select className="ml-2 rounded border bg-background p-1" value={template}
+        <select className="mt-1 block w-full min-w-0 max-w-full rounded border bg-background p-1" value={template}
           onChange={event => setTemplate(event.target.value as Template)}>
           <option value="cards">{t("Cards")}</option>
           <option value="performance-queue">{t("Performance queue")}</option>
@@ -157,10 +157,10 @@ export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onS
         </select>
       </label>
       {template === "cards" ? <>
-        {blocks.map((block, index) => <fieldset key={block.blockId} className="space-y-2 rounded border p-2">
+        {blocks.map((block, index) => <fieldset key={block.blockId} className="min-w-0 space-y-2 rounded border p-2">
           <legend>{t("Block {{number}}", { number: index + 1 })}</legend>
           <label className="block">{t("Note")}
-            <select className="ml-2 max-w-full rounded border bg-background p-1" value={block.entityId}
+            <select className="mt-1 block w-full min-w-0 max-w-full rounded border bg-background p-1" value={block.entityId}
               onChange={event => update(index, { entityId: event.target.value })}>
               <option value="">{t("Choose a note")}</option>
               {block.entityId && missing(block.entityId) && <option value={block.entityId}>{t("Note unavailable")}</option>}
@@ -185,7 +185,7 @@ export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onS
         {!notes.length && <p>{t("There are no notes available. Add a note to the board first.")}</p>}
       </> : <>
         <label className="block">{t("Frame")}
-          <select className="ml-2 max-w-full rounded border bg-background p-1" value={frameId}
+          <select className="mt-1 block w-full min-w-0 max-w-full rounded border bg-background p-1" value={frameId}
             onChange={event => setFrameId(event.target.value)}>
             <option value="">{t("Choose a frame")}</option>
             {frameId && !frames.some(item => item.id === frameId) && <option value={frameId}>{t("Frame unavailable")}</option>}
@@ -193,11 +193,11 @@ export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onS
           </select>
         </label>
         {(template === "schedule" || template === "chronicle") && <label className="block">{t("Time zone")}
-          <input className="ml-2 rounded border bg-background p-1" maxLength={64} placeholder="Asia/Yekaterinburg"
+          <input className="mt-1 block w-full min-w-0 max-w-full rounded border bg-background p-1" maxLength={64} placeholder="Asia/Yekaterinburg"
             value={timeZone} onChange={event => setTimeZone(event.target.value)} />
         </label>}
         {template === "catalog" && <label className="block">{t("Title prefix (optional)")}
-          <input className="ml-2 rounded border bg-background p-1" maxLength={80}
+          <input className="mt-1 block w-full min-w-0 max-w-full rounded border bg-background p-1" maxLength={80}
             value={prefix} onChange={event => setPrefix(event.target.value)} />
         </label>}
       </>}

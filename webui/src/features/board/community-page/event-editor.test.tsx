@@ -14,6 +14,27 @@ const save = () => fireEvent.click(screen.getByRole("button", { name: "Save even
 afterEach(cleanup)
 
 describe("event editor", () => {
+  it("keeps long event labels and datetime inputs bounded and accessible in RU", () => {
+    const title = "ДлинноеНазваниеСобытия".repeat(8)
+    clearAccountLocale()
+    applyAccountLocale("ru", 1, localeSessionEpoch())
+    const onSave = vi.fn()
+    try {
+      render(<CommunityEventEditor {...props} choices={[{ ...choices[0], title }]} onSave={onSave} onClose={vi.fn()} />)
+      const select = screen.getByLabelText<HTMLSelectElement>("Событие")
+      const date = screen.getByLabelText<HTMLInputElement>("Плановое начало")
+      const description = screen.getByLabelText<HTMLTextAreaElement>("Описание")
+      for (const control of [select, date, description]) {
+        for (const cls of ["block", "w-full", "min-w-0", "max-w-full"]) expect(control.classList.contains(cls)).toBe(true)
+      }
+      expect(screen.getByRole("option", { name: title }).textContent).toBe(title)
+      expect(select.value).toBe("ride")
+      expect(screen.getByRole("button", { name: "Сохранить событие" }).parentElement?.classList.contains("flex-wrap")).toBe(true)
+      expect(date.getAttribute("aria-describedby")).toBeTruthy()
+      expect(onSave).not.toHaveBeenCalled()
+    } finally { cleanup(); clearAccountLocale() }
+  })
+
   it.each([["en", "Untitled"], ["ru", "Без названия"]] as const)(
     "uses the %s label only for an unnamed event",
     (locale, label) => {

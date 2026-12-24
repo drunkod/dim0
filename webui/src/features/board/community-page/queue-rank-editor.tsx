@@ -43,7 +43,7 @@ export function QueueRankSection({ snapshot, store, canConfigure }: Props) {
       setNotice(reason instanceof JazzCanvasApiError && reason.status === 409 ? "changed" : "failed")
     } finally { inFlight.current = false; setSending(false) }
   }
-  if (!draft) return <div>
+  if (!draft) return <div className="min-w-0 max-w-full">
     <button type="button" className="rounded border px-2 py-1 text-sm" disabled={!choices.length}
       aria-describedby={!choices.length ? hint : undefined}
       onClick={() => source && choose(choices.length === 1 ? choices[0].id : "", { configuration: source.configuration })}>
@@ -56,21 +56,21 @@ export function QueueRankSection({ snapshot, store, canConfigure }: Props) {
   const configChanged = !source || source.configuration.id !== draft.base.configuration.id ||
     source.configuration.version !== draft.base.configuration.version
   return <form aria-label={t("Edit performance order")} onSubmit={submit}
-    className="space-y-2 rounded border bg-background p-3 text-sm">
-    <fieldset disabled={sending} className="space-y-2">
+    className="w-full min-w-0 max-w-full space-y-2 rounded border bg-background p-3 text-sm">
+    <fieldset disabled={sending} className="min-w-0 space-y-2">
       <label className="block">{t("Performer")}
-        <select className="ml-2 rounded border bg-background p-1" value={selectionChanged ? "" : draft.selected?.id ?? ""}
+        <select className="mt-1 block w-full min-w-0 max-w-full rounded border bg-background p-1" value={selectionChanged ? "" : draft.selected?.id ?? ""}
           disabled={configChanged} onChange={event => choose(event.target.value, draft.base)}>
           <option value="">{t("Choose a performer")}</option>
           {choices.map(item => <option key={item.id} value={item.id}>{item.title || t("Untitled")}</option>)}
         </select></label>
       <label className="block">{t("Performance rank")}
-        <input className="ml-2 rounded border bg-background p-1" type="number" step={1} min={1} max={999999}
+        <input className="mt-1 block w-full min-w-0 max-w-full rounded border bg-background p-1" type="number" step={1} min={1} max={999999}
           aria-describedby={hint} value={draft.input} onChange={event => {
             setDraft({ ...draft, input: event.target.value }); setNotice(null)
           }} /></label>
       <p className="text-xs text-muted-foreground" id={hint}>{t("Enter a whole number from 1 to 999999.")}</p>
-      <div className="flex gap-2"><button type="submit" className="rounded border px-2 py-1"
+      <div className="flex flex-wrap gap-2"><button type="submit" className="rounded border px-2 py-1"
         disabled={!draft.selected || selectionChanged || configChanged || parseQueueRank(draft.input) === null}>{t("Save rank")}</button>
         <button type="button" onClick={() => { setDraft(null); setNotice(null) }}>{t("Cancel")}</button></div>
     </fieldset>

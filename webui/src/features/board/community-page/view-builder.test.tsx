@@ -16,6 +16,34 @@ const click = (name: string) => fireEvent.click(screen.getByRole("button", { nam
 afterEach(() => { cleanup(); clearAccountLocale() })
 
 describe("community view authoring", () => {
+  it("keeps long note and frame labels bounded without changing draft values", () => {
+    const longTitle = "ДлинноеНазвание".repeat(10)
+    const onSave = vi.fn()
+    render(<CommunityViewBuilder initialConfig={null}
+      choices={choices.map(choice => ({ ...choice, title: longTitle + choice.id }))} onSave={onSave} onClose={vi.fn()} />)
+    click("Add block")
+    const note = screen.getByRole<HTMLSelectElement>("combobox", { name: "Note" })
+    expect(screen.getByRole("option", { name: longTitle + one }).textContent).toBe(longTitle + one)
+    fireEvent.change(note, { target: { value: one } })
+    expect(note.value).toBe(one)
+    for (const fieldset of screen.getByRole("form", { name: "Page settings" }).querySelectorAll("fieldset"))
+      expect(fieldset.classList.contains("min-w-0")).toBe(true)
+    expect(note.classList.contains("max-w-full")).toBe(true)
+    expect(note.classList.contains("w-full")).toBe(true)
+    act(() => applyAccountLocale("ru", 1, localeSessionEpoch()))
+    fireEvent.change(screen.getByRole("combobox", { name: "Шаблон" }), { target: { value: "schedule" } })
+    const frameSelect = screen.getByRole<HTMLSelectElement>("combobox", { name: "Рамка" })
+    const timeZone = screen.getByRole<HTMLInputElement>("textbox", { name: "Часовой пояс" })
+    for (const control of [frameSelect, timeZone]) {
+      for (const cls of ["block", "w-full", "min-w-0", "max-w-full"]) expect(control.classList.contains(cls)).toBe(true)
+    }
+    fireEvent.change(frameSelect, { target: { value: frame } })
+    fireEvent.change(timeZone, { target: { value: "Asia/Yekaterinburg" } })
+    expect(frameSelect.value).toBe(frame)
+    expect(timeZone.value).toBe("Asia/Yekaterinburg")
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
   it("labels closing as retaining the draft in EN/RU, without submitting", () => {
     const onSave = vi.fn()
     const onClose = vi.fn()

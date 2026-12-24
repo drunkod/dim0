@@ -89,19 +89,29 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it("shows only native full Chronicle loading while pending and removes it on terminal response", async () => {
+it.each([403, 503])("shows native full Chronicle loading while pending and neutral recovery copy after HTTP %s", async (httpStatus) => {
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(true)
   const pending = pendingReply()
   const transport = installFetch(pending)
-  const { status } = fixture()
+  const { area, status } = fixture()
   expect(transport).toHaveBeenCalledTimes(1)
   status("native", "loading")
   status("applet-card", "unavailable")
   status("applet-panel", "unavailable")
+  const hint = "Try opening this page again later."
+  expect(within(area("native")).queryByText(hint)).toBeNull()
 
-  await act(async () => { pending.resolve(new Response(null, { status: 403 })) })
+  await act(async () => { pending.resolve(new Response(null, { status: httpStatus })) })
   expect(transport).toHaveBeenCalledTimes(1)
-  for (const surface of names) status(surface, "unavailable")
+  for (const surface of names) {
+    status(surface, "unavailable")
+    const ui = within(area(surface))
+    expect(ui.getByText("This page is not available yet.")).toBeTruthy()
+    expect(ui.queryByRole("button")).toBeNull()
+    expect(ui.queryByRole("link")).toBeNull()
+    if (surface === "native") expect(ui.getByText(hint)).toBeTruthy()
+    else expect(ui.queryByText(hint)).toBeNull()
+  }
 })
 
 it("stays neutral offline, ignores the superseded Chronicle read and renders a confirmed empty model", async () => {

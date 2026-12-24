@@ -57,7 +57,7 @@ export function CommunityTemplateTransfer({ config, choices, onApply }: {
       value.length > MAX_JSON ? t("Template is too long (8,192 characters maximum).") :
         t("Template not recognized: check the format and version."))
   }
-  return <section aria-label={t("Transfer template")} className="space-y-2 border-t pt-2">
+  return <section aria-label={t("Transfer template")} className="min-w-0 space-y-2 border-t pt-2">
     <div className="flex flex-wrap gap-2">
       <button type="button" className="rounded border px-2 py-1" disabled={!exported} onClick={async () => {
         try {
@@ -85,12 +85,12 @@ export function CommunityTemplateTransfer({ config, choices, onApply }: {
     </div>
     {panel === "export" && exported && <label className="block">
       {t("JSON to export")}
-      <textarea className="block w-full rounded border p-2" rows={4} readOnly value={json} />
+      <textarea className="block w-full min-w-0 max-w-full rounded border p-2" rows={4} readOnly value={json} />
     </label>}
-    {panel === "import" && <div className="space-y-2">
+    {panel === "import" && <div className="min-w-0 space-y-2">
     <label className="block">
       {t("Choose template file")}
-      <input type="file" accept=".json,application/json" className="block w-full" onChange={async event => {
+      <input type="file" accept=".json,application/json" className="block w-full min-w-0 max-w-full" onChange={async event => {
         const file = event.currentTarget.files?.[0]
         if (!file) return
         event.currentTarget.value = ""
@@ -117,7 +117,7 @@ export function CommunityTemplateTransfer({ config, choices, onApply }: {
       <summary className="cursor-pointer">{t("Paste JSON manually")}</summary>
     <label className="block">
       {t("Template JSON to import")}
-      <textarea className="block w-full rounded border p-2" rows={4} value={input} onChange={event => {
+      <textarea className="block w-full min-w-0 max-w-full rounded border p-2" rows={4} value={input} onChange={event => {
         fileRequest.current += 1
         setInput(event.currentTarget.value)
         setChecked(null)
@@ -127,11 +127,11 @@ export function CommunityTemplateTransfer({ config, choices, onApply }: {
     </label>
     <button type="button" className="rounded border px-3 py-1" disabled={!input.trim()} onClick={() => validate(input)}>{t("Check template")}</button>
     </details>
-    {checked && <fieldset className="space-y-2">
+    {checked && <fieldset className="min-w-0 space-y-2">
       <legend>{t("Matches on this board")}</legend>
       {checked.slots.map(slot => <label key={slot.id} className="block">
         {slot.kind === "frame" ? t("Frame") : t("Record") + " " + slot.id.slice(5)}
-        <select className="ml-2 rounded border p-1" value={bound[slot.id] ?? ""} onChange={event => {
+        <select className="mt-1 block w-full min-w-0 max-w-full rounded border p-1" value={bound[slot.id] ?? ""} onChange={event => {
           const value = event.currentTarget.value
           setBindings(previous => ({ ...previous, [slot.id]: value }))
         }}>

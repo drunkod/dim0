@@ -6,6 +6,7 @@ import type { ConfirmedBoardProjection } from "../view-data/confirmed-board"
 import { configurationTitle, readAuthoring } from "./authoring"
 import { resolveTemplate } from "./view-registry"
 import { QueueRankSection } from "./queue-rank-editor"
+import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
 
 const mocked = vi.hoisted(() => ({ patch: vi.fn(), current: vi.fn(), state: vi.fn() }))
 vi.mock("../harness/store/board-app-store", () => ({ useBoardAppStore: { getState: mocked.state } }))
@@ -45,9 +46,30 @@ beforeEach(() => {
   mocked.state.mockReturnValue(state)
   mocked.patch.mockResolvedValue({})
 })
-afterEach(cleanup)
+afterEach(() => { cleanup(); clearAccountLocale() })
 
 describe("queue rank authoring", () => {
+  it("constrains long performer and number inputs under Russian labels without changing the saved record", () => {
+    const title = "ДлинноеНазваниеИсполнителя".repeat(7)
+    applyAccountLocale("ru", 1, localeSessionEpoch())
+    show(snapshot(row(id, "rectangle", 0, title, "Порядок: 2\nnotes")))
+    fireEvent.click(button("Изменить порядок выступлений"))
+    const form = screen.getByRole("form", { name: "Изменить порядок выступлений" })
+    const select = screen.getByLabelText<HTMLSelectElement>("Исполнитель")
+    const input = screen.getByRole<HTMLInputElement>("spinbutton", { name: "Номер в очереди" })
+    for (const control of [select, input]) {
+      for (const cls of ["block", "w-full", "min-w-0", "max-w-full"]) expect(control.classList.contains(cls)).toBe(true)
+    }
+    expect(form.classList.contains("max-w-full")).toBe(true)
+    expect(form.querySelector("fieldset")?.classList.contains("min-w-0")).toBe(true)
+    expect(screen.getByRole("option", { name: title }).textContent).toBe(title)
+    expect(select.value).toBe(id)
+    expect(input.value).toBe("2")
+    fireEvent.change(input, { target: { value: "3" } })
+    expect(button("Сохранить номер").parentElement?.classList.contains("flex-wrap")).toBe(true)
+    expect(mocked.patch).not.toHaveBeenCalled()
+  })
+
   it("includes an unranked note, preserves ID/title/full markdown, projects it only after save", async () => {
     show(); open()
     expect(screen.getAllByRole("option").map(o => o.textContent)).toEqual(["Choose a performer", "Anna"])

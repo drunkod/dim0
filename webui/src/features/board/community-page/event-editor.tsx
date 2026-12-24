@@ -86,17 +86,17 @@ export function CommunityEventEditor({ template, timeZone, choices, allowSupplem
 
   function time(label: string, key: "planned" | "end" | "started" | "finished", required: boolean) {
     return <label className="block">{label}
-      <input className="ml-2 rounded border bg-background p-1" type="datetime-local" step={1} required={required}
+      <input className="mt-1 block w-full min-w-0 max-w-full rounded border bg-background p-1" type="datetime-local" step={1} required={required}
         aria-describedby={hint} value={selected?.draft[key] ?? ""} onChange={event => change(key, event.target.value)} />
     </label>
   }
 
-  return <form aria-label={t("Event editor")} onSubmit={submit} className="space-y-3 rounded-lg border bg-background p-4">
+  return <form aria-label={t("Event editor")} onSubmit={submit} className="w-full min-w-0 max-w-full space-y-3 rounded-lg border bg-background p-4">
     <h2 className="text-lg font-semibold">{t("Event editor")}</h2>
     <p id={hint}>{t("Time zone: {{zone}}", { zone: selected?.timeZone ?? timeZone })}</p>
-    <fieldset disabled={saving} className="space-y-3">
+    <fieldset disabled={saving} className="min-w-0 space-y-3">
       <label className="block">{t("Event")}
-        <select className="ml-2 max-w-full rounded border bg-background p-1" value={staleDraft && current && !contextStale ? "" : selected?.choice.id ?? ""}
+        <select className="mt-1 block w-full min-w-0 max-w-full rounded border bg-background p-1" value={staleDraft && current && !contextStale ? "" : selected?.choice.id ?? ""}
           disabled={contextStale} onChange={event => select(event.target.value)}>
           <option value="">{t("Choose an event")}</option>
           {selected && !current && <option value={selected.choice.id}>{t("Event unavailable")}</option>}
@@ -107,7 +107,7 @@ export function CommunityEventEditor({ template, timeZone, choices, allowSupplem
         {time(t("Scheduled start"), "planned", true)}
         {selected.template === "schedule" ? time(t("Scheduled end"), "end", false) : <>
           <label className="block">{t("Phase")}
-            <select className="ml-2 rounded border bg-background p-1" value={selected.draft.phase}
+            <select className="mt-1 block w-full min-w-0 max-w-full rounded border bg-background p-1" value={selected.draft.phase}
               onChange={event => change("phase", event.target.value as EventDraft["phase"])}>
               <option value="planned">{t("Preparation")}</option>
               <option value="live">{t("Live now")}</option>
@@ -118,12 +118,12 @@ export function CommunityEventEditor({ template, timeZone, choices, allowSupplem
           {selected.draft.phase === "archived" && time(t("Actual end"), "finished", true)}
         </>}
         <label className="block">{t("Description")}
-          <textarea className="mt-1 block w-full rounded border bg-background p-1"
+          <textarea className="mt-1 block w-full min-w-0 max-w-full rounded border bg-background p-1"
             value={selected.draft.description} onChange={event => change("description", event.target.value)} />
         </label>
         {allowSupplement && template === "schedule" && selected.template === "schedule" && <>
           <label className="block">{t("Additional description (optional)")}
-            <textarea className="mt-1 block w-full rounded border bg-background p-1" maxLength={scheduleSupplementLimit}
+            <textarea className="mt-1 block w-full min-w-0 max-w-full rounded border bg-background p-1" maxLength={scheduleSupplementLimit}
               disabled={selected.removeExtra} value={selected.extra}
               onChange={event => { const extra = event.target.value; setSelected(old => old && { ...old, extra }); setError("") }} />
           </label>
@@ -143,7 +143,7 @@ export function CommunityEventEditor({ template, timeZone, choices, allowSupplem
           : choices.length ? t("Select an event to enable saving.")
             : t("No events are available to edit.")}
       </p>}
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <button type="submit" className="rounded border px-3 py-1 font-medium" disabled={saveUnavailable} aria-describedby={saveUnavailable ? saveHint : undefined}>
           {saving ? t("Saving…") : t("Save event")}
         </button>

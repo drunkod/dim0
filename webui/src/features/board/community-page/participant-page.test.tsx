@@ -21,13 +21,28 @@ describe("participant page onboarding", () => {
     expect(status.textContent).toContain("Настроить страницу")
   })
 
-  it("keeps unavailable and preview states generic", () => {
-    applyAccountLocale("ru-RU", 1, localeSessionEpoch())
+  it.each([
+    ["en-US", "This page is not available yet.", "Try opening this page again later.", "No records yet."],
+    ["ru-RU", "Страница пока недоступна.", "Попробуйте открыть эту страницу снова позднее.", "Пока нет записей."],
+  ] as const)("keeps unavailable states neutral and offers the full Page a recovery hint in %s", (locale, title, hint, empty) => {
+    applyAccountLocale(locale, 1, localeSessionEpoch())
     const { rerender } = render(<ParticipantPage model={null} density="full" />)
-    expect(screen.getByRole("status").textContent).toContain("Страница пока недоступна")
+    const status = screen.getByRole("status")
+    expect(within(status).getByText(title)).toBeTruthy()
+    expect(within(status).getByText(hint)).toBeTruthy()
+    expect(screen.queryByRole("button")).toBeNull()
+    expect(screen.queryByRole("link")).toBeNull()
+    expect(screen.queryByText(empty)).toBeNull()
     rerender(<ParticipantPage model={null} density="preview" previewAppletId="test" setupNeeded />)
-    expect(screen.getByRole("status").textContent).toContain("Страница пока недоступна")
-    expect(screen.queryByText(/Настроить страницу/)).toBeNull()
+    expect(screen.getByRole("status").textContent).toBe(title)
+    expect(screen.queryByText(hint)).toBeNull()
+    expect(screen.queryByText(/Configure page|Настроить страницу/)).toBeNull()
+    rerender(<ParticipantPage model={null} density="full" previewAppletId="test" setupNeeded />)
+    expect(screen.getByRole("status").textContent).toBe(title)
+    expect(screen.queryByText(hint)).toBeNull()
+    rerender(<ParticipantPage model={{ blocks: [] }} density="full" />)
+    expect(screen.getByRole("status").textContent).toBe(empty)
+    expect(screen.queryByText(hint)).toBeNull()
   })
 
   it("prefers an available model even if setup was requested", () => {

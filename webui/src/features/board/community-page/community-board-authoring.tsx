@@ -269,11 +269,11 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
       throw error
     }
   }
-  return <div data-community-board-authoring className="space-y-4 px-4 pb-4">
+  return <div data-community-board-authoring className="min-w-0 space-y-4 px-4 pb-4">
     {(existingSavePending || awaitingProjection) && <p role="status" className="text-sm text-muted-foreground">
       {t(existingSavePending ? "Saving…" : "Loading…")}</p>}
     {!editing && !eventSource && <PageConfigurationSummary authoring={latest} />}
-    {!editing && !eventSource && <div className="flex flex-wrap items-start gap-3">
+    {!editing && !eventSource && <div className="flex min-w-0 flex-wrap items-start gap-3">
       <button className="rounded border px-2 py-1 text-sm" type="button" disabled={awaitingProjection || (latest.conflict && !firstSave)}
         onClick={() => { if (!awaitingConfigProjection(latest, readExistingConfigSave())) setEditing(latest) }}>{t("Configure page")}</button>
       {!latest.conflict && <CommunityPreviewControl store={store} snapshot={snapshot} onFocusPreview={onPreviewFocus} />}

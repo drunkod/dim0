@@ -45,6 +45,24 @@ it("rejects malformed, oversized and unknown template JSON", () => {
   expect(onApply).not.toHaveBeenCalled()
 })
 
+it("bounds a long frame binding and preserves the imported identity", () => {
+  const onApply = vi.fn()
+  const title = "ДлинноеНазваниеРамки".repeat(8)
+  render(<CommunityTemplateTransfer config={config} choices={[{ id: frame, kind: "frame", title }]} onApply={onApply} />)
+  openImport()
+  fireEvent.change(input(), { target: { value: '{"version":1,"template":"catalog","slot":"frame"}' } })
+  check()
+  const select = screen.getByLabelText<HTMLSelectElement>("Frame")
+  for (const cls of ["block", "w-full", "min-w-0", "max-w-full"]) expect(select.classList.contains(cls)).toBe(true)
+  expect(select.closest("fieldset")?.classList.contains("min-w-0")).toBe(true)
+  expect(screen.getByRole("option", { name: title }).textContent).toBe(title)
+  fireEvent.change(select, { target: { value: frame } })
+  expect(select.value).toBe(frame)
+  expect(onApply).not.toHaveBeenCalled()
+  fireEvent.click(apply())
+  expect(onApply).toHaveBeenCalledExactlyOnceWith({ template: "catalog", frameId: frame })
+})
+
 it("offers only frames for a frame slot", () => {
   render(<CommunityTemplateTransfer config={config} choices={choices} onApply={vi.fn()} />)
   openImport()

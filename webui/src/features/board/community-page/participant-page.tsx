@@ -22,7 +22,10 @@ export function ParticipantPage({ model, density, previewAppletId, setupNeeded =
   )
   if (!model) return (
     <div role="status" data-community-page="unavailable" className="p-4 text-sm text-muted-foreground">
-      {t("This page is not available yet.")}
+      {!compact && !isPreview ? <>
+        <p>{t("This page is not available yet.")}</p>
+        <p className="mt-1">{t("Try opening this page again later.")}</p>
+      </> : t("This page is not available yet.")}
     </div>
   )
   const style = resolveTemplate(model.template ?? "cards")?.presentation ?? cardsPresentation
