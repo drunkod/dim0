@@ -401,3 +401,321 @@ index 0000000..c9c7a0c
 +  const height = getContentHeight(realLines, getLineHeightPx(typography.fontSize))
 +  expect(box.h).toBeGreaterThanOrEqual(height)
 +})
+diff --git a/packages/core/src/render/index.ts b/packages/core/src/render/index.ts
+index b81503a..3f6cfdc 100644
+--- a/packages/core/src/render/index.ts
++++ b/packages/core/src/render/index.ts
+@@ -4,6 +4,8 @@ export type { FrameLoop, FrameStats } from './frame-loop'
+ export { createFrameLoop } from './frame-loop'
+ export type { Renderer, RendererOptions } from './renderer'
+ export { createRenderer } from './renderer'
++export type { NodeContentPresentation } from './node-content-presentation'
++export { bindNodeContentPresentation } from './node-content-presentation'
+ export { paintBackground } from './background'
+ export type { MinimapContentOptions } from './minimap'
+ export {
+diff --git a/packages/core/src/render/node-content-presentation.ts b/packages/core/src/render/node-content-presentation.ts
+new file mode 100644
+index 0000000..889853a
+--- /dev/null
++++ b/packages/core/src/render/node-content-presentation.ts
+@@ -0,0 +1,67 @@
++import type { CanvasStore } from '../store'
++import type { Node } from '../types'
++
++/**
++ * Trusted host's optional, local-only, nonempty markdown for canvas body paint.
++ * Return undefined to keep the canonical text. The resolver is read-only and
++ * synchronous; callers should precompute and check the current source identity.
++ * This affects neither Node, serialization, editing, copy nor shared state.
++ * Rebind when the resolver output changes (e.g. scope, data revision, locale).
++ */
++export type NodeContentPresentation = (node: Readonly<Node>) => string | undefined
++type Binding = { resolve: NodeContentPresentation }
++const bindings = new WeakMap<CanvasStore, Binding>()
++const listeners = new WeakMap<CanvasStore, Set<() => void>>()
++
++const notify = (store: CanvasStore): void => {
++  for (const listener of listeners.get(store) ?? []) listener()
++}
++
++/** One active presentation owner per store. A stale release cannot clear its successor. */
++export const bindNodeContentPresentation = (
++  store: CanvasStore,
++  resolve: NodeContentPresentation,
++): (() => void) => {
++  const binding: Binding = { resolve }
++  bindings.set(store, binding)
++  notify(store)
++  return () => {
++    if (bindings.get(store) !== binding) return
++    bindings.delete(store)
++    notify(store)
++  }
++}
++
++/** Internal renderer integration: normal repaint/cache invalidation, no scene events. */
++export const subscribeNodeContentPresentation = (
++  store: CanvasStore,
++  listener: () => void,
++): (() => void) => {
++  let set = listeners.get(store)
++  if (!set) {
++    set = new Set()
++    listeners.set(store, set)
++  }
++  set.add(listener)
++  return () => {
++    set.delete(listener)
++    if (set.size === 0 && listeners.get(store) === set) listeners.delete(store)
++  }
++}
++
++/** Internal renderer integration: do not hand a modified node to another subsystem. */
++export const readNodeContentPresentation = (
++  store: CanvasStore,
++  node: Node,
++): Node['content'] => {
++  const binding = bindings.get(store)
++  const canonical = node.content
++  if (!binding || !canonical?.trim()) return canonical
++  try {
++    const content = binding.resolve(node)
++    return typeof content === 'string' && content.trim() ? content : canonical
++  } catch {
++    // An optional host presentation must not interrupt a normal paint frame.
++    return canonical
++  }
++}
+diff --git a/packages/core/src/render/renderer.ts b/packages/core/src/render/renderer.ts
+index d150994..9a7e71b 100644
+--- a/packages/core/src/render/renderer.ts
++++ b/packages/core/src/render/renderer.ts
+@@ -39,6 +39,7 @@ import { type AssetCache, createAssetCache, paintIconNode, paintImageNode } from
+ import { paintBackground } from './background'
+ import { type CanvasSurface, clearSurface, setupSurface, sizeSurface } from './canvas-setup'
+ import { type FrameLoop, type FrameStats, createFrameLoop } from './frame-loop'
++import { readNodeContentPresentation, subscribeNodeContentPresentation } from './node-content-presentation'
+ import {
+   DEFAULT_SELECTION_COLOR,
+   drawEdgeEndpointHandles,
+@@ -1154,7 +1155,7 @@ export const createRenderer = (opts: RendererOptions): Renderer => {
+    * rotation applied). No-op when content is empty.
+    */
+   const paintNodeContent = (ctx: CanvasRenderingContext2D, node: Node, env: RenderEnv): void => {
+-    const content = node.content
++    const content = readNodeContentPresentation(store, node)
+     if (!content || !content.trim()) return
+     const style = node.style
+     const fontSize = style?.fontSize ?? 'M'
+@@ -1633,6 +1634,12 @@ export const createRenderer = (opts: RendererOptions): Renderer => {
+     loop.requestFrame()
+   }
+
++  // A local presentation changes body paint only; reuse the normal renderer
++  // invalidation path rather than emitting synthetic store mutations.
++  const unsubPresentation = subscribeNodeContentPresentation(store, () => {
++    requestRepaint()
++    interactiveDirty = true
++  })
+   const unsubChange = store.subscribe('change', onStoreChange)
+   const unsubCamera = store.subscribe('camera', onCameraChange)
+   const unsubSelection = store.subscribe('selection', onSelectionChange)
+@@ -1706,6 +1713,7 @@ export const createRenderer = (opts: RendererOptions): Renderer => {
+     dispose() {
+       loop.stop()
+       unsubChange()
++      unsubPresentation()
+       unsubCamera()
+       unsubSelection()
+       unsubInteraction()
+diff --git a/packages/core/tests/node-content-presentation.test.ts b/packages/core/tests/node-content-presentation.test.ts
+new file mode 100644
+index 0000000..58ef197
+--- /dev/null
++++ b/packages/core/tests/node-content-presentation.test.ts
+@@ -0,0 +1,95 @@
++import { describe, expect, test } from 'vitest'
++import {
++  bindNodeContentPresentation,
++  readNodeContentPresentation,
++  subscribeNodeContentPresentation,
++} from '../src/render/node-content-presentation'
++import { createCanvasStore } from '../src/store'
++import { type Node, asClientId, asNodeId } from '../src/types'
++
++const note: Node = {
++  id: asNodeId('configuration'),
++  type: 'text',
++  x: 100,
++  y: 100,
++  w: 200,
++  h: 100,
++  angle: 0,
++  z: 0,
++  groups: [],
++  content: '{"blocks":[]}',
++}
++
++describe('local node content presentation', () => {
++  test('store-local read-only resolver with default and unrelated-note fallbacks', () => {
++    const a = createCanvasStore({ clientId: asClientId('a') })
++    const b = createCanvasStore({ clientId: asClientId('b') })
++    a.addNode(note)
++    b.addNode(note)
++    let mutations = 0
++    const unsub = a.subscribe('change', () => { mutations++ })
++    const release = bindNodeContentPresentation(a, node =>
++      node.id === note.id && node.content === note.content ? 'Page settings' : undefined,
++    )
++    expect(readNodeContentPresentation(a, note)).toBe('Page settings')
++    expect(readNodeContentPresentation(b, note)).toBe(note.content)
++    expect(readNodeContentPresentation(a, { ...note, id: asNodeId('other') })).toBe(note.content)
++    expect(readNodeContentPresentation(a, { ...note, content: 'new body' })).toBe('new body')
++    expect(a.getNode(note.id)?.content).toBe(note.content)
++    expect(b.getNode(note.id)?.content).toBe(note.content)
++    release()
++    expect(readNodeContentPresentation(a, note)).toBe(note.content)
++    expect(mutations).toBe(0)
++    unsub()
++  })
++
++  test('falls back to exact canonical text on a bad host resolver and never paints a blank source', () => {
++    const store = createCanvasStore({ clientId: asClientId('a') })
++    const padded = { ...note, content: '  original  ' }
++    const blank = { ...note, content: '  ' }
++    const noBody = { ...note, content: undefined }
++    let invoked = 0
++    const broken = bindNodeContentPresentation(store, () => {
++      invoked++
++      throw new Error('host presentation failed')
++    })
++    expect(readNodeContentPresentation(store, padded)).toBe(padded.content)
++    expect(readNodeContentPresentation(store, blank)).toBe(blank.content)
++    expect(readNodeContentPresentation(store, noBody)).toBe(undefined)
++    expect(invoked).toBe(1)
++    const wrongType = bindNodeContentPresentation(store, () => 42 as unknown as string)
++    expect(readNodeContentPresentation(store, padded)).toBe(padded.content)
++    const recovered = bindNodeContentPresentation(store, () => 'Page settings')
++    broken()
++    wrongType()
++    expect(readNodeContentPresentation(store, padded)).toBe('Page settings')
++    expect(readNodeContentPresentation(store, blank)).toBe(blank.content)
++    recovered()
++    expect(readNodeContentPresentation(store, padded)).toBe(padded.content)
++  })
++
++  test('replacement and release invalidate only the corresponding store, with stale-release safety', () => {
++    const a = createCanvasStore({ clientId: asClientId('a') })
++    const b = createCanvasStore({ clientId: asClientId('b') })
++    let changesA = 0
++    let changesB = 0
++    const unsubA = subscribeNodeContentPresentation(a, () => { changesA++ })
++    const unsubB = subscribeNodeContentPresentation(b, () => { changesB++ })
++    const stale = bindNodeContentPresentation(a, () => 'English')
++    const current = bindNodeContentPresentation(a, () => 'Русский')
++    stale()
++    expect(readNodeContentPresentation(a, note)).toBe('Русский')
++    expect(changesA).toBe(2)
++    expect(changesB).toBe(0)
++    current()
++    current()
++    expect(changesA).toBe(3)
++    expect(readNodeContentPresentation(a, note)).toBe(note.content)
++    unsubA()
++    unsubB()
++    const empty = bindNodeContentPresentation(a, () => ' ')
++    expect(readNodeContentPresentation(a, note)).toBe(note.content)
++    expect(changesA).toBe(3)
++    empty()
++  })
++})
+diff --git a/packages/core/tests/renderer.browser.test.ts b/packages/core/tests/renderer.browser.test.ts
+index 5eb74cb..d89c9ab 100644
+--- a/packages/core/tests/renderer.browser.test.ts
++++ b/packages/core/tests/renderer.browser.test.ts
+@@ -10,7 +10,7 @@ import {
+   getInkRenderStats,
+   resetInkRenderStats,
+ } from '../src/ink'
+-import { createRenderer } from '../src/render'
++import { bindNodeContentPresentation, createRenderer } from '../src/render'
+ import { createCanvasStore } from '../src/store'
+ import { type Node, asClientId, asNodeId } from '../src/types'
+
+@@ -899,3 +899,75 @@ describe('Renderer (browser)', () => {
+     cleanup(staticCanvas, interactiveCanvas)
+   })
+ })
++
++describe('local node content presentation (browser)', () => {
++  test.each(['text', 'rect'] as const)('repaints %s without changing its canonical body', async type => {
++    const { staticCanvas, interactiveCanvas } = makeCanvases()
++    const store = createCanvasStore({ clientId: asClientId('presentation') })
++    const note = rectNode('configuration', { type, content: '{"blocks":[]}' })
++    store.addNode(note)
++    const renderer = createRenderer({
++      store, staticCanvas, interactiveCanvas, width: 800, height: 600,
++    })
++    let changes = 0
++    const unsubscribe = store.subscribe('change', () => { changes++ })
++    let release = () => {}
++    try {
++      renderer.start()
++      await waitFrame()
++      await waitFrame()
++      const raw = readPixels(staticCanvas)
++      const canonical = JSON.stringify(store.getNode(note.id))
++      release = bindNodeContentPresentation(store, n =>
++        n.id === note.id && n.content === note.content ? 'Page settings' : undefined,
++      )
++      await waitFrame()
++      await waitFrame()
++      const english = readPixels(staticCanvas)
++      expect(diffByteCount(raw, english)).toBeGreaterThan(0)
++      // Independent, ordinary renderer with the exact literal as canonical
++      // content: the local presentation should paint the same pixels.
++      const control = makeCanvases()
++      const controlStore = createCanvasStore({ clientId: asClientId('control') })
++      controlStore.addNode({ ...note, content: 'Page settings' })
++      const controlRenderer = createRenderer({
++        store: controlStore,
++        staticCanvas: control.staticCanvas,
++        interactiveCanvas: control.interactiveCanvas,
++        width: control.w,
++        height: control.h,
++      })
++      try {
++        controlRenderer.start()
++        await waitFrame()
++        await waitFrame()
++        expect(diffByteCount(english, readPixels(control.staticCanvas))).toBe(0)
++      } finally {
++        controlRenderer.dispose()
++        cleanup(control.staticCanvas, control.interactiveCanvas)
++      }
++      const staleRelease = release
++      release = bindNodeContentPresentation(store, n =>
++        n.id === note.id ? 'Настройки страницы' : undefined,
++      )
++      staleRelease()
++      await waitFrame()
++      await waitFrame()
++      expect(diffByteCount(english, readPixels(staticCanvas))).toBeGreaterThan(0)
++      expect(JSON.stringify(store.getNode(note.id))).toBe(canonical)
++      expect(changes).toBe(0)
++
++      release()
++      await waitFrame()
++      await waitFrame()
++      expect(diffByteCount(raw, readPixels(staticCanvas))).toBe(0)
++      expect(JSON.stringify(store.getNode(note.id))).toBe(canonical)
++      expect(changes).toBe(0)
++    } finally {
++      release()
++      unsubscribe()
++      renderer.dispose()
++      cleanup(staticCanvas, interactiveCanvas)
++    }
++  })
++})

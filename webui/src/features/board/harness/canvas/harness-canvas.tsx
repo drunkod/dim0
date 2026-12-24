@@ -1,6 +1,7 @@
 import { hasCommunityPageIntent } from "@/features/sharing/community-invite-intent"
 import { communityPageEnabled } from "@/features/board/community-page/feature"
 import { CommunityBoardAuthoring } from "@/features/board/community-page/community-board-authoring"
+import { ConfigurationNotePaintBinding } from "@/features/board/community-page/configuration-note-paint-binding"
 import { CommunityPageSurface } from "@/features/board/community-page/community-page-surface"
 import { readConfirmedBoardProjection, readConfirmedRecordVersion } from "../../view-data/confirmed-board"
 import { createHarnessPersonalPageTestSource, type HarnessPersonalPageTestInput } from "./personal-page-test-source"
@@ -893,6 +894,8 @@ function HarnessCanvasInner({
     <>
       {isBoard ? (
         <>
+          {ready && surfaceReady && allowCommunityPage && canEdit && !presenting &&
+            <ConfigurationNotePaintBinding boardId={scopeBoard} rootId={scopeRoot} />}
           <Canvas
             tool={tool}
             theme={theme.resolver}
