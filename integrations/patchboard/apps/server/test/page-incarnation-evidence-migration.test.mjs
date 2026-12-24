@@ -4,10 +4,11 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { mkdtemp, rm, symlink } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { constants as fsConstants } from "node:fs";
+import { lstat, mkdir, mkdtemp, open, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 import { createJazz, sqlite } from "jazz-tools/backend";
@@ -17,6 +18,63 @@ import privatePermissions from "@patchboard/jazz-schema/private.permissions.json
 const base = "1e993059e0e9f6939d558ac85d8485ed404a9746";
 const schemaPath = "integrations/patchboard/packages/jazz-schema";
 const currentSchemaDir = fileURLToPath(new URL("../../../packages/jazz-schema/", import.meta.url));
+
+// Optional package-only input for a shallow checkout. It proves the exact
+// historical subtree, not possession of the historical Git commit object.
+const legacySchemaTree = "cc651c092b1bdda1610fcda4364087f95b939274";
+const historicalFileCount = 91;
+const historicalByteCount = 4_013_805;
+
+function gitObjectId(type, bytes) {
+  return createHash("sha1").update(`${type} ${bytes.length}\0`).update(bytes).digest();
+}
+
+async function copyVerifiedLegacySchema(input, output) {
+  assert.ok(isAbsolute(input) && await realpath(input) === resolve(input),
+    "legacy schema must be an absolute real directory, not a symlink");
+  const totals = { files: 0, bytes: 0 };
+  async function copyTree(from, to) {
+    assert.ok((await lstat(from)).isDirectory(), "legacy schema directories must not be symlinks");
+    await mkdir(to);
+    const entries = [];
+    for (const name of await readdir(from)) {
+      assert.match(name, /^[A-Za-z0-9][A-Za-z0-9._-]*$/, "unexpected legacy schema path");
+      const source = join(from, name), target = join(to, name);
+      const stat = await lstat(source);
+      if (stat.isDirectory()) {
+        entries.push({ name, mode: "40000", oid: await copyTree(source, target) });
+      } else {
+        assert.ok(stat.isFile() && (stat.mode & 0o7111) === 0,
+          "legacy schema files must be ordinary non-executable files");
+        assert.ok(++totals.files <= historicalFileCount && totals.bytes + stat.size <= historicalByteCount,
+          "unexpected size of legacy schema preimage");
+        const fd = await open(source, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
+        let bytes;
+        try {
+          const opened = await fd.stat();
+          assert.ok(opened.isFile() && opened.mode === stat.mode &&
+            opened.dev === stat.dev && opened.ino === stat.ino && opened.size === stat.size,
+            "legacy schema file changed while opening");
+          bytes = await fd.readFile();
+        } finally {
+          await fd.close();
+        }
+        assert.equal(bytes.length, stat.size, "legacy schema file changed while reading");
+        totals.bytes += bytes.length;
+        await writeFile(target, bytes, { flag: "wx", mode: 0o600 });
+        entries.push({ name, mode: "100644", oid: gitObjectId("blob", bytes) });
+      }
+    }
+    const key = ({ name, mode }) => Buffer.from(mode === "40000" ? `${name}/` : name);
+    entries.sort((a, b) => Buffer.compare(key(a), key(b)));
+    return gitObjectId("tree", Buffer.concat(entries.flatMap(({ mode, name, oid }) =>
+      [Buffer.from(`${mode} ${name}\0`), oid])));
+  }
+  const tree = (await copyTree(input, output)).toString("hex");
+  assert.deepEqual(totals, { files: historicalFileCount, bytes: historicalByteCount },
+    "legacy schema preimage contents are incomplete");
+  assert.equal(tree, legacySchemaTree, "legacy schema Git subtree does not match the reviewed historical package");
+}
 
 test("migrate exact cbd6196f1795 Page snapshot without backfilling incarnation evidence", { timeout: 60000 }, async () => {
   const temp = await mkdtemp(join(tmpdir(), "dim0-page-incarnation-migration-"));
@@ -61,9 +119,16 @@ test("migrate exact cbd6196f1795 Page snapshot without backfilling incarnation e
   const before = process.env.JAZZ_APP_DIR;
   let server;
   try {
-    const gitRoot = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: currentSchemaDir, encoding: "utf8" }).trim();
-    const archive = execFileSync("git", ["archive", base, schemaPath], { cwd: gitRoot, maxBuffer: 40 * 1024 * 1024 });
-    execFileSync("tar", ["-x", "-C", temp], { input: archive });
+    const legacySchemaDir = process.env.DIM0_TEST_PAGE_LEGACY_SCHEMA_DIR;
+    if (legacySchemaDir === undefined) {
+      const gitRoot = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: currentSchemaDir, encoding: "utf8" }).trim();
+      const archive = execFileSync("git", ["archive", base, schemaPath], { cwd: gitRoot, maxBuffer: 40 * 1024 * 1024 });
+      execFileSync("tar", ["-x", "-C", temp], { input: archive });
+    } else {
+      await mkdir(dirname(oldDir), { recursive: true });
+      await copyVerifiedLegacySchema(legacySchemaDir, oldDir);
+      console.log("PAGE_INCARNATION_PREIMAGE_VERIFIED", legacySchemaTree);
+    }
     await symlink(join(currentSchemaDir, "node_modules"), join(oldDir, "node_modules"), "dir");
     const { app: old } = await import(pathToFileURL(join(oldDir, "jazz.generated.ts")).href);
     const { default: oldPermissions } = await import(pathToFileURL(join(oldDir, "private.permissions.json")).href, { with: { type: "json" } });
