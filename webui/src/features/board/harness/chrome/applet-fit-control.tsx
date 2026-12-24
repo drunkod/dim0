@@ -1,12 +1,13 @@
 import { nodeAABB, type NodeId } from "@canvas-harness/core"
 import { useCanvasStore, useNodes, useSelection } from "@canvas-harness/react"
+import { CommunityAppletReadingControl } from "./community-applet-reading-control"
 import { useCopy } from "@/i18n"
 import { overviewCamera, usableScreen } from "../canvas/board-overview"
 import { useHarnessWrapRef } from "../canvas/wrap-ref-context"
 
 /** Frame the selected Applet, not the editor-only inspector. This action only
  * moves the local camera and deliberately does not require authoring rights. */
-export function AppletFitControl() {
+export function AppletFitControl({ allowFullAppletPreview = false }: { allowFullAppletPreview?: boolean } = {}) {
   const { t } = useCopy()
   const store = useCanvasStore()
   const nodes = useNodes()
@@ -29,6 +30,7 @@ export function AppletFitControl() {
   }
 
   return (
+    <>
     <button
       type="button"
       onClick={fit}
@@ -38,5 +40,7 @@ export function AppletFitControl() {
     >
       {t("Fit Applet")}
     </button>
+    {allowFullAppletPreview && <CommunityAppletReadingControl node={selected} />}
+    </>
   )
 }

@@ -50,11 +50,15 @@ describe("community view authoring", () => {
     const onDraftChange = vi.fn()
     render(<CommunityViewBuilder initialConfig={null} choices={choices} onSave={onSave}
       onClose={onClose} onDraftChange={onDraftChange} />)
-    expect(screen.getByRole("button", { name: "Close and keep draft" })).toBeTruthy()
+    const close = screen.getByRole("button", { name: "Close and keep draft" })
+    const hint = document.getElementById(close.getAttribute("aria-describedby") ?? "")
+    expect(hint?.textContent).toContain("Drafts stay in this editor only.")
+    expect(hint?.textContent).toContain("Reloading, leaving the board or changing its view can clear them.")
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull()
     click("Add block")
     const lastDraft = onDraftChange.mock.lastCall?.[0]
     act(() => applyAccountLocale("ru", 1, localeSessionEpoch()))
+    expect(hint?.textContent).toContain("Черновики хранятся только в этом редакторе.")
     click("Закрыть и сохранить черновик")
     expect(onClose).toHaveBeenCalledOnce()
     expect(onSave).not.toHaveBeenCalled()

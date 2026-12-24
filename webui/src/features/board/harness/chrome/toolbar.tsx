@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { useCopy } from "@/i18n"
 import {
+  CheckmarkIcon,
   ChevronDownIcon,
   CircleClusterIcon,
   CircleShapeIcon,
@@ -262,6 +263,7 @@ export function HarnessChangeView({ allowCommunityPage = false }: { allowCommuni
 
   const viewOptions = allowCommunityPage ? [...VIEW_OPTIONS, PAGE_VIEW_OPTION] : VIEW_OPTIONS
   const activeView = viewOptions.find((v) => v.id === viewMode) ?? VIEW_OPTIONS[0]
+  const currentViewLabelId = useId()
   const ActiveViewIcon = activeView.icon
   return (
     <DropdownMenu open={viewMenuOpen} onOpenChange={open => {
@@ -279,11 +281,11 @@ export function HarnessChangeView({ allowCommunityPage = false }: { allowCommuni
               onPointerDownCapture={e => { if (e.button === 0 && !e.ctrlKey) transition?.beginMenu() }}
               onKeyDownCapture={e => { if (["Enter", " ", "ArrowDown"].includes(e.key)) transition?.beginMenu() }}
               aria-label={t("Change view")}
-              aria-pressed={viewMenuOpen}
+              aria-describedby={currentViewLabelId}
               className={viewMenuOpen ? activeClass : inactiveClass}
             >
               <ActiveViewIcon className="size-4 shrink-0" weight="fill" />
-              <span className="sr-only text-[10px] md:not-sr-only">
+              <span id={currentViewLabelId} className="sr-only text-[10px] md:not-sr-only">
                 {t(activeView.label)}
               </span>
               <ChevronDownIcon className="hidden size-3 shrink-0 text-muted-foreground md:block" />
@@ -304,6 +306,7 @@ export function HarnessChangeView({ allowCommunityPage = false }: { allowCommuni
           return (
             <DropdownMenuItem
               key={option.id}
+              aria-current={option.id === activeView.id ? true : undefined}
               onSelect={() => {
                 transition?.selectView(option.id)
                 setViewMode(option.id)
@@ -315,6 +318,7 @@ export function HarnessChangeView({ allowCommunityPage = false }: { allowCommuni
                 weight={option.id === viewMode ? "fill" : undefined}
               />
               <span>{t(option.label)}</span>
+              {option.id === activeView.id && <CheckmarkIcon aria-hidden="true" className="ml-auto size-4" />}
             </DropdownMenuItem>
           )
         })}

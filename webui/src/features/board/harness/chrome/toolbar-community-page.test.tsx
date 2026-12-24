@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { clearAccountLocale, refreshAccountLocale } from "@/i18n"
 import { createCanvasStore } from "@canvas-harness/core"
@@ -51,6 +51,36 @@ describe("Community Page in the native Change view menu", () => {
     fireEvent.click(files)
     expect(useBoardAppStore.getState().viewMode).toBe("files")
     expect(trigger.textContent).toBe("Файлы")
+  })
+
+  it.each([
+    { locale: "en", action: "Change view", board: "Board", files: "Files", page: "Page" },
+    { locale: "ru", action: "Сменить вид", board: "Доска", files: "Файлы", page: "Страница" },
+  ])("exposes the actual view before opening and after a keyboard selection ($locale)", async labels => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ locale: labels.locale, version: 1 })))
+    await act(() => refreshAccountLocale())
+    render(<HarnessChangeView allowCommunityPage />)
+    const trigger = screen.getByRole("button", { name: labels.action, description: labels.board })
+    act(() => trigger.focus())
+    fireEvent.keyDown(trigger, { key: "Enter" })
+    const board = await screen.findByRole("menuitem", { name: labels.board, current: true })
+    const files = screen.getByRole("menuitem", { name: labels.files, current: false })
+    expect(screen.getAllByRole("menuitem", { current: true })).toHaveLength(1)
+    // Current has a separate decorative mark, not only a bolder/colored view icon.
+    expect(board.querySelectorAll("svg").length).toBe(files.querySelectorAll("svg").length + 1)
+    fireEvent.keyDown(board, { key: "ArrowDown" })
+    await waitFor(() => expect(document.activeElement).toBe(files))
+    fireEvent.keyDown(files, { key: "Enter" })
+    expect(useBoardAppStore.getState().viewMode).toBe("files")
+    expect(screen.getByRole("button", { name: labels.action, description: labels.files })).toBe(trigger)
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+
+    fireEvent.keyDown(trigger, { key: "Enter" })
+    await screen.findByRole("menuitem", { name: labels.files, current: true })
+    expect(screen.getByRole("menuitem", { name: labels.page, current: false })).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" })
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+    expect(useBoardAppStore.getState().viewMode).toBe("files")
   })
 
   it("leaves Page buttons and native browser shortcuts alone", () => {

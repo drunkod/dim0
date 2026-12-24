@@ -1,7 +1,7 @@
 import { useCopy } from "@/i18n"
 import { isScheduleTimeZone } from "./schedule"
 import { CommunityTemplateTransfer as TemplateTransfer } from "./template-transfer"
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react"
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import { parseBlocks } from "./view-registry"
 
 type Field = "title" | "text"
@@ -27,11 +27,13 @@ type Props = {
   onDraftChange?: (draft: CommunityViewDraft, modified: boolean) => void
   saveBlocked?: boolean
   onCheckSave?: () => Promise<string>
+  onRetryOriginalSave?: () => Promise<string>
 }
 const LIMIT = 12
 
-export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onSave, onClose, onDraftChange, saveBlocked = false, onCheckSave }: Props) {
+export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onSave, onClose, onDraftChange, saveBlocked = false, onCheckSave, onRetryOriginalSave }: Props) {
   const { t } = useCopy()
+  const draftHint = useId()
   const config = initialConfig && typeof initialConfig === "object" && !Array.isArray(initialConfig)
     ? initialConfig as Record<string, unknown> : null
   const [template, setTemplate] = useState<Template>(() => initialDraft?.template ?? initialTemplate(config?.template))
@@ -118,6 +120,10 @@ export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onS
     setError("")
     setCheckMessage("")
     try {
+      // Even an otherwise untouched form becomes an attempted draft once Save
+      // is dispatched. Preserve its captured base if that outcome is unknown.
+      resumedDraft.current = true
+      onDraftChange?.({ template, blocks, frameId, prefix, timeZone }, true)
       await onSave(draftConfig)
       onClose()
     } catch (reason) {
@@ -129,12 +135,13 @@ export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onS
   }
 
   async function checkSavedPage() {
-    if (busy.current || !onCheckSave) return
+    const action = onRetryOriginalSave ?? onCheckSave
+    if (busy.current || !action) return
     busy.current = true
     setChecking(true)
     setError("")
     setCheckMessage("")
-    try { setCheckMessage(await onCheckSave()) }
+    try { setCheckMessage(await action()) }
     catch (reason) { setError(reason instanceof Error && reason.message ? reason.message : t("Could not verify the saved page. Your input is still in the form.")) }
     finally { busy.current = false; setChecking(false) }
   }
@@ -145,11 +152,14 @@ export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onS
       <h2 className="text-lg font-semibold">{t("Page settings")}</h2>
       <div className="flex flex-wrap gap-3">
         <button className="rounded border px-3 py-1 font-medium" type="submit" disabled={saving || checking || saveBlocked}>{saving ? t("Saving…") : t("Save view")}</button>
-        {onCheckSave && <button className="rounded border px-3 py-1" type="button" disabled={saving || checking}
-          onClick={checkSavedPage}>{checking ? t("Checking saved page…") : t("Check saved page")}</button>}
-        <button type="button" disabled={saving || checking} onClick={onClose}>{t("Close and keep draft")}</button>
+        {(onCheckSave || onRetryOriginalSave) && <button className="rounded border px-3 py-1" type="button" disabled={saving || checking}
+          onClick={checkSavedPage}>{onRetryOriginalSave
+            ? t(checking ? "Retrying original save…" : "Retry original save")
+            : t(checking ? "Checking saved page…" : "Check saved page")}</button>}
+        <button type="button" disabled={saving || checking} aria-describedby={draftHint} onClick={onClose}>{t("Close and keep draft")}</button>
       </div>
     </div>
+    <p id={draftHint} className="text-xs text-muted-foreground">{t("Drafts stay in this editor only. Reloading, leaving the board or changing its view can clear them.")}</p>
     {malformed && <p role="status">{t("Selected page configuration could not be read. You can rebuild it.")}</p>}
     <fieldset disabled={saving || checking} className="min-w-0 space-y-4">
       <label className="block">{t("Template")}

@@ -10,6 +10,7 @@ type View = Readonly<{ id: string; version: number }>
 type Entry = {
   data: ChronicleResponse | null
   loading: boolean
+  recovery?: ChronicleReadRecovery
   users: Map<() => void, number>
   abort?: AbortController
   detach?: () => void
@@ -17,6 +18,13 @@ type Entry = {
 const cache = new WeakMap<ConfirmedBoardProjection, Map<string, Entry>>()
 /** Presentation state only; no rows are retained or exposed while loading. */
 export const chronicleReadLoading = Symbol("Community Chronicle loading")
+/** Only a completed transient failure may offer this action; denied and
+ * unverified responses retain the neutral unavailable state. */
+export type ChronicleReadRecovery = Readonly<{ kind: "retryable"; retry: () => void }>
+export type ChronicleReadState = ChronicleResponse | ChronicleReadRecovery | typeof chronicleReadLoading | null
+export function isChronicleReadRecovery(value: ChronicleReadState): value is ChronicleReadRecovery {
+  return !!value && typeof value === "object" && "kind" in value && value.kind === "retryable"
+}
 const noSnapshot = () => null
 const noSubscribe = () => () => {}
 const version = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 1
@@ -58,9 +66,9 @@ function resource(snapshot: ConfirmedBoardProjection, view: View) {
   const key = view.id + ":" + view.version
   const get = () => cache.get(snapshot)?.get(key)
   return {
-    getSnapshot: (): ChronicleResponse | typeof chronicleReadLoading | null => {
+    getSnapshot: (): ChronicleReadState => {
       const entry = get()
-      return entry?.loading ? chronicleReadLoading : entry?.data ?? null
+      return entry?.loading ? chronicleReadLoading : entry?.data ?? entry?.recovery ?? null
     },
     subscribe(listener: () => void) {
       let map = cache.get(snapshot)
@@ -83,6 +91,7 @@ function resource(snapshot: ConfirmedBoardProjection, view: View) {
           if (terminal || current.abort || get() !== current) return
           if (navigator.onLine === false) { retry = true; return }
           retry = false
+          current.recovery = undefined
           const abort = new AbortController()
           current.abort = abort
           current.loading = true
@@ -98,15 +107,26 @@ function resource(snapshot: ConfirmedBoardProjection, view: View) {
               if (!response.ok) {
                 retry = response.status === 408 || response.status === 429 || response.status >= 500
                 terminal = !retry
+                if (retry) current.recovery = recovery
                 return
               }
-              const data = decode(await response.json(), view)
+              let data: ChronicleResponse | null
+              try { data = decode(await response.json(), view) }
+              catch { data = null }
               // Keep a verified result during same-key unsubscribe/reacquire grace.
               // Final cleanup removes the entry; late or foreign entries cannot publish.
               if (!active()) return
               if (!data) { terminal = true; return }
               current.data = data
-            } catch { if (active()) retry = true }
+            } catch (error) {
+              if (active()) {
+                // A failed fetch has no DTO. Never treat a malformed response or
+                // an unexpected exception as permission to retry a read.
+                retry = error instanceof TypeError
+                terminal = !retry
+                if (retry) current.recovery = recovery
+              }
+            }
             finally {
               if (get() === current && current.abort === abort) {
                 current.abort = undefined
@@ -115,11 +135,20 @@ function resource(snapshot: ConfirmedBoardProjection, view: View) {
             }
           })()
         }
+        const recovery: ChronicleReadRecovery = Object.freeze({
+          kind: "retryable",
+          retry: () => {
+            if (get() !== current || current.recovery !== recovery || !retry ||
+                terminal || current.abort || !current.users.size || navigator.onLine === false) return
+            start()
+          },
+        })
         const offline = () => {
           current.abort?.abort()
           current.abort = undefined
           retry = !terminal
           current.data = null
+          current.recovery = undefined
           current.loading = false
           notify()
         }
@@ -144,13 +173,14 @@ function resource(snapshot: ConfirmedBoardProjection, view: View) {
           subscribed.detach?.()
           subscribed.abort?.abort()
           subscribed.data = null
+          subscribed.recovery = undefined
         })
       }
     },
   }
 }
 
-export function useChronicleRead(snapshot: ConfirmedBoardProjection | null, view: View | null): ChronicleResponse | typeof chronicleReadLoading | null {
+export function useChronicleRead(snapshot: ConfirmedBoardProjection | null, view: View | null): ChronicleReadState {
   const viewId = view?.id
   const revision = view?.version
   const source = useMemo(() =>

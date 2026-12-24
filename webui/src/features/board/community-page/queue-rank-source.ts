@@ -20,7 +20,7 @@ export function readQueueSource(snapshot: ConfirmedBoardProjection) {
   const bounds = frame.bounds
   const choices = Array.from(state.data.rows()).filter(row => inQueueFrame(row, bounds)).map(row => {
     const fields = row.fields(["title", "text"])
-    return { id: row.id, version: row.version, title: fields[0].value, rank: readQueueHeader(fields[1].value)?.rank ?? null }
+    return { id: row.id, version: row.version, bounds: row.bounds, title: fields[0].value, rank: readQueueHeader(fields[1].value)?.rank ?? null }
   })
   return { configuration: { id: state.current.id, version: state.current.version }, choices }
 }

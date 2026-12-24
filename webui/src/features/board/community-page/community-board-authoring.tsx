@@ -4,8 +4,9 @@ import { useCanvasStore } from "@canvas-harness/react"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { useCopy } from "@/i18n"
 import { useBoardAppStore } from "../harness/store/board-app-store"
-import { JazzCanvasApiError, loadJazzCanvas, patchJazzCanvasMarkdown, patchJazzScheduleSupplement, writeJazzNote } from "../jazz/jazz-canvas-api"
+import { JazzCanvasApiError, loadJazzCanvas, patchJazzCanvasMarkdown, patchJazzScheduleSupplement, writeJazzNote, type JazzCanvasPatchReceipt } from "../jazz/jazz-canvas-api"
 import { readConfirmedBoardProjection, useConfirmedBoardProjection, type ConfirmedBoardProjection } from "../view-data/confirmed-board"
+import { markdown } from "../view-data/fields"
 import { configurationId, configurationTitle, readAuthoring, readEventEditor, sameConfiguration, validatedBody, type AuthoringState } from "./authoring"
 import { CommunityEventEditor } from "./event-editor"
 import { CommunityPreviewControl } from "./preview-control"
@@ -36,9 +37,54 @@ export function CommunityBoardAuthoring({ firstCreateCapability }: { firstCreate
 
 type Props = { snapshot: ConfirmedBoardProjection; store: CanvasStore; firstCreateCapability?: BoardFirstCreateCapabilityState }
 
-type ExistingConfigSave = Readonly<{ id: string; previousVersion: number } & (
-  { kind: "pending" } | { kind: "unknown" } | { kind: "acknowledged"; version: number }
+type ExistingConfigRequest = Readonly<{
+  accountId: string; boardId: string; rootId: string | null
+  id: string; previousVersion: number; requestId: string; originalMarkdown: string; body: string
+}>
+type ExistingConfigSave = Readonly<ExistingConfigRequest & (
+  { kind: "pending" } | { kind: "unknown" } | { kind: "blocked" } | { kind: "acknowledged"; version: number }
 )>
+type PendingConfigSave = Extract<ExistingConfigSave, { kind: "pending" }>
+
+function canRetryOriginal(operation: ExistingConfigSave | null, snapshot: ConfirmedBoardProjection, current: AuthoringState) {
+  if (operation?.kind !== "unknown" || operation.accountId !== snapshot.accountId ||
+      operation.boardId !== snapshot.boardId || operation.rootId !== snapshot.rootId ||
+      current.conflict || current.current?.id !== operation.id) return false
+  // At a later version, only a historical receipt can succeed under ordinary CAS.
+  if (current.current.version > operation.previousVersion) return true
+  if (current.current.version !== operation.previousVersion ||
+      markdown(current.current.payload.content) !== operation.originalMarkdown) return false
+  // At the original version a retry may perform the write. Revalidate its exact
+  // saved declaration against the current allowed notes/frame before offering it.
+  try { return validatedBody(JSON.parse(operation.body), current) === operation.body }
+  catch { return false }
+}
+
+// Ordinary /canvas/patch uses these exact namespaced IDs in canvas-versioned-patch.ts
+// and verifies the fingerprint on receipt replay before checking the old version.
+async function patchReceiptUuid(...parts: string[]) {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(parts.join("\0")))).slice(0, 16)
+  bytes[6] = (bytes[6] & 0x0f) | 0x50
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const h = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("")
+  return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join("-")
+}
+async function matchesPatchReceipt(receipt: JazzCanvasPatchReceipt, operation: ExistingConfigRequest) {
+  const receiptId = await patchReceiptUuid("dim0:canvas-patch:receipt:v1", operation.boardId, operation.accountId, operation.requestId)
+  const eventId = await patchReceiptUuid("dim0:canvas-patch:event:v1", receiptId)
+  return !!receipt && receipt.receiptId === receiptId && receipt.eventId === eventId &&
+    typeof receipt.replayed === "boolean" && receipt.kind === "node" && receipt.id === operation.id &&
+    receipt.boardId === operation.boardId && receipt.updatedBy === operation.accountId &&
+    receipt.previousVersion === operation.previousVersion && Number.isSafeInteger(receipt.version) &&
+    receipt.version === operation.previousVersion + 1 && receipt.payload?.id === operation.id &&
+    receipt.payload.graphUid === operation.boardId && receipt.payload.version === receipt.version &&
+    (receipt.payload.parentId ?? null) === operation.rootId && !Object.hasOwn(receipt.payload, "sheetParentId") &&
+    markdown(receipt.payload.content) === operation.body
+}
+const unresolvedConfigSave = (operation: ExistingConfigSave | null) =>
+  operation?.kind === "unknown" || operation?.kind === "blocked"
+const versionConflict = (error: unknown) =>
+  error instanceof JazzCanvasApiError && error.status === 409 && error.code === "Canvas version conflict"
 
 function awaitingConfigProjection(authoring: AuthoringState, operation: ExistingConfigSave | null): boolean {
   return operation?.kind === "acknowledged" && authoring.current?.id === operation.id &&
@@ -50,14 +96,13 @@ function confirmedEditingBase(editing: AuthoringState, current: AuthoringState, 
   // of our prior save may advance its old edit base without an explicit reopen.
   return operation?.kind === "acknowledged" &&
     editing.current?.id === operation.id && editing.current.version === operation.previousVersion &&
-    current.current?.id === operation.id && current.current.version === operation.version ? current : editing
+    current.current?.id === operation.id && current.current.version === operation.version &&
+    markdown(current.current.payload.content) === operation.body ? current : editing
 }
 
 // The original configuration identity/version travels with the local input,
 // rather than silently adopting whichever revision is current at reopen.
 type RetainedConfigDraft = Readonly<{ base: AuthoringState; draft: CommunityViewDraft }>
-
-const patchReceiptId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 
 function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
   const { t } = useCopy()
@@ -126,6 +171,8 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
   const uncertainSupplement = useRef<{ id: string; version: number } | null>(null)
   const latest = useMemo(() => readAuthoring(snapshot), [snapshot])
   const existingSavePending = existingConfigSave?.kind === "pending"
+  const existingSaveUnresolved = unresolvedConfigSave(existingConfigSave)
+  const canRetry = canRetryOriginal(existingConfigSave, snapshot, latest)
   const awaitingProjection = awaitingConfigProjection(latest, existingConfigSave)
   const staleDraft = !!editing && !firstSave && !existingSavePending && !awaitingProjection &&
     !sameConfiguration(confirmedEditingBase(editing, latest, existingConfigSave), latest)
@@ -139,7 +186,7 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
   const currentAuthoringScope = () => {
     const current = readConfirmedBoardProjection(store)
     const state = useBoardAppStore.getState()
-      if (!current || current.publicRead || current.boardId !== snapshot.boardId ||
+      if (!current || current.publicRead || current.nativeRole === "viewer" || current.boardId !== snapshot.boardId ||
           current.accountId !== snapshot.accountId || current.rootId !== snapshot.rootId ||
           state.boardId !== snapshot.boardId || (state.rootId ?? null) !== snapshot.rootId ||
           state.viewMode !== "board" || !state.canEdit || state.boardVisibility !== "private" || (state.boardRole !== "owner" && state.boardRole !== "member"))
@@ -148,7 +195,7 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
   }
   const discardStaleDraft = () => {
     const operation = readExistingConfigSave()
-    if (!editing || readFirstSave() || operation?.kind === "pending" || operation?.kind === "unknown") return
+    if (!editing || readFirstSave() || operation?.kind === "pending" || unresolvedConfigSave(operation)) return
     try {
       const current = readAuthoring(currentAuthoringScope())
       if (awaitingConfigProjection(current, operation) ||
@@ -156,6 +203,37 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
       clearDraft(captureDraftGeneration())
       setEditing(null)
     } catch { /* The active context changed; never discard from a stale control. */ }
+  }
+  const dispatchExisting = async (pending: PendingConfigSave, previous: ExistingConfigSave | null, retry: boolean) => {
+    try {
+      const receipt = await patchJazzCanvasMarkdown(pending.boardId, pending.id, pending.previousVersion, pending.requestId,
+        { content_markdown: pending.body }, pending.accountId)
+      if (!await matchesPatchReceipt(receipt, pending))
+        throw new Error(t("Could not verify the saved page. Your input is still in the form."))
+      if (!changeExistingConfigSave(pending, { ...pending, kind: "acknowledged", version: receipt.version }))
+        throw new Error(t("Configuration access or the active board changed."))
+    } catch (reason) {
+      // Only a documented version conflict on a first attempt proves that this
+      // request did not commit. An already-uncertain request is not cleared by conflict.
+      if (versionConflict(reason)) {
+        changeExistingConfigSave(pending, retry ? { ...pending, kind: "blocked" } : previous)
+        if (!retry) throw reason
+      } else {
+        changeExistingConfigSave(pending, { ...pending, kind: "unknown" })
+      }
+      throw new Error(t("Could not verify the saved page. Your input is still in the form."))
+    }
+  }
+  const retryOriginalSave = async () => {
+    const operation = readExistingConfigSave()
+    const current = currentAuthoringScope()
+    if (!operation || operation.kind !== "unknown" || !canRetryOriginal(operation, current, readAuthoring(current)))
+      throw new Error(t("Configuration access or the active board changed."))
+    const pending: PendingConfigSave = { ...operation, kind: "pending" }
+    if (!changeExistingConfigSave(operation, pending)) throw new Error(t("Saving…"))
+    // Never use the current form fields, version or a new ID here.
+    await dispatchExisting(pending, operation, true)
+    return t("The original save was confirmed. Your latest input is still in the form.")
   }
   const saveConfig = async (config: unknown) => {
     if (!editing) return
@@ -167,6 +245,7 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
       const authoring = readAuthoring(currentAuthoringScope())
       const operation = readExistingConfigSave()
       if (operation?.kind === "pending") throw new Error(t("Saving…"))
+      if (unresolvedConfigSave(operation)) throw new Error(t("Could not verify the saved page. Your input is still in the form."))
       if (awaitingConfigProjection(authoring, operation)) throw new Error(t("Loading…"))
       const base = confirmedEditingBase(editing, authoring, operation)
       if (!sameConfiguration(base, authoring)) throw new Error(t("The configuration changed on the board. Your draft is still here."))
@@ -179,28 +258,12 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
       if (editing.current) {
         const { body, current, operation } = stillCurrent()
         if (!current) throw new Error(t("Configuration access or the active board changed."))
-        const pending: ExistingConfigSave = { kind: "pending", id: current.id, previousVersion: current.version }
-        if (!changeExistingConfigSave(operation, pending)) throw new Error(t("Saving…"))
-        try {
-          const receipt = await patchJazzCanvasMarkdown(boardId, current.id, current.version, crypto.randomUUID(),
-            { content_markdown: body }, accountId)
-          if (!receipt || typeof receipt.receiptId !== "string" || receipt.receiptId.length !== 36 || !patchReceiptId.test(receipt.receiptId) ||
-              receipt.kind !== "node" || receipt.id !== current.id || receipt.boardId !== boardId ||
-              receipt.previousVersion !== current.version ||
-              !Number.isSafeInteger(receipt.version) || receipt.version !== current.version + 1)
-            throw new Error(t("Could not verify the saved page. Your input is still in the form."))
-          if (!changeExistingConfigSave(pending, { ...pending, kind: "acknowledged", version: receipt.version }))
-            throw new Error(t("Configuration access or the active board changed."))
-        } catch (reason) {
-          // A lost/malformed ACK is not proof of failure. Keep that evidence for
-          // draft disposal; do not promote the edit base without a matching ACK.
-          if (!(reason instanceof JazzCanvasApiError && reason.status === 409))
-            changeExistingConfigSave(pending, { ...pending, kind: "unknown" })
-          throw reason
-        } finally {
-          // Restore the earlier operation only if our token is still pending.
-          changeExistingConfigSave(pending, operation)
+        const pending: PendingConfigSave = {
+          kind: "pending", boardId, accountId, rootId, id: current.id, previousVersion: current.version,
+          requestId: crypto.randomUUID(), originalMarkdown: markdown(current.payload.content), body,
         }
+        if (!changeExistingConfigSave(operation, pending)) throw new Error(t("Saving…"))
+        await dispatchExisting(pending, operation, false)
       } else {
         const id = await configurationId(boardId, rootId)
         const { body } = stillCurrent()
@@ -317,10 +380,12 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
         {t("No events are available to edit.")}</p>}
       {latest.conflict && <p role="status">{t("This layer has two page configurations. Keep only one configuration note on the board.")}</p>}
     </div>}
-    {staleDraft && <div className="space-y-2 rounded border p-3 text-sm">
-      <p role="status">{t("The configuration changed on the board. Your draft is still here.")}</p>
-      {existingConfigSave?.kind === "unknown"
-        ? <p>{t("A save could not be verified. Copy your input and reload the board to check the saved page.")}</p>
+    {editing && (staleDraft || existingSaveUnresolved) && <div className="space-y-2 rounded border p-3 text-sm">
+      {staleDraft && <p role="status">{t("The configuration changed on the board. Your draft is still here.")}</p>}
+      {existingSaveUnresolved
+        ? <p role="status">{t(canRetry
+          ? "The original save is unconfirmed. Retrying sends only the original input and may complete that save."
+          : "A save could not be verified. Copy your input and reload the board to check the saved page.")}</p>
         : <>
           <p>{t("Copy your input before discarding the draft and opening the saved configuration.")}</p>
           <button type="button" className="rounded border px-2 py-1" onClick={discardStaleDraft}>{t("Discard stale draft")}</button>
@@ -330,7 +395,8 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
       initialConfig={firstSave ? JSON.parse(firstSave.markdown) : editing.value}
       choices={choices} onSave={saveConfig} onDraftChange={onDraftChange}
       onClose={() => setEditing(null)}
-      saveBlocked={existingSavePending || awaitingProjection || staleDraft || (!!firstSave && firstSave.state !== "retry-ready")}
+      saveBlocked={existingSavePending || existingSaveUnresolved || awaitingProjection || staleDraft || (!!firstSave && firstSave.state !== "retry-ready")}
+      onRetryOriginalSave={canRetry ? retryOriginalSave : undefined}
       onCheckSave={firstSave && firstSave.state !== "pending" ? checkFirstSave : undefined} />}
     {eventSource && <CommunityEventEditor allowSupplement={scheduleSupplementEnabled && snapshot.rootId === null}
       template={eventSource.editor.template} timeZone={eventSource.editor.timeZone}

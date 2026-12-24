@@ -52,6 +52,68 @@ describe("event editor", () => {
     },
   )
 
+  it.each([["en", "Event", "Untitled", "Save event"], ["ru", "Событие", "Без названия", "Сохранить событие"]] as const)(
+    "distinguishes equally named and unnamed choices without changing their identity (%s)",
+    async (locale, field, fallback, saveLabel) => {
+      clearAccountLocale()
+      applyAccountLocale(locale, 1, localeSessionEpoch())
+      const first = { ...choices[0], id: "alpha-internal", title: "Ride" }
+      const second = { ...first, id: "bravo-internal", version: 8,
+        markdown: first.markdown.replace("10:00:00", "12:45:00") }
+      const blank = { ...first, id: "charlie-internal", title: "", markdown: "No recognized start" }
+      const namedLikeFallback = { ...blank, id: "delta-internal", title: fallback }
+      const onSave = vi.fn(async () => {})
+      try {
+        render(<CommunityEventEditor {...props} choices={[first, second, blank, namedLikeFallback]}
+          onSave={onSave} onClose={vi.fn()} />)
+        const select = screen.getByLabelText<HTMLSelectElement>(field)
+        const options = Array.from(select.options).filter(option => option.value)
+        expect(select.value).toBe("")
+        expect(new Set(options.map(option => option.label)).size).toBe(options.length)
+        expect(options.every(option => !option.label.includes(option.value))).toBe(true)
+        expect(options[0].label).toContain("10:00")
+        expect(options[1].label).toContain("12:45")
+        expect(options[2].label).toContain(fallback)
+        expect(options[3].label).toContain(fallback)
+        fireEvent.change(select, { target: { value: options[1].value } })
+        fireEvent.click(screen.getByRole("button", { name: saveLabel }))
+        await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
+        expect(onSave).toHaveBeenCalledWith(second.id, 8, expect.stringContaining("07:45:00Z"))
+      } finally { cleanup(); clearAccountLocale() }
+    },
+  )
+
+  it.each([
+    ["en", "Event", "Description", "Event editor", "selecting", "Close the form and open it again", "Copy"],
+    ["ru", "Событие", "Описание", "Редактор событий", "выбор", "Закройте форму и откройте её снова", "Скопируйте"],
+  ] as const)("gives only the recovery action available in the current context (%s)",
+    (locale, field, description, form, reselect, reopen, copy) => {
+      clearAccountLocale()
+      applyAccountLocale(locale, 1, localeSessionEpoch())
+      const onSave = vi.fn(), onClose = vi.fn()
+      try {
+        const { rerender } = render(<CommunityEventEditor {...props} onSave={onSave} onClose={onClose} />)
+        input(description, "unsent")
+        const newer = [{ ...choices[0], version: 4 }]
+        rerender(<CommunityEventEditor {...props} choices={newer} onSave={onSave} onClose={onClose} />)
+        expect(screen.getByLabelText<HTMLSelectElement>(field).disabled).toBe(false)
+        expect(screen.getByRole("status").textContent?.toLowerCase()).toContain(reselect)
+        expect(screen.getByRole("status").textContent).not.toContain(reopen)
+        rerender(<CommunityEventEditor {...props} choices={newer} contextStale onSave={onSave} onClose={onClose} />)
+        expect(screen.getByLabelText<HTMLSelectElement>(field).disabled).toBe(true)
+        fireEvent.submit(screen.getByRole("form", { name: form }))
+        const messages = [screen.getByRole("status"), ...screen.queryAllByRole("alert")]
+          .map(node => node.textContent).join(" ")
+        expect(messages).toContain(reopen)
+        expect(messages.toLowerCase()).toContain(copy.toLowerCase())
+        expect(messages.toLowerCase()).not.toContain(reselect)
+        expect(screen.getByLabelText<HTMLTextAreaElement>(description).value).toBe("unsent")
+        expect(onSave).not.toHaveBeenCalled()
+        expect(onClose).not.toHaveBeenCalled()
+      } finally { cleanup(); clearAccountLocale() }
+    },
+  )
+
   it("uses explicit zone and only saves the chosen version on submit", async () => {
     const onSave = vi.fn(async () => {})
     const onClose = vi.fn()

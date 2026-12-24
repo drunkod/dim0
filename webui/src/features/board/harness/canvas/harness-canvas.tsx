@@ -941,7 +941,7 @@ function HarnessCanvasInner({
             />
             </div>
           )}
-          {!presenting && <HarnessViewportControls {...overview} />}
+          {!presenting && <HarnessViewportControls {...overview} allowFullAppletPreview={ready && allowCommunityPage} />}
           {(!hasRunnable || formatting) && <StyleSidebar />}
           {canCollab && <RemoteCursors />}
           <EmptyBoardCoachmarks ready={ready} />

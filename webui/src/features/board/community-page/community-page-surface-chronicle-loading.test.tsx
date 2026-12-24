@@ -1,6 +1,6 @@
 // QA UNRUN on this exact base: requires the separately reviewed native-full Chronicle loading source.
 // This fixture uses only intercepted synthetic Chronicle responses; it never opens or changes a live Board.
-import { act, cleanup, render, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, within } from "@testing-library/react"
 import { createCanvasStore } from "@canvas-harness/core"
 import { CanvasProvider } from "@canvas-harness/react"
 import { afterEach, expect, it, vi } from "vitest"
@@ -65,14 +65,19 @@ function fixture() {
 
 function pendingReply() {
   let resolve!: (value: Response) => void
-  const promise = new Promise<Response>(finish => { resolve = finish })
-  return { promise, resolve }
+  let reject!: (reason: unknown) => void
+  const promise = new Promise<Response>((finish, fail) => { resolve = finish; reject = fail })
+  return { promise, resolve, reject }
 }
 
 function installFetch(...replies: Array<ReturnType<typeof pendingReply>>) {
   const next = replies.slice()
-  const transport = vi.fn((target: string) => {
+  const transport = vi.fn((target: string, init: RequestInit) => {
     expect(target).toBe("/patchboard-private/api/canvas/community-chronicle?board_id=" + boardId)
+    expect(init).toMatchObject({ credentials: "same-origin", cache: "no-store",
+      headers: { "X-Expected-Account-Id": "viewer" } })
+    expect(init.method ?? "GET").toBe("GET")
+    expect(init.body).toBeUndefined()
     const reply = next.shift()
     if (!reply) throw new Error("Unexpected request in synthetic Chronicle render fixture")
     return reply.promise
@@ -89,7 +94,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it.each([403, 503])("shows native full Chronicle loading while pending and neutral recovery copy after HTTP %s", async (httpStatus) => {
+it.each([401, 403, 404])("shows native full Chronicle loading while pending and no retry after HTTP %s", async (httpStatus) => {
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(true)
   const pending = pendingReply()
   const transport = installFetch(pending)
@@ -112,6 +117,89 @@ it.each([403, 503])("shows native full Chronicle loading while pending and neutr
     if (surface === "native") expect(ui.getByText(hint)).toBeTruthy()
     else expect(ui.queryByText(hint)).toBeNull()
   }
+})
+
+it.each(["503", "network"])("recovers a transient %s through one explicit native action shared with both Applet surfaces", async (failure) => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(true)
+  const pending = pendingReply(), next = pendingReply()
+  const transport = installFetch(pending, next)
+  const { area, status } = fixture()
+  status("native", "loading")
+  await act(async () => {
+    if (failure === "503") pending.resolve(new Response(null, { status: 503 }))
+    else pending.reject(new TypeError("fetch failed"))
+  })
+  for (const surface of names) {
+    status(surface, "unavailable")
+    const ui = within(area(surface))
+    expect(ui.getByText("This page is not available yet.")).toBeTruthy()
+    if (surface !== "native") expect(ui.queryByRole("button")).toBeNull()
+  }
+  expect(transport).toHaveBeenCalledTimes(1)
+  const retry = within(area("native")).getByRole("button", { name: "Retry" })
+  act(() => { fireEvent.click(retry); fireEvent.click(retry) })
+  expect(transport).toHaveBeenCalledTimes(2)
+  status("native", "loading")
+  await act(async () => {
+    next.resolve(Response.json({ viewId, revision: 1, timeZone: "UTC", rows: [
+      { id: id(6), version: 3, fields: [
+        { name: "title", value: "Recovered Chronicle card" },
+        { name: "text", value: "Фаза: planned\nНачало: 2026-12-28T15:00:00Z" },
+      ] },
+    ] }))
+  })
+  for (const surface of names) {
+    const row = within(area(surface)).getByRole("listitem")
+    expect(row.getAttribute("data-entity-id")).toBe(id(6))
+    expect(row.getAttribute("data-entity-version")).toBe("3")
+    expect(within(row).getByText("Recovered Chronicle card")).toBeTruthy()
+    expect(within(area(surface)).queryByRole("button", { name: "Retry" })).toBeNull()
+  }
+  expect(transport).toHaveBeenCalledTimes(2)
+})
+
+it("rejects a stale native action after leaving Page even while Applet holds the same resource", async () => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(true)
+  const pending = pendingReply()
+  const transport = installFetch(pending)
+  const { area, status } = fixture()
+  await act(async () => { pending.resolve(new Response(null, { status: 503 })) })
+  const retry = within(area("native")).getByRole("button", { name: "Retry" })
+  act(() => {
+    useBoardAppStore.setState({ viewMode: "board" })
+    fireEvent.click(retry)
+  })
+  expect(transport).toHaveBeenCalledOnce()
+  status("applet-card", "unavailable")
+  status("applet-panel", "unavailable")
+})
+
+it("does not deliver an explicitly retried read after the projection switches to the current Schedule", async () => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(true)
+  const pending = pendingReply(), retryResponse = pendingReply()
+  const transport = installFetch(pending, retryResponse)
+  const { area, publishSchedule } = fixture()
+  await act(async () => { pending.resolve(new Response(null, { status: 503 })) })
+  fireEvent.click(within(area("native")).getByRole("button", { name: "Retry" }))
+  expect(transport).toHaveBeenCalledTimes(2)
+  const signal = transport.mock.calls[1][1].signal
+  await act(async () => { publishSchedule() })
+  expect(signal?.aborted).toBe(true)
+  await act(async () => {
+    retryResponse.resolve(Response.json({ viewId, revision: 1, timeZone: "UTC", rows: [
+      { id: id(6), version: 3, fields: [
+        { name: "title", value: "Old retried result" },
+        { name: "text", value: "Фаза: planned\nНачало: 2026-12-28T15:00:00Z" },
+      ] },
+    ] }))
+  })
+  for (const surface of names) {
+    expect(within(area(surface)).queryByText("Old retried result")).toBeNull()
+    const row = within(area(surface)).getByRole("listitem")
+    expect(row.getAttribute("data-entity-id")).toBe(id(4))
+    expect(row.getAttribute("data-entity-version")).toBe("2")
+  }
+  expect(transport).toHaveBeenCalledTimes(2)
 })
 
 it("stays neutral offline, ignores the superseded Chronicle read and renders a confirmed empty model", async () => {

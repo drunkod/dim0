@@ -62,7 +62,7 @@ const BTN_CLASS =
  * row. Reads / writes through the canvas-harness store +
  * board-app-store instead of react-flow + graph-store.
  */
-export function HarnessViewportControls({ fit, limited }: { fit: () => void; limited: boolean }) {
+export function HarnessViewportControls({ fit, limited, allowFullAppletPreview = false }: { fit: () => void; limited: boolean; allowFullAppletPreview?: boolean }) {
   const { t } = useCopy()
   const camera = useCamera()
   const nodes = useNodes()
@@ -142,7 +142,7 @@ export function HarnessViewportControls({ fit, limited }: { fit: () => void; lim
           </ul>
         </details>
       )}
-      <AppletFitControl />
+      <AppletFitControl allowFullAppletPreview={allowFullAppletPreview} />
       {/*
         Container is intentionally chrome-less — transparent, no border
         or shadow. Each button keeps its own hover state for affordance;

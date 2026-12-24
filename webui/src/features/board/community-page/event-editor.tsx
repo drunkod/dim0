@@ -1,5 +1,5 @@
 import { useCopy } from "@/i18n"
-import { useId, useRef, useState, type FormEvent } from "react"
+import { useId, useMemo, useRef, useState, type FormEvent } from "react"
 import { readEventDraft, serializeEventDraft, type EventDraft } from "./event-editor-codec"
 import { scheduleSupplementLimit } from "../view-data/schedule-supplement-field"
 import { scheduleSupplementChange } from "./schedule-supplement"
@@ -15,10 +15,44 @@ type Props = {
   onClose: () => void
 }
 
+// Only the caption is presentation data. Selection and optimistic concurrency always
+// use the original choice ID/version, never the displayed time or list position.
+const optionKey = (text: string) => text.trim().replace(/\s+/g, " ").normalize("NFC")
+
+function repeatedOptionKeys(labels: readonly string[]) {
+  const seen = new Set<string>(), repeated = new Set<string>()
+  for (const label of labels) {
+    const key = optionKey(label)
+    if (seen.has(key)) repeated.add(key)
+    seen.add(key)
+  }
+  return repeated
+}
+
+function eventOptionLabels(choices: readonly Choice[], template: Props["template"], timeZone: string,
+  untitled: string, placeholder: string, unavailable: string) {
+  const titles = choices.map(choice => choice.title.trim() ? choice.title : untitled)
+  const reserved = [placeholder, unavailable]
+  const duplicates = repeatedOptionKeys([...reserved, ...titles])
+  if (!duplicates.size) return titles
+  const labels = titles.map((title, i) => {
+    if (!duplicates.has(optionKey(title))) return title
+    const { planned } = readEventDraft(template, timeZone, choices[i].markdown)
+    return planned ? planned.replace("T", " ").replace(/:00$/, "") + " · " + title : title
+  })
+  // Simultaneous events, notes without a scheduled time, or a note literally named
+  // like a generated caption: ordinal prefixes give every option a distinct name.
+  return repeatedOptionKeys([...reserved, ...labels]).size
+    ? labels.map((label, i) => (i + 1) + ". " + label) : labels
+}
+
 export function CommunityEventEditor({ template, timeZone, choices, allowSupplement = false, contextStale = false, onSave, onClose }: Props) {
   const { t } = useCopy()
   const hint = useId()
   const saveHint = useId()
+  const untitled = t("Untitled"), placeholder = t("Choose an event"), unavailable = t("Event unavailable")
+  const labels = useMemo(() => eventOptionLabels(choices, template, timeZone, untitled, placeholder, unavailable),
+    [choices, template, timeZone, untitled, placeholder, unavailable])
   const capture = (choice: Choice) => ({ choice: { ...choice },
     draft: readEventDraft(template, timeZone, choice.markdown), timeZone, template,
     extra: choice.optionalDescription ?? "", removeExtra: false })
@@ -47,10 +81,9 @@ export function CommunityEventEditor({ template, timeZone, choices, allowSupplem
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selected || busy.current) return
-    if (!current || contextChanged || changed || contextStale) {
-      setError(t("The event or view settings changed. Your input is still in the form; copy it before selecting again."))
-      return
-    }
+    // The disabled Save and its live status already describe the relevant recovery.
+    // Keep this check even when submission did not go through the button.
+    if (!current || contextChanged || changed || contextStale) return
     const extra = allowSupplement && template === "schedule"
       ? scheduleSupplementChange(selected.choice.optionalDescription, selected.extra, selected.removeExtra)
       : { kind: "unchanged" } as const
@@ -98,9 +131,9 @@ export function CommunityEventEditor({ template, timeZone, choices, allowSupplem
       <label className="block">{t("Event")}
         <select className="mt-1 block w-full min-w-0 max-w-full rounded border bg-background p-1" value={staleDraft && current && !contextStale ? "" : selected?.choice.id ?? ""}
           disabled={contextStale} onChange={event => select(event.target.value)}>
-          <option value="">{t("Choose an event")}</option>
-          {selected && !current && <option value={selected.choice.id}>{t("Event unavailable")}</option>}
-          {choices.map(choice => <option key={choice.id} value={choice.id}>{choice.title || t("Untitled")}</option>)}
+          <option value="">{placeholder}</option>
+          {selected && !current && <option value={selected.choice.id}>{unavailable}</option>}
+          {choices.map((choice, i) => <option key={choice.id} value={choice.id}>{labels[i]}</option>)}
         </select>
       </label>
       {selected && <>
@@ -137,9 +170,9 @@ export function CommunityEventEditor({ template, timeZone, choices, allowSupplem
         </>}
       </>}
       {saveUnavailable && <p id={saveHint} role="status" className="text-sm text-muted-foreground">
-        {contextStale ? <>{t("The event or view settings changed. Your input is still in the form; copy it before selecting again.")} {t("The frame or view settings changed. Close the form and open it again.")}</>
+        {contextStale ? <>{selected && <>{t("Your input is still in the form. Copy your draft before closing.")} </>}{t("The frame or view settings changed. Close the form and open it again.")}</>
           : selected ? !current ? t("This event is no longer available. Your draft is still here.")
-          : t("The event or view settings changed. Your input is still in the form; copy it before selecting again.")
+          : t("The event or view settings changed. Your input is still in the form. Copy your draft before selecting the event again to load its latest version.")
           : choices.length ? t("Select an event to enable saving.")
             : t("No events are available to edit.")}
       </p>}
@@ -150,6 +183,6 @@ export function CommunityEventEditor({ template, timeZone, choices, allowSupplem
         <button type="button" onClick={onClose}>{t("Cancel")}</button>
       </div>
     </fieldset>
-    {error && <p role="alert">{error}</p>}
+    {error && !saveUnavailable && <p role="alert">{error}</p>}
   </form>
 }

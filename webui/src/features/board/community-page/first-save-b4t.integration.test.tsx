@@ -1,7 +1,8 @@
+import { createHash } from "node:crypto"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CommunityBoardAuthoring } from "./community-board-authoring"
-import type { JazzCanvasPatchReceipt, JazzCanvasRecord } from "../jazz/jazz-canvas-api"
+import { JazzCanvasApiError, type JazzCanvasPatchReceipt, type JazzCanvasRecord } from "../jazz/jazz-canvas-api"
 
 const mocks = vi.hoisted(() => {
   const snapshot = { accountId: "91b1719b-c5c7-4e51-8083-8d3b23143ee2", boardId: "fc1ca26a-4e76-47d0-81d1-1b9ed7d1c848", rootId: null, publicRead: false }
@@ -66,7 +67,11 @@ function setDraft(prefix: string) {
   fireEvent.change(screen.getByRole("textbox", { name: /Title prefix/ }), { target: { value: prefix } })
 }
 const prefix = () => (screen.getByRole("textbox", { name: /Title prefix/ }) as HTMLInputElement).value
-beforeEach(() => { vi.clearAllMocks(); mocks.load.mockResolvedValue({}); mocks.write.mockResolvedValue({}) })
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.patch.mockReset()
+  mocks.load.mockResolvedValue({}); mocks.write.mockResolvedValue({})
+})
 afterEach(cleanup)
 
 
@@ -77,6 +82,24 @@ function configRecord(id: string, version: number, value: unknown): JazzCanvasRe
   return { id, boardId, kind: "node", version, updatedBy: accountId,
     payload: { id, graphUid: boardId, version, type: "note", style: { type: "text" },
       label: { markdown: "DIM0 Community Page" }, content: { markdown: JSON.stringify(value) } } }
+}
+// Independent implementation of the ordinary server's receipt UUID derivation;
+// do not let the test echo a UUID that was never tied to the dispatched command.
+function receiptUuid(...parts: string[]) {
+  const b = createHash("sha256").update(parts.join("\0")).digest().subarray(0, 16)
+  b[6] = (b[6] & 15) | 80; b[8] = (b[8] & 63) | 128
+  const h = b.toString("hex")
+  return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join("-")
+}
+function exactReceipt(args: unknown[], replayed = false): JazzCanvasPatchReceipt {
+  const [boardId, id, previousVersion, requestId, patch, accountId] =
+    args as [string, string, number, string, { content_markdown: string }, string]
+  const version = previousVersion + 1
+  const receiptId = receiptUuid("dim0:canvas-patch:receipt:v1", boardId, accountId, requestId)
+  return { id, boardId, kind: "node", version, updatedBy: accountId,
+    payload: { id, graphUid: boardId, version, type: "note",
+      style: { type: "text" }, content: { markdown: patch.content_markdown } },
+    receiptId, eventId: receiptUuid("dim0:canvas-patch:event:v1", receiptId), previousVersion, replayed }
 }
 const existingNoteId = "18b1719bc5c74e5180838d3b23143ee2"
 const priorExisting = { template: "catalog", frameId: "frame", prefix: "saved v8" }
@@ -98,12 +121,7 @@ function existingV8() {
   return {
     confirm,
     restore: () => { mocks.snapshot = priorSnapshot; Object.assign(mocks.authoring, prior) },
-    receipt: (id = existingNoteId): JazzCanvasPatchReceipt => ({
-      id, boardId: priorSnapshot.boardId, kind: "node", version: 9, updatedBy: priorSnapshot.accountId,
-      payload: { id, graphUid: priorSnapshot.boardId, version: 9, type: "note",
-        style: { type: "text" }, content: { markdown: JSON.stringify(sentExisting) } },
-      receiptId: "95af7d25-fd55-465d-87eb-20e4afff802b", eventId: "f4f41ac4-1adc-4172-9448-90d7ef1a65f0", previousVersion: 8, replayed: false,
-    }),
+    receipt: (): JazzCanvasPatchReceipt => exactReceipt(mocks.patch.mock.calls.at(-1)!),
   }
 }
 
@@ -160,13 +178,7 @@ describe("B4T first-save form integration", () => {
     const newer = { ...older, prefix: "confirmed newer" }
     mocks.authoring.current = configRecord(configId, 7, older)
     mocks.authoring.value = older
-    mocks.patch.mockResolvedValueOnce({
-      id: configId, boardId: mocks.snapshot.boardId, kind: "node",
-      payload: { id: configId, graphUid: mocks.snapshot.boardId, version: 8, type: "note",
-        content: { markdown: JSON.stringify(newer) } },
-      version: 8, updatedBy: mocks.snapshot.accountId, receiptId: "95af7d25-fd55-465d-87eb-20e4afff802b", eventId: "f4f41ac4-1adc-4172-9448-90d7ef1a65f0",
-      previousVersion: 7, replayed: false,
-    })
+    mocks.patch.mockImplementationOnce(async (...args) => exactReceipt(args))
     try {
       const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
       open()
@@ -202,13 +214,7 @@ describe("B4T first-save form integration", () => {
     const existing = existingV8()
     let acknowledge!: (value: JazzCanvasPatchReceipt) => void
     const pending = new Promise<JazzCanvasPatchReceipt>(resolve => { acknowledge = resolve })
-    const acknowledgedV9 = existing.receipt()
-    const acknowledgedV10: JazzCanvasPatchReceipt = {
-      ...acknowledgedV9, version: 10, previousVersion: 9,
-      payload: { ...acknowledgedV9.payload, version: 10, content: { markdown: JSON.stringify(newerExisting) } },
-      receiptId: "830fb6a3-4ad3-413c-af29-bc6dfdd5687a", eventId: "f34ca41a-e5ec-44ee-8c26-ded82ab84c3e",
-    }
-    mocks.patch.mockReturnValueOnce(pending).mockResolvedValueOnce(acknowledgedV10)
+    mocks.patch.mockReturnValueOnce(pending).mockImplementationOnce(async (...args) => exactReceipt(args))
     try {
       const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
       open()
@@ -233,8 +239,8 @@ describe("B4T first-save form integration", () => {
       fireEvent.submit(screen.getByRole("form", { name: "Page settings" }))
       expect(mocks.patch).toHaveBeenCalledTimes(1)
 
-      await act(async () => { acknowledge(acknowledgedV9); await pending })
-      expect(screen.getByRole("status").textContent).toBe("Loading…")
+      await act(async () => { acknowledge(existing.receipt()); await pending })
+      await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Loading…"))
       expect(prefix()).toBe(newerExisting.prefix)
       expect(save().disabled).toBe(true)
       fireEvent.submit(screen.getByRole("form", { name: "Page settings" }))
@@ -260,12 +266,16 @@ describe("B4T first-save form integration", () => {
     } finally { existing.restore() }
   })
 
-  it.each(["wrong Note", "link kind"] as const)("does not turn a mismatched existing Page ACK into a confirmed-version fence (%s)", async mismatch => {
+  it.each(["wrong Note", "link kind", "wrong receipt", "wrong actor", "wrong body"] as const)("does not treat a mismatched existing Page ACK as committed (%s)", async mismatch => {
     const existing = existingV8()
-    const receipt: JazzCanvasPatchReceipt = mismatch === "wrong Note"
-      ? existing.receipt("28b1719bc5c74e5180838d3b23143ee2")
-      : { ...existing.receipt(), kind: "link" }
-    mocks.patch.mockResolvedValueOnce(receipt)
+    mocks.patch.mockImplementationOnce(async (...args) => {
+      const receipt = exactReceipt(args)
+      if (mismatch === "wrong Note") return { ...receipt, id: "28b1719bc5c74e5180838d3b23143ee2" }
+      if (mismatch === "link kind") return { ...receipt, kind: "link" }
+      if (mismatch === "wrong receipt") return { ...receipt, receiptId: "95af7d25-fd55-465d-87eb-20e4afff802b" }
+      if (mismatch === "wrong actor") return { ...receipt, updatedBy: "different actor" }
+      return { ...receipt, payload: { ...receipt.payload, content: { markdown: "different body" } } }
+    })
     try {
       render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
       open()
@@ -275,18 +285,162 @@ describe("B4T first-save form integration", () => {
         "Could not verify the saved page. Your input is still in the form.",
       )
       expect(prefix()).toBe(sentExisting.prefix)
-      expect(save().disabled).toBe(false)
+      expect(save().disabled).toBe(true)
+      expect(screen.getByRole("button", { name: "Retry original save" })).toBeTruthy()
       expect(mocks.patch).toHaveBeenCalledTimes(1)
       expect(mocks.write).not.toHaveBeenCalled()
       expect(mocks.create).not.toHaveBeenCalled()
     } finally { existing.restore() }
   })
 
+  it.each(["lost ACK", "wrong Note", "link kind"] as const)("keeps an unresolved existing Page Save blocked even before the version changes (%s)", async failure => {
+    const existing = existingV8()
+    if (failure === "lost ACK") mocks.patch.mockRejectedValueOnce(new Error("response lost after dispatch"))
+    else mocks.patch.mockImplementationOnce(async (...args) => failure === "wrong Note"
+      ? { ...exactReceipt(args), id: "28b1719bc5c74e5180838d3b23143ee2" } : { ...exactReceipt(args), kind: "link" })
+    try {
+      render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      open()
+      setPrefix(sentExisting.prefix)
+      click("Save view")
+      await screen.findByRole("alert")
+      expect(prefix()).toBe(sentExisting.prefix)
+      // No new requestId or another PATCH: an old projection is not a readback
+      // showing that the previous command failed.
+      fireEvent.submit(screen.getByRole("form", { name: "Page settings" }))
+      await act(async () => { await Promise.resolve() })
+      expect(mocks.patch).toHaveBeenCalledTimes(1)
+      expect(save().disabled).toBe(true)
+      click("Close and keep draft"); click("Configure page")
+      expect(prefix()).toBe(sentExisting.prefix)
+      expect(save().disabled).toBe(true)
+      expect(screen.queryByRole("button", { name: "Discard stale draft" })).toBeNull()
+      expect(screen.getByText(/original save is unconfirmed/i)).toBeTruthy()
+      fireEvent.submit(screen.getByRole("form", { name: "Page settings" }))
+      expect(mocks.patch).toHaveBeenCalledTimes(1)
+    } finally { existing.restore() }
+  })
+
+  it("retains the captured base even when a previously untouched form was submitted and its ACK was lost", async () => {
+    const existing = existingV8()
+    mocks.patch.mockRejectedValueOnce(new Error("lost ACK"))
+    try {
+      const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      open()
+      expect(prefix()).toBe(priorExisting.prefix)
+      click("Save view")
+      await screen.findByRole("alert")
+      click("Close and keep draft")
+      existing.confirm(9, { ...priorExisting, prefix: "different editor's saved v9" })
+      rerender(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      click("Configure page")
+      expect(prefix()).toBe(priorExisting.prefix)
+      expect(save().disabled).toBe(true)
+      expect(screen.queryByRole("button", { name: "Discard stale draft" })).toBeNull()
+      fireEvent.submit(screen.getByRole("form", { name: "Page settings" }))
+      expect(mocks.patch).toHaveBeenCalledTimes(1)
+    } finally { existing.restore() }
+  })
+
+  it.each([true, false])("only explicitly retries the exact original request, keeps newer input and waits for its confirmed projection (replayed=%s)", async replayed => {
+    const existing = existingV8()
+    mocks.patch.mockRejectedValueOnce(new Error("lost ACK"))
+      .mockImplementationOnce(async (...args) => exactReceipt(args, replayed))
+      .mockImplementationOnce(async (...args) => exactReceipt(args))
+    try {
+      const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      open(); setPrefix(sentExisting.prefix); click("Save view")
+      await screen.findByRole("alert")
+      const original = mocks.patch.mock.calls[0]
+      setPrefix(newerExisting.prefix)
+      click("Close and keep draft"); click("Configure page")
+      expect(prefix()).toBe(newerExisting.prefix)
+      expect(save().disabled).toBe(true)
+      click("Retry original save")
+      await screen.findByText(/original save was confirmed/i)
+      expect(mocks.patch.mock.calls).toEqual([original, original])
+      expect(prefix()).toBe(newerExisting.prefix)
+      expect(save().disabled).toBe(true)
+      expect(screen.queryByRole("button", { name: "Retry original save" })).toBeNull()
+      existing.confirm(9, sentExisting)
+      rerender(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      expect(save().disabled).toBe(false)
+      click("Save view")
+      await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(3))
+      const [boardId, id, version, requestId, patch] = mocks.patch.mock.calls[2]
+      expect([boardId, id, version]).toEqual([mocks.snapshot.boardId, existingNoteId, 9])
+      expect(requestId).not.toBe(original[3])
+      expect(patch).toEqual({ content_markdown: JSON.stringify(newerExisting) })
+    } finally { existing.restore() }
+  })
+
+  it("keeps the original outcome unverified if the exact retry receives a canonical version conflict", async () => {
+    const existing = existingV8()
+    mocks.patch.mockRejectedValueOnce(new Error("lost ACK"))
+      .mockRejectedValueOnce(new JazzCanvasApiError(409, "patch", "Canvas version conflict"))
+    try {
+      const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      open(); setPrefix(sentExisting.prefix); click("Save view")
+      await screen.findByRole("alert")
+      const original = mocks.patch.mock.calls[0]
+      existing.confirm(9, { ...priorExisting, prefix: "different editor" })
+      rerender(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      click("Retry original save")
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Retry original save" })).toBeNull())
+      expect(mocks.patch.mock.calls).toEqual([original, original])
+      expect(save().disabled).toBe(true)
+      expect(prefix()).toBe(sentExisting.prefix)
+      expect(screen.queryByRole("button", { name: "Discard stale draft" })).toBeNull()
+      expect(screen.getByText(/could not be verified.*reload the board/i)).toBeTruthy()
+      fireEvent.submit(screen.getByRole("form", { name: "Page settings" }))
+      expect(mocks.patch).toHaveBeenCalledTimes(2)
+    } finally { existing.restore() }
+  })
+
+  it("does not dispatch a retry from an old control after the verified account changes", async () => {
+    const existing = existingV8()
+    mocks.patch.mockRejectedValueOnce(new Error("lost ACK"))
+    try {
+      render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      open(); setPrefix(sentExisting.prefix); click("Save view")
+      await screen.findByRole("alert")
+      expect(screen.getByRole("button", { name: "Retry original save" })).toBeTruthy()
+      // Confirmed account changed before React repainted the old control.
+      mocks.snapshot = { ...mocks.snapshot, accountId: "different-account" }
+      click("Retry original save")
+      expect(mocks.patch).toHaveBeenCalledTimes(1)
+      expect(prefix()).toBe(sentExisting.prefix)
+      expect((await screen.findByRole("alert")).textContent).toContain("Configuration access or the active board changed.")
+    } finally { existing.restore() }
+  })
+
+  it.each(["missing", "ambiguous", "replacement", "changed-preimage"] as const)("does not offer retry without the verified original target (%s)", async boundary => {
+    const existing = existingV8()
+    const conflict = mocks.authoring.conflict
+    mocks.patch.mockRejectedValueOnce(new Error("lost ACK"))
+    try {
+      const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      open(); setPrefix(sentExisting.prefix); click("Save view")
+      await screen.findByRole("alert")
+      if (boundary === "missing") mocks.authoring.current = null
+      if (boundary === "ambiguous") mocks.authoring.conflict = true
+      if (boundary === "replacement") mocks.authoring.current = configRecord("different-id", 8, priorExisting)
+      if (boundary === "changed-preimage") existing.confirm(8, { ...priorExisting, prefix: "different preimage" })
+      mocks.snapshot = { ...mocks.snapshot }
+      rerender(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      expect(screen.queryByRole("button", { name: "Retry original save" })).toBeNull()
+      expect(save().disabled).toBe(true)
+      expect(prefix()).toBe(sentExisting.prefix)
+      fireEvent.submit(screen.getByRole("form", { name: "Page settings" }))
+      expect(mocks.patch).toHaveBeenCalledTimes(1)
+    } finally { existing.restore(); mocks.authoring.conflict = conflict }
+  })
+
   it.each(["editor", "sheet"] as const)("retains the original configuration version after closing the %s and a different editor saves", async closed => {
     const existing = existingV8()
     const newer = { ...priorExisting, prefix: "different editor's saved v9" }
     try {
-      mocks.patch.mockResolvedValueOnce({ ...existing.receipt(), previousVersion: 9, version: 10 })
+      mocks.patch.mockImplementationOnce(async (...args) => exactReceipt(args))
       const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
       open()
       setPrefix("my unsaved draft")
@@ -344,10 +498,7 @@ describe("B4T first-save form integration", () => {
     const existing = existingV8()
     let acknowledge!: (value: JazzCanvasPatchReceipt) => void
     const pending = new Promise<JazzCanvasPatchReceipt>(resolve => { acknowledge = resolve })
-    mocks.patch.mockReturnValueOnce(pending).mockResolvedValueOnce({
-      ...existing.receipt(), previousVersion: 9, version: 10,
-      payload: { ...existing.receipt().payload, version: 10 },
-    })
+    mocks.patch.mockReturnValueOnce(pending).mockImplementationOnce(async (...args) => exactReceipt(args))
     try {
       const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
       open()
@@ -358,6 +509,7 @@ describe("B4T first-save form integration", () => {
       setPrefix(newerExisting.prefix)
       click("Close and keep draft")
       await act(async () => { acknowledge(existing.receipt()); await pending })
+      await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Loading…"))
       existing.confirm(9, sentExisting)
       rerender(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
       click("Configure page")
@@ -372,7 +524,7 @@ describe("B4T first-save form integration", () => {
 
   it("keeps a stale draft when a previous existing-config Save had an unverifiable result", async () => {
     const existing = existingV8()
-    mocks.patch.mockResolvedValueOnce(existing.receipt("28b1719bc5c74e5180838d3b23143ee2"))
+    mocks.patch.mockImplementationOnce(async (...args) => ({ ...exactReceipt(args), id: "28b1719bc5c74e5180838d3b23143ee2" }))
     try {
       const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
       open()

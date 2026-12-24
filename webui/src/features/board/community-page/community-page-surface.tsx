@@ -2,9 +2,9 @@ import { useMemo, useSyncExternalStore } from "react"
 import { useCanvasStore } from "@canvas-harness/react"
 import { useCopy } from "@/i18n"
 import { useBoardAppStore } from "../harness/store/board-app-store"
-import { useConfirmedBoardProjection } from "../view-data/confirmed-board"
+import { readConfirmedBoardProjection, useConfirmedBoardProjection } from "../view-data/confirmed-board"
 import { readAuthoring } from "./authoring"
-import { chronicleReadLoading, useChronicleRead } from "./chronicle-read"
+import { chronicleReadLoading, isChronicleReadRecovery, useChronicleRead } from "./chronicle-read"
 import { projectChronicle } from "./chronicle"
 import { projectCommunityPage } from "./model"
 import { ParticipantPage } from "./participant-page"
@@ -55,7 +55,7 @@ export function CommunityPageSurface({ density, appletId, native, verifiedPerson
   const request = baseModel?.chronicleRead ?? null
   const chronicle = useChronicleRead(snapshot, request)
   const model = useMemo(() => baseModel?.template === "chronicle"
-    ? chronicle && chronicle !== chronicleReadLoading && request ? { ...baseModel, blocks: projectChronicle(chronicle) } : null
+    ? chronicle && chronicle !== chronicleReadLoading && !isChronicleReadRecovery(chronicle) && request ? { ...baseModel, blocks: projectChronicle(chronicle) } : null
     : baseModel, [baseModel, request, chronicle])
   // Opt in only at the native full Page; Applet and other views retain the base projection.
   const source = native && density === "full" && appletId === undefined &&
@@ -74,6 +74,27 @@ export function CommunityPageSurface({ density, appletId, native, verifiedPerson
     return <p role="status" data-community-page="loading" className="p-4 text-sm text-muted-foreground">
       {t("Loading…")}
     </p>
+  }
+  if (native && density === "full" && appletId === undefined && isChronicleReadRecovery(chronicle)) {
+    const retry = () => {
+      // Recheck the accepted projection at activation, not just the rendered
+      // scope: an Applet may still hold the old resource during a transition.
+      const current = useBoardAppStore.getState()
+      if (!snapshot || readConfirmedBoardProjection(store) !== snapshot ||
+          current.boardId !== snapshot.boardId || (current.rootId ?? null) !== snapshot.rootId ||
+          current.boardVisibility !== "private" || current.viewMode !== "page" ||
+          (current.boardRole !== "owner" && current.boardRole !== "member" && current.boardRole !== "viewer")) return
+      chronicle.retry()
+    }
+    return <div className="space-y-2 p-4 text-sm">
+      <p role="status" data-community-page="unavailable" className="text-muted-foreground">
+        {t("This page is not available yet.")}
+      </p>
+      <button type="button" onClick={retry}
+        className="rounded border bg-background px-3 py-2 focus-visible:ring-2 focus-visible:ring-ring">
+        {t("Retry")}
+      </button>
+    </div>
   }
   return <>
     {temporarilyUnavailable && (role === "member" || role === "viewer") &&

@@ -2,7 +2,7 @@ import { createElement, useEffect } from "react"
 import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 import type { ConfirmedBoardProjection } from "../view-data/confirmed-board"
-import { chronicleReadLoading, useChronicleRead } from "./chronicle-read"
+import { chronicleReadLoading, isChronicleReadRecovery, useChronicleRead } from "./chronicle-read"
 
 const view = { id: "c".repeat(32), version: 3 }
 const base = (): ConfirmedBoardProjection => ({
@@ -80,8 +80,8 @@ it("shows loading on online recovery but not offline and ignores a cancelled gen
   const b = renderHook(() => useChronicleRead(snapshot, view))
   await act(async () => {})
   expect(mock).toHaveBeenCalledTimes(1)
-  expect(a.result.current).toBeNull()
-  expect(b.result.current).toBeNull()
+  expect(isChronicleReadRecovery(a.result.current)).toBe(true)
+  expect(a.result.current).toBe(b.result.current)
   await act(async () => {
     window.dispatchEvent(new Event("online"))
     window.dispatchEvent(new Event("online"))
@@ -162,7 +162,7 @@ function chronicleChild(snapshot: ConfirmedBoardProjection, lifecycle?: string[]
       lifecycle?.push("mount:" + label)
       return () => { lifecycle?.push("unmount:" + label) }
     }, [label])
-    const text = current === chronicleReadLoading ? "loading" : current
+    const text = current === chronicleReadLoading ? "loading" : current && !isChronicleReadRecovery(current)
       ? current.rows.flatMap(row => row.fields.map(field => field.value)).join(",") : "unavailable"
     return createElement("span", { "data-testid": "chronicle-status" }, label + ":" + text)
   }
@@ -224,4 +224,46 @@ it("aborts at true last unmount and paints only a later same-binding mount's own
     expect(later.getByTestId("chronicle-status").textContent).toBe("later:Fresh")
     expect(fetcher).toHaveBeenCalledTimes(2)
   } finally { network.mockRestore() }
+})
+
+it("deduplicates a user recovery action, and a captured action cannot retry a terminal reply or a departed entry", async () => {
+  const mock = vi.fn(async () => new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+  vi.stubGlobal("fetch", mock)
+  const snapshot = base()
+  const a = renderHook(() => useChronicleRead(snapshot, view))
+  const b = renderHook(() => useChronicleRead(snapshot, view))
+  await act(async () => {})
+  const failure = a.result.current
+  expect(isChronicleReadRecovery(failure)).toBe(true)
+  if (!isChronicleReadRecovery(failure)) throw new Error("Missing recovery action")
+  expect(b.result.current).toBe(failure)
+  await act(async () => { failure.retry(); failure.retry() })
+  expect(mock).toHaveBeenCalledTimes(2)
+  expect(a.result.current).toBeNull()
+  expect(b.result.current).toBeNull()
+  await act(async () => {
+    failure.retry()
+    window.dispatchEvent(new Event("offline"))
+    window.dispatchEvent(new Event("online"))
+  })
+  expect(mock).toHaveBeenCalledTimes(2)
+  a.unmount(); b.unmount()
+  await act(async () => { await Promise.resolve(); failure.retry() })
+  expect(mock).toHaveBeenCalledTimes(2)
+})
+
+it("a malformed successful response never offers a recovery action on the same binding", async () => {
+  const mock = vi.fn(async () => new Response("not JSON"))
+  vi.stubGlobal("fetch", mock)
+  const snapshot = base()
+  const h = renderHook(() => useChronicleRead(snapshot, view))
+  await act(async () => {})
+  expect(h.result.current).toBeNull()
+  await act(async () => {
+    window.dispatchEvent(new Event("offline"))
+    window.dispatchEvent(new Event("online"))
+  })
+  expect(mock).toHaveBeenCalledOnce()
 })
