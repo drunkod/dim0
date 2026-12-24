@@ -14,6 +14,7 @@ export function createPageViewTransition(readVersion: (id: string) => number | n
   let menu = false
   let editor: Editor | null = null
   let baseVersion: number | null = null
+  let activeDraftStale: (() => boolean) | null = null
   let parked: Draft | null = null
   let trigger: HTMLButtonElement | null = null
 
@@ -27,7 +28,9 @@ export function createPageViewTransition(readVersion: (id: string) => number | n
     beginMenu() { menu = true },
     selectView(next: View) {
       if (view === "board" && editor) {
-        if (next === "page") {
+        if (next === "page" || (next !== "board" && activeDraftStale?.())) {
+          // A stale dirty editor would refuse to commit: keep that draft
+          // when Files/List also unmount the Board rather than losing it.
           const { id, input } = editor
           parked = { id, baseVersion, value: input.value, start: input.selectionStart, end: input.selectionEnd, direction: input.selectionDirection }
         } else if (next !== "board") {
@@ -47,8 +50,16 @@ export function createPageViewTransition(readVersion: (id: string) => number | n
       editor = current
       const { input, commit } = current
       const draft = parked?.id === current.id ? parked : null
-      // Keep the original version through page switches and StrictMode remounts.
-      baseVersion = draft ? draft.baseVersion : readVersion(current.id)
+      // Use the initial DOM-normalized text, before restoring any parked draft.
+      const initialValue = input.value
+      // Capture the original version even for an active textarea. A later
+      // canonical refresh may update the scene without replacing its editor.
+      const attachedBaseVersion = draft ? draft.baseVersion : readVersion(current.id)
+      baseVersion = attachedBaseVersion
+      const isDraftStale = () =>
+        (draft !== null || input.value !== initialValue) &&
+        readVersion(current.id) !== attachedBaseVersion
+      activeDraftStale = isDraftStale
       let draftApplied = false
       parked = null
       if (draft) {
@@ -71,11 +82,9 @@ export function createPageViewTransition(readVersion: (id: string) => number | n
 
       return {
         restored: !!draft,
-        isRestoredDraftStale: () => {
-          if (!draft) return false
-          const confirmed = readVersion(draft.id)
-          return confirmed !== draft.baseVersion
-        },
+        // Keep the existing adapter port; it now guards both restored and
+        // active dirty drafts. An untouched active editor may close as a no-op.
+        isRestoredDraftStale: isDraftStale,
         mayFocus: () => !menu && view === "board" && !waitingOn,
         holdBlur(to: EventTarget | null): boolean {
           release()
@@ -93,6 +102,7 @@ export function createPageViewTransition(readVersion: (id: string) => number | n
           // Keep the *restored* draft until the textarea actually gains focus.
           if (draft && !draftApplied && !parked) parked = draft
           editor = null
+          activeDraftStale = null
         },
         applied() { draftApplied = true },
       }

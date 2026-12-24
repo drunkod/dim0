@@ -802,6 +802,8 @@
   "A save could not be verified. Copy your input and reload the board to check the saved page.": "Не удалось подтвердить сохранение. Скопируйте введённые данные и обновите доску, чтобы проверить сохранённые настройки.",
   "Copy your input before discarding the draft and opening the saved configuration.": "Скопируйте введённые данные, прежде чем отбросить черновик и открыть сохранённые настройки.",
   "Discard stale draft": "Отбросить устаревший черновик",
+  "This note changed since you started editing. Copy your draft or discard it before reopening the note.": "Заметку изменили, пока вы её редактировали. Скопируйте черновик или отбросьте его перед повторным открытием заметки.",
+  "Discard local draft": "Отбросить локальный черновик",
   "The original save is unconfirmed. Retrying sends only the original input and may complete that save.": "Исходное сохранение не подтверждено. Повтор отправит только ранее введённые данные и может завершить это сохранение.",
   "The original save was confirmed. Your latest input is still in the form.": "Исходное сохранение подтверждено. Ваши последние изменения всё ещё в форме.",
   "Retry original save": "Повторить исходное сохранение",

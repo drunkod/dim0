@@ -57,7 +57,8 @@ export async function refreshAccountLocale(signal?: AbortSignal) {
   } catch { /* Presentation must not block sign-in or data. */ }
 }
 
-const subscribe = (listener: () => void) => {
+/** The same confirmed account locale subscription for non-React UI. */
+export const subscribeCopy = (listener: () => void) => {
   listeners.add(listener)
   return () => { listeners.delete(listener) }
 }
@@ -73,7 +74,12 @@ export function translateCopy(lang: UiLanguage, copy: string, values: Values = {
     Object.hasOwn(values, key) ? String(values[key]) : match)
 }
 
+/** Read authored copy without remounting an imperative UI adapter. */
+export function translateCurrentCopy(copy: string, values: Values = {}) {
+  return translateCopy(getLanguage(), copy, values)
+}
+
 export function useCopy() {
-  const lang = useSyncExternalStore(subscribe, getLanguage, english)
+  const lang = useSyncExternalStore(subscribeCopy, getLanguage, english)
   return { language: lang, t: (copy: string, values?: Values) => translateCopy(lang, copy, values) }
 }

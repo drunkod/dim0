@@ -13,6 +13,7 @@ import {
   type EditorAdapter,
   type EditorAdapterFactory,
 } from "@canvas-harness/core"
+import { subscribeCopy, translateCurrentCopy } from "@/i18n"
 import type { PageViewTransition } from "./page-view-transition"
 
 
@@ -155,13 +156,18 @@ function createEditor({
   conflictMessage.setAttribute("role", "status")
   const discard = document.createElement("button")
   discard.type = "button"
-  discard.textContent = "Discard local draft"
   discard.addEventListener("click", onCancel)
   conflict.append(conflictMessage, discard)
 
+  // Only UI copy changes with the locale. Keep this textarea, its draft and
+  // caret intact: recreating the adapter on a language change loses input.
+  const updateConflictCopy = (): void => {
+    conflictMessage.textContent = translateCurrentCopy("This note changed since you started editing. Copy your draft or discard it before reopening the note.")
+    discard.textContent = translateCurrentCopy("Discard local draft")
+  }
   const showConflict = (): void => {
+    updateConflictCopy()
     conflict.hidden = false
-    conflictMessage.textContent = "This note changed since you started editing. Copy your draft or discard it before reopening the note."
   }
   const commitNow = (): void => {
     if (editing?.isRestoredDraftStale()) {
@@ -176,6 +182,7 @@ function createEditor({
     else onCommit(ta.value)
   }
   const editing = transition?.attach({ id: String(node.id), input: ta, commit: commitNow })
+  const stopCopy = editing ? subscribeCopy(updateConflictCopy) : undefined
   if (editing?.isRestoredDraftStale()) showConflict()
 
   const applyTransform = (t: { value: string; selStart: number; selEnd: number }): void => {
@@ -276,6 +283,7 @@ function createEditor({
     },
     destroy: () => {
       alive = false
+      stopCopy?.()
       editing?.detach()
       ta.removeEventListener("input", onInput)
       ta.removeEventListener("blur", onBlur)

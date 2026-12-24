@@ -1,5 +1,6 @@
 import { asNodeId, type EditorAdapterFactory, type Node } from "@canvas-harness/core"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
 import { createPageViewTransition } from "./page-view-transition"
 import { createHarnessTextareaEditor, createPageTransitionEditor } from "./text-editor-adapter"
 
@@ -9,10 +10,11 @@ const node: Node = {
 }
 const mount = (factory: EditorAdapterFactory, commit = vi.fn(), data = node) => {
   const container = document.body.appendChild(document.createElement("div"))
+  const cancel = vi.fn()
   const editor = factory({ node: data, container, camera: { x: 0, y: 0, z: 1 }, dpr: 1,
-    onCommit: commit, onCancel: vi.fn() })
+    onCommit: commit, onCancel: cancel })
   const ta = container.querySelector("textarea")!
-  return { editor, ta, commit }
+  return { editor, ta, commit, cancel, container }
 }
 const button = (control = false) => {
   const b = document.body.appendChild(document.createElement("button"))
@@ -27,7 +29,7 @@ beforeEach(() => {
   frames = []
   vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => frames.push(fn))
 })
-afterEach(() => { vi.unstubAllGlobals(); document.body.replaceChildren() })
+afterEach(() => { vi.unstubAllGlobals(); document.body.replaceChildren(); clearAccountLocale() })
 
 describe("native change view: unsaved canvas text", () => {
   it("does not override a selection made before the first editor animation frame", () => {
@@ -199,6 +201,71 @@ describe("native change view: unsaved canvas text", () => {
     again.editor.destroy()
   })
 
+  it.each(["en", "ru"] as const)("localizes the stale draft recovery in %s without replacing or translating the draft on a locale change", language => {
+    const copy = {
+      en: {
+        warning: "This note changed since you started editing. Copy your draft or discard it before reopening the note.",
+        discard: "Discard local draft",
+      },
+      ru: {
+        warning: "Заметку изменили, пока вы её редактировали. Скопируйте черновик или отбросьте его перед повторным открытием заметки.",
+        discard: "Отбросить локальный черновик",
+      },
+    }
+    const epoch = localeSessionEpoch()
+    applyAccountLocale(language, 1, epoch)
+    let confirmed = 1
+    const transition = createPageViewTransition(() => confirmed)
+    const factory = createPageTransitionEditor(transition)
+    const original = mount(factory)
+    // Includes an authored UI label deliberately: user content must never be translated.
+    const input = "Черновик — Discard local draft · 10:45"
+    let restored: ReturnType<typeof mount> | undefined
+    try {
+      paint()
+      original.ta.value = input
+      original.ta.setSelectionRange(2, 8, "backward")
+      transition.selectView("page")
+      original.editor.destroy()
+      confirmed = 2
+      transition.selectView("board")
+      restored = mount(factory, original.commit, { ...node, content: "Other editor's saved text" })
+      paint()
+      const warning = restored.container.querySelector('[role="status"]')!
+      const action = restored.container.querySelector("button")!
+      const assertRecovery = (expectedLanguage: "en" | "ru") => {
+        expect(warning.textContent).toBe(copy[expectedLanguage].warning)
+        expect(action.textContent).toBe(copy[expectedLanguage].discard)
+        expect(restored!.container.querySelector("textarea")).toBe(restored!.ta)
+        expect(restored!.ta.value).toBe(input)
+        expect([restored!.ta.selectionStart, restored!.ta.selectionEnd, restored!.ta.selectionDirection]).toEqual([2, 8, "backward"])
+        expect(restored!.ta.ownerDocument.activeElement).toBe(restored!.ta)
+        expect(original.commit).not.toHaveBeenCalled()
+        expect(restored!.cancel).not.toHaveBeenCalled()
+      }
+      assertRecovery(language)
+      const other = language === "en" ? "ru" : "en"
+      applyAccountLocale(other, 2, epoch)
+      assertRecovery(other)
+      restored.ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+      restored.ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }))
+      assertRecovery(other)
+      action.click()
+      // The DOM click listener passes its event to the existing cancel callback.
+      expect(restored.cancel).toHaveBeenCalledTimes(1)
+      expect(original.commit).not.toHaveBeenCalled()
+      // Destroyed editors must not retain an active copy listener.
+      restored.editor.destroy()
+      restored = undefined
+      applyAccountLocale(language, 3, epoch)
+      expect(warning.textContent).toBe(copy[other].warning)
+      expect(action.textContent).toBe(copy[other].discard)
+    } finally {
+      original.editor.destroy()
+      restored?.editor.destroy()
+    }
+  })
+
   it("still saves a draft restored onto its original confirmed version", () => {
     const transition = createPageViewTransition(() => 1)
     const factory = createPageTransitionEditor(transition)
@@ -213,6 +280,78 @@ describe("native change view: unsaved canvas text", () => {
     restored.ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }))
     expect(original.commit).toHaveBeenCalledExactlyOnceWith("safe to save")
     restored.editor.destroy()
+  })
+
+  it.each([
+    [2, "Escape"], [2, "Ctrl+Enter"], [2, "blur"],
+    [null, "Escape"], [null, "Ctrl+Enter"], [null, "blur"],
+  ] as const)("holds an active dirty textarea when confirmed version is %s via %s", (freshVersion, action) => {
+    let confirmed: number | null = 1
+    const transition = createPageViewTransition(() => confirmed)
+    const active = mount(createPageTransitionEditor(transition))
+    paint()
+    active.ta.value = "unsaved draft"
+    confirmed = freshVersion
+    if (action === "blur") button().focus()
+    else active.ta.dispatchEvent(new KeyboardEvent("keydown", action === "Escape" ?
+      { key: "Escape" } : { key: "Enter", ctrlKey: true }))
+    expect(active.ta.value).toBe("unsaved draft")
+    expect(active.commit).not.toHaveBeenCalled()
+    expect(active.cancel).not.toHaveBeenCalled()
+    expect(document.querySelector('[role="status"]')?.textContent).toContain("changed")
+    active.editor.destroy()
+  })
+
+  it.each(["files", "list"] as const)("parks a stale active draft rather than losing it when switching to %s", nextView => {
+    let confirmed = 1
+    const transition = createPageViewTransition(() => confirmed)
+    const factory = createPageTransitionEditor(transition)
+    const before = mount(factory)
+    paint()
+    before.ta.value = "unsaved text"
+    before.ta.setSelectionRange(2, 6, "backward")
+    confirmed = 2
+    transition.beginMenu()
+    transition.selectView(nextView)
+    before.editor.destroy()
+    expect(before.commit).not.toHaveBeenCalled()
+    expect(before.cancel).not.toHaveBeenCalled()
+    transition.selectView("board")
+    const back = mount(factory, before.commit, { ...node, content: "Published 10:30" })
+    transition.closeMenu()
+    paint()
+    expect([back.ta.value, back.ta.selectionStart, back.ta.selectionEnd, back.ta.selectionDirection])
+      .toEqual(["unsaved text", 2, 6, "backward"])
+    expect(document.querySelector('[role="status"]')?.textContent).toContain("changed")
+    back.ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+    expect(before.commit).not.toHaveBeenCalled()
+    expect(back.cancel).not.toHaveBeenCalled()
+    back.editor.destroy()
+  })
+
+  it("closes an untouched active editor without writing when the peer advances", () => {
+    let confirmed = 1
+    const transition = createPageViewTransition(() => confirmed)
+    const active = mount(createPageTransitionEditor(transition))
+    paint()
+    confirmed = 2
+    active.ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+    expect(active.commit).not.toHaveBeenCalled()
+    expect(active.cancel).toHaveBeenCalledExactlyOnceWith()
+    active.editor.destroy()
+  })
+
+  it("retains the independent role fence for an active edit at the same version", () => {
+    let canEdit = true
+    const active = mount(createPageTransitionEditor(createPageViewTransition(() => 1), () => canEdit))
+    paint()
+    active.ta.value = "unsaved text"
+    canEdit = false
+    active.ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }))
+    expect(active.commit).not.toHaveBeenCalled()
+    expect(active.cancel).not.toHaveBeenCalled()
+    expect(active.ta.value).toBe("unsaved text")
+    active.editor.destroy()
   })
 
   it("does not change blur handling when the feature is off", () => {
