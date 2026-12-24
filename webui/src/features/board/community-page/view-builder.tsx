@@ -24,7 +24,7 @@ type Props = {
   choices: readonly Choice[]
   onSave: (config: unknown) => Promise<void>
   onClose: () => void
-  onDraftChange?: (draft: CommunityViewDraft) => void
+  onDraftChange?: (draft: CommunityViewDraft, modified: boolean) => void
   saveBlocked?: boolean
   onCheckSave?: () => Promise<string>
 }
@@ -45,8 +45,14 @@ export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onS
     ...(template === "catalog" && prefix.trim() ? { prefix: prefix.trim() } : {}),
     ...((template === "schedule" || template === "chronicle") ? { timeZone: timeZone.trim() } : {}),
   }
-  // The keyed sheet owner survives form unmounts and retains newer unsent input.
-  useLayoutEffect(() => { onDraftChange?.({ template, blocks, frameId, prefix, timeZone }) }, [template, blocks, frameId, prefix, timeZone, onDraftChange])
+  // An untouched form is not an unsent draft. On reopen, a retained draft
+  // remains modified even before the user types again.
+  const initialInput = useRef(JSON.stringify({ template, blocks, frameId, prefix, timeZone }))
+  const resumedDraft = useRef(initialDraft != null)
+  useLayoutEffect(() => {
+    const draft = { template, blocks, frameId, prefix, timeZone }
+    onDraftChange?.(draft, resumedDraft.current || JSON.stringify(draft) !== initialInput.current)
+  }, [template, blocks, frameId, prefix, timeZone, onDraftChange])
 
   function applyTemplate(candidate: unknown) {
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return

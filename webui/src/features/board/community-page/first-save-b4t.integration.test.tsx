@@ -282,6 +282,116 @@ describe("B4T first-save form integration", () => {
     } finally { existing.restore() }
   })
 
+  it.each(["editor", "sheet"] as const)("retains the original configuration version after closing the %s and a different editor saves", async closed => {
+    const existing = existingV8()
+    const newer = { ...priorExisting, prefix: "different editor's saved v9" }
+    try {
+      mocks.patch.mockResolvedValueOnce({ ...existing.receipt(), previousVersion: 9, version: 10 })
+      const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      open()
+      setPrefix("my unsaved draft")
+      if (closed === "editor") click("Close and keep draft")
+      else click("Page settings")
+      existing.confirm(9, newer)
+      rerender(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      if (closed === "sheet") click("Page settings")
+      click("Configure page")
+      expect(prefix()).toBe("my unsaved draft")
+      // Even a direct form submit must not dispatch the stale full configuration.
+      fireEvent.submit(screen.getByRole("form", { name: "Page settings" }))
+      await act(async () => { await Promise.resolve() })
+      expect(mocks.patch).not.toHaveBeenCalled()
+      click("Save view")
+      expect(mocks.patch).not.toHaveBeenCalled()
+      expect(mocks.write).not.toHaveBeenCalled()
+      expect(mocks.create).not.toHaveBeenCalled()
+      expect(prefix()).toBe("my unsaved draft")
+      expect(save().disabled).toBe(true)
+      expect(screen.getByText(/configuration changed on the board/i)).toBeTruthy()
+      click("Close and keep draft")
+      click("Configure page")
+      expect(prefix()).toBe("my unsaved draft")
+      expect(save().disabled).toBe(true)
+      click("Discard stale draft")
+      click("Configure page")
+      expect(prefix()).toBe(newer.prefix)
+      expect(save().disabled).toBe(false)
+      setPrefix("intentional new edit")
+      click("Save view")
+      await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(1))
+      expect(mocks.patch.mock.calls[0].slice(0, 3)).toEqual([mocks.snapshot.boardId, existingNoteId, 9])
+    } finally { existing.restore() }
+  })
+
+  it("opens the fresh confirmed version without a conflict when the closed form had no local edits", () => {
+    const existing = existingV8()
+    const newer = { ...priorExisting, prefix: "different editor's v9" }
+    try {
+      const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      open()
+      expect(prefix()).toBe(priorExisting.prefix)
+      click("Close and keep draft")
+      existing.confirm(9, newer)
+      rerender(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      click("Configure page")
+      expect(prefix()).toBe(newer.prefix)
+      expect(save().disabled).toBe(false)
+      expect(mocks.patch).not.toHaveBeenCalled()
+    } finally { existing.restore() }
+  })
+
+  it("reopens a newer local draft on the exact confirmed revision of its own pending Save", async () => {
+    const existing = existingV8()
+    let acknowledge!: (value: JazzCanvasPatchReceipt) => void
+    const pending = new Promise<JazzCanvasPatchReceipt>(resolve => { acknowledge = resolve })
+    mocks.patch.mockReturnValueOnce(pending).mockResolvedValueOnce({
+      ...existing.receipt(), previousVersion: 9, version: 10,
+      payload: { ...existing.receipt().payload, version: 10 },
+    })
+    try {
+      const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      open()
+      setPrefix(sentExisting.prefix)
+      click("Save view")
+      await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(1))
+      click("Page settings"); click("Page settings"); click("Configure page")
+      setPrefix(newerExisting.prefix)
+      click("Close and keep draft")
+      await act(async () => { acknowledge(existing.receipt()); await pending })
+      existing.confirm(9, sentExisting)
+      rerender(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      click("Configure page")
+      expect(prefix()).toBe(newerExisting.prefix)
+      expect(save().disabled).toBe(false)
+      expect(screen.queryByRole("button", { name: "Discard stale draft" })).toBeNull()
+      click("Save view")
+      await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(2))
+      expect(mocks.patch.mock.calls[1].slice(0, 3)).toEqual([mocks.snapshot.boardId, existingNoteId, 9])
+    } finally { existing.restore() }
+  })
+
+  it("keeps a stale draft when a previous existing-config Save had an unverifiable result", async () => {
+    const existing = existingV8()
+    mocks.patch.mockResolvedValueOnce(existing.receipt("28b1719bc5c74e5180838d3b23143ee2"))
+    try {
+      const { rerender } = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      open()
+      setPrefix(sentExisting.prefix)
+      click("Save view")
+      expect((await screen.findByRole("alert")).textContent).toContain("Could not verify the saved page")
+      click("Close and keep draft")
+      existing.confirm(9, { ...priorExisting, prefix: "another confirmed value" })
+      rerender(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
+      click("Configure page")
+      expect(prefix()).toBe(sentExisting.prefix)
+      fireEvent.submit(screen.getByRole("form", { name: "Page settings" }))
+      await act(async () => { await Promise.resolve() })
+      expect(mocks.patch).toHaveBeenCalledTimes(1)
+      expect(save().disabled).toBe(true)
+      expect(screen.queryByRole("button", { name: "Discard stale draft" })).toBeNull()
+    } finally { existing.restore() }
+  })
+
   it("removes a mounted first-Save draft when confirmed Viewer supersedes stale authoring chrome", () => {
     const original = mocks.snapshot
     const author = { ...original, nativeRole: "member" as const }

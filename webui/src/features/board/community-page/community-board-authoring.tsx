@@ -37,7 +37,7 @@ export function CommunityBoardAuthoring({ firstCreateCapability }: { firstCreate
 type Props = { snapshot: ConfirmedBoardProjection; store: CanvasStore; firstCreateCapability?: BoardFirstCreateCapabilityState }
 
 type ExistingConfigSave = Readonly<{ id: string; previousVersion: number } & (
-  { kind: "pending" } | { kind: "acknowledged"; version: number }
+  { kind: "pending" } | { kind: "unknown" } | { kind: "acknowledged"; version: number }
 )>
 
 function awaitingConfigProjection(authoring: AuthoringState, operation: ExistingConfigSave | null): boolean {
@@ -52,6 +52,10 @@ function confirmedEditingBase(editing: AuthoringState, current: AuthoringState, 
     editing.current?.id === operation.id && editing.current.version === operation.previousVersion &&
     current.current?.id === operation.id && current.current.version === operation.version ? current : editing
 }
+
+// The original configuration identity/version travels with the local input,
+// rather than silently adopting whichever revision is current at reopen.
+type RetainedConfigDraft = Readonly<{ base: AuthoringState; draft: CommunityViewDraft }>
 
 const patchReceiptId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 
@@ -72,9 +76,9 @@ function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
     return true
   }, [])
   const [firstSave, setFirstSaveValue] = useState<FirstPageSave | null>(null)
-  const draftRef = useRef<CommunityViewDraft | null>(null)
+  const draftRef = useRef<RetainedConfigDraft | null>(null)
   const draftGeneration = useRef(0)
-  const retainDraft = useCallback((draft: CommunityViewDraft) => { draftRef.current = draft; draftGeneration.current++ }, [])
+  const retainDraft = useCallback((draft: RetainedConfigDraft | null) => { draftRef.current = draft; draftGeneration.current++ }, [])
   const readRetainedDraft = useCallback(() => draftRef.current, [])
   const captureDraftGeneration = useCallback(() => draftGeneration.current, [])
   const clearDraft = useCallback((generation: number) => {
@@ -111,8 +115,8 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
   firstSave: FirstPageSave | null
   readFirstSave: () => FirstPageSave | null
   setFirstSave: (value: FirstPageSave | null) => void
-  readRetainedDraft: () => CommunityViewDraft | null
-  retainDraft: (value: CommunityViewDraft) => void
+  readRetainedDraft: () => RetainedConfigDraft | null
+  retainDraft: (value: RetainedConfigDraft | null) => void
   captureDraftGeneration: () => number
   clearDraft: (generation: number) => void
 }) {
@@ -123,6 +127,11 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
   const latest = useMemo(() => readAuthoring(snapshot), [snapshot])
   const existingSavePending = existingConfigSave?.kind === "pending"
   const awaitingProjection = awaitingConfigProjection(latest, existingConfigSave)
+  const staleDraft = !!editing && !firstSave && !existingSavePending && !awaitingProjection &&
+    !sameConfiguration(confirmedEditingBase(editing, latest, existingConfigSave), latest)
+  const onDraftChange = useCallback((draft: CommunityViewDraft, modified: boolean) => {
+    if (editing) retainDraft(modified ? { base: editing, draft } : null)
+  }, [editing, retainDraft])
   const eventEditor = useMemo(() => readEventEditor(snapshot, latest), [snapshot, latest])
   const choices = useMemo(() => Array.from(latest.data.rows(), row => ({
     id: row.id, kind: row.type, title: row.fields(["title"])[0]?.value || "",
@@ -137,6 +146,17 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
         throw new Error(t("Configuration access or the active board changed."))
     return current
   }
+  const discardStaleDraft = () => {
+    const operation = readExistingConfigSave()
+    if (!editing || readFirstSave() || operation?.kind === "pending" || operation?.kind === "unknown") return
+    try {
+      const current = readAuthoring(currentAuthoringScope())
+      if (awaitingConfigProjection(current, operation) ||
+          sameConfiguration(confirmedEditingBase(editing, current, operation), current)) return
+      clearDraft(captureDraftGeneration())
+      setEditing(null)
+    } catch { /* The active context changed; never discard from a stale control. */ }
+  }
   const saveConfig = async (config: unknown) => {
     if (!editing) return
     const generation = captureDraftGeneration()
@@ -149,7 +169,7 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
       if (operation?.kind === "pending") throw new Error(t("Saving…"))
       if (awaitingConfigProjection(authoring, operation)) throw new Error(t("Loading…"))
       const base = confirmedEditingBase(editing, authoring, operation)
-      if (!sameConfiguration(base, authoring)) throw new Error(t("Someone changed the configuration on the board. Close it and open it again."))
+      if (!sameConfiguration(base, authoring)) throw new Error(t("The configuration changed on the board. Your draft is still here."))
       const body = validatedBody(config, authoring)
       if (!body) throw new Error(t("Check the selected notes, fields and frame."))
       return { body, current: base.current, operation }
@@ -171,8 +191,14 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
             throw new Error(t("Could not verify the saved page. Your input is still in the form."))
           if (!changeExistingConfigSave(pending, { ...pending, kind: "acknowledged", version: receipt.version }))
             throw new Error(t("Configuration access or the active board changed."))
+        } catch (reason) {
+          // A lost/malformed ACK is not proof of failure. Keep that evidence for
+          // draft disposal; do not promote the edit base without a matching ACK.
+          if (!(reason instanceof JazzCanvasApiError && reason.status === 409))
+            changeExistingConfigSave(pending, { ...pending, kind: "unknown" })
+          throw reason
         } finally {
-          // A failure only releases our own in-flight token; it does not acknowledge a version.
+          // Restore the earlier operation only if our token is still pending.
           changeExistingConfigSave(pending, operation)
         }
       } else {
@@ -274,8 +300,14 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
       {t(existingSavePending ? "Saving…" : "Loading…")}</p>}
     {!editing && !eventSource && <PageConfigurationSummary authoring={latest} />}
     {!editing && !eventSource && <div className="flex min-w-0 flex-wrap items-start gap-3">
-      <button className="rounded border px-2 py-1 text-sm" type="button" disabled={awaitingProjection || (latest.conflict && !firstSave)}
-        onClick={() => { if (!awaitingConfigProjection(latest, readExistingConfigSave())) setEditing(latest) }}>{t("Configure page")}</button>
+      <button className="rounded border px-2 py-1 text-sm" type="button"
+        disabled={awaitingProjection || (latest.conflict && !firstSave && !readRetainedDraft())}
+        onClick={() => {
+          const operation = readExistingConfigSave()
+          if (awaitingConfigProjection(latest, operation)) return
+          const retained = readRetainedDraft()
+          setEditing(retained ? confirmedEditingBase(retained.base, latest, operation) : latest)
+        }}>{t("Configure page")}</button>
       {!latest.conflict && <CommunityPreviewControl store={store} snapshot={snapshot} onFocusPreview={onPreviewFocus} />}
       <QueueRankSection store={store} snapshot={snapshot} canConfigure />
       {eventEditor && <button className="rounded border px-2 py-1 text-sm" type="button"
@@ -285,11 +317,20 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
         {t("No events are available to edit.")}</p>}
       {latest.conflict && <p role="status">{t("This layer has two page configurations. Keep only one configuration note on the board.")}</p>}
     </div>}
-    {editing && <CommunityViewBuilder initialDraft={readRetainedDraft()}
+    {staleDraft && <div className="space-y-2 rounded border p-3 text-sm">
+      <p role="status">{t("The configuration changed on the board. Your draft is still here.")}</p>
+      {existingConfigSave?.kind === "unknown"
+        ? <p>{t("A save could not be verified. Copy your input and reload the board to check the saved page.")}</p>
+        : <>
+          <p>{t("Copy your input before discarding the draft and opening the saved configuration.")}</p>
+          <button type="button" className="rounded border px-2 py-1" onClick={discardStaleDraft}>{t("Discard stale draft")}</button>
+        </>}
+    </div>}
+    {editing && <CommunityViewBuilder initialDraft={readRetainedDraft()?.draft}
       initialConfig={firstSave ? JSON.parse(firstSave.markdown) : editing.value}
-      choices={choices} onSave={saveConfig} onDraftChange={retainDraft}
+      choices={choices} onSave={saveConfig} onDraftChange={onDraftChange}
       onClose={() => setEditing(null)}
-      saveBlocked={existingSavePending || awaitingProjection || (!!firstSave && firstSave.state !== "retry-ready")}
+      saveBlocked={existingSavePending || awaitingProjection || staleDraft || (!!firstSave && firstSave.state !== "retry-ready")}
       onCheckSave={firstSave && firstSave.state !== "pending" ? checkFirstSave : undefined} />}
     {eventSource && <CommunityEventEditor allowSupplement={scheduleSupplementEnabled && snapshot.rootId === null}
       template={eventSource.editor.template} timeZone={eventSource.editor.timeZone}

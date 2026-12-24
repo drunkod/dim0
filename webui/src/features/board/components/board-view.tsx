@@ -71,7 +71,10 @@ export const BoardView: React.FC = () => {
 
   return (
     <div className="absolute inset-0 h-full w-full overflow-hidden">
-      <div data-fit-scope="" className="relative h-full w-full bg-background">
+      {/* Board-local overlays (including the floating assistant at z-60) must
+          stay below sheets/dialogs portaled outside the board. Isolation keeps
+          the assistant and canvas mounted without changing their inner layers. */}
+      <div data-fit-scope="" className="relative isolate h-full w-full bg-background">
         <div className="absolute inset-0" inert={fullChat||undefined} aria-hidden={fullChat||undefined}>
           <HarnessCanvas onCanvasRoute={onCanvasRoute} nativePersonalPageOwner={onCanvasRoute && !fullChat}
             nativePersonalPageHistory={history} />
