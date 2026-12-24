@@ -113,6 +113,8 @@ function createEditor({
 
   const ta = document.createElement("textarea")
   ta.value = node.content ?? ""
+  // The DOM normalizes CRLF/CR; compare the initial editor value, not raw bytes.
+  const initialValue = ta.value
   ta.spellcheck = false
   ta.style.width = "100%"
   ta.style.padding = "0"
@@ -167,7 +169,11 @@ function createEditor({
       return
     }
     // A conflict can suspend writes while an already-open draft remains readable.
-    if (!canCommit || canCommit()) onCommit(ta.value)
+    if (canCommit && !canCommit()) return
+    // An unchanged editor must close without a content operation: commitEdit
+    // auto-fits the canonical body and can otherwise persist new geometry.
+    if (ta.value === initialValue) onCancel()
+    else onCommit(ta.value)
   }
   const editing = transition?.attach({ id: String(node.id), input: ta, commit: commitNow })
   if (editing?.isRestoredDraftStale()) showConflict()
