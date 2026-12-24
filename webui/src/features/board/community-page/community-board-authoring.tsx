@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { CanvasStore } from "@canvas-harness/core"
 import { useCanvasStore } from "@canvas-harness/react"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
@@ -53,7 +53,8 @@ type EventRequest = ExistingConfigRequest & Readonly<{
   template: "schedule" | "chronicle"; timeZone: string
 }>
 type EventSave = Readonly<EventRequest & (
-  { kind: "pending" | "unknown" | "blocked" | "rejected" } | { kind: "acknowledged"; version: number }
+  { kind: "pending" | "unknown" | "blocked" | "rejected" | "settled-rejected" } |
+  { kind: "acknowledged" | "settled-acknowledged"; version: number }
 )>
 function eventChoice(operation: EventRequest, snapshot: ConfirmedBoardProjection, current: AuthoringState) {
   if (operation.accountId !== snapshot.accountId || operation.boardId !== snapshot.boardId ||
@@ -70,7 +71,7 @@ function canRetryEvent(operation: EventSave | null, snapshot: ConfirmedBoardProj
     (choice.version === operation.previousVersion && choice.markdown === operation.originalMarkdown))
 }
 function eventSaveHeld(operation: EventSave | null, snapshot: ConfirmedBoardProjection, current: AuthoringState): boolean {
-  if (!operation) return false
+  if (!operation || operation.kind === "settled-acknowledged" || operation.kind === "settled-rejected") return false
   if (operation.kind !== "acknowledged" && operation.kind !== "rejected") return true
   const choice = eventChoice(operation, snapshot, current)
   if (!choice) return true
@@ -168,6 +169,17 @@ function AuthoringSheet({ store, snapshot, firstCreateCapability }: Props) {
     setEventSave(next)
     return true
   }, [])
+  useLayoutEffect(() => {
+    // Record a terminal reconciliation on the keyed owner, even while the Sheet
+    // is closed. Later edits, replacement or removal of the formerly eligible
+    // event/configuration must not turn a settled attempt back into a write hold.
+    // Unknown/blocked outcomes can never settle by observing a row alone.
+    if (!eventSave || (eventSave.kind !== "acknowledged" && eventSave.kind !== "rejected") ||
+        eventSaveHeld(eventSave, snapshot, readAuthoring(snapshot))) return
+    changeEventSave(eventSave, eventSave.kind === "acknowledged"
+      ? { ...eventSave, kind: "settled-acknowledged" }
+      : { ...eventSave, kind: "settled-rejected" })
+  }, [eventSave, snapshot, changeEventSave])
   const [firstSave, setFirstSaveValue] = useState<FirstPageSave | null>(null)
   const draftRef = useRef<RetainedConfigDraft | null>(null)
   const draftGeneration = useRef(0)
@@ -243,6 +255,7 @@ function BoardControls({ snapshot, store, firstCreateCapability, onPreviewFocus,
     : eventSave?.kind === "acknowledged" ? t(eventHeld
       ? eventChoice(eventSave, snapshot, latest) ? "Waiting for the saved event on the Board." : "The original event save was confirmed. Reload the board before editing again."
       : "The original event save was confirmed.")
+    : eventSave?.kind === "settled-acknowledged" ? t("The original event save was confirmed.")
     : eventHeld ? t(eventRetry ? "The original event save is unconfirmed. Retrying sends only the originally submitted changes." : "Save not confirmed. Copy your changes and reload the board to check the saved event before trying again.")
     : undefined
   const choices = useMemo(() => Array.from(latest.data.rows(), row => ({

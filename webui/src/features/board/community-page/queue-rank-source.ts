@@ -3,6 +3,9 @@ import { markdown, object } from "../view-data/fields"
 import { configurationRows, readAuthoring } from "./authoring"
 import { inQueueFrame, readQueueHeader, writeQueueRank } from "./queue-rank"
 
+// Ordinary canvasFieldPatchSchema limits UTF-16 string length (Zod .max(16000)).
+export const rankMarkdownLimit = 16_000
+
 export type RankScope = Pick<ConfirmedBoardProjection, "boardId" | "rootId" | "accountId">
 type State = { boardId: string | null; rootId: string | null; boardVisibility: string | null; boardRole: string | null; viewMode: "board" | "files" | "list" | "page"; canEdit: boolean }
 type Selected = { id: string; version: number }

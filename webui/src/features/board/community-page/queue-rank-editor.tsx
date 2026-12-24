@@ -6,8 +6,8 @@ import { JazzCanvasApiError, patchJazzCanvasMarkdown } from "../jazz/jazz-canvas
 import { readConfirmedBoardProjection, type ConfirmedBoardProjection } from "../view-data/confirmed-board"
 import { parseQueueRank } from "./queue-rank"
 import { distinctChoiceLabels } from "./choice-labels"
-import { prepareRankPatch, readQueueSource, type RankEditBase } from "./queue-rank-source"
-import { blocksRankWrite, canRetryRankAttempt, matchesRankReceipt, sameRankScope, useQueueRankAttemptOwner, type QueueRankAttemptOwner, type QueueRankAttempt } from "./queue-rank-save"
+import { prepareRankPatch, rankMarkdownLimit, readQueueSource, type RankEditBase } from "./queue-rank-source"
+import { awaitsRankProjection, blocksRankWrite, canRetryRankAttempt, matchesRankReceipt, sameRankScope, useQueueRankAttemptOwner, type QueueRankAttemptOwner, type QueueRankAttempt } from "./queue-rank-save"
 
 type Props = { snapshot: ConfirmedBoardProjection; store: CanvasStore; canConfigure: boolean; owner?: QueueRankAttemptOwner }
 type Draft = { base: RankEditBase; selected: { id: string; version: number } | null; input: string }
@@ -33,14 +33,14 @@ export function QueueRankSection({ snapshot, store, canConfigure, owner }: Props
   const labels = useMemo(() => choiceLabels(source?.choices ?? [],
     (copy, values) => translateCopy(language, copy, values)), [source, language])
   const [draft, setDraft] = useState<Draft | null>(null)
-  const [notice, setNotice] = useState<"saved" | "context" | "rejected" | "original-saved" | null>(null)
+  const [notice, setNotice] = useState<"context" | "rejected" | "too-long" | null>(null)
   const standaloneOwner = useQueueRankAttemptOwner()
   const saveOwner = owner ?? standaloneOwner
   const attempt = saveOwner.attempt
   const localAttempt = attempt && sameRankScope(attempt, snapshot) ? attempt : null
   const sending = attempt?.kind === "pending"
   const unknown = localAttempt?.kind === "unknown" || localAttempt?.kind === "blocked"
-  const needsFreshRead = notice === "rejected" || blocksRankWrite(attempt, snapshot, draft?.selected?.id)
+  const needsFreshRead = notice === "rejected" || notice === "too-long" || blocksRankWrite(attempt, snapshot, draft?.selected?.id)
   if (!canConfigure || snapshot.publicRead || snapshot.nativeRole === "viewer" || (!source && !draft && !localAttempt)) return null
   const choices = source?.choices ?? []
   function choose(id: string, base: RankEditBase) {
@@ -54,10 +54,7 @@ export function QueueRankSection({ snapshot, store, canConfigure, owner }: Props
       const receipt = await patchJazzCanvasMarkdown(pending.boardId, pending.id, pending.version,
         pending.requestId, pending.patch, pending.accountId)
       if (!await matchesRankReceipt(receipt, pending)) throw new Error("Unverified rank receipt")
-      if (saveOwner.change(pending, { ...pending, kind: "acknowledged" })) {
-        if (!retry) setDraft(null)
-        setNotice(retry ? "original-saved" : "saved")
-      }
+      if (saveOwner.change(pending, { ...pending, kind: "acknowledged", originalRetry: retry }) && !retry) setDraft(null)
     } catch (reason) {
       const conflict = reason instanceof JazzCanvasApiError && reason.status === 409 && reason.code === "Canvas version conflict"
       if (conflict && !retry) {
@@ -70,12 +67,16 @@ export function QueueRankSection({ snapshot, store, canConfigure, owner }: Props
   }
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (notice === "rejected" || !draft?.selected || parseQueueRank(draft.input) === null) return
+    if (notice === "rejected" || notice === "too-long" || !draft?.selected || parseQueueRank(draft.input) === null) return
     const live = readConfirmedBoardProjection(store)
     const prior = saveOwner.read()
     if (blocksRankWrite(prior, live, draft.selected.id)) return
     const ready = prepareRankPatch(snapshot, draft.base, draft.selected, draft.input, live, useBoardAppStore.getState())
     if (!ready) { setNotice("context"); return }
+    // Validate the actual complete outgoing Markdown, not the clipped card
+    // display or a hypothetical rewrite at a later revision during replay.
+    // No new command ID or held attempt for an input known to exceed the cap.
+    if (ready.patch.content_markdown.length > rankMarkdownLimit) { setNotice("too-long"); return }
     const pending: QueueRankAttempt = Object.freeze({ ...ready, patch: Object.freeze(ready.patch),
       rootId: snapshot.rootId, base: Object.freeze({ configuration: Object.freeze({ ...draft.base.configuration }) }),
       requestId: crypto.randomUUID(), input: draft.input, label: labels.get(ready.id) ?? "", kind: "pending" })
@@ -99,13 +100,22 @@ export function QueueRankSection({ snapshot, store, canConfigure, owner }: Props
       <button type="button" className="rounded border px-2 py-1 text-sm" onClick={retryOriginal}>{t("Retry original rank save")}</button> :
       <p className="text-sm">{t("The original rank save cannot be verified in the current queue. Copy the original rank and reload the Board to check before a new change. The earlier outcome is still unknown.")}</p>}
   </div> : null
+  // A verified receipt belongs to the Sheet's scope-owned attempt, even if
+  // the editor closed during retry. The Board projection is a separate signal.
+  const acknowledged = localAttempt?.kind === "acknowledged" ? localAttempt : null
+  const acknowledgement = acknowledged ? <p role="status">
+    {t(acknowledged.originalRetry
+      ? draft ? "The original rank save was confirmed. Your current input was not submitted." : "The original rank save was confirmed."
+      : draft ? "The previous rank save was confirmed. Your current input was not submitted." : "Order saved.")}
+    {awaitsRankProjection(acknowledged, snapshot) && <> {t("Waiting for the current Board.")}</>}
+  </p> : null
   if (!draft) return <div className="min-w-0 max-w-full">
     <button type="button" className="rounded border px-2 py-1 text-sm" disabled={!choices.length || sending}
       aria-describedby={!choices.length ? hint : undefined}
       onClick={() => source && choose(choices.length === 1 ? choices[0].id : "", { configuration: source.configuration })}>
       {t("Edit performance order")}</button>
     {!choices.length && <p id={hint} role="status">{t("No performers in this frame.")}</p>}
-    {notice === "saved" && <p role="status">{t("Order saved.")}</p>}
+    {acknowledgement}
     {sending && <p role="status">{t("Saving…")}</p>}
     {recovery}
   </div>
@@ -117,12 +127,13 @@ export function QueueRankSection({ snapshot, store, canConfigure, owner }: Props
   let alert: string | null = null
   // Once a request was sent, a newer snapshot is not proof of this attempt's outcome.
   if (!sending && !unknown) {
-    if (notice === "original-saved") {
+    if (acknowledged && !notice) {
       if (configChanged || !choices.length) alert = t("The queue changed. Cancel and reopen from the current Board before entering a new rank.")
       else if (selectionChanged) alert = t("The performer changed. Select their current card before entering a new rank.")
     } else if (configChanged || !choices.length || notice === "context") alert = t("The current queue could not be verified. Your rank was not saved. Cancel and reopen the editor from the current Board.")
     else if (selectionChanged) alert = t("The performer changed or left the queue. Your rank was not saved. Select an available performer to load their current rank.")
     else if (notice === "rejected") alert = t("The server rejected the change. Your rank was not saved. Cancel and reopen the editor to see the current rank.")
+    else if (notice === "too-long") alert = t("The note is too long to save this rank (limit: 16000). No rank change was sent. Choose another performer or a shorter number.")
   }
   return <form aria-label={t("Edit performance order")} onSubmit={submit}
     className="w-full min-w-0 max-w-full space-y-2 rounded border bg-background p-3 text-sm">
@@ -139,6 +150,7 @@ export function QueueRankSection({ snapshot, store, canConfigure, owner }: Props
         <input className="mt-1 block w-full min-w-0 max-w-full rounded border bg-background p-1" type="number" step={1} min={1} max={999999}
           aria-describedby={hint} value={draft.input} onChange={event => {
             setDraft({ ...draft, input: event.target.value })
+            if (notice === "too-long") setNotice(null)
           }} /></label>
       <p className="text-xs text-muted-foreground" id={hint}>{t("Enter a whole number from 1 to 999999.")}</p>
       <div className="flex flex-wrap gap-2"><button type="submit" className="rounded border px-2 py-1"
@@ -146,9 +158,7 @@ export function QueueRankSection({ snapshot, store, canConfigure, owner }: Props
         <button type="button" onClick={() => { setDraft(null); setNotice(null) }}>{t("Cancel")}</button></div>
     </fieldset>
     {alert && <p role="alert">{alert}</p>}
-    {notice === "original-saved" && <p role="status">{t("The original rank save was confirmed. Your current input was not submitted.")}</p>}
-    {localAttempt?.kind === "acknowledged" && blocksRankWrite(localAttempt, snapshot, draft.selected?.id) && notice !== "original-saved" &&
-      <p role="status">{t("Order saved. Waiting for the current Board.")}</p>}
+    {acknowledgement}
     {recovery}
   </form>
 }

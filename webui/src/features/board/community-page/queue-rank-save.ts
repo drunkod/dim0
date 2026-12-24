@@ -8,9 +8,10 @@ type RankRequest = Readonly<RankScope & {
   base: RankEditBase; id: string; version: number; requestId: string
   originalMarkdown: string; patch: Readonly<{ content_markdown: string }>; input: string; label: string
 }>
-export type QueueRankAttempt = Readonly<RankRequest & {
-  kind: "pending" | "unknown" | "blocked" | "acknowledged"
-}>
+export type QueueRankAttempt = Readonly<RankRequest & (
+  { kind: "pending" | "unknown" | "blocked" } |
+  { kind: "acknowledged"; originalRetry: boolean }
+)>
 
 /** Scope-owned in-memory hold, independent of the selected performer and open form.
  * The owning AuthoringSheet already keys its lifetime to account/Board/layer.
@@ -41,8 +42,17 @@ export function blocksRankWrite(attempt: QueueRankAttempt | null, current: Confi
   if (!sameRankScope(attempt, current)) return true
   if (attempt.kind !== "acknowledged") return true
   if (id !== attempt.id) return false
-  const live = current?.records.find(row => row.id === id)
-  return !!live && live.version <= attempt.version
+  return awaitsRankProjection(attempt, current)
+}
+
+/** A matching receipt confirms the write, separately from the current Board.
+ * An absent card may have left this scope; don't infer delivery from absence.
+ * A later revision can supersede the result, without proving exact delivery. */
+export function awaitsRankProjection(attempt: QueueRankAttempt | null, current: ConfirmedBoardProjection | null): boolean {
+  if (attempt?.kind !== "acknowledged" || !sameRankScope(attempt, current)) return false
+  const live = current?.records.find(row => row.id === attempt.id)
+  return !!live && (live.version <= attempt.version ||
+    (live.version === attempt.version + 1 && markdown(live.payload.content) !== attempt.patch.content_markdown))
 }
 
 /** Existing /canvas/patch checks actor/Board/target and exact fingerprint before

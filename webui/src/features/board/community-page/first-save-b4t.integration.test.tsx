@@ -136,11 +136,11 @@ function openRideEditor() {
   const prior = { template: "schedule", frameId: "frame", timeZone: "Asia/Yekaterinburg" }
   const ride = { id: "ride", title: "Ride", version: 3, markdown: "Начало: 2027-01-15T10:00:00+05:00\n\nOld note" }
   const other = { ...ride, id: "other", title: "Another ride" }
-  const publish = (role: "owner" | "member" | "viewer" = "owner", event = ride, configVersion = 8) => {
+  const publish = (role: "owner" | "member" | "viewer" = "owner", event: typeof ride | null = ride, configVersion = 8) => {
     mocks.snapshot = { ...mocks.snapshot, nativeRole: role } as typeof mocks.snapshot
     mocks.authoring.current = configRecord(existingNoteId, configVersion, prior)
     mocks.authoring.value = prior
-    mocks.eventEditor = { template: "schedule", timeZone: prior.timeZone, choices: [event, other] }
+    mocks.eventEditor = { template: "schedule", timeZone: prior.timeZone, choices: event ? [event, other] : [other] }
   }
   publish()
   const view = render(<CommunityBoardAuthoring firstCreateCapability={{ kind: "explicitly-off" }} />)
@@ -278,6 +278,105 @@ describe("Ordinary event write outcome", () => {
       expect(f.saveEventButton().disabled).toBe(false)
     } finally { f.restore() }
   })
+  it.each(["configuration", "removed prior event"] as const)("never reopens a settled acknowledged attempt after %s changes", async change => {
+    mocks.patch.mockImplementation(async (...args) => exactReceipt(args))
+    const f = openRideEditor()
+    try {
+      click("Save event")
+      await screen.findByText(/waiting for the saved event on the board/i)
+      await waitFor(() => expect(screen.queryByRole("form", { name: "Event editor" })).toBeNull())
+      const original = mocks.patch.mock.calls[0]
+      const committed = { ...f.ride, version: 4, markdown: original[4].content_markdown as string }
+      // The keyed owner must see the separately confirmed row even with the sheet closed.
+      click("Page settings")
+      f.publish("owner", committed); f.redraw()
+      f.publish("owner", change === "configuration" ? committed : null, 9); f.redraw()
+      click("Page settings")
+      expect(screen.queryByText(/reload the board before editing again/i)).toBeNull()
+      click("Edit event")
+      fireEvent.change(screen.getByLabelText("Event"), { target: { value: f.other.id } })
+      fireEvent.change(f.time(), { target: { value: "2027-01-15T11:30" } })
+      expect(f.saveEventButton().disabled).toBe(false)
+      expect(mocks.patch).toHaveBeenCalledTimes(1)
+      click("Save event")
+      await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(2))
+      const next = mocks.patch.mock.calls[1]
+      expect(next[1]).toBe(f.other.id)
+      expect(next[2]).toBe(f.other.version)
+      expect(next[3]).not.toBe(original[3])
+      expect(next[4].content_markdown).toContain("06:30:00Z")
+      await waitFor(() => expect(screen.queryByRole("form", { name: "Event editor" })).toBeNull())
+    } finally { f.restore() }
+  })
+
+  it("keeps a definitive rejection settled after a fresh row and later configuration/removal", async () => {
+    mocks.patch.mockRejectedValueOnce(new JazzCanvasApiError(409,"patch","Canvas version conflict"))
+      .mockImplementation(async (...args) => exactReceipt(args))
+    const f = openRideEditor()
+    try {
+      click("Save event")
+      await screen.findByText(/event changed in another window/i)
+      expect(f.time().value).toContain("10:30")
+      expect(f.saveEventButton().disabled).toBe(true)
+      click("Cancel"); click("Page settings")
+      // Rejection alone is insufficient; first observe a newer canonical eligible event.
+      f.publish("owner", { ...f.ride, version: 4 }); f.redraw()
+      f.publish("owner", null, 9); f.redraw()
+      click("Page settings"); click("Edit event")
+      expect(screen.queryByText(/original event save was confirmed/i)).toBeNull()
+      fireEvent.change(screen.getByLabelText("Event"), { target: { value: f.other.id } })
+      fireEvent.change(f.time(), { target: { value: "2027-01-15T11:30" } })
+      expect(f.saveEventButton().disabled).toBe(false)
+      expect(mocks.patch).toHaveBeenCalledTimes(1)
+      click("Save event")
+      await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(2))
+      expect(mocks.patch.mock.calls[1][1]).toBe(f.other.id)
+      expect(mocks.patch.mock.calls[1][3]).not.toBe(mocks.patch.mock.calls[0][3])
+      await waitFor(() => expect(screen.queryByRole("form", { name: "Event editor" })).toBeNull())
+    } finally { f.restore() }
+  })
+
+  it.each(["acknowledged", "rejected", "unknown", "blocked"] as const)("never settles %s from a changed context without the required evidence", async kind => {
+    if (kind === "acknowledged") mocks.patch.mockImplementationOnce(async (...args) => exactReceipt(args))
+    else if (kind === "rejected") mocks.patch.mockRejectedValueOnce(new JazzCanvasApiError(409,"patch","Canvas version conflict"))
+    else {
+      mocks.patch.mockRejectedValueOnce(new TypeError("Lost acknowledgement"))
+      if (kind === "blocked") mocks.patch.mockRejectedValueOnce(new JazzCanvasApiError(409,"patch","Canvas version conflict"))
+    }
+    const f = openRideEditor()
+    try {
+      click("Save event")
+      if (kind === "acknowledged") {
+        await screen.findByText(/waiting for the saved event on the board/i)
+        await waitFor(() => expect(screen.queryByRole("form", { name: "Event editor" })).toBeNull())
+      } else if (kind === "rejected") {
+        await screen.findByText(/event changed in another window/i)
+        click("Cancel")
+      } else {
+        const retry = await screen.findByRole("button", { name: "Retry original event save" })
+        if (kind === "blocked") {
+          fireEvent.click(retry)
+          await waitFor(() => expect(screen.queryByRole("button", { name: "Retry original event save" })).toBeNull())
+        }
+        click("Cancel")
+      }
+      click("Page settings")
+      const body = mocks.patch.mock.calls[0][4].content_markdown as string
+      // Even matching bytes at the next version are not enough to settle unknown/blocked.
+      // Ack/rejected must first observe the required row in the eligible original context.
+      if (kind === "unknown" || kind === "blocked") {
+        f.publish("owner", { ...f.ride, version: 4, markdown: body }); f.redraw()
+      }
+      f.publish("owner", { ...f.ride, version: 4, markdown: body }, 9); f.redraw()
+      click("Page settings"); click("Edit event")
+      expect(f.time().value).toContain("10:30")
+      expect(f.saveEventButton().disabled).toBe(true)
+      expect(screen.queryByRole("button", { name: "Retry original event save" })).toBeNull()
+      fireEvent.submit(screen.getByRole("form", { name: "Event editor" }))
+      expect(mocks.patch).toHaveBeenCalledTimes(kind === "blocked" ? 2 : 1)
+    } finally { f.restore() }
+  })
+
   it("treats a documented first version rejection separately from an unknown ACK", async () => {
     mocks.patch.mockRejectedValueOnce(new JazzCanvasApiError(409,"patch","Canvas version conflict"))
     const f = openRideEditor()
