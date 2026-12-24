@@ -19,3 +19,14 @@ export function createBoardServerDisposal(closeJazz: Cleanup, closeHttp: Cleanup
     if (firstFailure) throw firstFailure.error;
   }));
 }
+
+/** Preserve the original startup failure, and retain cleanup failure too if
+ * disposing the already-created Jazz resource also fails. */
+export async function rejectAfterFailedBoardServerStartup(startupError: unknown, cleanup: Cleanup): Promise<never> {
+  try {
+    await cleanup();
+  } catch (cleanupError) {
+    throw new AggregateError([startupError, cleanupError], "Board server startup and cleanup failed", { cause: startupError });
+  }
+  throw startupError;
+}

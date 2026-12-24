@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
 import { CommunityEventEditor } from "./event-editor"
 
 const choices = [{
@@ -13,6 +14,23 @@ const save = () => fireEvent.click(screen.getByRole("button", { name: "Save even
 afterEach(cleanup)
 
 describe("event editor", () => {
+  it.each([["en", "Untitled"], ["ru", "Без названия"]] as const)(
+    "uses the %s label only for an unnamed event",
+    (locale, label) => {
+      clearAccountLocale()
+      applyAccountLocale(locale, 1, localeSessionEpoch())
+      try {
+        render(<CommunityEventEditor {...props}
+          choices={[...choices, { ...choices[0], id: "unnamed", title: "" }]} onSave={vi.fn()} onClose={vi.fn()} />)
+        expect(screen.getByRole<HTMLOptionElement>("option", { name: label }).value).toBe("unnamed")
+        expect(screen.getByRole<HTMLOptionElement>("option", { name: "Поездка" }).value).toBe("ride")
+      } finally {
+        cleanup()
+        clearAccountLocale()
+      }
+    },
+  )
+
   it("uses explicit zone and only saves the chosen version on submit", async () => {
     const onSave = vi.fn(async () => {})
     const onClose = vi.fn()
@@ -43,7 +61,7 @@ describe("event editor", () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
-  it("keeps all entered values when another account updates the event", () => {
+  it("proactively disables a stale event save, keeps input and requires fresh selection of the same event", async () => {
     const onSave = vi.fn(async () => {})
     const onClose = vi.fn()
     const { rerender } = render(<CommunityEventEditor {...props} onSave={onSave} onClose={onClose} />)
@@ -51,9 +69,54 @@ describe("event editor", () => {
     input("Description", "Мой черновик")
     rerender(<CommunityEventEditor {...props} choices={[{ ...choices[0], markdown: "Новое описание", version: 4 }]}
       onSave={onSave} onClose={onClose} />)
-    save()
-    expect(screen.getByRole("alert").textContent).toContain("Your input")
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Save event" })
+    const status = screen.getByRole("status")
+    expect(button.disabled).toBe(true)
+    expect(button.getAttribute("aria-describedby")).toBe(status.id)
+    expect(status.textContent).toContain("Your input is still in the form")
     expect(screen.getByLabelText<HTMLTextAreaElement>("Description").value).toBe("Мой черновик")
+    expect(screen.getByLabelText<HTMLSelectElement>("Event").value).toBe("")
+    save()
+    fireEvent.submit(screen.getByRole("form", { name: "Event editor" }))
+    expect(onSave).not.toHaveBeenCalled()
+    select()
+    expect(button.disabled).toBe(false)
+    expect(screen.queryByRole("status")).toBeNull()
+    input("Scheduled start", "2027-01-15T10:30")
+    save()
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
+    expect((onSave.mock.calls as unknown as [string,number,string][])[0].slice(0, 2)).toEqual(["ride", 4])
+  })
+
+  it("retains the old time-zone context and draft until explicit fresh selection", () => {
+    const onSave = vi.fn(async () => {}), onClose = vi.fn()
+    const { rerender } = render(<CommunityEventEditor {...props} onSave={onSave} onClose={onClose} />)
+    input("Description", "retained input")
+    rerender(<CommunityEventEditor {...props} timeZone="UTC" onSave={onSave} onClose={onClose} />)
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Save event" })
+    expect(button.disabled).toBe(true)
+    expect(screen.getByText("Time zone: Asia/Yekaterinburg")).toBeTruthy()
+    expect(screen.getByRole("status").textContent).toContain("Your input")
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Description").value).toBe("retained input")
+    fireEvent.submit(screen.getByRole("form", { name: "Event editor" }))
+    expect(onSave).not.toHaveBeenCalled()
+    select()
+    expect(button.disabled).toBe(false)
+    expect(screen.getByText("Time zone: UTC")).toBeTruthy()
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Description").value).not.toBe("retained input")
+  })
+
+  it("blocks selection and Save while the owner view context is stale, preserving the captured draft", () => {
+    const onSave = vi.fn(async () => {}), onClose = vi.fn()
+    const { rerender } = render(<CommunityEventEditor {...props} onSave={onSave} onClose={onClose} />)
+    input("Description", "captured unsent draft")
+    rerender(<CommunityEventEditor {...props} contextStale onSave={onSave} onClose={onClose} />)
+    expect(screen.getByLabelText<HTMLSelectElement>("Event").disabled).toBe(true)
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save event" }).disabled).toBe(true)
+    expect(screen.getByRole("status").textContent).toContain("Close the form and open it again")
+    fireEvent.change(screen.getByLabelText("Event"), { target: { value: "" } })
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Description").value).toBe("captured unsent draft")
+    fireEvent.submit(screen.getByRole("form", { name: "Event editor" }))
     expect(onSave).not.toHaveBeenCalled()
   })
 
@@ -104,8 +167,10 @@ describe("opt-in schedule supplement in the Board form", () => {
     expect(onSave).not.toHaveBeenCalled()
     fireEvent.click(screen.getByLabelText("Remove saved additional description"))
     rerender(<CommunityEventEditor {...props} choices={[{ ...choice, version: 4 }]} allowSupplement onSave={onSave} onClose={onClose} />)
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save event" }).disabled).toBe(true)
+    expect(screen.getByRole("status").textContent).toContain("Your input")
+    expect(screen.getByLabelText<HTMLInputElement>("Remove saved additional description").checked).toBe(true)
     save()
-    expect(screen.getByRole("alert").textContent).toContain("Your input")
     expect(onSave).not.toHaveBeenCalled()
   })
   it("keeps the existing form unchanged when disabled or showing a chronicle", () => {

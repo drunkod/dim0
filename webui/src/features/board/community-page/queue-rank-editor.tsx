@@ -51,14 +51,15 @@ export function QueueRankSection({ snapshot, store, canConfigure }: Props) {
     {!choices.length && <p id={hint} role="status">{t("No performers in this frame.")}</p>}
     {notice === "saved" && <p role="status">{t("Order saved.")}</p>}
   </div>
-  const unavailable = !!draft.selected && !choices.some(item => item.id === draft.selected?.id)
+  const selected = draft.selected
+  const selectionChanged = !!selected && !choices.some(item => item.id === selected.id && item.version === selected.version)
   const configChanged = !source || source.configuration.id !== draft.base.configuration.id ||
     source.configuration.version !== draft.base.configuration.version
   return <form aria-label={t("Edit performance order")} onSubmit={submit}
     className="space-y-2 rounded border bg-background p-3 text-sm">
     <fieldset disabled={sending} className="space-y-2">
       <label className="block">{t("Performer")}
-        <select className="ml-2 rounded border bg-background p-1" value={unavailable ? "" : draft.selected?.id ?? ""}
+        <select className="ml-2 rounded border bg-background p-1" value={selectionChanged ? "" : draft.selected?.id ?? ""}
           disabled={configChanged} onChange={event => choose(event.target.value, draft.base)}>
           <option value="">{t("Choose a performer")}</option>
           {choices.map(item => <option key={item.id} value={item.id}>{item.title || t("Untitled")}</option>)}
@@ -70,10 +71,10 @@ export function QueueRankSection({ snapshot, store, canConfigure }: Props) {
           }} /></label>
       <p className="text-xs text-muted-foreground" id={hint}>{t("Enter a whole number from 1 to 999999.")}</p>
       <div className="flex gap-2"><button type="submit" className="rounded border px-2 py-1"
-        disabled={!draft.selected || parseQueueRank(draft.input) === null}>{t("Save rank")}</button>
+        disabled={!draft.selected || selectionChanged || configChanged || parseQueueRank(draft.input) === null}>{t("Save rank")}</button>
         <button type="button" onClick={() => { setDraft(null); setNotice(null) }}>{t("Cancel")}</button></div>
     </fieldset>
-    {(notice === "changed" || unavailable || configChanged) &&
+    {(notice === "changed" || selectionChanged || configChanged) &&
       <p role="alert">{t("The record changed. Your rank was not saved.")}</p>}
     {notice === "failed" && <p role="alert">{t("Could not save the rank. Your input is kept.")}</p>}
   </form>

@@ -2,6 +2,7 @@ import { useCopy } from "@/i18n"
 import { useCallback, useMemo } from "react"
 import { nodeAABB } from "@canvas-harness/core"
 import { compactZoom, overviewMarkers } from "./overview-markers"
+import { AppletFitControl } from "./applet-fit-control"
 import {
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
@@ -141,6 +142,7 @@ export function HarnessViewportControls({ fit, limited }: { fit: () => void; lim
           </ul>
         </details>
       )}
+      <AppletFitControl />
       {/*
         Container is intentionally chrome-less — transparent, no border
         or shadow. Each button keeps its own hover state for affordance;

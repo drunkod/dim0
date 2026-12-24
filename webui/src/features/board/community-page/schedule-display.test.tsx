@@ -1,5 +1,5 @@
 import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
-import { act, cleanup, render } from "@testing-library/react"
+import { act, cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import { ScheduleDisplay } from "./schedule-display"
 
@@ -7,6 +7,20 @@ afterEach(() => { cleanup(); clearAccountLocale() })
 
 describe("schedule display", () => {
   const start = "2027-01-15T17:30:00Z"
+  it("names the schedule time group in English and Russian without changing the saved times", () => {
+    const end = "2027-01-15T20:01:00Z"
+    const timing = { start, end, timeZone: "UTC" }
+    const { rerender } = render(<ScheduleDisplay timing={timing} compact={false} />)
+    const dates = (name: string) => Array.from(
+      screen.getByRole("group", { name }).querySelectorAll("time"), item => item.dateTime,
+    )
+    expect(dates("Schedule time")).toEqual([start, end])
+
+    act(() => applyAccountLocale("ru-RU", 1, localeSessionEpoch()))
+    rerender(<ScheduleDisplay timing={timing} compact />)
+    expect(dates("Время по расписанию")).toEqual([start, end])
+  })
+
   it("uses the chosen zone instead of the host and shows the end date across midnight", () => {
     const end = "2027-01-15T20:01:00Z"
     const { container } = render(<ScheduleDisplay timing={{ start, end, timeZone: "Asia/Yekaterinburg" }} compact={false} />)

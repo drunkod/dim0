@@ -214,8 +214,10 @@ export function HarnessCanvas({
     if (state.boardId !== boardId || state.rootId !== null || state.boardVisibility !== "private" ||
         state.boardRole === null || saved?.boardId !== boardId || saved.rootId !== null || saved.publicRead) return
     consumedInviteView.current = boardId
+    // Same-scope history can change only the invite hint while a Board editor is mounted.
+    transition?.selectView("page")
     state.setViewMode("page")
-  }, [invitePageIntent, allowCommunityPage, ready, boardId, rootId, boardRole, boardVisibility, store])
+  }, [invitePageIntent, allowCommunityPage, ready, boardId, rootId, boardRole, boardVisibility, store, transition])
 
   const [localHydratedScope, setLocalHydratedScope] = useState<string | null>(null)
   const localScopeKey = JSON.stringify([boardId, rootId ?? null])

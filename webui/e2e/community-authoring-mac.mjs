@@ -261,7 +261,7 @@ async function exerciseAuthoring({A,A2,OP,PP,board,cfg,blocks,meeting,routeId}) 
  await expect(p.getByRole("alert")).toContainText(/(?:configuration changed|changed the configuration)/i);
  await expect(p.getByRole("form",{name:"Page settings",exact:true})).toBeVisible();
  assert.equal((await current()).version,restored.version);
- await p.getByRole("button",{name:"Cancel",exact:true}).click();
+ await p.getByRole("button",{name:"Close and keep draft",exact:true}).click();
  mark("concurrent shared configuration save preserves canonical version and keeps form open");
  await sequence(PP,"full",[meeting,routeId,meeting]);
  await sequence(OP,"preview",[meeting,routeId,meeting]);

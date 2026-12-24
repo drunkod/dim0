@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { CommunityViewBuilder, type CommunityViewDraft } from "./view-builder"
+import { applyAccountLocale, clearAccountLocale, localeSessionEpoch } from "@/i18n"
 
 const one = "00000000000000000000000000000001"
 const two = "00000000000000000000000000000002"
@@ -12,9 +13,26 @@ const choices = [
 ] as const
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); clearAccountLocale() })
 
 describe("community view authoring", () => {
+  it("labels closing as retaining the draft in EN/RU, without submitting", () => {
+    const onSave = vi.fn()
+    const onClose = vi.fn()
+    const onDraftChange = vi.fn()
+    render(<CommunityViewBuilder initialConfig={null} choices={choices} onSave={onSave}
+      onClose={onClose} onDraftChange={onDraftChange} />)
+    expect(screen.getByRole("button", { name: "Close and keep draft" })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull()
+    click("Add block")
+    const lastDraft = onDraftChange.mock.lastCall?.[0]
+    act(() => applyAccountLocale("ru", 1, localeSessionEpoch()))
+    click("Закрыть и сохранить черновик")
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(onSave).not.toHaveBeenCalled()
+    expect(onDraftChange.mock.lastCall?.[0]).toEqual(lastDraft)
+  })
+
   it("chooses notes by title, selects fields, reorders, and saves references only", async () => {
     const onSave = vi.fn(async () => {})
     const onClose = vi.fn()

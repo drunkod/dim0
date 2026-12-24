@@ -263,7 +263,7 @@ async function exerciseAuthoring({A,A2,OP,PP,board,cfg,blocks,meeting,routeId}) 
  await expect(p.getByRole("alert")).toContainText(/(?:configuration changed|changed the configuration)/i);
  await expect(p.getByRole("form",{name:"Page settings",exact:true})).toBeVisible();
  assert.equal((await current()).version,restored.version);
- await p.getByRole("button",{name:"Cancel",exact:true}).click();
+ await p.getByRole("button",{name:"Close and keep draft",exact:true}).click();
  mark("concurrent shared configuration save preserves canonical version and keeps form open");
  await sequence(PP,"full",[meeting,routeId,meeting]);
  await sequence(OP,"preview",[meeting,routeId,meeting]);
@@ -443,9 +443,11 @@ async function exerciseChronicle({A,B,A2,OP,PP}){
    await expect(scope(PP,"full").locator('[data-chronicle-phase="archived"]')).toHaveCount(0);
    await expect(scope(PP,"full").locator('[data-entity-id="'+event+'"][data-entity-version="3"]')).toHaveCount(0);
    const canonical=await getEvent();assert.equal(canonical.version,3);
-   await save(owner).click();
-   await expect(form(owner).getByRole("alert")).toBeVisible({timeout:10000});
+   const writesBeforeStaleCheck=observedWrites();
+   await expect(save(owner)).toBeDisabled({timeout:16000});
+   await expect(form(owner).getByRole("status")).toContainText("Your input is still in the form");
    await expect(actual).toHaveValue(/^2027-01-15T10:17(?::00)?$/);
+   assert.equal(observedWrites(),writesBeforeStaleCheck,"stale event form must not dispatch another write");
    assert.deepEqual(await getEvent(),canonical);
  }finally{await B.context.setOffline(false)}
  await phase("archived",3);

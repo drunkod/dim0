@@ -141,7 +141,7 @@ export function CommunityViewBuilder({ initialConfig, initialDraft, choices, onS
         <button className="rounded border px-3 py-1 font-medium" type="submit" disabled={saving || checking || saveBlocked}>{saving ? t("Saving…") : t("Save view")}</button>
         {onCheckSave && <button className="rounded border px-3 py-1" type="button" disabled={saving || checking}
           onClick={checkSavedPage}>{checking ? t("Checking saved page…") : t("Check saved page")}</button>}
-        <button type="button" disabled={saving || checking} onClick={onClose}>{t("Cancel")}</button>
+        <button type="button" disabled={saving || checking} onClick={onClose}>{t("Close and keep draft")}</button>
       </div>
     </div>
     {malformed && <p role="status">{t("Selected page configuration could not be read. You can rebuild it.")}</p>}

@@ -110,8 +110,8 @@ async function checkSettings(A) {
  await note(event,"rectangle",caption,"Начало: 2027-01-15T10:00:00+05:00\nКонец: 2027-01-15T13:00:00+05:00\nСтарт у парка.",150,100);
  await note(cfg,"text","DIM0 Community Page",JSON.stringify({template:"schedule",frameId:frame,timeZone:"Asia/Yekaterinburg"}),0,650);
  const read=async()=>{const r=(await api(A,"canvas?board_id="+board)).entities.find(x=>x.id===event);assert.ok(r);return r};
- const en={edit:"Edit event",form:"Event editor",event:"Event",save:"Save event",setup:"Configure page",settings:"Page settings",commit:"Save view",copy:"Copy template",import:"Import template",json:"Show JSON",file:"Choose template file",bindings:"Matches on this board",cancel:"Cancel",description:"Description"};
- const ru={edit:"Изменить событие",form:"Редактор событий",event:"Событие",save:"Сохранить событие",setup:"Настроить страницу",settings:"Настройка страницы",commit:"Сохранить представление",copy:"Скопировать шаблон",import:"Импортировать шаблон",json:"Показать JSON",cancel:"Отмена",description:"Описание"};
+ const en={edit:"Edit event",form:"Event editor",event:"Event",save:"Save event",setup:"Configure page",settings:"Page settings",commit:"Save view",copy:"Copy template",import:"Import template",json:"Show JSON",file:"Choose template file",bindings:"Matches on this board",cancel:"Cancel",closeDraft:"Close and keep draft",description:"Description"};
+ const ru={edit:"Изменить событие",form:"Редактор событий",event:"Событие",save:"Сохранить событие",setup:"Настроить страницу",settings:"Настройка страницы",commit:"Сохранить представление",copy:"Скопировать шаблон",import:"Импортировать шаблон",json:"Показать JSON",cancel:"Отмена",closeDraft:"Закрыть и сохранить черновик",description:"Описание"};
  for (const [locale,l] of [["en",en],["ru",ru]]) {
    stage="native "+locale+" settings and event preselection";
    if(locale==="ru"){
@@ -141,7 +141,7 @@ async function checkSettings(A) {
      await expect(form.getByRole("button",{name:"Apply to form",exact:true})).toBeDisabled();
      assert.equal(writes(),0);
    }
-   await form.getByRole("button",{name:l.cancel,exact:true}).click();
+   await form.getByRole("button",{name:l.closeDraft,exact:true}).click();
    await p.getByRole("button",{name:l.edit,exact:true}).click();
    const ef=p.getByRole("form",{name:l.form,exact:true}), selector=ef.getByRole("combobox",{name:l.event,exact:true});
    await expect(selector).toHaveValue(event);await expect(ef.getByRole("button",{name:l.save,exact:true})).toBeEnabled();

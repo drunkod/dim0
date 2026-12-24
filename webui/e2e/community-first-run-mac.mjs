@@ -66,7 +66,7 @@ async function run(){
  await expect(viewer.getByText("Page not yet configured",{exact:true})).toHaveCount(0);
  await expect(setup(editor)).toHaveCount(0);await expect(editor.getByRole("button",{name:"Page settings",exact:true})).toHaveCount(0);
  await openBoardSettings(editor);await setup(editor).click();await expect(form).toBeVisible();await snap(editor,"wave6-empty-board");
- await form.getByRole("button",{name:"Cancel",exact:true}).click();
+ await form.getByRole("button",{name:"Close and keep draft",exact:true}).click();
  await expect(form).toHaveCount(0);await closeBoardSettings(editor);
  assert.equal(writes(),0);assert.deepEqual((await read()).entities,[]);
  mark("empty private board has settings for organizer only; opening and closing writes nothing");

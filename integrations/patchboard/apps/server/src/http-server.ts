@@ -2,7 +2,7 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { createServer } from "node:http";
-import { createBoardServerDisposal } from "./board-server-disposal.ts";
+import { createBoardServerDisposal, rejectAfterFailedBoardServerStartup } from "./board-server-disposal.ts";
 import { handleBoardMcp } from "./mcp.ts";
 import { dim0EntryLocation } from "./dim0-entry-location.ts";
 import { acceptDeviceAccounts, createJazz, sqlite } from "jazz-tools/backend";
@@ -125,8 +125,7 @@ export async function startBoardServer(
       server.listen(port, "127.0.0.1", () => { server.off("error", reject); resolve(); });
     });
   } catch (error) {
-    await jazz.close();
-    throw error;
+    return rejectAfterFailedBoardServerStartup(error, () => jazz.close());
   }
 
   const close = createBoardServerDisposal(

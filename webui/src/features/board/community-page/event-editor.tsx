@@ -10,11 +10,12 @@ type Props = {
   timeZone: string
   choices: readonly Choice[]
   allowSupplement?: boolean
+  contextStale?: boolean
   onSave: (id: string, version: number, markdown: string, supplement?: string | null) => Promise<void>
   onClose: () => void
 }
 
-export function CommunityEventEditor({ template, timeZone, choices, allowSupplement = false, onSave, onClose }: Props) {
+export function CommunityEventEditor({ template, timeZone, choices, allowSupplement = false, contextStale = false, onSave, onClose }: Props) {
   const { t } = useCopy()
   const hint = useId()
   const saveHint = useId()
@@ -29,8 +30,11 @@ export function CommunityEventEditor({ template, timeZone, choices, allowSupplem
   const current = choices.find(choice => choice.id === selected?.choice.id)
   const contextChanged = selected && (selected.template !== template || selected.timeZone !== timeZone)
   const changed = selected && current && current.version !== selected.choice.version
+  const staleDraft = !!(contextChanged || changed)
+  const saveUnavailable = !selected || !current || staleDraft || contextStale
 
   function select(id: string) {
+    if (contextStale) return
     const choice = choices.find(item => item.id === id)
     setSelected(choice ? capture(choice) : null)
     setError("")
@@ -43,7 +47,7 @@ export function CommunityEventEditor({ template, timeZone, choices, allowSupplem
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selected || busy.current) return
-    if (!current || contextChanged || changed) {
+    if (!current || contextChanged || changed || contextStale) {
       setError(t("The event or view settings changed. Your input is still in the form; copy it before selecting again."))
       return
     }
@@ -92,8 +96,8 @@ export function CommunityEventEditor({ template, timeZone, choices, allowSupplem
     <p id={hint}>{t("Time zone: {{zone}}", { zone: selected?.timeZone ?? timeZone })}</p>
     <fieldset disabled={saving} className="space-y-3">
       <label className="block">{t("Event")}
-        <select className="ml-2 max-w-full rounded border bg-background p-1" value={selected?.choice.id ?? ""}
-          onChange={event => select(event.target.value)}>
+        <select className="ml-2 max-w-full rounded border bg-background p-1" value={staleDraft && current && !contextStale ? "" : selected?.choice.id ?? ""}
+          disabled={contextStale} onChange={event => select(event.target.value)}>
           <option value="">{t("Choose an event")}</option>
           {selected && !current && <option value={selected.choice.id}>{t("Event unavailable")}</option>}
           {choices.map(choice => <option key={choice.id} value={choice.id}>{choice.title || t("Untitled")}</option>)}
@@ -132,13 +136,15 @@ export function CommunityEventEditor({ template, timeZone, choices, allowSupplem
           </label>}
         </>}
       </>}
-      {(!selected || !current) && <p id={saveHint} role="status" className="text-sm text-muted-foreground">
-        {selected ? t("This event is no longer available. Your draft is still here.")
+      {saveUnavailable && <p id={saveHint} role="status" className="text-sm text-muted-foreground">
+        {contextStale ? <>{t("The event or view settings changed. Your input is still in the form; copy it before selecting again.")} {t("The frame or view settings changed. Close the form and open it again.")}</>
+          : selected ? !current ? t("This event is no longer available. Your draft is still here.")
+          : t("The event or view settings changed. Your input is still in the form; copy it before selecting again.")
           : choices.length ? t("Select an event to enable saving.")
             : t("No events are available to edit.")}
       </p>}
       <div className="flex gap-3">
-        <button type="submit" className="rounded border px-3 py-1 font-medium" disabled={!selected || !current} aria-describedby={!selected || !current ? saveHint : undefined}>
+        <button type="submit" className="rounded border px-3 py-1 font-medium" disabled={saveUnavailable} aria-describedby={saveUnavailable ? saveHint : undefined}>
           {saving ? t("Saving…") : t("Save event")}
         </button>
         <button type="button" onClick={onClose}>{t("Cancel")}</button>
