@@ -197,11 +197,12 @@ export function createJazzCanvasEntity(
   boardId: string,
   kind: JazzCanvasRecord["kind"],
   payload: JazzCanvasRecord["payload"],
+  expectedAccountId?: string,
 ): Promise<JazzCanvasRecord> {
   return jsonRequest("create", "/create", {
     method: "POST",
     data: { board_id: boardId, kind, payload },
-  })
+  }, expectedAccountId)
 }
 
 /** CAS update: prevent concurrent agents from silently overwriting human edits. */

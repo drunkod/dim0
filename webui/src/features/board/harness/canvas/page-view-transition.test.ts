@@ -111,15 +111,15 @@ describe("native change view: unsaved canvas text", () => {
     editor.destroy()
   })
 
-  it("keeps the previous Files/List commit behaviour and ignores a detached scope", () => {
+  it.each(["files", "list"] as const)("keeps ordinary %s commit behaviour and ignores a detached scope", nextView => {
     const t = createPageViewTransition()
     const { editor, ta, commit } = mount(createPageTransitionEditor(t))
     paint()
-    ta.value = "files"
+    ta.value = nextView
     t.beginMenu()
     button(true).focus()
-    t.selectView("files")
-    expect(commit).toHaveBeenCalledExactlyOnceWith("files")
+    t.selectView(nextView)
+    expect(commit).toHaveBeenCalledExactlyOnceWith(nextView)
     editor.destroy()
     const newScope = createPageViewTransition()
     const other = mount(createPageTransitionEditor(newScope))
@@ -339,6 +339,187 @@ describe("native change view: unsaved canvas text", () => {
     expect(active.commit).not.toHaveBeenCalled()
     expect(active.cancel).toHaveBeenCalledExactlyOnceWith()
     active.editor.destroy()
+  })
+
+  it.each(["Escape", "Ctrl+Enter", "blur"] as const)("reopens an untouched Page-parked editor onto the peer-confirmed content and closes via %s without writing", action => {
+    let confirmed = 1
+    const transition = createPageViewTransition(() => confirmed)
+    const factory = createPageTransitionEditor(transition)
+    const original = mount(factory)
+    let back: ReturnType<typeof mount> | undefined
+    try {
+      paint()
+      expect(original.ta.value).toBe(node.content)
+      // Selecting text is not an edit; preserve the real pointer/menu ordering.
+      original.ta.setSelectionRange(2, 6, "backward")
+      transition.beginMenu()
+      button(true).focus()
+      transition.selectView("page")
+      original.editor.destroy()
+      expect(transition.closeMenu()).toBe(false)
+      expect(original.commit).not.toHaveBeenCalled()
+
+      // Simulates the confirmed read while the ordinary Canvas is unmounted;
+      // remount gets the refreshed node, as the real EditorMount does.
+      confirmed = 2
+      const fresh = { ...node, content: "Published 10:30" }
+      transition.beginMenu()
+      transition.selectView("board")
+      back = mount(factory, original.commit, fresh)
+      transition.closeMenu()
+      paint()
+      const recoveryStatus = back.container.querySelector('[role="status"]')
+      const statusVisible = !!recoveryStatus && !recoveryStatus.closest("[hidden]")
+      if (action === "blur") button().focus()
+      else back.ta.dispatchEvent(new KeyboardEvent("keydown", action === "Escape" ?
+        { key: "Escape" } : { key: "Enter", ctrlKey: true }))
+      console.info("PARKED_DRAFT_EVIDENCE", JSON.stringify({ scenario: "untouched-page-peer-advance", action,
+        confirmedVersion: confirmed, canonicalText: fresh.content, textareaText: back.ta.value,
+        recoveryStatusVisible: statusVisible, commits: original.commit.mock.calls.length, cancels: back.cancel.mock.calls.length }))
+      expect(original.commit).not.toHaveBeenCalled()
+      expect.soft(back.ta.value).toBe(fresh.content)
+      expect.soft(statusVisible).toBe(false)
+      expect.soft(back.cancel).toHaveBeenCalledExactlyOnceWith()
+    } finally {
+      original.editor.destroy()
+      back?.editor.destroy()
+    }
+  })
+
+  it.each(["files", "list"] as const)("retains a same-version dirty draft when a still-readable scope becomes read-only before switching to %s", nextView => {
+    const confirmed = 1 // The note is still readable at its exact confirmed version.
+    let canEdit = true
+    const transition = createPageViewTransition(() => confirmed)
+    const factory = createPageTransitionEditor(transition, () => canEdit)
+    const original = mount(factory)
+    let back: ReturnType<typeof mount> | undefined
+    try {
+      paint()
+      const draft = "unsaved local draft"
+      original.ta.value = draft
+      original.ta.setSelectionRange(2, 6, "backward")
+      // Only may-edit changes, not membership/readability or Board/layer identity.
+      // A wholly revoked scope has a different teardown boundary and is not simulated here.
+      canEdit = false
+      transition.beginMenu()
+      button(true).focus()
+      transition.selectView(nextView)
+      original.editor.destroy()
+      expect(transition.closeMenu()).toBe(false)
+      expect(original.commit).not.toHaveBeenCalled()
+      expect(original.cancel).not.toHaveBeenCalled()
+
+      transition.beginMenu()
+      transition.selectView("board")
+      back = mount(factory, original.commit, node)
+      transition.closeMenu()
+      paint()
+      const selection = [back.ta.selectionStart, back.ta.selectionEnd, back.ta.selectionDirection]
+      back.ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }))
+      console.info("PARKED_DRAFT_EVIDENCE", JSON.stringify({ scenario: "same-version-read-only-navigation", nextView,
+        canEdit, confirmedVersion: confirmed, canonicalText: node.content, textareaText: back.ta.value,
+        selection, commits: original.commit.mock.calls.length, cancels: back.cancel.mock.calls.length }))
+      expect(original.commit).not.toHaveBeenCalled()
+      expect(back.cancel).not.toHaveBeenCalled()
+      expect.soft(back.ta.value).toBe(draft)
+      expect.soft(selection).toEqual([2, 6, "backward"])
+      // A genuine return of edit access at the unchanged confirmed version
+      // permits only this subsequent explicit commit, not the navigation.
+      canEdit = true
+      back.ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true }))
+      expect(original.commit).toHaveBeenCalledExactlyOnceWith(draft)
+      expect(back.cancel).not.toHaveBeenCalled()
+    } finally {
+      original.editor.destroy()
+      back?.editor.destroy()
+    }
+  })
+
+  it("does not park a DOM-normalized draft with no net input change", () => {
+    let confirmed = 1
+    const transition = createPageViewTransition(() => confirmed)
+    const factory = createPageTransitionEditor(transition)
+    const original = mount(factory, vi.fn(), { ...node, content: "Published\r\n10:00" })
+    let back: ReturnType<typeof mount> | undefined
+    try {
+      paint()
+      const normalized = original.ta.value
+      expect(normalized).toBe("Published\n10:00")
+      original.ta.value = "temporary input"
+      original.ta.dispatchEvent(new Event("input"))
+      original.ta.value = normalized
+      original.ta.dispatchEvent(new Event("input"))
+      transition.beginMenu()
+      transition.selectView("page")
+      original.editor.destroy()
+      confirmed = 2
+      transition.selectView("board")
+      back = mount(factory, original.commit, { ...node, content: "Published 10:30" })
+      transition.closeMenu()
+      paint()
+      expect(back.ta.value).toBe("Published 10:30")
+      expect(back.container.querySelector('[role="status"]')?.closest("[hidden]")).toBeTruthy()
+      back.ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+      expect(original.commit).not.toHaveBeenCalled()
+      expect(back.cancel).toHaveBeenCalledExactlyOnceWith()
+    } finally {
+      original.editor.destroy()
+      back?.editor.destroy()
+    }
+  })
+
+  it("keeps a genuine stale parked draft guarded even if the peer-confirmed text equals it", () => {
+    let confirmed = 1
+    const transition = createPageViewTransition(() => confirmed)
+    const factory = createPageTransitionEditor(transition)
+    const original = mount(factory)
+    let back: ReturnType<typeof mount> | undefined
+    try {
+      paint()
+      original.ta.value = "local input"
+      transition.selectView("page")
+      original.editor.destroy()
+      confirmed = 2
+      transition.selectView("board")
+      back = mount(factory, original.commit, { ...node, content: "local input" })
+      paint()
+      expect(back.ta.value).toBe("local input")
+      expect(back.container.querySelector('[role="status"]')?.closest("[hidden]")).toBeNull()
+      back.ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+      expect(original.commit).not.toHaveBeenCalled()
+      expect(back.cancel).not.toHaveBeenCalled()
+    } finally {
+      original.editor.destroy()
+      back?.editor.destroy()
+    }
+  })
+
+  it("does not carry a role-blocked Files draft into another scope after the old owner is evicted", () => {
+    let confirmed: number | null = 1
+    let canEdit = true
+    const previousScope = createPageViewTransition(() => confirmed)
+    const original = mount(createPageTransitionEditor(previousScope, () => canEdit))
+    let unrelated: ReturnType<typeof mount> | undefined
+    try {
+      paint()
+      original.ta.value = "unsaved in old readable scope"
+      canEdit = false
+      previousScope.selectView("files")
+      original.editor.destroy()
+      // The product's full read removal evicts the Board owner and its
+      // confirmed projection. A new Board/layer gets a new transition owner.
+      confirmed = null
+      const nextScope = createPageViewTransition(() => 1)
+      unrelated = mount(createPageTransitionEditor(nextScope), vi.fn(), node)
+      paint()
+      expect(unrelated.ta.value).toBe(node.content)
+      expect(unrelated.container.querySelector('[role="status"]')?.closest("[hidden]")).toBeTruthy()
+      expect(original.commit).not.toHaveBeenCalled()
+      expect(original.cancel).not.toHaveBeenCalled()
+    } finally {
+      original.editor.destroy()
+      unrelated?.editor.destroy()
+    }
   })
 
   it("retains the independent role fence for an active edit at the same version", () => {

@@ -4,10 +4,14 @@ import { CommunityPageSurface } from "../community-page/community-page-surface"
 import { useBoardAppStore } from "../harness/store/board-app-store"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { asNodeId, createCanvasStore, type CanvasStore, type OpBatch } from "@canvas-harness/core"
-import { createPageViewTransition } from "../harness/canvas/page-view-transition"
+import { asNodeId, computeAutoFitHeight, createCanvasStore, type CanvasStore, type OpBatch } from "@canvas-harness/core"
+import { createDefaultNote } from "@/features/board/types/note"
+import { noteToNode } from "../harness/convert/note-to-node"
+import { applyStyleMemory } from "../harness/canvas/use-create-handlers"
+import { useStyleMemory } from "../harness/canvas/use-style-memory"
+import { createConfirmedPageViewTransition } from "../harness/canvas/confirmed-page-view-transition"
 import { createPageTransitionEditor } from "../harness/canvas/text-editor-adapter"
-import { readConfirmedRecordVersion } from "../view-data/confirmed-board"
+import { bindConfirmedBoardProjection, readConfirmedRecordVersion } from "../view-data/confirmed-board"
 import { InMemoryEngine } from "@/features/board/persist/local/in-memory-engine"
 import { JazzNoteOutbox } from "./jazz-note-outbox"
 import { readCommunityPageProjection } from "../community-page/projection"
@@ -142,7 +146,7 @@ describe("useJazzCanvasSync", () => {
   // transport and account identity are the same fixture doubles as above.
   // The fake server rejects stale CAS and accepts the current version; it is
   // a spy on which expected version the real journal chooses, not native QA.
-  async function mountActiveTextarea(input: string) {
+  async function mountActiveTextarea(input: string, peerBeforeAttach?: "hold-merge" | "settled") {
     vi.stubEnv("VITE_DIM0_COMMUNITY_PAGE", "1")
     vi.stubGlobal("ResizeObserver", class {
       observe() {}
@@ -167,7 +171,7 @@ describe("useJazzCanvasSync", () => {
       return { ...canonical, id, updatedBy: ACCOUNT_ID, requestId, previousVersion: version,
         replayed: false, receiptId: "receipt", eventId: "event" }
     })
-    const transition = createPageViewTransition(id => readConfirmedRecordVersion(store, id))
+    const transition = createConfirmedPageViewTransition(store)
     const mayEdit = () => ["owner", "member"].includes(callbacks.roles.at(-1) ?? "")
     const editorAdapter = createPageTransitionEditor(transition, mayEdit)
     const onRenderer = vi.fn()
@@ -186,20 +190,92 @@ describe("useJazzCanvasSync", () => {
     expect(onRenderer).not.toHaveBeenCalled()
     const id = asNodeId(NOTE_ID)
     expect(readConfirmedRecordVersion(store, NOTE_ID)).toBe(3)
-    expect(store.getNode(id)?.content).toBe("10:00")
-    act(() => store.beginEdit(id))
-    const textarea = container.querySelector("textarea")
-    expect(textarea).not.toBeNull()
-    if (!textarea) throw new Error("real Canvas EditorMount did not mount")
-    expect(textarea.value).toBe("10:00")
-    act(() => {
-      textarea.value = input
-      textarea.dispatchEvent(new Event("input", { bubbles: true }))
-    })
-    expect(changeBatches).toEqual([])
-    expect(store.getInteractionState()).toMatchObject({ mode: "editing", editingTarget: { id } })
-    expect(await outbox.list(scope)).toEqual([])
-    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+    expect(store.getNode(id)).toMatchObject({ content: "10:00", data: { version: 3 } })
+
+    // Hold only the actual in-memory journal read returned to applySnapshot.
+    // The subscribed refresh still loads/publishes canonical v4 normally;
+    // neither the projection lease nor the real CanvasStore is substituted.
+    let releasePaint: () => void = () => {}
+    const paintGate = new Promise<void>(resolve => { releasePaint = resolve })
+    let held = false
+    let readRows: Awaited<ReturnType<JazzNoteOutbox["list"]>> | undefined
+    const originalList = JazzNoteOutbox.prototype.list
+    const journalSpy = peerBeforeAttach === "hold-merge"
+      ? vi.spyOn(JazzNoteOutbox.prototype, "list").mockImplementation(async function (
+          this: JazzNoteOutbox, requestedScope,
+        ) {
+          if (!held && requestedScope.accountId === scope.accountId &&
+              requestedScope.subjectId === scope.subjectId && requestedScope.boardId === scope.boardId &&
+              readConfirmedRecordVersion(store, NOTE_ID) === 4 &&
+              store.getNode(id)?.content === "10:00") {
+            held = true
+            readRows = await originalList.call(this, requestedScope)
+            await paintGate
+            return readRows
+          }
+          return originalList.call(this, requestedScope)
+        })
+      : undefined
+    let textarea!: HTMLTextAreaElement
+    try {
+      if (peerBeforeAttach) {
+        canonical = record(4, "10:30")
+        const signal = vi.mocked(subscribeJazzCanvas).mock.calls[0]?.[1]
+        if (!signal) throw new Error("expected subscribed invalidation")
+        await act(async () => { signal(committed()); await vi.advanceTimersByTimeAsync(0) })
+        expect(readConfirmedRecordVersion(store, NOTE_ID)).toBe(4)
+        expect(readCommunityPageProjection(store)?.records[0]).toMatchObject({
+          id: NOTE_ID, version: 4, payload: { content: { markdown: "10:30" } },
+        })
+        if (peerBeforeAttach === "hold-merge") {
+          expect(held).toBe(true)
+          expect(readRows).toEqual([])
+          expect(store.getNode(id)).toMatchObject({ content: "10:00", data: { version: 3 } })
+        } else {
+          expect(store.getNode(id)).toMatchObject({ content: "10:30", data: { version: 4 } })
+        }
+      }
+      act(() => store.beginEdit(id))
+      const mounted = container.querySelector("textarea")
+      expect(mounted).not.toBeNull()
+      if (!mounted) throw new Error("real Canvas EditorMount did not mount")
+      textarea = mounted
+      expect(textarea.value).toBe(peerBeforeAttach === "settled" ? "10:30" : "10:00")
+      act(() => {
+        textarea.value = input
+        textarea.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+      expect(changeBatches).toEqual([])
+      expect(store.getInteractionState()).toMatchObject({ mode: "editing", editingTarget: { id } })
+      expect(await outbox.list(scope)).toEqual([])
+      expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+      if (peerBeforeAttach === "hold-merge") {
+        expect(store.getNode(id)).toMatchObject({ content: "10:00", data: { version: 3 } })
+        console.info("DELAYED_SCENE_ATTACH_EVIDENCE", JSON.stringify({
+          journalReadHeld: held, journalRows: readRows?.length, canonicalVersion: canonical.version,
+          scene: store.getNode(id)?.content, confirmedVersion: readConfirmedRecordVersion(store, NOTE_ID),
+          initialBody: "10:00", input: textarea.value,
+        }))
+      }
+    } finally {
+      // Even if an earlier assertion fails, unblock the real pending journal
+      // before restoring the spy/unmounting; no indefinitely pending refresh.
+      releasePaint()
+      if (journalSpy) {
+        try {
+          await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+        } finally { journalSpy.mockRestore() }
+      }
+    }
+    if (peerBeforeAttach) {
+      expect(readConfirmedRecordVersion(store, NOTE_ID)).toBe(4)
+      expect(store.getNode(id)).toMatchObject({ content: "10:30", data: { version: 4 } })
+      expect(container.querySelector("textarea")).toBe(textarea)
+      expect(textarea.value).toBe(input)
+      expect(changeBatches).toEqual([])
+      expect(await outbox.list(scope)).toEqual([])
+      expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+    }
     const peer = async (version: number, body: string, nextRole = role) => {
       canonical = record(version, body)
       role = nextRole
@@ -261,6 +337,72 @@ describe("useJazzCanvasSync", () => {
     } finally { active.cleanup() }
   })
 
+  it("never dispatches a stale painted v3 editor against a canonical v4 published before its attachment", async () => {
+    const active = await mountActiveTextarea("10:45", "hold-merge")
+    try {
+      await active.escape()
+      const { queued, patchCalls } = await active.evidence("paint-v3-at-attach-canonical-v4")
+      expect(patchCalls).toEqual([])
+      expect(queued).toEqual([])
+      expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+      expect(readConfirmedRecordVersion(store, NOTE_ID)).toBe(4)
+      expect(readCommunityPageProjection(store)?.records[0].payload.content).toEqual({ markdown: "10:30" })
+      expect(store.getNode(asNodeId(NOTE_ID))?.content).toBe("10:30")
+      expect(container.querySelector("textarea")).toBe(active.textarea)
+      expect(active.textarea.value).toBe("10:45")
+    } finally { active.cleanup() }
+  })
+
+  it("saves once against the matching confirmed and painted v4 after the peer snapshot settles", async () => {
+    const active = await mountActiveTextarea("10:45", "settled")
+    try {
+      await active.escape()
+      const { queued, patchCalls } = await active.evidence("paint-v4-at-attach-canonical-v4")
+      expect(patchCalls).toHaveLength(1)
+      expect(patchCalls[0]).toEqual([BOARD_ID, NOTE_ID, 4, expect.any(String), { content_markdown: "10:45" }])
+      expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+      expect(queued).toEqual([])
+      expect(readConfirmedRecordVersion(store, NOTE_ID)).toBe(5)
+      expect(readCommunityPageProjection(store)?.records[0].payload.content).toEqual({ markdown: "10:45" })
+      expect(store.getNode(asNodeId(NOTE_ID))?.content).toBe("10:45")
+    } finally { active.cleanup() }
+  })
+
+  it("saves a second same-version local edit while the first body draft is waiting for its flush", async () => {
+    const active = await mountActiveTextarea("10:45")
+    try {
+      // The first actual editor commit updates the scene and enqueues the
+      // draft before its 100ms scheduled flush. Open the next editor on that
+      // local displayed value, not on a newly inferred canonical version.
+      await act(async () => {
+        active.textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(store.getNode(asNodeId(NOTE_ID))?.content).toBe("10:45")
+      expect(readConfirmedRecordVersion(store, NOTE_ID)).toBe(3)
+      expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+      act(() => store.beginEdit(asNodeId(NOTE_ID)))
+      const second = container.querySelector("textarea")
+      expect(second?.value).toBe("10:45")
+      if (!second) throw new Error("second real editor missing")
+      await act(async () => {
+        second.value = "11:00"
+        second.dispatchEvent(new Event("input", { bubbles: true }))
+        second.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+        await vi.advanceTimersByTimeAsync(250)
+      })
+      const { queued, patchCalls } = await active.evidence("two-local-text-drafts-before-flush")
+      expect(patchCalls).toEqual([
+        [BOARD_ID, NOTE_ID, 3, expect.any(String), { content_markdown: "10:45" }],
+        [BOARD_ID, NOTE_ID, 4, expect.any(String), { content_markdown: "11:00" }],
+      ])
+      expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+      expect(queued).toEqual([])
+      expect(readConfirmedRecordVersion(store, NOTE_ID)).toBe(5)
+      expect(store.getNode(asNodeId(NOTE_ID))?.content).toBe("11:00")
+    } finally { active.cleanup() }
+  })
+
   it("closes an unchanged active textarea after the peer update without an outbound write", async () => {
     const active = await mountActiveTextarea("10:00")
     try {
@@ -272,6 +414,76 @@ describe("useJazzCanvasSync", () => {
       expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
       expect(store.getNode(asNodeId(NOTE_ID))?.content).toBe("10:30")
       expect(store.getInteractionState().mode).toBe("idle")
+    } finally { active.cleanup() }
+  })
+
+  it("never dispatches a dirty textarea when same-version Viewer is accepted before the Board paint", async () => {
+    const active = await mountActiveTextarea("10:45")
+    let releasePaint: () => void = () => {}
+    const gate = new Promise<void>(resolve => { releasePaint = resolve })
+    let held = false
+    const originalList = JazzNoteOutbox.prototype.list
+    const journalSpy = vi.spyOn(JazzNoteOutbox.prototype, "list").mockImplementation(async function (
+      this: JazzNoteOutbox, requestedScope,
+    ) {
+      if (!held && readCommunityPageProjection(store)?.nativeRole === "viewer") {
+        held = true
+        const rows = await originalList.call(this, requestedScope)
+        await gate
+        return rows
+      }
+      return originalList.call(this, requestedScope)
+    })
+    try {
+      await active.peer(3, "10:00", "viewer")
+      expect(held).toBe(true)
+      expect(readCommunityPageProjection(store)?.nativeRole).toBe("viewer")
+      // The old editable chrome is still owner until paint finishes.
+      expect(callbacks.roles.at(-1)).toBe("owner")
+      await active.escape()
+      const { queued, patchCalls } = await active.evidence("same-version-viewer-before-paint")
+      expect(patchCalls).toEqual([])
+      expect(queued).toEqual([])
+      expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+      expect(container.querySelector("textarea")).toBe(active.textarea)
+    } finally {
+      releasePaint()
+      try { await act(async () => { await vi.advanceTimersByTimeAsync(0) }) }
+      finally { journalSpy.mockRestore(); active.cleanup() }
+    }
+  })
+
+  it("never reuses a dirty textarea across a same-version replacement read lease", async () => {
+    const active = await mountActiveTextarea("10:45")
+    const replacement = bindConfirmedBoardProjection(store, { boardId: BOARD_ID, rootId: null }, () => true)
+    try {
+      replacement.bindAccountId("account-b")
+      act(() => replacement.publish(snapshot(record(3, "10:00"), "owner"), "account-b"))
+      expect(readCommunityPageProjection(store)?.accountId).toBe("account-b")
+      expect(readConfirmedRecordVersion(store, NOTE_ID)).toBe(3)
+      expect(callbacks.roles.at(-1)).toBe("owner")
+      await active.escape()
+      const { queued, patchCalls } = await active.evidence("same-version-replaced-scope")
+      expect(patchCalls).toEqual([])
+      expect(queued).toEqual([])
+      expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+      expect(container.querySelector("textarea")).toBe(active.textarea)
+    } finally { replacement.close(); active.cleanup() }
+  })
+
+  it("does not revive a dirty textarea after same-version Viewer then editor role returns", async () => {
+    const active = await mountActiveTextarea("10:45")
+    try {
+      await active.peer(3, "10:00", "viewer")
+      expect(callbacks.roles.at(-1)).toBe("viewer")
+      await active.peer(3, "10:00", "owner")
+      expect(callbacks.roles.at(-1)).toBe("owner")
+      await active.escape()
+      const { queued, patchCalls } = await active.evidence("same-version-role-restored")
+      expect(patchCalls).toEqual([])
+      expect(queued).toEqual([])
+      expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+      expect(container.querySelector("textarea")).toBe(active.textarea)
     } finally { active.cleanup() }
   })
 
@@ -302,6 +514,445 @@ describe("useJazzCanvasSync", () => {
       expect(store.getNode(asNodeId(NOTE_ID))?.content).toBe("10:30")
       expect(container.querySelector("textarea")?.value).toBe("10:45")
     } finally { active.cleanup() }
+  })
+
+  // Ordinary quick-text create, not a private Page capability. Run the exact
+  // createDefaultNote -> style -> add/select/beginEdit sequence used by the
+  // empty-space double-click handler with the installed React Canvas.
+  async function mountPendingFirstTextCreate(input = "10:45") {
+    vi.stubEnv("VITE_DIM0_COMMUNITY_PAGE", "1")
+    vi.stubGlobal("ResizeObserver", class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    })
+    vi.useFakeTimers()
+    let canonical: JazzCanvasRecord | null = null
+    let role: "owner" | "member" | "viewer" = "owner"
+    const committed = (): JazzCanvasSnapshot => ({
+      board_id: BOARD_ID, role, entities: canonical ? [canonical] : [],
+    })
+    const requests: { row: JazzCanvasRecord; resolve: (row: JazzCanvasRecord) => void; reject: (reason: Error) => void }[] = []
+    let settled = false
+    const outbox = new JazzNoteOutbox(engine)
+    const scope = { accountId: ACCOUNT_ID, subjectId: identity.id, boardId: BOARD_ID }
+    const changeBatches: OpBatch[] = []
+    const unsubscribe = store.subscribe("change", batch => {
+      if (batch.origin !== "remote") changeBatches.push(batch)
+    })
+    vi.mocked(loadJazzCanvas).mockImplementation(async () => committed())
+    vi.mocked(createJazzCanvasEntity).mockImplementation((boardId, kind, payload) =>
+      new Promise<JazzCanvasRecord>((resolve, reject) => {
+        requests.push({ row: { boardId, kind, id: String(payload.id), version: 1,
+          updatedBy: ACCOUNT_ID, payload: { ...structuredClone(payload), version: 1 } }, resolve, reject })
+      }))
+    vi.mocked(patchJazzCanvasMarkdown).mockImplementation(async (_board, id, version, requestId, patch) => {
+      if (!canonical || version !== canonical.version || id !== canonical.id)
+        throw new JazzCanvasApiError(409, "patch", "Canvas version conflict")
+      if (!("content_markdown" in patch)) throw new Error("Expected content patch")
+      canonical = { ...canonical, updatedBy: ACCOUNT_ID, version: version + 1,
+        payload: { ...canonical.payload, version: version + 1, content: { markdown: patch.content_markdown } } }
+      return { ...canonical, previousVersion: version, requestId, replayed: false,
+        receiptId: "receipt", eventId: "event" }
+    })
+    vi.mocked(updateJazzCanvasEntity).mockImplementation(async (_board, id, version, payload) => {
+      if (!canonical || version !== canonical.version || id !== canonical.id)
+        throw new JazzCanvasApiError(409, "update", "Canvas version conflict")
+      canonical = { ...canonical, updatedBy: ACCOUNT_ID, version: version + 1,
+        payload: { ...structuredClone(payload), version: version + 1 } }
+      return canonical
+    })
+    const transition = createConfirmedPageViewTransition(store)
+    const mayEdit = () => ["owner", "member"].includes(callbacks.roles.at(-1) ?? "")
+    const editorAdapter = createPageTransitionEditor(transition, mayEdit)
+    const onRenderer = vi.fn()
+    let createAndOpen: () => string = () => { throw new Error("Canvas not mounted") }
+    const Probe = ({ showBoard = true }: { showBoard?: boolean }) => {
+      const memory = useStyleMemory(store)
+      createAndOpen = () => {
+        const note = createDefaultNote({ boardId: BOARD_ID, nodeType: "text" })
+        const size = note.properties.nodeSize?.size ?? { width: 150, height: 20 }
+        note.properties.nodePosition = { type: "position", position: { x: 120 - size.width / 2, y: 80 - size.height / 2 } }
+        const styled = applyStyleMemory(noteToNode(note), memory)
+        store.addNode(styled)
+        store.setSelection([styled.id])
+        store.beginEdit(styled.id)
+        return String(styled.id)
+      }
+      useJazzCanvasSync(store, BOARD_ID, true, null, {
+        onRole: value => callbacks.roles.push(String(value)),
+        onReady: () => { callbacks.ready++ },
+        onError: message => callbacks.errors.push(message),
+        onAccessRemoved: () => {},
+      })
+      return showBoard ? <Canvas store={store} tool="select" editorAdapter={editorAdapter} onRenderer={onRenderer} /> : null
+    }
+    await act(async () => { root.render(<Probe/>); await vi.advanceTimersByTimeAsync(0) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    expect(callbacks.ready).toBe(1)
+    expect(onRenderer).not.toHaveBeenCalled()
+    expect(readCommunityPageProjection(store)?.records).toEqual([])
+    expect(store.getAllNodes()).toEqual([])
+    let id = ""
+    act(() => { id = createAndOpen() })
+    expect(id).not.toBe("")
+    const nodeId = asNodeId(id)
+    const textarea = container.querySelector("textarea")
+    expect(textarea).not.toBeNull()
+    if (!textarea) throw new Error("real Canvas EditorMount did not mount")
+    expect(textarea.value).toBe("")
+    expect(readConfirmedRecordVersion(store, id)).toBeNull()
+    expect(store.getInteractionState()).toMatchObject({ mode: "editing", editingTarget: { id: nodeId } })
+    // The creation has actually been sent but has not acknowledged when the
+    // participant starts typing. Textarea input must not alter the sent body.
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    expect(requests).toHaveLength(1)
+    expect(requests[0].row).toMatchObject({ id, boardId: BOARD_ID, version: 1, kind: "node", updatedBy: ACCOUNT_ID })
+    expect(requests[0].row.payload.content).toBeUndefined()
+    expect(createJazzCanvasEntity).toHaveBeenCalledWith(BOARD_ID, "node", expect.objectContaining({ id }), ACCOUNT_ID)
+    expect(readConfirmedRecordVersion(store, id)).toBeNull()
+    const createdNode = store.getNode(nodeId)!
+    // The real stock 150×20 note grows on first text: don't force an
+    // artificial larger initial node or expect body-only PATCH if the
+    // ordinary adapter emits content+height in the same update.
+    const expectedHeight = Math.max(createdNode.h, computeAutoFitHeight({ ...createdNode, content: input }))
+    act(() => {
+      textarea.value = input
+      textarea.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    expect(changeBatches.flatMap(b => b.ops.map(op => op.type))).toEqual(["node.add"])
+    expect(await outbox.list(scope)).toEqual([])
+    expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+    const verifyActive = (version: number) => {
+      expect(readConfirmedRecordVersion(store, id)).toBe(version)
+      expect(container.querySelector("textarea")).toBe(textarea)
+      expect(textarea.value).toBe(input)
+      expect(store.getInteractionState()).toMatchObject({ mode: "editing", editingTarget: { id: nodeId } })
+      expect(vi.mocked(createJazzCanvasEntity)).toHaveBeenCalledTimes(1)
+      expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+      expect(changeBatches.flatMap(b => b.ops.map(op => op.type))).toEqual(["node.add"])
+    }
+    const acceptOwnCreate = async (change: (row: JazzCanvasRecord) => JazzCanvasRecord = row => row, verifyInitial = true) => {
+      canonical = change(structuredClone(requests[0].row))
+      settled = true
+      await act(async () => { requests[0].resolve(canonical!); await vi.advanceTimersByTimeAsync(0) })
+      // Real flush -> normal read-after-write. No version is inferred simply
+      // from node.data or the initial create request.
+      if (!verifyInitial) return
+      verifyActive(1)
+      const row = readCommunityPageProjection(store)?.records[0]
+      expect(row).toEqual(canonical)
+      expect(store.getNode(nodeId)?.content ?? "").toBe("")
+      expect(await outbox.list(scope)).toEqual([])
+    }
+    const receivePeer = async (version: number, body: string, updatedBy = "account-b") => {
+      canonical = { ...requests[0].row, version, updatedBy,
+        payload: { ...requests[0].row.payload, version, content: { markdown: body } } }
+      const signal = vi.mocked(subscribeJazzCanvas).mock.calls[0]?.[1]
+      if (!signal) throw new Error("expected subscribed invalidation")
+      await act(async () => { signal(committed()); await vi.advanceTimersByTimeAsync(0) })
+      verifyActive(version)
+    }
+    const receiveViewer = async () => {
+      role = "viewer"
+      const signal = vi.mocked(subscribeJazzCanvas).mock.calls[0]?.[1]
+      if (!signal) throw new Error("expected subscribed invalidation")
+      await act(async () => { signal(committed()); await vi.advanceTimersByTimeAsync(0) })
+      verifyActive(1)
+      expect(callbacks.roles.at(-1)).toBe("viewer")
+    }
+    const rejectOwnCreate = async () => {
+      canonical = structuredClone(requests[0].row)
+      settled = true
+      await act(async () => {
+        requests[0].reject(new TypeError("create response unavailable"))
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      // Even if the later accepted read looks exactly like our request, it
+      // does not independently prove a successful response to that call.
+      expect(readConfirmedRecordVersion(store, id)).toBe(1)
+    }
+    const escape = async () => {
+      await act(async () => {
+        textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+        await vi.advanceTimersByTimeAsync(250)
+      })
+    }
+    const evidence = async (scenario: string) => {
+      const queued = await outbox.list(scope)
+      const patchCalls = vi.mocked(patchJazzCanvasMarkdown).mock.calls
+      const updateCalls = vi.mocked(updateJazzCanvasEntity).mock.calls
+      console.info("FIRST_TEXT_CREATE_EVIDENCE", JSON.stringify({
+        scenario, id, created: vi.mocked(createJazzCanvasEntity).mock.calls.length,
+        ownCreateAcknowledged: settled, confirmedVersion: readConfirmedRecordVersion(store, id),
+        canonicalOwner: canonical?.updatedBy, canonicalVersion: canonical?.version,
+        canonicalBody: canonical?.payload.content, scene: store.getNode(nodeId)?.content,
+        editorStillOpen: container.querySelector("textarea") === textarea, input: textarea.value,
+        status: container.querySelector('[role="status"]')?.textContent,
+        changes: changeBatches.flatMap(b => b.ops.map(op => op.type)),
+        patchCalls: patchCalls.map(([, id, baseVersion, , patch]) => ({ id, baseVersion, patch })),
+        expectedHeight,
+        genericWrites: updateCalls.map(([, id, baseVersion, payload]) => ({ id, baseVersion,
+          content: payload.content, properties: payload.properties })),
+        queued: queued.map(row => ({ expectedVersion: row.expectedVersion, patch: row.patch, state: row.state })),
+      }))
+      return { queued, patchCalls, updateCalls }
+    }
+    const switchView = async (view: "page" | "board") => {
+      transition.selectView(view)
+      await act(async () => {
+        root.render(<Probe showBoard={view === "board"}/>)
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      transition.closeMenu()
+      // Let the actual adapter's first animation frame mark the restored
+      // draft applied, as it would before a visible user click. The existing
+      // StrictMode teardown guard deliberately re-parks an unapplied draft.
+      if (view === "board") await act(async () => { await vi.advanceTimersByTimeAsync(20) })
+    }
+    const cleanup = async () => {
+      if (!settled) await act(async () => {
+        requests[0]?.reject(new JazzCanvasApiError(409, "create", "Canvas entity exists"))
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      unsubscribe()
+      vi.mocked(createJazzCanvasEntity).mockReset()
+      vi.mocked(updateJazzCanvasEntity).mockReset()
+      vi.unstubAllEnvs(); vi.unstubAllGlobals()
+    }
+    return { id, textarea, input, expectedHeight, acceptOwnCreate, receivePeer, receiveViewer, rejectOwnCreate, escape, evidence, switchView, cleanup }
+  }
+
+  it("saves first text exactly once after its own pending create is confirmed at v1", async () => {
+    const active = await mountPendingFirstTextCreate()
+    try {
+      await active.acceptOwnCreate()
+      await active.escape()
+      const { queued, patchCalls, updateCalls } = await active.evidence("own-v1-ack-readback-first-text")
+      expect(createJazzCanvasEntity).toHaveBeenCalledTimes(1)
+      // Either legitimate body-only Save or the actual geometry-bearing
+      // generic CAS, but exactly one write from own confirmed v1.
+      expect(patchCalls.length + updateCalls.length).toBe(1)
+      if (patchCalls.length) {
+        expect(patchCalls[0]).toEqual([BOARD_ID, active.id, 1, expect.any(String), { content_markdown: active.input }])
+      } else {
+        expect(updateCalls[0]).toEqual([BOARD_ID, active.id, 1, expect.objectContaining({
+          content: { markdown: active.input },
+          properties: expect.objectContaining({ nodeSize: { type: "size", size: { width: 150, height: active.expectedHeight } } }),
+        })])
+      }
+      expect(queued).toEqual([])
+      expect(readConfirmedRecordVersion(store, active.id)).toBe(2)
+      expect(store.getNode(asNodeId(active.id))?.content).toBe(active.input)
+      expect(store.getInteractionState().mode).toBe("idle")
+      expect(container.querySelector('[role="status"]')).toBeNull()
+    } finally { await active.cleanup() }
+  })
+
+  it("never saves first text over an unproven peer v1 while its own create remains unacknowledged", async () => {
+    const active = await mountPendingFirstTextCreate()
+    try {
+      await active.receivePeer(1, "peer")
+      await active.escape()
+      const { queued, patchCalls } = await active.evidence("unacknowledged-create-peer-v1")
+      expect(createJazzCanvasEntity).toHaveBeenCalledTimes(1)
+      expect(patchCalls).toEqual([])
+      expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+      expect(queued).toEqual([])
+      expect(readConfirmedRecordVersion(store, active.id)).toBe(1)
+      expect(readCommunityPageProjection(store)?.records[0].payload.content).toEqual({ markdown: "peer" })
+      expect(container.querySelector("textarea")).toBe(active.textarea)
+      expect(active.textarea.value).toBe(active.input)
+    } finally { await active.cleanup() }
+  })
+
+  it("never saves first text over a peer v2 after its own confirmed create v1", async () => {
+    const active = await mountPendingFirstTextCreate()
+    try {
+      await active.acceptOwnCreate()
+      await active.receivePeer(2, "10:30")
+      await active.escape()
+      const { queued, patchCalls } = await active.evidence("own-v1-then-peer-v2")
+      expect(createJazzCanvasEntity).toHaveBeenCalledTimes(1)
+      expect(patchCalls).toEqual([])
+      expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+      expect(queued).toEqual([])
+      expect(readConfirmedRecordVersion(store, active.id)).toBe(2)
+      expect(store.getNode(asNodeId(active.id))?.content).toBe("10:30")
+      expect(container.querySelector("textarea")).toBe(active.textarea)
+      expect(active.textarea.value).toBe(active.input)
+    } finally { await active.cleanup() }
+  })
+
+  it("never saves first text over a same-account lookalike v1 before the own create ACK", async () => {
+    const active = await mountPendingFirstTextCreate()
+    try {
+      await active.receivePeer(1, "", ACCOUNT_ID)
+      await active.escape()
+      const { queued, patchCalls, updateCalls } = await active.evidence("same-account-lookalike-v1-no-ack")
+      expect(patchCalls).toEqual([])
+      expect(updateCalls).toEqual([])
+      expect(queued).toEqual([])
+      expect(container.querySelector("textarea")).toBe(active.textarea)
+      expect(active.textarea.value).toBe(active.input)
+    } finally { await active.cleanup() }
+  })
+
+  it("never saves first text on a create response with the wrong actor", async () => {
+    const active = await mountPendingFirstTextCreate()
+    try {
+      await active.acceptOwnCreate(row => ({ ...row, updatedBy: "account-b" }))
+      await active.escape()
+      const { queued, patchCalls, updateCalls } = await active.evidence("own-create-ack-wrong-actor")
+      expect(patchCalls).toEqual([])
+      expect(updateCalls).toEqual([])
+      expect(queued).toEqual([])
+      expect(container.querySelector("textarea")).toBe(active.textarea)
+      expect(active.textarea.value).toBe(active.input)
+    } finally { await active.cleanup() }
+  })
+
+  it("never saves first text on a create response with different geometry", async () => {
+    const active = await mountPendingFirstTextCreate()
+    try {
+      await active.acceptOwnCreate(row => ({ ...row, payload: { ...row.payload,
+        properties: { ...row.payload.properties as Record<string, unknown>, nodeSize: { type: "size", size: { width: 777, height: 20 } } },
+      } }))
+      await active.escape()
+      const { queued, patchCalls, updateCalls } = await active.evidence("own-create-ack-different-geometry")
+      expect(patchCalls).toEqual([])
+      expect(updateCalls).toEqual([])
+      expect(queued).toEqual([])
+      expect(container.querySelector("textarea")).toBe(active.textarea)
+    } finally { await active.cleanup() }
+  })
+
+  it("never saves first text when the direct create outcome is unknown", async () => {
+    const active = await mountPendingFirstTextCreate()
+    try {
+      await active.rejectOwnCreate()
+      await active.escape()
+      const { queued, patchCalls, updateCalls } = await active.evidence("own-create-unknown-later-lookalike")
+      expect(patchCalls).toEqual([])
+      expect(updateCalls).toEqual([])
+      expect(queued).toEqual([])
+      expect(container.querySelector("textarea")).toBe(active.textarea)
+    } finally { await active.cleanup() }
+  })
+
+  it("never saves first text after the accepted read becomes Viewer", async () => {
+    const active = await mountPendingFirstTextCreate()
+    try {
+      await active.acceptOwnCreate()
+      await active.receiveViewer()
+      await active.escape()
+      const { queued, patchCalls, updateCalls } = await active.evidence("own-v1-now-viewer")
+      expect(patchCalls).toEqual([])
+      expect(updateCalls).toEqual([])
+      expect(queued).toEqual([])
+      expect(container.querySelector("textarea")).toBe(active.textarea)
+    } finally { await active.cleanup() }
+  })
+
+  it("closes unchanged first text after its own confirmed create without another write", async () => {
+    const active = await mountPendingFirstTextCreate("")
+    try {
+      await active.acceptOwnCreate()
+      await active.escape()
+      const { queued, patchCalls, updateCalls } = await active.evidence("unchanged-own-v1")
+      expect(patchCalls).toEqual([])
+      expect(updateCalls).toEqual([])
+      expect(queued).toEqual([])
+      expect(store.getInteractionState().mode).toBe("idle")
+      expect(readConfirmedRecordVersion(store, active.id)).toBe(1)
+    } finally { await active.cleanup() }
+  })
+
+  it("keeps a second first text draft recoverable before the initial own-create and first edit converge", async () => {
+    const active = await mountPendingFirstTextCreate()
+    try {
+      // The first local editor still has its genuine pending create token;
+      // its actual content+geometry change may be queued before create ACK.
+      await active.escape()
+      expect(store.getNode(asNodeId(active.id))?.content).toBe(active.input)
+      expect(readConfirmedRecordVersion(store, active.id)).toBeNull()
+      expect(container.querySelector("textarea")).toBeNull()
+      act(() => store.beginEdit(asNodeId(active.id)))
+      const second = container.querySelector("textarea")
+      expect(second?.value).toBe(active.input)
+      if (!second) throw new Error("second real editor missing")
+      await act(async () => {
+        second.value = "11:00"
+        second.dispatchEvent(new Event("input", { bubbles: true }))
+        second.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      // This second preimage has not yet been confirmed or painted; keeping
+      // it recoverable is safer than rebinding it to the first ACK/readback.
+      expect(container.querySelector("textarea")).toBe(second)
+      expect(second.value).toBe("11:00")
+      expect(container.querySelector('[role="status"]')?.textContent).toContain("changed")
+      expect(patchJazzCanvasMarkdown).not.toHaveBeenCalled()
+      expect(updateJazzCanvasEntity).not.toHaveBeenCalled()
+      await active.acceptOwnCreate(row => row, false)
+      await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+      const { queued, patchCalls, updateCalls } = await active.evidence("pre-ack-first-edit-only")
+      expect(patchCalls).toEqual([])
+      expect(updateCalls).toEqual([[BOARD_ID, active.id, 1, expect.objectContaining({ content: { markdown: active.input } })]])
+      expect(queued).toEqual([])
+      expect(readConfirmedRecordVersion(store, active.id)).toBe(2)
+      expect(store.getNode(asNodeId(active.id))?.content).toBe(active.input)
+      second.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+      expect(container.querySelector("textarea")).toBe(second)
+      expect(second.value).toBe("11:00")
+      expect(updateJazzCanvasEntity).toHaveBeenCalledTimes(1)
+      // Park and restore this still-recoverable edit using the real
+      // transition and real EditorMount unmount/remount. It must not be
+      // rebound to the now-confirmed v2 just because we changed views.
+      await active.switchView("page")
+      expect(container.querySelector("textarea")).toBeNull()
+      await active.switchView("board")
+      const recovered = container.querySelector("textarea")
+      expect(recovered).not.toBe(second)
+      expect(recovered?.value).toBe("11:00")
+      if (!recovered) throw new Error("parked draft did not restore")
+      expect(recovered.ownerDocument.activeElement).toBe(recovered)
+      await act(async () => {
+        recovered.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(container.querySelector("textarea")).toBe(recovered)
+      expect(updateJazzCanvasEntity).toHaveBeenCalledTimes(1)
+      // Explicitly copy the recoverable input, discard only that draft, then
+      // start a NEW edit on the actual current v2. Never retry by silently
+      // changing the original unresolved draft's base.
+      const copy = recovered.value
+      const discard = [...container.querySelectorAll("button")].find(button => button.textContent === "Discard local draft")
+      expect(discard).toBeTruthy()
+      act(() => discard?.click())
+      expect(container.querySelector("textarea")).toBeNull()
+      act(() => store.beginEdit(asNodeId(active.id)))
+      const fresh = container.querySelector("textarea")
+      expect(fresh?.value).toBe(active.input)
+      if (!fresh) throw new Error("fresh editor missing")
+      await act(async () => {
+        fresh.value = copy
+        fresh.dispatchEvent(new Event("input", { bubbles: true }))
+        fresh.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+        await vi.advanceTimersByTimeAsync(250)
+      })
+      const extraPatches = vi.mocked(patchJazzCanvasMarkdown).mock.calls
+      const extraUpdates = vi.mocked(updateJazzCanvasEntity).mock.calls.slice(1)
+      expect(extraPatches.length + extraUpdates.length).toBe(1)
+      if (extraPatches.length) {
+        expect(extraPatches[0]).toEqual([BOARD_ID, active.id, 2, expect.any(String), { content_markdown: "11:00" }])
+      } else {
+        expect(extraUpdates[0]).toEqual([BOARD_ID, active.id, 2, expect.objectContaining({ content: { markdown: "11:00" } })])
+      }
+      expect(readConfirmedRecordVersion(store, active.id)).toBe(3)
+      expect(store.getNode(asNodeId(active.id))?.content).toBe("11:00")
+      expect(container.querySelector("textarea")).toBeNull()
+    } finally { await active.cleanup() }
   })
 
   it("uses connection state for hydrated community read network errors but surfaces HTTP errors", async () => {

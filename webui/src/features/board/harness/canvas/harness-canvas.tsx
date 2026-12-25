@@ -3,7 +3,7 @@ import { communityPageEnabled } from "@/features/board/community-page/feature"
 import { CommunityBoardAuthoring } from "@/features/board/community-page/community-board-authoring"
 import { ConfigurationNotePaintBinding } from "@/features/board/community-page/configuration-note-paint-binding"
 import { CommunityPageSurface } from "@/features/board/community-page/community-page-surface"
-import { readConfirmedBoardProjection, readConfirmedRecordVersion } from "../../view-data/confirmed-board"
+import { readConfirmedBoardProjection } from "../../view-data/confirmed-board"
 import { createHarnessPersonalPageTestSource, type HarnessPersonalPageTestInput } from "./personal-page-test-source"
 import { createHarnessPersonalPageBootstrapTestSource, type HarnessPersonalPageBootstrapTestInput } from "./personal-page-bootstrap-test-source"
 import { HarnessChangeView } from "../chrome/toolbar"
@@ -18,7 +18,8 @@ import { hitTestAny, viewportWorldRect, type CanvasStore, type NodeId, type Rend
 import { createDefaultNote } from "@/features/board/types/note"
 import { noteToNode } from "../convert/note-to-node"
 import { applyStyleMemory } from "./use-create-handlers"
-import { createPageViewTransition, PageViewTransitionContext, usePageViewTransition } from "./page-view-transition"
+import { PageViewTransitionContext, usePageViewTransition } from "./page-view-transition"
+import { createConfirmedPageViewTransition } from "./confirmed-page-view-transition"
 import { createHarnessTextareaEditor, createPageTransitionEditor } from "./text-editor-adapter"
 import { setAgentBridge } from "../agent/agent-bridge"
 import { applyLinkOutput, applyNoteOutput } from "../agent/apply-tool-output"
@@ -185,7 +186,7 @@ export function HarnessCanvas({
   }, [allowCommunityPage, verifiedPersonalPageTest, verifiedPersonalPageBootstrapTest])
   // A save conflict may suspend edits. Keep the draft for this board/layer; check write access at commit.
   const transitionScope = allowCommunityPage ? JSON.stringify([boardId, rootId]) : null
-  const transition = useMemo(() => transitionScope === null ? null : createPageViewTransition((id) => readConfirmedRecordVersion(store, id)), [transitionScope, store])
+  const transition = useMemo(() => transitionScope === null ? null : createConfirmedPageViewTransition(store), [transitionScope, store])
   const viewMode = !allowCommunityPage && storedViewMode === "page" ? "board" : storedViewMode
   useEffect(() => {
     const app = useBoardAppStore.getState()

@@ -236,11 +236,14 @@ export function useJazzCanvasSync(
       const scopedNotes = notes.filter(inLayer).map((note) => structuredClone(note))
       const scopedLinks = links.filter(inLayer)
       const noteById = new Map(scopedNotes.map((note) => [String(note.id), note]))
+      const overlayHeads = new Map<string, number>()
       for (const draft of drafts) {
         const note = noteById.get(draft.entityId)
         // Combined offline text drafts use the exclusive title fence. Keep
         // both live fields canonical, even when the pair is conflicted.
         if (!note || note.type !== "note" || !("content_markdown" in draft.patch) || strictTextDraft(draft)) continue
+        const head = overlayHeads.get(draft.entityId)
+        if (head === undefined || draft.expectedVersion < head) overlayHeads.set(draft.entityId, draft.expectedVersion)
         const content = note.content
         note.content = {
           ...(content && typeof content === "object" && !Array.isArray(content)
@@ -267,7 +270,9 @@ export function useJazzCanvasSync(
       const removed = [...store.getAllNodes(), ...store.getAllEdges()]
         .some((item) => !incoming.has(String(item.id)))
       const mode = !hydrated || removed || incoming.size === 0 ? "replace" : "merge"
+      lease?.beginPaint()
       applyGraphToStore(store, graph, { mode })
+      if (!hasConflict && !exclusiveDraftFence) lease?.finishPaint(snapshot, overlayHeads)
       if(currentScope())scopeCallbacks.onQuotaOutside?.(outsideJazzQuotaCounts(snapshot.entities,rootId))
       appliedSignature = signature
       if (!generating) setGenerationActive(store, false)
@@ -394,10 +399,16 @@ export function useJazzCanvasSync(
             try {
               if (node || edge) {
                 const kind = node ? "node" : "link"
-                const payload = node ? nodeToNote(node) : edgeToLink(edge!, nodeById)
+                const payload = (node ? nodeToNote(node) : edgeToLink(edge!, nodeById)) as unknown as Record<string, unknown>
+                // Only an actual local node creation can correlate an initially
+                // unconfirmed textarea with its own accepted v1, not a readback.
+                const acknowledgeOwnCreate = !current && node ? lease?.prepareOwnCreate(id, scope.accountId, payload) : undefined
                 const result = current
-                  ? await updateJazzCanvasEntity(boardId, id, current.version, payload as unknown as Record<string, unknown>)
-                  : await createJazzCanvasEntity(boardId, kind, payload as unknown as Record<string, unknown>)
+                  ? await updateJazzCanvasEntity(boardId, id, current.version, payload)
+                  : acknowledgeOwnCreate
+                    ? await createJazzCanvasEntity(boardId, kind, payload, scope.accountId)
+                    : await createJazzCanvasEntity(boardId, kind, payload)
+                acknowledgeOwnCreate?.(result)
                 versions.set(id, result)
               } else if (current) {
                 await deleteJazzCanvasEntity(boardId, id, current.version)
@@ -466,7 +477,12 @@ export function useJazzCanvasSync(
       let hasGenericChanges = false
       for (const op of batch.ops) {
         if (op.type === "node.add" || op.type === "node.remove") {
-          dirty.add(String(op.node.id))
+          const id = String(op.node.id)
+          lease?.retirePainted(id)
+          if (op.type === "node.add" && !versions.has(id))
+            lease?.beginOwnCreate(id, op.node.content ?? "")
+          else lease?.retireOwnCreate(id)
+          dirty.add(id)
           hasGenericChanges = true
           if (op.type === "node.remove") {
             // CanvasStore may cascade incident edges without a separate edge
@@ -483,6 +499,11 @@ export function useJazzCanvasSync(
         } else if (op.type === "node.update") {
           const id = String(op.id)
           const current = versions.get(id)
+          if (Object.hasOwn(op.patch, "content") && op.patch.content !== op.prev.content) {
+            lease?.retireOwnCreate(id)
+            if (current) lease?.advancePaintedText(id, current.version, op.prev.content, op.patch.content)
+            else lease?.retirePainted(id)
+          }
           const patch = bodyPatchFrom(current, op)
           if (patch && current) {
             if (op.prev.content === patch.content_markdown) continue

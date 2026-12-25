@@ -181,7 +181,7 @@ function createEditor({
     if (ta.value === initialValue) onCancel()
     else onCommit(ta.value)
   }
-  const editing = transition?.attach({ id: String(node.id), input: ta, commit: commitNow })
+  const editing = transition?.attach({ id: String(node.id), input: ta, commit: commitNow, canCommit })
   const stopCopy = editing ? subscribeCopy(updateConflictCopy) : undefined
   if (editing?.isRestoredDraftStale()) showConflict()
 
